@@ -261,7 +261,7 @@ export const agentSandbox = pgTable(
     lastActivityAt: timestamp("lastActivityAt"),
     lastSnapshotId: text("lastSnapshotId"),
     name: text("name"),
-    provider: varchar("provider", { length: 32 }).notNull().default("daytona"),
+    provider: varchar("provider", { length: 32 }).notNull().default("managed"),
     providerSandboxId: text("providerSandboxId").notNull(),
     state: varchar("state", {
       enum: ["provisioning", "running", "paused", "stopped", "archived", "error"],
