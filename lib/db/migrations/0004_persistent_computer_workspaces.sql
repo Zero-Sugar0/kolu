@@ -1,5 +1,5 @@
 ALTER TABLE "AgentSandbox" RENAME COLUMN "daytonaId" TO "providerSandboxId";
-ALTER TABLE "AgentSandbox" ADD COLUMN "provider" varchar(32) NOT NULL DEFAULT 'daytona';
+ALTER TABLE "AgentSandbox" ADD COLUMN "provider" varchar(32) NOT NULL DEFAULT 'managed';
 ALTER TABLE "AgentSandbox" ADD COLUMN "volumeId" text;
 ALTER TABLE "AgentSandbox" ADD COLUMN "workspaceKey" text;
 ALTER TABLE "AgentSandbox" ADD COLUMN "state" varchar(24) NOT NULL DEFAULT 'stopped';
