@@ -63,7 +63,7 @@
           "type": "varchar(32)",
           "primaryKey": false,
           "notNull": true,
-          "default": "'daytona'"
+          "default": "'managed'"
         },
         "providerSandboxId": {
           "name": "providerSandboxId",
