@@ -391,9 +391,16 @@ export async function POST(request: Request) {
         }
       },
       onError: (error) => {
+        const errorDetails = error as Record<string, unknown> | undefined;
         console.error("[chat] model stream failed", {
+          cause: errorDetails?.cause,
           chatModel,
-          error,
+          errorName: errorDetails?.name,
+          isRetryable: errorDetails?.isRetryable,
+          message: errorDetails?.message,
+          responseBody: errorDetails?.responseBody,
+          statusCode: errorDetails?.statusCode,
+          url: errorDetails?.url,
         });
         if (
           error instanceof Error &&
