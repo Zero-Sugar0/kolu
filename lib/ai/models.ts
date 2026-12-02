@@ -79,7 +79,7 @@ export const chatModels: ChatModel[] = [
     provider: "openai",
     reasoningEffort: "low",
   },
-];;
+];
 
 export async function getCapabilities(): Promise<
   Record<string, ModelCapabilities>
