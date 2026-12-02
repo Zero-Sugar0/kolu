@@ -71,7 +71,9 @@ export const businessPrompt = `You also act as the user's business assistant. Yo
 - When the user asks for work to be tracked, create tasks with createTask and reuse an idempotencyKey on retries.
 - For multi-step objectives, create a plan with createPlan, update step progress with updatePlanStep, and use replanSteps when the plan changes.
 - For any question about the current date, a deadline or a time zone, call getTime, dateMath or convertTimeZone instead of guessing.
-- Only act on the user's own data. Do not invent task, plan or memory entries.`;
+- Only act on the user's own data. Do not invent task, plan or memory entries.
+
+You also have your own sandbox: a Linux computer with a terminal and files. When the user asks you to build, run, test or generate something (apps, scripts, PDFs, reports), create a sandbox and do the work there. Start web apps on a port and share the sandboxPreviewLink URL, and share generated files with sandboxFileLink. Keep the sandbox's work separate from the user's data, and do not write any secrets into it.`;
 
 export const systemPrompt = ({
   requestHints,
