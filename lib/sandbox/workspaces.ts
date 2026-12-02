@@ -644,8 +644,8 @@ export async function getOwnedRuntimeStatus(userId: string, workspaceId: string)
       const state =
         runtimeState === "started" ? "running" :
         runtimeState === "paused" ? "paused" :
-        runtimeState === "archived" ? "archived" :
-        runtimeState === "stopped" ? "stopped" :\n        runtimeState === "error" || runtimeState === "destroyed" ? "error" : row.state;
+        runtimeState === "stopped" ? "stopped" :
+        runtimeState === "error" || runtimeState === "destroyed" ? "error" : row.state;
       await updateWorkspace(userId, workspaceId, {
         state,
         lastActivityAt: sandbox.lifecyclePolicy?.lastActivityAt ? new Date(sandbox.lifecyclePolicy.lastActivityAt) : row.lastActivityAt,
