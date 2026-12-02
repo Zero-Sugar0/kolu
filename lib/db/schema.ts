@@ -433,4 +433,15 @@ export const agentMemoryFile = pgTable(
   ]
 );
 
+
 export type AgentMemoryFile = InferSelectModel<typeof agentMemoryFile>;
+export type MeetingUtterance = { id:string; speaker:string; participantId:number|null; text:string; startSeconds:number|null; endSeconds:number|null; receivedAt:string };
+export const meeting = pgTable("Meeting", {
+  botId:text("botId").notNull(), botName:varchar("botName",{length:100}).notNull(),
+  createdAt:timestamp("createdAt").notNull().defaultNow(), endedAt:timestamp("endedAt"),
+  error:text("error"), id:uuid("id").primaryKey().notNull().defaultRandom(),
+  meetingUrl:text("meetingUrl").notNull(), status:varchar("status",{length:40}).notNull().default("joining"),
+  transcript:json("transcript").$type<MeetingUtterance[]>().notNull().default([]),
+  updatedAt:timestamp("updatedAt").notNull().defaultNow(), userId:uuid("userId").notNull().references(()=>user.id)
+},(table)=>[index("Meeting_userId_createdAt_idx").on(table.userId,table.createdAt),uniqueIndex("Meeting_botId_idx").on(table.botId)]);
+export type Meeting = InferSelectModel<typeof meeting>;
