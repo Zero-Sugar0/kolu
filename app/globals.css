@@ -500,12 +500,24 @@ textarea:focus-visible {
 }
 
 
-/* Keep one frame around rendered markdown blocks; remove nested code/table frames. */
+/* Markdown tables and code blocks get a single outer frame only. */
 .kolu-markdown pre,
-.kolu-markdown pre > code {
-  border: 0 !important;
+.kolu-markdown pre *,
+.kolu-markdown [data-streamdown="code"],
+.kolu-markdown [data-streamdown="code"] *,
+.kolu-markdown .sd-code,
+.kolu-markdown .sd-code *,
+.kolu-markdown .sd-table-wrapper,
+.kolu-markdown .sd-table-wrapper * {
   outline: 0 !important;
   box-shadow: none !important;
+}
+
+.kolu-markdown pre,
+.kolu-markdown pre > code,
+.kolu-markdown [data-streamdown="code"] pre,
+.kolu-markdown .sd-code pre {
+  border: 0 !important;
   border-radius: 0 !important;
 }
 
@@ -514,15 +526,27 @@ textarea:focus-visible {
 }
 
 .kolu-markdown table {
-  border: 1px solid var(--border);
-  border-collapse: separate;
-  border-spacing: 0;
+  border: 1px solid var(--border) !important;
+  border-collapse: separate !important;
+  border-spacing: 0 !important;
   border-radius: 0.75rem;
   overflow: hidden;
 }
 
-.kolu-markdown th,
-.kolu-markdown td {
+.kolu-markdown table tr,
+.kolu-markdown table th,
+.kolu-markdown table td,
+.kolu-markdown table thead,
+.kolu-markdown table tbody,
+.kolu-markdown table tfoot {
   border: 0 !important;
+  outline: 0 !important;
   box-shadow: none !important;
+  background-image: none !important;
+}
+
+.kolu-markdown table th,
+.kolu-markdown table td {
+  border-bottom: 0 !important;
+  border-right: 0 !important;
 }
