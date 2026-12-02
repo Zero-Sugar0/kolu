@@ -193,13 +193,14 @@ export async function POST(request: Request) {
     }
 
     const { longitude, latitude, city, country } = geolocation(request);
+    const savedTimeZone = await getUserTimeZone(session.user.id);
     const detectedTimeZone = request.headers.get("x-vercel-ip-timezone");
-    if (detectedTimeZone) {
+    if (!savedTimeZone && detectedTimeZone) {
       try { await setUserTimeZone(session.user.id, detectedTimeZone); } catch (error) {
         console.warn("[chat] could not persist detected user time zone", error);
       }
     }
-    const userTimeZone = await getUserTimeZone(session.user.id);
+    const userTimeZone = savedTimeZone ?? detectedTimeZone ?? undefined;
 
     const requestHints: RequestHints = {
       city,
