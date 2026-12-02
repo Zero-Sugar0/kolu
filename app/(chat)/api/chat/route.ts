@@ -382,7 +382,6 @@ export async function POST(request: Request) {
           },
           tools: {
             ...tools,
-            ...createSandboxTools(session.user.id),
           },
         });
 
