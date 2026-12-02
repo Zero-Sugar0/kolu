@@ -68,9 +68,53 @@ async function restartManagedProcesses(
   }
 }
 
+async function provisionWorkspace(row: AgentSandbox) {
+  let volumeId = row.volumeId;
+  if (!volumeId) {
+    const volume = await getWorkspaceVolume();
+    volumeId = volume.id;
+    await updateWorkspace(row.userId, row.id, {
+      volumeId,
+      state: "provisioning",
+    });
+  }
+
+  try {
+    const sandbox = await createRuntime({
+      name: row.name ?? "Kolu Computer",
+      userId: row.userId,
+      workspaceId: row.id,
+      volumeId,
+    });
+    await updateWorkspace(row.userId, row.id, {
+      providerSandboxId: sandbox.id,
+      state: "running",
+      lastActivityAt: new Date(),
+      archivedAt: null,
+    });
+    await restartManagedProcesses(sandbox, row);
+    return sandbox;
+  } catch (error) {
+    await updateWorkspace(row.userId, row.id, { state: "error" }).catch(() => null);
+    throw error;
+  }
+}
+
 async function activateRuntime(row: AgentSandbox) {
   if (row.providerSandboxId.startsWith("pending:")) {
-    throw new Error("Computer workspace is still being provisioned. Retry shortly.");
+    const stale = Date.now() - row.updatedAt.getTime() > 5 * 60 * 1000;
+    if (row.state !== "error" && !stale) {
+      throw new Error("Computer workspace is still being provisioned. Retry shortly.");
+    }
+    const [claimed] = await db
+      .update(agentSandbox)
+      .set({ state: "provisioning", updatedAt: new Date() })
+      .where(and(eq(agentSandbox.id, row.id), eq(agentSandbox.updatedAt, row.updatedAt)))
+      .returning();
+    if (!claimed) {
+      throw new Error("Computer workspace is being provisioned. Retry shortly.");
+    }
+    return provisionWorkspace(claimed);
   }
 
   let sandbox: Awaited<ReturnType<typeof getRuntime>>;
@@ -191,6 +235,10 @@ export async function createOwnedSandbox({
 
   try {
     const volume = await getWorkspaceVolume();
+    await updateWorkspace(userId, workspaceId, {
+      volumeId: volume.id,
+      state: "provisioning",
+    });
     const sandbox = await createRuntime({
       name: name ?? "Kolu Computer",
       userId,
@@ -199,7 +247,6 @@ export async function createOwnedSandbox({
     });
     const row = await updateWorkspace(userId, workspaceId, {
       providerSandboxId: sandbox.id,
-      volumeId: volume.id,
       state: "running",
       lastActivityAt: new Date(),
     });
@@ -508,7 +555,7 @@ export async function restartOwnedProcess(userId: string, workspaceId: string, p
     `nohup bash ${quote(process.scriptPath)} >> ${quote(process.logPath)} 2>&1 < /dev/null & echo $!`,
     { cwd: WORKSPACE_MOUNT, timeoutSeconds: 10 }
   );
-  const pid = Number(result.output.trim().split("\\n").at(-1));
+  const pid = Number(result.output.trim().split("\n").at(-1));
   if (!Number.isInteger(pid) || pid <= 0) throw new Error("The process could not be restarted.");
   await db
     .update(computerProcess)
