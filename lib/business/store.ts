@@ -216,7 +216,7 @@ export async function getPlan({
   return { plan: found, steps };
 }
 
-export async function updatePlanStep({
+export function updatePlanStep({
   userId,
   stepId,
   status,
