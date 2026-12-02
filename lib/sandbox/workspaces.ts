@@ -99,7 +99,7 @@ async function activateRuntime(row: AgentSandbox) {
   } else if (sandbox.state !== "started") {
     await sandbox.start();
   }
-  if (previousState === "stopped" || previousState === "archived") {
+  if (previousState === "stopped" || previousState === "archived" || previousState === "error") {
     await restartManagedProcesses(sandbox, row);
   }
   await sandbox.refreshActivity();
@@ -158,7 +158,7 @@ export async function createOwnedSandbox({
     .values({
       id: workspaceId,
       name: name ?? "My Computer",
-      provider: "daytona",
+      provider: "managed",
       providerSandboxId: `pending:${workspaceId}`,
       state: "provisioning",
       userId,
