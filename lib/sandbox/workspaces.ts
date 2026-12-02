@@ -330,7 +330,7 @@ export async function createOwnedSandbox({
     if (!fresh) {
       throw new Error("Computer workspace could not be reloaded.");
     }
-    return { ...fresh, state: String(sandbox.state ?? "started") };
+    return fresh;
   }
 
   let sandbox: Awaited<ReturnType<typeof createRuntime>> | undefined;
@@ -825,7 +825,7 @@ export async function getOwnedRuntimeStatus(
             ? "paused"
             : runtimeState === "stopped"
               ? "stopped"
-              : runtimeState === "error" || runtimeState === "destroyed"
+              : runtimeState === "error"
                 ? "error"
                 : row.state;
       await updateWorkspace(userId, workspaceId, {
