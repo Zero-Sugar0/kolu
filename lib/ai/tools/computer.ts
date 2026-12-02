@@ -195,8 +195,8 @@ export function createComputerTools(userId: string) {
     computerScroll: tool({
       description: "Scroll the Computer desktop at a point using pixel coordinates.",
       inputSchema: z.object({ computerId: workspaceId, x: z.number().int().min(0), y: z.number().int().min(0), direction: z.enum(["down", "left", "right", "up"]), amount: z.number().int().min(1).max(20).default(3) }),
-      execute: async ({ computerId, x, y, deltaX, deltaY }) => {
-        try { const { sandbox } = await getOwnedSandbox(userId, computerId); await sandbox.computerUse.mouse.scroll({ x, y, deltaX, deltaY }); return { scrolled: true }; }
+      execute: async ({ computerId, x, y, direction, amount }) => {
+        try { const { sandbox } = await getOwnedSandbox(userId, computerId); await sandbox.computerUse.mouse.scroll(x, y, direction, amount); return { scrolled: true }; }
         catch (error) { return { error: errorMessage(error) }; }
       },
     }),
