@@ -321,7 +321,7 @@ export async function createOwnedSandbox({
     if (!raced.volumeId && !raced.providerSandboxId.startsWith("pending:")) {
       throw new Error("Computer workspace storage is unavailable.");
     }
-    const sandbox = await activateRuntime(raced);
+    await activateRuntime(raced);
     const [fresh] = await db
       .select()
       .from(agentSandbox)
