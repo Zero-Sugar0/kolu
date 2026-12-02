@@ -6,7 +6,7 @@ import type { Sandbox } from "@daytona/sdk/v2";
 let client: Daytona | undefined;
 
 export function getComputerProvider(): Daytona {
-  const apiKey = process.env.COMPUTER_PROVIDER_API_KEY ?? process.env.DAYTONA_API_KEY;
+  const apiKey = process.env.COMPUTER_PROVIDER_API_KEY;
   if (!apiKey) {
     throw new Error("Computer runtime provider is not configured.");
   }
@@ -42,20 +42,17 @@ export async function createRuntime({
   userId,
   workspaceId,
   volumeId,
-  snapshotId,
 }: {
   name: string;
   userId: string;
   workspaceId: string;
   volumeId: string;
-  snapshotId?: string;
 }): Promise<ComputerRuntime> {
   const provider = getComputerProvider();
   const subpath = `users/${userId}/workspaces/${workspaceId}`;
 
   return provider.v2.create({
     name,
-    ...(snapshotId ? { snapshot: snapshotId } : {}),
     volumes: [{ volumeId, mountPath: "/workspace", subpath }],
     // Runtime inactivity must never delete durable workspace data.
     autoStopInterval: 60,
