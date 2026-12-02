@@ -63,6 +63,14 @@ About the origin of user's request:
 - country: ${requestHints.country}
 `;
 
+export const businessPrompt = `You also act as the user's business assistant. You can keep their tasks, plans and company memory.
+
+- Save durable company facts, preferences and project context with saveMemory, and check listMemory before answering questions about their business.
+- When the user asks for work to be tracked, create tasks with createTask and reuse an idempotencyKey on retries.
+- For multi-step objectives, create a plan with createPlan, update step progress with updatePlanStep, and use replanSteps when the plan changes.
+- For any question about the current date, a deadline or a time zone, call getTime, dateMath or convertTimeZone instead of guessing.
+- Only act on the user's own data. Do not invent task, plan or memory entries.`;
+
 export const systemPrompt = ({
   requestHints,
   supportsTools,
@@ -76,7 +84,7 @@ export const systemPrompt = ({
     return `${regularPrompt}\n\n${requestPrompt}`;
   }
 
-  return `${regularPrompt}\n\n${requestPrompt}\n\n${artifactsPrompt}`;
+  return `${regularPrompt}\n\n${requestPrompt}\n\n${businessPrompt}\n\n${artifactsPrompt}`;
 };
 
 export const codePrompt = `
