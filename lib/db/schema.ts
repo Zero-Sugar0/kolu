@@ -248,3 +248,28 @@ export const businessMemory = pgTable(
 );
 
 export type BusinessMemory = InferSelectModel<typeof businessMemory>;
+
+// Sandboxes the agent created for a user. The Daytona id stays server-side;
+// the model only sees our row id, and every lookup filters on userId.
+export const agentSandbox = pgTable(
+  "AgentSandbox",
+  {
+    createdAt: timestamp("createdAt").notNull().defaultNow(),
+    daytonaId: text("daytonaId").notNull(),
+    deletedAt: timestamp("deletedAt"),
+    id: uuid("id").primaryKey().notNull().defaultRandom(),
+    name: text("name"),
+    userId: uuid("userId")
+      .notNull()
+      .references(() => user.id),
+  },
+  (table) => [
+    index("AgentSandbox_userId_idx").on(table.userId),
+    uniqueIndex("AgentSandbox_userId_daytonaId_idx").on(
+      table.userId,
+      table.daytonaId
+    ),
+  ]
+);
+
+export type AgentSandbox = InferSelectModel<typeof agentSandbox>;
