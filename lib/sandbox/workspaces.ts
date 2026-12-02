@@ -141,7 +141,10 @@ async function activateRuntime(row: AgentSandbox) {
   }
 
   if (sandbox.state === "error" || sandbox.state === "destroyed") {
-    await sandbox.delete({ timeoutSeconds: 120 }).catch(() => null);
+    if (!row.volumeId) {
+      throw new Error("This legacy Computer has no durable workspace storage and cannot be recovered automatically.");
+    }
+    await sandbox.delete({ timeoutSeconds: 120 });
     sandbox = await createRuntime({
       name: row.name ?? "Kolu Computer",
       userId: row.userId,
@@ -386,6 +389,8 @@ export async function restoreOwnedSnapshot(userId: string, rowId: string, snapsh
   if (!snapshot) throw new Error("Snapshot not found for this Computer workspace");
   if (!row.volumeId) throw new Error("Persistent workspace storage is not configured");
 
+  // Stop the old runtime before attaching the same workspace volume elsewhere.
+  await oldSandbox.stop();
   const replacement = await createRuntime({
     name: row.name ?? "Kolu Computer",
     userId,
@@ -400,6 +405,7 @@ export async function restoreOwnedSnapshot(userId: string, rowId: string, snapsh
     );
   } catch (error) {
     await replacement.delete({ timeoutSeconds: 120 }).catch(() => null);
+    await oldSandbox.start().catch(() => null);
     throw error;
   }
 
