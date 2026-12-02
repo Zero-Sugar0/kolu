@@ -17,7 +17,7 @@ export function getComputerProvider(): Daytona {
 
 export type ComputerRuntime = Sandbox;
 
-export async function getRuntime(runtimeId: string): Promise<ComputerRuntime> {
+export function getRuntime(runtimeId: string): Promise<ComputerRuntime> {
   return getComputerProvider().v2.get(runtimeId);
 }
 
