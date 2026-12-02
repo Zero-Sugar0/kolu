@@ -23,6 +23,35 @@ export type ChatModel = {
   reasoningEffort?: "none" | "minimal" | "low" | "medium" | "high";
 };
 
+// Provider-specific reasoning settings, keyed by the model's provider.
+// The AI Gateway forwards each entry to the provider that serves the request.
+// Models without an entry rely on the provider's default reasoning behavior.
+export function getReasoningProviderOptions(
+  model: ChatModel | undefined
+): Record<string, Record<string, unknown>> {
+  if (!model) {
+    return {};
+  }
+  const effort = model.reasoningEffort ?? "medium";
+  switch (model.provider) {
+    case "openai":
+      return {
+        openai: {
+          reasoningEffort: effort,
+          ...(model.id.startsWith("openai/gpt-oss")
+            ? {}
+            : { reasoningSummary: "detailed" }),
+        },
+      };
+    case "google":
+      return { google: { thinkingConfig: { includeThoughts: true } } };
+    case "anthropic":
+      return { anthropic: { thinking: { type: "adaptive" } } };
+    default:
+      return {};
+  }
+}
+
 export const chatModels: ChatModel[] = [
   {
     description: "Fast and capable model with tool use",
