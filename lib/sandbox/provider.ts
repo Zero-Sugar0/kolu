@@ -24,18 +24,22 @@ export async function getRuntime(runtimeId: string): Promise<ComputerRuntime> {
 export async function getWorkspaceVolume() {
   const provider = getComputerProvider();
   const volumeName = process.env.COMPUTER_VOLUME_NAME ?? "kolu-workspaces";
-  let volume = await provider.v2.volumes.get(volumeName, { create: true });
+  const initial = await provider.v2.volumes.get(volumeName, { create: true });
 
-  // A new volume can take time to become mountable.
-  for (let attempt = 0; volume.status !== "ready" && volume.status !== "error" && volume.status !== "deleting" && attempt < 60; attempt += 1) {
+  const waitUntilReady = async (
+    volume: typeof initial,
+    remainingAttempts: number
+  ): Promise<typeof initial> => {
+    if (volume.status === "ready") return volume;
+    if (volume.status === "error" || volume.status === "deleting" || remainingAttempts === 0) {
+      throw new Error("Persistent workspace storage is not ready. Retry shortly.");
+    }
     await new Promise((resolve) => setTimeout(resolve, 1000));
-    volume = await provider.v2.volumes.get(volumeName);
-  }
+    const next = await provider.v2.volumes.get(volumeName);
+    return waitUntilReady(next, remainingAttempts - 1);
+  };
 
-  if (volume.status !== "ready") {
-    throw new Error("Persistent workspace storage is not ready yet. Retry shortly.");
-  }
-  return volume;
+  return waitUntilReady(initial, 60);
 }
 
 export async function createRuntime({
