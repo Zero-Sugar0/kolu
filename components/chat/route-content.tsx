@@ -7,9 +7,11 @@ import { ChatShell } from "./shell";
 
 export function ChatRouteContent({ children }: { children: ReactNode }) {
   const pathname = usePathname();
-  const isAppsRoute = pathname.replace(/\/$/, "").endsWith("/apps");
+  const normalizedPath = pathname.replace(/\/$/, "") || "/";
+  const isStandaloneRoute =
+    normalizedPath === "/settings" || normalizedPath === "/apps";
 
-  if (isAppsRoute) {
+  if (isStandaloneRoute) {
     return children;
   }
 
