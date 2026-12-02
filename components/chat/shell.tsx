@@ -46,6 +46,7 @@ export function ChatShell() {
     setCurrentModelId,
     showCreditCardAlert,
     setShowCreditCardAlert,
+    responseErrorMessage,
   } = useActiveChat();
 
   const [editingMessage, setEditingMessage] = useState<ChatMessage | null>(
@@ -140,6 +141,14 @@ export function ChatShell() {
               status={status}
               votes={votes}
             />
+
+            {!!responseErrorMessage && (
+              <div className="mx-auto w-full max-w-4xl px-4 pb-2" role="alert">
+                <p className="rounded-lg border border-destructive/25 bg-destructive/5 px-3 py-2 text-sm text-destructive">
+                  {responseErrorMessage}
+                </p>
+              </div>
+            )}
 
             <div className="sticky bottom-0 z-1 mx-auto flex w-full max-w-4xl gap-2 border-t-0 bg-background px-2 pb-3 md:px-4 md:pb-4">
               {!isReadonly && (

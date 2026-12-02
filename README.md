@@ -1,6 +1,19 @@
-# Kolu
+<div align="center">
+  <img alt="Kolu logo" src="public/kolu-logo.png" width="96">
+  <h1>Kolu</h1>
+</div>
 
-**A proactive AI agent for business.**
+<p align="center">
+    A proactive AI agent for business, built with Next.js and the AI SDK.
+</p>
+
+<p align="center">
+  <a href="https://ai-sdk.dev/docs"><strong>AI SDK Docs</strong></a> ·
+  <a href="#features"><strong>Features</strong></a> ·
+  <a href="#model-providers"><strong>Model Providers</strong></a> ·
+  <a href="#running-locally"><strong>Running locally</strong></a>
+</p>
+<br/>
 
 Kolu is being built to help businesses think, plan, remember, research, and get work done—not just answer questions. It brings an AI assistant together with persistent business context and practical tools, so conversations can turn into organised work and follow-through.
 
@@ -9,6 +22,10 @@ Kolu's goal is to become an efficient, highly proactive, customised agent for ea
 ## Product vision
 
 Most AI assistants are useful in a single conversation but lose momentum when the conversation ends. Kolu is designed around continuity.
+
+This template uses the [Vercel AI Gateway](https://vercel.com/docs/ai-gateway) to access multiple AI models through a unified interface. Models are configured in `lib/ai/models.ts` with per-model provider routing. The default is a free-tier NVIDIA Nemotron model; paid options include Moonshot, DeepSeek, OpenAI, Google, Anthropic, and xAI.
+
+Kolu's intended capabilities include:
 
 - **Understand the business.** Keep useful company facts, preferences, goals, and project context available across conversations.
 - **Turn intent into action.** Break goals into plans, create actionable tasks, prioritise work, and track progress.
@@ -35,6 +52,14 @@ The following describes the product direction. Items marked **In progress** or *
 | Proactive agent | Scheduled check-ins, follow-ups, and approved multi-step workflows | Planned |
 | Research | Research topics and competitors, with sourced findings | Planned |
 | Reporting | Produce business, project, progress, and research reports | Planned |
+
+<!--
+## Deploy Your Own
+
+You can deploy your own version of Kolu to Vercel with one click:
+
+[![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/templates)
+-->
 
 Email and calendar tools are not part of the current business-agent tool scope.
 
@@ -66,6 +91,8 @@ Kolu uses Vercel AI Gateway to access the models configured in `lib/ai/models.ts
 For non-Vercel deployments, configure `AI_GATEWAY_API_KEY` as required by your AI Gateway setup. On Vercel, the application may use the platform's supported authentication flow.
 
 ## Running locally
+
+You will need to use the environment variables [defined in `.env.example`](.env.example) to run Kolu. It's recommended you use [Vercel Environment Variables](https://vercel.com/docs/projects/environment-variables) for this, but a `.env` file is all that is necessary.
 
 ### Requirements
 

@@ -24,7 +24,6 @@ import type { VisibilityType } from "@/components/chat/visibility-selector";
 import { useAutoResume } from "@/hooks/use-auto-resume";
 import { DEFAULT_CHAT_MODEL } from "@/lib/ai/models";
 import type { Vote } from "@/lib/db/schema";
-import { ChatbotError } from "@/lib/errors";
 import type { ChatMessage } from "@/lib/types";
 import { fetcher, fetchWithErrorHandlers, generateUUID } from "@/lib/utils";
 
@@ -47,6 +46,7 @@ type ActiveChatContextValue = {
   setCurrentModelId: (id: string) => void;
   showCreditCardAlert: boolean;
   setShowCreditCardAlert: Dispatch<SetStateAction<boolean>>;
+  responseErrorMessage: string | null;
 };
 
 const ActiveChatContext = createContext<ActiveChatContextValue | null>(null);
@@ -81,6 +81,9 @@ export function ActiveChatProvider({ children }: { children: ReactNode }) {
 
   const [input, setInput] = useState("");
   const [showCreditCardAlert, setShowCreditCardAlert] = useState(false);
+  const [responseErrorMessage, setResponseErrorMessage] = useState<
+    string | null
+  >(null);
 
   const { data: chatData, isLoading } = useSWR(
     isNewChat
@@ -118,18 +121,37 @@ export function ActiveChatProvider({ children }: { children: ReactNode }) {
       setDataStream((ds) => (ds ? [...ds, dataPart] : []));
     },
     onError: (error) => {
-      if (error.message?.includes("AI Gateway requires a valid credit card")) {
+      const message = error.message || "";
+      const isCreditCardError = message.includes(
+        "AI Gateway requires a valid credit card on file to service requests"
+      );
+      const isSafeModelError =
+        /^[A-Za-z0-9][A-Za-z0-9 .-]{0,79} couldn't respond\. Please try again or choose another model\.$/.test(
+          message
+        ) ||
+        /^[A-Za-z0-9][A-Za-z0-9 .-]{0,79} requires AI Gateway credits\. Switch to a free-tier model or add credits\.$/.test(
+          message
+        );
+      const responseMessage =
+        isCreditCardError || isSafeModelError
+          ? message
+          : "Kolu couldn't get a response from this model. Please try again or choose another model.";
+
+      setResponseErrorMessage(responseMessage);
+      if (isCreditCardError) {
         setShowCreditCardAlert(true);
-      } else if (error instanceof ChatbotError) {
-        toast({ description: error.message, type: "error" });
       } else {
-        toast({
-          description: error.message || "Oops, an error occurred!",
-          type: "error",
-        });
+        toast({ description: responseMessage, type: "error" });
       }
     },
-    onFinish: () => {
+    onFinish: ({ message }) => {
+      if (message.role === "assistant" && message.parts.length === 0) {
+        setResponseErrorMessage(
+          (currentMessage) =>
+            currentMessage ??
+            "The selected model returned an empty response. Please retry or choose another model."
+        );
+      }
       mutate(unstable_serialize(getChatHistoryPaginationKey));
     },
     sendAutomaticallyWhen: ({ messages: currentMessages }) => {
@@ -179,6 +201,9 @@ export function ActiveChatProvider({ children }: { children: ReactNode }) {
     if (status === "submitted" || status === "ready" || status === "error") {
       setWaitingStatus(undefined);
     }
+    if (status === "submitted" || status === "streaming") {
+      setResponseErrorMessage(null);
+    }
   }, [status, setWaitingStatus]);
 
   const loadedChatIds = useRef(new Set<string>());
@@ -201,6 +226,7 @@ export function ActiveChatProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (prevChatIdRef.current !== chatId) {
       prevChatIdRef.current = chatId;
+      setResponseErrorMessage(null);
       if (isNewChat) {
         setMessages([]);
       }
@@ -264,6 +290,7 @@ export function ActiveChatProvider({ children }: { children: ReactNode }) {
       isReadonly,
       messages,
       regenerate,
+      responseErrorMessage,
       sendMessage,
       setCurrentModelId,
       setInput,
@@ -292,6 +319,7 @@ export function ActiveChatProvider({ children }: { children: ReactNode }) {
       votes,
       currentModelId,
       showCreditCardAlert,
+      responseErrorMessage,
     ]
   );
 

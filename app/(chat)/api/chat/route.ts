@@ -42,7 +42,7 @@ import {
   updateMessage,
 } from "@/lib/db/queries";
 import type { DBMessage } from "@/lib/db/schema";
-import { ChatbotError } from "@/lib/errors";
+import { KoluError } from "@/lib/errors";
 import { checkIpRateLimit } from "@/lib/ratelimit";
 import type { ChatMessage, WaitingStatusData } from "@/lib/types";
 import { convertToUIMessages, generateUUID } from "@/lib/utils";
@@ -56,6 +56,23 @@ function isModelStreamActivity(chunk: { type: string }) {
   return !["start", "start-step", "finish-step", "finish", "raw"].includes(
     chunk.type
   );
+}
+
+function formatModelError(error: unknown, modelName: string) {
+  const detail = error instanceof Error ? error.message : String(error);
+  if (
+    detail.includes(
+      "AI Gateway requires a valid credit card on file to service requests"
+    )
+  ) {
+    return "AI Gateway requires a valid credit card on file to service requests. Please visit https://vercel.com/d?to=%2F%5Bteam%5D%2F%7E%2Fai%3Fmodal%3Dadd-credit-card to add a card and unlock your free credits.";
+  }
+
+  if (detail.includes("Free tier users do not have access to this model")) {
+    return `${modelName} requires AI Gateway credits. Switch to a free-tier model or add credits.`;
+  }
+
+  return `${modelName} couldn't respond. Please try again or choose another model.`;
 }
 
 function getStreamContext() {
@@ -75,7 +92,7 @@ export async function POST(request: Request) {
     const json = await request.json();
     requestBody = postRequestBodySchema.parse(json);
   } catch {
-    return new ChatbotError("bad_request:api").toResponse();
+    return new KoluError("bad_request:api").toResponse();
   }
 
   try {
@@ -88,11 +105,11 @@ export async function POST(request: Request) {
     ]);
 
     if (botIdResult?.isBot) {
-      return new ChatbotError("forbidden:api").toResponse();
+      return new KoluError("forbidden:api").toResponse();
     }
 
     if (!session?.user) {
-      return new ChatbotError("unauthorized:chat").toResponse();
+      return new KoluError("unauthorized:chat").toResponse();
     }
 
     const chatModel = allowedModelIds.has(selectedChatModel)
@@ -109,7 +126,7 @@ export async function POST(request: Request) {
     });
 
     if (messageCount > entitlementsByUserType[userType].maxMessagesPerHour) {
-      return new ChatbotError("rate_limit:chat").toResponse();
+      return new KoluError("rate_limit:chat").toResponse();
     }
 
     const isToolApprovalFlow = Boolean(messages);
@@ -120,7 +137,7 @@ export async function POST(request: Request) {
 
     if (chat) {
       if (chat.userId !== session.user.id) {
-        return new ChatbotError("forbidden:chat").toResponse();
+        return new KoluError("forbidden:chat").toResponse();
       }
       messagesFromDb = await getMessagesByChatId({ id });
     } else if (message?.role === "user") {
@@ -201,6 +218,7 @@ export async function POST(request: Request) {
     const supportsTools = capabilities?.tools === true;
 
     const modelMessages = await convertToModelMessages(uiMessages);
+    let modelErrorMessage: string | null = null;
 
     const stream = createUIMessageStream({
       execute: async ({ writer: dataStream }) => {
@@ -303,11 +321,9 @@ export async function POST(request: Request) {
 
             console.error("[chat] streamText provider error", {
               cause: errorDetails.cause,
-              errorName:
-                error instanceof Error ? error.name : typeof error,
+              errorName: error instanceof Error ? error.name : typeof error,
               isRetryable: errorDetails.isRetryable,
-              message:
-                error instanceof Error ? error.message : String(error),
+              message: error instanceof Error ? error.message : String(error),
               modelId: chatModel,
               modelName,
               requestId: request.headers.get("x-vercel-id"),
@@ -353,21 +369,15 @@ export async function POST(request: Request) {
             // Every chat model in the picker is a reasoning model, so always
             // stream reasoning to the UI. Capability lookups can fail silently
             // and would otherwise hide reasoning output.
-            sendReasoning: true,
-            onError(error) {
-              const detail =
-                error instanceof Error ? error.message : String(error);
-
-              if (
-                detail.includes(
-                  "AI Gateway requires a valid credit card on file to service requests"
-                )
-              ) {
-                return "AI Gateway requires a valid credit card on file to service requests. Please activate AI Gateway billing.";
-              }
-
-              return `${modelName} failed: ${detail.slice(0, 300)}`;
+            onError: (error) => {
+              console.error("[chat] model response stream failed", {
+                chatModel,
+                error,
+              });
+              modelErrorMessage = formatModelError(error, modelName);
+              return modelErrorMessage;
             },
+            sendReasoning: true,
             stream: result.stream,
           })
         );
@@ -384,6 +394,23 @@ export async function POST(request: Request) {
       },
       generateId: generateUUID,
       onEnd: async ({ messages: finishedMessages }) => {
+        const lastAssistantMessage = [...finishedMessages]
+          .reverse()
+          .find((finishedMessage) => finishedMessage.role === "assistant");
+
+        if (lastAssistantMessage?.parts.length === 0 && !modelErrorMessage) {
+          modelErrorMessage = `${modelConfig?.name ?? chatModel} returned an empty response. Please retry or choose another model.`;
+        }
+
+        const getPersistedParts = (
+          finishedMessage: (typeof finishedMessages)[number]
+        ) =>
+          finishedMessage.id === lastAssistantMessage?.id &&
+          finishedMessage.parts.length === 0 &&
+          modelErrorMessage
+            ? [{ text: modelErrorMessage, type: "text" as const }]
+            : finishedMessage.parts;
+
         if (isToolApprovalFlow) {
           await Promise.all(
             finishedMessages.map(async (finishedMsg) => {
@@ -393,7 +420,7 @@ export async function POST(request: Request) {
               if (existingMsg) {
                 await updateMessage({
                   id: finishedMsg.id,
-                  parts: finishedMsg.parts,
+                  parts: getPersistedParts(finishedMsg),
                 });
                 return;
               }
@@ -405,7 +432,7 @@ export async function POST(request: Request) {
                     chatId: id,
                     createdAt: new Date(),
                     id: finishedMsg.id,
-                    parts: finishedMsg.parts,
+                    parts: getPersistedParts(finishedMsg),
                     role: finishedMsg.role,
                   },
                 ],
@@ -419,7 +446,7 @@ export async function POST(request: Request) {
               chatId: id,
               createdAt: new Date(),
               id: currentMessage.id,
-              parts: currentMessage.parts,
+              parts: getPersistedParts(currentMessage),
               role: currentMessage.role,
             })),
           });
@@ -437,17 +464,12 @@ export async function POST(request: Request) {
           statusCode: errorDetails?.statusCode,
           url: errorDetails?.url,
         });
-        if (
-          error instanceof Error &&
-          error.message?.includes(
-            "AI Gateway requires a valid credit card on file to service requests"
-          )
-        ) {
-          return "AI Gateway requires a valid credit card on file to service requests. Please visit https://vercel.com/d?to=%2F%5Bteam%5D%2F%7E%2Fai%3Fmodal%3Dadd-credit-card to add a card and unlock your free credits.";
-        }
-        const detail =
-          error instanceof Error ? error.message : String(error);
-        return `${modelConfig?.name ?? chatModel} failed: ${detail.slice(0, 300)}`;
+        const formattedError = formatModelError(
+          error,
+          modelConfig?.name ?? chatModel
+        );
+        modelErrorMessage = formattedError;
+        return formattedError;
       },
       originalMessages: isToolApprovalFlow ? uiMessages : undefined,
     });
@@ -476,7 +498,7 @@ export async function POST(request: Request) {
   } catch (error) {
     const vercelId = request.headers.get("x-vercel-id");
 
-    if (error instanceof ChatbotError) {
+    if (error instanceof KoluError) {
       return error.toResponse();
     }
 
@@ -486,11 +508,11 @@ export async function POST(request: Request) {
         "AI Gateway requires a valid credit card on file to service requests"
       )
     ) {
-      return new ChatbotError("bad_request:activate_gateway").toResponse();
+      return new KoluError("bad_request:activate_gateway").toResponse();
     }
 
     console.error("Unhandled error in chat API:", error, { vercelId });
-    return new ChatbotError("offline:chat").toResponse();
+    return new KoluError("offline:chat").toResponse();
   }
 }
 
@@ -499,19 +521,19 @@ export async function DELETE(request: Request) {
   const id = searchParams.get("id");
 
   if (!id) {
-    return new ChatbotError("bad_request:api").toResponse();
+    return new KoluError("bad_request:api").toResponse();
   }
 
   const session = await auth();
 
   if (!session?.user) {
-    return new ChatbotError("unauthorized:chat").toResponse();
+    return new KoluError("unauthorized:chat").toResponse();
   }
 
   const chat = await getChatById({ id });
 
   if (chat?.userId !== session.user.id) {
-    return new ChatbotError("forbidden:chat").toResponse();
+    return new KoluError("forbidden:chat").toResponse();
   }
 
   const deletedChat = await deleteChatById({ id });
