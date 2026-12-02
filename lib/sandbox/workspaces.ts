@@ -1,5 +1,6 @@
-import { relative, resolve, sep } from "node:path";
 import "server-only";
+
+import { relative, resolve, sep } from "node:path";
 
 import { and, desc, eq, isNull } from "drizzle-orm";
 import { db } from "@/lib/db/queries";
@@ -10,6 +11,7 @@ import {
   type AgentSandbox,
 } from "@/lib/db/schema";
 import { generateUUID } from "@/lib/utils";
+import { normalizeWorkspaceKey } from "@/lib/sandbox/workspace-identity";
 import {
   createRuntime,
   getRuntime,
@@ -120,10 +122,7 @@ export async function createOwnedSandbox({
   name?: string;
   workspaceKey?: string;
 }): Promise<AgentSandbox & { state: string }> {
-  const safeKey = workspaceKey.trim().toLowerCase();
-  if (!/^[a-z0-9][a-z0-9._-]{0,63}$/.test(safeKey)) {
-    throw new Error("Workspace key must use letters, numbers, dots, underscores or hyphens.");
-  }
+  const safeKey = normalizeWorkspaceKey(workspaceKey);
 
   const [existing] = await db
     .select()
@@ -482,6 +481,40 @@ export async function stopOwnedProcess(userId: string, workspaceId: string, proc
     .set({ status: "stopped", stoppedAt: new Date(), updatedAt: new Date() })
     .where(eq(computerProcess.id, processId));
   return { stopped: true, processId };
+}
+
+export async function restartOwnedProcess(userId: string, workspaceId: string, processId: string) {
+  const { sandbox } = await getOwnedSandbox(userId, workspaceId);
+  const [process] = await db
+    .select()
+    .from(computerProcess)
+    .where(
+      and(
+        eq(computerProcess.id, processId),
+        eq(computerProcess.userId, userId),
+        eq(computerProcess.workspaceId, workspaceId)
+      )
+    )
+    .limit(1);
+  if (!process) throw new Error("Process not found");
+  if (!process.scriptPath.startsWith(`${WORKSPACE_MOUNT}/.kolu/processes/`)) {
+    throw new Error("Invalid managed process path");
+  }
+  if (process.pid) {
+    await sandbox.process.run(`kill ${process.pid} 2>/dev/null || true`);
+  }
+  const quote = (value: string) => `'${value.replace(/'/g, "'\\''")}'`;
+  const result = await sandbox.process.run(
+    `nohup bash ${quote(process.scriptPath)} >> ${quote(process.logPath)} 2>&1 < /dev/null & echo $!`,
+    { cwd: WORKSPACE_MOUNT, timeoutSeconds: 10 }
+  );
+  const pid = Number(result.output.trim().split("\\n").at(-1));
+  if (!Number.isInteger(pid) || pid <= 0) throw new Error("The process could not be restarted.");
+  await db
+    .update(computerProcess)
+    .set({ pid, status: "running", startedAt: new Date(), stoppedAt: null, updatedAt: new Date() })
+    .where(eq(computerProcess.id, processId));
+  return { processId, pid, restarted: true };
 }
 
 export async function readOwnedProcessLogs(userId: string, workspaceId: string, processId: string) {
