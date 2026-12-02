@@ -1,0 +1,432 @@
+import "server-only";
+
+import { and, desc, eq, isNull } from "drizzle-orm";
+import { db } from "@/lib/db/queries";
+import {
+  agentSandbox,
+  computerProcess,
+  computerSnapshot,
+  type AgentSandbox,
+} from "@/lib/db/schema";
+import { generateUUID } from "@/lib/utils";
+import {
+  createRuntime,
+  getComputerProvider,
+  getRuntime,
+  getWorkspaceVolume,
+} from "@/lib/sandbox/provider";
+
+const WORKSPACE_MOUNT = "/workspace";
+
+async function updateWorkspace(
+  userId: string,
+  workspaceId: string,
+  values: Partial<typeof agentSandbox.$inferInsert>
+) {
+  const [row] = await db
+    .update(agentSandbox)
+    .set({ ...values, updatedAt: new Date() })
+    .where(and(eq(agentSandbox.id, workspaceId), eq(agentSandbox.userId, userId)))
+    .returning();
+  if (!row) throw new Error("Computer workspace not found");
+  return row;
+}
+
+async function activateRuntime(row: AgentSandbox) {
+  if (row.providerSandboxId.startsWith("pending:")) {
+    throw new Error("Computer workspace is still being provisioned. Retry shortly.");
+  }
+  const sandbox = await getRuntime(row.providerSandboxId);
+  if (sandbox.state === "error" && sandbox.recoverable) {
+    await sandbox.recover();
+  } else if (sandbox.state !== "started") {
+    await sandbox.start();
+  }
+  await sandbox.refreshActivity();
+  await updateWorkspace(row.userId, row.id, {
+    state: "running",
+    lastActivityAt: new Date(),
+    archivedAt: null,
+  });
+  return sandbox;
+}
+
+export async function createOwnedSandbox({
+  userId,
+  name,
+  workspaceKey = "default",
+}: {
+  userId: string;
+  name?: string;
+  workspaceKey?: string;
+}): Promise<AgentSandbox & { state: string }> {
+  const safeKey = workspaceKey.trim().toLowerCase();
+  if (!/^[a-z0-9][a-z0-9._-]{0,63}$/.test(safeKey)) {
+    throw new Error("Workspace key must use letters, numbers, dots, underscores or hyphens.");
+  }
+
+  const [existing] = await db
+    .select()
+    .from(agentSandbox)
+    .where(
+      and(
+        eq(agentSandbox.userId, userId),
+        eq(agentSandbox.workspaceKey, safeKey),
+        isNull(agentSandbox.deletedAt)
+      )
+    )
+    .limit(1);
+
+  if (existing) {
+    if (!existing.volumeId) {
+      throw new Error(
+        "This is a legacy Computer without durable storage. Create a new named workspace to keep new work persistent."
+      );
+    }
+    const sandbox = await activateRuntime(existing);
+    const [fresh] = await db
+      .select()
+      .from(agentSandbox)
+      .where(eq(agentSandbox.id, existing.id))
+      .limit(1);
+    return { ...fresh, state: String(sandbox.state ?? "started") };
+  }
+
+  const workspaceId = generateUUID();
+  const [created] = await db
+    .insert(agentSandbox)
+    .values({
+      id: workspaceId,
+      name: name ?? "My Computer",
+      provider: "daytona",
+      providerSandboxId: `pending:${workspaceId}`,
+      state: "provisioning",
+      userId,
+      workspaceKey: safeKey,
+    })
+    .onConflictDoNothing({
+      target: [agentSandbox.userId, agentSandbox.workspaceKey],
+    })
+    .returning();
+
+  if (!created) {
+    const [raced] = await db
+      .select()
+      .from(agentSandbox)
+      .where(
+        and(
+          eq(agentSandbox.userId, userId),
+          eq(agentSandbox.workspaceKey, safeKey),
+          isNull(agentSandbox.deletedAt)
+        )
+      )
+      .limit(1);
+    if (!raced) throw new Error("Computer workspace creation conflicted. Retry.");
+    if (raced.state === "provisioning") {
+      throw new Error("Computer workspace is being provisioned. Retry shortly.");
+    }
+    if (!raced.volumeId) throw new Error("Computer workspace storage is unavailable.");
+    const sandbox = await activateRuntime(raced);
+    return { ...raced, state: String(sandbox.state ?? "started") };
+  }
+
+  try {
+    const volume = await getWorkspaceVolume();
+    const sandbox = await createRuntime({
+      name: name ?? "Kolu Computer",
+      userId,
+      workspaceId,
+      volumeId: volume.id,
+    });
+    const row = await updateWorkspace(userId, workspaceId, {
+      providerSandboxId: sandbox.id,
+      volumeId: volume.id,
+      state: "running",
+      lastActivityAt: new Date(),
+    });
+    return { ...row, state: String(sandbox.state ?? "started") };
+  } catch (error) {
+    await updateWorkspace(userId, workspaceId, { state: "error" }).catch(() => null);
+    throw error;
+  }
+}
+
+export function listOwnedSandboxes(userId: string) {
+  return db
+    .select()
+    .from(agentSandbox)
+    .where(and(eq(agentSandbox.userId, userId), isNull(agentSandbox.deletedAt)))
+    .orderBy(desc(agentSandbox.updatedAt))
+    .limit(50);
+}
+
+export async function getOwnedSandbox(
+  userId: string,
+  rowId: string
+): Promise<{ row: AgentSandbox; sandbox: Awaited<ReturnType<typeof getRuntime>> }> {
+  const [row] = await db
+    .select()
+    .from(agentSandbox)
+    .where(
+      and(
+        eq(agentSandbox.id, rowId),
+        eq(agentSandbox.userId, userId),
+        isNull(agentSandbox.deletedAt)
+      )
+    )
+    .limit(1);
+  if (!row) throw new Error("Computer workspace not found");
+  const sandbox = await activateRuntime(row);
+  return { row, sandbox };
+}
+
+export async function markSandboxDeleted(userId: string, rowId: string) {
+  await db
+    .update(agentSandbox)
+    .set({ deletedAt: new Date(), state: "stopped", updatedAt: new Date() })
+    .where(and(eq(agentSandbox.id, rowId), eq(agentSandbox.userId, userId)));
+}
+
+export async function deleteOwnedSandbox(userId: string, rowId: string) {
+  const { row, sandbox } = await getOwnedSandbox(userId, rowId);
+  if (row.volumeId) {
+    // The volume is shared, so remove only this workspace's isolated subpath.
+    await sandbox.process.run(
+      "find /workspace -mindepth 1 -maxdepth 1 -exec rm -rf -- {} +",
+      { timeoutSeconds: 120 }
+    );
+  }
+  await sandbox.delete(120, true);
+  await markSandboxDeleted(userId, row.id);
+}
+
+export async function pauseOwnedComputer(userId: string, rowId: string) {
+  const { sandbox } = await getOwnedSandbox(userId, rowId);
+  await sandbox.pause();
+  return updateWorkspace(userId, rowId, { state: "paused", lastActivityAt: new Date() });
+}
+
+export async function resumeOwnedComputer(userId: string, rowId: string) {
+  const { sandbox } = await getOwnedSandbox(userId, rowId);
+  await sandbox.start();
+  await sandbox.refreshActivity();
+  return updateWorkspace(userId, rowId, { state: "running", lastActivityAt: new Date() });
+}
+
+export async function createOwnedSnapshot(userId: string, rowId: string, notes?: string) {
+  const { row, sandbox } = await getOwnedSandbox(userId, rowId);
+  const snapshotName = `kolu-${row.id.slice(0, 8)}-${Date.now()}`;
+  await sandbox.createSnapshot(snapshotName, 300);
+  const [snapshot] = await db
+    .insert(computerSnapshot)
+    .values({
+      name: snapshotName,
+      notes: notes ?? null,
+      providerSnapshotId: snapshotName,
+      userId,
+      workspaceId: row.id,
+    })
+    .returning();
+  await updateWorkspace(userId, row.id, {
+    lastSnapshotId: snapshotName,
+    lastActivityAt: new Date(),
+  });
+  return snapshot;
+}
+
+export async function listOwnedSnapshots(userId: string, rowId: string) {
+  return db
+    .select()
+    .from(computerSnapshot)
+    .where(and(eq(computerSnapshot.userId, userId), eq(computerSnapshot.workspaceId, rowId)))
+    .orderBy(desc(computerSnapshot.createdAt))
+    .limit(50);
+}
+
+export async function restoreOwnedSnapshot(userId: string, rowId: string, snapshotRowId: string) {
+  const { row, sandbox: oldSandbox } = await getOwnedSandbox(userId, rowId);
+  const [snapshot] = await db
+    .select()
+    .from(computerSnapshot)
+    .where(
+      and(
+        eq(computerSnapshot.id, snapshotRowId),
+        eq(computerSnapshot.userId, userId),
+        eq(computerSnapshot.workspaceId, rowId)
+      )
+    )
+    .limit(1);
+  if (!snapshot) throw new Error("Snapshot not found for this Computer workspace");
+  if (!row.volumeId) throw new Error("Persistent workspace storage is not configured");
+
+  const replacement = await createRuntime({
+    name: row.name ?? "Kolu Computer",
+    userId,
+    workspaceId: row.id,
+    volumeId: row.volumeId,
+    snapshotId: snapshot.providerSnapshotId,
+  });
+  await updateWorkspace(userId, row.id, {
+    providerSandboxId: replacement.id,
+    state: "running",
+    lastSnapshotId: snapshot.providerSnapshotId,
+    lastActivityAt: new Date(),
+    archivedAt: null,
+  });
+  await oldSandbox.delete(120, true).catch(() => null);
+  return { restored: true, snapshot: snapshot.name, sandboxId: row.id };
+}
+
+export async function startOwnedProcess({
+  userId,
+  workspaceId,
+  command,
+  cwd,
+  port,
+}: {
+  userId: string;
+  workspaceId: string;
+  command: string;
+  cwd?: string;
+  port?: number;
+}) {
+  const { sandbox } = await getOwnedSandbox(userId, workspaceId);
+  const id = generateUUID();
+  const base = `${WORKSPACE_MOUNT}/.kolu/processes/${id}`;
+  const scriptPath = `${base}.sh`;
+  const logPath = `${base}.log`;
+  const pidPath = `${base}.pid`;
+  const quote = (value: string) => `'${value.replace(/'/g, "'\\''")}'`;
+  const script = [
+    "#!/usr/bin/env bash",
+    "set -e",
+    cwd ? `cd -- ${quote(cwd)}` : `cd -- ${WORKSPACE_MOUNT}`,
+    command,
+    "",
+  ].join("\n");
+
+  await sandbox.process.run(`mkdir -p ${quote(`${WORKSPACE_MOUNT}/.kolu/processes`)}`);
+  await sandbox.fs.writeText(scriptPath, script);
+  const result = await sandbox.process.run(
+    `nohup bash ${quote(scriptPath)} > ${quote(logPath)} 2>&1 < /dev/null & echo $! > ${quote(pidPath)}; cat ${quote(pidPath)}`,
+    { cwd: WORKSPACE_MOUNT, timeoutSeconds: 10 }
+  );
+  const pid = Number(result.output.trim().split("\n").at(-1));
+  if (!Number.isInteger(pid) || pid <= 0) {
+    throw new Error("The process could not be started.");
+  }
+  const [process] = await db
+    .insert(computerProcess)
+    .values({
+      command,
+      cwd: cwd ?? null,
+      id: id,
+      logPath,
+      pid,
+      port: port ?? null,
+      processKey: id,
+      scriptPath,
+      startedAt: new Date(),
+      status: "running",
+      userId,
+      workspaceId,
+    })
+    .returning();
+  return { id: process.id, pid, port: process.port, status: process.status };
+}
+
+export async function listOwnedProcesses(userId: string, workspaceId: string) {
+  return db
+    .select()
+    .from(computerProcess)
+    .where(and(eq(computerProcess.userId, userId), eq(computerProcess.workspaceId, workspaceId)))
+    .orderBy(desc(computerProcess.createdAt))
+    .limit(50);
+}
+
+export async function inspectOwnedProcess(userId: string, workspaceId: string, processId: string) {
+  const { sandbox } = await getOwnedSandbox(userId, workspaceId);
+  const [process] = await db
+    .select()
+    .from(computerProcess)
+    .where(
+      and(
+        eq(computerProcess.id, processId),
+        eq(computerProcess.userId, userId),
+        eq(computerProcess.workspaceId, workspaceId)
+      )
+    )
+    .limit(1);
+  if (!process) throw new Error("Process not found");
+  const statusResult = process.pid
+    ? await sandbox.process.run(`kill -0 ${process.pid} 2>/dev/null && echo running || echo stopped`)
+    : { output: "unknown" };
+  const status = statusResult.output.trim().endsWith("running") ? "running" : "stopped";
+  const [updated] = await db
+    .update(computerProcess)
+    .set({
+      lastCheckedAt: new Date(),
+      status,
+      stoppedAt: status === "stopped" ? process.stoppedAt ?? new Date() : null,
+      updatedAt: new Date(),
+    })
+    .where(eq(computerProcess.id, processId))
+    .returning();
+  return { ...updated, status };
+}
+
+export async function stopOwnedProcess(userId: string, workspaceId: string, processId: string) {
+  const { sandbox } = await getOwnedSandbox(userId, workspaceId);
+  const [process] = await db
+    .select()
+    .from(computerProcess)
+    .where(
+      and(
+        eq(computerProcess.id, processId),
+        eq(computerProcess.userId, userId),
+        eq(computerProcess.workspaceId, workspaceId)
+      )
+    )
+    .limit(1);
+  if (!process) throw new Error("Process not found");
+  if (process.pid) {
+    await sandbox.process.run(`kill ${process.pid} 2>/dev/null || true`);
+  }
+  await db
+    .update(computerProcess)
+    .set({ status: "stopped", stoppedAt: new Date(), updatedAt: new Date() })
+    .where(eq(computerProcess.id, processId));
+  return { stopped: true, processId };
+}
+
+export async function readOwnedProcessLogs(userId: string, workspaceId: string, processId: string) {
+  const { sandbox } = await getOwnedSandbox(userId, workspaceId);
+  const [process] = await db
+    .select()
+    .from(computerProcess)
+    .where(
+      and(
+        eq(computerProcess.id, processId),
+        eq(computerProcess.userId, userId),
+        eq(computerProcess.workspaceId, workspaceId)
+      )
+    )
+    .limit(1);
+  if (!process) throw new Error("Process not found");
+  const result = await sandbox.process.run(`tail -c 8000 -- '${process.logPath}' 2>/dev/null || true`);
+  return { logs: result.output, processId };
+}
+
+export async function getOwnedRuntimeStatus(userId: string, workspaceId: string) {
+  const { row, sandbox } = await getOwnedSandbox(userId, workspaceId);
+  await sandbox.refreshData();
+  return {
+    archivedAt: row.archivedAt?.toISOString() ?? null,
+    lastActivityAt: row.lastActivityAt?.toISOString() ?? null,
+    lastSnapshotId: row.lastSnapshotId,
+    runtimeState: sandbox.state ?? "unknown",
+    sandboxId: row.id,
+    storage: row.volumeId ? "persistent" : "legacy-ephemeral",
+    workspaceKey: row.workspaceKey,
+  };
+}
