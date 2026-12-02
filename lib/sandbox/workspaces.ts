@@ -1,3 +1,4 @@
+import { relative, resolve, sep } from "node:path";
 import "server-only";
 
 import { and, desc, eq, isNull } from "drizzle-orm";
@@ -16,6 +17,10 @@ import {
 } from "@/lib/sandbox/provider";
 
 const WORKSPACE_MOUNT = "/workspace";
+
+function isMissingRuntime(error: unknown) {
+  return error instanceof Error && /404|not found|does not exist|destroyed/i.test(error.message);
+}
 
 async function updateWorkspace(
   userId: string,
@@ -72,7 +77,7 @@ async function activateRuntime(row: AgentSandbox) {
     sandbox = await getRuntime(row.providerSandboxId);
     previousState = sandbox.state;
   } catch (error) {
-    if (!row.volumeId) throw error;
+    if (!isMissingRuntime(error) || !row.volumeId) throw error;
     sandbox = await createRuntime({
       name: row.name ?? "Kolu Computer",
       userId: row.userId,
@@ -263,7 +268,6 @@ export async function pauseOwnedComputer(userId: string, rowId: string) {
 
 export async function resumeOwnedComputer(userId: string, rowId: string) {
   const { sandbox } = await getOwnedSandbox(userId, rowId);
-  await sandbox.start();
   await sandbox.refreshActivity();
   return updateWorkspace(userId, rowId, { state: "running", lastActivityAt: new Date() });
 }
@@ -367,6 +371,11 @@ export async function startOwnedProcess({
   port?: number;
 }) {
   const { sandbox } = await getOwnedSandbox(userId, workspaceId);
+  const workingDirectory = resolve(WORKSPACE_MOUNT, cwd ?? ".");
+  const relativeDirectory = relative(WORKSPACE_MOUNT, workingDirectory);
+  if (relativeDirectory === ".." || relativeDirectory.startsWith(`..${sep}`) || relativeDirectory.startsWith("/")) {
+    throw new Error("Managed processes must run inside the persistent /workspace directory.");
+  }
   const id = generateUUID();
   const base = `${WORKSPACE_MOUNT}/.kolu/processes/${id}`;
   const scriptPath = `${base}.sh`;
@@ -376,7 +385,7 @@ export async function startOwnedProcess({
   const script = [
     "#!/usr/bin/env bash",
     "set -e",
-    cwd ? `cd -- ${quote(cwd)}` : `cd -- ${WORKSPACE_MOUNT}`,
+    `cd -- ${quote(workingDirectory)}`,
     command,
     "",
   ].join("\n");
@@ -395,7 +404,7 @@ export async function startOwnedProcess({
     .insert(computerProcess)
     .values({
       command,
-      cwd: cwd ?? null,
+      cwd: workingDirectory,
       id: id,
       logPath,
       pid,
