@@ -13,6 +13,12 @@ export async function proxy(request: NextRequest) {
     return NextResponse.next();
   }
 
+  // QStash calls these routes without a browser session. Each one verifies
+  // QStash's request signature instead.
+  if (pathname.startsWith("/api/agent/callback")) {
+    return NextResponse.next();
+  }
+
   const token = await getToken({
     req: request,
     secret: process.env.AUTH_SECRET,
