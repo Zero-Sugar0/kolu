@@ -1,0 +1,91 @@
+import { z } from "zod";
+import { auth } from "@/app/(auth)/auth";
+import {
+  AppsServiceError,
+  createManagedConnectionLink,
+  getAppsCatalogPage,
+} from "@/lib/apps";
+
+function serviceErrorResponse(error: unknown) {
+  if (error instanceof AppsServiceError) {
+    return Response.json({ error: error.message }, { status: error.status });
+  }
+  console.error("[apps] Apps service request failed", error);
+  return Response.json(
+    { error: "Apps are temporarily unavailable. Please try again." },
+    { status: 503 }
+  );
+}
+
+export async function GET(request: Request) {
+  const session = await auth();
+  if (!session?.user?.id) {
+    return Response.json({ error: "Sign in to browse Apps." }, { status: 401 });
+  }
+
+  const { searchParams } = new URL(request.url);
+  const rawPage = Number(searchParams.get("page") ?? "1");
+  const page = Number.isInteger(rawPage) && rawPage > 0 ? rawPage : 1;
+  const search = (searchParams.get("search") ?? "").slice(0, 120);
+  const category = (searchParams.get("category") ?? "").slice(0, 80);
+
+  try {
+    const result = await getAppsCatalogPage({
+      category: category || undefined,
+      page,
+      search,
+      userId: session.user.id,
+    });
+    return Response.json(result, {
+      headers: { "Cache-Control": "private, no-store, max-age=0" },
+    });
+  } catch (error) {
+    return serviceErrorResponse(error);
+  }
+}
+
+const connectRequestSchema = z.object({
+  slug: z
+    .string()
+    .min(1)
+    .max(120)
+    .regex(/^[a-zA-Z0-9_-]+$/),
+});
+
+export async function POST(request: Request) {
+  const session = await auth();
+  if (!session?.user?.id) {
+    return Response.json(
+      { error: "Sign in to connect an app." },
+      { status: 401 }
+    );
+  }
+
+  let body: z.infer<typeof connectRequestSchema>;
+  try {
+    body = connectRequestSchema.parse(await request.json());
+  } catch {
+    return Response.json(
+      { error: "Choose a valid app to connect." },
+      { status: 400 }
+    );
+  }
+
+  try {
+    const callbackUrl = new URL(
+      `${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/apps`,
+      request.url
+    );
+    callbackUrl.searchParams.set("connected", body.slug);
+    const result = await createManagedConnectionLink({
+      callbackUrl: callbackUrl.toString(),
+      slug: body.slug,
+      userId: session.user.id,
+    });
+    return Response.json(result, {
+      headers: { "Cache-Control": "private, no-store, max-age=0" },
+    });
+  } catch (error) {
+    return serviceErrorResponse(error);
+  }
+}

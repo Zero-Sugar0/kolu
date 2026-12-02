@@ -12,6 +12,7 @@ import {
   ToolHeader,
   ToolInput,
   ToolOutput,
+  type ToolPart,
 } from "../ai-elements/tool";
 import { useDataStream } from "./data-stream-provider";
 import { DocumentToolResult } from "./document";
@@ -37,6 +38,63 @@ function WaitingText() {
       </Shimmer>
     </div>
   );
+}
+
+function getAppsToolTitle(toolType: string) {
+  const name = toolType.toLowerCase();
+  if (name.includes("search_tools")) {
+    return "Apps · Find tools";
+  }
+  if (name.includes("manage_connections")) {
+    return "Apps · Connect account";
+  }
+  if (name.includes("execute_tool")) {
+    return "Apps · Run action";
+  }
+  if (name.includes("workbench")) {
+    return "Apps · Workbench";
+  }
+  return "Apps · Tool activity";
+}
+
+function findHostedConnectionUrl(value: unknown, depth = 0): string | null {
+  if (depth > 5) {
+    return null;
+  }
+  if (typeof value === "string") {
+    try {
+      const url = new URL(value);
+      const isHostedDomain = ["composio.dev", "composio.com"].some(
+        (domain) =>
+          url.hostname === domain || url.hostname.endsWith(`.${domain}`)
+      );
+      return url.protocol === "https:" && isHostedDomain
+        ? url.toString()
+        : null;
+    } catch {
+      return null;
+    }
+  }
+  if (Array.isArray(value)) {
+    for (const item of value) {
+      const found = findHostedConnectionUrl(item, depth + 1);
+      if (found) {
+        return found;
+      }
+    }
+    return null;
+  }
+  if (value && typeof value === "object") {
+    for (const [key, item] of Object.entries(value)) {
+      if (/url|link|redirect/i.test(key)) {
+        const found = findHostedConnectionUrl(item, depth + 1);
+        if (found) {
+          return found;
+        }
+      }
+    }
+  }
+  return null;
 }
 
 function ToolApprovalActions({
@@ -119,7 +177,8 @@ const PurePreviewMessage = ({
       (part.type === "reasoning" &&
         "text" in part &&
         part.text?.trim().length > 0) ||
-      part.type.startsWith("tool-")
+      part.type.startsWith("tool-") ||
+      part.type === "dynamic-tool"
   );
   const isThinking = isAssistant && isLoading && !hasAnyContent;
 
@@ -331,6 +390,63 @@ const PurePreviewMessage = ({
                     />
                   )
                 }
+              />
+            )}
+          </ToolContent>
+        </Tool>
+      );
+    }
+
+    if (type === "dynamic-tool" || type.startsWith("tool-")) {
+      const appTool = part as unknown as {
+        errorText?: string;
+        input?: ToolPart["input"];
+        output?: ToolPart["output"];
+        state: ToolPart["state"];
+        toolCallId: string;
+        toolName?: string;
+      };
+      const hostedConnectionUrl = findHostedConnectionUrl(appTool.output);
+
+      return (
+        <Tool
+          className="w-[min(100%,450px)]"
+          defaultOpen={appTool.state !== "output-available"}
+          key={appTool.toolCallId}
+        >
+          <ToolHeader
+            state={appTool.state}
+            title={getAppsToolTitle(appTool.toolName ?? type)}
+            type="tool-requestSuggestions"
+          />
+          <ToolContent>
+            {(appTool.state === "input-available" ||
+              appTool.state === "input-streaming") &&
+              appTool.input !== undefined && (
+                <ToolInput input={appTool.input} />
+              )}
+            {hostedConnectionUrl ? (
+              <a
+                className="inline-flex min-h-10 items-center rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground transition-opacity hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                href={hostedConnectionUrl}
+                rel="noreferrer noopener"
+                target="_blank"
+              >
+                Continue app connection
+              </a>
+            ) : null}
+            {appTool.state === "output-available" && (
+              <ToolOutput
+                errorText={appTool.errorText}
+                output={appTool.output}
+              />
+            )}
+            {appTool.state === "output-error" && (
+              <ToolOutput
+                errorText={
+                  appTool.errorText ?? "The app action could not be completed."
+                }
+                output={undefined}
               />
             )}
           </ToolContent>

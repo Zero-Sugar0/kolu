@@ -24,15 +24,13 @@ import {
 } from "@/lib/ai/models";
 import { type RequestHints, systemPrompt } from "@/lib/ai/prompts";
 import { getLanguageModel } from "@/lib/ai/providers";
-import {
-  BUSINESS_TOOL_NAMES,
-  createBusinessTools,
-} from "@/lib/ai/tools/business";
+import { getAppsAgentTools } from "@/lib/ai/tools/apps";
+import { createBusinessTools } from "@/lib/ai/tools/business";
 import { createDocument } from "@/lib/ai/tools/create-document";
 import { editDocument } from "@/lib/ai/tools/edit-document";
 import { getWeather } from "@/lib/ai/tools/get-weather";
 import { requestSuggestions } from "@/lib/ai/tools/request-suggestions";
-import { createSandboxTools, SANDBOX_TOOL_NAMES } from "@/lib/ai/tools/sandbox";
+import { createSandboxTools } from "@/lib/ai/tools/sandbox";
 import { updateDocument } from "@/lib/ai/tools/update-document";
 import { isProductionEnvironment } from "@/lib/constants";
 import {
@@ -289,22 +287,45 @@ export async function POST(request: Request) {
           clearHealthCheckTimer();
         };
 
+        const appsTools = supportsTools
+          ? await getAppsAgentTools(session.user.id)
+          : {};
+        const tools = {
+          createDocument: createDocument({
+            dataStream,
+            modelId: chatModel,
+            session,
+          }),
+          editDocument: editDocument({ dataStream, session }),
+          ...createBusinessTools(session.user.id),
+          ...appsTools,
+          ...createSandboxTools(session.user.id),
+          getWeather,
+          requestSuggestions: requestSuggestions({
+            dataStream,
+            modelId: chatModel,
+            session,
+          }),
+          updateDocument: updateDocument({
+            dataStream,
+            modelId: chatModel,
+            session,
+          }),
+        };
+        const activeTools = supportsTools
+          ? (Object.keys(tools) as Array<keyof typeof tools>)
+          : [];
+
         const result = streamText({
           // Only expose tool schemas to models the gateway reports as
-          // tool-capable. Sending tool definitions to a model without tool
-          // support makes the provider reject the whole request.
-          activeTools: supportsTools
-            ? [
-                "getWeather",
-                "createDocument",
-                "editDocument",
-                "updateDocument",
-                "requestSuggestions",
-                ...BUSINESS_TOOL_NAMES,
-                ...SANDBOX_TOOL_NAMES,
-              ]
-            : [],
-          instructions: systemPrompt({ requestHints, supportsTools }),
+          // tool-capable. Sending tool definitions to a model without
+          // tool support makes the provider reject the whole request.
+          activeTools,
+          instructions: systemPrompt({
+            hasAppsTools: Object.keys(appsTools).length > 0,
+            requestHints,
+            supportsTools,
+          }),
           messages: modelMessages,
           model: getLanguageModel(chatModel),
           onAbort() {
@@ -351,25 +372,8 @@ export async function POST(request: Request) {
             isEnabled: isProductionEnvironment,
           },
           tools: {
-            createDocument: createDocument({
-              dataStream,
-              modelId: chatModel,
-              session,
-            }),
-            editDocument: editDocument({ dataStream, session }),
-            ...createBusinessTools(session.user.id),
+            ...tools,
             ...createSandboxTools(session.user.id),
-            getWeather,
-            requestSuggestions: requestSuggestions({
-              dataStream,
-              modelId: chatModel,
-              session,
-            }),
-            updateDocument: updateDocument({
-              dataStream,
-              modelId: chatModel,
-              session,
-            }),
           },
         });
 
