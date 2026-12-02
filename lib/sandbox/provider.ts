@@ -5,6 +5,7 @@ import type { Sandbox } from "@daytona/sdk/v2";
 import { getWorkspaceSubpath } from "@/lib/sandbox/workspace-identity";
 
 let client: Daytona | undefined;
+let warnedAboutVolumeFallback = false;
 
 // The Computer provider is Daytona underneath, so either key works. The
 // Computer key wins when both are set.
@@ -29,7 +30,20 @@ export function getRuntime(runtimeId: string): Promise<ComputerRuntime> {
 export async function getWorkspaceVolume() {
   const provider = getComputerProvider();
   const volumeName = process.env.COMPUTER_VOLUME_NAME ?? "kolu-workspaces";
-  const initial = await provider.v2.volumes.get(volumeName, { create: true });
+  let initial: Awaited<ReturnType<typeof provider.v2.volumes.get>>;
+  try {
+    initial = await provider.v2.volumes.get(volumeName, { create: true });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    if (/feature.*disk_volumes.*not enabled|disk_volumes.*not enabled/i.test(message)) {
+      if (!warnedAboutVolumeFallback) {
+        console.warn("[computer] Daytona disk_volumes is not enabled for this organization; using the persistent sandbox filesystem instead. Runtime replacement will not preserve files without a volume.");
+        warnedAboutVolumeFallback = true;
+      }
+      return null;
+    }
+    throw error;
+  }
 
   const waitUntilReady = async (
     volume: typeof initial,
@@ -64,7 +78,7 @@ export async function createRuntime({
   name: string;
   userId: string;
   workspaceId: string;
-  volumeId: string;
+  volumeId?: string | null;
 }): Promise<ComputerRuntime> {
   const provider = getComputerProvider();
   const subpath = getWorkspaceSubpath(userId, workspaceId);
@@ -80,7 +94,7 @@ export async function createRuntime({
     },
     name,
     persistent: true,
-    volumes: [{ mountPath: "/workspace", subpath, volumeId }],
+    ...(volumeId ? { volumes: [{ mountPath: "/workspace", subpath, volumeId }] } : {}),
   });
   if (sandbox.state !== "started") {
     try {
@@ -89,6 +103,9 @@ export async function createRuntime({
       await sandbox.delete({ timeoutSeconds: 600 }).catch(() => null);
       throw error;
     }
+  }
+  if (!volumeId) {
+    await sandbox.process.run("mkdir -p /workspace", { timeoutSeconds: 30 });
   }
   return sandbox;
 }
