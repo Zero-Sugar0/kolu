@@ -11,6 +11,7 @@ import {
   listOwnedSnapshots,
   pauseOwnedComputer,
   readOwnedProcessLogs,
+  restartOwnedProcess,
   restoreOwnedSnapshot,
   resumeOwnedComputer,
   startOwnedProcess,
@@ -129,6 +130,14 @@ export function createComputerTools(userId: string) {
         catch (error) { return { error: errorMessage(error) }; }
       },
     }),
+    computerProcessRestart: tool({
+      description: "Restart a managed process using its saved command and working directory.",
+      inputSchema: z.object({ computerId: workspaceId, processId }),
+      execute: async ({ computerId, processId }) => {
+        try { return await restartOwnedProcess(userId, computerId, processId); }
+        catch (error) { return { error: errorMessage(error) }; }
+      },
+    }),
     computerProcessLogs: tool({
       description: "Read the latest output from a managed long-running process.",
       inputSchema: z.object({ computerId: workspaceId, processId }),
@@ -197,6 +206,38 @@ export function createComputerTools(userId: string) {
       inputSchema: z.object({ computerId: workspaceId, x: z.number().int().min(0), y: z.number().int().min(0), direction: z.enum(["down", "left", "right", "up"]), amount: z.number().int().min(1).max(20).default(3) }),
       execute: async ({ computerId, x, y, direction, amount }) => {
         try { const { sandbox } = await getOwnedSandbox(userId, computerId); await sandbox.computerUse.mouse.scroll(x, y, direction, amount); return { scrolled: true }; }
+        catch (error) { return { error: errorMessage(error) }; }
+      },
+    }),
+    computerHotkey: tool({
+      description: "Send a keyboard shortcut to the Computer desktop, such as ctrl+l, ctrl+c or alt+tab.",
+      inputSchema: z.object({ computerId: workspaceId, keys: z.string().min(1).max(80) }),
+      execute: async ({ computerId, keys }) => {
+        try { const { sandbox } = await getOwnedSandbox(userId, computerId); await sandbox.computerUse.keyboard.hotkey(keys); return { sent: keys }; }
+        catch (error) { return { error: errorMessage(error) }; }
+      },
+    }),
+    computerMouseMove: tool({
+      description: "Move the mouse pointer to a point on the Computer desktop.",
+      inputSchema: z.object({ computerId: workspaceId, x: z.number().int().min(0), y: z.number().int().min(0) }),
+      execute: async ({ computerId, x, y }) => {
+        try { const { sandbox } = await getOwnedSandbox(userId, computerId); await sandbox.computerUse.mouse.move(x, y); return { moved: true, x, y }; }
+        catch (error) { return { error: errorMessage(error) }; }
+      },
+    }),
+    computerMouseDrag: tool({
+      description: "Drag the mouse between two points on the Computer desktop.",
+      inputSchema: z.object({ computerId: workspaceId, startX: z.number().int().min(0), startY: z.number().int().min(0), endX: z.number().int().min(0), endY: z.number().int().min(0) }),
+      execute: async ({ computerId, startX, startY, endX, endY }) => {
+        try { const { sandbox } = await getOwnedSandbox(userId, computerId); await sandbox.computerUse.mouse.drag(startX, startY, endX, endY); return { dragged: true }; }
+        catch (error) { return { error: errorMessage(error) }; }
+      },
+    }),
+    computerDesktopStatus: tool({
+      description: "Check whether the graphical desktop is ready and inspect its process state.",
+      inputSchema: z.object({ computerId: workspaceId }),
+      execute: async ({ computerId }) => {
+        try { const { sandbox } = await getOwnedSandbox(userId, computerId); return await sandbox.computerUse.getStatus(); }
         catch (error) { return { error: errorMessage(error) }; }
       },
     }),
