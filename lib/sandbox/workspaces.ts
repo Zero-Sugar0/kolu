@@ -274,7 +274,7 @@ export async function createOwnedSandbox({
         "This is a legacy Computer without durable storage. Create a new named workspace to keep new work persistent."
       );
     }
-    const sandbox = await activateRuntime(existing);
+    await activateRuntime(existing);
     const [fresh] = await db
       .select()
       .from(agentSandbox)
