@@ -327,7 +327,9 @@ export async function createOwnedSandbox({
       .from(agentSandbox)
       .where(eq(agentSandbox.id, raced.id))
       .limit(1);
-    if (!fresh) throw new Error("Computer workspace could not be reloaded.");
+    if (!fresh) {
+      throw new Error("Computer workspace could not be reloaded.");
+    }
     return { ...fresh, state: String(sandbox.state ?? "started") };
   }
 
