@@ -208,7 +208,7 @@ export function createComputerTools(userId: string) {
           const { sandbox } = await getOwnedSandbox(userId, computerId);
           await sandbox.computerUse.start();
           await sandbox.computerUse.keyboard.hotkey({ keys: "CTRL+L" });
-          await sandbox.computerUse.keyboard.type(url);
+          await sandbox.computerUse.keyboard.type({ text: url });
           await sandbox.computerUse.keyboard.key({ key: "ENTER" });
           const shot = await sandbox.computerUse.screen.screenshot({
             format: "png",
