@@ -76,7 +76,7 @@
           "type": "varchar",
           "primaryKey": false,
           "notNull": true,
-          "default": "'provisioning'"
+          "default": "'stopped'"
         },
         "updatedAt": {
           "name": "updatedAt",
