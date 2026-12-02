@@ -290,7 +290,7 @@ export function createComputerTools(userId: string) {
           return { error: errorMessage(error) };
         }
       },
-      inputSchema: z.object({ computerId: workspaceId, processId }),
+      inputSchema: z.object({ computerId: workspaceId, processId: processIdSchema }),
     }),
     computerProcessRestart: tool({
       description:
