@@ -1,11 +1,13 @@
-export const DEFAULT_CHAT_MODEL = "moonshotai/kimi-k2.5";
+const freeChatModelId = "nvidia/nemotron-3.5-lightning-free";
+
+export const DEFAULT_CHAT_MODEL = freeChatModelId;
 
 export const titleModel = {
-  description: "Fast model for title generation",
-  gatewayOrder: ["fireworks", "bedrock"],
-  id: "moonshotai/kimi-k2.5",
-  name: "Kimi K2.5",
-  provider: "moonshotai",
+  description: "Free-tier model for title generation",
+  gatewayOrder: ["nvidia"],
+  id: freeChatModelId,
+  name: "Nemotron 3.5 Lightning Free",
+  provider: "nvidia",
 };
 
 export type ModelCapabilities = {
@@ -54,6 +56,13 @@ export function getReasoningProviderOptions(
 
 export const chatModels: ChatModel[] = [
   {
+    description: "Free-tier reasoning model with tool use",
+    gatewayOrder: ["nvidia"],
+    id: freeChatModelId,
+    name: "Nemotron 3.5 Lightning Free",
+    provider: "nvidia",
+  },
+  {
     description: "Fast and capable model with tool use",
     gatewayOrder: ["bedrock", "deepinfra"],
     id: "deepseek/deepseek-v3.2",
@@ -68,7 +77,8 @@ export const chatModels: ChatModel[] = [
     provider: "moonshotai",
   },
   {
-    description: "OpenAI's efficient reasoning model for focused, high-volume tasks",
+    description:
+      "OpenAI's efficient reasoning model for focused, high-volume tasks",
     id: "openai/gpt-6-luna",
     name: "GPT-6 Luna",
     provider: "openai",
