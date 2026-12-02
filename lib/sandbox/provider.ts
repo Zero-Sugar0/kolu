@@ -24,15 +24,15 @@ export async function getRuntime(runtimeId: string): Promise<ComputerRuntime> {
 export async function getWorkspaceVolume() {
   const provider = getComputerProvider();
   const volumeName = process.env.COMPUTER_VOLUME_NAME ?? "kolu-workspaces";
-  let volume = await provider.volume.get(volumeName, true);
+  let volume = await provider.v2.volumes.get(volumeName, { create: true });
 
   // A new volume can take time to become mountable.
-  for (let attempt = 0; volume.state !== "ready" && attempt < 60; attempt += 1) {
+  for (let attempt = 0; volume.status !== "ready" && volume.status !== "error" && volume.status !== "deleting" && attempt < 60; attempt += 1) {
     await new Promise((resolve) => setTimeout(resolve, 1000));
-    volume = await provider.volume.get(volumeName);
+    volume = await provider.v2.volumes.get(volumeName);
   }
 
-  if (volume.state !== "ready") {
+  if (volume.status !== "ready") {
     throw new Error("Persistent workspace storage is not ready yet. Retry shortly.");
   }
   return volume;
@@ -54,10 +54,16 @@ export async function createRuntime({
 
   return provider.v2.create({
     name,
+    persistent: true,
     volumes: [{ volumeId, mountPath: "/workspace", subpath }],
-    // Runtime inactivity must never delete durable workspace data.
-    autoStopInterval: 60,
-    autoArchiveInterval: 1440,
-    autoDeleteInterval: -1,
+    // Attached volumes cannot pause; stop/start preserves the volume. Idle
+    // stop releases compute, and wakeOnRequest lets authenticated tools resume it.
+    lifecyclePolicy: {
+      timeoutSeconds: 31_536_000,
+      onTimeout: "stop",
+      idleExpirySeconds: 60 * 60,
+      onIdleTimeout: "stop",
+      wakeOnRequest: true,
+    },
   });
 }
