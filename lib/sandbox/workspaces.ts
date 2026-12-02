@@ -209,7 +209,9 @@ async function activateRuntime(row: AgentSandbox) {
         "This legacy Computer has no durable workspace storage and cannot be recovered automatically."
       );
     }
-    await sandbox.delete({ timeoutSeconds: 600 });
+    if (sandbox.state === "error") {
+      await sandbox.delete({ timeoutSeconds: 600 });
+    }
     sandbox = await createRuntime({
       name: row.name ?? "Kolu Computer",
       userId: row.userId,
@@ -278,6 +280,7 @@ export async function createOwnedSandbox({
       .from(agentSandbox)
       .where(eq(agentSandbox.id, existing.id))
       .limit(1);
+    if (!fresh) throw new Error("Computer workspace could not be reloaded.");
     return { ...fresh, state: String(sandbox.state ?? "started") };
   }
 
@@ -322,6 +325,7 @@ export async function createOwnedSandbox({
       .from(agentSandbox)
       .where(eq(agentSandbox.id, raced.id))
       .limit(1);
+    if (!fresh) throw new Error("Computer workspace could not be reloaded.");
     return { ...fresh, state: String(sandbox.state ?? "started") };
   }
 
@@ -502,13 +506,14 @@ export async function restoreOwnedSnapshot(
   let replacement: Awaited<ReturnType<typeof createRuntime>> | undefined;
   const quote = (value: string) => `'${value.replace(/'/g, "'\\''")}'`;
   try {
-    replacement = await createRuntime({
+    const restoredRuntime = await createRuntime({
       name: row.name ?? "Kolu Computer",
       userId,
       volumeId,
       workspaceId: row.id,
     });
-    await replacement.process.run(
+    replacement = restoredRuntime;
+    await restoredRuntime.process.run(
       `tar -tzf ${quote(snapshot.snapshotRef)} >/dev/null && find /workspace -mindepth 1 -maxdepth 1 ! -name .kolu -exec rm -rf -- {} + && tar -xzf ${quote(snapshot.snapshotRef)} -C /workspace`,
       { timeoutSeconds: 300 }
     );
@@ -519,7 +524,7 @@ export async function restoreOwnedSnapshot(
           archivedAt: null,
           lastActivityAt: new Date(),
           lastSnapshotId: snapshot.id,
-          providerSandboxId: replacement!.id,
+          providerSandboxId: restoredRuntime.id,
           state: "running",
           updatedAt: new Date(),
         })
