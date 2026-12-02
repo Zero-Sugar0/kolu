@@ -17,7 +17,7 @@ CREATE TABLE "ComputerSnapshot" (
   "id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
   "name" text NOT NULL,
   "notes" text,
-  "providerSnapshotId" text NOT NULL,
+  "snapshotRef" text NOT NULL,
   "userId" uuid NOT NULL,
   "workspaceId" uuid NOT NULL
 );
@@ -56,3 +56,5 @@ ALTER TABLE "ComputerProcess" ADD CONSTRAINT "ComputerProcess_workspaceId_AgentS
 CREATE INDEX "ComputerProcess_workspaceId_idx" ON "ComputerProcess" USING btree ("workspaceId");
 --> statement-breakpoint
 CREATE UNIQUE INDEX "ComputerProcess_workspaceId_processKey_idx" ON "ComputerProcess" USING btree ("workspaceId", "processKey");
+--> statement-breakpoint
+ALTER TABLE "ComputerSnapshot" RENAME COLUMN "providerSnapshotId" TO "snapshotRef";
