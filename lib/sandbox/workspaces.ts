@@ -83,7 +83,8 @@ async function restartManagedProcesses(
 }
 
 async function provisionWorkspace(row: AgentSandbox) {
-  let volumeId = row.volumeId;
+  const { volumeId: existingVolumeId } = row;
+  let volumeId = existingVolumeId;
   if (!volumeId) {
     const volume = await getWorkspaceVolume();
     volumeId = volume.id;
@@ -144,7 +145,7 @@ async function activateRuntime(row: AgentSandbox) {
       name: row.name ?? "Kolu Computer",
       userId: row.userId,
       workspaceId: row.id,
-      volumeId: row.volumeId,
+      volumeId,
     });
     await updateWorkspace(row.userId, row.id, {
       providerSandboxId: sandbox.id,
@@ -387,7 +388,7 @@ export async function createOwnedSnapshot(userId: string, rowId: string, notes?:
   return snapshot;
 }
 
-export async function listOwnedSnapshots(userId: string, rowId: string) {
+export function listOwnedSnapshots(userId: string, rowId: string) {
   return db
     .select()
     .from(computerSnapshot)
@@ -410,7 +411,8 @@ export async function restoreOwnedSnapshot(userId: string, rowId: string, snapsh
     )
     .limit(1);
   if (!snapshot) throw new Error("Snapshot not found for this Computer workspace");
-  if (!row.volumeId) throw new Error("Persistent workspace storage is not configured");
+  const volumeId = row.volumeId;
+  if (!volumeId) throw new Error("Persistent workspace storage is not configured");
 
   // Stop the old runtime before attaching the same workspace volume elsewhere.
   await oldSandbox.stop();
@@ -513,7 +515,7 @@ export async function startOwnedProcess({
   return { id: process.id, pid, port: process.port, status: process.status };
 }
 
-export async function listOwnedProcesses(userId: string, workspaceId: string) {
+export function listOwnedProcesses(userId: string, workspaceId: string) {
   return db
     .select()
     .from(computerProcess)
