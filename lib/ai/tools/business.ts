@@ -4,6 +4,7 @@ import {
   createPlan,
   createTask,
   forgetMemory,
+  setUserTimeZone,
   getPlan,
   listMemory,
   listTasks,
@@ -229,6 +230,16 @@ export function createBusinessTools(userId: string, userTimeZone?: string) {
       }),
     }),
 
+    setTimeZone: tool({
+      description: "Save the user's preferred IANA time zone for future date and time calculations.",
+      execute: async ({ timeZone }) => {
+        if (!isValidTimeZone(timeZone)) return { error: `Unknown time zone "${timeZone}".` };
+        await setUserTimeZone(userId, timeZone);
+        return { saved: true, timeZone };
+      },
+      inputSchema: z.object({ timeZone: z.string().min(1).max(100) }),
+    }),
+
     saveMemory: tool({
       description:
         "Save a company fact, preference or project context so it can be recalled later. Reusing a key updates the saved value.",
@@ -310,6 +321,7 @@ const BUSINESS_TOOL_NAMES = [
   "saveMemory",
   "listMemory",
   "forgetMemory",
+  "setTimeZone",
 ] as const;
 
 export { BUSINESS_TOOL_NAMES };
