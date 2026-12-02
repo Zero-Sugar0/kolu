@@ -173,7 +173,7 @@ export function createComputerTools(userId: string) {
       description: "Capture the current Computer desktop screenshot. Use it to inspect browser pages and graphical applications.",
       inputSchema: z.object({ computerId: workspaceId }),
       execute: async ({ computerId }) => {
-        try { const { sandbox } = await getOwnedSandbox(userId, computerId); const shot = await sandbox.computerUse.screen.screenshot({ format: "png" }); return { mimeType: "image/png", screenshot: shot.screenshot }; }
+        try { const { sandbox } = await getOwnedSandbox(userId, computerId); const shot = await sandbox.computerUse.screen.screenshot({ format: "png" }); return { mimeType: "image/png", screenshot: shot.screenshot, sizeBytes: shot.sizeBytes }; }
         catch (error) { return { error: errorMessage(error) }; }
       },
     }),
