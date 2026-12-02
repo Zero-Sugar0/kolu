@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import test from "node:test";
+import { test } from "node:test";
 import { addCalendarDaysInZone } from "./time";
 
 test("adds a local calendar day across spring-forward without shifting wall time", () => {
