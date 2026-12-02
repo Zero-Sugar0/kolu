@@ -373,7 +373,7 @@ const PurePreviewMessage = ({
     >
       <div
         className={cn(
-          isUser ? "flex flex-col items-end gap-2" : "flex items-start gap-3"
+          isUser ? "flex flex-col items-end gap-2" : "flex items-start gap-0"
         )}
       >
         {/* {isAssistant && (
@@ -401,7 +401,7 @@ export const ThinkingMessage = () => (
     data-role="assistant"
     data-testid="message-assistant-loading"
   >
-    <div className="flex items-start gap-3">
+    <div className="flex items-start gap-0">
       {/* <div className="flex h-[calc(13px*1.65)] shrink-0 items-center">
         <div className="flex size-7 items-center justify-center rounded-lg bg-muted/60 text-muted-foreground ring-1 ring-border/50">
           <SparklesIcon size={13} />
