@@ -21,8 +21,11 @@ import {
 const WORKSPACE_MOUNT = "/workspace";
 
 function isMissingRuntime(error: unknown) {
-  return error instanceof Error && /404|not found|does not exist|destroyed/i.test(error.message);
+  if (!(error instanceof Error)) return false;
+  const statusCode = "statusCode" in error ? Number(error.statusCode) : undefined;
+  return statusCode === 404 || /404|not found|does not exist|destroyed/i.test(error.message);
 }
+
 
 async function updateWorkspace(
   userId: string,
@@ -138,6 +141,10 @@ async function activateRuntime(row: AgentSandbox) {
     });
     await restartManagedProcesses(sandbox, row);
     return sandbox;
+  }
+
+  if (!row.volumeId && (sandbox.state === "stopped" || sandbox.state === "paused")) {
+    throw new Error("This legacy Computer has no durable workspace storage and cannot be resumed after stopping.");
   }
 
   if (sandbox.state === "error" || sandbox.state === "destroyed") {
@@ -391,20 +398,23 @@ export async function restoreOwnedSnapshot(userId: string, rowId: string, snapsh
 
   // Stop the old runtime before attaching the same workspace volume elsewhere.
   await oldSandbox.stop();
-  const replacement = await createRuntime({
-    name: row.name ?? "Kolu Computer",
-    userId,
-    workspaceId: row.id,
-    volumeId: row.volumeId,
-  });
+  let replacement: Awaited<ReturnType<typeof createRuntime>> | undefined;
   const quote = (value: string) => `'${value.replace(/'/g, "'\\''")}'`;
   try {
+    replacement = await createRuntime({
+      name: row.name ?? "Kolu Computer",
+      userId,
+      workspaceId: row.id,
+      volumeId: row.volumeId,
+    });
     await replacement.process.run(
       `tar -tzf ${quote(snapshot.snapshotRef)} >/dev/null && find /workspace -mindepth 1 -maxdepth 1 ! -name .kolu -exec rm -rf -- {} + && tar -xzf ${quote(snapshot.snapshotRef)} -C /workspace`,
       { timeoutSeconds: 300 }
     );
   } catch (error) {
-    await replacement.delete({ timeoutSeconds: 120 }).catch(() => null);
+    if (replacement) {
+      await replacement.delete({ timeoutSeconds: 120 }).catch(() => null);
+    }
     await oldSandbox.start().catch(() => null);
     throw error;
   }
@@ -627,13 +637,14 @@ export async function getOwnedRuntimeStatus(userId: string, workspaceId: string)
         runtimeState === "started" ? "running" :
         runtimeState === "paused" ? "paused" :
         runtimeState === "archived" ? "archived" :
-        runtimeState === "stopped" ? "stopped" : row.state;
+        runtimeState === "stopped" ? "stopped" :\n        runtimeState === "error" || runtimeState === "destroyed" ? "error" : row.state;
       await updateWorkspace(userId, workspaceId, {
         state,
         lastActivityAt: sandbox.lifecyclePolicy?.lastActivityAt ? new Date(sandbox.lifecyclePolicy.lastActivityAt) : row.lastActivityAt,
         archivedAt: state === "archived" ? row.archivedAt ?? new Date() : null,
       });
-    } catch {
+    } catch (error) {
+      if (!isMissingRuntime(error)) throw error;
       runtimeState = "missing";
     }
   }
