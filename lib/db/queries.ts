@@ -75,11 +75,17 @@ export async function updateUserPassword(id: string, hashedPassword: string) {
   }
 }
 
-export async function createUser(email: string, password: string) {
+export async function createUser(
+  email: string,
+  password: string,
+  name?: string
+) {
   const hashedPassword = generateHashedPassword(password);
 
   try {
-    return await db.insert(user).values({ email, password: hashedPassword });
+    return await db
+      .insert(user)
+      .values({ email, name: name ?? null, password: hashedPassword });
   } catch (error) {
     throw new KoluError("bad_request:database", {
       cause: error,

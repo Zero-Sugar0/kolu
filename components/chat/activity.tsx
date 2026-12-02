@@ -41,6 +41,8 @@ type Step = {
   input: Record<string, unknown>;
   status: StepStatus;
   detail?: string;
+  // Secondary line in monospace: a command, file path or other target.
+  meta?: string;
   body?: { label: string; text: string };
 };
 
@@ -88,35 +90,55 @@ export function formatDelay(seconds: number) {
   return rest === 0 ? `${minutes}m` : `${minutes}m ${rest}s`;
 }
 
-type Copy = { running: string; done: string };
+type Copy = { running: string; done: string; meta?: string };
 
 function copyFor(name: string, input: Record<string, unknown>): Copy {
-  const path = str(input.path, "a file");
-  const command = str(input.command, "a command");
   switch (name) {
     case "sandboxCreate":
       return { done: "Created a sandbox", running: "Creating a sandbox" };
     case "sandboxRun":
       return {
-        done: `Ran ${command}`,
-        running: `Running ${command}`,
+        done: "Ran a command",
+        meta: str(input.command) || undefined,
+        running: "Running a command",
       };
     case "sandboxWriteFile":
-      return { done: `Wrote ${path}`, running: `Writing ${path}` };
+      return {
+        done: "Wrote a file",
+        meta: str(input.path) || undefined,
+        running: "Writing a file",
+      };
     case "sandboxReadFile":
-      return { done: `Read ${path}`, running: `Reading ${path}` };
+      return {
+        done: "Read a file",
+        meta: str(input.path) || undefined,
+        running: "Reading a file",
+      };
     case "sandboxEditFile":
-      return { done: `Edited ${path}`, running: `Editing ${path}` };
+      return {
+        done: "Edited a file",
+        meta: str(input.path) || undefined,
+        running: "Editing a file",
+      };
     case "sandboxListFiles":
-      return { done: `Listed ${path}`, running: `Listing ${path}` };
+      return {
+        done: "Listed files",
+        meta: str(input.path) || undefined,
+        running: "Listing files",
+      };
     case "sandboxMoveFile":
       return { done: "Moved a file", running: "Moving a file" };
     case "sandboxDeleteFile":
-      return { done: `Deleted ${path}`, running: `Deleting ${path}` };
+      return {
+        done: "Deleted a file",
+        meta: str(input.path) || undefined,
+        running: "Deleting a file",
+      };
     case "sandboxFileLink":
       return {
-        done: `Link ready for ${path}`,
-        running: `Creating a link for ${path}`,
+        done: "Created a file link",
+        meta: str(input.path) || undefined,
+        running: "Creating a file link",
       };
     case "sandboxPreviewLink": {
       const port = typeof input.port === "number" ? input.port : "?";
@@ -179,6 +201,38 @@ function copyFor(name: string, input: Record<string, unknown>): Copy {
         done: `Forgot "${str(input.key, "a fact")}"`,
         running: `Forgetting "${str(input.key, "a fact")}"`,
       };
+    case "findTools":
+      return {
+        done: "Loaded tools",
+        meta: str(input.query) || undefined,
+        running: "Looking up tools",
+      };
+    case "listMemoryFiles":
+      return { done: "Listed memory files", running: "Listing memory files" };
+    case "readMemoryFile":
+      return {
+        done: "Read a memory file",
+        meta: str(input.name) || undefined,
+        running: "Reading a memory file",
+      };
+    case "writeMemoryFile":
+      return {
+        done: "Saved a memory file",
+        meta: str(input.name) || undefined,
+        running: "Saving a memory file",
+      };
+    case "searchMemoryFiles":
+      return {
+        done: "Searched memory files",
+        meta: str(input.query) || undefined,
+        running: "Searching memory files",
+      };
+    case "deleteMemoryFile":
+      return {
+        done: "Deleted a memory file",
+        meta: str(input.name) || undefined,
+        running: "Deleting a memory file",
+      };
     case "getTime":
       return { done: "Checked the time", running: "Checking the time" };
     case "convertTimeZone":
@@ -216,7 +270,7 @@ function toStep(part: AnyToolPart): Step {
   const input = asRecord(part.input);
   const output = asRecord(part.output);
   const copy = copyFor(name, input);
-  const base = { id: part.toolCallId, input, name };
+  const base = { id: part.toolCallId, input, meta: copy.meta, name };
 
   if (part.state === "output-error") {
     return {
@@ -292,6 +346,11 @@ function StepRow({ step }: { step: Step }) {
         <StepIcon name={step.name} status={step.status} />
       </TraceIcon>
       <TraceTitle>{step.detail}</TraceTitle>
+      {step.meta ? (
+        <TraceDescription className="min-w-0 truncate font-mono text-[12px]">
+          {step.meta}
+        </TraceDescription>
+      ) : null}
       {step.status === "error" ? (
         <TraceDescription className="text-destructive">Failed</TraceDescription>
       ) : null}

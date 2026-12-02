@@ -2,8 +2,15 @@ import { verifySignatureAppRouter } from "@upstash/qstash/nextjs";
 import { generateText, stepCountIs } from "ai";
 import { z } from "zod";
 import { DEFAULT_CHAT_MODEL } from "@/lib/ai/models";
+import { toolPoolPrompt } from "@/lib/ai/prompts";
 import { getLanguageModel } from "@/lib/ai/providers";
+import {
+  poolPrepareStep,
+  toolHintsPrompt,
+  withToolFinder,
+} from "@/lib/ai/tool-pool";
 import { createBusinessTools } from "@/lib/ai/tools/business";
+import { createMemoryFileTools } from "@/lib/ai/tools/memory-files";
 import { createSandboxTools } from "@/lib/ai/tools/sandbox";
 import { saveMessages } from "@/lib/db/queries";
 import type { AgentTimer } from "@/lib/db/schema";
@@ -25,16 +32,19 @@ const CHECK_INSTRUCTIONS = `You are Kolu, a business teammate. A timer you set e
 Look at the current state with your tools (for example, the sandbox), then reply to the user with a short status update: what finished, what failed, and what should happen next. Only report what you actually observed. If you cannot check something, say so.`;
 
 async function runCheck(timer: AgentTimer): Promise<string> {
+  // Timer tools are left out so a check cannot schedule more checks.
+  const tools = withToolFinder({
+    ...createBusinessTools(timer.userId),
+    ...createMemoryFileTools(timer.userId),
+    ...createSandboxTools(timer.userId),
+  });
   const { text } = await generateText({
-    instructions: CHECK_INSTRUCTIONS,
+    instructions: `${CHECK_INSTRUCTIONS}\n\n${toolPoolPrompt(toolHintsPrompt(tools))}`,
     model: getLanguageModel(DEFAULT_CHAT_MODEL),
+    prepareStep: poolPrepareStep(tools),
     prompt: `Check on this: ${timer.payload}`,
-    // Timer tools are left out so a check cannot schedule more checks.
     stopWhen: stepCountIs(8),
-    tools: {
-      ...createBusinessTools(timer.userId),
-      ...createSandboxTools(timer.userId),
-    },
+    tools,
   });
   return text.trim() || "The check finished without a written summary.";
 }

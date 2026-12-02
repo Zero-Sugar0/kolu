@@ -411,3 +411,26 @@ export const agentTimer = pgTable(
 );
 
 export type AgentTimer = InferSelectModel<typeof agentTimer>;
+
+// Long-lived notes the agent keeps as named files (instructions, profile,
+// project notes). Only names and descriptions go into the system prompt; the
+// agent reads a file's content on demand with a tool.
+export const agentMemoryFile = pgTable(
+  "AgentMemoryFile",
+  {
+    content: text("content").notNull().default(""),
+    createdAt: timestamp("createdAt").notNull().defaultNow(),
+    description: text("description").notNull().default(""),
+    id: uuid("id").primaryKey().notNull().defaultRandom(),
+    name: varchar("name", { length: 64 }).notNull(),
+    updatedAt: timestamp("updatedAt").notNull().defaultNow(),
+    userId: uuid("userId")
+      .notNull()
+      .references(() => user.id),
+  },
+  (table) => [
+    uniqueIndex("AgentMemoryFile_userId_name_idx").on(table.userId, table.name),
+  ]
+);
+
+export type AgentMemoryFile = InferSelectModel<typeof agentMemoryFile>;

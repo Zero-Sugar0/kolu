@@ -24,15 +24,22 @@ import {
 } from "@/lib/ai/models";
 import { type RequestHints, systemPrompt } from "@/lib/ai/prompts";
 import { getLanguageModel } from "@/lib/ai/providers";
+import {
+  poolPrepareStep,
+  toolHintsPrompt,
+  withToolFinder,
+} from "@/lib/ai/tool-pool";
 import { getAppsAgentTools } from "@/lib/ai/tools/apps";
 import { createBusinessTools } from "@/lib/ai/tools/business";
 import { createDocument } from "@/lib/ai/tools/create-document";
 import { editDocument } from "@/lib/ai/tools/edit-document";
 import { getWeather } from "@/lib/ai/tools/get-weather";
+import { createMemoryFileTools } from "@/lib/ai/tools/memory-files";
 import { requestSuggestions } from "@/lib/ai/tools/request-suggestions";
 import { createSandboxTools } from "@/lib/ai/tools/sandbox";
 import { createTimerTools } from "@/lib/ai/tools/timers";
 import { updateDocument } from "@/lib/ai/tools/update-document";
+import { listMemoryFiles } from "@/lib/business/memory-files";
 import { getUserTimeZone, setUserTimeZone } from "@/lib/business/store";
 import { isProductionEnvironment } from "@/lib/constants";
 import {
@@ -302,7 +309,12 @@ export async function POST(request: Request) {
         const appsTools = supportsTools
           ? await getAppsAgentTools(session.user.id)
           : {};
-        const tools = {
+        const memoryFiles = supportsTools
+          ? await listMemoryFiles(session.user.id)
+          : [];
+        // Every tool is registered here. The model sees hints for the rest
+        // and loads full schemas with findTools (see lib/ai/tool-pool.ts).
+        const registeredTools = {
           createDocument: createDocument({
             dataStream,
             modelId: chatModel,
@@ -310,6 +322,7 @@ export async function POST(request: Request) {
           }),
           editDocument: editDocument({ dataStream, session }),
           ...createBusinessTools(session.user.id, userTimeZone ?? undefined),
+          ...createMemoryFileTools(session.user.id),
           ...appsTools,
           ...createSandboxTools(session.user.id),
           ...createTimerTools(session.user.id, id),
@@ -325,19 +338,18 @@ export async function POST(request: Request) {
             session,
           }),
         };
-        const activeTools = supportsTools
-          ? (Object.keys(tools) as Array<keyof typeof tools>)
-          : [];
+        const tools = withToolFinder(registeredTools);
 
         const result = streamText({
-          // Only expose tool schemas to models the gateway reports as
-          // tool-capable. Sending tool definitions to a model without
-          // tool support makes the provider reject the whole request.
-          activeTools,
+          // Tool schemas go only to models the gateway reports as tool-capable
+          // (see prepareStep). Sending them to a model without tool support
+          // makes the provider reject the whole request.
           instructions: systemPrompt({
             hasAppsTools: Object.keys(appsTools).length > 0,
+            memoryFiles,
             requestHints,
             supportsTools,
+            toolHints: toolHintsPrompt(tools),
           }),
           messages: modelMessages,
           model: getLanguageModel(chatModel),
@@ -373,6 +385,9 @@ export async function POST(request: Request) {
               url: errorDetails.url,
             });
           },
+          prepareStep: supportsTools
+            ? poolPrepareStep(tools)
+            : () => ({ activeTools: [] }),
           providerOptions: {
             ...(modelConfig?.gatewayOrder && {
               gateway: { order: modelConfig.gatewayOrder },
@@ -384,9 +399,7 @@ export async function POST(request: Request) {
             functionId: "stream-text",
             isEnabled: isProductionEnvironment,
           },
-          tools: {
-            ...tools,
-          },
+          tools,
         });
 
         dataStream.merge(
