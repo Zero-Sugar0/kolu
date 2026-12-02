@@ -22,6 +22,7 @@ export const user = pgTable("User", {
   image: text("image"),
   isAnonymous: boolean("isAnonymous").notNull().default(false),
   name: text("name"),
+  timeZone: varchar("timeZone", { length: 100 }),
   password: varchar("password", { length: 64 }),
   updatedAt: timestamp("updatedAt").notNull().defaultNow(),
 });

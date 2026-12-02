@@ -26,6 +26,7 @@ import { type RequestHints, systemPrompt } from "@/lib/ai/prompts";
 import { getLanguageModel } from "@/lib/ai/providers";
 import { getAppsAgentTools } from "@/lib/ai/tools/apps";
 import { createBusinessTools } from "@/lib/ai/tools/business";
+import { getUserTimeZone, setUserTimeZone } from "@/lib/business/store";
 import { createDocument } from "@/lib/ai/tools/create-document";
 import { editDocument } from "@/lib/ai/tools/edit-document";
 import { getWeather } from "@/lib/ai/tools/get-weather";
@@ -192,6 +193,14 @@ export async function POST(request: Request) {
     }
 
     const { longitude, latitude, city, country } = geolocation(request);
+    const savedTimeZone = await getUserTimeZone(session.user.id);
+    const detectedTimeZone = request.headers.get("x-vercel-ip-timezone");
+    if (!savedTimeZone && detectedTimeZone) {
+      try { await setUserTimeZone(session.user.id, detectedTimeZone); } catch (error) {
+        console.warn("[chat] could not persist detected user time zone", error);
+      }
+    }
+    const userTimeZone = savedTimeZone ?? detectedTimeZone ?? undefined;
 
     const requestHints: RequestHints = {
       city,
@@ -297,7 +306,7 @@ export async function POST(request: Request) {
             session,
           }),
           editDocument: editDocument({ dataStream, session }),
-          ...createBusinessTools(session.user.id),
+          ...createBusinessTools(session.user.id, userTimeZone ?? undefined),
           ...appsTools,
           ...createSandboxTools(session.user.id),
           getWeather,

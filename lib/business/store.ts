@@ -11,6 +11,7 @@ import {
   planStep,
   type Task,
   task,
+  user,
 } from "@/lib/db/schema";
 
 // Every function takes the owning userId and filters on it, so a caller can
@@ -37,8 +38,11 @@ export async function createTask({
   dueAt?: Date;
   assignee?: string;
   planId?: string;
-  idempotencyKey?: string;
+  idempotencyKey: string;
 }): Promise<{ task: Task; created: boolean }> {
+  if (!idempotencyKey?.trim()) {
+    throw new Error("An idempotency key is required to create a task.");
+  }
   if (planId) {
     await assertPlanOwned(userId, planId);
   }
@@ -69,12 +73,21 @@ export async function createTask({
     .where(
       and(
         eq(task.userId, userId),
-        eq(task.idempotencyKey, idempotencyKey ?? "")
+        eq(task.idempotencyKey, idempotencyKey)
       )
     )
     .limit(1);
   if (!existing) {
     throw new Error("Task insert conflicted but no existing task was found");
+  }
+  const sameRequest = existing.title === title &&
+    existing.description === (description ?? null) &&
+    existing.priority === (priority ?? "medium") &&
+    existing.assignee === (assignee ?? null) &&
+    existing.planId === (planId ?? null) &&
+    (existing.dueAt?.getTime() ?? null) === (dueAt?.getTime() ?? null);
+  if (!sameRequest) {
+    throw new Error("This idempotency key was already used for a different task.");
   }
   return { created: false, task: existing };
 }
@@ -153,6 +166,9 @@ export function createPlan({
   objective: string;
   steps: string[];
 }): Promise<{ plan: Plan; steps: PlanStep[] }> {
+  if (steps.length === 0) {
+    throw new Error("A plan must contain at least one step.");
+  }
   return db.transaction(async (tx) => {
     const [created] = await tx
       .insert(plan)
@@ -209,12 +225,29 @@ export async function updatePlanStep({
   stepId: string;
   status: PlanStepStatus;
 }): Promise<PlanStep | null> {
-  const [updated] = await db
-    .update(planStep)
-    .set({ status, updatedAt: new Date() })
-    .where(and(eq(planStep.id, stepId), eq(planStep.userId, userId)))
-    .returning();
-  return updated ?? null;
+  return db.transaction(async (tx) => {
+    const [updated] = await tx
+      .update(planStep)
+      .set({ status, updatedAt: new Date() })
+      .where(and(eq(planStep.id, stepId), eq(planStep.userId, userId)))
+      .returning();
+    if (!updated) return null;
+
+    const [summary] = await tx
+      .select({
+        total: sql<number>`count(*)::int`,
+        unfinished: sql<number>`count(*) filter (where ${planStep.status} not in ('done', 'skipped'))::int`,
+      })
+      .from(planStep)
+      .where(and(eq(planStep.planId, updated.planId), eq(planStep.userId, userId)));
+    await tx.update(plan)
+      .set({
+        status: summary.total > 0 && summary.unfinished === 0 ? "completed" : "active",
+        updatedAt: new Date(),
+      })
+      .where(and(eq(plan.id, updated.planId), eq(plan.userId, userId)));
+    return updated;
+  });
 }
 
 // Re-plan: keep finished and skipped steps, replace everything still open.
@@ -227,6 +260,9 @@ export async function replanSteps({
   planId: string;
   steps: string[];
 }): Promise<{ steps: PlanStep[] } | null> {
+  if (steps.length === 0) {
+    throw new Error("A plan must contain at least one step.");
+  }
   await assertPlanOwned(userId, planId);
 
   return db.transaction(async (tx) => {
@@ -263,7 +299,7 @@ export async function replanSteps({
 
     await tx
       .update(plan)
-      .set({ updatedAt: sql`now()` })
+      .set({ status: "active", updatedAt: sql`now()` })
       .where(and(eq(plan.id, planId), eq(plan.userId, userId)));
 
     return { steps: [...kept, ...added] };
@@ -334,5 +370,25 @@ async function assertPlanOwned(userId: string, planId: string) {
     .limit(1);
   if (!found) {
     throw new Error("Plan not found");
+  }
+}
+
+
+export async function getUserTimeZone(userId: string): Promise<string | null> {
+  const [found] = await db.select({ timeZone: user.timeZone }).from(user).where(eq(user.id, userId)).limit(1);
+  return found?.timeZone ?? null;
+}
+
+export async function setUserTimeZone(userId: string, timeZone: string): Promise<void> {
+  if (!isValidTimeZone(timeZone)) throw new Error("Invalid IANA time zone.");
+  await db.update(user).set({ timeZone, updatedAt: new Date() }).where(eq(user.id, userId));
+}
+
+function isValidTimeZone(timeZone: string) {
+  try {
+    new Intl.DateTimeFormat("en-US", { timeZone }).format();
+    return true;
+  } catch {
+    return false;
   }
 }

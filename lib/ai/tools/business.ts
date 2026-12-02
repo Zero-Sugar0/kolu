@@ -5,7 +5,9 @@ import {
   createTask,
   forgetMemory,
   getPlan,
+  getUserTimeZone,
   listMemory,
+  setUserTimeZone,
   listTasks,
   replanSteps,
   saveMemory,
@@ -13,6 +15,7 @@ import {
   updateTask,
 } from "@/lib/business/store";
 import type { PlanStep, Task } from "@/lib/db/schema";
+import { addCalendarDaysInZone } from "@/lib/business/time";
 
 // Time tools
 
@@ -42,26 +45,6 @@ function parseDate(value: string | undefined): Date | null {
   return Number.isNaN(date.getTime()) ? null : date;
 }
 
-export const getTime = tool({
-  description:
-    "Get the current date and time, optionally in a specific IANA time zone such as Africa/Accra or America/New_York.",
-  execute: ({ timeZone }) => {
-    const zone = timeZone ?? "UTC";
-    if (!isValidTimeZone(zone)) {
-      return { error: `Unknown time zone "${zone}".` };
-    }
-    const now = new Date();
-    return {
-      formatted: formatInZone(now, zone),
-      iso: now.toISOString(),
-      timeZone: zone,
-    };
-  },
-  inputSchema: z.object({
-    timeZone: z.string().optional(),
-  }),
-});
-
 export const convertTimeZone = tool({
   description:
     "Convert an ISO 8601 date-time to another IANA time zone and return a readable string.",
@@ -85,38 +68,6 @@ export const convertTimeZone = tool({
   }),
 });
 
-export const dateMath = tool({
-  description:
-    "Add or subtract days, hours or minutes from a date (default: now) to calculate a deadline. Arithmetic is in UTC.",
-  execute: ({ from, addDays, addHours, addMinutes, timeZone }) => {
-    const start = parseDate(from);
-    if (!start) {
-      return { error: `"${from}" is not a valid date-time.` };
-    }
-    const zone = timeZone ?? "UTC";
-    if (!isValidTimeZone(zone)) {
-      return { error: `Unknown time zone "${zone}".` };
-    }
-    const offsetMs =
-      (addDays ?? 0) * 86_400_000 +
-      (addHours ?? 0) * 3_600_000 +
-      (addMinutes ?? 0) * 60_000;
-    const result = new Date(start.getTime() + offsetMs);
-    return {
-      formatted: formatInZone(result, zone),
-      iso: result.toISOString(),
-      timeZone: zone,
-    };
-  },
-  inputSchema: z.object({
-    addDays: z.number().optional(),
-    addHours: z.number().optional(),
-    addMinutes: z.number().optional(),
-    from: z.string().optional(),
-    timeZone: z.string().optional(),
-  }),
-});
-
 // Business tools, bound to the signed-in user
 
 const priorityEnum = z.enum(["low", "medium", "high", "urgent"]);
@@ -124,7 +75,7 @@ const taskStatusEnum = z.enum(["open", "in_progress", "done", "cancelled"]);
 const stepStatusEnum = z.enum(["pending", "in_progress", "done", "skipped"]);
 const memoryKindEnum = z.enum(["company", "preference", "project", "fact"]);
 
-export function createBusinessTools(userId: string) {
+export function createBusinessTools(userId: string, userTimeZone?: string) {
   return {
     convertTimeZone,
 
@@ -144,7 +95,7 @@ export function createBusinessTools(userId: string) {
       },
       inputSchema: z.object({
         objective: z.string().min(1).max(500),
-        steps: z.array(z.string().min(1).max(200)).max(30),
+        steps: z.array(z.string().min(1).max(200)).min(1).max(30),
       }),
     }),
 
@@ -172,13 +123,26 @@ export function createBusinessTools(userId: string) {
         assignee: z.string().optional(),
         description: z.string().optional(),
         dueAt: z.string().optional(),
-        idempotencyKey: z.string().optional(),
+        idempotencyKey: z.string().trim().min(1).max(200),
         planId: z.uuid().optional(),
         priority: priorityEnum.optional(),
         title: z.string().min(1).max(200),
       }),
     }),
-    dateMath,
+    dateMath: tool({
+      description: "Add calendar days in the user's local time zone (respecting daylight-saving transitions), then add elapsed hours and minutes.",
+      execute: async ({ from, addDays, addHours, addMinutes, timeZone }) => {
+        const start = parseDate(from);
+        if (!start) return { error: `"${from}" is not a valid date-time.` };
+        const zone = timeZone ?? await getUserTimeZone(userId) ?? userTimeZone;
+        if (!zone) return { error: "Your time zone is not set. Set it in your account or provide an IANA time zone." };
+        if (!isValidTimeZone(zone)) return { error: `Unknown time zone "${zone}".` };
+        const calendarResult = addCalendarDaysInZone(start, addDays ?? 0, zone);
+        const result = new Date(calendarResult.getTime() + (addHours ?? 0) * 3_600_000 + (addMinutes ?? 0) * 60_000);
+        return { formatted: formatInZone(result, zone), iso: result.toISOString(), timeZone: zone };
+      },
+      inputSchema: z.object({ addDays: z.number().int().optional(), addHours: z.number().optional(), addMinutes: z.number().optional(), from: z.string().optional(), timeZone: z.string().optional() }),
+    }),
 
     forgetMemory: tool({
       description: "Delete a saved business memory entry by its key.",
@@ -206,7 +170,17 @@ export function createBusinessTools(userId: string) {
       },
       inputSchema: z.object({ planId: z.uuid() }),
     }),
-    getTime,
+    getTime: tool({
+      description: "Get the current time in the user's saved time zone, or an explicitly supplied IANA time zone.",
+      execute: async ({ timeZone }) => {
+        const zone = timeZone ?? await getUserTimeZone(userId) ?? userTimeZone;
+        if (!zone) return { error: "Your time zone is not set. Set it in your account or provide an IANA time zone." };
+        if (!isValidTimeZone(zone)) return { error: `Unknown time zone "${zone}".` };
+        const now = new Date();
+        return { formatted: formatInZone(now, zone), iso: now.toISOString(), timeZone: zone };
+      },
+      inputSchema: z.object({ timeZone: z.string().optional() }),
+    }),
 
     listMemory: tool({
       description:
@@ -254,8 +228,18 @@ export function createBusinessTools(userId: string) {
       },
       inputSchema: z.object({
         planId: z.uuid(),
-        steps: z.array(z.string().min(1).max(200)).max(30),
+        steps: z.array(z.string().min(1).max(200)).min(1).max(30),
       }),
+    }),
+
+    setTimeZone: tool({
+      description: "Save the user's preferred IANA time zone for future date and time calculations.",
+      execute: async ({ timeZone }) => {
+        if (!isValidTimeZone(timeZone)) return { error: `Unknown time zone "${timeZone}".` };
+        await setUserTimeZone(userId, timeZone);
+        return { saved: true, timeZone };
+      },
+      inputSchema: z.object({ timeZone: z.string().min(1).max(100) }),
     }),
 
     saveMemory: tool({
@@ -339,6 +323,7 @@ const BUSINESS_TOOL_NAMES = [
   "saveMemory",
   "listMemory",
   "forgetMemory",
+  "setTimeZone",
 ] as const;
 
 export { BUSINESS_TOOL_NAMES };
