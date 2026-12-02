@@ -267,16 +267,18 @@ export async function POST(request: Request) {
         };
 
         const result = streamText({
-          activeTools:
-            isReasoningModel && !supportsTools
-              ? []
-              : [
-                  "getWeather",
-                  "createDocument",
-                  "editDocument",
-                  "updateDocument",
-                  "requestSuggestions",
-                ],
+          // Only expose tool schemas to models the gateway reports as
+          // tool-capable. Sending tool definitions to a model without tool
+          // support makes the provider reject the whole request.
+          activeTools: supportsTools
+            ? [
+                "getWeather",
+                "createDocument",
+                "editDocument",
+                "updateDocument",
+                "requestSuggestions",
+              ]
+            : [],
           instructions: systemPrompt({ requestHints, supportsTools }),
           messages: modelMessages,
           model: getLanguageModel(chatModel),
@@ -389,6 +391,10 @@ export async function POST(request: Request) {
         }
       },
       onError: (error) => {
+        console.error("[chat] model stream failed", {
+          chatModel,
+          error,
+        });
         if (
           error instanceof Error &&
           error.message?.includes(
@@ -397,7 +403,9 @@ export async function POST(request: Request) {
         ) {
           return "AI Gateway requires a valid credit card on file to service requests. Please visit https://vercel.com/d?to=%2F%5Bteam%5D%2F%7E%2Fai%3Fmodal%3Dadd-credit-card to add a card and unlock your free credits.";
         }
-        return "Oops, an error occurred!";
+        const detail =
+          error instanceof Error ? error.message : String(error);
+        return `${modelConfig?.name ?? chatModel} failed: ${detail.slice(0, 300)}`;
       },
       originalMessages: isToolApprovalFlow ? uiMessages : undefined,
     });
