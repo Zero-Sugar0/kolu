@@ -11,7 +11,6 @@ import {
 import { generateUUID } from "@/lib/utils";
 import {
   createRuntime,
-  getComputerProvider,
   getRuntime,
   getWorkspaceVolume,
 } from "@/lib/sandbox/provider";
@@ -52,7 +51,7 @@ async function restartManagedProcesses(
       `nohup bash ${quote(process.scriptPath)} >> ${quote(process.logPath)} 2>&1 < /dev/null & echo $!`,
       { cwd: WORKSPACE_MOUNT, timeoutSeconds: 10 }
     );
-    const pid = Number(result.output.trim().split("\\n").at(-1));
+    const pid = Number(result.output.trim().split("\n").at(-1));
     if (Number.isInteger(pid) && pid > 0) {
       await db
         .update(computerProcess)
