@@ -360,3 +360,54 @@ export const computerProcess = pgTable(
 );
 
 export type ComputerProcess = InferSelectModel<typeof computerProcess>;
+
+// Timers and reminders the agent sets for itself. A one-time timer wakes the
+// agent once at fireAt; a recurring one has a cron and keeps firing. Every
+// row is owned by a user, and the QStash callback loads it by id only.
+export const agentTimer = pgTable(
+  "AgentTimer",
+  {
+    attempts: integer("attempts").notNull().default(0),
+    chatId: uuid("chatId").references(() => chat.id, { onDelete: "set null" }),
+    createdAt: timestamp("createdAt").notNull().defaultNow(),
+    cron: text("cron"),
+    error: text("error"),
+    fireAt: timestamp("fireAt", { withTimezone: true }),
+    firedAt: timestamp("firedAt", { withTimezone: true }),
+    id: uuid("id").primaryKey().notNull().defaultRandom(),
+    idempotencyKey: text("idempotencyKey"),
+    kind: varchar("kind", { enum: ["reminder", "check"] })
+      .notNull()
+      .default("reminder"),
+    label: text("label").notNull(),
+    payload: text("payload").notNull(),
+    qstashMessageId: text("qstashMessageId"),
+    result: text("result"),
+    scheduleId: text("scheduleId"),
+    status: varchar("status", {
+      enum: [
+        "scheduling",
+        "scheduled",
+        "firing",
+        "done",
+        "failed",
+        "cancelled",
+      ],
+    })
+      .notNull()
+      .default("scheduling"),
+    updatedAt: timestamp("updatedAt").notNull().defaultNow(),
+    userId: uuid("userId")
+      .notNull()
+      .references(() => user.id),
+  },
+  (table) => [
+    index("AgentTimer_userId_status_idx").on(table.userId, table.status),
+    uniqueIndex("AgentTimer_userId_idempotencyKey_idx").on(
+      table.userId,
+      table.idempotencyKey
+    ),
+  ]
+);
+
+export type AgentTimer = InferSelectModel<typeof agentTimer>;

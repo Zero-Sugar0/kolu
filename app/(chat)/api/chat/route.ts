@@ -31,6 +31,7 @@ import { editDocument } from "@/lib/ai/tools/edit-document";
 import { getWeather } from "@/lib/ai/tools/get-weather";
 import { requestSuggestions } from "@/lib/ai/tools/request-suggestions";
 import { createSandboxTools } from "@/lib/ai/tools/sandbox";
+import { createTimerTools } from "@/lib/ai/tools/timers";
 import { updateDocument } from "@/lib/ai/tools/update-document";
 import { getUserTimeZone, setUserTimeZone } from "@/lib/business/store";
 import { isProductionEnvironment } from "@/lib/constants";
@@ -311,6 +312,7 @@ export async function POST(request: Request) {
           ...createBusinessTools(session.user.id, userTimeZone ?? undefined),
           ...appsTools,
           ...createSandboxTools(session.user.id),
+          ...createTimerTools(session.user.id, id),
           getWeather,
           requestSuggestions: requestSuggestions({
             dataStream,

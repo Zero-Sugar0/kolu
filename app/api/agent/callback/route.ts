@@ -1,0 +1,112 @@
+import { verifySignatureAppRouter } from "@upstash/qstash/nextjs";
+import { generateText, stepCountIs } from "ai";
+import { z } from "zod";
+import { DEFAULT_CHAT_MODEL } from "@/lib/ai/models";
+import { getLanguageModel } from "@/lib/ai/providers";
+import { createBusinessTools } from "@/lib/ai/tools/business";
+import { createSandboxTools } from "@/lib/ai/tools/sandbox";
+import { saveMessages } from "@/lib/db/queries";
+import type { AgentTimer } from "@/lib/db/schema";
+import {
+  claimTimer,
+  finishTimer,
+  getTimerById,
+  recordRecurringRun,
+} from "@/lib/timers/service";
+
+// Running a check means the model may call several tools, so this route
+// needs more time than a normal chat request.
+export const maxDuration = 120;
+
+const bodySchema = z.object({ timerId: z.uuid() });
+
+const CHECK_INSTRUCTIONS = `You are Kolu, a business teammate. A timer you set earlier has just fired, so you are checking back on work you started.
+
+Look at the current state with your tools (for example, the sandbox), then reply to the user with a short status update: what finished, what failed, and what should happen next. Only report what you actually observed. If you cannot check something, say so.`;
+
+async function runCheck(timer: AgentTimer): Promise<string> {
+  const { text } = await generateText({
+    instructions: CHECK_INSTRUCTIONS,
+    model: getLanguageModel(DEFAULT_CHAT_MODEL),
+    prompt: `Check on this: ${timer.payload}`,
+    // Timer tools are left out so a check cannot schedule more checks.
+    stopWhen: stepCountIs(8),
+    tools: {
+      ...createBusinessTools(timer.userId),
+      ...createSandboxTools(timer.userId),
+    },
+  });
+  return text.trim() || "The check finished without a written summary.";
+}
+
+async function postToChat(timer: AgentTimer, text: string) {
+  if (!timer.chatId) {
+    return;
+  }
+  await saveMessages({
+    messages: [
+      {
+        attachments: [],
+        chatId: timer.chatId,
+        createdAt: new Date(),
+        id: crypto.randomUUID(),
+        parts: [{ text: `**${timer.label}**\n\n${text}`, type: "text" }],
+        role: "assistant",
+      },
+    ],
+  });
+}
+
+async function handler(request: Request) {
+  const parsed = bodySchema.safeParse(await request.json().catch(() => null));
+  if (!parsed.success) {
+    // A 200 stops QStash retrying a request that can never succeed.
+    return Response.json({ skipped: "invalid body" });
+  }
+
+  const timer = await getTimerById(parsed.data.timerId);
+  if (!timer) {
+    return Response.json({ skipped: "unknown timer" });
+  }
+
+  const isRecurring = Boolean(timer.cron);
+  if (!isRecurring) {
+    // One-time timers run once: a duplicate delivery finds the row already
+    // claimed and does nothing.
+    const claimed = await claimTimer(timer.id);
+    if (!claimed) {
+      return Response.json({ skipped: "already handled" });
+    }
+  } else if (timer.status === "cancelled") {
+    return Response.json({ skipped: "cancelled" });
+  }
+
+  try {
+    const result =
+      timer.kind === "reminder" ? timer.payload : await runCheck(timer);
+    await postToChat(timer, result);
+    if (isRecurring) {
+      await recordRecurringRun(timer.id, { result });
+    } else {
+      await finishTimer(timer.id, { result, status: "done" });
+    }
+    return Response.json({ ok: true });
+  } catch (error) {
+    const message =
+      error instanceof Error ? error.message : "The check failed unexpectedly.";
+    console.error("[agent-callback] timer failed", {
+      error,
+      timerId: timer.id,
+    });
+    if (isRecurring) {
+      await recordRecurringRun(timer.id, { error: message });
+    } else {
+      await finishTimer(timer.id, { error: message, status: "failed" });
+    }
+    // Return 200 so QStash does not re-run a check that may already have
+    // changed things in the sandbox. The failure is recorded on the timer.
+    return Response.json({ failed: true });
+  }
+}
+
+export const POST = verifySignatureAppRouter(handler);
