@@ -202,7 +202,7 @@ async function activateRuntime(row: AgentSandbox) {
     );
   }
 
-  if (sandbox.state === "error" || sandbox.state === "destroyed") {
+  if (sandbox.state === "error") {
     const { volumeId } = row;
     if (!volumeId) {
       throw new Error(
@@ -283,7 +283,7 @@ export async function createOwnedSandbox({
     if (!fresh) {
       throw new Error("Computer workspace could not be reloaded.");
     }
-    return { ...fresh, state: String(sandbox.state ?? "started") };
+    return fresh;
   }
 
   const workspaceId = generateUUID();
@@ -351,7 +351,7 @@ export async function createOwnedSandbox({
       providerSandboxId: sandbox.id,
       state: "running",
     });
-    return { ...row, state: String(sandbox.state ?? "started") };
+    return row;
   } catch (error) {
     if (sandbox) {
       await sandbox.delete({ timeoutSeconds: 600 }).catch(() => null);
@@ -812,7 +812,7 @@ export async function getOwnedRuntimeStatus(
     throw new Error("Computer workspace not found");
   }
 
-  let runtimeState = row.state;
+  let runtimeState: string = row.state;
   if (!row.providerSandboxId.startsWith("pending:")) {
     try {
       const sandbox = await getRuntime(row.providerSandboxId);
