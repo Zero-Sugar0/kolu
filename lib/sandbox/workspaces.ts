@@ -178,7 +178,10 @@ async function activateRuntime(row: AgentSandbox) {
     const { volumeId } = row;
     if (!isMissingRuntime(error) || !volumeId) {
       if (isMissingRuntime(error) && !volumeId) {
-        throw new Error("This Computer runtime no longer exists and its files were not stored in a separate persistent volume. The workspace was not recreated to avoid silently losing data.");
+        throw new Error(
+          "This Computer runtime no longer exists and its files were not stored in a separate persistent volume. The workspace was not recreated to avoid silently losing data.",
+          { cause: error }
+        );
       }
       throw error;
     }
@@ -505,11 +508,23 @@ export async function restoreOwnedSnapshot(
           state: "running",
           updatedAt: new Date(),
         })
-        .where(and(eq(agentSandbox.id, row.id), eq(agentSandbox.userId, userId)));
+        .where(
+          and(eq(agentSandbox.id, row.id), eq(agentSandbox.userId, userId))
+        );
       await tx
         .update(computerProcess)
-        .set({ pid: null, status: "stopped", stoppedAt: new Date(), updatedAt: new Date() })
-        .where(and(eq(computerProcess.workspaceId, row.id), eq(computerProcess.userId, userId)));
+        .set({
+          pid: null,
+          status: "stopped",
+          stoppedAt: new Date(),
+          updatedAt: new Date(),
+        })
+        .where(
+          and(
+            eq(computerProcess.workspaceId, row.id),
+            eq(computerProcess.userId, userId)
+          )
+        );
     });
     return { computerId: row.id, restored: true, snapshot: snapshot.name };
   }
@@ -858,7 +873,11 @@ export async function getOwnedRuntimeStatus(
     lastActivityAt: row.lastActivityAt?.toISOString() ?? null,
     lastSnapshotId: row.lastSnapshotId,
     runtimeState,
-    storage: row.volumeId ? "persistent-volume" : row.provider === "managed" ? "persistent-runtime" : "legacy-ephemeral",
+    storage: row.volumeId
+      ? "persistent-volume"
+      : row.provider === "managed"
+        ? "persistent-runtime"
+        : "legacy-ephemeral",
     workspaceKey: row.workspaceKey,
   };
 }
