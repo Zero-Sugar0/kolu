@@ -85,7 +85,11 @@ export function createComputerTools(userId: string) {
             computerId: row.id,
             name: row.name,
             state: row.state,
-            storage: row.volumeId ? "persistent-volume" : row.provider === "managed" ? "persistent-runtime" : "legacy-ephemeral",
+            storage: row.volumeId
+              ? "persistent-volume"
+              : row.provider === "managed"
+                ? "persistent-runtime"
+                : "legacy-ephemeral",
             workspaceKey: row.workspaceKey,
           };
         } catch (error) {
@@ -156,7 +160,11 @@ export function createComputerTools(userId: string) {
             computerId: row.id,
             name: row.name,
             state: row.state,
-            storage: row.volumeId ? "persistent-volume" : row.provider === "managed" ? "persistent-runtime" : "legacy-ephemeral",
+            storage: row.volumeId
+              ? "persistent-volume"
+              : row.provider === "managed"
+                ? "persistent-runtime"
+                : "legacy-ephemeral",
             updatedAt: row.updatedAt.toISOString(),
             workspaceKey: row.workspaceKey,
           })),

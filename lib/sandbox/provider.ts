@@ -35,9 +35,13 @@ export async function getWorkspaceVolume() {
     initial = await provider.v2.volumes.get(volumeName, { create: true });
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
-    if (/feature.*disk_volumes.*not enabled|disk_volumes.*not enabled/i.test(message)) {
+    if (/feature.*disk_volumes.*not enabled|disk_volumes.*not enabled/i.test(
+        message
+      )) {
       if (!warnedAboutVolumeFallback) {
-        console.warn("[computer] Daytona disk_volumes is not enabled for this organization; using the persistent sandbox filesystem instead. Runtime replacement will not preserve files without a volume.");
+        console.warn(
+          "[computer] Daytona disk_volumes is not enabled for this organization; using the persistent sandbox filesystem instead. Runtime replacement will not preserve files without a volume."
+        );
         warnedAboutVolumeFallback = true;
       }
       return null;
@@ -94,7 +98,9 @@ export async function createRuntime({
     },
     name,
     persistent: true,
-    ...(volumeId ? { volumes: [{ mountPath: "/workspace", subpath, volumeId }] } : {}),
+    ...(volumeId
+      ? { volumes: [{ mountPath: "/workspace", subpath, volumeId }] }
+      : {}),
   });
   if (sandbox.state !== "started") {
     try {
