@@ -148,7 +148,7 @@ export const plan = pgTable(
     createdAt: timestamp("createdAt").notNull().defaultNow(),
     id: uuid("id").primaryKey().notNull().defaultRandom(),
     objective: text("objective").notNull(),
-    status: varchar("status", {
+    status: varchar("status", { length: 24,
       enum: ["active", "completed", "archived"],
     })
       .notNull()
@@ -263,7 +263,7 @@ export const agentSandbox = pgTable(
     name: text("name"),
     provider: varchar("provider", { length: 32 }).notNull().default("managed"),
     providerSandboxId: text("providerSandboxId").notNull(),
-    state: varchar("state", {
+    state: varchar("state", { length: 24,
       enum: ["provisioning", "running", "paused", "stopped", "archived", "error"],
     }).notNull().default("stopped"),
     updatedAt: timestamp("updatedAt").notNull().defaultNow(),
