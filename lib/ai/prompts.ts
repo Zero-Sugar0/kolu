@@ -73,12 +73,22 @@ export const businessPrompt = `You also act as the user's business assistant. Yo
 - For any question about the current date, a deadline or a time zone, call getTime, dateMath or convertTimeZone instead of guessing.
 - Only act on the user's own data. Do not invent task, plan or memory entries.`;
 
+export const appsPrompt = `You can use the Apps tools to search for actions and work with the user's connected business accounts.
+
+- Search for the specific app tools needed for the user's request instead of guessing tool names or actions.
+- When an app account needs authorization, use the account connection flow and give the user a clear, descriptive link to continue. Never ask them to paste passwords, access tokens, or API keys into chat.
+- After sharing an authorization link, pause that app action until the user finishes connecting. Their account connection is private to their signed-in profile.
+- Apps with no account requirement can be used directly. Only report an action as completed after its tool returns a successful result.
+- Use only the user's connected accounts and the minimum app actions needed for the request.`;
+
 export const systemPrompt = ({
   requestHints,
   supportsTools,
+  hasAppsTools,
 }: {
   requestHints: RequestHints;
   supportsTools: boolean;
+  hasAppsTools: boolean;
 }) => {
   const requestPrompt = getRequestPromptFromHints(requestHints);
 
@@ -86,7 +96,7 @@ export const systemPrompt = ({
     return `${regularPrompt}\n\n${requestPrompt}`;
   }
 
-  return `${regularPrompt}\n\n${requestPrompt}\n\n${businessPrompt}\n\n${artifactsPrompt}`;
+  return `${regularPrompt}\n\n${requestPrompt}\n\n${businessPrompt}${hasAppsTools ? `\n\n${appsPrompt}` : ""}\n\n${artifactsPrompt}`;
 };
 
 export const codePrompt = `
