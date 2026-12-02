@@ -6,7 +6,7 @@ import type { Sandbox } from "@daytona/sdk/v2";
 let client: Daytona | undefined;
 
 export function getComputerProvider(): Daytona {
-  const apiKey = process.env.DAYTONA_API_KEY;
+  const apiKey = process.env.COMPUTER_PROVIDER_API_KEY ?? process.env.DAYTONA_API_KEY;
   if (!apiKey) {
     throw new Error("Computer runtime provider is not configured.");
   }
