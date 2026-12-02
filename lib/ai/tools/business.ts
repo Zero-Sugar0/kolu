@@ -124,7 +124,7 @@ const taskStatusEnum = z.enum(["open", "in_progress", "done", "cancelled"]);
 const stepStatusEnum = z.enum(["pending", "in_progress", "done", "skipped"]);
 const memoryKindEnum = z.enum(["company", "preference", "project", "fact"]);
 
-export function createBusinessTools(userId: string) {
+export function createBusinessTools(userId: string, userTimeZone?: string) {
   return {
     convertTimeZone,
 
@@ -178,7 +178,20 @@ export function createBusinessTools(userId: string) {
         title: z.string().min(1).max(200),
       }),
     }),
-    dateMath,
+    dateMath: tool({
+      description: "Add calendar days in the user's local time zone (respecting daylight-saving transitions), then add elapsed hours and minutes.",
+      execute: ({ from, addDays, addHours, addMinutes, timeZone }) => {
+        const start = parseDate(from);
+        if (!start) return { error: `"${from}" is not a valid date-time.` };
+        const zone = timeZone ?? userTimeZone;
+        if (!zone) return { error: "Your time zone is not set. Set it in your account or provide an IANA time zone." };
+        if (!isValidTimeZone(zone)) return { error: `Unknown time zone "${zone}".` };
+        const calendarResult = addCalendarDaysInZone(start, addDays ?? 0, zone);
+        const result = new Date(calendarResult.getTime() + (addHours ?? 0) * 3_600_000 + (addMinutes ?? 0) * 60_000);
+        return { formatted: formatInZone(result, zone), iso: result.toISOString(), timeZone: zone };
+      },
+      inputSchema: z.object({ addDays: z.number().int().optional(), addHours: z.number().optional(), addMinutes: z.number().optional(), from: z.string().optional(), timeZone: z.string().optional() }),
+    }),
 
     forgetMemory: tool({
       description: "Delete a saved business memory entry by its key.",
@@ -206,7 +219,17 @@ export function createBusinessTools(userId: string) {
       },
       inputSchema: z.object({ planId: z.uuid() }),
     }),
-    getTime,
+    getTime: tool({
+      description: "Get the current time in the user's saved time zone, or an explicitly supplied IANA time zone.",
+      execute: ({ timeZone }) => {
+        const zone = timeZone ?? userTimeZone;
+        if (!zone) return { error: "Your time zone is not set. Set it in your account or provide an IANA time zone." };
+        if (!isValidTimeZone(zone)) return { error: `Unknown time zone "${zone}".` };
+        const now = new Date();
+        return { formatted: formatInZone(now, zone), iso: now.toISOString(), timeZone: zone };
+      },
+      inputSchema: z.object({ timeZone: z.string().optional() }),
+    }),
 
     listMemory: tool({
       description:
@@ -363,6 +386,22 @@ function summarizeStep(row: PlanStep) {
   };
 }
 
+function addCalendarDaysInZone(date: Date, days: number, timeZone: string): Date {
+  if (days === 0) return date;
+  const formatter = new Intl.DateTimeFormat("en-US", { timeZone, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" });
+  const values = Object.fromEntries(formatter.formatToParts(date).map((part) => [part.type, Number(part.value)]));
+  const target = new Date(Date.UTC(values.year, values.month - 1, values.day + days, values.hour, values.minute, values.second, date.getUTCMilliseconds()));
+  const targetWallTime = target.getTime();
+  let candidate = targetWallTime;
+  for (let attempt = 0; attempt < 6; attempt++) {
+    const observed = Object.fromEntries(formatter.formatToParts(new Date(candidate)).map((part) => [part.type, Number(part.value)]));
+    const observedWallTime = Date.UTC(observed.year, observed.month - 1, observed.day, observed.hour, observed.minute, observed.second, date.getUTCMilliseconds());
+    const adjustment = targetWallTime - observedWallTime;
+    if (adjustment === 0) break;
+    candidate += adjustment;
+  }
+  return new Date(candidate);
+}
 function errorMessage(error: unknown) {
   return error instanceof Error ? error.message : "Something went wrong.";
 }
