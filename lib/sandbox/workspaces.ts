@@ -90,8 +90,9 @@ async function provisionWorkspace(row: AgentSandbox) {
     });
   }
 
+  let sandbox: Awaited<ReturnType<typeof createRuntime>> | undefined;
   try {
-    const sandbox = await createRuntime({
+    sandbox = await createRuntime({
       name: row.name ?? "Kolu Computer",
       userId: row.userId,
       workspaceId: row.id,
@@ -106,6 +107,7 @@ async function provisionWorkspace(row: AgentSandbox) {
     await restartManagedProcesses(sandbox, row);
     return sandbox;
   } catch (error) {
+    if (sandbox) await sandbox.delete({ timeoutSeconds: 600 }).catch(() => null);
     await updateWorkspace(row.userId, row.id, { state: "error" }).catch(() => null);
     throw error;
   }
@@ -266,13 +268,14 @@ export async function createOwnedSandbox({
     return { ...raced, state: String(sandbox.state ?? "started") };
   }
 
+  let sandbox: Awaited<ReturnType<typeof createRuntime>> | undefined;
   try {
     const volume = await getWorkspaceVolume();
     await updateWorkspace(userId, workspaceId, {
       volumeId: volume.id,
       state: "provisioning",
     });
-    const sandbox = await createRuntime({
+    sandbox = await createRuntime({
       name: name ?? "Kolu Computer",
       userId,
       workspaceId,
@@ -285,6 +288,7 @@ export async function createOwnedSandbox({
     });
     return { ...row, state: String(sandbox.state ?? "started") };
   } catch (error) {
+    if (sandbox) await sandbox.delete({ timeoutSeconds: 600 }).catch(() => null);
     await updateWorkspace(userId, workspaceId, { state: "error" }).catch(() => null);
     throw error;
   }
