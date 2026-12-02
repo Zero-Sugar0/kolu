@@ -4,6 +4,7 @@ import {
   createPlan,
   createTask,
   forgetMemory,
+  getUserTimeZone,
   setUserTimeZone,
   getPlan,
   listMemory,
@@ -129,10 +130,10 @@ export function createBusinessTools(userId: string, userTimeZone?: string) {
     }),
     dateMath: tool({
       description: "Add calendar days in the user's local time zone (respecting daylight-saving transitions), then add elapsed hours and minutes.",
-      execute: ({ from, addDays, addHours, addMinutes, timeZone }) => {
+      execute: async ({ from, addDays, addHours, addMinutes, timeZone }) => {
         const start = parseDate(from);
         if (!start) return { error: `"${from}" is not a valid date-time.` };
-        const zone = timeZone ?? userTimeZone;
+        const zone = timeZone ?? await getUserTimeZone(userId) ?? userTimeZone;
         if (!zone) return { error: "Your time zone is not set. Set it in your account or provide an IANA time zone." };
         if (!isValidTimeZone(zone)) return { error: `Unknown time zone "${zone}".` };
         const calendarResult = addCalendarDaysInZone(start, addDays ?? 0, zone);
@@ -170,8 +171,8 @@ export function createBusinessTools(userId: string, userTimeZone?: string) {
     }),
     getTime: tool({
       description: "Get the current time in the user's saved time zone, or an explicitly supplied IANA time zone.",
-      execute: ({ timeZone }) => {
-        const zone = timeZone ?? userTimeZone;
+      execute: async ({ timeZone }) => {
+        const zone = timeZone ?? await getUserTimeZone(userId) ?? userTimeZone;
         if (!zone) return { error: "Your time zone is not set. Set it in your account or provide an IANA time zone." };
         if (!isValidTimeZone(zone)) return { error: `Unknown time zone "${zone}".` };
         const now = new Date();
