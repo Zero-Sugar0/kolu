@@ -528,7 +528,9 @@ export async function restoreOwnedSnapshot(
           state: "running",
           updatedAt: new Date(),
         })
-        .where(and(eq(agentSandbox.id, row.id), eq(agentSandbox.userId, userId)));
+        .where(
+          and(eq(agentSandbox.id, row.id), eq(agentSandbox.userId, userId))
+        );
       await tx
         .update(computerProcess)
         .set({
