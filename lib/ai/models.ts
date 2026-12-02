@@ -39,7 +39,32 @@ export const chatModels: ChatModel[] = [
     provider: "moonshotai",
   },
   {
-    description: "Compact reasoning model",
+    description: "OpenAI's efficient reasoning model for focused, high-volume tasks",
+    id: "openai/gpt-6-luna",
+    name: "GPT-6 Luna",
+    provider: "openai",
+  },
+  {
+    description: "Google's latest Gemini flagship model",
+    id: "google/gemini-4-neon",
+    name: "Gemini 4 Neon",
+    provider: "google",
+  },
+  {
+    description: "Anthropic's fast, efficient model with adaptive reasoning",
+    id: "anthropic/claude-haiku-5.5",
+    name: "Claude Haiku 5.5",
+    provider: "anthropic",
+  },
+  {
+    description: "Advanced model for coding and professional knowledge work",
+    gatewayOrder: ["xai"],
+    id: "spacexai/grok-4.7",
+    name: "Grok 4.7",
+    provider: "spacexai",
+  },
+  {
+    description: "Compact open-source reasoning fallback model",
     gatewayOrder: ["groq", "bedrock"],
     id: "openai/gpt-oss-20b",
     name: "GPT OSS 20B",
@@ -47,19 +72,12 @@ export const chatModels: ChatModel[] = [
     reasoningEffort: "low",
   },
   {
-    description: "Open-source 120B parameter model",
+    description: "Large open-source fallback model",
     gatewayOrder: ["fireworks", "bedrock"],
     id: "openai/gpt-oss-120b",
     name: "GPT OSS 120B",
     provider: "openai",
     reasoningEffort: "low",
-  },
-  {
-    description: "Fast non-reasoning model with tool use",
-    gatewayOrder: ["xai"],
-    id: "xai/grok-4.1-fast-non-reasoning",
-    name: "Grok 4.1 Fast",
-    provider: "xai",
   },
 ];
 
