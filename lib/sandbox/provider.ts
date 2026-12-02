@@ -30,9 +30,17 @@ export async function getWorkspaceVolume() {
     volume: typeof initial,
     remainingAttempts: number
   ): Promise<typeof initial> => {
-    if (volume.status === "ready") return volume;
-    if (volume.status === "error" || volume.status === "deleting" || remainingAttempts === 0) {
-      throw new Error("Persistent workspace storage is not ready. Retry shortly.");
+    if (volume.status === "ready") {
+      return volume;
+    }
+    if (
+      volume.status === "error" ||
+      volume.status === "deleting" ||
+      remainingAttempts === 0
+    ) {
+      throw new Error(
+        "Persistent workspace storage is not ready. Retry shortly."
+      );
     }
     await new Promise((resolve) => setTimeout(resolve, 1000));
     const next = await provider.v2.volumes.get(volumeName);
@@ -57,22 +65,22 @@ export async function createRuntime({
   const subpath = getWorkspaceSubpath(userId, workspaceId);
 
   const sandbox = await provider.v2.create({
-    name,
-    persistent: true,
-    volumes: [{ volumeId, mountPath: "/workspace", subpath }],
     // Attached volumes cannot pause; stop/start preserves the volume. Idle
     // stop releases compute, and wakeOnRequest lets authenticated tools resume it.
     lifecyclePolicy: {
-      timeoutSeconds: 31_536_000,
-      onTimeout: "stop",
       idleExpirySeconds: 60 * 60,
       onIdleTimeout: "stop",
+      onTimeout: "stop",
+      timeoutSeconds: 31_536_000,
       wakeOnRequest: true,
     },
+    name,
+    persistent: true,
+    volumes: [{ mountPath: "/workspace", subpath, volumeId }],
   });
   if (sandbox.state !== "started") {
     try {
-      await sandbox.wait({ until: "started", timeoutSeconds: 120 });
+      await sandbox.wait({ timeoutSeconds: 120, until: "started" });
     } catch (error) {
       await sandbox.delete({ timeoutSeconds: 600 }).catch(() => null);
       throw error;

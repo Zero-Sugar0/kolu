@@ -2,13 +2,13 @@ import { posix } from "node:path";
 
 import { tool } from "ai";
 import { z } from "zod";
+import { createComputerTools } from "@/lib/ai/tools/computer";
 import {
   createOwnedSandbox,
   deleteOwnedSandbox,
   getOwnedSandbox,
   listOwnedSandboxes,
 } from "@/lib/sandbox/workspaces";
-import { createComputerTools } from "@/lib/ai/tools/computer";
 
 // Output returned to the model is capped so one noisy command can't flood
 // the context window. The full output is still available by re-running.
@@ -22,9 +22,17 @@ function clip(text: string) {
 }
 
 function workspacePath(path: string) {
-  const resolved = path.startsWith("/") ? posix.normalize(path) : posix.resolve("/workspace", path);
-  if (!path.startsWith("/") && resolved !== "/workspace" && !resolved.startsWith("/workspace/")) {
-    throw new Error("Relative file paths must stay inside the persistent /workspace directory.");
+  const resolved = path.startsWith("/")
+    ? posix.normalize(path)
+    : posix.resolve("/workspace", path);
+  if (
+    !path.startsWith("/") &&
+    resolved !== "/workspace" &&
+    !resolved.startsWith("/workspace/")
+  ) {
+    throw new Error(
+      "Relative file paths must stay inside the persistent /workspace directory."
+    );
   }
   return resolved;
 }
@@ -43,8 +51,17 @@ export function createSandboxTools(userId: string) {
         "Create or reuse the agent's persistent Linux Computer. Project files and commands belong in /workspace, which survives runtime stop and replacement.",
       execute: async ({ name }) => {
         try {
-          const row = await createOwnedSandbox({ name, userId, workspaceKey: "default" });
-          return { name: row.name, sandboxId: row.id, state: row.state, storage: row.volumeId ? "persistent" : "legacy-ephemeral" };
+          const row = await createOwnedSandbox({
+            name,
+            userId,
+            workspaceKey: "default",
+          });
+          return {
+            name: row.name,
+            sandboxId: row.id,
+            state: row.state,
+            storage: row.volumeId ? "persistent" : "legacy-ephemeral",
+          };
         } catch (error) {
           return { error: errorMessage(error) };
         }
@@ -74,7 +91,9 @@ export function createSandboxTools(userId: string) {
       execute: async ({ sandboxId, path, recursive }) => {
         try {
           const { sandbox } = await getOwnedSandbox(userId, sandboxId);
-          await sandbox.fs.remove(workspacePath(path), { recursive: recursive ?? false });
+          await sandbox.fs.remove(workspacePath(path), {
+            recursive: recursive ?? false,
+          });
           return { deleted: path };
         } catch (error) {
           return { error: errorMessage(error) };
@@ -142,7 +161,8 @@ export function createSandboxTools(userId: string) {
     }),
 
     sandboxList: tool({
-      description: "List this user's Computer workspaces that have not been deleted.",
+      description:
+        "List this user's Computer workspaces that have not been deleted.",
       execute: async () => {
         const rows = await listOwnedSandboxes(userId);
         return {
@@ -228,7 +248,10 @@ export function createSandboxTools(userId: string) {
         try {
           const { sandbox } = await getOwnedSandbox(userId, sandboxId);
           const resolvedPath = workspacePath(path);
-          return { content: clip(await sandbox.fs.readText(resolvedPath)), path: resolvedPath };
+          return {
+            content: clip(await sandbox.fs.readText(resolvedPath)),
+            path: resolvedPath,
+          };
         } catch (error) {
           return { error: errorMessage(error) };
         }
@@ -312,7 +335,10 @@ export function createSandboxTools(userId: string) {
             await sandbox.process.run(`mkdir -p -- ${quoted}`);
           }
           await sandbox.fs.writeText(resolvedPath, content);
-          return { bytes: Buffer.byteLength(content, "utf8"), path: resolvedPath };
+          return {
+            bytes: Buffer.byteLength(content, "utf8"),
+            path: resolvedPath,
+          };
         } catch (error) {
           return { error: errorMessage(error) };
         }

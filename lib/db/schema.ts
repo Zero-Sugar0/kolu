@@ -22,8 +22,8 @@ export const user = pgTable("User", {
   image: text("image"),
   isAnonymous: boolean("isAnonymous").notNull().default(false),
   name: text("name"),
-  timeZone: varchar("timeZone", { length: 100 }),
   password: varchar("password", { length: 64 }),
+  timeZone: varchar("timeZone", { length: 100 }),
   updatedAt: timestamp("updatedAt").notNull().defaultNow(),
 });
 
@@ -148,8 +148,9 @@ export const plan = pgTable(
     createdAt: timestamp("createdAt").notNull().defaultNow(),
     id: uuid("id").primaryKey().notNull().defaultRandom(),
     objective: text("objective").notNull(),
-    status: varchar("status", { length: 24,
+    status: varchar("status", {
       enum: ["active", "completed", "archived"],
+      length: 24,
     })
       .notNull()
       .default("active"),
@@ -263,11 +264,23 @@ export const agentSandbox = pgTable(
     name: text("name"),
     provider: varchar("provider", { length: 32 }).notNull().default("managed"),
     providerSandboxId: text("providerSandboxId").notNull(),
-    state: varchar("state", { length: 24,
-      enum: ["provisioning", "running", "paused", "stopped", "archived", "error"],
-    }).notNull().default("stopped"),
+    state: varchar("state", {
+      enum: [
+        "provisioning",
+        "running",
+        "paused",
+        "stopped",
+        "archived",
+        "error",
+      ],
+      length: 24,
+    })
+      .notNull()
+      .default("stopped"),
     updatedAt: timestamp("updatedAt").notNull().defaultNow(),
-    userId: uuid("userId").notNull().references(() => user.id),
+    userId: uuid("userId")
+      .notNull()
+      .references(() => user.id),
     volumeId: text("volumeId"),
     workspaceKey: text("workspaceKey").notNull(),
   },
@@ -294,7 +307,9 @@ export const computerSnapshot = pgTable(
     name: text("name").notNull(),
     notes: text("notes"),
     snapshotRef: text("snapshotRef").notNull(),
-    userId: uuid("userId").notNull().references(() => user.id),
+    userId: uuid("userId")
+      .notNull()
+      .references(() => user.id),
     workspaceId: uuid("workspaceId")
       .notNull()
       .references(() => agentSandbox.id, { onDelete: "cascade" }),
@@ -323,10 +338,14 @@ export const computerProcess = pgTable(
     startedAt: timestamp("startedAt"),
     status: varchar("status", {
       enum: ["starting", "running", "stopped", "failed", "unknown"],
-    }).notNull().default("starting"),
+    })
+      .notNull()
+      .default("starting"),
     stoppedAt: timestamp("stoppedAt"),
     updatedAt: timestamp("updatedAt").notNull().defaultNow(),
-    userId: uuid("userId").notNull().references(() => user.id),
+    userId: uuid("userId")
+      .notNull()
+      .references(() => user.id),
     workspaceId: uuid("workspaceId")
       .notNull()
       .references(() => agentSandbox.id, { onDelete: "cascade" }),

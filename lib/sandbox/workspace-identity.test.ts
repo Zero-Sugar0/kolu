@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { getWorkspaceSubpath, normalizeWorkspaceKey } from "./workspace-identity";
+import {
+  getWorkspaceSubpath,
+  normalizeWorkspaceKey,
+} from "./workspace-identity";
 
 const userA = "123e4567-e89b-42d3-a456-426614174000";
 const userB = "123e4567-e89b-42d3-a456-426614174001";
