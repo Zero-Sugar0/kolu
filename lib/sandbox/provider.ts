@@ -52,7 +52,7 @@ export async function createRuntime({
   const provider = getComputerProvider();
   const subpath = getWorkspaceSubpath(userId, workspaceId);
 
-  return provider.v2.create({
+  const sandbox = await provider.v2.create({
     name,
     persistent: true,
     volumes: [{ volumeId, mountPath: "/workspace", subpath }],
@@ -66,4 +66,8 @@ export async function createRuntime({
       wakeOnRequest: true,
     },
   });
+  if (sandbox.state !== "started") {
+    await sandbox.wait({ until: "started", timeoutSeconds: 120 });
+  }
+  return sandbox;
 }
