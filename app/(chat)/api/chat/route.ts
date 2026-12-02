@@ -311,8 +311,26 @@ export async function POST(request: Request) {
           onEnd() {
             stopWaitingStatus();
           },
-          onError() {
+          onError({ error }) {
             stopWaitingStatus();
+
+            const errorDetails =
+              error && typeof error === "object"
+                ? (error as Record<string, unknown>)
+                : {};
+
+            console.error("[chat] streamText provider error", {
+              cause: errorDetails.cause,
+              errorName: error instanceof Error ? error.name : typeof error,
+              isRetryable: errorDetails.isRetryable,
+              message: error instanceof Error ? error.message : String(error),
+              modelId: chatModel,
+              modelName,
+              requestId: request.headers.get("x-vercel-id"),
+              responseBody: errorDetails.responseBody,
+              statusCode: errorDetails.statusCode,
+              url: errorDetails.url,
+            });
           },
           providerOptions: {
             ...(modelConfig?.gatewayOrder && {
@@ -348,6 +366,9 @@ export async function POST(request: Request) {
 
         dataStream.merge(
           toUIMessageStream({
+            // Every chat model in the picker is a reasoning model, so always
+            // stream reasoning to the UI. Capability lookups can fail silently
+            // and would otherwise hide reasoning output.
             onError: (error) => {
               console.error("[chat] model response stream failed", {
                 chatModel,
@@ -356,7 +377,7 @@ export async function POST(request: Request) {
               modelErrorMessage = formatModelError(error, modelName);
               return modelErrorMessage;
             },
-            sendReasoning: false,
+            sendReasoning: true,
             stream: result.stream,
           })
         );

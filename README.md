@@ -4,7 +4,7 @@
 </div>
 
 <p align="center">
-    Kolu is an AI assistant for questions, writing, and ideas, built with Next.js and the AI SDK.
+    A proactive AI agent for business, built with Next.js and the AI SDK.
 </p>
 
 <p align="center">
@@ -15,35 +15,43 @@
 </p>
 <br/>
 
-## Features
+Kolu is being built to help businesses think, plan, remember, research, and get work done—not just answer questions. It brings an AI assistant together with persistent business context and practical tools, so conversations can turn into organised work and follow-through.
 
-- [Next.js](https://nextjs.org) App Router
-  - Advanced routing for seamless navigation and performance
-  - React Server Components (RSCs) and Server Actions for server-side rendering and increased performance
-- [AI SDK](https://ai-sdk.dev/docs/introduction)
-  - Unified API for generating text, structured objects, and tool calls with LLMs
-  - Hooks for building dynamic chat and generative user interfaces
-  - Supports OpenAI, Anthropic, Google, xAI, and other model providers via AI Gateway
-- [shadcn/ui](https://ui.shadcn.com)
-  - Styling with [Tailwind CSS](https://tailwindcss.com)
-  - Component primitives from [Radix UI](https://radix-ui.com) for accessibility and flexibility
-- Data Persistence
-  - [Neon Serverless Postgres](https://vercel.com/marketplace/neon) for saving chat history and user data
-  - [Vercel Blob](https://vercel.com/storage/blob) for efficient file storage
-- [Auth.js](https://authjs.dev)
-  - Simple and secure authentication
+Kolu's goal is to become an efficient, highly proactive, customised agent for each business: one that understands the organisation's context, helps people decide what to do next, and can carry approved work through reliably.
 
-## Model Providers
+## Product vision
+
+Most AI assistants are useful in a single conversation but lose momentum when the conversation ends. Kolu is designed around continuity.
 
 This template uses the [Vercel AI Gateway](https://vercel.com/docs/ai-gateway) to access multiple AI models through a unified interface. Models are configured in `lib/ai/models.ts` with per-model provider routing. The default is a free-tier NVIDIA Nemotron model; paid options include Moonshot, DeepSeek, OpenAI, Google, Anthropic, and xAI.
 
-### AI Gateway Authentication
+Kolu's intended capabilities include:
 
-**For Vercel deployments**: Authentication is handled automatically via OIDC tokens.
+- **Understand the business.** Keep useful company facts, preferences, goals, and project context available across conversations.
+- **Turn intent into action.** Break goals into plans, create actionable tasks, prioritise work, and track progress.
+- **Stay ahead.** Support reminders, scheduled check-ins, overdue-work detection, and proactive follow-ups.
+- **Research and report.** Gather and synthesise information, then turn findings and progress into clear reports and documents.
+- **Work reliably.** Treat persistent data as the source of truth, make scheduled work durable, and keep an execution history that makes agent actions traceable.
 
-**For non-Vercel deployments**: You need to provide an AI Gateway API key by setting the `AI_GATEWAY_API_KEY` environment variable in your `.env.local` file.
+Kolu should be proactive without being unpredictable. It must distinguish between recommending an action and executing it, respect user permissions and autonomy settings, and make important actions understandable and auditable.
 
-With the [AI SDK](https://ai-sdk.dev/docs/introduction), you can also switch to direct LLM providers like [OpenAI](https://openai.com), [Anthropic](https://anthropic.com), [Cohere](https://cohere.com/), and [many more](https://ai-sdk.dev/providers/ai-sdk-providers) with just a few lines of code.
+## Core capabilities
+
+The following describes the product direction. Items marked **In progress** or **Planned** are not claims that the complete capability is already available in the current production application.
+
+| Capability | What it is intended to do | Status |
+| --- | --- | --- |
+| AI workspace | Conversational interface for working with AI models and tools | Available |
+| Persistent conversations | Save and resume chat history | Available |
+| Generated documents | Create and work with documents from a conversation | Available |
+| Business memory | Save, retrieve, update, and forget business context | In progress |
+| Planning | Turn goals into structured plans and actionable steps | In progress |
+| Task management | Create, prioritise, update, and track tasks | In progress |
+| Time intelligence | Current time, time-zone conversion, and date calculations | In progress |
+| Reminders | One-time and recurring reminders, snoozing, and cancellation | Planned |
+| Proactive agent | Scheduled check-ins, follow-ups, and approved multi-step workflows | Planned |
+| Research | Research topics and competitors, with sourced findings | Planned |
+| Reporting | Produce business, project, progress, and research reports | Planned |
 
 <!--
 ## Deploy Your Own
@@ -53,20 +61,82 @@ You can deploy your own version of Kolu to Vercel with one click:
 [![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/templates)
 -->
 
+Email and calendar tools are not part of the current business-agent tool scope.
+
+## Reliability and architecture
+
+Kolu is intended to combine responsive conversational interaction with durable execution:
+
+- **AI orchestration:** the AI SDK coordinates model responses and tool calls.
+- **Model access:** Vercel AI Gateway provides a unified interface to supported models. The configured model catalogue and provider routing live in `lib/ai/models.ts`.
+- **Application data:** PostgreSQL, accessed through Drizzle ORM, stores application data. Persistent business records are intended to remain the source of truth.
+- **Durable scheduling:** QStash is the planned mechanism for delayed messages and recurring schedules.
+- **Long-running work:** QStash Workflow is the planned mechanism for durable, resumable multi-step agent execution, including retries and checkpoints.
+
+The reliability design includes per-user data ownership, idempotent handling of repeated deliveries, permission-aware execution, and traceable workflow status. QStash-backed reminders and proactive workflows are planned work; do not assume they are enabled in a deployment until the relevant implementation and configuration have landed.
+
+## Technology
+
+- [Next.js](https://nextjs.org/) App Router and React
+- [AI SDK](https://ai-sdk.dev/docs/introduction) for model and tool orchestration
+- [Vercel AI Gateway](https://vercel.com/docs/ai-gateway) for model access
+- [PostgreSQL](https://www.postgresql.org/) and [Drizzle ORM](https://orm.drizzle.team/) for persistence
+- [Tailwind CSS](https://tailwindcss.com/) and [shadcn/ui](https://ui.shadcn.com/) for the interface
+- Authentication and file storage integrations configured by the application
+
+## Model providers
+
+Kolu uses Vercel AI Gateway to access the models configured in `lib/ai/models.ts`. The available model list can change as the catalogue and provider availability evolve. Provider routing and model-specific options are configured in code; a model appearing in the picker does not by itself guarantee that the upstream provider is currently available or correctly configured.
+
+For non-Vercel deployments, configure `AI_GATEWAY_API_KEY` as required by your AI Gateway setup. On Vercel, the application may use the platform's supported authentication flow.
+
 ## Running locally
 
 You will need to use the environment variables [defined in `.env.example`](.env.example) to run Kolu. It's recommended you use [Vercel Environment Variables](https://vercel.com/docs/projects/environment-variables) for this, but a `.env` file is all that is necessary.
 
-> Note: You should not commit your `.env` file or it will expose secrets that will allow others to control access to your various AI and authentication provider accounts.
+### Requirements
 
-1. Install Vercel CLI: `npm i -g vercel`
-2. Link local instance with Vercel and GitHub accounts (creates `.vercel` directory): `vercel link`
-3. Download your environment variables: `vercel env pull`
+- Node.js version supported by the project
+- pnpm
+- A PostgreSQL database
+- The environment variables required by `.env.example`
+
+### Setup
 
 ```bash
 pnpm install
-pnpm db:migrate # Setup database or apply latest database changes
+```
+
+Configure the environment variables in `.env.local`, then run the database migrations and start the development server:
+
+```bash
+pnpm db:migrate
 pnpm dev
 ```
 
-Your app template should now be running on [localhost:3000](http://localhost:3000).
+Open [http://localhost:3000](http://localhost:3000).
+
+Useful project scripts:
+
+```bash
+pnpm check
+pnpm build
+```
+
+The build script runs database migrations before building. Ensure the configured database is reachable and the required environment variables are present before running it.
+
+## Configuration and security
+
+- Keep secrets in environment variables or your deployment's secret manager.
+- Never commit `.env.local`, API keys, database credentials, or QStash signing keys.
+- Apply per-user authorization checks to every business-data operation.
+- Verify signed QStash requests before processing scheduled or workflow callbacks.
+- Make retryable operations idempotent and record execution outcomes.
+
+See `.env.example` for the environment variables currently documented by the repository. As QStash-backed features are implemented, their required credentials and public callback URL must also be documented there.
+
+## Project direction
+
+Kolu is evolving from an AI chat application into a persistent business agent. The priorities are useful business context, practical planning and task execution, dependable reminders, and proactive assistance that stays within clearly defined permissions.
+
+The guiding principle is simple: **Kolu should not only tell a business what could be done; it should help organise the work, follow through when authorised, and keep the business informed.**
