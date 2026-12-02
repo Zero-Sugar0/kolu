@@ -71,7 +71,7 @@ Kolu provides a user-owned Computer for terminal, file, process, browser and gra
 - **Restore points:** workspace archives are stored inside the durable workspace volume and can be restored without reverting unrelated users' data.
 - **Process manager:** start, inspect, stop and read logs for long-running commands. Managed processes are restarted after a stopped or archived runtime is reactivated.
 - **Computer use:** start a graphical desktop, navigate a browser, capture screenshots, click, type, press keys, scroll and inspect accessibility information.
-- **Lifecycle:** runtimes automatically stop after inactivity and archive later; automatic deletion is disabled so idle cleanup cannot delete user work.
+- **Lifecycle:** persistent runtimes automatically stop after 60 minutes without activity and can be started again; automatic deletion is disabled so idle cleanup cannot delete user work.
 
 Set `COMPUTER_PROVIDER_API_KEY` and optionally `COMPUTER_VOLUME_NAME` in the server environment. Provider credentials must never be sent to the model or browser client. Existing legacy sandboxes without a persistent volume remain marked as legacy; create a new Computer workspace to use durable storage.
 
