@@ -44,6 +44,37 @@ export async function getUser(email: string): Promise<User[]> {
   }
 }
 
+export async function getUserById(id: string): Promise<User | undefined> {
+  try {
+    const [found] = await db.select().from(user).where(eq(user.id, id));
+    return found;
+  } catch (error) {
+    throw new KoluError("bad_request:database", { cause: error });
+  }
+}
+
+export async function updateUserName(id: string, name: string) {
+  try {
+    await db
+      .update(user)
+      .set({ name, updatedAt: new Date() })
+      .where(eq(user.id, id));
+  } catch (error) {
+    throw new KoluError("bad_request:database", { cause: error });
+  }
+}
+
+export async function updateUserPassword(id: string, hashedPassword: string) {
+  try {
+    await db
+      .update(user)
+      .set({ password: hashedPassword, updatedAt: new Date() })
+      .where(eq(user.id, id));
+  } catch (error) {
+    throw new KoluError("bad_request:database", { cause: error });
+  }
+}
+
 export async function createUser(email: string, password: string) {
   const hashedPassword = generateHashedPassword(password);
 
