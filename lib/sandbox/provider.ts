@@ -67,7 +67,12 @@ export async function createRuntime({
     },
   });
   if (sandbox.state !== "started") {
-    await sandbox.wait({ until: "started", timeoutSeconds: 120 });
+    try {
+      await sandbox.wait({ until: "started", timeoutSeconds: 120 });
+    } catch (error) {
+      await sandbox.delete({ timeoutSeconds: 600 }).catch(() => null);
+      throw error;
+    }
   }
   return sandbox;
 }
