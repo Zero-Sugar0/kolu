@@ -32,15 +32,72 @@ async function updateWorkspace(
   return row;
 }
 
+async function restartManagedProcesses(
+  sandbox: Awaited<ReturnType<typeof getRuntime>>,
+  row: AgentSandbox
+) {
+  const processes = await db
+    .select()
+    .from(computerProcess)
+    .where(
+      and(
+        eq(computerProcess.userId, row.userId),
+        eq(computerProcess.workspaceId, row.id),
+        eq(computerProcess.status, "running")
+      )
+    );
+  const quote = (value: string) => `'${value.replace(/'/g, "'\\''")}'`;
+  for (const process of processes) {
+    const result = await sandbox.process.run(
+      `nohup bash ${quote(process.scriptPath)} >> ${quote(process.logPath)} 2>&1 < /dev/null & echo $!`,
+      { cwd: WORKSPACE_MOUNT, timeoutSeconds: 10 }
+    );
+    const pid = Number(result.output.trim().split("\\n").at(-1));
+    if (Number.isInteger(pid) && pid > 0) {
+      await db
+        .update(computerProcess)
+        .set({ pid, status: "running", startedAt: new Date(), stoppedAt: null, updatedAt: new Date() })
+        .where(eq(computerProcess.id, process.id));
+    }
+  }
+}
+
 async function activateRuntime(row: AgentSandbox) {
   if (row.providerSandboxId.startsWith("pending:")) {
     throw new Error("Computer workspace is still being provisioned. Retry shortly.");
   }
-  const sandbox = await getRuntime(row.providerSandboxId);
+
+  let sandbox: Awaited<ReturnType<typeof getRuntime>>;
+  let previousState: string | undefined;
+  try {
+    sandbox = await getRuntime(row.providerSandboxId);
+    previousState = sandbox.state;
+  } catch (error) {
+    if (!row.volumeId) throw error;
+    sandbox = await createRuntime({
+      name: row.name ?? "Kolu Computer",
+      userId: row.userId,
+      workspaceId: row.id,
+      volumeId: row.volumeId,
+      snapshotId: row.lastSnapshotId ?? undefined,
+    });
+    await updateWorkspace(row.userId, row.id, {
+      providerSandboxId: sandbox.id,
+      state: "running",
+      lastActivityAt: new Date(),
+      archivedAt: null,
+    });
+    await restartManagedProcesses(sandbox, row);
+    return sandbox;
+  }
+
   if (sandbox.state === "error" && sandbox.recoverable) {
     await sandbox.recover();
   } else if (sandbox.state !== "started") {
     await sandbox.start();
+  }
+  if (previousState === "stopped" || previousState === "archived") {
+    await restartManagedProcesses(sandbox, row);
   }
   await sandbox.refreshActivity();
   await updateWorkspace(row.userId, row.id, {
@@ -418,14 +475,46 @@ export async function readOwnedProcessLogs(userId: string, workspaceId: string, 
 }
 
 export async function getOwnedRuntimeStatus(userId: string, workspaceId: string) {
-  const { row, sandbox } = await getOwnedSandbox(userId, workspaceId);
-  await sandbox.refreshData();
+  const [row] = await db
+    .select()
+    .from(agentSandbox)
+    .where(
+      and(
+        eq(agentSandbox.id, workspaceId),
+        eq(agentSandbox.userId, userId),
+        isNull(agentSandbox.deletedAt)
+      )
+    )
+    .limit(1);
+  if (!row) throw new Error("Computer workspace not found");
+
+  let runtimeState = row.state;
+  if (!row.providerSandboxId.startsWith("pending:")) {
+    try {
+      const sandbox = await getRuntime(row.providerSandboxId);
+      await sandbox.refreshData();
+      runtimeState = String(sandbox.state ?? row.state);
+      const state =
+        runtimeState === "started" ? "running" :
+        runtimeState === "paused" ? "paused" :
+        runtimeState === "archived" ? "archived" :
+        runtimeState === "stopped" ? "stopped" : row.state;
+      await updateWorkspace(userId, workspaceId, {
+        state,
+        lastActivityAt: sandbox.lastActivityAt ? new Date(sandbox.lastActivityAt) : row.lastActivityAt,
+        archivedAt: state === "archived" ? row.archivedAt ?? new Date() : null,
+      });
+    } catch {
+      runtimeState = "missing";
+    }
+  }
+
   return {
     archivedAt: row.archivedAt?.toISOString() ?? null,
     lastActivityAt: row.lastActivityAt?.toISOString() ?? null,
     lastSnapshotId: row.lastSnapshotId,
-    runtimeState: sandbox.state ?? "unknown",
-    sandboxId: row.id,
+    runtimeState,
+    computerId: row.id,
     storage: row.volumeId ? "persistent" : "legacy-ephemeral",
     workspaceKey: row.workspaceKey,
   };
