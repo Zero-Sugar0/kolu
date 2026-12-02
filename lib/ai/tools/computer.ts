@@ -153,10 +153,10 @@ export function createComputerTools(userId: string) {
         try {
           const { sandbox } = await getOwnedSandbox(userId, computerId);
           await sandbox.computerUse.start();
-          await sandbox.computerUse.keyboard.hotkey("ctrl+l");
+          await sandbox.computerUse.keyboard.hotkey({ keys: "CTRL+L" });
           await sandbox.computerUse.keyboard.type(url);
-          await sandbox.computerUse.keyboard.press("enter");
-          const shot = await sandbox.computerUse.screenshot.takeFullScreen();
+          await sandbox.computerUse.keyboard.key({ key: "ENTER" });
+          const shot = await sandbox.computerUse.screen.screenshot({ format: "png" });
           return { navigated: true, url, mimeType: "image/png", screenshot: shot.screenshot };
         } catch (error) { return { error: errorMessage(error) }; }
       },
@@ -181,7 +181,7 @@ export function createComputerTools(userId: string) {
       description: "Click a point on the Computer desktop using pixel coordinates.",
       inputSchema: z.object({ computerId: workspaceId, x: z.number().int().min(0), y: z.number().int().min(0), button: z.enum(["left", "middle", "right"]).optional() }),
       execute: async ({ computerId, x, y, button }) => {
-        try { const { sandbox } = await getOwnedSandbox(userId, computerId); await sandbox.computerUse.mouse.click(x, y, button ?? "left"); return { clicked: true, x, y }; }
+        try { const { sandbox } = await getOwnedSandbox(userId, computerId); await sandbox.computerUse.mouse.click({ x, y, button: button ?? "left" }); return { clicked: true, x, y }; }
         catch (error) { return { error: errorMessage(error) }; }
       },
     }),
@@ -189,7 +189,7 @@ export function createComputerTools(userId: string) {
       description: "Type text into the focused application on the Computer desktop.",
       inputSchema: z.object({ computerId: workspaceId, text: z.string().max(4000) }),
       execute: async ({ computerId, text }) => {
-        try { const { sandbox } = await getOwnedSandbox(userId, computerId); await sandbox.computerUse.keyboard.type(text); return { typed: true }; }
+        try { const { sandbox } = await getOwnedSandbox(userId, computerId); await sandbox.computerUse.keyboard.type({ text }); return { typed: true }; }
         catch (error) { return { error: errorMessage(error) }; }
       },
     }),
@@ -197,7 +197,7 @@ export function createComputerTools(userId: string) {
       description: "Press a keyboard key on the Computer desktop, such as Enter, Tab, Escape or ArrowDown.",
       inputSchema: z.object({ computerId: workspaceId, key: z.string().min(1).max(40) }),
       execute: async ({ computerId, key }) => {
-        try { const { sandbox } = await getOwnedSandbox(userId, computerId); await sandbox.computerUse.keyboard.press(key); return { pressed: key }; }
+        try { const { sandbox } = await getOwnedSandbox(userId, computerId); await sandbox.computerUse.keyboard.key({ key }); return { pressed: key }; }
         catch (error) { return { error: errorMessage(error) }; }
       },
     }),
@@ -205,7 +205,7 @@ export function createComputerTools(userId: string) {
       description: "Scroll the Computer desktop at a point using pixel coordinates.",
       inputSchema: z.object({ computerId: workspaceId, x: z.number().int().min(0), y: z.number().int().min(0), direction: z.enum(["down", "left", "right", "up"]), amount: z.number().int().min(1).max(20).default(3) }),
       execute: async ({ computerId, x, y, direction, amount }) => {
-        try { const { sandbox } = await getOwnedSandbox(userId, computerId); await sandbox.computerUse.mouse.scroll(x, y, direction, amount); return { scrolled: true }; }
+        try { const { sandbox } = await getOwnedSandbox(userId, computerId); await sandbox.computerUse.mouse.scroll({ x, y, direction, amount }); return { scrolled: true }; }
         catch (error) { return { error: errorMessage(error) }; }
       },
     }),
@@ -213,7 +213,7 @@ export function createComputerTools(userId: string) {
       description: "Send a keyboard shortcut to the Computer desktop, such as ctrl+l, ctrl+c or alt+tab.",
       inputSchema: z.object({ computerId: workspaceId, keys: z.string().min(1).max(80) }),
       execute: async ({ computerId, keys }) => {
-        try { const { sandbox } = await getOwnedSandbox(userId, computerId); await sandbox.computerUse.keyboard.hotkey(keys); return { sent: keys }; }
+        try { const { sandbox } = await getOwnedSandbox(userId, computerId); await sandbox.computerUse.keyboard.hotkey({ keys }); return { sent: keys }; }
         catch (error) { return { error: errorMessage(error) }; }
       },
     }),
@@ -221,7 +221,7 @@ export function createComputerTools(userId: string) {
       description: "Move the mouse pointer to a point on the Computer desktop.",
       inputSchema: z.object({ computerId: workspaceId, x: z.number().int().min(0), y: z.number().int().min(0) }),
       execute: async ({ computerId, x, y }) => {
-        try { const { sandbox } = await getOwnedSandbox(userId, computerId); await sandbox.computerUse.mouse.move(x, y); return { moved: true, x, y }; }
+        try { const { sandbox } = await getOwnedSandbox(userId, computerId); await sandbox.computerUse.mouse.move({ x, y }); return { moved: true, x, y }; }
         catch (error) { return { error: errorMessage(error) }; }
       },
     }),
@@ -229,7 +229,7 @@ export function createComputerTools(userId: string) {
       description: "Drag the mouse between two points on the Computer desktop.",
       inputSchema: z.object({ computerId: workspaceId, startX: z.number().int().min(0), startY: z.number().int().min(0), endX: z.number().int().min(0), endY: z.number().int().min(0) }),
       execute: async ({ computerId, startX, startY, endX, endY }) => {
-        try { const { sandbox } = await getOwnedSandbox(userId, computerId); await sandbox.computerUse.mouse.drag(startX, startY, endX, endY); return { dragged: true }; }
+        try { const { sandbox } = await getOwnedSandbox(userId, computerId); await sandbox.computerUse.mouse.drag({ startX, startY, endX, endY }); return { dragged: true }; }
         catch (error) { return { error: errorMessage(error) }; }
       },
     }),
@@ -237,7 +237,7 @@ export function createComputerTools(userId: string) {
       description: "Check whether the graphical desktop is ready and inspect its process state.",
       inputSchema: z.object({ computerId: workspaceId }),
       execute: async ({ computerId }) => {
-        try { const { sandbox } = await getOwnedSandbox(userId, computerId); return await sandbox.computerUse.getStatus(); }
+        try { const { sandbox } = await getOwnedSandbox(userId, computerId); return await sandbox.computerUse.status(); }
         catch (error) { return { error: errorMessage(error) }; }
       },
     }),
@@ -245,7 +245,7 @@ export function createComputerTools(userId: string) {
       description: "Read the graphical desktop accessibility tree to locate buttons, inputs and other controls before interacting.",
       inputSchema: z.object({ computerId: workspaceId, maxDepth: z.number().int().min(1).max(8).default(4) }),
       execute: async ({ computerId, maxDepth }) => {
-        try { const { sandbox } = await getOwnedSandbox(userId, computerId); return await sandbox.computerUse.accessibility.getTree({ scope: "all", maxDepth }); }
+        try { const { sandbox } = await getOwnedSandbox(userId, computerId); return await sandbox.computerUse.a11y.tree({ scope: "all", maxDepth }); }
         catch (error) { return { error: errorMessage(error) }; }
       },
     }),
