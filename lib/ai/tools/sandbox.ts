@@ -1,3 +1,5 @@
+import { posix } from "node:path";
+
 import { tool } from "ai";
 import { z } from "zod";
 import {
@@ -19,6 +21,14 @@ function clip(text: string) {
   return `${text.slice(0, MAX_OUTPUT_CHARS)}\n...[truncated ${text.length - MAX_OUTPUT_CHARS} chars]`;
 }
 
+function workspacePath(path: string) {
+  const resolved = path.startsWith("/") ? posix.normalize(path) : posix.resolve("/workspace", path);
+  if (!path.startsWith("/") && resolved !== "/workspace" && !resolved.startsWith("/workspace/")) {
+    throw new Error("Relative file paths must stay inside the persistent /workspace directory.");
+  }
+  return resolved;
+}
+
 function errorMessage(error: unknown) {
   return error instanceof Error ? error.message : "Something went wrong.";
 }
@@ -30,11 +40,11 @@ export function createSandboxTools(userId: string) {
     ...createComputerTools(userId),
     sandboxCreate: tool({
       description:
-        "Create a new sandbox: the agent's own Linux computer with a terminal, files and network. Use it to build, run and test apps or generate files such as PDFs.",
+        "Create or reuse the agent's persistent Linux Computer. Project files and commands belong in /workspace, which survives runtime stop and replacement.",
       execute: async ({ name }) => {
         try {
-          const row = await createOwnedSandbox({ name, userId });
-          return { name: row.name, sandboxId: row.id, state: row.state };
+          const row = await createOwnedSandbox({ name, userId, workspaceKey: "default" });
+          return { name: row.name, sandboxId: row.id, state: row.state, storage: row.volumeId ? "persistent" : "legacy-ephemeral" };
         } catch (error) {
           return { error: errorMessage(error) };
         }
@@ -64,7 +74,7 @@ export function createSandboxTools(userId: string) {
       execute: async ({ sandboxId, path, recursive }) => {
         try {
           const { sandbox } = await getOwnedSandbox(userId, sandboxId);
-          await sandbox.fs.remove(path, { recursive: recursive ?? false });
+          await sandbox.fs.remove(workspacePath(path), { recursive: recursive ?? false });
           return { deleted: path };
         } catch (error) {
           return { error: errorMessage(error) };
@@ -83,7 +93,8 @@ export function createSandboxTools(userId: string) {
       execute: async ({ sandboxId, path, find, replace, replaceAll }) => {
         try {
           const { sandbox } = await getOwnedSandbox(userId, sandboxId);
-          const current = await sandbox.fs.readText(path);
+          const resolvedPath = workspacePath(path);
+          const current = await sandbox.fs.readText(resolvedPath);
           const occurrences = current.split(find).length - 1;
           if (occurrences === 0) {
             return { error: "The text to replace was not found." };
@@ -96,7 +107,7 @@ export function createSandboxTools(userId: string) {
           const updated = replaceAll
             ? current.split(find).join(replace)
             : current.replace(find, replace);
-          await sandbox.fs.writeText(path, updated);
+          await sandbox.fs.writeText(resolvedPath, updated);
           return { path, replacements: replaceAll ? occurrences : 1 };
         } catch (error) {
           return { error: errorMessage(error) };
@@ -117,8 +128,9 @@ export function createSandboxTools(userId: string) {
       execute: async ({ sandboxId, path }) => {
         try {
           const { sandbox } = await getOwnedSandbox(userId, sandboxId);
-          const url = await sandbox.fs.presignedDownloadUrl(path);
-          return { path, url };
+          const resolvedPath = workspacePath(path);
+          const url = await sandbox.fs.presignedDownloadUrl(resolvedPath);
+          return { path: resolvedPath, url };
         } catch (error) {
           return { error: errorMessage(error) };
         }
@@ -130,7 +142,7 @@ export function createSandboxTools(userId: string) {
     }),
 
     sandboxList: tool({
-      description: "List this user's sandboxes that have not been deleted.",
+      description: "List this user's Computer workspaces that have not been deleted.",
       execute: async () => {
         const rows = await listOwnedSandboxes(userId);
         return {
@@ -138,6 +150,9 @@ export function createSandboxTools(userId: string) {
             createdAt: row.createdAt.toISOString(),
             name: row.name,
             sandboxId: row.id,
+            state: row.state,
+            storage: row.volumeId ? "persistent" : "legacy-ephemeral",
+            workspaceKey: row.workspaceKey,
           })),
         };
       },
@@ -149,7 +164,8 @@ export function createSandboxTools(userId: string) {
       execute: async ({ sandboxId, path }) => {
         try {
           const { sandbox } = await getOwnedSandbox(userId, sandboxId);
-          const result = await sandbox.fs.list(path);
+          const resolvedPath = workspacePath(path);
+          const result = await sandbox.fs.list(resolvedPath);
           return {
             entries: result.items.slice(0, 200).map((entry) => ({
               isDir: entry.isDir,
@@ -173,8 +189,10 @@ export function createSandboxTools(userId: string) {
       execute: async ({ sandboxId, source, destination }) => {
         try {
           const { sandbox } = await getOwnedSandbox(userId, sandboxId);
-          await sandbox.fs.move(source, destination);
-          return { destination, source };
+          const resolvedSource = workspacePath(source);
+          const resolvedDestination = workspacePath(destination);
+          await sandbox.fs.move(resolvedSource, resolvedDestination);
+          return { destination: resolvedDestination, source: resolvedSource };
         } catch (error) {
           return { error: errorMessage(error) };
         }
@@ -209,7 +227,8 @@ export function createSandboxTools(userId: string) {
       execute: async ({ sandboxId, path }) => {
         try {
           const { sandbox } = await getOwnedSandbox(userId, sandboxId);
-          return { content: clip(await sandbox.fs.readText(path)), path };
+          const resolvedPath = workspacePath(path);
+          return { content: clip(await sandbox.fs.readText(resolvedPath)), path: resolvedPath };
         } catch (error) {
           return { error: errorMessage(error) };
         }
@@ -227,7 +246,7 @@ export function createSandboxTools(userId: string) {
         try {
           const { sandbox } = await getOwnedSandbox(userId, input.sandboxId);
           const result = await sandbox.process.run(input.command, {
-            cwd: input.cwd,
+            cwd: input.cwd ? workspacePath(input.cwd) : "/workspace",
             env: input.env,
             timeoutSeconds: input.timeoutSeconds ?? 120,
           });
@@ -283,16 +302,17 @@ export function createSandboxTools(userId: string) {
       execute: async ({ sandboxId, path, content }) => {
         try {
           const { sandbox } = await getOwnedSandbox(userId, sandboxId);
-          const dir = path.includes("/")
-            ? path.slice(0, path.lastIndexOf("/"))
+          const resolvedPath = workspacePath(path);
+          const dir = resolvedPath.includes("/")
+            ? resolvedPath.slice(0, resolvedPath.lastIndexOf("/"))
             : "";
           if (dir) {
             // Single-quote the path so spaces and shell characters are literal.
             const quoted = `'${dir.replace(/'/g, "'\\''")}'`;
             await sandbox.process.run(`mkdir -p -- ${quoted}`);
           }
-          await sandbox.fs.writeText(path, content);
-          return { bytes: Buffer.byteLength(content, "utf8"), path };
+          await sandbox.fs.writeText(resolvedPath, content);
+          return { bytes: Buffer.byteLength(content, "utf8"), path: resolvedPath };
         } catch (error) {
           return { error: errorMessage(error) };
         }
