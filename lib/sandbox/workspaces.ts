@@ -159,7 +159,7 @@ async function activateRuntime(row: AgentSandbox) {
     if (!row.volumeId) {
       throw new Error("This legacy Computer has no durable workspace storage and cannot be recovered automatically.");
     }
-    await sandbox.delete({ timeoutSeconds: 120 });
+    await sandbox.delete({ timeoutSeconds: 600 });
     sandbox = await createRuntime({
       name: row.name ?? "Kolu Computer",
       userId: row.userId,
