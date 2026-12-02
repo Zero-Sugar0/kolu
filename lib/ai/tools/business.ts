@@ -42,26 +42,6 @@ function parseDate(value: string | undefined): Date | null {
   return Number.isNaN(date.getTime()) ? null : date;
 }
 
-export const getTime = tool({
-  description:
-    "Get the current date and time, optionally in a specific IANA time zone such as Africa/Accra or America/New_York.",
-  execute: ({ timeZone }) => {
-    const zone = timeZone ?? "UTC";
-    if (!isValidTimeZone(zone)) {
-      return { error: `Unknown time zone "${zone}".` };
-    }
-    const now = new Date();
-    return {
-      formatted: formatInZone(now, zone),
-      iso: now.toISOString(),
-      timeZone: zone,
-    };
-  },
-  inputSchema: z.object({
-    timeZone: z.string().optional(),
-  }),
-});
-
 export const convertTimeZone = tool({
   description:
     "Convert an ISO 8601 date-time to another IANA time zone and return a readable string.",
@@ -82,38 +62,6 @@ export const convertTimeZone = tool({
   inputSchema: z.object({
     isoTime: z.string(),
     toTimeZone: z.string(),
-  }),
-});
-
-export const dateMath = tool({
-  description:
-    "Add or subtract days, hours or minutes from a date (default: now) to calculate a deadline. Arithmetic is in UTC.",
-  execute: ({ from, addDays, addHours, addMinutes, timeZone }) => {
-    const start = parseDate(from);
-    if (!start) {
-      return { error: `"${from}" is not a valid date-time.` };
-    }
-    const zone = timeZone ?? "UTC";
-    if (!isValidTimeZone(zone)) {
-      return { error: `Unknown time zone "${zone}".` };
-    }
-    const offsetMs =
-      (addDays ?? 0) * 86_400_000 +
-      (addHours ?? 0) * 3_600_000 +
-      (addMinutes ?? 0) * 60_000;
-    const result = new Date(start.getTime() + offsetMs);
-    return {
-      formatted: formatInZone(result, zone),
-      iso: result.toISOString(),
-      timeZone: zone,
-    };
-  },
-  inputSchema: z.object({
-    addDays: z.number().optional(),
-    addHours: z.number().optional(),
-    addMinutes: z.number().optional(),
-    from: z.string().optional(),
-    timeZone: z.string().optional(),
   }),
 });
 
