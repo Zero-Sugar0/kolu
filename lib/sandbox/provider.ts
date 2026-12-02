@@ -64,7 +64,7 @@ export async function createRuntime({
   const provider = getComputerProvider();
   const subpath = getWorkspaceSubpath(userId, workspaceId);
 
-  const sandbox = await provider.v2.create({
+  const sandbox = await provider.v2.create(undefined, {
     // Attached volumes cannot pause; stop/start preserves the volume. Idle
     // stop releases compute, and wakeOnRequest lets authenticated tools resume it.
     lifecyclePolicy: {
@@ -72,7 +72,6 @@ export async function createRuntime({
       onIdleTimeout: "stop",
       onTimeout: "stop",
       timeoutSeconds: 31_536_000,
-      wakeOnRequest: true,
     },
     name,
     persistent: true,
