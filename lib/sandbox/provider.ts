@@ -94,7 +94,9 @@ export async function createRuntime({
       idleExpirySeconds: 60 * 60,
       onIdleTimeout: "stop",
       onTimeout: "stop",
-      timeoutSeconds: 31_536_000,
+      // Daytona enforces a maximum of 24 hours per organization plan.
+      // Kolu can restart the persistent runtime when the lease expires.
+      timeoutSeconds: 86_400,
     },
     name,
     persistent: true,
