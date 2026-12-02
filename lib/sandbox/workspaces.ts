@@ -140,15 +140,30 @@ async function activateRuntime(row: AgentSandbox) {
     return sandbox;
   }
 
-  if (sandbox.state === "error" && sandbox.recoverable) {
-    await sandbox.recover();
-  } else if (sandbox.state !== "started") {
+  if (sandbox.state === "error" || sandbox.state === "destroyed") {
+    await sandbox.delete({ timeoutSeconds: 120 }).catch(() => null);
+    sandbox = await createRuntime({
+      name: row.name ?? "Kolu Computer",
+      userId: row.userId,
+      workspaceId: row.id,
+      volumeId: row.volumeId!,
+    });
+    await updateWorkspace(row.userId, row.id, {
+      providerSandboxId: sandbox.id,
+      state: "running",
+      lastActivityAt: new Date(),
+      archivedAt: null,
+    });
+    await restartManagedProcesses(sandbox, row);
+    return sandbox;
+  }
+  if (sandbox.state !== "started") {
     await sandbox.start();
   }
   if (previousState === "stopped" || previousState === "archived" || previousState === "error") {
     await restartManagedProcesses(sandbox, row);
   }
-  await sandbox.refreshActivity();
+  await sandbox.resetIdleTimer();
   await updateWorkspace(row.userId, row.id, {
     state: "running",
     lastActivityAt: new Date(),
@@ -302,7 +317,7 @@ export async function deleteOwnedSandbox(userId: string, rowId: string) {
       { timeoutSeconds: 120 }
     );
   }
-  await sandbox.delete(120, true);
+  await sandbox.delete({ timeoutSeconds: 120 });
   await markSandboxDeleted(userId, row.id);
 }
 
@@ -314,7 +329,7 @@ export async function pauseOwnedComputer(userId: string, rowId: string) {
 
 export async function resumeOwnedComputer(userId: string, rowId: string) {
   const { sandbox } = await getOwnedSandbox(userId, rowId);
-  await sandbox.refreshActivity();
+  await sandbox.resetIdleTimer();
   return updateWorkspace(userId, rowId, { state: "running", lastActivityAt: new Date() });
 }
 
@@ -384,7 +399,7 @@ export async function restoreOwnedSnapshot(userId: string, rowId: string, snapsh
       { timeoutSeconds: 300 }
     );
   } catch (error) {
-    await replacement.delete(120, true).catch(() => null);
+    await replacement.delete({ timeoutSeconds: 120 }).catch(() => null);
     throw error;
   }
 
@@ -399,7 +414,7 @@ export async function restoreOwnedSnapshot(userId: string, rowId: string, snapsh
     .update(computerProcess)
     .set({ status: "stopped", pid: null, stoppedAt: new Date(), updatedAt: new Date() })
     .where(and(eq(computerProcess.workspaceId, row.id), eq(computerProcess.userId, userId)));
-  await oldSandbox.delete(120, true).catch(() => null);
+  await oldSandbox.delete({ timeoutSeconds: 120 }).catch(() => null);
   return { restored: true, snapshot: snapshot.name, computerId: row.id };
 }
 
@@ -609,7 +624,7 @@ export async function getOwnedRuntimeStatus(userId: string, workspaceId: string)
         runtimeState === "stopped" ? "stopped" : row.state;
       await updateWorkspace(userId, workspaceId, {
         state,
-        lastActivityAt: sandbox.lastActivityAt ? new Date(sandbox.lastActivityAt) : row.lastActivityAt,
+        lastActivityAt: sandbox.lifecyclePolicy?.lastActivityAt ? new Date(sandbox.lifecyclePolicy.lastActivityAt) : row.lastActivityAt,
         archivedAt: state === "archived" ? row.archivedAt ?? new Date() : null,
       });
     } catch {
