@@ -38,7 +38,7 @@ export async function createTask({
   dueAt?: Date;
   assignee?: string;
   planId?: string;
-  idempotencyKey?: string;
+  idempotencyKey: string;
 }): Promise<{ task: Task; created: boolean }> {
   if (!idempotencyKey?.trim()) {
     throw new Error("An idempotency key is required to create a task.");
