@@ -173,7 +173,7 @@ export function createComputerTools(userId: string) {
       description: "Capture the current Computer desktop screenshot. Use it to inspect browser pages and graphical applications.",
       inputSchema: z.object({ computerId: workspaceId }),
       execute: async ({ computerId }) => {
-        try { const { sandbox } = await getOwnedSandbox(userId, computerId); const shot = await sandbox.computerUse.screenshot.takeFullScreen(); return { mimeType: "image/png", screenshot: shot.screenshot }; }
+        try { const { sandbox } = await getOwnedSandbox(userId, computerId); const shot = await sandbox.computerUse.screen.screenshot({ format: "png" }); return { mimeType: "image/png", screenshot: shot.screenshot }; }
         catch (error) { return { error: errorMessage(error) }; }
       },
     }),
@@ -203,7 +203,7 @@ export function createComputerTools(userId: string) {
     }),
     computerScroll: tool({
       description: "Scroll the Computer desktop at a point using pixel coordinates.",
-      inputSchema: z.object({ computerId: workspaceId, x: z.number().int().min(0), y: z.number().int().min(0), direction: z.enum(["down", "left", "right", "up"]), amount: z.number().int().min(1).max(20).default(3) }),
+      inputSchema: z.object({ computerId: workspaceId, x: z.number().int().min(0), y: z.number().int().min(0), direction: z.enum(["down", "up"]), amount: z.number().int().min(1).max(20).default(3) }),
       execute: async ({ computerId, x, y, direction, amount }) => {
         try { const { sandbox } = await getOwnedSandbox(userId, computerId); await sandbox.computerUse.mouse.scroll({ x, y, direction, amount }); return { scrolled: true }; }
         catch (error) { return { error: errorMessage(error) }; }
