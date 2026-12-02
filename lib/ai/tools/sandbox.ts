@@ -5,7 +5,8 @@ import {
   deleteOwnedSandbox,
   getOwnedSandbox,
   listOwnedSandboxes,
-} from "@/lib/sandbox/daytona";
+} from "@/lib/sandbox/workspaces";
+import { createComputerTools } from "@/lib/ai/tools/computer";
 
 // Output returned to the model is capped so one noisy command can't flood
 // the context window. The full output is still available by re-running.
@@ -26,6 +27,7 @@ const sandboxIdField = z.uuid().describe("The id returned by sandboxCreate.");
 
 export function createSandboxTools(userId: string) {
   return {
+    ...createComputerTools(userId),
     sandboxCreate: tool({
       description:
         "Create a new sandbox: the agent's own Linux computer with a terminal, files and network. Use it to build, run and test apps or generate files such as PDFs.",
