@@ -162,7 +162,7 @@ async function activateRuntime(row: AgentSandbox) {
   }
 
   if (sandbox.state === "error" || sandbox.state === "destroyed") {
-    const volumeId = row.volumeId;
+    const { volumeId } = row;
     if (!volumeId) {
       throw new Error("This legacy Computer has no durable workspace storage and cannot be recovered automatically.");
     }
