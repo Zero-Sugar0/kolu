@@ -7,15 +7,15 @@ import {
   getPlan,
   getUserTimeZone,
   listMemory,
-  setUserTimeZone,
   listTasks,
   replanSteps,
   saveMemory,
+  setUserTimeZone,
   updatePlanStep,
   updateTask,
 } from "@/lib/business/store";
-import type { PlanStep, Task } from "@/lib/db/schema";
 import { addCalendarDaysInZone } from "@/lib/business/time";
+import type { PlanStep, Task } from "@/lib/db/schema";
 
 // Time tools
 
@@ -130,18 +130,43 @@ export function createBusinessTools(userId: string, userTimeZone?: string) {
       }),
     }),
     dateMath: tool({
-      description: "Add calendar days in the user's local time zone (respecting daylight-saving transitions), then add elapsed hours and minutes.",
+      description:
+        "Add calendar days in the user's local time zone (respecting daylight-saving transitions), then add elapsed hours and minutes.",
       execute: async ({ from, addDays, addHours, addMinutes, timeZone }) => {
         const start = parseDate(from);
-        if (!start) return { error: `"${from}" is not a valid date-time.` };
-        const zone = timeZone ?? await getUserTimeZone(userId) ?? userTimeZone;
-        if (!zone) return { error: "Your time zone is not set. Set it in your account or provide an IANA time zone." };
-        if (!isValidTimeZone(zone)) return { error: `Unknown time zone "${zone}".` };
+        if (!start) {
+          return { error: `"${from}" is not a valid date-time.` };
+        }
+        const zone =
+          timeZone ?? (await getUserTimeZone(userId)) ?? userTimeZone;
+        if (!zone) {
+          return {
+            error:
+              "Your time zone is not set. Set it in your account or provide an IANA time zone.",
+          };
+        }
+        if (!isValidTimeZone(zone)) {
+          return { error: `Unknown time zone "${zone}".` };
+        }
         const calendarResult = addCalendarDaysInZone(start, addDays ?? 0, zone);
-        const result = new Date(calendarResult.getTime() + (addHours ?? 0) * 3_600_000 + (addMinutes ?? 0) * 60_000);
-        return { formatted: formatInZone(result, zone), iso: result.toISOString(), timeZone: zone };
+        const result = new Date(
+          calendarResult.getTime() +
+            (addHours ?? 0) * 3_600_000 +
+            (addMinutes ?? 0) * 60_000
+        );
+        return {
+          formatted: formatInZone(result, zone),
+          iso: result.toISOString(),
+          timeZone: zone,
+        };
       },
-      inputSchema: z.object({ addDays: z.number().int().optional(), addHours: z.number().optional(), addMinutes: z.number().optional(), from: z.string().optional(), timeZone: z.string().optional() }),
+      inputSchema: z.object({
+        addDays: z.number().int().optional(),
+        addHours: z.number().optional(),
+        addMinutes: z.number().optional(),
+        from: z.string().optional(),
+        timeZone: z.string().optional(),
+      }),
     }),
 
     forgetMemory: tool({
@@ -171,13 +196,26 @@ export function createBusinessTools(userId: string, userTimeZone?: string) {
       inputSchema: z.object({ planId: z.uuid() }),
     }),
     getTime: tool({
-      description: "Get the current time in the user's saved time zone, or an explicitly supplied IANA time zone.",
+      description:
+        "Get the current time in the user's saved time zone, or an explicitly supplied IANA time zone.",
       execute: async ({ timeZone }) => {
-        const zone = timeZone ?? await getUserTimeZone(userId) ?? userTimeZone;
-        if (!zone) return { error: "Your time zone is not set. Set it in your account or provide an IANA time zone." };
-        if (!isValidTimeZone(zone)) return { error: `Unknown time zone "${zone}".` };
+        const zone =
+          timeZone ?? (await getUserTimeZone(userId)) ?? userTimeZone;
+        if (!zone) {
+          return {
+            error:
+              "Your time zone is not set. Set it in your account or provide an IANA time zone.",
+          };
+        }
+        if (!isValidTimeZone(zone)) {
+          return { error: `Unknown time zone "${zone}".` };
+        }
         const now = new Date();
-        return { formatted: formatInZone(now, zone), iso: now.toISOString(), timeZone: zone };
+        return {
+          formatted: formatInZone(now, zone),
+          iso: now.toISOString(),
+          timeZone: zone,
+        };
       },
       inputSchema: z.object({ timeZone: z.string().optional() }),
     }),
@@ -232,16 +270,6 @@ export function createBusinessTools(userId: string, userTimeZone?: string) {
       }),
     }),
 
-    setTimeZone: tool({
-      description: "Save the user's preferred IANA time zone for future date and time calculations.",
-      execute: async ({ timeZone }) => {
-        if (!isValidTimeZone(timeZone)) return { error: `Unknown time zone "${timeZone}".` };
-        await setUserTimeZone(userId, timeZone);
-        return { saved: true, timeZone };
-      },
-      inputSchema: z.object({ timeZone: z.string().min(1).max(100) }),
-    }),
-
     saveMemory: tool({
       description:
         "Save a company fact, preference or project context so it can be recalled later. Reusing a key updates the saved value.",
@@ -259,6 +287,19 @@ export function createBusinessTools(userId: string, userTimeZone?: string) {
         key: z.string().min(1).max(100),
         kind: memoryKindEnum.optional(),
       }),
+    }),
+
+    setTimeZone: tool({
+      description:
+        "Save the user's preferred IANA time zone for future date and time calculations.",
+      execute: async ({ timeZone }) => {
+        if (!isValidTimeZone(timeZone)) {
+          return { error: `Unknown time zone "${timeZone}".` };
+        }
+        await setUserTimeZone(userId, timeZone);
+        return { saved: true, timeZone };
+      },
+      inputSchema: z.object({ timeZone: z.string().min(1).max(100) }),
     }),
 
     updatePlanStep: tool({

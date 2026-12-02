@@ -3,17 +3,19 @@ export function addCalendarDaysInZone(
   days: number,
   timeZone: string
 ): Date {
-  if (days === 0) return date;
+  if (days === 0) {
+    return date;
+  }
 
   const formatter = new Intl.DateTimeFormat("en-US", {
-    timeZone,
-    year: "numeric",
-    month: "2-digit",
     day: "2-digit",
     hour: "2-digit",
-    minute: "2-digit",
-    second: "2-digit",
     hourCycle: "h23",
+    minute: "2-digit",
+    month: "2-digit",
+    second: "2-digit",
+    timeZone,
+    year: "numeric",
   });
   const source = Object.fromEntries(
     formatter.formatToParts(date).map((part) => [part.type, Number(part.value)])
@@ -74,7 +76,9 @@ export function addCalendarDaysInZone(
   const exact = candidates
     .filter((candidate) => candidate.representedWall === targetWall)
     .sort((a, b) => a.instant.getTime() - b.instant.getTime());
-  if (exact.length) return exact[0].instant;
+  if (exact.length) {
+    return exact[0].instant;
+  }
 
   // A wall time inside a spring-forward gap does not exist. Move forward by
   // the size of the gap, preserving the requested minutes and seconds.

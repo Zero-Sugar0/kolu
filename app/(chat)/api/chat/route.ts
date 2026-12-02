@@ -26,13 +26,13 @@ import { type RequestHints, systemPrompt } from "@/lib/ai/prompts";
 import { getLanguageModel } from "@/lib/ai/providers";
 import { getAppsAgentTools } from "@/lib/ai/tools/apps";
 import { createBusinessTools } from "@/lib/ai/tools/business";
-import { getUserTimeZone, setUserTimeZone } from "@/lib/business/store";
 import { createDocument } from "@/lib/ai/tools/create-document";
 import { editDocument } from "@/lib/ai/tools/edit-document";
 import { getWeather } from "@/lib/ai/tools/get-weather";
 import { requestSuggestions } from "@/lib/ai/tools/request-suggestions";
 import { createSandboxTools } from "@/lib/ai/tools/sandbox";
 import { updateDocument } from "@/lib/ai/tools/update-document";
+import { getUserTimeZone, setUserTimeZone } from "@/lib/business/store";
 import { isProductionEnvironment } from "@/lib/constants";
 import {
   createStreamId,
@@ -196,7 +196,9 @@ export async function POST(request: Request) {
     const savedTimeZone = await getUserTimeZone(session.user.id);
     const detectedTimeZone = request.headers.get("x-vercel-ip-timezone");
     if (!savedTimeZone && detectedTimeZone) {
-      try { await setUserTimeZone(session.user.id, detectedTimeZone); } catch (error) {
+      try {
+        await setUserTimeZone(session.user.id, detectedTimeZone);
+      } catch (error) {
         console.warn("[chat] could not persist detected user time zone", error);
       }
     }
@@ -382,7 +384,6 @@ export async function POST(request: Request) {
           },
           tools: {
             ...tools,
-            ...createSandboxTools(session.user.id),
           },
         });
 

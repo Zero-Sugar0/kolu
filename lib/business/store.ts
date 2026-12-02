@@ -71,23 +71,23 @@ export async function createTask({
     .select()
     .from(task)
     .where(
-      and(
-        eq(task.userId, userId),
-        eq(task.idempotencyKey, idempotencyKey)
-      )
+      and(eq(task.userId, userId), eq(task.idempotencyKey, idempotencyKey))
     )
     .limit(1);
   if (!existing) {
     throw new Error("Task insert conflicted but no existing task was found");
   }
-  const sameRequest = existing.title === title &&
+  const sameRequest =
+    existing.title === title &&
     existing.description === (description ?? null) &&
     existing.priority === (priority ?? "medium") &&
     existing.assignee === (assignee ?? null) &&
     existing.planId === (planId ?? null) &&
     (existing.dueAt?.getTime() ?? null) === (dueAt?.getTime() ?? null);
   if (!sameRequest) {
-    throw new Error("This idempotency key was already used for a different task.");
+    throw new Error(
+      "This idempotency key was already used for a different task."
+    );
   }
   return { created: false, task: existing };
 }
@@ -216,7 +216,7 @@ export async function getPlan({
   return { plan: found, steps };
 }
 
-export async function updatePlanStep({
+export function updatePlanStep({
   userId,
   stepId,
   status,
@@ -231,7 +231,9 @@ export async function updatePlanStep({
       .set({ status, updatedAt: new Date() })
       .where(and(eq(planStep.id, stepId), eq(planStep.userId, userId)))
       .returning();
-    if (!updated) return null;
+    if (!updated) {
+      return null;
+    }
 
     const [summary] = await tx
       .select({
@@ -239,10 +241,16 @@ export async function updatePlanStep({
         unfinished: sql<number>`count(*) filter (where ${planStep.status} not in ('done', 'skipped'))::int`,
       })
       .from(planStep)
-      .where(and(eq(planStep.planId, updated.planId), eq(planStep.userId, userId)));
-    await tx.update(plan)
+      .where(
+        and(eq(planStep.planId, updated.planId), eq(planStep.userId, userId))
+      );
+    await tx
+      .update(plan)
       .set({
-        status: summary.total > 0 && summary.unfinished === 0 ? "completed" : "active",
+        status:
+          summary.total > 0 && summary.unfinished === 0
+            ? "completed"
+            : "active",
         updatedAt: new Date(),
       })
       .where(and(eq(plan.id, updated.planId), eq(plan.userId, userId)));
@@ -373,15 +381,26 @@ async function assertPlanOwned(userId: string, planId: string) {
   }
 }
 
-
 export async function getUserTimeZone(userId: string): Promise<string | null> {
-  const [found] = await db.select({ timeZone: user.timeZone }).from(user).where(eq(user.id, userId)).limit(1);
+  const [found] = await db
+    .select({ timeZone: user.timeZone })
+    .from(user)
+    .where(eq(user.id, userId))
+    .limit(1);
   return found?.timeZone ?? null;
 }
 
-export async function setUserTimeZone(userId: string, timeZone: string): Promise<void> {
-  if (!isValidTimeZone(timeZone)) throw new Error("Invalid IANA time zone.");
-  await db.update(user).set({ timeZone, updatedAt: new Date() }).where(eq(user.id, userId));
+export async function setUserTimeZone(
+  userId: string,
+  timeZone: string
+): Promise<void> {
+  if (!isValidTimeZone(timeZone)) {
+    throw new Error("Invalid IANA time zone.");
+  }
+  await db
+    .update(user)
+    .set({ timeZone, updatedAt: new Date() })
+    .where(eq(user.id, userId));
 }
 
 function isValidTimeZone(timeZone: string) {

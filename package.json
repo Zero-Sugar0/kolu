@@ -17,7 +17,8 @@
     "db:check": "drizzle-kit check",
     "db:up": "drizzle-kit up",
     "test": "export PLAYWRIGHT=True && pnpm exec playwright test",
-    "test:business": "tsx --test lib/business/*.test.ts"
+    "test:business": "tsx --test lib/business/*.test.ts",
+    "test:computer": "tsx --test lib/sandbox/*.test.ts"
   },
   "dependencies": {
     "@ai-sdk/otel": "1.0.187",

@@ -22,8 +22,8 @@ export const user = pgTable("User", {
   image: text("image"),
   isAnonymous: boolean("isAnonymous").notNull().default(false),
   name: text("name"),
-  timeZone: varchar("timeZone", { length: 100 }),
   password: varchar("password", { length: 64 }),
+  timeZone: varchar("timeZone", { length: 100 }),
   updatedAt: timestamp("updatedAt").notNull().defaultNow(),
 });
 
@@ -150,6 +150,7 @@ export const plan = pgTable(
     objective: text("objective").notNull(),
     status: varchar("status", {
       enum: ["active", "completed", "archived"],
+      length: 24,
     })
       .notNull()
       .default("active"),
@@ -250,27 +251,112 @@ export const businessMemory = pgTable(
 
 export type BusinessMemory = InferSelectModel<typeof businessMemory>;
 
-// Sandboxes the agent created for a user. The Daytona id stays server-side;
-// the model only sees our row id, and every lookup filters on userId.
+// A Computer workspace is durable user data; its provider runtime can be replaced.
 export const agentSandbox = pgTable(
   "AgentSandbox",
   {
+    archivedAt: timestamp("archivedAt"),
     createdAt: timestamp("createdAt").notNull().defaultNow(),
-    daytonaId: text("daytonaId").notNull(),
     deletedAt: timestamp("deletedAt"),
     id: uuid("id").primaryKey().notNull().defaultRandom(),
+    lastActivityAt: timestamp("lastActivityAt"),
+    lastSnapshotId: text("lastSnapshotId"),
     name: text("name"),
+    provider: varchar("provider", { length: 32 }).notNull().default("managed"),
+    providerSandboxId: text("providerSandboxId").notNull(),
+    state: varchar("state", {
+      enum: [
+        "provisioning",
+        "running",
+        "paused",
+        "stopped",
+        "archived",
+        "error",
+      ],
+      length: 24,
+    })
+      .notNull()
+      .default("stopped"),
+    updatedAt: timestamp("updatedAt").notNull().defaultNow(),
     userId: uuid("userId")
       .notNull()
       .references(() => user.id),
+    volumeId: text("volumeId"),
+    workspaceKey: text("workspaceKey").notNull(),
   },
   (table) => [
     index("AgentSandbox_userId_idx").on(table.userId),
-    uniqueIndex("AgentSandbox_userId_daytonaId_idx").on(
+    uniqueIndex("AgentSandbox_userId_providerSandboxId_idx").on(
       table.userId,
-      table.daytonaId
+      table.providerSandboxId
+    ),
+    uniqueIndex("AgentSandbox_userId_workspaceKey_idx").on(
+      table.userId,
+      table.workspaceKey
     ),
   ]
 );
 
 export type AgentSandbox = InferSelectModel<typeof agentSandbox>;
+
+export const computerSnapshot = pgTable(
+  "ComputerSnapshot",
+  {
+    createdAt: timestamp("createdAt").notNull().defaultNow(),
+    id: uuid("id").primaryKey().notNull().defaultRandom(),
+    name: text("name").notNull(),
+    notes: text("notes"),
+    snapshotRef: text("snapshotRef").notNull(),
+    userId: uuid("userId")
+      .notNull()
+      .references(() => user.id),
+    workspaceId: uuid("workspaceId")
+      .notNull()
+      .references(() => agentSandbox.id, { onDelete: "cascade" }),
+  },
+  (table) => [
+    index("ComputerSnapshot_workspaceId_idx").on(table.workspaceId),
+    index("ComputerSnapshot_userId_idx").on(table.userId),
+  ]
+);
+
+export type ComputerSnapshot = InferSelectModel<typeof computerSnapshot>;
+
+export const computerProcess = pgTable(
+  "ComputerProcess",
+  {
+    command: text("command").notNull(),
+    createdAt: timestamp("createdAt").notNull().defaultNow(),
+    cwd: text("cwd"),
+    id: uuid("id").primaryKey().notNull().defaultRandom(),
+    lastCheckedAt: timestamp("lastCheckedAt"),
+    logPath: text("logPath").notNull(),
+    pid: integer("pid"),
+    port: integer("port"),
+    processKey: text("processKey").notNull(),
+    scriptPath: text("scriptPath").notNull(),
+    startedAt: timestamp("startedAt"),
+    status: varchar("status", {
+      enum: ["starting", "running", "stopped", "failed", "unknown"],
+    })
+      .notNull()
+      .default("starting"),
+    stoppedAt: timestamp("stoppedAt"),
+    updatedAt: timestamp("updatedAt").notNull().defaultNow(),
+    userId: uuid("userId")
+      .notNull()
+      .references(() => user.id),
+    workspaceId: uuid("workspaceId")
+      .notNull()
+      .references(() => agentSandbox.id, { onDelete: "cascade" }),
+  },
+  (table) => [
+    index("ComputerProcess_workspaceId_idx").on(table.workspaceId),
+    uniqueIndex("ComputerProcess_workspaceId_processKey_idx").on(
+      table.workspaceId,
+      table.processKey
+    ),
+  ]
+);
+
+export type ComputerProcess = InferSelectModel<typeof computerProcess>;
