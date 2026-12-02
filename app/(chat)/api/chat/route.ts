@@ -35,6 +35,7 @@ import { createDocument } from "@/lib/ai/tools/create-document";
 import { editDocument } from "@/lib/ai/tools/edit-document";
 import { getWeather } from "@/lib/ai/tools/get-weather";
 import { createMemoryFileTools } from "@/lib/ai/tools/memory-files";
+import { createMeetingTools } from "@/lib/ai/tools/meetings";
 import { requestSuggestions } from "@/lib/ai/tools/request-suggestions";
 import { createSandboxTools } from "@/lib/ai/tools/sandbox";
 import { createTimerTools } from "@/lib/ai/tools/timers";
@@ -323,6 +324,7 @@ export async function POST(request: Request) {
           editDocument: editDocument({ dataStream, session }),
           ...createBusinessTools(session.user.id, userTimeZone ?? undefined),
           ...createMemoryFileTools(session.user.id),
+          ...createMeetingTools(session.user.id),
           ...appsTools,
           ...createSandboxTools(session.user.id),
           ...createTimerTools(session.user.id, id),
