@@ -2,6 +2,7 @@ import "server-only";
 
 import { Daytona } from "@daytona/sdk";
 import type { Sandbox } from "@daytona/sdk/v2";
+import { getWorkspaceSubpath } from "@/lib/sandbox/workspace-identity";
 
 let client: Daytona | undefined;
 
@@ -49,7 +50,7 @@ export async function createRuntime({
   volumeId: string;
 }): Promise<ComputerRuntime> {
   const provider = getComputerProvider();
-  const subpath = `users/${userId}/workspaces/${workspaceId}`;
+  const subpath = getWorkspaceSubpath(userId, workspaceId);
 
   return provider.v2.create({
     name,
