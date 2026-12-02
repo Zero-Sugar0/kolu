@@ -58,7 +58,7 @@ export function createComputerTools(userId: string) {
       },
     }),
     computerPause: tool({
-      description: "Pause a Computer runtime to release CPU while preserving its workspace. This does not delete files.",
+      description: "Suspend a Computer runtime to release compute while preserving its workspace. This does not delete files.",
       inputSchema: z.object({ computerId: workspaceId }),
       execute: async ({ computerId }) => {
         try { const row = await pauseOwnedComputer(userId, computerId); return { computerId, state: row.state }; }
