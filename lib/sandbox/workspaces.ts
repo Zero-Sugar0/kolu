@@ -163,7 +163,7 @@ async function activateRuntime(row: AgentSandbox) {
   if (sandbox.state !== "started") {
     await sandbox.start();
   }
-  if (previousState === "stopped" || previousState === "archived" || previousState === "error") {
+  if (previousState === "stopped" || previousState === "error") {
     await restartManagedProcesses(sandbox, row);
   }
   await sandbox.resetIdleTimer();
