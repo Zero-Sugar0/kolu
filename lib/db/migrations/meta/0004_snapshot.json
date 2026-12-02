@@ -1163,12 +1163,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "providerSnapshotId": {
-          "name": "providerSnapshotId",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
         "userId": {
           "name": "userId",
           "type": "uuid",
@@ -1178,6 +1172,12 @@
         "workspaceId": {
           "name": "workspaceId",
           "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "snapshotRef": {
+          "name": "snapshotRef",
+          "type": "text",
           "primaryKey": false,
           "notNull": true
         }
