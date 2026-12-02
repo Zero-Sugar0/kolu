@@ -137,6 +137,21 @@ export function createComputerTools(userId: string) {
         catch (error) { return { error: errorMessage(error) }; }
       },
     }),
+    computerOpenUrl: tool({
+      description: "Open a URL in the Computer's graphical browser. Starts the desktop if needed, focuses the address bar, navigates and returns a screenshot.",
+      inputSchema: z.object({ computerId: workspaceId, url: z.string().url().max(2048) }),
+      execute: async ({ computerId, url }) => {
+        try {
+          const { sandbox } = await getOwnedSandbox(userId, computerId);
+          await sandbox.computerUse.start();
+          await sandbox.computerUse.keyboard.hotkey("ctrl+l");
+          await sandbox.computerUse.keyboard.type(url);
+          await sandbox.computerUse.keyboard.press("enter");
+          const shot = await sandbox.computerUse.screenshot.takeFullScreen();
+          return { navigated: true, url, mimeType: "image/png", screenshot: shot.screenshot };
+        } catch (error) { return { error: errorMessage(error) }; }
+      },
+    }),
     computerDesktopStart: tool({
       description: "Start the graphical desktop inside a Computer so the agent can operate browser and GUI applications.",
       inputSchema: z.object({ computerId: workspaceId }),
