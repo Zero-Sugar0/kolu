@@ -19,7 +19,7 @@ import {
 } from "@/lib/sandbox/workspaces";
 
 const workspaceId = z.string().uuid().describe("The Computer workspace ID returned by computerCreate.");
-const processId = z.string().uuid().describe("The process ID returned by computerProcessStart.");
+const processIdSchema = z.string().uuid().describe("The process ID returned by computerProcessStart.");
 
 function errorMessage(error: unknown) {
   return error instanceof Error ? error.message : "Computer operation failed.";
@@ -116,7 +116,7 @@ export function createComputerTools(userId: string) {
     }),
     computerProcessStatus: tool({
       description: "Check whether a managed process is still running.",
-      inputSchema: z.object({ computerId: workspaceId, processId }),
+      inputSchema: z.object({ computerId: workspaceId, processId: processIdSchema }),
       execute: async ({ computerId, processId }) => {
         try { const p = await inspectOwnedProcess(userId, computerId, processId); return { processId: p.id, pid: p.pid, status: p.status, port: p.port }; }
         catch (error) { return { error: errorMessage(error) }; }
