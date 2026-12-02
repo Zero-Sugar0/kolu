@@ -173,7 +173,8 @@ async function activateRuntime(row: AgentSandbox) {
     sandbox = await getRuntime(row.providerSandboxId);
     previousState = sandbox.state;
   } catch (error) {
-    if (!isMissingRuntime(error) || !row.volumeId) {
+    const { volumeId } = row;
+    if (!isMissingRuntime(error) || !volumeId) {
       throw error;
     }
     sandbox = await createRuntime({
@@ -312,16 +313,16 @@ export async function createOwnedSandbox({
     if (!raced) {
       throw new Error("Computer workspace creation conflicted. Retry.");
     }
-    if (raced.state === "provisioning") {
-      throw new Error(
-        "Computer workspace is being provisioned. Retry shortly."
-      );
-    }
-    if (!raced.volumeId) {
+    if (!raced.volumeId && !raced.providerSandboxId.startsWith("pending:")) {
       throw new Error("Computer workspace storage is unavailable.");
     }
     const sandbox = await activateRuntime(raced);
-    return { ...raced, state: String(sandbox.state ?? "started") };
+    const [fresh] = await db
+      .select()
+      .from(agentSandbox)
+      .where(eq(agentSandbox.id, raced.id))
+      .limit(1);
+    return { ...fresh, state: String(sandbox.state ?? "started") };
   }
 
   let sandbox: Awaited<ReturnType<typeof createRuntime>> | undefined;
@@ -390,8 +391,7 @@ export async function getOwnedSandbox(
 
 export async function markSandboxDeleted(userId: string, rowId: string) {
   await db
-    .update(agentSandbox)
-    .set({ deletedAt: new Date(), state: "stopped", updatedAt: new Date() })
+    .delete(agentSandbox)
     .where(and(eq(agentSandbox.id, rowId), eq(agentSandbox.userId, userId)));
 }
 
@@ -404,7 +404,7 @@ export async function deleteOwnedSandbox(userId: string, rowId: string) {
       { timeoutSeconds: 120 }
     );
   }
-  await sandbox.delete({ timeoutSeconds: 120 });
+  await sandbox.delete({ timeoutSeconds: 600 });
   await markSandboxDeleted(userId, row.id);
 }
 
@@ -505,43 +505,49 @@ export async function restoreOwnedSnapshot(
     replacement = await createRuntime({
       name: row.name ?? "Kolu Computer",
       userId,
-      volumeId: row.volumeId,
+      volumeId,
       workspaceId: row.id,
     });
     await replacement.process.run(
       `tar -tzf ${quote(snapshot.snapshotRef)} >/dev/null && find /workspace -mindepth 1 -maxdepth 1 ! -name .kolu -exec rm -rf -- {} + && tar -xzf ${quote(snapshot.snapshotRef)} -C /workspace`,
       { timeoutSeconds: 300 }
     );
+    await db.transaction(async (tx) => {
+      await tx
+        .update(agentSandbox)
+        .set({
+          archivedAt: null,
+          lastActivityAt: new Date(),
+          lastSnapshotId: snapshot.id,
+          providerSandboxId: replacement!.id,
+          state: "running",
+          updatedAt: new Date(),
+        })
+        .where(and(eq(agentSandbox.id, row.id), eq(agentSandbox.userId, userId)));
+      await tx
+        .update(computerProcess)
+        .set({
+          pid: null,
+          status: "stopped",
+          stoppedAt: new Date(),
+          updatedAt: new Date(),
+        })
+        .where(
+          and(
+            eq(computerProcess.workspaceId, row.id),
+            eq(computerProcess.userId, userId)
+          )
+        );
+    });
   } catch (error) {
     if (replacement) {
-      await replacement.delete({ timeoutSeconds: 120 }).catch(() => null);
+      await replacement.delete({ timeoutSeconds: 600 }).catch(() => null);
     }
     await oldSandbox.start().catch(() => null);
     throw error;
   }
 
-  await updateWorkspace(userId, row.id, {
-    archivedAt: null,
-    lastActivityAt: new Date(),
-    lastSnapshotId: snapshot.id,
-    providerSandboxId: replacement.id,
-    state: "running",
-  });
-  await db
-    .update(computerProcess)
-    .set({
-      pid: null,
-      status: "stopped",
-      stoppedAt: new Date(),
-      updatedAt: new Date(),
-    })
-    .where(
-      and(
-        eq(computerProcess.workspaceId, row.id),
-        eq(computerProcess.userId, userId)
-      )
-    );
-  await oldSandbox.delete({ timeoutSeconds: 120 }).catch(() => null);
+  await oldSandbox.delete({ timeoutSeconds: 600 }).catch(() => null);
   return { computerId: row.id, restored: true, snapshot: snapshot.name };
 }
 
