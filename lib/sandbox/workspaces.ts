@@ -78,7 +78,6 @@ async function activateRuntime(row: AgentSandbox) {
       userId: row.userId,
       workspaceId: row.id,
       volumeId: row.volumeId,
-      snapshotId: row.lastSnapshotId ?? undefined,
     });
     await updateWorkspace(row.userId, row.id, {
       providerSandboxId: sandbox.id,
@@ -258,8 +257,8 @@ export async function deleteOwnedSandbox(userId: string, rowId: string) {
 
 export async function pauseOwnedComputer(userId: string, rowId: string) {
   const { sandbox } = await getOwnedSandbox(userId, rowId);
-  await sandbox.pause();
-  return updateWorkspace(userId, rowId, { state: "paused", lastActivityAt: new Date() });
+  await sandbox.stop();
+  return updateWorkspace(userId, rowId, { state: "stopped", lastActivityAt: new Date() });
 }
 
 export async function resumeOwnedComputer(userId: string, rowId: string) {
@@ -271,20 +270,27 @@ export async function resumeOwnedComputer(userId: string, rowId: string) {
 
 export async function createOwnedSnapshot(userId: string, rowId: string, notes?: string) {
   const { row, sandbox } = await getOwnedSandbox(userId, rowId);
-  const snapshotName = `kolu-${row.id.slice(0, 8)}-${Date.now()}`;
-  await sandbox.createSnapshot(snapshotName, 300);
+  const snapshotId = generateUUID();
+  const snapshotName = `Restore point ${new Date().toISOString()}`;
+  const archivePath = `${WORKSPACE_MOUNT}/.kolu/snapshots/${snapshotId}.tar.gz`;
+  const quote = (value: string) => `'${value.replace(/'/g, "'\\''")}'`;
+  await sandbox.process.run(
+    `mkdir -p -- ${quote(`${WORKSPACE_MOUNT}/.kolu/snapshots`)} && tar --exclude='./.kolu' -czf ${quote(archivePath)} -C ${quote(WORKSPACE_MOUNT)} .`,
+    { timeoutSeconds: 300 }
+  );
   const [snapshot] = await db
     .insert(computerSnapshot)
     .values({
+      id: snapshotId,
       name: snapshotName,
       notes: notes ?? null,
-      providerSnapshotId: snapshotName,
+      snapshotRef: archivePath,
       userId,
       workspaceId: row.id,
     })
     .returning();
   await updateWorkspace(userId, row.id, {
-    lastSnapshotId: snapshotName,
+    lastSnapshotId: snapshot.id,
     lastActivityAt: new Date(),
   });
   return snapshot;
@@ -320,17 +326,31 @@ export async function restoreOwnedSnapshot(userId: string, rowId: string, snapsh
     userId,
     workspaceId: row.id,
     volumeId: row.volumeId,
-    snapshotId: snapshot.providerSnapshotId,
   });
+  const quote = (value: string) => `'${value.replace(/'/g, "'\\''")}'`;
+  try {
+    await replacement.process.run(
+      `tar -tzf ${quote(snapshot.snapshotRef)} >/dev/null && find /workspace -mindepth 1 -maxdepth 1 ! -name .kolu -exec rm -rf -- {} + && tar -xzf ${quote(snapshot.snapshotRef)} -C /workspace`,
+      { timeoutSeconds: 300 }
+    );
+  } catch (error) {
+    await replacement.delete(120, true).catch(() => null);
+    throw error;
+  }
+
   await updateWorkspace(userId, row.id, {
     providerSandboxId: replacement.id,
     state: "running",
-    lastSnapshotId: snapshot.providerSnapshotId,
+    lastSnapshotId: snapshot.id,
     lastActivityAt: new Date(),
     archivedAt: null,
   });
+  await db
+    .update(computerProcess)
+    .set({ status: "stopped", pid: null, stoppedAt: new Date(), updatedAt: new Date() })
+    .where(and(eq(computerProcess.workspaceId, row.id), eq(computerProcess.userId, userId)));
   await oldSandbox.delete(120, true).catch(() => null);
-  return { restored: true, snapshot: snapshot.name, sandboxId: row.id };
+  return { restored: true, snapshot: snapshot.name, computerId: row.id };
 }
 
 export async function startOwnedProcess({
