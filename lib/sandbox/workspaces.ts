@@ -411,7 +411,7 @@ export async function restoreOwnedSnapshot(userId: string, rowId: string, snapsh
     )
     .limit(1);
   if (!snapshot) throw new Error("Snapshot not found for this Computer workspace");
-  const volumeId = row.volumeId;
+  const { volumeId } = row;
   if (!volumeId) throw new Error("Persistent workspace storage is not configured");
 
   // Stop the old runtime before attaching the same workspace volume elsewhere.
