@@ -8,6 +8,7 @@ import {
   type SettingsActionState,
   updateProfileName,
 } from "@/app/(chat)/settings/actions";
+import { PasswordInput } from "@/components/chat/password-input";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -154,39 +155,36 @@ export function SettingsForm({
               <Label htmlFor="settings-current-password">
                 Current password
               </Label>
-              <Input
+              <PasswordInput
                 autoComplete="current-password"
                 id="settings-current-password"
                 name="currentPassword"
                 required
-                type="password"
               />
             </div>
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="flex flex-col gap-2">
                 <Label htmlFor="settings-new-password">New password</Label>
-                <Input
+                <PasswordInput
                   autoComplete="new-password"
                   id="settings-new-password"
                   maxLength={64}
                   minLength={6}
                   name="newPassword"
                   required
-                  type="password"
                 />
               </div>
               <div className="flex flex-col gap-2">
                 <Label htmlFor="settings-confirm-password">
                   Confirm new password
                 </Label>
-                <Input
+                <PasswordInput
                   autoComplete="new-password"
                   id="settings-confirm-password"
                   maxLength={64}
                   minLength={6}
                   name="confirmPassword"
                   required
-                  type="password"
                 />
               </div>
             </div>

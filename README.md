@@ -73,7 +73,7 @@ Kolu provides a user-owned Computer for terminal, file, process, browser and gra
 - **Computer use:** start a graphical desktop, navigate a browser, capture screenshots, click, type, press keys, scroll and inspect accessibility information.
 - **Lifecycle:** persistent runtimes automatically stop after 60 minutes without activity and can be started again; automatic deletion is disabled so idle cleanup cannot delete user work.
 
-Set `COMPUTER_PROVIDER_API_KEY` and optionally `COMPUTER_VOLUME_NAME` in the server environment. Apply the database migration with `pnpm db:migrate` before enabling the new tools. Provider credentials must never be sent to the model or browser client. Existing legacy sandboxes without a persistent volume remain marked as legacy; create a new Computer workspace to use durable storage.
+Set `COMPUTER_PROVIDER_API_KEY` (or `DAYTONA_API_KEY`, which is used when the first is missing) and optionally `COMPUTER_VOLUME_NAME` in the server environment. Apply the database migration with `pnpm db:migrate` before enabling the new tools. Provider credentials must never be sent to the model or browser client. Existing legacy sandboxes without a persistent volume remain marked as legacy; create a new Computer workspace to use durable storage.
 
 ## Reliability and architecture
 

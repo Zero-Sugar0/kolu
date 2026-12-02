@@ -6,10 +6,15 @@ import { getWorkspaceSubpath } from "@/lib/sandbox/workspace-identity";
 
 let client: Daytona | undefined;
 
+// The Computer provider is Daytona underneath, so either key works. The
+// Computer key wins when both are set.
 export function getComputerProvider(): Daytona {
-  const apiKey = process.env.COMPUTER_PROVIDER_API_KEY;
+  const apiKey =
+    process.env.COMPUTER_PROVIDER_API_KEY || process.env.DAYTONA_API_KEY;
   if (!apiKey) {
-    throw new Error("Computer runtime provider is not configured.");
+    throw new Error(
+      "Computer runtime provider is not configured. Set COMPUTER_PROVIDER_API_KEY or DAYTONA_API_KEY."
+    );
   }
   client ??= new Daytona({ apiKey });
   return client;

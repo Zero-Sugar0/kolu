@@ -41,6 +41,11 @@ export const login = async (
   }
 };
 
+const registerFormSchema = authFormSchema.extend({
+  firstName: z.string().trim().min(1).max(50),
+  lastName: z.string().trim().min(1).max(50),
+});
+
 export type RegisterActionState = {
   status:
     | "idle"
@@ -56,8 +61,10 @@ export const register = async (
   formData: FormData
 ): Promise<RegisterActionState> => {
   try {
-    const validatedData = authFormSchema.parse({
+    const validatedData = registerFormSchema.parse({
       email: formData.get("email"),
+      firstName: formData.get("firstName"),
+      lastName: formData.get("lastName"),
       password: formData.get("password"),
     });
 
@@ -66,7 +73,11 @@ export const register = async (
     if (user) {
       return { status: "user_exists" } as RegisterActionState;
     }
-    await createUser(validatedData.email, validatedData.password);
+    await createUser(
+      validatedData.email,
+      validatedData.password,
+      `${validatedData.firstName} ${validatedData.lastName}`
+    );
     await signIn("credentials", {
       email: validatedData.email,
       password: validatedData.password,

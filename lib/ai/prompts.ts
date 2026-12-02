@@ -85,14 +85,34 @@ export const appsPrompt = `You can use the Apps tools to search for actions and 
 - Apps with no account requirement can be used directly. Only report an action as completed after its tool returns a successful result.
 - Use only the user's connected accounts and the minimum app actions needed for the request.`;
 
+export type MemoryFileListing = { name: string; description: string };
+
+export const memoryFilesPrompt = (files: MemoryFileListing[]) => {
+  const header = `Your memory files persist across chats. Their contents are not loaded here: read a file with readMemoryFile when it is relevant to the task, search them with searchMemoryFiles, and keep them current with writeMemoryFile (mode "append" adds without rewriting).`;
+  if (files.length === 0) {
+    return `${header}\n\nYou have no memory files yet. Create one when you learn something worth keeping, such as the user's instructions, their profile or a project's details.`;
+  }
+  const lines = files.map((file) =>
+    file.description ? `- ${file.name}: ${file.description}` : `- ${file.name}`
+  );
+  return `${header}\n\nFiles:\n${lines.join("\n")}`;
+};
+
+export const toolPoolPrompt = (hints: string) =>
+  `You have more tools than the ones you can see. Call findTools with the tool names or keywords you need to load their full parameters, then call the tool. Tools you have not loaded:\n${hints}`;
+
 export const systemPrompt = ({
   requestHints,
   supportsTools,
   hasAppsTools,
+  toolHints = "",
+  memoryFiles = [],
 }: {
   requestHints: RequestHints;
   supportsTools: boolean;
   hasAppsTools: boolean;
+  toolHints?: string;
+  memoryFiles?: MemoryFileListing[];
 }) => {
   const requestPrompt = getRequestPromptFromHints(requestHints);
 
@@ -100,7 +120,17 @@ export const systemPrompt = ({
     return `${regularPrompt}\n\n${requestPrompt}`;
   }
 
-  return `${regularPrompt}\n\n${requestPrompt}\n\n${businessPrompt}${hasAppsTools ? `\n\n${appsPrompt}` : ""}\n\n${artifactsPrompt}`;
+  const sections = [
+    regularPrompt,
+    requestPrompt,
+    businessPrompt,
+    memoryFilesPrompt(memoryFiles),
+    toolHints ? toolPoolPrompt(toolHints) : null,
+    hasAppsTools ? appsPrompt : null,
+    artifactsPrompt,
+  ].filter((section): section is string => Boolean(section));
+
+  return sections.join("\n\n");
 };
 
 export const codePrompt = `
