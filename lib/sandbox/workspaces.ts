@@ -181,7 +181,7 @@ export async function createOwnedSandbox({
     .limit(1);
 
   if (existing) {
-    if (!existing.volumeId) {
+    if (!existing.volumeId && !existing.providerSandboxId.startsWith("pending:")) {
       throw new Error(
         "This is a legacy Computer without durable storage. Create a new named workspace to keep new work persistent."
       );
