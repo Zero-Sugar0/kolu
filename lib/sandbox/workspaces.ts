@@ -56,27 +56,30 @@ async function restartManagedProcesses(
       )
     );
   const quote = (value: string) => `'${value.replace(/'/g, "'\\''")}'`;
-  for (const process of processes) {
-    try {
-      const result = await sandbox.process.run(
-        `nohup bash ${quote(process.scriptPath)} >> ${quote(process.logPath)} 2>&1 < /dev/null & echo $!`,
-        { cwd: WORKSPACE_MOUNT, timeoutSeconds: 10 }
-      );
-      const pid = Number(result.output.trim().split("\n").at(-1));
-      if (result.exitCode !== 0 || !Number.isInteger(pid) || pid <= 0) {
-        throw new Error("Managed process did not restart successfully.");
+
+  await Promise.all(
+    processes.map(async (process) => {
+      try {
+        const result = await sandbox.process.run(
+          `nohup bash ${quote(process.scriptPath)} >> ${quote(process.logPath)} 2>&1 < /dev/null & echo $!`,
+          { cwd: WORKSPACE_MOUNT, timeoutSeconds: 10 }
+        );
+        const pid = Number(result.output.trim().split("\\n").at(-1));
+        if (result.exitCode !== 0 || !Number.isInteger(pid) || pid <= 0) {
+          throw new Error("Managed process did not restart successfully.");
+        }
+        await db
+          .update(computerProcess)
+          .set({ pid, status: "running", startedAt: new Date(), stoppedAt: null, updatedAt: new Date() })
+          .where(eq(computerProcess.id, process.id));
+      } catch {
+        await db
+          .update(computerProcess)
+          .set({ pid: null, status: "failed", stoppedAt: new Date(), updatedAt: new Date() })
+          .where(eq(computerProcess.id, process.id));
       }
-      await db
-        .update(computerProcess)
-        .set({ pid, status: "running", startedAt: new Date(), stoppedAt: null, updatedAt: new Date() })
-        .where(eq(computerProcess.id, process.id));
-    } catch {
-      await db
-        .update(computerProcess)
-        .set({ pid: null, status: "failed", stoppedAt: new Date(), updatedAt: new Date() })
-        .where(eq(computerProcess.id, process.id));
-    }
-  }
+    })
+  );
 }
 
 async function provisionWorkspace(row: AgentSandbox) {
@@ -158,7 +161,8 @@ async function activateRuntime(row: AgentSandbox) {
   }
 
   if (sandbox.state === "error" || sandbox.state === "destroyed") {
-    if (!row.volumeId) {
+    const volumeId = row.volumeId;
+    if (!volumeId) {
       throw new Error("This legacy Computer has no durable workspace storage and cannot be recovered automatically.");
     }
     await sandbox.delete({ timeoutSeconds: 600 });
@@ -166,7 +170,7 @@ async function activateRuntime(row: AgentSandbox) {
       name: row.name ?? "Kolu Computer",
       userId: row.userId,
       workspaceId: row.id,
-      volumeId: row.volumeId!,
+      volumeId,
     });
     await updateWorkspace(row.userId, row.id, {
       providerSandboxId: sandbox.id,
