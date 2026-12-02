@@ -107,11 +107,13 @@ async function provisionWorkspace(row: AgentSandbox) {
   let volumeId = existingVolumeId;
   if (!volumeId) {
     const volume = await getWorkspaceVolume();
-    volumeId = volume.id;
-    await updateWorkspace(row.userId, row.id, {
-      state: "provisioning",
-      volumeId,
-    });
+    volumeId = volume?.id ?? null;
+    if (volumeId) {
+      await updateWorkspace(row.userId, row.id, {
+        state: "provisioning",
+        volumeId,
+      });
+    }
   }
 
   let sandbox: Awaited<ReturnType<typeof createRuntime>> | undefined;
@@ -119,7 +121,7 @@ async function provisionWorkspace(row: AgentSandbox) {
     sandbox = await createRuntime({
       name: row.name ?? "Kolu Computer",
       userId: row.userId,
-      volumeId,
+      volumeId: volumeId ?? undefined,
       workspaceId: row.id,
     });
     await updateWorkspace(row.userId, row.id, {
@@ -175,6 +177,9 @@ async function activateRuntime(row: AgentSandbox) {
   } catch (error) {
     const { volumeId } = row;
     if (!isMissingRuntime(error) || !volumeId) {
+      if (isMissingRuntime(error) && !volumeId) {
+        throw new Error("This Computer runtime no longer exists and its files were not stored in a separate persistent volume. The workspace was not recreated to avoid silently losing data.");
+      }
       throw error;
     }
     sandbox = await createRuntime({
@@ -193,20 +198,11 @@ async function activateRuntime(row: AgentSandbox) {
     return sandbox;
   }
 
-  if (
-    !row.volumeId &&
-    (sandbox.state === "stopped" || sandbox.state === "paused")
-  ) {
-    throw new Error(
-      "This legacy Computer has no durable workspace storage and cannot be resumed after stopping."
-    );
-  }
-
   if (sandbox.state === "error") {
     const { volumeId } = row;
     if (!volumeId) {
       throw new Error(
-        "This legacy Computer has no durable workspace storage and cannot be recovered automatically."
+        "This Computer runtime is in an error state and has no separate persistent volume. It cannot be safely replaced without risking workspace data."
       );
     }
     if (sandbox.state === "error") {
@@ -266,14 +262,6 @@ export async function createOwnedSandbox({
     .limit(1);
 
   if (existing) {
-    if (
-      !existing.volumeId &&
-      !existing.providerSandboxId.startsWith("pending:")
-    ) {
-      throw new Error(
-        "This is a legacy Computer without durable storage. Create a new named workspace to keep new work persistent."
-      );
-    }
     await activateRuntime(existing);
     const [fresh] = await db
       .select()
@@ -318,9 +306,6 @@ export async function createOwnedSandbox({
     if (!raced) {
       throw new Error("Computer workspace creation conflicted. Retry.");
     }
-    if (!raced.volumeId && !raced.providerSandboxId.startsWith("pending:")) {
-      throw new Error("Computer workspace storage is unavailable.");
-    }
     await activateRuntime(raced);
     const [fresh] = await db
       .select()
@@ -336,14 +321,16 @@ export async function createOwnedSandbox({
   let sandbox: Awaited<ReturnType<typeof createRuntime>> | undefined;
   try {
     const volume = await getWorkspaceVolume();
-    await updateWorkspace(userId, workspaceId, {
-      state: "provisioning",
-      volumeId: volume.id,
-    });
+    if (volume) {
+      await updateWorkspace(userId, workspaceId, {
+        state: "provisioning",
+        volumeId: volume.id,
+      });
+    }
     sandbox = await createRuntime({
       name: name ?? "Kolu Computer",
       userId,
-      volumeId: volume.id,
+      volumeId: volume?.id,
       workspaceId,
     });
     const row = await updateWorkspace(userId, workspaceId, {
@@ -501,14 +488,35 @@ export async function restoreOwnedSnapshot(
     throw new Error("Snapshot not found for this Computer workspace");
   }
   const { volumeId } = row;
+  const quote = (value: string) => `'${value.replace(/'/g, "'\\''")}'`;
   if (!volumeId) {
-    throw new Error("Persistent workspace storage is not configured");
+    // Without the optional volume feature, restore in place on Daytona's
+    // persistent sandbox filesystem rather than attempting a data-losing swap.
+    await oldSandbox.process.run(
+      `tar -tzf ${quote(snapshot.snapshotRef)} >/dev/null && find /workspace -mindepth 1 -maxdepth 1 ! -name .kolu -exec rm -rf -- {} + && tar -xzf ${quote(snapshot.snapshotRef)} -C /workspace`,
+      { timeoutSeconds: 300 }
+    );
+    await db.transaction(async (tx) => {
+      await tx
+        .update(agentSandbox)
+        .set({
+          lastActivityAt: new Date(),
+          lastSnapshotId: snapshot.id,
+          state: "running",
+          updatedAt: new Date(),
+        })
+        .where(and(eq(agentSandbox.id, row.id), eq(agentSandbox.userId, userId)));
+      await tx
+        .update(computerProcess)
+        .set({ pid: null, status: "stopped", stoppedAt: new Date(), updatedAt: new Date() })
+        .where(and(eq(computerProcess.workspaceId, row.id), eq(computerProcess.userId, userId)));
+    });
+    return { computerId: row.id, restored: true, snapshot: snapshot.name };
   }
 
   // Stop the old runtime before attaching the same workspace volume elsewhere.
   await oldSandbox.stop();
   let replacement: Awaited<ReturnType<typeof createRuntime>> | undefined;
-  const quote = (value: string) => `'${value.replace(/'/g, "'\\''")}'`;
   try {
     const restoredRuntime = await createRuntime({
       name: row.name ?? "Kolu Computer",
@@ -850,7 +858,7 @@ export async function getOwnedRuntimeStatus(
     lastActivityAt: row.lastActivityAt?.toISOString() ?? null,
     lastSnapshotId: row.lastSnapshotId,
     runtimeState,
-    storage: row.volumeId ? "persistent" : "legacy-ephemeral",
+    storage: row.volumeId ? "persistent-volume" : row.provider === "managed" ? "persistent-runtime" : "legacy-ephemeral",
     workspaceKey: row.workspaceKey,
   };
 }
