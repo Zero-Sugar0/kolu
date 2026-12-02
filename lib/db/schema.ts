@@ -293,7 +293,7 @@ export const computerSnapshot = pgTable(
     id: uuid("id").primaryKey().notNull().defaultRandom(),
     name: text("name").notNull(),
     notes: text("notes"),
-    providerSnapshotId: text("providerSnapshotId").notNull(),
+    snapshotRef: text("snapshotRef").notNull(),
     userId: uuid("userId").notNull().references(() => user.id),
     workspaceId: uuid("workspaceId")
       .notNull()
