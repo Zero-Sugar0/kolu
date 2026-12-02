@@ -144,7 +144,7 @@ export function createBusinessTools(userId: string) {
       },
       inputSchema: z.object({
         objective: z.string().min(1).max(500),
-        steps: z.array(z.string().min(1).max(200)).max(30),
+        steps: z.array(z.string().min(1).max(200)).min(1).max(30),
       }),
     }),
 
@@ -172,7 +172,7 @@ export function createBusinessTools(userId: string) {
         assignee: z.string().optional(),
         description: z.string().optional(),
         dueAt: z.string().optional(),
-        idempotencyKey: z.string().optional(),
+        idempotencyKey: z.string().trim().min(1).max(200),
         planId: z.uuid().optional(),
         priority: priorityEnum.optional(),
         title: z.string().min(1).max(200),
@@ -254,7 +254,7 @@ export function createBusinessTools(userId: string) {
       },
       inputSchema: z.object({
         planId: z.uuid(),
-        steps: z.array(z.string().min(1).max(200)).max(30),
+        steps: z.array(z.string().min(1).max(200)).min(1).max(30),
       }),
     }),
 
