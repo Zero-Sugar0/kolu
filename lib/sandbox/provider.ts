@@ -66,7 +66,7 @@ export async function createRuntime({
 
   const sandbox = await provider.v2.create(undefined, {
     // Attached volumes cannot pause; stop/start preserves the volume. Idle
-    // stop releases compute, and wakeOnRequest lets authenticated tools resume it.
+    // stop releases compute; Kolu explicitly starts stopped runtimes before use.
     lifecyclePolicy: {
       idleExpirySeconds: 60 * 60,
       onIdleTimeout: "stop",
