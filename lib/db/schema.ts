@@ -265,7 +265,7 @@ export const agentSandbox = pgTable(
     providerSandboxId: text("providerSandboxId").notNull(),
     state: varchar("state", {
       enum: ["provisioning", "running", "paused", "stopped", "archived", "error"],
-    }).notNull().default("provisioning"),
+    }).notNull().default("stopped"),
     updatedAt: timestamp("updatedAt").notNull().defaultNow(),
     userId: uuid("userId").notNull().references(() => user.id),
     volumeId: text("volumeId"),
