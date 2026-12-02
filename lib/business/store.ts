@@ -1,0 +1,338 @@
+import "server-only";
+
+import { and, asc, eq, inArray, lt, ne, sql } from "drizzle-orm";
+import { db } from "@/lib/db/queries";
+import {
+  type BusinessMemory,
+  businessMemory,
+  type Plan,
+  type PlanStep,
+  plan,
+  planStep,
+  type Task,
+  task,
+} from "@/lib/db/schema";
+
+// Every function takes the owning userId and filters on it, so a caller can
+// never read or change another user's rows by guessing an id.
+
+export type TaskPriority = Task["priority"];
+export type TaskStatus = Task["status"];
+export type PlanStepStatus = PlanStep["status"];
+
+export async function createTask({
+  userId,
+  title,
+  description,
+  priority,
+  dueAt,
+  assignee,
+  planId,
+  idempotencyKey,
+}: {
+  userId: string;
+  title: string;
+  description?: string;
+  priority?: TaskPriority;
+  dueAt?: Date;
+  assignee?: string;
+  planId?: string;
+  idempotencyKey?: string;
+}): Promise<{ task: Task; created: boolean }> {
+  if (planId) {
+    await assertPlanOwned(userId, planId);
+  }
+
+  const inserted = await db
+    .insert(task)
+    .values({
+      assignee,
+      description,
+      dueAt,
+      idempotencyKey,
+      planId,
+      priority: priority ?? "medium",
+      title,
+      userId,
+    })
+    .onConflictDoNothing({ target: [task.userId, task.idempotencyKey] })
+    .returning();
+
+  if (inserted.length > 0) {
+    return { created: true, task: inserted[0] };
+  }
+
+  // A retry with the same idempotency key returns the task it already made.
+  const [existing] = await db
+    .select()
+    .from(task)
+    .where(
+      and(
+        eq(task.userId, userId),
+        eq(task.idempotencyKey, idempotencyKey ?? "")
+      )
+    )
+    .limit(1);
+  if (!existing) {
+    throw new Error("Task insert conflicted but no existing task was found");
+  }
+  return { created: false, task: existing };
+}
+
+export async function updateTask({
+  userId,
+  taskId,
+  patch,
+}: {
+  userId: string;
+  taskId: string;
+  patch: {
+    title?: string;
+    description?: string | null;
+    status?: TaskStatus;
+    priority?: TaskPriority;
+    dueAt?: Date | null;
+    assignee?: string | null;
+  };
+}): Promise<Task | null> {
+  const completedAt =
+    patch.status === "done"
+      ? new Date()
+      : patch.status === undefined
+        ? undefined
+        : null;
+
+  const [updated] = await db
+    .update(task)
+    .set({
+      ...patch,
+      ...(completedAt === undefined ? {} : { completedAt }),
+      updatedAt: new Date(),
+    })
+    .where(and(eq(task.id, taskId), eq(task.userId, userId)))
+    .returning();
+
+  return updated ?? null;
+}
+
+export function listTasks({
+  userId,
+  status,
+  overdueOnly = false,
+  limit = 50,
+}: {
+  userId: string;
+  status?: TaskStatus;
+  overdueOnly?: boolean;
+  limit?: number;
+}): Promise<Task[]> {
+  const conditions = [eq(task.userId, userId)];
+  if (status) {
+    conditions.push(eq(task.status, status));
+  } else {
+    conditions.push(ne(task.status, "done"), ne(task.status, "cancelled"));
+  }
+  if (overdueOnly) {
+    conditions.push(lt(task.dueAt, new Date()));
+  }
+
+  return db
+    .select()
+    .from(task)
+    .where(and(...conditions))
+    .orderBy(asc(task.dueAt), asc(task.createdAt))
+    .limit(Math.min(limit, 200));
+}
+
+export function createPlan({
+  userId,
+  objective,
+  steps,
+}: {
+  userId: string;
+  objective: string;
+  steps: string[];
+}): Promise<{ plan: Plan; steps: PlanStep[] }> {
+  return db.transaction(async (tx) => {
+    const [created] = await tx
+      .insert(plan)
+      .values({ objective, userId })
+      .returning();
+
+    const stepRows = steps.length
+      ? await tx
+          .insert(planStep)
+          .values(
+            steps.map((title, index) => ({
+              planId: created.id,
+              position: index + 1,
+              title,
+              userId,
+            }))
+          )
+          .returning()
+      : [];
+
+    return { plan: created, steps: stepRows };
+  });
+}
+
+export async function getPlan({
+  userId,
+  planId,
+}: {
+  userId: string;
+  planId: string;
+}): Promise<{ plan: Plan; steps: PlanStep[] } | null> {
+  const [found] = await db
+    .select()
+    .from(plan)
+    .where(and(eq(plan.id, planId), eq(plan.userId, userId)))
+    .limit(1);
+  if (!found) {
+    return null;
+  }
+  const steps = await db
+    .select()
+    .from(planStep)
+    .where(and(eq(planStep.planId, planId), eq(planStep.userId, userId)))
+    .orderBy(asc(planStep.position));
+  return { plan: found, steps };
+}
+
+export async function updatePlanStep({
+  userId,
+  stepId,
+  status,
+}: {
+  userId: string;
+  stepId: string;
+  status: PlanStepStatus;
+}): Promise<PlanStep | null> {
+  const [updated] = await db
+    .update(planStep)
+    .set({ status, updatedAt: new Date() })
+    .where(and(eq(planStep.id, stepId), eq(planStep.userId, userId)))
+    .returning();
+  return updated ?? null;
+}
+
+// Re-plan: keep finished and skipped steps, replace everything still open.
+export async function replanSteps({
+  userId,
+  planId,
+  steps,
+}: {
+  userId: string;
+  planId: string;
+  steps: string[];
+}): Promise<{ steps: PlanStep[] } | null> {
+  await assertPlanOwned(userId, planId);
+
+  return db.transaction(async (tx) => {
+    await tx
+      .delete(planStep)
+      .where(
+        and(
+          eq(planStep.planId, planId),
+          eq(planStep.userId, userId),
+          inArray(planStep.status, ["pending", "in_progress"])
+        )
+      );
+
+    const kept = await tx
+      .select()
+      .from(planStep)
+      .where(and(eq(planStep.planId, planId), eq(planStep.userId, userId)))
+      .orderBy(asc(planStep.position));
+
+    const offset = kept.reduce((max, step) => Math.max(max, step.position), 0);
+    const added = steps.length
+      ? await tx
+          .insert(planStep)
+          .values(
+            steps.map((title, index) => ({
+              planId,
+              position: offset + index + 1,
+              title,
+              userId,
+            }))
+          )
+          .returning()
+      : [];
+
+    await tx
+      .update(plan)
+      .set({ updatedAt: sql`now()` })
+      .where(and(eq(plan.id, planId), eq(plan.userId, userId)));
+
+    return { steps: [...kept, ...added] };
+  });
+}
+
+export async function saveMemory({
+  userId,
+  key,
+  content,
+  kind = "fact",
+}: {
+  userId: string;
+  key: string;
+  content: string;
+  kind?: BusinessMemory["kind"];
+}): Promise<BusinessMemory> {
+  const [saved] = await db
+    .insert(businessMemory)
+    .values({ content, key, kind, userId })
+    .onConflictDoUpdate({
+      set: { content, kind, updatedAt: new Date() },
+      target: [businessMemory.userId, businessMemory.key],
+    })
+    .returning();
+  return saved;
+}
+
+export function listMemory({
+  userId,
+  kind,
+}: {
+  userId: string;
+  kind?: BusinessMemory["kind"];
+}): Promise<BusinessMemory[]> {
+  return db
+    .select()
+    .from(businessMemory)
+    .where(
+      and(
+        eq(businessMemory.userId, userId),
+        kind ? eq(businessMemory.kind, kind) : undefined
+      )
+    )
+    .orderBy(asc(businessMemory.key))
+    .limit(200);
+}
+
+export async function forgetMemory({
+  userId,
+  key,
+}: {
+  userId: string;
+  key: string;
+}): Promise<boolean> {
+  const deleted = await db
+    .delete(businessMemory)
+    .where(and(eq(businessMemory.userId, userId), eq(businessMemory.key, key)))
+    .returning({ id: businessMemory.id });
+  return deleted.length > 0;
+}
+
+async function assertPlanOwned(userId: string, planId: string) {
+  const [found] = await db
+    .select({ id: plan.id })
+    .from(plan)
+    .where(and(eq(plan.id, planId), eq(plan.userId, userId)))
+    .limit(1);
+  if (!found) {
+    throw new Error("Plan not found");
+  }
+}

@@ -24,6 +24,10 @@ import {
 } from "@/lib/ai/models";
 import { type RequestHints, systemPrompt } from "@/lib/ai/prompts";
 import { getLanguageModel } from "@/lib/ai/providers";
+import {
+  BUSINESS_TOOL_NAMES,
+  createBusinessTools,
+} from "@/lib/ai/tools/business";
 import { createDocument } from "@/lib/ai/tools/create-document";
 import { editDocument } from "@/lib/ai/tools/edit-document";
 import { getWeather } from "@/lib/ai/tools/get-weather";
@@ -295,6 +299,7 @@ export async function POST(request: Request) {
                 "editDocument",
                 "updateDocument",
                 "requestSuggestions",
+                ...BUSINESS_TOOL_NAMES,
               ]
             : [],
           instructions: systemPrompt({ requestHints, supportsTools }),
@@ -350,6 +355,7 @@ export async function POST(request: Request) {
               session,
             }),
             editDocument: editDocument({ dataStream, session }),
+            ...createBusinessTools(session.user.id),
             getWeather,
             requestSuggestions: requestSuggestions({
               dataStream,

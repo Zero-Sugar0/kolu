@@ -2,11 +2,14 @@ import type { InferSelectModel } from "drizzle-orm";
 import {
   boolean,
   foreignKey,
+  index,
+  integer,
   json,
   pgTable,
   primaryKey,
   text,
   timestamp,
+  uniqueIndex,
   uuid,
   varchar,
 } from "drizzle-orm/pg-core";
@@ -134,3 +137,114 @@ export const stream = pgTable(
 );
 
 export type Stream = InferSelectModel<typeof stream>;
+
+// Business agent: plans, tasks and company memory. Every row is owned by a
+// user, and every query filters on userId before touching a row.
+
+export const plan = pgTable(
+  "Plan",
+  {
+    createdAt: timestamp("createdAt").notNull().defaultNow(),
+    id: uuid("id").primaryKey().notNull().defaultRandom(),
+    objective: text("objective").notNull(),
+    status: varchar("status", {
+      enum: ["active", "completed", "archived"],
+    })
+      .notNull()
+      .default("active"),
+    updatedAt: timestamp("updatedAt").notNull().defaultNow(),
+    userId: uuid("userId")
+      .notNull()
+      .references(() => user.id),
+  },
+  (table) => [index("Plan_userId_idx").on(table.userId)]
+);
+
+export type Plan = InferSelectModel<typeof plan>;
+
+export const planStep = pgTable(
+  "PlanStep",
+  {
+    createdAt: timestamp("createdAt").notNull().defaultNow(),
+    id: uuid("id").primaryKey().notNull().defaultRandom(),
+    planId: uuid("planId")
+      .notNull()
+      .references(() => plan.id, { onDelete: "cascade" }),
+    position: integer("position").notNull(),
+    status: varchar("status", {
+      enum: ["pending", "in_progress", "done", "skipped"],
+    })
+      .notNull()
+      .default("pending"),
+    title: text("title").notNull(),
+    updatedAt: timestamp("updatedAt").notNull().defaultNow(),
+    userId: uuid("userId")
+      .notNull()
+      .references(() => user.id),
+  },
+  (table) => [index("PlanStep_planId_idx").on(table.planId)]
+);
+
+export type PlanStep = InferSelectModel<typeof planStep>;
+
+export const task = pgTable(
+  "Task",
+  {
+    assignee: text("assignee"),
+    completedAt: timestamp("completedAt"),
+    createdAt: timestamp("createdAt").notNull().defaultNow(),
+    description: text("description"),
+    dueAt: timestamp("dueAt", { withTimezone: true }),
+    id: uuid("id").primaryKey().notNull().defaultRandom(),
+    idempotencyKey: text("idempotencyKey"),
+    planId: uuid("planId").references(() => plan.id, { onDelete: "set null" }),
+    priority: varchar("priority", {
+      enum: ["low", "medium", "high", "urgent"],
+    })
+      .notNull()
+      .default("medium"),
+    status: varchar("status", {
+      enum: ["open", "in_progress", "done", "cancelled"],
+    })
+      .notNull()
+      .default("open"),
+    title: text("title").notNull(),
+    updatedAt: timestamp("updatedAt").notNull().defaultNow(),
+    userId: uuid("userId")
+      .notNull()
+      .references(() => user.id),
+  },
+  (table) => [
+    index("Task_userId_status_idx").on(table.userId, table.status),
+    uniqueIndex("Task_userId_idempotencyKey_idx").on(
+      table.userId,
+      table.idempotencyKey
+    ),
+  ]
+);
+
+export type Task = InferSelectModel<typeof task>;
+
+export const businessMemory = pgTable(
+  "BusinessMemory",
+  {
+    content: text("content").notNull(),
+    createdAt: timestamp("createdAt").notNull().defaultNow(),
+    id: uuid("id").primaryKey().notNull().defaultRandom(),
+    key: text("key").notNull(),
+    kind: varchar("kind", {
+      enum: ["company", "preference", "project", "fact"],
+    })
+      .notNull()
+      .default("fact"),
+    updatedAt: timestamp("updatedAt").notNull().defaultNow(),
+    userId: uuid("userId")
+      .notNull()
+      .references(() => user.id),
+  },
+  (table) => [
+    uniqueIndex("BusinessMemory_userId_key_idx").on(table.userId, table.key),
+  ]
+);
+
+export type BusinessMemory = InferSelectModel<typeof businessMemory>;
