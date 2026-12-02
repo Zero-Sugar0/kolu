@@ -73,7 +73,7 @@
         },
         "state": {
           "name": "state",
-          "type": "varchar",
+          "type": "varchar(24)",
           "primaryKey": false,
           "notNull": true,
           "default": "'stopped'"
@@ -1322,7 +1322,7 @@
         },
         "status": {
           "name": "status",
-          "type": "varchar",
+          "type": "varchar(24)",
           "primaryKey": false,
           "notNull": true,
           "default": "'starting'"
