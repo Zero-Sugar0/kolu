@@ -56,5 +56,3 @@ ALTER TABLE "ComputerProcess" ADD CONSTRAINT "ComputerProcess_workspaceId_AgentS
 CREATE INDEX "ComputerProcess_workspaceId_idx" ON "ComputerProcess" USING btree ("workspaceId");
 --> statement-breakpoint
 CREATE UNIQUE INDEX "ComputerProcess_workspaceId_processKey_idx" ON "ComputerProcess" USING btree ("workspaceId", "processKey");
---> statement-breakpoint
-ALTER TABLE "ComputerSnapshot" RENAME COLUMN "providerSnapshotId" TO "snapshotRef";
