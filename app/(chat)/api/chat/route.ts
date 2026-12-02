@@ -20,6 +20,7 @@ import {
   DEFAULT_CHAT_MODEL,
   getCapabilities,
   getModelAvailability,
+  getReasoningProviderOptions,
 } from "@/lib/ai/models";
 import { type RequestHints, systemPrompt } from "@/lib/ai/prompts";
 import { getLanguageModel } from "@/lib/ai/providers";
@@ -197,7 +198,6 @@ export async function POST(request: Request) {
     const modelConfig = chatModels.find((m) => m.id === chatModel);
     const modelCapabilities = await getCapabilities();
     const capabilities = modelCapabilities[chatModel];
-    const isReasoningModel = capabilities?.reasoning === true;
     const supportsTools = capabilities?.tools === true;
 
     const modelMessages = await convertToModelMessages(uiMessages);
@@ -300,9 +300,7 @@ export async function POST(request: Request) {
             ...(modelConfig?.gatewayOrder && {
               gateway: { order: modelConfig.gatewayOrder },
             }),
-            ...(modelConfig?.reasoningEffort && {
-              openai: { reasoningEffort: modelConfig.reasoningEffort },
-            }),
+            ...getReasoningProviderOptions(modelConfig),
           },
           stopWhen: isStepCount(5),
           telemetry: {
@@ -332,7 +330,10 @@ export async function POST(request: Request) {
 
         dataStream.merge(
           toUIMessageStream({
-            sendReasoning: isReasoningModel,
+            // Every chat model in the picker is a reasoning model, so always
+          // stream reasoning to the UI. Capability lookups can fail silently
+          // and would otherwise hide reasoning output.
+          sendReasoning: true,
             stream: result.stream,
           })
         );
