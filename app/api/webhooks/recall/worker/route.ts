@@ -24,7 +24,10 @@ export async function POST(request: Request) {
       url: request.url,
     });
     if (!valid) {
-      return Response.json({ error: "Invalid QStash signature." }, { status: 401 });
+      return Response.json(
+        { error: "Invalid QStash signature." },
+        { status: 401 }
+      );
     }
   } catch (error) {
     console.error("[recall] QStash signature verification failed", error);
@@ -41,9 +44,12 @@ export async function POST(request: Request) {
       typeof body.eventId !== "string" ||
       !body.eventId
     ) {
-      return Response.json({ error: "Invalid worker payload." }, { status: 400 });
+      return Response.json(
+        { error: "Invalid worker payload." },
+        { status: 400 }
+      );
     }
-    eventId = body.eventId;
+    ({ eventId } = body as { eventId: string });
   } catch {
     return Response.json({ error: "Invalid worker payload." }, { status: 400 });
   }
@@ -79,14 +85,20 @@ export async function POST(request: Request) {
       .where(eq(recallWebhookEvent.id, eventId))
       .limit(1);
     if (!existing) {
-      return Response.json({ error: "Recall event not found." }, { status: 404 });
+      return Response.json(
+        { error: "Recall event not found." },
+        { status: 404 }
+      );
     }
     if (existing.status === "processed") {
-      return Response.json({ received: true, duplicate: true });
+      return Response.json({ duplicate: true, received: true });
     }
     // A concurrent worker owns this event. A non-2xx response makes QStash
     // retry instead of silently acknowledging work still in progress.
-    return Response.json({ error: "Event is already being processed." }, { status: 503 });
+    return Response.json(
+      { error: "Event is already being processed." },
+      { status: 503 }
+    );
   }
 
   try {
@@ -101,8 +113,8 @@ export async function POST(request: Request) {
     return Response.json({ received: true });
   } catch (error) {
     console.error("[recall] durable event processing failed", {
-      eventId,
       error,
+      eventId,
     });
     await db
       .update(recallWebhookEvent)

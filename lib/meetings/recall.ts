@@ -527,7 +527,10 @@ export async function processRecallEvent(
   // A worker can be retried after the meeting update committed but before the
   // inbox row was marked processed. Use the provider event ID as the activity
   // ID so that retry is safe for lifecycle events as well as transcripts.
-  if (webhookId && item.activity.some((activity) => activity.id === webhookId)) {
+  if (
+    webhookId &&
+    item.activity.some((activity) => activity.id === webhookId)
+  ) {
     return;
   }
   const terminal = ["done", "fatal", "call_ended"].includes(status);

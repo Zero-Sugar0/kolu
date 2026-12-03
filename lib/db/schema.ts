@@ -485,7 +485,6 @@ export const meeting = pgTable(
 );
 export type Meeting = InferSelectModel<typeof meeting>;
 
-
 /**
  * Durable inbox for Recall.ai webhooks. The raw payload is retained so a
  * failed worker can retry without depending on Recall's delivery window.

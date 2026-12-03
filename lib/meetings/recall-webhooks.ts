@@ -140,7 +140,10 @@ export async function processRecallTranscriptInline(
     await db
       .update(recallWebhookEvent)
       .set({
-        error: error instanceof Error ? error.message.slice(0, 2000) : "Unknown error",
+        error:
+          error instanceof Error
+            ? error.message.slice(0, 2000)
+            : "Unknown error",
         status: "pending",
         updatedAt: new Date(),
       })

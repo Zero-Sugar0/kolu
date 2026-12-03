@@ -1,6 +1,4 @@
-import {
-  verifyRequestFromRecall,
-} from "@/lib/meetings/recall";
+import { verifyRequestFromRecall } from "@/lib/meetings/recall";
 import {
   enqueueRecallWebhook,
   processRecallTranscriptInline,
@@ -30,7 +28,10 @@ export async function POST(request: Request) {
   try {
     const parsed: unknown = JSON.parse(raw);
     if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
-      return Response.json({ error: "Invalid event payload." }, { status: 400 });
+      return Response.json(
+        { error: "Invalid event payload." },
+        { status: 400 }
+      );
     }
     event = parsed as Record<string, unknown>;
   } catch {
@@ -38,8 +39,7 @@ export async function POST(request: Request) {
   }
 
   const eventId =
-    request.headers.get("webhook-id") ??
-    request.headers.get("svix-id");
+    request.headers.get("webhook-id") ?? request.headers.get("svix-id");
 
   if (!eventId) {
     return Response.json(
