@@ -3,6 +3,7 @@ import "server-only";
 import {
   type LanguageModel,
   readUIMessageStream,
+  type ToolSet,
   tool,
   toUIMessageStream,
   type UIMessage,
@@ -24,6 +25,7 @@ const AGENT_GUIDE = AGENTS.map((agent) => `${agent.name} (${agent.role})`).join(
 // One tool for every agent. The chosen agent runs with its own context. The UI
 // gets its whole run as it happens, and the main model gets only the summary.
 export function createSubagentTools({
+  apps,
   model,
   modelId,
   providerOptions,
@@ -33,8 +35,9 @@ export function createSubagentTools({
   modelId: string;
   providerOptions?: SubagentProviderOptions;
   model?: LanguageModel;
+  apps?: ToolSet;
 }) {
-  const deps = { model, modelId, providerOptions, userId };
+  const deps = { apps, model, modelId, providerOptions, userId };
 
   const delegate = tool({
     description: `Hand a task to an agent in a department. Use research-manager for complex research: it plans, gives parts to its specialists and checks the work before it answers. Use a specialist directly for a simple lookup. Agents: ${AGENT_GUIDE}.`,

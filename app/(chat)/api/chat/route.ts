@@ -355,6 +355,7 @@ export async function POST(request: Request) {
           ...createTimerTools(session.user.id, id),
           ...(supportsTools
             ? createSubagentTools({
+                apps: appsTools,
                 modelId: chatModel,
                 providerOptions,
                 userId: session.user.id,

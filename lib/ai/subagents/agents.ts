@@ -9,6 +9,7 @@ import {
 } from "ai";
 import { z } from "zod";
 import { getLanguageModel } from "@/lib/ai/providers";
+import { readOnlyAppsTools } from "@/lib/ai/subagents/apps";
 import {
   AGENTS,
   type AgentSpec,
@@ -29,6 +30,8 @@ export type AgentDeps = {
   providerOptions?: SubagentProviderOptions;
   // Tests pass a mock model here. The app always uses the chat model.
   model?: LanguageModel;
+  // Composio tools for this user. Each agent gets only the read-only subset.
+  apps?: ToolSet;
 };
 
 export const AGENT_NAMES = AGENTS.map((agent) => agent.name) as [
@@ -57,6 +60,10 @@ function pick(pool: ToolSet, names: readonly string[]): ToolSet {
   );
 }
 
+function appTools(deps: AgentDeps): ToolSet {
+  return deps.apps ? readOnlyAppsTools(deps.apps) : {};
+}
+
 function modelFor(deps: AgentDeps) {
   return deps.model ?? getLanguageModel(deps.modelId);
 }
@@ -68,7 +75,10 @@ export function createSpecialistAgent(spec: AgentSpec, deps: AgentDeps) {
     model: modelFor(deps),
     providerOptions: deps.providerOptions,
     stopWhen: isStepCount(spec.maxSteps),
-    tools: pick(toolPool(deps.userId), spec.tools),
+    tools: {
+      ...pick(toolPool(deps.userId), spec.tools),
+      ...appTools(deps),
+    },
   });
 }
 
@@ -107,6 +117,7 @@ export function createManagerAgent(deps: AgentDeps) {
     stopWhen: isStepCount(MANAGER.maxSteps),
     tools: {
       ...pick(toolPool(deps.userId), MANAGER.tools),
+      ...appTools(deps),
       askSpecialist: createAskSpecialistTool(deps),
     },
   });

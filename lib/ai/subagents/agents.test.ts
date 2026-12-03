@@ -197,3 +197,59 @@ test("the delegate tool lists every agent by name", () => {
   assert.deepEqual([...AGENT_NAMES].sort(), [...names].sort());
   assert.ok(String(delegate.description).includes("research-manager"));
 });
+
+import { isReadOnlyAppTool, readOnlyAppsTools } from "./apps";
+
+test("only read actions count as read-only app tools", () => {
+  assert.equal(isReadOnlyAppTool("GMAIL_FETCH_EMAILS"), true);
+  assert.equal(isReadOnlyAppTool("GITHUB_LIST_REPOS"), true);
+  assert.equal(isReadOnlyAppTool("NOTION_QUERY_DATABASE"), true);
+  assert.equal(isReadOnlyAppTool("GMAIL_SEND_EMAIL"), false);
+  assert.equal(isReadOnlyAppTool("HUBSPOT_SEARCH_AND_DELETE"), false);
+  assert.equal(isReadOnlyAppTool("GOOGLEDRIVE_UPLOAD_FILE"), false);
+  assert.equal(isReadOnlyAppTool("TARGETING_THING"), false);
+});
+
+test("multi-execute runs read actions and refuses writes or unknown input", async () => {
+  const calls: unknown[] = [];
+  const pool = {
+    COMPOSIO_MANAGE_CONNECTIONS: { description: "connect" },
+    COMPOSIO_MULTI_EXECUTE_TOOL: {
+      description: "run",
+      execute: (input: unknown) => {
+        calls.push(input);
+        return Promise.resolve({ successful: true });
+      },
+    },
+    COMPOSIO_REMOTE_BASH_TOOL: { description: "shell" },
+    COMPOSIO_SEARCH_TOOLS: { description: "search" },
+  };
+  const tools = readOnlyAppsTools(pool as never) as Record<string, unknown>;
+  assert.deepEqual(Object.keys(tools).sort(), [
+    "COMPOSIO_MANAGE_CONNECTIONS",
+    "COMPOSIO_MULTI_EXECUTE_TOOL",
+    "COMPOSIO_SEARCH_TOOLS",
+  ]);
+
+  const run = (
+    tools.COMPOSIO_MULTI_EXECUTE_TOOL as {
+      execute: (input: unknown, options: unknown) => Promise<unknown>;
+    }
+  ).execute;
+  const read = await run(
+    { tools: [{ arguments: {}, tool_slug: "GMAIL_FETCH_EMAILS" }] },
+    {}
+  );
+  assert.deepEqual(read, { successful: true });
+
+  const write = await run(
+    { tools: [{ arguments: {}, tool_slug: "GMAIL_SEND_EMAIL" }] },
+    {}
+  );
+  assert.equal((write as { successful: boolean }).successful, false);
+
+  const unknownShape = await run({ tools: "GMAIL_FETCH_EMAILS" }, {});
+  assert.equal((unknownShape as { successful: boolean }).successful, false);
+
+  assert.equal(calls.length, 1, "only the read call reaches Composio");
+});

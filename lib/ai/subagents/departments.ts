@@ -18,7 +18,9 @@ const SPECIALIST_RULES = `Rules:
 - Make the fewest lookups that answer the brief.
 - Your final response is the only thing the sender sees. Lead with the answer, then the facts behind it, naming the source of each (task, plan, report, memory file or fact).
 - If the data does not answer the brief, say what is missing.
-- Keep the final response under 300 words.`;
+- Keep the final response under 300 words.
+- You can read the user's connected apps with COMPOSIO_SEARCH_TOOLS, COMPOSIO_GET_TOOL_SCHEMAS and COMPOSIO_MULTI_EXECUTE_TOOL. You can only read: change requests are refused.
+- If an app is not connected, COMPOSIO_MANAGE_CONNECTIONS gives the user a sign-in link. Include it in your answer.`;
 
 export const SPECIALISTS: AgentSpec[] = [
   {
@@ -26,7 +28,7 @@ export const SPECIALISTS: AgentSpec[] = [
     instructions: `You are the business data analyst in the research department. Answer the brief from tasks, plans, the business report and dates.
 
 ${SPECIALIST_RULES}`,
-    maxSteps: 4,
+    maxSteps: 10,
     name: "business-data-analyst",
     role: "Looks up tasks, plans, the business report and dates. Use it for questions about the business's work and numbers.",
     tools: ["businessReport", "dateMath", "getPlan", "getTime", "listTasks"],
@@ -36,7 +38,7 @@ ${SPECIALIST_RULES}`,
     instructions: `You are the memory analyst in the research department. Answer the brief from saved facts and memory files about the user and their business.
 
 ${SPECIALIST_RULES}`,
-    maxSteps: 4,
+    maxSteps: 10,
     name: "memory-analyst",
     role: "Reads saved facts and memory files about the user and their business.",
     tools: [
@@ -66,8 +68,8 @@ How to work:
 3. When the parts are back, check the work before you answer. Every claim in your answer must match a tool or specialist result. If a part is missing or wrong, ask that specialist once more with a corrected brief. Do not ask again after that.
 4. Write the final answer: the answer first, then the facts with their sources, then anything still missing. Keep it under 400 words.
 
-You cannot change any data.`,
-  maxSteps: 8,
+You can read the user's connected apps with COMPOSIO_SEARCH_TOOLS, COMPOSIO_GET_TOOL_SCHEMAS and COMPOSIO_MULTI_EXECUTE_TOOL. You cannot change any data or app content; change requests are refused. If an app is not connected, COMPOSIO_MANAGE_CONNECTIONS gives the user a sign-in link. Include it in your answer.`,
+  maxSteps: 15,
   name: "research-manager",
   role: "Plans complex research, gives parts to its specialists, checks the work, then answers.",
   tools: [
