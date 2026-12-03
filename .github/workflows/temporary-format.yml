@@ -25,7 +25,7 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm fix || true
+      - run: pnpm exec biome check --write --unsafe . || true
       - name: Commit formatting
         run: |
           if [[ -n "$(git status --porcelain)" ]]; then
