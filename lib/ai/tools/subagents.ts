@@ -9,15 +9,20 @@ import {
 } from "ai";
 import { z } from "zod";
 import {
-  createResearchAgent,
+  AGENT_NAMES,
+  createAgent,
   type SubagentProviderOptions,
-} from "@/lib/ai/subagents/research";
+} from "@/lib/ai/subagents/agents";
+import { AGENTS } from "@/lib/ai/subagents/departments";
 
-const NO_SUMMARY = "The research subagent returned no summary.";
+const NO_SUMMARY = "The agent returned no summary.";
 
-// Subagent tools. The subagent runs with its own context and tools, and only
-// its final summary goes back into the main conversation. The UI gets the
-// whole run, streamed as it happens.
+const AGENT_GUIDE = AGENTS.map((agent) => `${agent.name} (${agent.role})`).join(
+  "; "
+);
+
+// One tool for every agent. The chosen agent runs with its own context. The UI
+// gets its whole run as it happens, and the main model gets only the summary.
 export function createSubagentTools({
   model,
   modelId,
@@ -29,17 +34,13 @@ export function createSubagentTools({
   providerOptions?: SubagentProviderOptions;
   model?: LanguageModel;
 }) {
-  const delegateResearch = tool({
-    description:
-      "Delegate a research question to a research subagent. It looks through the user's tasks, plans, memory files and business report, then returns a summary. Use it for questions that need several lookups. Give one clear question per call, with the context it needs.",
-    async *execute({ task }, { abortSignal }) {
-      const agent = createResearchAgent({
-        model,
-        modelId,
-        providerOptions,
-        userId,
-      });
-      const result = await agent.stream({ abortSignal, prompt: task });
+  const deps = { model, modelId, providerOptions, userId };
+
+  const delegate = tool({
+    description: `Hand a task to an agent in a department. Use research-manager for complex research: it plans, gives parts to its specialists and checks the work before it answers. Use a specialist directly for a simple lookup. Agents: ${AGENT_GUIDE}.`,
+    async *execute({ agent, task }, { abortSignal }) {
+      const runner = createAgent(agent, deps);
+      const result = await runner.stream({ abortSignal, prompt: task });
 
       for await (const message of readUIMessageStream({
         stream: toUIMessageStream({ stream: result.stream }),
@@ -48,11 +49,12 @@ export function createSubagentTools({
       }
     },
     inputSchema: z.object({
+      agent: z.enum(AGENT_NAMES),
       task: z
         .string()
         .min(1)
-        .max(2000)
-        .describe("The research question, with the context the subagent needs"),
+        .max(3000)
+        .describe("The task, with the context the agent needs"),
     }),
     toModelOutput: ({ output }) => {
       const message = output as UIMessage | undefined;
@@ -66,5 +68,5 @@ export function createSubagentTools({
     },
   });
 
-  return { delegateResearch };
+  return { delegate };
 }

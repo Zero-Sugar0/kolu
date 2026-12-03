@@ -242,7 +242,7 @@ const PurePreviewMessage = ({
       );
     }
 
-    if (type === "tool-delegateResearch") {
+    if (type === "tool-delegate") {
       return (
         <div key={key}>
           <SubagentRun part={part as unknown as SubagentPart} />

@@ -28,7 +28,7 @@ export type SubagentPart = {
   toolCallId: string;
   state: string;
   preliminary?: boolean;
-  input?: { task?: unknown };
+  input?: { agent?: unknown; task?: unknown };
   output?: UIMessage;
   errorText?: string;
 };
@@ -37,6 +37,7 @@ export type SubagentPart = {
 // own tool steps and its written findings.
 export function SubagentRun({ part }: { part: SubagentPart }) {
   const task = typeof part.input?.task === "string" ? part.input.task : "";
+  const agent = typeof part.input?.agent === "string" ? part.input.agent : "";
   const failed = part.state === "output-error";
   const running =
     part.state === "input-streaming" ||
@@ -68,11 +69,8 @@ export function SubagentRun({ part }: { part: SubagentPart }) {
               )}
             </TraceIcon>
             <TraceTitle>
-              {running
-                ? "Researching"
-                : failed
-                  ? "Research failed"
-                  : "Researched"}
+              {running ? "Working" : failed ? "Failed" : "Done"}
+              {agent ? ` · ${agent}` : ""}
               {task ? `: ${task}` : ""}
             </TraceTitle>
             <ChevronDownIcon className="size-4 shrink-0 transition-transform group-data-[state=open]:rotate-180" />

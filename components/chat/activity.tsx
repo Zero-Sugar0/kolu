@@ -58,7 +58,7 @@ export function getToolName(part: AnyToolPart) {
 // Tools rendered as a grouped activity trace. Tools with their own card
 // (weather, documents, suggestions) are excluded and keep their layout.
 const CUSTOM_TOOLS = new Set([
-  "delegateResearch",
+  "delegate",
   "getWeather",
   "createDocument",
   "updateDocument",
