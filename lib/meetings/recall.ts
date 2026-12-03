@@ -8,7 +8,6 @@ import {
   type MeetingUtterance,
   meeting,
 } from "@/lib/db/schema";
-import { KOLO_MEETING_AVATAR_BASE64 } from "@/lib/meetings/meeting-avatar";
 import {
   isMeetingModel,
   isMeetingVoice,
@@ -220,13 +219,6 @@ function buildCreateBotPayload(
   };
 
   return {
-    automatic_video_output: {
-      in_call_not_recording: {
-        b64_data: KOLO_MEETING_AVATAR_BASE64,
-        kind: "jpeg",
-      },
-      in_call_recording: { b64_data: KOLO_MEETING_AVATAR_BASE64, kind: "jpeg" },
-    },
     bot_name:
       options.botName?.trim().slice(0, 100) || "Kolu — Business Assistant",
     chat: {
