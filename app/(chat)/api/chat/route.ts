@@ -431,7 +431,7 @@ export async function POST(request: Request) {
             ? poolPrepareStep(tools)
             : () => ({ activeTools: [] }),
           providerOptions,
-          stopWhen: isStepCount(5),
+          stopWhen: isStepCount(12),
           telemetry: {
             functionId: "stream-text",
             isEnabled: isProductionEnvironment,
