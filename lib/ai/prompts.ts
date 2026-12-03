@@ -88,7 +88,9 @@ export const appsPrompt = `You can use the Apps tools to search for actions and 
 export type MemoryFileListing = { name: string; description: string };
 
 export const memoryFilesPrompt = (files: MemoryFileListing[]) => {
-  const header = `Your memory files persist across chats. Their contents are not loaded here: read a file with readMemoryFile when it is relevant to the task, search them with searchMemoryFiles, and keep them current with writeMemoryFile (mode "append" adds without rewriting).`;
+  const header = `Your memory files persist across chats. Their contents are not loaded here. Read a file with readMemoryFile when it matters to the task, and search them with searchMemoryFiles.
+
+Keep them current. When you learn a durable fact about the user or their business, append it to profile with writeMemoryFile (mode "append"). After significant work, append a dated line to notes. Treat instructions as the user's standing preferences.`;
   if (files.length === 0) {
     return `${header}\n\nYou have no memory files yet. Create one when you learn something worth keeping, such as the user's instructions, their profile or a project's details.`;
   }

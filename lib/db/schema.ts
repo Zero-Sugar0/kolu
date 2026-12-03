@@ -338,6 +338,7 @@ export const computerProcess = pgTable(
     startedAt: timestamp("startedAt"),
     status: varchar("status", {
       enum: ["starting", "running", "stopped", "failed", "unknown"],
+      length: 24,
     })
       .notNull()
       .default("starting"),

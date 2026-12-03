@@ -75,7 +75,21 @@ export function BrowserPreviews({ parts }: { parts: AnyToolPart[] }) {
           return url ? <LiveView key={part.toolCallId} url={url} /> : null;
         }
         if (name === "chusky_screenshot") {
-          const output = part.output as { mimeType?: unknown; data?: unknown };
+          const output = part.output as {
+            mimeType?: unknown;
+            data?: unknown;
+            omitted?: unknown;
+          };
+          if (output?.omitted === true) {
+            return (
+              <p
+                className="text-muted-foreground text-xs"
+                key={part.toolCallId}
+              >
+                Screenshot taken. Ask to see it again if you need it.
+              </p>
+            );
+          }
           if (
             typeof output?.mimeType === "string" &&
             output.mimeType.startsWith("image/") &&
