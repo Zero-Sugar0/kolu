@@ -88,6 +88,12 @@ export async function createRuntime({
 }): Promise<ComputerRuntime> {
   const provider = getComputerProvider();
   const subpath = getWorkspaceSubpath(userId, workspaceId);
+  const providerName = `kolu-${
+    name
+      .replace(/[^A-Za-z0-9._-]+/g, "-")
+      .replace(/^-+|-+$/g, "")
+      .slice(0, 120) || "computer"
+  }`;
 
   const sandbox = await provider.v2.create(undefined, {
     // Attached volumes cannot pause; stop/start preserves the volume. Idle
@@ -100,7 +106,7 @@ export async function createRuntime({
       // Kolu can restart the persistent runtime when the lease expires.
       timeoutSeconds: 86_400,
     },
-    name,
+    name: providerName,
     persistent: true,
     ...(volumeId
       ? { volumes: [{ mountPath: "/workspace", subpath, volumeId }] }
