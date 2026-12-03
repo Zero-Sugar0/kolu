@@ -1,7 +1,7 @@
-import { createModelCallToUIChunkTransform } from "@ai-sdk/workflow";
 import { getRun } from "workflow/api";
 import { auth } from "@/app/(auth)/auth";
 import { getChatById, getLatestStream } from "@/lib/db/queries";
+import { createChatChunkTransform } from "@/lib/workflows/chat-chunks";
 import { getStreamContext } from "../../route";
 
 const noStream = () => new Response(null, { status: 204 });
@@ -32,9 +32,7 @@ export async function GET(
     // A durable turn: its workflow run holds the whole stream, from the start.
     if (latest.runId) {
       const run = getRun(latest.runId);
-      return new Response(
-        run.readable.pipeThrough(createModelCallToUIChunkTransform())
-      );
+      return new Response(run.readable.pipeThrough(createChatChunkTransform()));
     }
 
     const streamContext = getStreamContext();

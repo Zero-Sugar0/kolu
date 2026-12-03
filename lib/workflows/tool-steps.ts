@@ -1,4 +1,3 @@
-import { createModelCallToUIChunkTransform } from "@ai-sdk/workflow";
 import {
   asSchema,
   readUIMessageStream,
@@ -14,6 +13,7 @@ import { toPersistedParts } from "@/lib/ai/persisted-parts";
 import { getAppsAgentTools } from "@/lib/ai/tools/apps";
 import { upsertMessage } from "@/lib/db/queries";
 import type { ChatMessage } from "@/lib/types";
+import { createChatChunkTransform } from "@/lib/workflows/chat-chunks";
 import {
   settleToolOutput,
   type ToolManifestEntry,
@@ -78,10 +78,14 @@ export async function runChatToolStep(args: {
   "use step";
 
   const writer = getWritable<UIMessageChunk>().getWriter();
+  // Document tools call dataStream.write() without awaiting it, so every write
+  // is kept here and finished before the writer is released.
+  const pendingWrites: Promise<void>[] = [];
   try {
-    // Document tools call dataStream.write(); here that goes to the run's stream.
     const dataStream = {
-      write: (chunk: UIMessageChunk) => writer.write(chunk),
+      write: (chunk: UIMessageChunk) => {
+        pendingWrites.push(writer.write(chunk));
+      },
     } as unknown as UIMessageStreamWriter<ChatMessage>;
     const tools = await buildToolsForStep(args.context, dataStream);
     const tool = tools[args.toolName];
@@ -122,6 +126,7 @@ export async function runChatToolStep(args: {
       : null;
     return { modelOutput: modelOutput ?? null, output };
   } finally {
+    await Promise.allSettled(pendingWrites);
     writer.releaseLock();
   }
 }
@@ -137,7 +142,7 @@ export async function persistDurableReplyStep(args: {
   "use step";
 
   const runStream = getRun(args.runId).getReadable();
-  const uiChunks = runStream.pipeThrough(createModelCallToUIChunkTransform());
+  const uiChunks = runStream.pipeThrough(createChatChunkTransform());
 
   let reply: UIMessage | undefined;
   for await (const message of readUIMessageStream({ stream: uiChunks })) {

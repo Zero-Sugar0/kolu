@@ -1,4 +1,3 @@
-import { createModelCallToUIChunkTransform } from "@ai-sdk/workflow";
 import { geolocation, ipAddress } from "@vercel/functions";
 import {
   convertToModelMessages,
@@ -62,6 +61,7 @@ import { KoluError } from "@/lib/errors";
 import { checkIpRateLimit } from "@/lib/ratelimit";
 import type { ChatMessage, WaitingStatusData } from "@/lib/types";
 import { convertToUIMessages, generateUUID } from "@/lib/utils";
+import { createChatChunkTransform } from "@/lib/workflows/chat-chunks";
 import { durableChatTurn } from "@/lib/workflows/chat-turn";
 import { createTextCheckpointTransform } from "@/lib/workflows/checkpoint-text";
 import { bridgeToolManifest } from "@/lib/workflows/tool-bridge";
@@ -355,23 +355,21 @@ export async function POST(request: Request) {
             type: "data-waiting-status",
           });
           writer.merge(
-            run.readable
-              .pipeThrough(createModelCallToUIChunkTransform())
-              .pipeThrough(
-                createTextCheckpointTransform((text) =>
-                  updateMessage({
-                    id: assistantMessageId,
-                    parts: [
-                      { text, type: "text" },
-                      {
-                        data: { status: "streaming" },
-                        id: `stream-status-${assistantMessageId}`,
-                        type: "data-streamStatus",
-                      },
-                    ],
-                  })
-                )
+            run.readable.pipeThrough(createChatChunkTransform()).pipeThrough(
+              createTextCheckpointTransform((text) =>
+                updateMessage({
+                  id: assistantMessageId,
+                  parts: [
+                    { text, type: "text" },
+                    {
+                      data: { status: "streaming" },
+                      id: `stream-status-${assistantMessageId}`,
+                      type: "data-streamStatus",
+                    },
+                  ],
+                })
               )
+            )
           );
           if (titlePromise) {
             try {
