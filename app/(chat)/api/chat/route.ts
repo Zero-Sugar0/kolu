@@ -40,6 +40,7 @@ import { requestSuggestions } from "@/lib/ai/tools/request-suggestions";
 import { createSandboxTools } from "@/lib/ai/tools/sandbox";
 import { createTimerTools } from "@/lib/ai/tools/timers";
 import { updateDocument } from "@/lib/ai/tools/update-document";
+import { renderChart, renderDiagram } from "@/lib/ai/tools/visualizations";
 import { listMemoryFiles } from "@/lib/business/memory-files";
 import { getUserTimeZone, setUserTimeZone } from "@/lib/business/store";
 import { isProductionEnvironment } from "@/lib/constants";
@@ -329,6 +330,8 @@ export async function POST(request: Request) {
           ...createSandboxTools(session.user.id),
           ...createTimerTools(session.user.id, id),
           getWeather,
+          renderChart,
+          renderDiagram,
           requestSuggestions: requestSuggestions({
             dataStream,
             modelId: chatModel,

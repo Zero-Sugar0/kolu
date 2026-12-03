@@ -1,7 +1,6 @@
 "use client";
 
 import {
-  BlocksIcon,
   CheckIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
@@ -62,7 +61,7 @@ function AppLogo({ app }: { app: AppCatalogItem }) {
   const initial = app.name.trim().slice(0, 1).toUpperCase() || "A";
 
   return (
-    <div className="flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-border/70 bg-muted/60 text-sm font-semibold text-foreground">
+    <div className="flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-muted/60 text-sm font-semibold text-foreground">
       {app.logoUrl ? (
         <Image
           alt={`${app.name} logo`}
@@ -163,15 +162,9 @@ function AppCard({ app }: { app: AppCatalogItem }) {
             </span>
           ) : null}
         </div>
-        <p className="mt-1 line-clamp-1 text-xs leading-5 text-muted-foreground/80">
-          {app.description}
-        </p>
-        {connectionUnavailable ? (
-          <p className="mt-1 flex items-center gap-1 text-[11px] text-muted-foreground">
-            <CircleAlertIcon aria-hidden="true" className="size-3 shrink-0" />
-            {app.requiresConnection === null
-              ? "Connection details unavailable"
-              : "Managed setup unavailable"}
+        {app.description ? (
+          <p className="mt-1 line-clamp-1 text-xs leading-5 text-muted-foreground/80">
+            {app.description}
           </p>
         ) : null}
       </div>
@@ -294,10 +287,6 @@ export function AppsPage() {
               className="mt-0.5 size-8 shrink-0 rounded-lg border border-border/60 text-muted-foreground hover:bg-accent hover:text-foreground"
             />
             <div className="min-w-0">
-              <div className="mb-2 flex items-center gap-2 text-[11px] font-medium tracking-wide text-muted-foreground">
-                <BlocksIcon aria-hidden="true" className="size-4" />
-                <span>WORKSPACE</span>
-              </div>
               <h1 className="text-2xl font-semibold tracking-[-0.04em] sm:text-3xl">
                 Apps
               </h1>
@@ -350,7 +339,7 @@ export function AppsPage() {
           </div>
 
           {data?.categories?.length ? (
-            <fieldset className="no-scrollbar flex gap-2 overflow-x-auto border-0 p-0 pb-1 sm:flex-wrap sm:overflow-visible">
+            <fieldset className="no-scrollbar flex h-9 flex-nowrap gap-2 overflow-x-auto overscroll-x-contain border-0 p-0 pb-1">
               <legend className="sr-only">Filter apps by category</legend>
               {data.categories.slice(0, 12).map((item) => (
                 <button
