@@ -282,6 +282,51 @@ function copyFor(name: string, input: Record<string, unknown>): Copy {
       return { done: "Converted time zones", running: "Converting time zones" };
     case "dateMath":
       return { done: "Calculated a date", running: "Calculating a date" };
+    case "chusky_create_tab":
+      return {
+        done: "Opened a browser tab",
+        meta: str(input.url) || undefined,
+        running: "Opening a browser tab",
+      };
+    case "chusky_navigate":
+      return {
+        done: "Went to a page",
+        meta: str(input.url) || undefined,
+        running: "Going to a page",
+      };
+    case "chusky_snapshot":
+      return { done: "Read the page", running: "Reading the page" };
+    case "chusky_click":
+      return { done: "Clicked on the page", running: "Clicking on the page" };
+    case "chusky_type":
+      return { done: "Typed on the page", running: "Typing on the page" };
+    case "chusky_close_tab":
+      return { done: "Closed the tab", running: "Closing the tab" };
+    case "chusky_buy":
+      return {
+        done: "Shopping request sent",
+        meta: str(input.ask) || undefined,
+        running: "Shopping for you",
+      };
+    case "chusky_pay_arm": {
+      const amount =
+        typeof input.amount === "number" ? input.amount : undefined;
+      const currency = str(input.currency);
+      const merchant = str(input.merchant);
+      const meta = [
+        merchant,
+        amount === undefined ? "" : `${amount} ${currency}`.trim(),
+      ]
+        .filter(Boolean)
+        .join(" · ");
+      return {
+        done: "Payment armed",
+        meta: meta || undefined,
+        running: "Arming a payment",
+      };
+    }
+    case "chusky_pay_confirm_order":
+      return { done: "Order confirmed", running: "Confirming the order" };
     default: {
       const label = name
         .replace(/^COMPOSIO[_-]?/i, "")
@@ -299,6 +344,13 @@ function copyFor(name: string, input: Record<string, unknown>): Copy {
       return { done: title, meta: meta || undefined, running: title };
     }
   }
+}
+
+// What a pending approval asks about, in the same words as the trace.
+export function approvalLabel(part: AnyToolPart) {
+  const name = getToolName(part);
+  const copy = copyFor(name, asRecord(part.input));
+  return copy.meta ? `${copy.running} · ${copy.meta}` : copy.running;
 }
 
 function iconFor(name: string) {

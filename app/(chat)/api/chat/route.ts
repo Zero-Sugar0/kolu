@@ -31,6 +31,12 @@ import {
 } from "@/lib/ai/tool-pool";
 import { getAppsAgentTools } from "@/lib/ai/tools/apps";
 import { createBusinessTools } from "@/lib/ai/tools/business";
+import {
+  CHUSKY_ENABLED,
+  CHUSKY_GUIDE,
+  chuskyApprovalRules,
+  createChuskyTools,
+} from "@/lib/ai/tools/chuskybrowser/for-user";
 import { createDocument } from "@/lib/ai/tools/create-document";
 import { editDocument } from "@/lib/ai/tools/edit-document";
 import { getWeather } from "@/lib/ai/tools/get-weather";
@@ -327,6 +333,9 @@ export async function POST(request: Request) {
           ...createMeetingTools(session.user.id),
           ...appsTools,
           ...createSandboxTools(session.user.id),
+          ...(supportsTools && CHUSKY_ENABLED()
+            ? createChuskyTools(session.user.id)
+            : {}),
           ...createTimerTools(session.user.id, id),
           getWeather,
           requestSuggestions: requestSuggestions({
@@ -351,7 +360,12 @@ export async function POST(request: Request) {
             memoryFiles,
             requestHints,
             supportsTools,
-            toolHints: toolHintsPrompt(tools),
+            toolHints: [
+              supportsTools && CHUSKY_ENABLED() ? CHUSKY_GUIDE : "",
+              toolHintsPrompt(tools),
+            ]
+              .filter(Boolean)
+              .join("\n"),
           }),
           messages: modelMessages,
           model: getLanguageModel(chatModel),
@@ -401,6 +415,7 @@ export async function POST(request: Request) {
             functionId: "stream-text",
             isEnabled: isProductionEnvironment,
           },
+          toolApproval: chuskyApprovalRules,
           tools,
         });
 
