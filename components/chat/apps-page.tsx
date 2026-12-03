@@ -8,24 +8,44 @@ import {
   LoaderCircleIcon,
   SearchIcon,
   ShieldCheckIcon,
+  SlidersHorizontalIcon,
   WrenchIcon,
 } from "lucide-react";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
 import {
   type ChangeEvent,
+  type FormEvent,
   useCallback,
   useEffect,
   useMemo,
   useState,
 } from "react";
 import useSWR from "swr";
+import { PasswordInput } from "@/components/chat/password-input";
 import { toast } from "@/components/chat/toast";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetFooter,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
 import { SidebarTrigger } from "@/components/ui/sidebar";
-import type { AppCatalogItem, AppsCatalogPage } from "@/lib/apps";
+import type { AppCatalogItem, AppSort, AppsCatalogPage } from "@/lib/apps";
 import { cn } from "@/lib/utils";
 
 const APP_SKELETON_KEYS = [
@@ -38,6 +58,18 @@ const APP_SKELETON_KEYS = [
   "apps-loading-7",
   "apps-loading-8",
   "apps-loading-9",
+];
+
+type AppsTab = "all" | "connected";
+
+const APP_TABS: Array<{ label: string; value: AppsTab }> = [
+  { label: "All", value: "all" },
+  { label: "Connected", value: "connected" },
+];
+
+const SORT_OPTIONS: Array<{ label: string; value: AppSort }> = [
+  { label: "Name (A–Z)", value: "name" },
+  { label: "Connected first", value: "connected" },
 ];
 
 async function loadApps(url: string): Promise<AppsCatalogPage> {
@@ -78,10 +110,137 @@ function AppLogo({ app }: { app: AppCatalogItem }) {
   );
 }
 
-function AppCard({ app }: { app: AppCatalogItem }) {
-  const [connecting, setConnecting] = useState(false);
+function ApiKeyDialog({
+  app,
+  onConnected,
+  onOpenChange,
+  open,
+}: {
+  app: AppCatalogItem;
+  onConnected: () => void;
+  onOpenChange: (open: boolean) => void;
+  open: boolean;
+}) {
+  const [apiKey, setApiKey] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
-  const connectApp = useCallback(async () => {
+  const handleKeyChange = useCallback(
+    (event: ChangeEvent<HTMLInputElement>) => setApiKey(event.target.value),
+    []
+  );
+
+  const handleOpenChange = useCallback(
+    (next: boolean) => {
+      if (!next) {
+        // Do not keep the key in memory once the dialog closes.
+        setApiKey("");
+        setError(null);
+      }
+      onOpenChange(next);
+    },
+    [onOpenChange]
+  );
+
+  const submit = useCallback(
+    async (event: FormEvent<HTMLFormElement>) => {
+      event.preventDefault();
+      setSubmitting(true);
+      setError(null);
+      try {
+        const response = await fetch(
+          `${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/api/apps`,
+          {
+            body: JSON.stringify({ apiKey, slug: app.slug }),
+            headers: { "content-type": "application/json" },
+            method: "POST",
+          }
+        );
+        const result = (await response.json()) as {
+          connected?: boolean;
+          error?: string;
+        };
+        if (!response.ok || !result.connected) {
+          throw new Error(result.error ?? "Could not connect this app.");
+        }
+        toast({
+          description: `${app.name} is connected.`,
+          type: "success",
+        });
+        handleOpenChange(false);
+        onConnected();
+      } catch (requestError) {
+        setError(
+          requestError instanceof Error
+            ? requestError.message
+            : "Could not connect this app."
+        );
+      } finally {
+        setSubmitting(false);
+      }
+    },
+    [apiKey, app.name, app.slug, handleOpenChange, onConnected]
+  );
+
+  return (
+    <Dialog onOpenChange={handleOpenChange} open={open}>
+      <DialogContent className="sm:max-w-md">
+        <form className="flex flex-col gap-4" onSubmit={submit}>
+          <DialogHeader>
+            <DialogTitle>Connect {app.name}</DialogTitle>
+            <DialogDescription>
+              Paste your {app.name} API key. It is sent to Composio to save the
+              connection and is never shown again.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="flex flex-col gap-2">
+            <Label htmlFor={`api-key-${app.slug}`}>API key</Label>
+            <PasswordInput
+              autoCapitalize="none"
+              autoComplete="off"
+              autoCorrect="off"
+              id={`api-key-${app.slug}`}
+              maxLength={4000}
+              name="apiKey"
+              onChange={handleKeyChange}
+              required
+              spellCheck={false}
+              value={apiKey}
+            />
+            {error ? (
+              <p className="text-sm text-destructive" role="alert">
+                {error}
+              </p>
+            ) : null}
+          </div>
+          <DialogFooter>
+            <Button disabled={submitting || !apiKey.trim()} type="submit">
+              {submitting ? (
+                <LoaderCircleIcon
+                  className="animate-spin"
+                  data-icon="inline-start"
+                />
+              ) : null}
+              {submitting ? "Connecting…" : "Connect"}
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function AppCard({
+  app,
+  onConnected,
+}: {
+  app: AppCatalogItem;
+  onConnected: () => void;
+}) {
+  const [connecting, setConnecting] = useState(false);
+  const [keyDialogOpen, setKeyDialogOpen] = useState(false);
+
+  const connectWithOAuth = useCallback(async () => {
     setConnecting(true);
     try {
       const response = await fetch(
@@ -113,10 +272,17 @@ function AppCard({ app }: { app: AppCatalogItem }) {
   }, [app.slug]);
 
   const connected = app.connectedAccountCount > 0;
-  const noAccountRequired = app.requiresConnection === false;
-  const connectionUnavailable =
-    app.requiresConnection === null ||
-    (app.requiresConnection && !app.canConnect);
+  const noAccountRequired = app.connectionMethod === "none";
+  const usesApiKey = app.connectionMethod === "api_key";
+  const connectionUnavailable = !app.canConnect && !noAccountRequired;
+
+  const onConnectClick = useCallback(() => {
+    if (usesApiKey) {
+      setKeyDialogOpen(true);
+      return;
+    }
+    connectWithOAuth();
+  }, [connectWithOAuth, usesApiKey]);
 
   return (
     <article className="group flex min-w-0 items-center gap-3 rounded-xl border border-border/70 bg-card/80 px-3 py-3 transition-colors hover:bg-card sm:gap-4 sm:px-4">
@@ -140,6 +306,13 @@ function AppCard({ app }: { app: AppCatalogItem }) {
               variant="outline"
             >
               No sign-in
+            </Badge>
+          ) : usesApiKey ? (
+            <Badge
+              className="shrink-0 px-1.5 py-0 text-[10px]"
+              variant="outline"
+            >
+              API key
             </Badge>
           ) : null}
         </div>
@@ -176,7 +349,7 @@ function AppCard({ app }: { app: AppCatalogItem }) {
         <Button
           className="shrink-0"
           disabled={connecting || connectionUnavailable}
-          onClick={connectApp}
+          onClick={onConnectClick}
           size="sm"
           variant={connected ? "outline" : "default"}
         >
@@ -186,9 +359,23 @@ function AppCard({ app }: { app: AppCatalogItem }) {
               data-icon="inline-start"
             />
           ) : null}
-          {connecting ? "Opening…" : connected ? "Add account" : "Connect"}
+          {connecting
+            ? "Opening…"
+            : connectionUnavailable
+              ? "Unavailable"
+              : connected
+                ? "Add account"
+                : "Connect"}
         </Button>
       )}
+      {usesApiKey ? (
+        <ApiKeyDialog
+          app={app}
+          onConnected={onConnected}
+          onOpenChange={setKeyDialogOpen}
+          open={keyDialogOpen}
+        />
+      ) : null}
     </article>
   );
 }
@@ -197,7 +384,10 @@ export function AppsPage() {
   const pathname = usePathname();
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState("");
+  const [sort, setSort] = useState<AppSort>("name");
+  const [tab, setTab] = useState<AppsTab>("all");
   const [page, setPage] = useState(1);
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [isRefreshing, setIsRefreshing] = useState(false);
 
   useEffect(() => {
@@ -221,8 +411,14 @@ export function AppsPage() {
     if (category) {
       params.set("category", category);
     }
+    if (sort !== "name") {
+      params.set("sort", sort);
+    }
+    if (tab === "connected") {
+      params.set("connected", "1");
+    }
     return `${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/api/apps?${params.toString()}`;
-  }, [category, page, search]);
+  }, [category, page, search, sort, tab]);
 
   const { data, error, isLoading, mutate } = useSWR(requestUrl, loadApps, {
     keepPreviousData: true,
@@ -239,14 +435,34 @@ export function AppsPage() {
     [updateSearch]
   );
 
-  const updateCategory = useCallback((value: string) => {
+  const selectTab = useCallback((value: AppsTab) => {
+    setTab(value);
+    setPage(1);
+  }, []);
+
+  const selectCategory = useCallback((value: string) => {
     setCategory((current) => (current === value ? "" : value));
     setPage(1);
   }, []);
 
-  const toggleCategory = useCallback(
-    (value: string) => () => updateCategory(value),
-    [updateCategory]
+  const selectSort = useCallback((value: AppSort) => {
+    setSort(value);
+    setPage(1);
+  }, []);
+
+  const tabHandler = useCallback(
+    (value: AppsTab) => () => selectTab(value),
+    [selectTab]
+  );
+
+  const sortHandler = useCallback(
+    (value: AppSort) => () => selectSort(value),
+    [selectSort]
+  );
+
+  const categoryHandler = useCallback(
+    (value: string) => () => selectCategory(value),
+    [selectCategory]
   );
 
   const clearCategory = useCallback(() => {
@@ -254,11 +470,21 @@ export function AppsPage() {
     setPage(1);
   }, []);
 
-  const resetFilters = useCallback(() => {
-    setSearch("");
+  const openFilters = useCallback(() => setFiltersOpen(true), []);
+
+  const closeFilters = useCallback(() => setFiltersOpen(false), []);
+
+  const resetSortAndCategory = useCallback(() => {
+    setSort("name");
     setCategory("");
     setPage(1);
   }, []);
+
+  const resetAll = useCallback(() => {
+    setSearch("");
+    setTab("all");
+    resetSortAndCategory();
+  }, [resetSortAndCategory]);
 
   const goPrevious = useCallback(() => {
     setPage((current) => Math.max(1, current - 1));
@@ -276,6 +502,12 @@ export function AppsPage() {
       setIsRefreshing(false);
     }
   }, [mutate]);
+
+  const refreshAfterConnect = useCallback(() => {
+    mutate();
+  }, [mutate]);
+
+  const activeFilterCount = (category ? 1 : 0) + (sort === "name" ? 0 : 1);
 
   return (
     <main className="h-dvh min-h-0 min-w-0 overflow-y-auto bg-background">
@@ -300,18 +532,37 @@ export function AppsPage() {
             <div className="flex items-center gap-2 text-xs text-muted-foreground">
               <span className="size-1.5 rounded-full bg-primary" />
               {data.total.toLocaleString()} {data.total === 1 ? "app" : "apps"}
-              {data.items.some((app) => app.connectedAccountCount > 0) ? (
-                <span className="ml-1 rounded-full border border-border/70 px-2 py-1">
-                  Connected apps
-                </span>
-              ) : null}
             </div>
           ) : null}
         </header>
 
         <section aria-label="Browse apps" className="flex flex-col gap-4">
+          <div
+            aria-label="App views"
+            className="inline-flex w-fit items-center gap-1 rounded-xl border border-border/70 bg-card/60 p-1"
+            role="tablist"
+          >
+            {APP_TABS.map((item) => (
+              <button
+                aria-selected={tab === item.value}
+                className={cn(
+                  "rounded-lg px-3 py-1.5 text-xs font-medium transition-colors",
+                  tab === item.value
+                    ? "bg-secondary text-foreground"
+                    : "text-muted-foreground hover:text-foreground"
+                )}
+                key={item.value}
+                onClick={tabHandler(item.value)}
+                role="tab"
+                type="button"
+              >
+                {item.label}
+              </button>
+            ))}
+          </div>
+
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-            <div className="relative w-full sm:max-w-md">
+            <div className="relative w-full sm:max-w-md sm:flex-1">
               <SearchIcon
                 aria-hidden="true"
                 className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
@@ -326,40 +577,111 @@ export function AppsPage() {
                 value={search}
               />
             </div>
-            {category ? (
-              <Button
-                className="w-fit"
-                onClick={clearCategory}
-                size="sm"
-                variant="ghost"
-              >
-                Clear {titleCase(category)} filter
-              </Button>
-            ) : null}
+            <Button
+              className="h-10 w-fit shrink-0 gap-2 rounded-xl border-border/70 bg-card px-3"
+              onClick={openFilters}
+              variant="outline"
+            >
+              <SlidersHorizontalIcon
+                aria-hidden="true"
+                data-icon="inline-start"
+              />
+              Filter and sort
+              {activeFilterCount > 0 ? (
+                <Badge className="px-1.5 py-0 text-[10px]" variant="secondary">
+                  {activeFilterCount}
+                </Badge>
+              ) : null}
+            </Button>
           </div>
-
-          {data?.categories?.length ? (
-            <fieldset className="no-scrollbar flex h-9 flex-nowrap gap-2 overflow-x-auto overscroll-x-contain border-0 p-0 pb-1">
-              <legend className="sr-only">Filter apps by category</legend>
-              {data.categories.slice(0, 12).map((item) => (
-                <button
-                  aria-pressed={category === item}
-                  className={cn(
-                    "shrink-0 rounded-full border px-3 py-1.5 text-xs transition-colors",
-                    category === item
-                      ? "border-foreground/20 bg-secondary text-foreground"
-                      : "border-border/70 bg-card/50 text-muted-foreground hover:bg-accent hover:text-foreground"
-                  )}
-                  key={item}
-                  onClick={toggleCategory(item)}
-                  type="button"
-                >
-                  {titleCase(item)}
-                </button>
-              ))}
-            </fieldset>
-          ) : null}
         </section>
+
+        <Sheet onOpenChange={setFiltersOpen} open={filtersOpen}>
+          <SheetContent
+            className="flex w-full flex-col gap-0 p-0 sm:max-w-sm"
+            side="right"
+          >
+            <SheetHeader className="border-b border-border/70 p-5">
+              <SheetTitle>Filter and sort</SheetTitle>
+              <SheetDescription>
+                Choose how apps are ordered and which category to show.
+              </SheetDescription>
+            </SheetHeader>
+            <div className="flex min-h-0 flex-1 flex-col gap-6 p-5">
+              <section className="flex flex-col gap-2">
+                <h3 className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+                  Sort
+                </h3>
+                <div className="grid grid-cols-2 gap-2">
+                  {SORT_OPTIONS.map((option) => (
+                    <button
+                      aria-pressed={sort === option.value}
+                      className={cn(
+                        "rounded-xl border px-3 py-2 text-left text-sm transition-colors",
+                        sort === option.value
+                          ? "border-foreground/20 bg-secondary text-foreground"
+                          : "border-border/70 bg-card/50 text-muted-foreground hover:bg-accent hover:text-foreground"
+                      )}
+                      key={option.value}
+                      onClick={sortHandler(option.value)}
+                      type="button"
+                    >
+                      {option.label}
+                    </button>
+                  ))}
+                </div>
+              </section>
+
+              <section className="flex min-h-0 flex-1 flex-col gap-2">
+                <h3 className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+                  Category
+                </h3>
+                <div className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto overscroll-contain pr-1">
+                  <button
+                    aria-pressed={!category}
+                    className={cn(
+                      "flex items-center justify-between rounded-lg px-3 py-2 text-sm transition-colors",
+                      category
+                        ? "text-muted-foreground hover:bg-accent hover:text-foreground"
+                        : "bg-secondary text-foreground"
+                    )}
+                    onClick={clearCategory}
+                    type="button"
+                  >
+                    All categories
+                  </button>
+                  {(data?.categories ?? []).map((item) => (
+                    <button
+                      aria-pressed={category === item}
+                      className={cn(
+                        "flex items-center justify-between gap-3 rounded-lg px-3 py-2 text-sm transition-colors",
+                        category === item
+                          ? "bg-secondary text-foreground"
+                          : "text-muted-foreground hover:bg-accent hover:text-foreground"
+                      )}
+                      key={item}
+                      onClick={categoryHandler(item)}
+                      type="button"
+                    >
+                      <span className="truncate">{titleCase(item)}</span>
+                      <span className="shrink-0 text-xs tabular-nums text-muted-foreground">
+                        {data?.categoryCounts[item] ?? 0}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              </section>
+            </div>
+            <SheetFooter className="flex-row justify-between border-t border-border/70 p-5">
+              <Button onClick={resetSortAndCategory} variant="ghost">
+                Reset
+              </Button>
+              <Button onClick={closeFilters}>
+                {data ? `Show ${data.total.toLocaleString()} apps` : "Done"}
+              </Button>
+            </SheetFooter>
+          </SheetContent>
+        </Sheet>
 
         {error && !data ? (
           <section className="flex min-h-64 flex-col items-center justify-center rounded-2xl border border-dashed border-border/80 bg-card/30 px-5 text-center">
@@ -395,7 +717,11 @@ export function AppsPage() {
           <>
             <div aria-live="polite" className="flex flex-col gap-2">
               {data.items.map((app) => (
-                <AppCard app={app} key={app.slug} />
+                <AppCard
+                  app={app}
+                  key={app.slug}
+                  onConnected={refreshAfterConnect}
+                />
               ))}
             </div>
             <nav
@@ -438,14 +764,20 @@ export function AppsPage() {
               aria-hidden="true"
               className="size-5 text-muted-foreground"
             />
-            <h2 className="mt-4 text-sm font-semibold">No apps found</h2>
+            <h2 className="mt-4 text-sm font-semibold">
+              {tab === "connected" && !search && !category
+                ? "No connected apps yet"
+                : "No apps found"}
+            </h2>
             <p className="mt-1 text-sm text-muted-foreground">
-              Try a different search or clear the category filter.
+              {tab === "connected" && !search && !category
+                ? "Connect an app from the All tab and it will appear here."
+                : "Try a different search or clear the filters."}
             </p>
-            {category || search ? (
+            {category || search || tab !== "all" || sort !== "name" ? (
               <Button
                 className="mt-4"
-                onClick={resetFilters}
+                onClick={resetAll}
                 size="sm"
                 variant="outline"
               >
