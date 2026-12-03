@@ -22,6 +22,7 @@ import {
   getModelAvailability,
   getReasoningProviderOptions,
 } from "@/lib/ai/models";
+import { toPersistedParts } from "@/lib/ai/persisted-parts";
 import { type RequestHints, systemPrompt } from "@/lib/ai/prompts";
 import { getLanguageModel } from "@/lib/ai/providers";
 import {
@@ -42,12 +43,16 @@ import { editDocument } from "@/lib/ai/tools/edit-document";
 import { getWeather } from "@/lib/ai/tools/get-weather";
 import { createMeetingTools } from "@/lib/ai/tools/meetings";
 import { createMemoryFileTools } from "@/lib/ai/tools/memory-files";
+import { createReportTools } from "@/lib/ai/tools/report";
 import { requestSuggestions } from "@/lib/ai/tools/request-suggestions";
 import { createSandboxTools } from "@/lib/ai/tools/sandbox";
 import { createTimerTools } from "@/lib/ai/tools/timers";
 import { updateDocument } from "@/lib/ai/tools/update-document";
 import { renderChart, renderDiagram } from "@/lib/ai/tools/visualizations";
-import { listMemoryFiles } from "@/lib/business/memory-files";
+import {
+  ensureDefaultMemoryFiles,
+  listMemoryFiles,
+} from "@/lib/business/memory-files";
 import { getUserTimeZone, setUserTimeZone } from "@/lib/business/store";
 import { isProductionEnvironment } from "@/lib/constants";
 import {
@@ -317,9 +322,11 @@ export async function POST(request: Request) {
         const appsTools = supportsTools
           ? await getAppsAgentTools(session.user.id)
           : {};
-        const memoryFiles = supportsTools
-          ? await listMemoryFiles(session.user.id)
-          : [];
+        let memoryFiles: Awaited<ReturnType<typeof listMemoryFiles>> = [];
+        if (supportsTools) {
+          await ensureDefaultMemoryFiles(session.user.id);
+          memoryFiles = await listMemoryFiles(session.user.id);
+        }
         // Every tool is registered here. The model sees hints for the rest
         // and loads full schemas with findTools (see lib/ai/tool-pool.ts).
         const registeredTools = {
@@ -331,6 +338,7 @@ export async function POST(request: Request) {
           editDocument: editDocument({ dataStream, session }),
           ...createBusinessTools(session.user.id, userTimeZone ?? undefined),
           ...createMemoryFileTools(session.user.id),
+          ...createReportTools(session.user.id),
           ...createMeetingTools(session.user.id),
           ...appsTools,
           ...createSandboxTools(session.user.id),
@@ -467,7 +475,7 @@ export async function POST(request: Request) {
           finishedMessage.parts.length === 0 &&
           modelErrorMessage
             ? [{ text: modelErrorMessage, type: "text" as const }]
-            : finishedMessage.parts;
+            : toPersistedParts(finishedMessage.parts);
 
         if (isToolApprovalFlow) {
           await Promise.all(

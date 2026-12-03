@@ -165,3 +165,39 @@ export async function searchMemoryFiles(
     return { description: row.description, excerpt, name: row.name };
   });
 }
+
+// Starter files for a user with no memory yet. The agent keeps the profile and
+// notes current, and the user can edit instructions.
+const DEFAULT_MEMORY_FILES = [
+  {
+    content:
+      "# Instructions\n\n- Be proactive: suggest the next useful step and follow up on open tasks.\n- Keep answers concise. Give a candid view when a plan has a problem.\n- Never invent figures, customers, deadlines or records.\n- Confirm with the user before anything that spends money.\n- Set a timer to check back on long-running work.",
+    description:
+      "How Kolu should work with this user. Edit it when the user sets a preference.",
+    name: "instructions",
+  },
+  {
+    content: "# Profile\n\nNothing recorded yet.",
+    description:
+      "Who the user is and what their business does. Append durable facts as you learn them.",
+    name: "profile",
+  },
+  {
+    content: "# Notes\n",
+    description:
+      "Dated log of finished work and follow-ups. Append a line after significant work.",
+    name: "notes",
+  },
+];
+
+// Seeds the starter files when the user has no memory files yet.
+export async function ensureDefaultMemoryFiles(userId: string) {
+  const existing = await listMemoryFiles(userId);
+  if (existing.length > 0) {
+    return;
+  }
+  await db
+    .insert(agentMemoryFile)
+    .values(DEFAULT_MEMORY_FILES.map((file) => ({ ...file, userId })))
+    .onConflictDoNothing();
+}
