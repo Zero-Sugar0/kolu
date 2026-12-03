@@ -437,7 +437,11 @@ export async function POST(request: Request) {
 
       // The run id is the resume handle: the stream route reads the run itself,
       // so no copy of the response is kept.
-      await createStreamId({ chatId: id, streamId: `durable:${run.runId}` });
+      await createStreamId({
+        chatId: id,
+        runId: run.runId,
+        streamId: generateUUID(),
+      });
 
       return createUIMessageStreamResponse({ stream: durableStream });
     }

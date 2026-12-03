@@ -127,6 +127,8 @@ export const stream = pgTable(
     chatId: uuid("chatId").notNull(),
     createdAt: timestamp("createdAt").notNull(),
     id: uuid("id").notNull().defaultRandom(),
+    // Set for durable turns: the workflow run that holds the stream.
+    runId: text("runId"),
   },
   (table) => ({
     chatRef: foreignKey({

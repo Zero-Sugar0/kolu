@@ -1,10 +1,8 @@
 import { createModelCallToUIChunkTransform } from "@ai-sdk/workflow";
 import { getRun } from "workflow/api";
 import { auth } from "@/app/(auth)/auth";
-import { getChatById, getStreamIdsByChatId } from "@/lib/db/queries";
+import { getChatById, getLatestStream } from "@/lib/db/queries";
 import { getStreamContext } from "../../route";
-
-const DURABLE_PREFIX = "durable:";
 
 const noStream = () => new Response(null, { status: 204 });
 
@@ -25,16 +23,15 @@ export async function GET(
   }
 
   try {
-    const streamIds = await getStreamIdsByChatId({ chatId: id });
-    const latestStreamId = streamIds.at(-1);
+    const latest = await getLatestStream({ chatId: id });
 
-    if (!latestStreamId) {
+    if (!latest) {
       return noStream();
     }
 
     // A durable turn: its workflow run holds the whole stream, from the start.
-    if (latestStreamId.startsWith(DURABLE_PREFIX)) {
-      const run = getRun(latestStreamId.slice(DURABLE_PREFIX.length));
+    if (latest.runId) {
+      const run = getRun(latest.runId);
       return new Response(
         run.readable.pipeThrough(createModelCallToUIChunkTransform())
       );
@@ -45,8 +42,7 @@ export async function GET(
       return noStream();
     }
 
-    const resumedStream =
-      await streamContext.resumeExistingStream(latestStreamId);
+    const resumedStream = await streamContext.resumeExistingStream(latest.id);
 
     return resumedStream ? new Response(resumedStream) : noStream();
   } catch (error) {

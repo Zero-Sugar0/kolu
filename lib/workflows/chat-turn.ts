@@ -2,7 +2,6 @@ import { type ModelCallStreamPart, WorkflowAgent } from "@ai-sdk/workflow";
 import { isStepCount, type ModelMessage } from "ai";
 import { getWorkflowMetadata, getWritable } from "workflow";
 import type { ChatToolContext } from "@/lib/ai/chat-tools";
-import { getLanguageModel } from "@/lib/ai/providers";
 import { activeToolNames, withToolFinder } from "@/lib/ai/tool-pool";
 import {
   bridgeToolManifest,
@@ -38,7 +37,10 @@ export async function durableChatTurn(input: DurableChatInput) {
 
   const agent = new WorkflowAgent({
     instructions: input.instructions,
-    model: getLanguageModel(input.context.modelId),
+    // A model id string is serializable. A model object is not, so the step
+    // would fail to serialize its arguments. The SDK resolves the id through
+    // the AI gateway, the same as getLanguageModel does.
+    model: input.context.modelId,
     // WorkflowAgent hands prepareStep provider-format messages. Their tool
     // results have the same shape poolPrepareStep reads, so it is safe to cast.
     prepareStep: ({ messages }) => ({
