@@ -18,7 +18,7 @@ type AuthConfigDetailsRecord = ApiRecord & {
   mode?: string;
 };
 
-export type AppSort = "name" | "connected";
+export type AppSort = "default" | "connected";
 
 export type AppCatalogItem = {
   slug: string;
@@ -29,8 +29,6 @@ export type AppCatalogItem = {
   toolCount: number | null;
   // False for apps that work without an account (no sign-in).
   requiresConnection: boolean | null;
-  // True when the app can be connected through the hosted redirect flow.
-  canConnect: boolean;
   // True when this user has an active connected account for the app.
   connected: boolean;
 };
@@ -281,27 +279,24 @@ export async function getAppsCatalogPage({
   );
 
   const normalizedSearch = search.trim().toLocaleLowerCase();
-  const matching = catalog
-    .filter((toolkit) => {
-      const matchesCategory =
-        !category || toolkitCategories(toolkit).includes(category);
-      const matchesConnected =
-        !connectedOnly || connectedSlugs.has(toolkit.slug);
-      const description =
-        asString(toolkit.description) ??
-        asString(asRecord(toolkit.meta).description) ??
-        "";
-      const matchesSearch =
-        !normalizedSearch ||
-        `${toolkit.name} ${toolkit.slug} ${description}`
-          .toLocaleLowerCase()
-          .includes(normalizedSearch);
-      return matchesCategory && matchesConnected && matchesSearch;
-    })
-    .sort((a, b) => a.name.localeCompare(b.name));
+  const matching = catalog.filter((toolkit) => {
+    const matchesCategory =
+      !category || toolkitCategories(toolkit).includes(category);
+    const matchesConnected = !connectedOnly || connectedSlugs.has(toolkit.slug);
+    const description =
+      asString(toolkit.description) ??
+      asString(asRecord(toolkit.meta).description) ??
+      "";
+    const matchesSearch =
+      !normalizedSearch ||
+      `${toolkit.name} ${toolkit.slug} ${description}`
+        .toLocaleLowerCase()
+        .includes(normalizedSearch);
+    return matchesCategory && matchesConnected && matchesSearch;
+  });
 
   if (sort === "connected") {
-    // Array.prototype.sort is stable, so names stay alphabetical within groups.
+    // Array.prototype.sort is stable, so catalog order is kept within each group.
     matching.sort(
       (a, b) =>
         Number(connectedSlugs.has(b.slug)) - Number(connectedSlugs.has(a.slug))
@@ -327,7 +322,6 @@ export async function getAppsCatalogPage({
         ? readRequiresConnection(details)
         : null;
       return {
-        canConnect: requiresConnection === true,
         category: toolkitCategories(toolkit)[0] ?? "Other",
         connected: connectedSlugs.has(toolkit.slug),
         description:

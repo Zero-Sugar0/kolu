@@ -458,6 +458,9 @@ function StepRow({ step }: { step: Step }) {
         <StepIcon name={step.name} status={step.status} />
       </TraceIcon>
       <TraceTitle>{step.detail}</TraceTitle>
+      {step.body ? (
+        <ChevronDownIcon className="size-4 shrink-0 transition-transform group-data-[state=open]:rotate-180" />
+      ) : null}
       {step.meta ? (
         <TraceDescription className="min-w-0 truncate font-mono text-[12px]">
           {step.meta}

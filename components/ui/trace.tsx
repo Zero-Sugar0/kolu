@@ -95,7 +95,7 @@ function TraceCollapsibleTrigger(
     <CollapsibleTrigger
       asChild
       data-slot="trace-collapsible-trigger"
-      className="group block w-full cursor-pointer rounded-md text-left hover:bg-muted/50 focus-visible:outline-2 focus-visible:outline-ring"
+      className="group w-full cursor-pointer rounded-md text-left hover:bg-muted/50 focus-visible:outline-2 focus-visible:outline-ring"
       {...props}
     />
   );
