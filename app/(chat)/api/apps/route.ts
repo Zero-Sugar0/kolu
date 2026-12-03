@@ -31,7 +31,7 @@ export async function GET(request: Request) {
   const category = (searchParams.get("category") ?? "").slice(0, 80);
   const connectedOnly = searchParams.get("connected") === "1";
   const sort: AppSort =
-    searchParams.get("sort") === "connected" ? "connected" : "name";
+    searchParams.get("sort") === "connected" ? "connected" : "default";
 
   try {
     const result = await getAppsCatalogPage({

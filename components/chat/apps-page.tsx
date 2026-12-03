@@ -57,7 +57,7 @@ const APP_TABS: Array<{ label: string; value: AppsTab }> = [
 ];
 
 const SORT_OPTIONS: Array<{ label: string; value: AppSort }> = [
-  { label: "Name (A–Z)", value: "name" },
+  { label: "Default", value: "default" },
   { label: "Connected first", value: "connected" },
 ];
 
@@ -135,7 +135,6 @@ function AppCard({ app }: { app: AppCatalogItem }) {
 
   const { connected } = app;
   const noAccountRequired = app.requiresConnection === false;
-  const connectionUnavailable = !app.canConnect && !noAccountRequired;
 
   return (
     <article className="group flex min-w-0 items-center gap-3 rounded-xl border border-border/70 bg-card/80 px-3 py-3 transition-colors hover:bg-card sm:gap-4 sm:px-4">
@@ -193,7 +192,7 @@ function AppCard({ app }: { app: AppCatalogItem }) {
       ) : (
         <Button
           className="shrink-0"
-          disabled={connecting || connectionUnavailable}
+          disabled={connecting}
           onClick={connectApp}
           size="sm"
           variant={connected ? "outline" : "default"}
@@ -204,13 +203,7 @@ function AppCard({ app }: { app: AppCatalogItem }) {
               data-icon="inline-start"
             />
           ) : null}
-          {connecting
-            ? "Opening…"
-            : connectionUnavailable
-              ? "Unavailable"
-              : connected
-                ? "Add account"
-                : "Connect"}
+          {connecting ? "Opening…" : connected ? "Add account" : "Connect"}
         </Button>
       )}
     </article>
@@ -221,7 +214,7 @@ export function AppsPage() {
   const pathname = usePathname();
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState("");
-  const [sort, setSort] = useState<AppSort>("name");
+  const [sort, setSort] = useState<AppSort>("default");
   const [tab, setTab] = useState<AppsTab>("all");
   const [page, setPage] = useState(1);
   const [filtersOpen, setFiltersOpen] = useState(false);
@@ -248,7 +241,7 @@ export function AppsPage() {
     if (category) {
       params.set("category", category);
     }
-    if (sort !== "name") {
+    if (sort !== "default") {
       params.set("sort", sort);
     }
     if (tab === "connected") {
@@ -312,7 +305,7 @@ export function AppsPage() {
   const closeFilters = useCallback(() => setFiltersOpen(false), []);
 
   const resetSortAndCategory = useCallback(() => {
-    setSort("name");
+    setSort("default");
     setCategory("");
     setPage(1);
   }, []);
@@ -340,7 +333,7 @@ export function AppsPage() {
     }
   }, [mutate]);
 
-  const activeFilterCount = (category ? 1 : 0) + (sort === "name" ? 0 : 1);
+  const activeFilterCount = (category ? 1 : 0) + (sort === "default" ? 0 : 1);
 
   return (
     <main className="h-dvh min-h-0 min-w-0 overflow-y-auto bg-background">
@@ -603,7 +596,7 @@ export function AppsPage() {
                 ? "Connect an app from the All tab and it will appear here."
                 : "Try a different search or clear the filters."}
             </p>
-            {category || search || tab !== "all" || sort !== "name" ? (
+            {category || search || tab !== "all" || sort !== "default" ? (
               <Button
                 className="mt-4"
                 onClick={resetAll}
