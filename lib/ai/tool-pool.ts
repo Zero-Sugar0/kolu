@@ -36,7 +36,7 @@ export function isAlwaysOn(name: string) {
   );
 }
 
-const MAX_MATCHES = 8;
+const MAX_MATCHES = 15;
 const MAX_HINT_LENGTH = 140;
 
 // First sentence of a tool's description, short enough for the prompt.
@@ -107,6 +107,26 @@ export function toolHintsPrompt(tools: ToolSet) {
   return lines.join("\n");
 }
 
+// Words people use for a tool family whose names do not say what they do. The
+// browser tools are named chusky_*, so "browser" and "website" must find them.
+const SEARCH_ALIASES: Array<{
+  matches: (name: string) => boolean;
+  terms: string;
+}> = [
+  {
+    matches: (name) => name.startsWith("chusky_"),
+    terms:
+      "browser browse browsing web website webpage page site url open tab navigate click type scroll screenshot login sign-in purchase shop buy",
+  },
+];
+
+function searchText(name: string, description: string) {
+  const aliases = SEARCH_ALIASES.filter((alias) => alias.matches(name))
+    .map((alias) => alias.terms)
+    .join(" ");
+  return `${name} ${description} ${aliases}`.toLowerCase();
+}
+
 function matchTools(tools: ToolSet, query: string) {
   const trimmed = query.trim();
   const names = Object.keys(tools);
@@ -122,15 +142,15 @@ function matchTools(tools: ToolSet, query: string) {
   const scored = names
     .map((name) => {
       const description =
-        (tools[name] as { description?: string }).description?.toLowerCase() ??
-        "";
+        (tools[name] as { description?: string }).description ?? "";
       const lowerName = name.toLowerCase();
+      const text = searchText(name, description);
       let score = 0;
       for (const term of terms) {
         if (lowerName.includes(term)) {
           score += 10;
         }
-        if (description.includes(term)) {
+        if (text.includes(term)) {
           score += 2;
         }
       }

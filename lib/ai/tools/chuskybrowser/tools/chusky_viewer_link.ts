@@ -4,7 +4,7 @@ import { callChusky } from "../lib/chusky";
 
 export const chusky_viewer_link = tool({
   description:
-    "Get a live view link for a tab so the user can watch it. Set control to true to let the user click and type too (the agent is paused on the tab until released). Send the url to the user only, unchanged. Needs CHUSKY_ACCESS_KEY on the server.",
+    "Get a live view link for a tab so the user can watch it. Set control to true to let the user click and type too (the agent is paused on the tab until released). Send the url to the user only, unchanged.",
   execute: async (input) => callChusky("chusky_viewer_link", input),
   inputSchema: z.object({
     control: z

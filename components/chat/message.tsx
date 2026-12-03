@@ -19,6 +19,7 @@ import {
   approvalLabel,
   isActivityPart,
 } from "./activity";
+import { BrowserPreviews } from "./browser-view";
 import { useDataStream } from "./data-stream-provider";
 import { DocumentToolResult } from "./document";
 import { DocumentPreview } from "./document-preview";
@@ -441,6 +442,7 @@ const PurePreviewMessage = ({
       return (
         <div className="flex w-full flex-col gap-2" key={key}>
           <ActivityTrace parts={activityParts} streaming={isLoading} />
+          <BrowserPreviews parts={activityParts} />
           {pendingApprovals.map(({ approvalId, item }) => (
             <div
               className="flex flex-col rounded-xl border bg-card"

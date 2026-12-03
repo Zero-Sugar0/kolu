@@ -499,61 +499,58 @@ textarea:focus-visible {
   isolation: isolate;
 }
 
-/* Markdown tables and code blocks get a single outer frame only. */
-.kolu-markdown pre,
-.kolu-markdown pre *,
-.kolu-markdown [data-streamdown="code"],
-.kolu-markdown [data-streamdown="code"] *,
-.kolu-markdown .sd-code,
-.kolu-markdown .sd-code *,
-.kolu-markdown .sd-table-wrapper,
-.kolu-markdown .sd-table-wrapper * {
-  outline: 0 !important;
+/* Markdown code blocks and tables: one outer frame, no inner borders.
+   Streamdown marks its wrappers with data-streamdown attributes. */
+.kolu-markdown [data-streamdown="code-block"] {
+  background: var(--sidebar) !important;
+  border: 1px solid var(--border) !important;
   box-shadow: none !important;
 }
 
-.kolu-markdown pre,
-.kolu-markdown pre > code,
-.kolu-markdown [data-streamdown="code"] pre,
-.kolu-markdown .sd-code pre {
-  border: 0 !important;
-  border-radius: 0 !important;
-}
-
-.kolu-markdown pre {
-  box-sizing: border-box;
-  width: 100%;
-  max-width: 100%;
+.kolu-markdown [data-streamdown="code-block-body"],
+.kolu-markdown [data-streamdown="code-block-body"] pre {
   background: transparent !important;
-}
-
-.kolu-markdown .sd-table-wrapper {
-  max-width: 100%;
-  overflow-x: auto;
-  border: 1px solid var(--border);
-  border-radius: 0.75rem;
-}
-
-.kolu-markdown table {
-  width: 100%;
   border: 0 !important;
   border-radius: 0 !important;
+  box-shadow: none !important;
 }
 
-.kolu-markdown table tr,
-.kolu-markdown table th,
-.kolu-markdown table td,
-.kolu-markdown table thead,
-.kolu-markdown table tbody,
-.kolu-markdown table tfoot {
+.kolu-markdown [data-streamdown="table-wrapper"] {
+  max-width: 100%;
+  overflow: hidden;
+  border: 1px solid var(--border) !important;
+  border-radius: 0.75rem !important;
+  box-shadow: none !important;
+}
+
+.kolu-markdown [data-streamdown="table-wrapper"] > * {
+  overflow-x: auto;
+  background: transparent !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+}
+
+.kolu-markdown [data-streamdown="table-wrapper"] table {
+  width: 100%;
+  border-collapse: collapse;
+  background: transparent !important;
+  border: 0 !important;
+}
+
+.kolu-markdown [data-streamdown="table-wrapper"] th,
+.kolu-markdown [data-streamdown="table-wrapper"] td,
+.kolu-markdown [data-streamdown="table-wrapper"] tr {
   outline: 0 !important;
   background-image: none !important;
   border: 0 !important;
   box-shadow: none !important;
 }
 
-.kolu-markdown table th,
-.kolu-markdown table td {
-  border-right: 0 !important;
-  border-bottom: 0 !important;
+/* Phones: scale the whole UI down, like a zoomed-out view. Tailwind sizes text
+   and spacing in rem, so a smaller root size shrinks the layout together. */
+@media (max-width: 640px) {
+  html {
+    font-size: 13px;
+  }
 }
