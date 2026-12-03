@@ -73,7 +73,6 @@ export async function enqueueRecallWebhook(
     .where(eq(recallWebhookEvent.id, eventId));
 }
 
-
 /**
  * Transcript chunks use a synchronous fast path so the realtime transcript
  * does not wait for a QStash round trip. The payload is still durably stored
