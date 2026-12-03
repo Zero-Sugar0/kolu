@@ -1,5 +1,7 @@
 import "server-only";
 
+import { Composio } from "@composio/core";
+
 const API_ORIGIN = "https://backend.composio.dev/api/v3.1";
 const CATALOG_LIMIT = 100;
 const PAGE_SIZE = 25;
@@ -11,11 +13,14 @@ type ToolkitRecord = ApiRecord & {
   name: string;
 };
 
-type AuthConfigRecord = ApiRecord & {
-  id?: string;
-  auth_config_id?: string;
-  is_composio_managed?: boolean;
-  is_disabled?: boolean;
+type AuthConfigDetailsRecord = ApiRecord & {
+  mode?: string;
+};
+
+type ManagedAuthRecord = ApiRecord & {
+  managed_app_id?: string;
+  mode?: string;
+  is_default?: boolean;
 };
 
 type ConnectedAccountRecord = ApiRecord & {
@@ -29,6 +34,7 @@ export type AppCatalogItem = {
   description: string;
   category: string;
   logoUrl: string | null;
+  toolCount: number | null;
   requiresConnection: boolean | null;
   canConnect: boolean;
   connectedAccountCount: number;
@@ -251,7 +257,10 @@ export async function getAppsCatalogPage({
   const matching = catalog.filter((toolkit) => {
     const matchesCategory =
       !category || toolkitCategories(toolkit).includes(category);
-    const description = asString(toolkit.description) ?? "";
+    const description =
+      asString(toolkit.description) ??
+      asString(asRecord(toolkit.meta).description) ??
+      "";
     const matchesSearch =
       !normalizedSearch ||
       `${toolkit.name} ${toolkit.slug} ${description}`
@@ -271,22 +280,40 @@ export async function getAppsCatalogPage({
       const details = await getToolkitDetails(toolkit.slug);
       const configsValue =
         details?.auth_config_details ?? details?.authConfigDetails ?? [];
+      const managedAuthValue =
+        details?.composio_managed_auth ?? toolkit.composio_managed_auth ?? [];
+      const meta = asRecord(toolkit.meta ?? details?.meta);
+      const toolCountValue = meta.tools_count ?? meta.toolsCount;
+      const toolCount =
+        typeof toolCountValue === "number" && Number.isFinite(toolCountValue)
+          ? toolCountValue
+          : null;
       const authConfigs = Array.isArray(configsValue)
-        ? (configsValue as AuthConfigRecord[])
+        ? (configsValue as AuthConfigDetailsRecord[])
         : [];
+      const managedAuth = Array.isArray(managedAuthValue)
+        ? (managedAuthValue as ManagedAuthRecord[])
+        : [];
+      const requiresConnection = authConfigs.some(
+        (config) => config.mode !== "NO_AUTH"
+      );
       return {
-        canConnect: authConfigs.some(
-          (config) => config.is_composio_managed === true && !config.is_disabled
+        canConnect: managedAuth.some((config) =>
+          Boolean(config.managed_app_id)
         ),
         category: toolkitCategories(toolkit)[0] ?? "Other",
         connectedAccountCount: activeConnections.get(toolkit.slug) ?? 0,
         description:
           asString(toolkit.description) ??
+          asString(meta.description) ??
+          asString(details?.description) ??
+          asString(asRecord(details?.meta).description) ??
           "Connect this app to let your assistant work with it.",
         logoUrl: toolkitLogo(toolkit),
         name: toolkit.name,
-        requiresConnection: details ? authConfigs.length > 0 : null,
+        requiresConnection: details ? requiresConnection : null,
         slug: toolkit.slug,
+        toolCount,
       };
     })
   );
@@ -320,39 +347,30 @@ export async function createManagedConnectionLink({
 
   const configValue =
     details.auth_config_details ?? details.authConfigDetails ?? [];
+  const managedAuthValue = details.composio_managed_auth ?? [];
   const authConfigs = Array.isArray(configValue)
-    ? (configValue as AuthConfigRecord[])
+    ? (configValue as AuthConfigDetailsRecord[])
     : [];
-  const authConfig = authConfigs.find(
-    (config) => config.is_composio_managed === true && !config.is_disabled
-  );
-  const authConfigId = authConfig?.id ?? authConfig?.auth_config_id;
+  const managedAuth = Array.isArray(managedAuthValue)
+    ? (managedAuthValue as ManagedAuthRecord[])
+    : [];
 
-  if (!authConfigId) {
-    if (authConfigs.length === 0) {
-      throw new AppsServiceError(
-        "This app does not need an account connection.",
-        409
-      );
-    }
+  if (!authConfigs.some((config) => config.mode !== "NO_AUTH")) {
+    throw new AppsServiceError(
+      "This app does not need an account connection.",
+      409
+    );
+  }
+  if (!managedAuth.some((config) => Boolean(config.managed_app_id))) {
     throw new AppsServiceError(
       "This app requires a connection method that is not available for managed setup.",
       409
     );
   }
 
-  const result = await requestApi<{
-    redirect_url?: string;
-    redirectUrl?: string;
-  }>("/connected_accounts/link", {
-    body: {
-      auth_config_id: authConfigId,
-      callback_url: callbackUrl,
-      user_id: userId,
-    },
-    method: "POST",
-  });
-  const redirectUrl = result.redirect_url ?? result.redirectUrl;
+  const composio = new Composio({ apiKey: getApiKey() });
+  const session = await composio.create(userId);
+  const { redirectUrl } = await session.authorize(slug, { callbackUrl });
   if (!redirectUrl) {
     throw new AppsServiceError(
       "The app did not return a secure connection link. Please try again.",

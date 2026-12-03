@@ -521,15 +521,23 @@ textarea:focus-visible {
 }
 
 .kolu-markdown pre {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 100%;
   background: transparent !important;
 }
 
-.kolu-markdown table {
-  overflow: hidden;
-  border-spacing: 0 !important;
-  border-collapse: separate !important;
-  border: 1px solid var(--border) !important;
+.kolu-markdown .sd-table-wrapper {
+  max-width: 100%;
+  overflow-x: auto;
+  border: 1px solid var(--border);
   border-radius: 0.75rem;
+}
+
+.kolu-markdown table {
+  width: 100%;
+  border: 0 !important;
+  border-radius: 0 !important;
 }
 
 .kolu-markdown table tr,

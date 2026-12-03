@@ -9,6 +9,7 @@ import {
   LoaderCircleIcon,
   SearchIcon,
   ShieldCheckIcon,
+  WrenchIcon,
 } from "lucide-react";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
@@ -24,6 +25,7 @@ import { toast } from "@/components/chat/toast";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { SidebarTrigger } from "@/components/ui/sidebar";
 import type { AppCatalogItem, AppsCatalogPage } from "@/lib/apps";
 import { cn } from "@/lib/utils";
 
@@ -60,15 +62,15 @@ function AppLogo({ app }: { app: AppCatalogItem }) {
   const initial = app.name.trim().slice(0, 1).toUpperCase() || "A";
 
   return (
-    <div className="flex size-11 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-border/70 bg-muted/60 text-sm font-semibold text-foreground shadow-[var(--shadow-card)]">
+    <div className="flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-border/70 bg-muted/60 text-sm font-semibold text-foreground">
       {app.logoUrl ? (
         <Image
           alt={`${app.name} logo`}
           className="size-full object-contain p-2"
-          height={44}
+          height={40}
           src={app.logoUrl}
           unoptimized
-          width={44}
+          width={40}
         />
       ) : (
         <span aria-hidden="true">{initial}</span>
@@ -118,75 +120,82 @@ function AppCard({ app }: { app: AppCatalogItem }) {
     (app.requiresConnection && !app.canConnect);
 
   return (
-    <article className="group flex min-h-[198px] flex-col rounded-2xl border border-border/70 bg-card/80 p-4 shadow-[var(--shadow-card)] transition-[border-color,background-color,transform] duration-200 hover:-translate-y-0.5 hover:border-border hover:bg-card sm:p-5">
-      <div className="flex items-start gap-3">
-        <AppLogo app={app} />
-        <div className="min-w-0 flex-1 pt-0.5">
-          <h2 className="truncate text-[15px] font-semibold tracking-[-0.02em]">
+    <article className="group flex min-w-0 items-center gap-3 rounded-xl border border-border/70 bg-card/80 px-3 py-3 transition-colors hover:bg-card sm:gap-4 sm:px-4">
+      <AppLogo app={app} />
+      <div className="min-w-0 flex-1">
+        <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+          <h2 className="truncate text-sm font-semibold tracking-[-0.02em]">
             {app.name}
           </h2>
-          <p className="mt-1 truncate text-xs text-muted-foreground">
-            {titleCase(app.category)}
-          </p>
+          {connected ? (
+            <Badge
+              className="shrink-0 gap-1 px-1.5 py-0 text-[10px]"
+              variant="secondary"
+            >
+              <CheckIcon aria-hidden="true" data-icon="inline-start" />
+              Connected
+            </Badge>
+          ) : noAccountRequired ? (
+            <Badge
+              className="shrink-0 px-1.5 py-0 text-[10px]"
+              variant="outline"
+            >
+              No sign-in
+            </Badge>
+          ) : null}
         </div>
-        {connected ? (
-          <Badge className="shrink-0 gap-1" variant="secondary">
-            <CheckIcon aria-hidden="true" data-icon="inline-start" />
-            Connected
-          </Badge>
-        ) : noAccountRequired ? (
-          <Badge className="shrink-0" variant="outline">
-            No account needed
-          </Badge>
-        ) : null}
-      </div>
-
-      <p className="mt-4 line-clamp-2 min-h-10 text-[13px] leading-5 text-muted-foreground">
-        {app.description}
-      </p>
-
-      <div className="mt-auto flex items-center justify-between gap-3 pt-4">
-        {connected ? (
-          <span className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
-            <ShieldCheckIcon aria-hidden="true" className="size-3.5 shrink-0" />
-            {app.connectedAccountCount} account
-            {app.connectedAccountCount === 1 ? "" : "s"} linked
-          </span>
-        ) : noAccountRequired ? (
-          <span className="text-xs text-muted-foreground">
-            Ready for your assistant
-          </span>
-        ) : connectionUnavailable ? (
-          <span className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
-            <CircleAlertIcon aria-hidden="true" className="size-3.5 shrink-0" />
+        <div className="mt-1 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+          <span className="truncate">{titleCase(app.category)}</span>
+          {app.toolCount === null ? null : (
+            <span
+              className="inline-flex shrink-0 items-center gap-1"
+              title={`${app.toolCount} available tools`}
+            >
+              <WrenchIcon aria-hidden="true" className="size-3.5" />
+              {app.toolCount.toLocaleString()} tools
+            </span>
+          )}
+          {connected ? (
+            <span className="inline-flex items-center gap-1">
+              <ShieldCheckIcon aria-hidden="true" className="size-3.5" />
+              {app.connectedAccountCount} account
+              {app.connectedAccountCount === 1 ? "" : "s"} linked
+            </span>
+          ) : null}
+        </div>
+        <p className="mt-1 line-clamp-1 text-xs leading-5 text-muted-foreground/80">
+          {app.description}
+        </p>
+        {connectionUnavailable ? (
+          <p className="mt-1 flex items-center gap-1 text-[11px] text-muted-foreground">
+            <CircleAlertIcon aria-hidden="true" className="size-3 shrink-0" />
             {app.requiresConnection === null
               ? "Connection details unavailable"
               : "Managed setup unavailable"}
-          </span>
-        ) : (
-          <span className="text-xs text-muted-foreground">Secure sign-in</span>
-        )}
-
-        {noAccountRequired ? (
-          <span className="text-xs font-medium text-primary">Available</span>
-        ) : (
-          <Button
-            className="shrink-0"
-            disabled={connecting || connectionUnavailable}
-            onClick={connectApp}
-            size="sm"
-            variant={connected ? "outline" : "default"}
-          >
-            {connecting ? (
-              <LoaderCircleIcon
-                className="animate-spin"
-                data-icon="inline-start"
-              />
-            ) : null}
-            {connecting ? "Opening…" : connected ? "Add account" : "Connect"}
-          </Button>
-        )}
+          </p>
+        ) : null}
       </div>
+      {noAccountRequired ? (
+        <span className="hidden shrink-0 text-xs font-medium text-primary sm:block">
+          Ready
+        </span>
+      ) : (
+        <Button
+          className="shrink-0"
+          disabled={connecting || connectionUnavailable}
+          onClick={connectApp}
+          size="sm"
+          variant={connected ? "outline" : "default"}
+        >
+          {connecting ? (
+            <LoaderCircleIcon
+              className="animate-spin"
+              data-icon="inline-start"
+            />
+          ) : null}
+          {connecting ? "Opening…" : connected ? "Add account" : "Connect"}
+        </Button>
+      )}
     </article>
   );
 }
@@ -276,21 +285,27 @@ export function AppsPage() {
   }, [mutate]);
 
   return (
-    <main className="h-dvh min-w-0 overflow-y-auto bg-background">
-      <div className="mx-auto flex w-full max-w-6xl flex-col gap-7 px-4 py-6 sm:px-6 sm:py-8 lg:px-10 lg:py-10">
-        <header className="flex flex-col gap-5 border-b border-border/70 pb-6 sm:flex-row sm:items-end sm:justify-between">
-          <div className="max-w-2xl">
-            <div className="mb-3 flex items-center gap-2 text-xs font-medium text-muted-foreground">
-              <BlocksIcon aria-hidden="true" className="size-4" />
-              <span>WORKSPACE</span>
+    <main className="h-dvh min-h-0 min-w-0 overflow-y-auto bg-background">
+      <div className="mx-auto flex w-full max-w-5xl flex-col gap-5 px-3 py-3 sm:gap-6 sm:px-5 sm:py-5 lg:px-8">
+        <header className="flex min-w-0 items-start gap-3 border-b border-border/70 pb-4 sm:items-end sm:justify-between">
+          <div className="flex min-w-0 items-start gap-3">
+            <SidebarTrigger
+              aria-label="Toggle sidebar"
+              className="mt-0.5 size-8 shrink-0 rounded-lg border border-border/60 text-muted-foreground hover:bg-accent hover:text-foreground"
+            />
+            <div className="min-w-0">
+              <div className="mb-2 flex items-center gap-2 text-[11px] font-medium tracking-wide text-muted-foreground">
+                <BlocksIcon aria-hidden="true" className="size-4" />
+                <span>WORKSPACE</span>
+              </div>
+              <h1 className="text-2xl font-semibold tracking-[-0.04em] sm:text-3xl">
+                Apps
+              </h1>
+              <p className="mt-1 max-w-xl text-xs leading-5 text-muted-foreground sm:text-sm sm:leading-6">
+                Connect the tools your assistant can work with. Your accounts
+                stay private to you.
+              </p>
             </div>
-            <h1 className="text-3xl font-semibold tracking-[-0.04em] sm:text-4xl">
-              Apps
-            </h1>
-            <p className="mt-2 max-w-xl text-sm leading-6 text-muted-foreground">
-              Connect the tools your assistant can work with. Your accounts stay
-              private to you.
-            </p>
           </div>
           {data ? (
             <div className="flex items-center gap-2 text-xs text-muted-foreground">
@@ -335,7 +350,7 @@ export function AppsPage() {
           </div>
 
           {data?.categories?.length ? (
-            <fieldset className="no-scrollbar flex gap-2 overflow-x-auto border-0 p-0 pb-1">
+            <fieldset className="no-scrollbar flex gap-2 overflow-x-auto border-0 p-0 pb-1 sm:flex-wrap sm:overflow-visible">
               <legend className="sr-only">Filter apps by category</legend>
               {data.categories.slice(0, 12).map((item) => (
                 <button
@@ -378,25 +393,18 @@ export function AppsPage() {
             </Button>
           </section>
         ) : isLoading && !data ? (
-          <div
-            aria-busy="true"
-            className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3"
-            role="status"
-          >
+          <div aria-busy="true" className="flex flex-col gap-2" role="status">
             <span className="sr-only">Loading apps</span>
             {APP_SKELETON_KEYS.map((key) => (
               <div
-                className="h-[198px] animate-pulse rounded-2xl border border-border/60 bg-card/40"
+                className="h-[76px] animate-pulse rounded-xl border border-border/60 bg-card/40"
                 key={key}
               />
             ))}
           </div>
         ) : data?.items.length ? (
           <>
-            <div
-              aria-live="polite"
-              className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3"
-            >
+            <div aria-live="polite" className="flex flex-col gap-2">
               {data.items.map((app) => (
                 <AppCard app={app} key={app.slug} />
               ))}
