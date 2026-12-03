@@ -1,8 +1,5 @@
 "use client";
 
-import { useCallback, useMemo, useState } from "react";
-import type { ChangeEvent, FormEvent, MouseEvent } from "react";
-import useSWR from "swr";
 import {
   CalendarDaysIcon,
   CheckIcon,
@@ -14,7 +11,10 @@ import {
   PlusIcon,
   VideoIcon,
 } from "lucide-react";
+import type { ChangeEvent, FormEvent, MouseEvent } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { toast } from "sonner";
+import useSWR from "swr";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -53,17 +53,21 @@ type MeetingTab = "activity" | "transcript";
 const activeStatuses = ["joining", "waiting_room", "in_meeting", "live"];
 const terminalStatuses = ["done", "fatal", "call_ended", "left"];
 const statusLabels: Record<string, string> = {
-  joining: "Joining",
-  waiting_room: "Waiting room",
-  in_meeting: "In meeting",
-  live: "Live",
   call_ended: "Processing",
   done: "Completed",
   fatal: "Failed",
+  in_meeting: "In meeting",
+  joining: "Joining",
   left: "Left",
+  live: "Live",
+  waiting_room: "Waiting room",
 };
-const modelLabels = Object.fromEntries(MEETING_MODELS.map((model) => [model.id, model.label]));
-const voiceLabels = Object.fromEntries(MEETING_VOICES.map((voice) => [voice.id, voice.label]));
+const modelLabels = Object.fromEntries(
+  MEETING_MODELS.map((model) => [model.id, model.label])
+);
+const voiceLabels = Object.fromEntries(
+  MEETING_VOICES.map((voice) => [voice.id, voice.label])
+);
 
 function isActive(status: string): boolean {
   return activeStatuses.includes(status);
@@ -71,7 +75,9 @@ function isActive(status: string): boolean {
 
 async function loadMeetings(url: string): Promise<MeetingsResponse> {
   const response = await fetch(url);
-  if (!response.ok) throw new Error("Meetings could not be loaded.");
+  if (!response.ok) {
+    throw new Error("Meetings could not be loaded.");
+  }
   return response.json();
 }
 
@@ -87,7 +93,12 @@ export function MeetingsPage() {
   const { data, error, isLoading, mutate } = useSWR<MeetingsResponse>(
     `${base}/api/meetings`,
     loadMeetings,
-    { refreshInterval: (response) => response?.meetings.some((item) => isActive(item.status)) ? 3000 : 15000 }
+    {
+      refreshInterval: (response) =>
+        response?.meetings.some((item) => isActive(item.status))
+          ? 3000
+          : 15_000,
+    }
   );
   const [meetingUrl, setMeetingUrl] = useState("");
   const [botName, setBotName] = useState("Kolu — Business Assistant");
@@ -102,63 +113,98 @@ export function MeetingsPage() {
     [meetings]
   );
 
-  const handleUrlChange = useCallback((event: ChangeEvent<HTMLInputElement>) => {
-    setMeetingUrl(event.currentTarget.value);
-  }, []);
-  const handleNameChange = useCallback((event: ChangeEvent<HTMLInputElement>) => {
-    setBotName(event.currentTarget.value);
-  }, []);
-  const handleModelChange = useCallback((event: ChangeEvent<HTMLSelectElement>) => {
-    setAiModel(event.currentTarget.value);
-  }, []);
-  const handleVoiceChange = useCallback((event: ChangeEvent<HTMLSelectElement>) => {
-    setVoiceModel(event.currentTarget.value);
-  }, []);
+  const handleUrlChange = useCallback(
+    (event: ChangeEvent<HTMLInputElement>) => {
+      setMeetingUrl(event.currentTarget.value);
+    },
+    []
+  );
+  const handleNameChange = useCallback(
+    (event: ChangeEvent<HTMLInputElement>) => {
+      setBotName(event.currentTarget.value);
+    },
+    []
+  );
+  const handleModelChange = useCallback(
+    (event: ChangeEvent<HTMLSelectElement>) => {
+      setAiModel(event.currentTarget.value);
+    },
+    []
+  );
+  const handleVoiceChange = useCallback(
+    (event: ChangeEvent<HTMLSelectElement>) => {
+      setVoiceModel(event.currentTarget.value);
+    },
+    []
+  );
 
-  const handleJoin = useCallback(async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    setBusy(true);
-    try {
-      const response = await fetch(`${base}/api/meetings`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ meetingUrl, botName, aiModel, voiceModel }),
-      });
-      const body = await response.json();
-      if (!response.ok) throw new Error(body.error ?? "Could not join meeting.");
-      setMeetingUrl("");
-      await mutate();
-      toast.success("Kolu is preparing to join.");
-    } catch (requestError) {
-      toast.error(requestError instanceof Error ? requestError.message : "Could not join meeting.");
-    } finally {
-      setBusy(false);
-    }
-  }, [aiModel, base, botName, meetingUrl, mutate, voiceModel]);
+  const handleJoin = useCallback(
+    async (event: FormEvent<HTMLFormElement>) => {
+      event.preventDefault();
+      setBusy(true);
+      try {
+        const response = await fetch(`${base}/api/meetings`, {
+          body: JSON.stringify({ aiModel, botName, meetingUrl, voiceModel }),
+          headers: { "Content-Type": "application/json" },
+          method: "POST",
+        });
+        const body = await response.json();
+        if (!response.ok) {
+          throw new Error(body.error ?? "Could not join meeting.");
+        }
+        setMeetingUrl("");
+        await mutate();
+        toast.success("Kolu is preparing to join.");
+      } catch (requestError) {
+        toast.error(
+          requestError instanceof Error
+            ? requestError.message
+            : "Could not join meeting."
+        );
+      } finally {
+        setBusy(false);
+      }
+    },
+    [aiModel, base, botName, meetingUrl, mutate, voiceModel]
+  );
 
-  const leaveMeeting = useCallback(async (id: string) => {
-    setLeavingId(id);
-    try {
-      const response = await fetch(`${base}/api/meetings`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "leave", meetingId: id }),
-      });
-      const body = await response.json();
-      if (!response.ok) throw new Error(body.error ?? "Could not leave meeting.");
-      await mutate();
-      toast.success("Kolu left the meeting.");
-    } catch (requestError) {
-      toast.error(requestError instanceof Error ? requestError.message : "Could not leave meeting.");
-    } finally {
-      setLeavingId(null);
-    }
-  }, [base, mutate]);
+  const leaveMeeting = useCallback(
+    async (id: string) => {
+      setLeavingId(id);
+      try {
+        const response = await fetch(`${base}/api/meetings`, {
+          body: JSON.stringify({ action: "leave", meetingId: id }),
+          headers: { "Content-Type": "application/json" },
+          method: "POST",
+        });
+        const body = await response.json();
+        if (!response.ok) {
+          throw new Error(body.error ?? "Could not leave meeting.");
+        }
+        await mutate();
+        toast.success("Kolu left the meeting.");
+      } catch (requestError) {
+        toast.error(
+          requestError instanceof Error
+            ? requestError.message
+            : "Could not leave meeting."
+        );
+      } finally {
+        setLeavingId(null);
+      }
+    },
+    [base, mutate]
+  );
 
-  const handleLeave = useCallback((event: MouseEvent<HTMLButtonElement>) => {
-    const id = event.currentTarget.dataset.meetingId;
-    if (id) leaveMeeting(id);
-  }, [leaveMeeting]);
+  const handleLeave = useCallback(
+    (event: MouseEvent<HTMLButtonElement>) => {
+      const id = event.currentTarget.dataset.meetingId;
+      if (id) {
+        leaveMeeting(id);
+      }
+    },
+    [leaveMeeting]
+  );
 
   const handleTab = useCallback((event: MouseEvent<HTMLButtonElement>) => {
     const { meetingId, tab } = event.currentTarget.dataset;
@@ -167,9 +213,7 @@ export function MeetingsPage() {
     }
   }, []);
 
-  const handleRefresh = useCallback(() => {
-    return mutate();
-  }, [mutate]);
+  const handleRefresh = useCallback(() => mutate(), [mutate]);
 
   return (
     <main className="h-dvh min-w-0 overflow-y-auto bg-background">
@@ -182,13 +226,16 @@ export function MeetingsPage() {
               BUSINESS WORKSPACE
             </div>
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-              <h1 className="text-2xl font-semibold tracking-tight sm:text-[28px]">Meetings</h1>
-              <Badge variant="secondary" className="h-5 px-2 text-[10px]">
+              <h1 className="text-2xl font-semibold tracking-tight sm:text-[28px]">
+                Meetings
+              </h1>
+              <Badge className="h-5 px-2 text-[10px]" variant="secondary">
                 {activeCount} active
               </Badge>
             </div>
             <p className="mt-1 max-w-2xl text-xs leading-5 text-muted-foreground sm:text-sm">
-              Bring Kolu into your meetings to listen, participate, capture decisions, and organize follow-up.
+              Bring Kolu into your meetings to listen, participate, capture
+              decisions, and organize follow-up.
             </p>
           </div>
         </header>
@@ -200,14 +247,18 @@ export function MeetingsPage() {
             </div>
             <div className="min-w-0">
               <h2 className="text-sm font-semibold">Join a meeting</h2>
-              <p className="text-xs text-muted-foreground">Choose how Kolu listens and responds.</p>
+              <p className="text-xs text-muted-foreground">
+                Choose how Kolu listens and responds.
+              </p>
             </div>
           </div>
 
           <form className="grid gap-3" onSubmit={handleJoin}>
             <div className="grid gap-3 sm:grid-cols-2">
               <div className="grid min-w-0 gap-1.5 sm:col-span-2">
-                <Label className="text-xs" htmlFor="meeting-url">Meeting link</Label>
+                <Label className="text-xs" htmlFor="meeting-url">
+                  Meeting link
+                </Label>
                 <Input
                   autoComplete="url"
                   className="h-9 text-sm"
@@ -220,7 +271,9 @@ export function MeetingsPage() {
                 />
               </div>
               <div className="grid min-w-0 gap-1.5">
-                <Label className="text-xs" htmlFor="meeting-model">AI reasoning model</Label>
+                <Label className="text-xs" htmlFor="meeting-model">
+                  AI reasoning model
+                </Label>
                 <select
                   className="h-9 min-w-0 rounded-md border border-input bg-background px-2.5 text-sm text-foreground outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring"
                   id="meeting-model"
@@ -228,13 +281,19 @@ export function MeetingsPage() {
                   value={aiModel}
                 >
                   {MEETING_MODELS.map((model) => (
-                    <option key={model.id} value={model.id}>{model.label}</option>
+                    <option key={model.id} value={model.id}>
+                      {model.label}
+                    </option>
                   ))}
                 </select>
-                <p className="text-[11px] text-muted-foreground">Powers Kolu’s reasoning and spoken responses.</p>
+                <p className="text-[11px] text-muted-foreground">
+                  Powers Kolu’s reasoning and spoken responses.
+                </p>
               </div>
               <div className="grid min-w-0 gap-1.5">
-                <Label className="text-xs" htmlFor="meeting-voice">Deepgram voice</Label>
+                <Label className="text-xs" htmlFor="meeting-voice">
+                  Deepgram voice
+                </Label>
                 <select
                   className="h-9 min-w-0 rounded-md border border-input bg-background px-2.5 text-sm text-foreground outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring"
                   id="meeting-voice"
@@ -242,13 +301,19 @@ export function MeetingsPage() {
                   value={voiceModel}
                 >
                   {MEETING_VOICES.map((voice) => (
-                    <option key={voice.id} value={voice.id}>{voice.label} — {voice.detail}</option>
+                    <option key={voice.id} value={voice.id}>
+                      {voice.label} — {voice.detail}
+                    </option>
                   ))}
                 </select>
-                <p className="text-[11px] text-muted-foreground">Choose the voice participants will hear.</p>
+                <p className="text-[11px] text-muted-foreground">
+                  Choose the voice participants will hear.
+                </p>
               </div>
               <div className="grid min-w-0 gap-1.5 sm:col-span-2">
-                <Label className="text-xs" htmlFor="meeting-name">Participant name</Label>
+                <Label className="text-xs" htmlFor="meeting-name">
+                  Participant name
+                </Label>
                 <Input
                   className="h-9 max-w-full text-sm sm:max-w-md"
                   id="meeting-name"
@@ -260,10 +325,20 @@ export function MeetingsPage() {
             </div>
             <div className="flex flex-col gap-2 border-t border-border/60 pt-3 sm:flex-row sm:items-center sm:justify-between">
               <p className="max-w-xl text-[11px] leading-4 text-muted-foreground">
-                Kolu identifies itself as an AI participant. The host may need to admit it. Notify attendees and follow applicable recording-consent rules.
+                Kolu identifies itself as an AI participant. The host may need
+                to admit it. Notify attendees and follow applicable
+                recording-consent rules.
               </p>
-              <Button className="h-8 w-full px-3 text-xs sm:w-auto" disabled={busy || !meetingUrl.trim()} type="submit">
-                {busy ? <LoaderCircleIcon className="mr-1.5 size-3.5 animate-spin" /> : <PlusIcon className="mr-1.5 size-3.5" />}
+              <Button
+                className="h-8 w-full px-3 text-xs sm:w-auto"
+                disabled={busy || !meetingUrl.trim()}
+                type="submit"
+              >
+                {busy ? (
+                  <LoaderCircleIcon className="mr-1.5 size-3.5 animate-spin" />
+                ) : (
+                  <PlusIcon className="mr-1.5 size-3.5" />
+                )}
                 {busy ? "Joining…" : "Join meeting"}
               </Button>
             </div>
@@ -274,9 +349,16 @@ export function MeetingsPage() {
           <div className="flex items-center justify-between gap-3">
             <div className="min-w-0">
               <h2 className="text-sm font-semibold">Recent meetings</h2>
-              <p className="mt-0.5 text-xs text-muted-foreground">Meeting activity and transcripts.</p>
+              <p className="mt-0.5 text-xs text-muted-foreground">
+                Meeting activity and transcripts.
+              </p>
             </div>
-            <Button className="h-7 shrink-0 px-2.5 text-xs" onClick={handleRefresh} size="sm" variant="outline">
+            <Button
+              className="h-7 shrink-0 px-2.5 text-xs"
+              onClick={handleRefresh}
+              size="sm"
+              variant="outline"
+            >
               Refresh
             </Button>
           </div>
@@ -292,7 +374,9 @@ export function MeetingsPage() {
             <div className="flex min-h-36 flex-col items-center justify-center rounded-xl border border-dashed border-border/70 bg-card/40 px-4 text-center">
               <Mic2Icon className="size-5 text-muted-foreground" />
               <h3 className="mt-2 text-sm font-medium">No meetings yet</h3>
-              <p className="mt-1 text-xs text-muted-foreground">Your recent meeting activity will appear here.</p>
+              <p className="mt-1 text-xs text-muted-foreground">
+                Your recent meeting activity will appear here.
+              </p>
             </div>
           ) : (
             <div className="grid min-w-0 gap-2.5">
@@ -300,23 +384,46 @@ export function MeetingsPage() {
                 const currentTab = tabs[item.id] ?? "activity";
                 const isTerminal = terminalStatuses.includes(item.status);
                 return (
-                  <article className="min-w-0 overflow-hidden rounded-xl border border-border/70 bg-card shadow-[var(--shadow-card)]" key={item.id}>
+                  <article
+                    className="min-w-0 overflow-hidden rounded-xl border border-border/70 bg-card shadow-[var(--shadow-card)]"
+                    key={item.id}
+                  >
                     <div className="flex min-w-0 flex-col gap-2.5 p-3 sm:flex-row sm:items-start sm:justify-between">
                       <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-center gap-1.5">
-                          <h3 className="max-w-full truncate text-sm font-semibold">{item.botName}</h3>
-                          <Badge className="h-5 px-1.5 text-[10px]" variant={item.status === "live" ? "default" : item.status === "fatal" ? "destructive" : "secondary"}>
+                          <h3 className="max-w-full truncate text-sm font-semibold">
+                            {item.botName}
+                          </h3>
+                          <Badge
+                            className="h-5 px-1.5 text-[10px]"
+                            variant={
+                              item.status === "live"
+                                ? "default"
+                                : item.status === "fatal"
+                                  ? "destructive"
+                                  : "secondary"
+                            }
+                          >
                             {statusLabels[item.status] ?? item.status}
                           </Badge>
                         </div>
-                        <a className="mt-1 inline-flex max-w-full items-center gap-1 truncate text-[11px] text-muted-foreground hover:text-foreground" href={item.meetingUrl} rel="noreferrer" target="_blank">
+                        <a
+                          className="mt-1 inline-flex max-w-full items-center gap-1 truncate text-[11px] text-muted-foreground hover:text-foreground"
+                          href={item.meetingUrl}
+                          rel="noreferrer"
+                          target="_blank"
+                        >
                           <span className="truncate">{item.meetingUrl}</span>
                           <ExternalLinkIcon className="size-3 shrink-0" />
                         </a>
                         <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[10px] text-muted-foreground">
                           <span>{formatDate(item.createdAt)}</span>
-                          <span>{modelLabels[item.aiModel] ?? item.aiModel}</span>
-                          <span>{voiceLabels[item.voiceModel] ?? item.voiceModel}</span>
+                          <span>
+                            {modelLabels[item.aiModel] ?? item.aiModel}
+                          </span>
+                          <span>
+                            {voiceLabels[item.voiceModel] ?? item.voiceModel}
+                          </span>
                         </div>
                       </div>
                       {isActive(item.status) ? (
@@ -335,7 +442,8 @@ export function MeetingsPage() {
 
                     {item.error ? (
                       <p className="mx-3 mb-2 flex items-start gap-1.5 text-[11px] text-destructive">
-                        <CircleAlertIcon className="mt-0.5 size-3.5 shrink-0" /> {item.error}
+                        <CircleAlertIcon className="mt-0.5 size-3.5 shrink-0" />{" "}
+                        {item.error}
                       </p>
                     ) : null}
 
@@ -346,7 +454,9 @@ export function MeetingsPage() {
                         data-tab="activity"
                         onClick={handleTab}
                         size="sm"
-                        variant={currentTab === "activity" ? "secondary" : "ghost"}
+                        variant={
+                          currentTab === "activity" ? "secondary" : "ghost"
+                        }
                       >
                         <Clock3Icon className="mr-1 size-3" /> Activity
                       </Button>
@@ -356,10 +466,14 @@ export function MeetingsPage() {
                         data-tab="transcript"
                         onClick={handleTab}
                         size="sm"
-                        variant={currentTab === "transcript" ? "secondary" : "ghost"}
+                        variant={
+                          currentTab === "transcript" ? "secondary" : "ghost"
+                        }
                       >
                         <Mic2Icon className="mr-1 size-3" /> Transcript
-                        <span className="ml-1 text-muted-foreground">{item.transcript.length}</span>
+                        <span className="ml-1 text-muted-foreground">
+                          {item.transcript.length}
+                        </span>
                       </Button>
                       {isTerminal ? (
                         <span className="ml-auto inline-flex items-center gap-1 text-[10px] text-muted-foreground">
@@ -372,31 +486,52 @@ export function MeetingsPage() {
                       {currentTab === "activity" ? (
                         item.activity.length ? (
                           <ol className="space-y-2">
-                            {item.activity.slice().reverse().map((activity) => (
-                              <li className="flex min-w-0 items-start gap-2" key={activity.id}>
-                                <span className="mt-1.5 size-1.5 shrink-0 rounded-full bg-muted-foreground/60" />
-                                <div className="min-w-0 flex-1">
-                                  <p className="text-xs leading-5">{activity.message}</p>
-                                  <p className="text-[10px] text-muted-foreground">{formatDate(activity.createdAt)}</p>
-                                </div>
-                              </li>
-                            ))}
+                            {item.activity
+                              .slice()
+                              .reverse()
+                              .map((activity) => (
+                                <li
+                                  className="flex min-w-0 items-start gap-2"
+                                  key={activity.id}
+                                >
+                                  <span className="mt-1.5 size-1.5 shrink-0 rounded-full bg-muted-foreground/60" />
+                                  <div className="min-w-0 flex-1">
+                                    <p className="text-xs leading-5">
+                                      {activity.message}
+                                    </p>
+                                    <p className="text-[10px] text-muted-foreground">
+                                      {formatDate(activity.createdAt)}
+                                    </p>
+                                  </div>
+                                </li>
+                              ))}
                           </ol>
                         ) : (
-                          <p className="text-xs text-muted-foreground">Meeting activity will appear here.</p>
+                          <p className="text-xs text-muted-foreground">
+                            Meeting activity will appear here.
+                          </p>
                         )
                       ) : item.transcript.length ? (
                         <div className="max-h-72 space-y-3 overflow-y-auto overscroll-contain pr-1">
                           {item.transcript.map((line) => (
-                            <div className="grid min-w-0 grid-cols-[minmax(76px,104px)_minmax(0,1fr)] gap-2 text-xs" key={line.id}>
-                              <span className="truncate font-medium text-muted-foreground">{line.speaker}</span>
-                              <p className="min-w-0 whitespace-pre-wrap leading-5">{line.text}</p>
+                            <div
+                              className="grid min-w-0 grid-cols-[minmax(76px,104px)_minmax(0,1fr)] gap-2 text-xs"
+                              key={line.id}
+                            >
+                              <span className="truncate font-medium text-muted-foreground">
+                                {line.speaker}
+                              </span>
+                              <p className="min-w-0 whitespace-pre-wrap leading-5">
+                                {line.text}
+                              </p>
                             </div>
                           ))}
                         </div>
                       ) : (
                         <p className="text-xs text-muted-foreground">
-                          {isActive(item.status) ? "The transcript will appear here as people speak." : "No transcript was captured for this meeting."}
+                          {isActive(item.status)
+                            ? "The transcript will appear here as people speak."
+                            : "No transcript was captured for this meeting."}
                         </p>
                       )}
                     </div>
@@ -408,7 +543,8 @@ export function MeetingsPage() {
         </section>
 
         <p className="pb-2 text-[10px] leading-4 text-muted-foreground">
-          Meetings and transcripts are private to your account. Kolu is an AI participant and does not impersonate a human attendee.
+          Meetings and transcripts are private to your account. Kolu is an AI
+          participant and does not impersonate a human attendee.
         </p>
       </div>
     </main>

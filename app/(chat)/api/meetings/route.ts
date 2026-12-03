@@ -1,6 +1,10 @@
 import { auth } from "@/app/(auth)/auth";
-import { createMeeting, leaveMeeting, listMeetings } from "@/lib/meetings/recall";
 import { isMeetingModel, isMeetingVoice } from "@/lib/meetings/options";
+import {
+  createMeeting,
+  leaveMeeting,
+  listMeetings,
+} from "@/lib/meetings/recall";
 
 export async function GET() {
   const session = await auth();
@@ -15,7 +19,7 @@ export async function POST(request: Request) {
   if (!session?.user?.id || session.user.type === "guest") {
     return Response.json({ error: "Unauthorized" }, { status: 401 });
   }
-  const body = await request.json().catch(() => null) as {
+  const body = (await request.json().catch(() => null)) as {
     meetingUrl?: unknown;
     botName?: unknown;
     aiModel?: unknown;
@@ -23,7 +27,9 @@ export async function POST(request: Request) {
     action?: unknown;
     meetingId?: unknown;
   } | null;
-  if (!body) return Response.json({ error: "Invalid request." }, { status: 400 });
+  if (!body) {
+    return Response.json({ error: "Invalid request." }, { status: 400 });
+  }
 
   try {
     if (body.action === "leave" && typeof body.meetingId === "string") {
@@ -38,18 +44,24 @@ export async function POST(request: Request) {
       !isMeetingModel(body.aiModel) ||
       !isMeetingVoice(body.voiceModel)
     ) {
-      return Response.json({ error: "Provide a meeting URL, AI model, and Deepgram voice." }, { status: 400 });
+      return Response.json(
+        { error: "Provide a meeting URL, AI model, and Deepgram voice." },
+        { status: 400 }
+      );
     }
     const item = await createMeeting(session.user.id, {
-      meetingUrl: body.meetingUrl,
-      botName: body.botName,
       aiModel: body.aiModel,
+      botName: body.botName,
+      meetingUrl: body.meetingUrl,
       voiceModel: body.voiceModel,
     });
     return Response.json({ meeting: item }, { status: 201 });
   } catch (error) {
     return Response.json(
-      { error: error instanceof Error ? error.message : "Meeting request failed." },
+      {
+        error:
+          error instanceof Error ? error.message : "Meeting request failed.",
+      },
       { status: 400 }
     );
   }

@@ -499,7 +499,6 @@ textarea:focus-visible {
   isolation: isolate;
 }
 
-
 /* Markdown tables and code blocks get a single outer frame only. */
 .kolu-markdown pre,
 .kolu-markdown pre *,
@@ -526,11 +525,11 @@ textarea:focus-visible {
 }
 
 .kolu-markdown table {
-  border: 1px solid var(--border) !important;
-  border-collapse: separate !important;
-  border-spacing: 0 !important;
-  border-radius: 0.75rem;
   overflow: hidden;
+  border-spacing: 0 !important;
+  border-collapse: separate !important;
+  border: 1px solid var(--border) !important;
+  border-radius: 0.75rem;
 }
 
 .kolu-markdown table tr,
@@ -539,14 +538,14 @@ textarea:focus-visible {
 .kolu-markdown table thead,
 .kolu-markdown table tbody,
 .kolu-markdown table tfoot {
-  border: 0 !important;
   outline: 0 !important;
-  box-shadow: none !important;
   background-image: none !important;
+  border: 0 !important;
+  box-shadow: none !important;
 }
 
 .kolu-markdown table th,
 .kolu-markdown table td {
-  border-bottom: 0 !important;
   border-right: 0 !important;
+  border-bottom: 0 !important;
 }
