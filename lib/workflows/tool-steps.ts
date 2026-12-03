@@ -1,8 +1,18 @@
-import { asSchema, type UIMessageChunk, type UIMessageStreamWriter } from "ai";
+import { createModelCallToUIChunkTransform } from "@ai-sdk/workflow";
+import {
+  asSchema,
+  readUIMessageStream,
+  type UIMessage,
+  type UIMessageChunk,
+  type UIMessageStreamWriter,
+} from "ai";
 import type { Session } from "next-auth";
 import { getWritable } from "workflow";
+import { getRun } from "workflow/api";
 import { buildChatTools, type ChatToolContext } from "@/lib/ai/chat-tools";
+import { toPersistedParts } from "@/lib/ai/persisted-parts";
 import { getAppsAgentTools } from "@/lib/ai/tools/apps";
+import { upsertMessage } from "@/lib/db/queries";
 import type { ChatMessage } from "@/lib/types";
 import {
   settleToolOutput,
@@ -114,4 +124,41 @@ export async function runChatToolStep(args: {
   } finally {
     writer.releaseLock();
   }
+}
+
+// Saves the finished assistant reply. It reads the run's own stream, which
+// holds every chunk the model and tools wrote, and turns it into one UI message.
+export async function persistDurableReplyStep(args: {
+  chatId: string;
+  messageId: string;
+  runId: string;
+  status: "completed" | "failed";
+}): Promise<void> {
+  "use step";
+
+  const runStream = getRun(args.runId).getReadable();
+  const uiChunks = runStream.pipeThrough(createModelCallToUIChunkTransform());
+
+  let reply: UIMessage | undefined;
+  for await (const message of readUIMessageStream({ stream: uiChunks })) {
+    reply = message;
+  }
+
+  await upsertMessage({
+    message: {
+      attachments: [],
+      chatId: args.chatId,
+      createdAt: new Date(),
+      id: args.messageId,
+      parts: [
+        ...toPersistedParts(reply?.parts ?? []),
+        {
+          data: { status: args.status },
+          id: `stream-status-${args.messageId}`,
+          type: "data-streamStatus",
+        },
+      ],
+      role: "assistant",
+    },
+  });
 }

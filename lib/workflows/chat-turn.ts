@@ -1,6 +1,6 @@
 import { type ModelCallStreamPart, WorkflowAgent } from "@ai-sdk/workflow";
 import { isStepCount, type ModelMessage } from "ai";
-import { getWritable } from "workflow";
+import { getWorkflowMetadata, getWritable } from "workflow";
 import type { ChatToolContext } from "@/lib/ai/chat-tools";
 import { getLanguageModel } from "@/lib/ai/providers";
 import { activeToolNames, withToolFinder } from "@/lib/ai/tool-pool";
@@ -8,9 +8,13 @@ import {
   bridgeToolManifest,
   type ToolManifestEntry,
 } from "@/lib/workflows/tool-bridge";
-import { runChatToolStep } from "@/lib/workflows/tool-steps";
+import {
+  persistDurableReplyStep,
+  runChatToolStep,
+} from "@/lib/workflows/tool-steps";
 
 export type DurableChatInput = {
+  assistantMessageId: string;
   context: ChatToolContext;
   instructions: string;
   manifest: ToolManifestEntry[];
@@ -25,6 +29,7 @@ export type DurableChatInput = {
 export async function durableChatTurn(input: DurableChatInput) {
   "use workflow";
 
+  const { workflowRunId } = getWorkflowMetadata();
   const tools = withToolFinder(
     bridgeToolManifest(input.manifest, (args) =>
       runChatToolStep({ context: input.context, ...args })
@@ -47,8 +52,22 @@ export async function durableChatTurn(input: DurableChatInput) {
     tools,
   });
 
-  await agent.stream({
-    messages: input.messages,
-    writable: getWritable<ModelCallStreamPart>(),
+  let status: "completed" | "failed" = "completed";
+  try {
+    await agent.stream({
+      messages: input.messages,
+      writable: getWritable<ModelCallStreamPart>(),
+    });
+  } catch {
+    status = "failed";
+  }
+
+  // The workflow saves its own reply from its run stream, so the reply is kept
+  // even if the browser tab closed during the run.
+  await persistDurableReplyStep({
+    chatId: input.context.chatId,
+    messageId: input.assistantMessageId,
+    runId: workflowRunId,
+    status,
   });
 }

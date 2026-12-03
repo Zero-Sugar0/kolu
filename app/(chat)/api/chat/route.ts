@@ -116,25 +116,6 @@ function durableChatMaxSteps() {
   return Number.isInteger(configured) && configured > 0 ? configured : 40;
 }
 
-async function persistResumableStream(
-  chatId: string,
-  sseStream: ReadableStream<string>
-) {
-  if (!process.env.REDIS_URL) {
-    return;
-  }
-  try {
-    const streamContext = getStreamContext();
-    if (streamContext) {
-      const streamId = generateId();
-      await createStreamId({ chatId, streamId });
-      await streamContext.createNewResumableStream(streamId, () => sseStream);
-    }
-  } catch {
-    /* non-critical */
-  }
-}
-
 export async function POST(request: Request) {
   let requestBody: PostRequestBody;
 
@@ -319,7 +300,8 @@ export async function POST(request: Request) {
       };
       const durableContext: ChatToolContext = {
         chatId: id,
-        includeChusky: false,
+        durable: true,
+        includeChusky: true,
         modelId: chatModel,
         providerOptions: durableProviderOptions,
         supportsTools,
@@ -340,11 +322,18 @@ export async function POST(request: Request) {
         memoryFiles,
         requestHints,
         supportsTools,
-        toolHints: toolHintsPrompt(hintTools),
+        toolHints: [
+          supportsTools && CHUSKY_ENABLED() ? CHUSKY_GUIDE : "",
+          toolHintsPrompt(hintTools),
+          "Purchases and payments are not available in this chat mode.",
+        ]
+          .filter(Boolean)
+          .join("\n"),
       });
 
       const run = await start(durableChatTurn, [
         {
+          assistantMessageId,
           context: durableContext,
           instructions,
           manifest,
@@ -446,11 +435,11 @@ export async function POST(request: Request) {
           formatModelError(error, modelConfig?.name ?? chatModel),
       });
 
-      return createUIMessageStreamResponse({
-        consumeSseStream: ({ stream: sseStream }) =>
-          persistResumableStream(id, sseStream),
-        stream: durableStream,
-      });
+      // The run id is the resume handle: the stream route reads the run itself,
+      // so no copy of the response is kept.
+      await createStreamId({ chatId: id, streamId: `durable:${run.runId}` });
+
+      return createUIMessageStreamResponse({ stream: durableStream });
     }
 
     const stream = createUIMessageStream({

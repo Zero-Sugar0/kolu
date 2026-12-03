@@ -1,6 +1,10 @@
+import { createModelCallToUIChunkTransform } from "@ai-sdk/workflow";
+import { getRun } from "workflow/api";
 import { auth } from "@/app/(auth)/auth";
 import { getChatById, getStreamIdsByChatId } from "@/lib/db/queries";
 import { getStreamContext } from "../../route";
+
+const DURABLE_PREFIX = "durable:";
 
 const noStream = () => new Response(null, { status: 204 });
 
@@ -20,16 +24,24 @@ export async function GET(
     return new Response("Not found", { status: 404 });
   }
 
-  const streamContext = getStreamContext();
-  if (!streamContext) {
-    return noStream();
-  }
-
   try {
     const streamIds = await getStreamIdsByChatId({ chatId: id });
     const latestStreamId = streamIds.at(-1);
 
     if (!latestStreamId) {
+      return noStream();
+    }
+
+    // A durable turn: its workflow run holds the whole stream, from the start.
+    if (latestStreamId.startsWith(DURABLE_PREFIX)) {
+      const run = getRun(latestStreamId.slice(DURABLE_PREFIX.length));
+      return new Response(
+        run.readable.pipeThrough(createModelCallToUIChunkTransform())
+      );
+    }
+
+    const streamContext = getStreamContext();
+    if (!streamContext) {
       return noStream();
     }
 
