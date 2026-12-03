@@ -293,11 +293,12 @@ function buildCreateBotPayload(
 function appendActivity(
   current: MeetingActivity[],
   type: string,
-  message: string
+  message: string,
+  id = randomUUID()
 ): MeetingActivity[] {
   return [
     ...current,
-    { createdAt: new Date().toISOString(), id: randomUUID(), message, type },
+    { createdAt: new Date().toISOString(), id, message, type },
   ].slice(-100);
 }
 
@@ -523,6 +524,12 @@ export async function processRecallEvent(
   if (!status) {
     return;
   }
+  // A worker can be retried after the meeting update committed but before the
+  // inbox row was marked processed. Use the provider event ID as the activity
+  // ID so that retry is safe for lifecycle events as well as transcripts.
+  if (webhookId && item.activity.some((activity) => activity.id === webhookId)) {
+    return;
+  }
   const terminal = ["done", "fatal", "call_ended"].includes(status);
   const description: Record<string, string> = {
     call_ended: "The meeting call ended.",
@@ -539,7 +546,8 @@ export async function processRecallEvent(
       activity: appendActivity(
         item.activity,
         status,
-        description[status] ?? status
+        description[status] ?? status,
+        webhookId
       ),
       endedAt: terminal ? now : item.endedAt,
       error: ["bot.fatal", "bot.recording_permission_denied"].includes(

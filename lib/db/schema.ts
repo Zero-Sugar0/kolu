@@ -484,3 +484,35 @@ export const meeting = pgTable(
   ]
 );
 export type Meeting = InferSelectModel<typeof meeting>;
+
+
+/**
+ * Durable inbox for Recall.ai webhooks. The raw payload is retained so a
+ * failed worker can retry without depending on Recall's delivery window.
+ */
+export const recallWebhookEvent = pgTable(
+  "RecallWebhookEvent",
+  {
+    attempts: integer("attempts").notNull().default(0),
+    createdAt: timestamp("createdAt").notNull().defaultNow(),
+    error: text("error"),
+    id: text("id").primaryKey().notNull(),
+    payload: json("payload").notNull().$type<Record<string, unknown>>(),
+    qstashMessageId: text("qstashMessageId"),
+    status: varchar("status", {
+      enum: ["pending", "queued", "processing", "processed"],
+      length: 16,
+    })
+      .notNull()
+      .default("pending"),
+    updatedAt: timestamp("updatedAt").notNull().defaultNow(),
+  },
+  (table) => [
+    index("RecallWebhookEvent_status_updatedAt_idx").on(
+      table.status,
+      table.updatedAt
+    ),
+  ]
+);
+
+export type RecallWebhookEvent = InferSelectModel<typeof recallWebhookEvent>;
