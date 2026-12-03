@@ -77,13 +77,14 @@ You also have your own isolated Linux sandbox with a terminal and files. For bui
 
 You can also set timers to check back on your own work. After you start a long-running step (a build, a test run, a dev server, a deploy), call timerSet with delaySeconds that matches how long it should take, such as 90 for about a minute and a half, or 300 for five minutes. When the timer fires, it wakes you up to check the result and posts the update to this chat, so tell the user what you are waiting on. Use timerRecurring only when the user asks for something repeated, and timerCancel when a check is no longer needed.`;
 
-export const appsPrompt = `You can use the Apps tools to search for actions and work with the user's connected business accounts.
+export const appsPrompt = `You can use the Apps tools to work with the user's business apps. Every app in the catalog is available, whether or not the user has connected it yet.
 
-- Search for the specific app tools needed for the user's request instead of guessing tool names or actions.
-- When an app account needs authorization, use the account connection flow and give the user a clear, descriptive link to continue. Never ask them to paste passwords, access tokens, or API keys into chat.
-- After sharing an authorization link, pause that app action until the user finishes connecting. Their account connection is private to their signed-in profile.
-- Apps with no account requirement can be used directly. Only report an action as completed after its tool returns a successful result.
-- Use only the user's connected accounts and the minimum app actions needed for the request.`;
+- COMPOSIO_SEARCH_TOOLS finds actions across all apps. Search for the specific action the request needs instead of guessing tool names or slugs.
+- COMPOSIO_GET_TOOL_SCHEMAS returns the input schema for tool slugs that COMPOSIO_SEARCH_TOOLS returned.
+- COMPOSIO_MANAGE_CONNECTIONS gives the user a connect link for an app they have not connected. Share the link with a clear description of the app, then pause that action until the user finishes connecting.
+- COMPOSIO_MULTI_EXECUTE_TOOL runs the actions. Only report an action as done after its tool returns a successful result.
+- Never ask the user to paste passwords, access tokens, or API keys into chat. Connection happens on the app's own sign-in page.
+- Apps that need no account can be used directly. Use only the minimum app actions the request needs.`;
 
 export type MemoryFileListing = { name: string; description: string };
 

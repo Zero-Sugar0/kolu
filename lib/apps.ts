@@ -1,11 +1,11 @@
 import "server-only";
 
-import { AuthScheme, Composio } from "@composio/core";
+import { Composio } from "@composio/core";
 
 const API_ORIGIN = "https://backend.composio.dev/api/v3.1";
 const CATALOG_LIMIT = 100;
+const SESSION_TOOLKIT_LIMIT = 50;
 const PAGE_SIZE = 25;
-const API_KEY_CONNECT_TIMEOUT_MS = 20_000;
 
 type ApiRecord = Record<string, unknown>;
 
@@ -18,21 +18,6 @@ type AuthConfigDetailsRecord = ApiRecord & {
   mode?: string;
 };
 
-type ManagedAuthRecord = ApiRecord & {
-  managed_app_id?: string;
-  mode?: string;
-  is_default?: boolean;
-};
-
-type ConnectedAccountRecord = ApiRecord & {
-  status?: string;
-  toolkit?: { slug?: string };
-};
-
-// How a user connects an app. "oauth" opens Composio's hosted sign-in,
-// "api_key" asks the user for a key, "none" needs no account at all.
-export type ConnectionMethod = "oauth" | "api_key" | "none" | "unsupported";
-
 export type AppSort = "name" | "connected";
 
 export type AppCatalogItem = {
@@ -42,10 +27,12 @@ export type AppCatalogItem = {
   category: string;
   logoUrl: string | null;
   toolCount: number | null;
+  // False for apps that work without an account (no sign-in).
   requiresConnection: boolean | null;
-  connectionMethod: ConnectionMethod;
+  // True when the app can be connected through the hosted redirect flow.
   canConnect: boolean;
-  connectedAccountCount: number;
+  // True when this user has an active connected account for the app.
+  connected: boolean;
 };
 
 export type AppsCatalogPage = {
@@ -162,51 +149,12 @@ function toolkitLogo(toolkit: ToolkitRecord): string | null {
   }
 }
 
-function connectedAccountToolkit(
-  account: ConnectedAccountRecord
-): string | null {
-  return (
-    asString(account.toolkit?.slug) ??
-    asString(account.toolkit_slug) ??
-    asString(account.app_slug)
-  );
-}
-
-// Reads how an app signs users in from its toolkit details. Managed OAuth is
-// preferred; an app that only takes a key is "api_key".
-function readAppAuth(details: ApiRecord, toolkit: ApiRecord = {}) {
+// Whether the app needs an account. Apps with only NO_AUTH configs do not.
+function readRequiresConnection(details: ApiRecord): boolean {
   const authConfigs = asList<AuthConfigDetailsRecord>(
     details.auth_config_details ?? details.authConfigDetails
   );
-  const managedAuth = asList<ManagedAuthRecord>(
-    details.composio_managed_auth ?? toolkit.composio_managed_auth
-  );
-  const managedSchemes = asList<unknown>(
-    details.composio_managed_auth_schemes ??
-      details.composioManagedAuthSchemes ??
-      toolkit.composio_managed_auth_schemes
-  ).filter((scheme): scheme is string => typeof scheme === "string");
-
-  const requiresConnection = authConfigs.some(
-    (config) => config.mode !== "NO_AUTH"
-  );
-  const managed =
-    managedAuth.some((config) => Boolean(config.managed_app_id)) ||
-    authConfigs.some((config) => managedSchemes.includes(config.mode ?? ""));
-  const supportsApiKey = authConfigs.some(
-    (config) => (config.mode ?? "").toUpperCase() === "API_KEY"
-  );
-
-  let method: ConnectionMethod = "unsupported";
-  if (!requiresConnection) {
-    method = "none";
-  } else if (managed) {
-    method = "oauth";
-  } else if (supportsApiKey) {
-    method = "api_key";
-  }
-
-  return { method, requiresConnection, supportsApiKey };
+  return authConfigs.some((config) => config.mode !== "NO_AUTH");
 }
 
 async function getAllToolkits(): Promise<ToolkitRecord[]> {
@@ -247,29 +195,59 @@ async function getToolkitDetails(slug: string): Promise<ApiRecord | null> {
   }
 }
 
-async function getConnectedAccounts(userId: string) {
-  const accounts: ConnectedAccountRecord[] = [];
+// Creates a Composio tool-router session for the user. Sessions scope the
+// user's connected accounts, and the session's toolkit list shows their status.
+async function createUserSession(userId: string): Promise<string> {
+  const session = await requestApi<ApiRecord>("/tool_router/session", {
+    body: { user_id: userId },
+    method: "POST",
+  });
+  const sessionId = asString(session.session_id);
+  if (!sessionId) {
+    throw new AppsServiceError(
+      "The Apps service did not start a session. Please try again.",
+      502
+    );
+  }
+  return sessionId;
+}
+
+// Slugs of the toolkits this user has a live connection to, read from the
+// session so the Apps page matches what the agent can use.
+async function getConnectedToolkitSlugs(userId: string): Promise<Set<string>> {
+  const sessionId = await createUserSession(userId);
+  const slugs = new Set<string>();
   let cursor: string | undefined;
 
-  for (let page = 0; page < 20; page += 1) {
-    const params = new URLSearchParams({ limit: "100" });
-    params.append("user_ids[]", userId);
+  for (let page = 0; page < 100; page += 1) {
+    const params = new URLSearchParams({
+      is_connected: "true",
+      limit: String(SESSION_TOOLKIT_LIMIT),
+    });
     if (cursor) {
       params.set("cursor", cursor);
     }
-    // biome-ignore lint/performance/noAwaitInLoops: The next account cursor depends on the current response.
+    // biome-ignore lint/performance/noAwaitInLoops: The next cursor depends on the current response.
     const result = await requestApi<{
-      items?: ConnectedAccountRecord[];
+      items?: ApiRecord[];
       next_cursor?: string | null;
-    }>(`/connected_accounts?${params.toString()}`, { cache: "no-store" });
-    accounts.push(...(result.items ?? []));
+    }>(
+      `/tool_router/session/${encodeURIComponent(sessionId)}/toolkits?${params.toString()}`,
+      { cache: "no-store" }
+    );
+    for (const item of asList<ApiRecord>(result.items)) {
+      const slug = asString(item.slug);
+      if (slug) {
+        slugs.add(slug);
+      }
+    }
     cursor = result.next_cursor ?? undefined;
     if (!cursor) {
-      return accounts;
+      return slugs;
     }
   }
 
-  return accounts;
+  return slugs;
 }
 
 export async function getAppsCatalogPage({
@@ -287,21 +265,10 @@ export async function getAppsCatalogPage({
   sort: AppSort;
   userId: string;
 }): Promise<AppsCatalogPage> {
-  const [catalog, connectedAccounts] = await Promise.all([
+  const [catalog, connectedSlugs] = await Promise.all([
     getAllToolkits(),
-    getConnectedAccounts(userId),
+    getConnectedToolkitSlugs(userId),
   ]);
-
-  const activeConnections = new Map<string, number>();
-  for (const account of connectedAccounts) {
-    if (account.status !== "ACTIVE") {
-      continue;
-    }
-    const slug = connectedAccountToolkit(account);
-    if (slug) {
-      activeConnections.set(slug, (activeConnections.get(slug) ?? 0) + 1);
-    }
-  }
 
   const categoryCounts: Record<string, number> = {};
   for (const toolkit of catalog) {
@@ -319,7 +286,7 @@ export async function getAppsCatalogPage({
       const matchesCategory =
         !category || toolkitCategories(toolkit).includes(category);
       const matchesConnected =
-        !connectedOnly || activeConnections.has(toolkit.slug);
+        !connectedOnly || connectedSlugs.has(toolkit.slug);
       const description =
         asString(toolkit.description) ??
         asString(asRecord(toolkit.meta).description) ??
@@ -337,8 +304,7 @@ export async function getAppsCatalogPage({
     // Array.prototype.sort is stable, so names stay alphabetical within groups.
     matching.sort(
       (a, b) =>
-        Number(activeConnections.has(b.slug)) -
-        Number(activeConnections.has(a.slug))
+        Number(connectedSlugs.has(b.slug)) - Number(connectedSlugs.has(a.slug))
     );
   }
 
@@ -351,18 +317,19 @@ export async function getAppsCatalogPage({
   const detailedItems = await Promise.all(
     pageItems.map(async (toolkit): Promise<AppCatalogItem> => {
       const details = await getToolkitDetails(toolkit.slug);
-      const auth = details ? readAppAuth(details, toolkit) : null;
       const meta = asRecord(toolkit.meta ?? details?.meta);
       const toolCountValue = meta.tools_count ?? meta.toolsCount;
       const toolCount =
         typeof toolCountValue === "number" && Number.isFinite(toolCountValue)
           ? toolCountValue
           : null;
+      const requiresConnection = details
+        ? readRequiresConnection(details)
+        : null;
       return {
-        canConnect: auth?.method === "oauth" || auth?.method === "api_key",
+        canConnect: requiresConnection === true,
         category: toolkitCategories(toolkit)[0] ?? "Other",
-        connectedAccountCount: activeConnections.get(toolkit.slug) ?? 0,
-        connectionMethod: auth?.method ?? "unsupported",
+        connected: connectedSlugs.has(toolkit.slug),
         description:
           asString(toolkit.description) ??
           asString(meta.description) ??
@@ -371,7 +338,7 @@ export async function getAppsCatalogPage({
           "",
         logoUrl: toolkitLogo(toolkit),
         name: toolkit.name,
-        requiresConnection: auth ? auth.requiresConnection : null,
+        requiresConnection,
         slug: toolkit.slug,
         toolCount,
       };
@@ -389,117 +356,17 @@ export async function getAppsCatalogPage({
   };
 }
 
-function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const timeout = new Promise<never>((_, reject) => {
-    timer = setTimeout(
-      () =>
-        reject(
-          new AppsServiceError(
-            "Composio did not confirm the connection in time. Please try again.",
-            504
-          )
-        ),
-      ms
-    );
-  });
-  return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
-}
-
-// Returns the id of the API-key auth config for an app, creating one if the
-// project has none yet.
-async function findOrCreateApiKeyAuthConfigId(
-  composio: Composio,
-  slug: string
-): Promise<string | null> {
-  const list = (await composio.authConfigs.list({ toolkit: slug })) as unknown;
-  const listed = asList<ApiRecord>(
-    Array.isArray(list) ? list : asRecord(list).items
-  );
-  for (const config of listed) {
-    const mode = (
-      asString(config.authScheme) ??
-      asString(config.auth_scheme) ??
-      asString(config.mode) ??
-      ""
-    ).toUpperCase();
-    const id = asString(config.id);
-    if (mode === "API_KEY" && id) {
-      return id;
-    }
-  }
-
-  const created = await requestApi<ApiRecord>("/auth_configs", {
-    body: {
-      auth_config: {
-        authScheme: "API_KEY",
-        credentials: {},
-        name: `${slug} API key`,
-        type: "use_custom_auth",
-      },
-      toolkit: { slug },
-    },
-    method: "POST",
-  });
-  return asString(created.id) ?? asString(asRecord(created.item).id);
-}
-
-// Saves a user's API key for an app through Composio. The key is sent to
-// Composio only and is never logged or returned.
-async function connectWithApiKey(
-  slug: string,
-  userId: string,
-  apiKey: string
-): Promise<{ connected: true }> {
-  try {
-    const composio = new Composio({ apiKey: getApiKey() });
-    const authConfigId = await findOrCreateApiKeyAuthConfigId(composio, slug);
-    if (!authConfigId) {
-      throw new AppsServiceError(
-        "This app is not set up for API key connections yet.",
-        409
-      );
-    }
-    const request = await composio.connectedAccounts.initiate(
-      userId,
-      authConfigId,
-      { config: AuthScheme.APIKey({ api_key: apiKey }) }
-    );
-    const account = await withTimeout(
-      request.waitForConnection(),
-      API_KEY_CONNECT_TIMEOUT_MS
-    );
-    if ((account as { status?: string }).status !== "ACTIVE") {
-      throw new AppsServiceError(
-        "Composio did not accept that API key. Check the key and try again.",
-        400
-      );
-    }
-    return { connected: true };
-  } catch (error) {
-    if (error instanceof AppsServiceError) {
-      throw error;
-    }
-    // The original error is deliberately not attached: it may echo the key.
-    // biome-ignore lint/style/useErrorCause: See the comment above.
-    throw new AppsServiceError(
-      "Could not save that API key. Check the key and try again.",
-      400
-    );
-  }
-}
-
+// Starts the hosted connect flow for an app. The user signs in or enters
+// credentials on Composio's page and is sent back to callbackUrl.
 export async function createAppConnection({
-  apiKey,
   callbackUrl,
   slug,
   userId,
 }: {
-  apiKey?: string;
   callbackUrl: string;
   slug: string;
   userId: string;
-}): Promise<{ connected: true } | { redirectUrl: string }> {
+}): Promise<{ redirectUrl: string }> {
   const details = await getToolkitDetails(slug);
   if (!details) {
     throw new AppsServiceError(
@@ -507,28 +374,9 @@ export async function createAppConnection({
       404
     );
   }
-
-  const auth = readAppAuth(details);
-  if (!auth.requiresConnection) {
+  if (!readRequiresConnection(details)) {
     throw new AppsServiceError(
       "This app does not need an account connection.",
-      409
-    );
-  }
-
-  if (apiKey) {
-    if (!auth.supportsApiKey) {
-      throw new AppsServiceError("This app does not accept an API key.", 409);
-    }
-    return connectWithApiKey(slug, userId, apiKey);
-  }
-
-  if (auth.method === "api_key") {
-    throw new AppsServiceError("Enter the API key for this app.", 400);
-  }
-  if (auth.method !== "oauth") {
-    throw new AppsServiceError(
-      "This app requires a connection method that is not available for managed setup.",
       409
     );
   }

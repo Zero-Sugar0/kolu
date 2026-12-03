@@ -15,27 +15,16 @@ import Image from "next/image";
 import { usePathname } from "next/navigation";
 import {
   type ChangeEvent,
-  type FormEvent,
   useCallback,
   useEffect,
   useMemo,
   useState,
 } from "react";
 import useSWR from "swr";
-import { PasswordInput } from "@/components/chat/password-input";
 import { toast } from "@/components/chat/toast";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import {
   Sheet,
   SheetContent,
@@ -110,137 +99,10 @@ function AppLogo({ app }: { app: AppCatalogItem }) {
   );
 }
 
-function ApiKeyDialog({
-  app,
-  onConnected,
-  onOpenChange,
-  open,
-}: {
-  app: AppCatalogItem;
-  onConnected: () => void;
-  onOpenChange: (open: boolean) => void;
-  open: boolean;
-}) {
-  const [apiKey, setApiKey] = useState("");
-  const [submitting, setSubmitting] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  const handleKeyChange = useCallback(
-    (event: ChangeEvent<HTMLInputElement>) => setApiKey(event.target.value),
-    []
-  );
-
-  const handleOpenChange = useCallback(
-    (next: boolean) => {
-      if (!next) {
-        // Do not keep the key in memory once the dialog closes.
-        setApiKey("");
-        setError(null);
-      }
-      onOpenChange(next);
-    },
-    [onOpenChange]
-  );
-
-  const submit = useCallback(
-    async (event: FormEvent<HTMLFormElement>) => {
-      event.preventDefault();
-      setSubmitting(true);
-      setError(null);
-      try {
-        const response = await fetch(
-          `${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/api/apps`,
-          {
-            body: JSON.stringify({ apiKey, slug: app.slug }),
-            headers: { "content-type": "application/json" },
-            method: "POST",
-          }
-        );
-        const result = (await response.json()) as {
-          connected?: boolean;
-          error?: string;
-        };
-        if (!response.ok || !result.connected) {
-          throw new Error(result.error ?? "Could not connect this app.");
-        }
-        toast({
-          description: `${app.name} is connected.`,
-          type: "success",
-        });
-        handleOpenChange(false);
-        onConnected();
-      } catch (requestError) {
-        setError(
-          requestError instanceof Error
-            ? requestError.message
-            : "Could not connect this app."
-        );
-      } finally {
-        setSubmitting(false);
-      }
-    },
-    [apiKey, app.name, app.slug, handleOpenChange, onConnected]
-  );
-
-  return (
-    <Dialog onOpenChange={handleOpenChange} open={open}>
-      <DialogContent className="sm:max-w-md">
-        <form className="flex flex-col gap-4" onSubmit={submit}>
-          <DialogHeader>
-            <DialogTitle>Connect {app.name}</DialogTitle>
-            <DialogDescription>
-              Paste your {app.name} API key. It is sent to Composio to save the
-              connection and is never shown again.
-            </DialogDescription>
-          </DialogHeader>
-          <div className="flex flex-col gap-2">
-            <Label htmlFor={`api-key-${app.slug}`}>API key</Label>
-            <PasswordInput
-              autoCapitalize="none"
-              autoComplete="off"
-              autoCorrect="off"
-              id={`api-key-${app.slug}`}
-              maxLength={4000}
-              name="apiKey"
-              onChange={handleKeyChange}
-              required
-              spellCheck={false}
-              value={apiKey}
-            />
-            {error ? (
-              <p className="text-sm text-destructive" role="alert">
-                {error}
-              </p>
-            ) : null}
-          </div>
-          <DialogFooter>
-            <Button disabled={submitting || !apiKey.trim()} type="submit">
-              {submitting ? (
-                <LoaderCircleIcon
-                  className="animate-spin"
-                  data-icon="inline-start"
-                />
-              ) : null}
-              {submitting ? "Connecting…" : "Connect"}
-            </Button>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
-  );
-}
-
-function AppCard({
-  app,
-  onConnected,
-}: {
-  app: AppCatalogItem;
-  onConnected: () => void;
-}) {
+function AppCard({ app }: { app: AppCatalogItem }) {
   const [connecting, setConnecting] = useState(false);
-  const [keyDialogOpen, setKeyDialogOpen] = useState(false);
 
-  const connectWithOAuth = useCallback(async () => {
+  const connectApp = useCallback(async () => {
     setConnecting(true);
     try {
       const response = await fetch(
@@ -271,18 +133,9 @@ function AppCard({
     }
   }, [app.slug]);
 
-  const connected = app.connectedAccountCount > 0;
-  const noAccountRequired = app.connectionMethod === "none";
-  const usesApiKey = app.connectionMethod === "api_key";
+  const { connected } = app;
+  const noAccountRequired = app.requiresConnection === false;
   const connectionUnavailable = !app.canConnect && !noAccountRequired;
-
-  const onConnectClick = useCallback(() => {
-    if (usesApiKey) {
-      setKeyDialogOpen(true);
-      return;
-    }
-    connectWithOAuth();
-  }, [connectWithOAuth, usesApiKey]);
 
   return (
     <article className="group flex min-w-0 items-center gap-3 rounded-xl border border-border/70 bg-card/80 px-3 py-3 transition-colors hover:bg-card sm:gap-4 sm:px-4">
@@ -307,13 +160,6 @@ function AppCard({
             >
               No sign-in
             </Badge>
-          ) : usesApiKey ? (
-            <Badge
-              className="shrink-0 px-1.5 py-0 text-[10px]"
-              variant="outline"
-            >
-              API key
-            </Badge>
           ) : null}
         </div>
         <div className="mt-1 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
@@ -330,8 +176,7 @@ function AppCard({
           {connected ? (
             <span className="inline-flex items-center gap-1">
               <ShieldCheckIcon aria-hidden="true" className="size-3.5" />
-              {app.connectedAccountCount} account
-              {app.connectedAccountCount === 1 ? "" : "s"} linked
+              Account linked
             </span>
           ) : null}
         </div>
@@ -349,7 +194,7 @@ function AppCard({
         <Button
           className="shrink-0"
           disabled={connecting || connectionUnavailable}
-          onClick={onConnectClick}
+          onClick={connectApp}
           size="sm"
           variant={connected ? "outline" : "default"}
         >
@@ -368,14 +213,6 @@ function AppCard({
                 : "Connect"}
         </Button>
       )}
-      {usesApiKey ? (
-        <ApiKeyDialog
-          app={app}
-          onConnected={onConnected}
-          onOpenChange={setKeyDialogOpen}
-          open={keyDialogOpen}
-        />
-      ) : null}
     </article>
   );
 }
@@ -501,10 +338,6 @@ export function AppsPage() {
     } finally {
       setIsRefreshing(false);
     }
-  }, [mutate]);
-
-  const refreshAfterConnect = useCallback(() => {
-    mutate();
   }, [mutate]);
 
   const activeFilterCount = (category ? 1 : 0) + (sort === "name" ? 0 : 1);
@@ -717,11 +550,7 @@ export function AppsPage() {
           <>
             <div aria-live="polite" className="flex flex-col gap-2">
               {data.items.map((app) => (
-                <AppCard
-                  app={app}
-                  key={app.slug}
-                  onConnected={refreshAfterConnect}
-                />
+                <AppCard app={app} key={app.slug} />
               ))}
             </div>
             <nav

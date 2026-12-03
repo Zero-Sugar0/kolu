@@ -51,7 +51,6 @@ export async function GET(request: Request) {
 }
 
 const connectRequestSchema = z.object({
-  apiKey: z.string().trim().min(1).max(4000).optional(),
   slug: z
     .string()
     .min(1)
@@ -68,7 +67,6 @@ export async function POST(request: Request) {
     );
   }
 
-  // The body may hold an API key, so it is parsed here and never logged.
   let body: z.infer<typeof connectRequestSchema>;
   try {
     body = connectRequestSchema.parse(await request.json());
@@ -86,7 +84,6 @@ export async function POST(request: Request) {
     );
     callbackUrl.searchParams.set("connected", body.slug);
     const result = await createAppConnection({
-      apiKey: body.apiKey,
       callbackUrl: callbackUrl.toString(),
       slug: body.slug,
       userId: session.user.id,
