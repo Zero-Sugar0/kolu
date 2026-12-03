@@ -549,14 +549,28 @@ export async function processRecallEvent(
     .where(eq(meeting.id, item.id));
 }
 
-
-export async function sendMeetingMessage(userId: string, id: string, messageText: string) {
-  const [item] = await db.select().from(meeting).where(and(eq(meeting.id, id), eq(meeting.userId, userId))).limit(1);
-  if (!item) throw new Error("Meeting not found.");
-  if (["done", "fatal", "call_ended", "left"].includes(item.status)) throw new Error("Meeting has ended.");
+export async function sendMeetingMessage(
+  userId: string,
+  id: string,
+  messageText: string
+) {
+  const [item] = await db
+    .select()
+    .from(meeting)
+    .where(and(eq(meeting.id, id), eq(meeting.userId, userId)))
+    .limit(1);
+  if (!item) {
+    throw new Error("Meeting not found.");
+  }
+  if (["done", "fatal", "call_ended", "left"].includes(item.status)) {
+    throw new Error("Meeting has ended.");
+  }
   await recall(`/bot/${encodeURIComponent(item.botId)}/send_chat_message/`, {
+    body: JSON.stringify({
+      message: messageText.slice(0, 2000),
+      to: "everyone",
+    }),
     method: "POST",
-    body: JSON.stringify({ to: "everyone", message: messageText.slice(0, 2000) }),
   });
-  return { sent: true, meetingId: id };
+  return { meetingId: id, sent: true };
 }
