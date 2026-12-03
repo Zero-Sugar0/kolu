@@ -31,7 +31,10 @@ export async function POST(request: Request) {
     }
   } catch (error) {
     console.error("[recall] QStash signature verification failed", error);
-    return Response.json({ error: "Invalid QStash signature." }, { status: 401 });
+    return Response.json(
+      { error: "Invalid QStash signature." },
+      { status: 401 }
+    );
   }
 
   let eventId: string;
@@ -51,7 +54,10 @@ export async function POST(request: Request) {
     }
     ({ eventId } = body as { eventId: string });
   } catch {
-    return Response.json({ error: "Invalid worker payload." }, { status: 400 });
+    return Response.json(
+      { error: "Invalid worker payload." },
+      { status: 400 }
+    );
   }
 
   const now = new Date();
@@ -119,11 +125,17 @@ export async function POST(request: Request) {
     await db
       .update(recallWebhookEvent)
       .set({
-        error: error instanceof Error ? error.message.slice(0, 2000) : "Unknown error",
+        error:
+          error instanceof Error
+            ? error.message.slice(0, 2000)
+            : "Unknown error",
         status: "pending",
         updatedAt: new Date(),
       })
       .where(eq(recallWebhookEvent.id, eventId));
-    return Response.json({ error: "Recall event processing failed." }, { status: 500 });
+    return Response.json(
+      { error: "Recall event processing failed." },
+      { status: 500 }
+    );
   }
 }
