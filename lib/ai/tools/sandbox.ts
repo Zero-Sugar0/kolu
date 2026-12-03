@@ -25,14 +25,8 @@ function workspacePath(path: string) {
   const resolved = path.startsWith("/")
     ? posix.normalize(path)
     : posix.resolve("/workspace", path);
-  if (
-    !path.startsWith("/") &&
-    resolved !== "/workspace" &&
-    !resolved.startsWith("/workspace/")
-  ) {
-    throw new Error(
-      "Relative file paths must stay inside the persistent /workspace directory."
-    );
+  if (resolved !== "/workspace" && !resolved.startsWith("/workspace/")) {
+    throw new Error("Sandbox file paths must stay inside /workspace.");
   }
   return resolved;
 }
@@ -264,7 +258,7 @@ export function createSandboxTools(userId: string) {
 
     sandboxRun: tool({
       description:
-        "Run a shell command in a sandbox and return its exit code and output. Use it to install packages, run scripts, start servers (in the background with nohup or &) and build apps.",
+        "Run a shell command inside the user's isolated sandbox workspace and return its exit code and output. Use it for requested installs, scripts, tests and builds; set cwd to a directory under /workspace. Do not access secrets or files outside /workspace.",
       execute: async (input) => {
         try {
           const { sandbox } = await getOwnedSandbox(userId, input.sandboxId);

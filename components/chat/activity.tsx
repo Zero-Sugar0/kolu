@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  ChevronDownIcon,
   CircleAlertIcon,
   CircleCheckIcon,
   CircleIcon,
@@ -78,6 +79,48 @@ function asRecord(value: unknown): Record<string, unknown> {
 
 function str(value: unknown, fallback = "") {
   return typeof value === "string" && value.length > 0 ? value : fallback;
+}
+
+const MAX_VISIBLE_OUTPUT_CHARS = 6000;
+const SENSITIVE_KEY = /token|secret|password|authorization|cookie|api[_-]?key/i;
+const BINARY_KEY = /^(screenshot|image|audio|bytes)$/i;
+
+function sanitizeOutput(value: unknown, depth = 0): unknown {
+  if (depth > 6) {
+    return "[nested output omitted]";
+  }
+  if (typeof value === "string") {
+    return value
+      .replace(/(Bearer\s+)[^\s]+/gi, "$1[redacted]")
+      .slice(0, MAX_VISIBLE_OUTPUT_CHARS);
+  }
+  if (Array.isArray(value)) {
+    return value.slice(0, 40).map((item) => sanitizeOutput(item, depth + 1));
+  }
+  if (value && typeof value === "object") {
+    return Object.fromEntries(
+      Object.entries(value as Record<string, unknown>).map(([key, item]) => [
+        key,
+        SENSITIVE_KEY.test(key)
+          ? "[redacted]"
+          : BINARY_KEY.test(key)
+            ? "[binary data omitted]"
+            : sanitizeOutput(item, depth + 1),
+      ])
+    );
+  }
+  return value;
+}
+
+function formatOutput(value: unknown) {
+  const safeValue = sanitizeOutput(value);
+  const text =
+    typeof safeValue === "string"
+      ? safeValue
+      : (JSON.stringify(safeValue, null, 2) ?? String(safeValue));
+  return text.length > MAX_VISIBLE_OUTPUT_CHARS
+    ? `${text.slice(0, MAX_VISIBLE_OUTPUT_CHARS)}\n… output truncated`
+    : text;
 }
 
 // 90 -> "1m 30s", 300 -> "5m", 45 -> "45s"
@@ -241,11 +284,19 @@ function copyFor(name: string, input: Record<string, unknown>): Copy {
       return { done: "Calculated a date", running: "Calculating a date" };
     default: {
       const label = name
-        .replace(/([a-z])([A-Z])/g, "$1 $2")
-        .replace(/[_-]/g, " ")
+        .replace(/^COMPOSIO[_-]?/i, "")
+        .replace(/([a-z0-9])([A-Z])/g, "$1 $2")
+        .replace(/[_-]+/g, " ")
+        .trim()
         .toLowerCase();
-      const title = label.charAt(0).toUpperCase() + label.slice(1);
-      return { done: title, running: title };
+      const title = label
+        .split(/\s+/)
+        .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+        .join(" ");
+      const meta = str(
+        input.query ?? input.path ?? input.url ?? input.action ?? input.resource
+      );
+      return { done: title, meta: meta || undefined, running: title };
     }
   }
 }
@@ -276,15 +327,19 @@ function toStep(part: AnyToolPart): Step {
     return {
       ...base,
       body: part.errorText
-        ? { label: "Error", text: part.errorText }
+        ? { label: "Error", text: formatOutput(part.errorText) }
         : undefined,
       detail: copy.done,
       status: "error",
-    } as Step;
+    };
   }
 
   if (part.state === "output-available") {
-    const error = str(output.error);
+    const error = output.error
+      ? typeof output.error === "string"
+        ? output.error
+        : formatOutput(output.error)
+      : "";
     const exitCode = typeof output.exitCode === "number" ? output.exitCode : 0;
     if (error || exitCode !== 0) {
       const message = error || `Exited with code ${exitCode}`;
@@ -293,7 +348,9 @@ function toStep(part: AnyToolPart): Step {
         ...base,
         body: {
           label: "Error",
-          text: stdout ? `${message}\n\n${stdout}` : message,
+          text: stdout
+            ? `${formatOutput(message)}\n\n${formatOutput(stdout)}`
+            : formatOutput(message),
         },
         detail: copy.done,
         status: "error",
@@ -301,11 +358,12 @@ function toStep(part: AnyToolPart): Step {
     }
 
     const body =
-      name === "sandboxRun" && str(output.output)
-        ? { label: "Output", text: str(output.output) }
-        : name === "sandboxReadFile" && str(output.content)
-          ? { label: "Contents", text: str(output.content) }
-          : undefined;
+      part.output === undefined || part.output === null
+        ? undefined
+        : {
+            label: name.startsWith("sandbox") ? "Output" : "Result",
+            text: formatOutput(part.output),
+          };
 
     return {
       ...base,
@@ -339,7 +397,7 @@ function StepIcon({ name, status }: { name: string; status: StepStatus }) {
 
 function StepRow({ step }: { step: Step }) {
   const [open, setOpen] = useState<boolean>();
-  const expanded = open ?? step.status === "error";
+  const expanded = open ?? false;
   const line = (
     <TraceLine status={step.status}>
       <TraceIcon>
@@ -352,7 +410,9 @@ function StepRow({ step }: { step: Step }) {
         </TraceDescription>
       ) : null}
       {step.status === "error" ? (
-        <TraceDescription className="text-destructive">Failed</TraceDescription>
+        <TraceDescription className="rounded-sm bg-destructive/10 px-2 py-0.5 text-destructive">
+          Failed
+        </TraceDescription>
       ) : null}
     </TraceLine>
   );
@@ -378,6 +438,9 @@ function StepRow({ step }: { step: Step }) {
 function summarize(steps: Step[]) {
   const running = steps.filter((step) => step.status === "running").length;
   const failed = steps.filter((step) => step.status === "error").length;
+  const commandCount = steps.filter(
+    (step) => step.name === "sandboxRun"
+  ).length;
   const total = steps.length;
   if (running > 0) {
     return {
@@ -387,12 +450,15 @@ function summarize(steps: Step[]) {
   }
   if (failed > 0) {
     return {
-      label: `${total} ${total === 1 ? "step" : "steps"} · ${failed} failed`,
+      label: `${total} ${total === 1 ? "tool" : "tools"} · ${failed} failed`,
       status: "error" as const,
     };
   }
   return {
-    label: `${total} ${total === 1 ? "step" : "steps"} completed`,
+    label:
+      commandCount > 0
+        ? `Ran ${commandCount} ${commandCount === 1 ? "command" : "commands"} · used ${total} ${total === 1 ? "tool" : "tools"}`
+        : `Used ${total} ${total === 1 ? "tool" : "tools"}`,
     status: undefined,
   };
 }
@@ -409,7 +475,7 @@ export function ActivityTrace({
   const steps = useMemo(() => parts.map(toStep), [parts]);
   const summary = summarize(steps);
   const [open, setOpen] = useState<boolean>();
-  const expanded = open ?? (streaming || summary.status === "error");
+  const expanded = open ?? streaming;
 
   return (
     <Trace>
@@ -426,6 +492,7 @@ export function ActivityTrace({
               )}
             </TraceIcon>
             <TraceTitle>{summary.label}</TraceTitle>
+            <ChevronDownIcon className="size-4 shrink-0 transition-transform group-data-[state=open]:rotate-180" />
           </TraceLine>
         </TraceCollapsibleTrigger>
         <TraceCollapsibleContent>

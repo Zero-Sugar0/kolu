@@ -19,6 +19,12 @@ export const ALWAYS_ON_TOOLS = [
   "updateDocument",
   "requestSuggestions",
   "getWeather",
+  "sandboxCreate",
+  "sandboxList",
+  "sandboxRun",
+  "sandboxReadFile",
+  "sandboxWriteFile",
+  "sandboxListFiles",
 ] as const;
 
 // Composio's meta-tools (search, connections, execution) back the Apps flow,
