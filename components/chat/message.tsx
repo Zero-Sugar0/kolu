@@ -27,6 +27,7 @@ import { DocumentPreview } from "./document-preview";
 import { MessageActions } from "./message-actions";
 import { MessageReasoning } from "./message-reasoning";
 import { PreviewAttachment } from "./preview-attachment";
+import { type SubagentPart, SubagentRun } from "./subagent-run";
 import { ChartResult, DiagramResult } from "./visualization-results";
 import { Weather } from "./weather";
 
@@ -238,6 +239,14 @@ const PurePreviewMessage = ({
         >
           <MessageResponse>{sanitizeText(part.text)}</MessageResponse>
         </MessageContent>
+      );
+    }
+
+    if (type === "tool-delegate") {
+      return (
+        <div key={key}>
+          <SubagentRun part={part as unknown as SubagentPart} />
+        </div>
       );
     }
 

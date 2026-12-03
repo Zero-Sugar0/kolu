@@ -1,0 +1,75 @@
+import "server-only";
+
+import {
+  type LanguageModel,
+  readUIMessageStream,
+  type ToolSet,
+  tool,
+  toUIMessageStream,
+  type UIMessage,
+} from "ai";
+import { z } from "zod";
+import {
+  AGENT_NAMES,
+  createAgent,
+  type SubagentProviderOptions,
+} from "@/lib/ai/subagents/agents";
+import { AGENTS } from "@/lib/ai/subagents/departments";
+
+const NO_SUMMARY = "The agent returned no summary.";
+
+const AGENT_GUIDE = AGENTS.map((agent) => `${agent.name} (${agent.role})`).join(
+  "; "
+);
+
+// One tool for every agent. The chosen agent runs with its own context. The UI
+// gets its whole run as it happens, and the main model gets only the summary.
+export function createSubagentTools({
+  apps,
+  model,
+  modelId,
+  providerOptions,
+  userId,
+}: {
+  userId: string;
+  modelId: string;
+  providerOptions?: SubagentProviderOptions;
+  model?: LanguageModel;
+  apps?: ToolSet;
+}) {
+  const deps = { apps, model, modelId, providerOptions, userId };
+
+  const delegate = tool({
+    description: `Hand a task to an agent in a department. Use research-manager for complex research: it plans, gives parts to its specialists and checks the work before it answers. Use a specialist directly for a simple lookup. Agents: ${AGENT_GUIDE}.`,
+    async *execute({ agent, task }, { abortSignal }) {
+      const runner = createAgent(agent, deps);
+      const result = await runner.stream({ abortSignal, prompt: task });
+
+      for await (const message of readUIMessageStream({
+        stream: toUIMessageStream({ stream: result.stream }),
+      })) {
+        yield message;
+      }
+    },
+    inputSchema: z.object({
+      agent: z.enum(AGENT_NAMES),
+      task: z
+        .string()
+        .min(1)
+        .max(3000)
+        .describe("The task, with the context the agent needs"),
+    }),
+    toModelOutput: ({ output }) => {
+      const message = output as UIMessage | undefined;
+      const lastText = message?.parts.findLast(
+        (part) => part.type === "text" && part.text.trim().length > 0
+      );
+      return {
+        type: "text",
+        value: lastText && "text" in lastText ? lastText.text : NO_SUMMARY,
+      };
+    },
+  });
+
+  return { delegate };
+}

@@ -46,6 +46,7 @@ import { createMemoryFileTools } from "@/lib/ai/tools/memory-files";
 import { createReportTools } from "@/lib/ai/tools/report";
 import { requestSuggestions } from "@/lib/ai/tools/request-suggestions";
 import { createSandboxTools } from "@/lib/ai/tools/sandbox";
+import { createSubagentTools } from "@/lib/ai/tools/subagents";
 import { createTimerTools } from "@/lib/ai/tools/timers";
 import { updateDocument } from "@/lib/ai/tools/update-document";
 import { renderChart, renderDiagram } from "@/lib/ai/tools/visualizations";
@@ -327,6 +328,12 @@ export async function POST(request: Request) {
           await ensureDefaultMemoryFiles(session.user.id);
           memoryFiles = await listMemoryFiles(session.user.id);
         }
+        const providerOptions = {
+          ...(modelConfig?.gatewayOrder && {
+            gateway: { order: modelConfig.gatewayOrder },
+          }),
+          ...getReasoningProviderOptions(modelConfig),
+        };
         // Every tool is registered here. The model sees hints for the rest
         // and loads full schemas with findTools (see lib/ai/tool-pool.ts).
         const registeredTools = {
@@ -346,6 +353,14 @@ export async function POST(request: Request) {
             ? createChuskyTools(session.user.id)
             : {}),
           ...createTimerTools(session.user.id, id),
+          ...(supportsTools
+            ? createSubagentTools({
+                apps: appsTools,
+                modelId: chatModel,
+                providerOptions,
+                userId: session.user.id,
+              })
+            : {}),
           getWeather,
           renderChart,
           renderDiagram,
@@ -415,12 +430,7 @@ export async function POST(request: Request) {
           prepareStep: supportsTools
             ? poolPrepareStep(tools)
             : () => ({ activeTools: [] }),
-          providerOptions: {
-            ...(modelConfig?.gatewayOrder && {
-              gateway: { order: modelConfig.gatewayOrder },
-            }),
-            ...getReasoningProviderOptions(modelConfig),
-          },
+          providerOptions,
           stopWhen: isStepCount(5),
           telemetry: {
             functionId: "stream-text",
