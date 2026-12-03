@@ -431,15 +431,17 @@ const PurePreviewMessage = ({
         .map((item) => findHostedConnectionUrl(item.output))
         .filter((url): url is string => Boolean(url));
 
-      const pendingApprovals = activityParts.filter((item) => {
-        const approval = (item as { approval?: { id?: string } }).approval;
-        return item.state === "approval-requested" && Boolean(approval?.id);
+      const pendingApprovals = activityParts.flatMap((item) => {
+        const { approval } = item as { approval?: { id?: string } };
+        return item.state === "approval-requested" && approval?.id
+          ? [{ approvalId: approval.id, item }]
+          : [];
       });
 
       return (
         <div className="flex w-full flex-col gap-2" key={key}>
           <ActivityTrace parts={activityParts} streaming={isLoading} />
-          {pendingApprovals.map((item) => (
+          {pendingApprovals.map(({ approvalId, item }) => (
             <div
               className="flex flex-col rounded-xl border bg-card"
               key={item.toolCallId}
@@ -449,9 +451,7 @@ const PurePreviewMessage = ({
               </p>
               <ToolApprovalActions
                 addToolApprovalResponse={addToolApprovalResponse}
-                approvalId={
-                  (item as unknown as { approval: { id: string } }).approval.id
-                }
+                approvalId={approvalId}
               />
             </div>
           ))}
