@@ -156,8 +156,16 @@ export function AppSidebar({ user }: { user: User | undefined }) {
                 ) : null}
                 {user ? (
                   <SidebarMenuItem>
-                    <SidebarMenuButton asChild className="rounded-lg text-sidebar-foreground/70 transition-colors duration-150 hover:bg-sidebar-accent/50 hover:text-sidebar-foreground" isActive={pathname.replace(/\/$/, "") === "/meetings"} tooltip="Meetings">
-                      <Link href="/meetings" onClick={closeMobile}><CalendarDaysIcon /><span>Meetings</span></Link>
+                    <SidebarMenuButton
+                      asChild
+                      className="rounded-lg text-sidebar-foreground/70 transition-colors duration-150 hover:bg-sidebar-accent/50 hover:text-sidebar-foreground"
+                      isActive={pathname.replace(/\/$/, "") === "/meetings"}
+                      tooltip="Meetings"
+                    >
+                      <Link href="/meetings" onClick={closeMobile}>
+                        <CalendarDaysIcon />
+                        <span>Meetings</span>
+                      </Link>
                     </SidebarMenuButton>
                   </SidebarMenuItem>
                 ) : null}
