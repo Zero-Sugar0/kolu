@@ -13,7 +13,12 @@ import {
   ToolInput,
   ToolOutput,
 } from "../ai-elements/tool";
-import { ActivityTrace, type AnyToolPart, isActivityPart } from "./activity";
+import {
+  ActivityTrace,
+  type AnyToolPart,
+  approvalLabel,
+  isActivityPart,
+} from "./activity";
 import { useDataStream } from "./data-stream-provider";
 import { DocumentToolResult } from "./document";
 import { DocumentPreview } from "./document-preview";
@@ -91,7 +96,7 @@ function ToolApprovalActions({
     addToolApprovalResponse({
       approved: false,
       id: approvalId,
-      reason: "User denied weather lookup",
+      reason: "User denied the request",
     });
   }, [addToolApprovalResponse, approvalId]);
 
@@ -393,9 +398,30 @@ const PurePreviewMessage = ({
         .map((item) => findHostedConnectionUrl(item.output))
         .filter((url): url is string => Boolean(url));
 
+      const pendingApprovals = activityParts.filter((item) => {
+        const approval = (item as { approval?: { id?: string } }).approval;
+        return item.state === "approval-requested" && Boolean(approval?.id);
+      });
+
       return (
         <div className="flex w-full flex-col gap-2" key={key}>
           <ActivityTrace parts={activityParts} streaming={isLoading} />
+          {pendingApprovals.map((item) => (
+            <div
+              className="flex flex-col rounded-xl border bg-card"
+              key={item.toolCallId}
+            >
+              <p className="px-4 pt-3 text-sm">
+                Allow this? {approvalLabel(item)}
+              </p>
+              <ToolApprovalActions
+                addToolApprovalResponse={addToolApprovalResponse}
+                approvalId={
+                  (item as unknown as { approval: { id: string } }).approval.id
+                }
+              />
+            </div>
+          ))}
           {connectionUrls.map((url) => (
             <a
               className="inline-flex min-h-10 w-fit items-center rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground transition-opacity hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
