@@ -84,3 +84,17 @@ export function isMeetingVoice(value: unknown): value is MeetingVoiceId {
     MEETING_VOICES.some((voice) => voice.id === value)
   );
 }
+
+/**
+ * Conservative defaults for Kolu's meeting-specific conversational behavior.
+ * Recall forwards this provider block to Deepgram's Voice Agent Settings.
+ */
+export const MEETING_THINK_LIVE_PROVIDER = {
+  agent_backchannel_sensitivity: 0.3,
+  frustration_max_count: 2,
+  presence_check_interval_ms: 8000,
+  presence_check_max_count: 1,
+  restricted_terms: ["human", "transfer"],
+  type: "deepgram",
+  version: "v1",
+} as const;
