@@ -136,6 +136,7 @@ export async function runChatToolStep(args: {
 export async function persistDurableReplyStep(args: {
   chatId: string;
   messageId: string;
+  failureText?: string;
   runId: string;
   status: "completed" | "failed";
 }): Promise<void> {
@@ -155,9 +156,11 @@ export async function persistDurableReplyStep(args: {
   );
   // A failed reply with no text would save as an empty bubble, which vanishes
   // on refresh. Say what happened instead.
-  const failureText = [
+  const failureParts = [
     {
-      text: "The reply was interrupted before it finished. Please try again.",
+      text:
+        args.failureText ??
+        "The reply was interrupted before it finished. Please try again.",
       type: "text" as const,
     },
   ];
@@ -170,7 +173,7 @@ export async function persistDurableReplyStep(args: {
       id: args.messageId,
       parts: [
         ...replyParts,
-        ...(args.status === "failed" && !hasText ? failureText : []),
+        ...(args.status === "failed" && !hasText ? failureParts : []),
         {
           data: { status: args.status },
           id: `stream-status-${args.messageId}`,

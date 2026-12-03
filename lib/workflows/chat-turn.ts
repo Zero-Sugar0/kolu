@@ -2,6 +2,7 @@ import { type ModelCallStreamPart, WorkflowAgent } from "@ai-sdk/workflow";
 import { isStepCount, type ModelMessage } from "ai";
 import { getWorkflowMetadata, getWritable } from "workflow";
 import type { ChatToolContext } from "@/lib/ai/chat-tools";
+import { formatModelError } from "@/lib/ai/model-errors";
 import { activeToolNames, withToolFinder } from "@/lib/ai/tool-pool";
 import {
   bridgeToolManifest,
@@ -19,6 +20,7 @@ export type DurableChatInput = {
   manifest: ToolManifestEntry[];
   maxSteps: number;
   messages: ModelMessage[];
+  modelName: string;
 };
 
 // One chat turn as a durable run. Each model call is a step, and each tool
@@ -55,19 +57,23 @@ export async function durableChatTurn(input: DurableChatInput) {
   });
 
   let status: "completed" | "failed" = "completed";
+  let failureText: string | undefined;
   try {
     await agent.stream({
       messages: input.messages,
       writable: getWritable<ModelCallStreamPart>(),
     });
-  } catch {
+  } catch (error) {
     status = "failed";
+    // Only the text is kept: an error object cannot be stored in a run.
+    failureText = formatModelError(error, input.modelName);
   }
 
   // The workflow saves its own reply from its run stream, so the reply is kept
   // even if the browser tab closed during the run.
   await persistDurableReplyStep({
     chatId: input.context.chatId,
+    failureText,
     messageId: input.assistantMessageId,
     runId: workflowRunId,
     status,
