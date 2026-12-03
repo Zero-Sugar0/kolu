@@ -1,7 +1,7 @@
 "use client";
 
 import type { UseChatHelpers } from "@ai-sdk/react";
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { useDataStream } from "@/components/chat/data-stream-provider";
 import type { ChatMessage } from "@/lib/types";
 
@@ -19,24 +19,29 @@ export function useAutoResume({
   setMessages,
 }: UseAutoResumeParams) {
   const { dataStream } = useDataStream();
+  const resumedMessageRef = useRef<string | null>(null);
+  const lastMessage = initialMessages.at(-1);
+  const hasPendingAssistantStream =
+    lastMessage?.role === "assistant" &&
+    lastMessage.parts.some(
+      (part) =>
+        part.type === "data-streamStatus" && part.data.status === "streaming"
+    );
+  const shouldResume =
+    lastMessage?.role === "user" || hasPendingAssistantStream;
+  const resumeKey = shouldResume ? (lastMessage?.id ?? null) : null;
 
   useEffect(() => {
-    if (!autoResume) {
+    if (!autoResume || !resumeKey || resumedMessageRef.current === resumeKey) {
       return;
     }
 
-    const mostRecentMessage = initialMessages.at(-1);
-
-    if (mostRecentMessage?.role === "user") {
-      resumeStream();
-    }
-  }, [autoResume, initialMessages.at, resumeStream]);
+    resumedMessageRef.current = resumeKey;
+    resumeStream();
+  }, [autoResume, resumeKey, resumeStream]);
 
   useEffect(() => {
-    if (!dataStream) {
-      return;
-    }
-    if (dataStream.length === 0) {
+    if (!dataStream?.length) {
       return;
     }
 
