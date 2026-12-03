@@ -402,7 +402,7 @@ export function verifyRequestFromRecall({
   const timestamp = headers["webhook-timestamp"] ?? headers["svix-timestamp"];
   const signatureHeader =
     headers["webhook-signature"] ?? headers["svix-signature"];
-  if (!secret || !secret.startsWith("whsec_")) {
+  if (!secret?.startsWith("whsec_")) {
     throw new Error("Recall verification secret is missing or invalid.");
   }
   if (
