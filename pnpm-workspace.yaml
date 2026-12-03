@@ -4,10 +4,11 @@ allowBuilds:
   protobufjs: true
   sharp: false
 minimumReleaseAgeExclude:
-  - '@ai-sdk/gateway@4.0.160'
+  - '@ai-sdk/gateway@4.0.160 || 4.0.161'
   - '@ai-sdk/provider-utils@5.0.87'
   - '@ai-sdk/provider@4.0.40'
-  - ai@7.0.187
+  - ai@7.0.187 || 7.0.188
   - '@ai-sdk/mcp@2.0.108'
   - '@ai-sdk/react@4.0.192'
   - '@ai-sdk/otel@1.0.187'
+  - '@ai-sdk/workflow@2.0.120'

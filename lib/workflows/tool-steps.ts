@@ -1,0 +1,117 @@
+import { asSchema, type UIMessageChunk, type UIMessageStreamWriter } from "ai";
+import type { Session } from "next-auth";
+import { getWritable } from "workflow";
+import { buildChatTools, type ChatToolContext } from "@/lib/ai/chat-tools";
+import { getAppsAgentTools } from "@/lib/ai/tools/apps";
+import type { ChatMessage } from "@/lib/types";
+import {
+  settleToolOutput,
+  type ToolManifestEntry,
+  type ToolStepResult,
+} from "@/lib/workflows/tool-bridge";
+
+// Steps below run with full Node.js access. Each one rebuilds the chat tools
+// from the serializable context, so no closure has to cross the workflow
+// boundary.
+
+async function buildToolsForStep(
+  context: ChatToolContext,
+  dataStream: UIMessageStreamWriter<ChatMessage> | null
+) {
+  const apps = context.supportsTools
+    ? await getAppsAgentTools(context.userId)
+    : {};
+  // Tools only read session.user, so a minimal session stands in for the
+  // request's session inside a step.
+  const session = {
+    expires: new Date(0).toISOString(),
+    user: { id: context.userId, type: context.userType },
+  } as unknown as Session;
+  return buildChatTools({
+    apps,
+    context,
+    dataStream: dataStream as UIMessageStreamWriter<ChatMessage>,
+    session,
+  });
+}
+
+export async function resolveToolManifestStep(
+  context: ChatToolContext
+): Promise<ToolManifestEntry[]> {
+  "use step";
+
+  const tools = await buildToolsForStep(context, null);
+  return Promise.all(
+    Object.entries(tools).map(async ([name, tool]) => {
+      const description =
+        typeof tool.description === "function"
+          ? tool.description({ context: undefined })
+          : tool.description;
+      // The schema is a value, a promise, or a function, so resolve it here.
+      const rawSchema = asSchema(tool.inputSchema).jsonSchema as unknown;
+      const inputSchema = (
+        typeof rawSchema === "function"
+          ? await (rawSchema as () => unknown)()
+          : await rawSchema
+      ) as Record<string, unknown>;
+      return { description: description ?? "", inputSchema, name };
+    })
+  );
+}
+
+export async function runChatToolStep(args: {
+  context: ChatToolContext;
+  toolName: string;
+  toolCallId: string;
+  input: unknown;
+}): Promise<ToolStepResult> {
+  "use step";
+
+  const writer = getWritable<UIMessageChunk>().getWriter();
+  try {
+    // Document tools call dataStream.write(); here that goes to the run's stream.
+    const dataStream = {
+      write: (chunk: UIMessageChunk) => writer.write(chunk),
+    } as unknown as UIMessageStreamWriter<ChatMessage>;
+    const tools = await buildToolsForStep(args.context, dataStream);
+    const tool = tools[args.toolName];
+    if (!tool?.execute) {
+      return {
+        modelOutput: null,
+        output: { error: `Tool ${args.toolName} is not available.` },
+      };
+    }
+
+    // The workflow side sends schemas as JSON Schema only, so the original
+    // zod schema checks the input here, and a bad input goes back to the model.
+    const checked = await asSchema(tool.inputSchema).validate?.(args.input);
+    if (checked && !checked.success) {
+      return {
+        modelOutput: null,
+        output: {
+          error: `Invalid input for ${args.toolName}: ${String(checked.error)}`,
+        },
+      };
+    }
+    const input = checked?.success ? checked.value : args.input;
+
+    const raw = await tool.execute(
+      input as never,
+      {
+        messages: [],
+        toolCallId: args.toolCallId,
+      } as never
+    );
+    const output = await settleToolOutput(raw);
+    const modelOutput = tool.toModelOutput
+      ? await tool.toModelOutput({
+          input: input as never,
+          output: output as never,
+          toolCallId: args.toolCallId,
+        } as never)
+      : null;
+    return { modelOutput: modelOutput ?? null, output };
+  } finally {
+    writer.releaseLock();
+  }
+}

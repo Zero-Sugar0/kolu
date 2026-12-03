@@ -19,12 +19,14 @@
     "test": "export PLAYWRIGHT=True && pnpm exec playwright test",
     "test:business": "tsx --test lib/business/*.test.ts",
     "test:computer": "tsx --test lib/sandbox/*.test.ts",
-    "test:subagents": "tsx --conditions=react-server --test lib/ai/subagents/*.test.ts"
+    "test:subagents": "tsx --conditions=react-server --test lib/ai/subagents/*.test.ts",
+    "test:workflows": "tsx --test lib/workflows/*.test.ts"
   },
   "dependencies": {
     "@ai-sdk/otel": "1.0.187",
     "@ai-sdk/provider": "4.0.40",
     "@ai-sdk/react": "4.0.192",
+    "@ai-sdk/workflow": "2.0.120",
     "@codemirror/lang-python": "^6.2.1",
     "@codemirror/state": "^6.7.0",
     "@codemirror/theme-one-dark": "^6.1.3",
@@ -44,7 +46,7 @@
     "@vercel/blob": "^0.24.1",
     "@vercel/functions": "^3.7.5",
     "@vercel/otel": "^1.12.0",
-    "ai": "7.0.187",
+    "ai": "7.0.188",
     "bcrypt-ts": "^8.0.1",
     "botid": "^1.5.11",
     "class-variance-authority": "^0.7.1",
@@ -93,6 +95,7 @@
     "tailwindcss-animate": "^1.0.7",
     "use-stick-to-bottom": "^1.1.6",
     "usehooks-ts": "^3.1.1",
+    "workflow": "^5.8.2",
     "zod": "^4.4.3"
   },
   "devDependencies": {

@@ -1,0 +1,54 @@
+import { type ModelCallStreamPart, WorkflowAgent } from "@ai-sdk/workflow";
+import { isStepCount, type ModelMessage } from "ai";
+import { getWritable } from "workflow";
+import type { ChatToolContext } from "@/lib/ai/chat-tools";
+import { getLanguageModel } from "@/lib/ai/providers";
+import { activeToolNames, withToolFinder } from "@/lib/ai/tool-pool";
+import {
+  bridgeToolManifest,
+  type ToolManifestEntry,
+} from "@/lib/workflows/tool-bridge";
+import { runChatToolStep } from "@/lib/workflows/tool-steps";
+
+export type DurableChatInput = {
+  context: ChatToolContext;
+  instructions: string;
+  manifest: ToolManifestEntry[];
+  maxSteps: number;
+  messages: ModelMessage[];
+};
+
+// One chat turn as a durable run. Each model call is a step, and each tool
+// call runs as a step with retries, so a crash or redeploy resumes the turn
+// instead of losing it. The model can take as many steps as maxSteps allows,
+// where the legacy route stops after 5.
+export async function durableChatTurn(input: DurableChatInput) {
+  "use workflow";
+
+  const tools = withToolFinder(
+    bridgeToolManifest(input.manifest, (args) =>
+      runChatToolStep({ context: input.context, ...args })
+    )
+  );
+
+  const agent = new WorkflowAgent({
+    instructions: input.instructions,
+    model: getLanguageModel(input.context.modelId),
+    // WorkflowAgent hands prepareStep provider-format messages. Their tool
+    // results have the same shape poolPrepareStep reads, so it is safe to cast.
+    prepareStep: ({ messages }) => ({
+      activeTools: activeToolNames(
+        tools,
+        messages as unknown as ModelMessage[]
+      ),
+    }),
+    providerOptions: input.context.providerOptions as never,
+    stopWhen: isStepCount(input.maxSteps),
+    tools,
+  });
+
+  await agent.stream({
+    messages: input.messages,
+    writable: getWritable<ModelCallStreamPart>(),
+  });
+}

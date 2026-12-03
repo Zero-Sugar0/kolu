@@ -1,3 +1,4 @@
+import { createModelCallToUIChunkTransform } from "@ai-sdk/workflow";
 import { geolocation, ipAddress } from "@vercel/functions";
 import {
   convertToModelMessages,
@@ -11,7 +12,9 @@ import {
 import { checkBotId } from "botid/server";
 import { after } from "next/server";
 import { createResumableStreamContext } from "resumable-stream";
+import { start } from "workflow/api";
 import { auth, type UserType } from "@/app/(auth)/auth";
+import { buildChatTools, type ChatToolContext } from "@/lib/ai/chat-tools";
 import { entitlementsByUserType } from "@/lib/ai/entitlements";
 import { generateTitleFromUserMessage } from "@/lib/ai/generate-title";
 import {
@@ -31,25 +34,11 @@ import {
   withToolFinder,
 } from "@/lib/ai/tool-pool";
 import { getAppsAgentTools } from "@/lib/ai/tools/apps";
-import { createBusinessTools } from "@/lib/ai/tools/business";
 import {
   CHUSKY_ENABLED,
   CHUSKY_GUIDE,
   chuskyApprovalRules,
-  createChuskyTools,
 } from "@/lib/ai/tools/chuskybrowser/for-user";
-import { createDocument } from "@/lib/ai/tools/create-document";
-import { editDocument } from "@/lib/ai/tools/edit-document";
-import { getWeather } from "@/lib/ai/tools/get-weather";
-import { createMeetingTools } from "@/lib/ai/tools/meetings";
-import { createMemoryFileTools } from "@/lib/ai/tools/memory-files";
-import { createReportTools } from "@/lib/ai/tools/report";
-import { requestSuggestions } from "@/lib/ai/tools/request-suggestions";
-import { createSandboxTools } from "@/lib/ai/tools/sandbox";
-import { createSubagentTools } from "@/lib/ai/tools/subagents";
-import { createTimerTools } from "@/lib/ai/tools/timers";
-import { updateDocument } from "@/lib/ai/tools/update-document";
-import { renderChart, renderDiagram } from "@/lib/ai/tools/visualizations";
 import {
   ensureDefaultMemoryFiles,
   listMemoryFiles,
@@ -72,6 +61,9 @@ import { KoluError } from "@/lib/errors";
 import { checkIpRateLimit } from "@/lib/ratelimit";
 import type { ChatMessage, WaitingStatusData } from "@/lib/types";
 import { convertToUIMessages, generateUUID } from "@/lib/utils";
+import { durableChatTurn } from "@/lib/workflows/chat-turn";
+import { bridgeToolManifest } from "@/lib/workflows/tool-bridge";
+import { resolveToolManifestStep } from "@/lib/workflows/tool-steps";
 import { type PostRequestBody, postRequestBodySchema } from "./schema";
 
 export const maxDuration = 60;
@@ -110,6 +102,36 @@ function getStreamContext() {
 }
 
 export { getStreamContext };
+
+function isDurableChatEnabled() {
+  return process.env.DURABLE_CHAT === "1";
+}
+
+// Steps per durable turn. The legacy path stops after 5 steps; a durable turn
+// can run longer because each step is saved and retried on its own.
+function durableChatMaxSteps() {
+  const configured = Number(process.env.DURABLE_CHAT_MAX_STEPS);
+  return Number.isInteger(configured) && configured > 0 ? configured : 40;
+}
+
+async function persistResumableStream(
+  chatId: string,
+  sseStream: ReadableStream<string>
+) {
+  if (!process.env.REDIS_URL) {
+    return;
+  }
+  try {
+    const streamContext = getStreamContext();
+    if (streamContext) {
+      const streamId = generateId();
+      await createStreamId({ chatId, streamId });
+      await streamContext.createNewResumableStream(streamId, () => sseStream);
+    }
+  } catch {
+    /* non-critical */
+  }
+}
 
 export async function POST(request: Request) {
   let requestBody: PostRequestBody;
@@ -256,6 +278,104 @@ export async function POST(request: Request) {
     const modelMessages = await convertToModelMessages(uiMessages);
     let modelErrorMessage: string | null = null;
 
+    // Durable path (DURABLE_CHAT=1): the turn runs as a workflow run, and
+    // this response reads its stream. Browser tools need approvals, which this
+    // path does not handle yet, so they stay on the legacy path.
+    if (isDurableChatEnabled() && supportsTools && !isToolApprovalFlow) {
+      const durableProviderOptions = {
+        ...(modelConfig?.gatewayOrder && {
+          gateway: { order: modelConfig.gatewayOrder },
+        }),
+        ...getReasoningProviderOptions(modelConfig),
+      };
+      const durableContext: ChatToolContext = {
+        chatId: id,
+        includeChusky: false,
+        modelId: chatModel,
+        providerOptions: durableProviderOptions,
+        supportsTools,
+        timeZone: userTimeZone ?? undefined,
+        userId: session.user.id,
+        userType,
+      };
+      const appsForPrompt = await getAppsAgentTools(session.user.id);
+      await ensureDefaultMemoryFiles(session.user.id);
+      const memoryFiles = await listMemoryFiles(session.user.id);
+      const manifest = await resolveToolManifestStep(durableContext);
+      // Hint-only tools: the prompt needs descriptions, not execution.
+      const hintTools = bridgeToolManifest(manifest, () => {
+        throw new Error("Hint-only tools cannot run.");
+      });
+      const instructions = systemPrompt({
+        hasAppsTools: Object.keys(appsForPrompt).length > 0,
+        memoryFiles,
+        requestHints,
+        supportsTools,
+        toolHints: toolHintsPrompt(hintTools),
+      });
+
+      const run = await start(durableChatTurn, [
+        {
+          context: durableContext,
+          instructions,
+          manifest,
+          maxSteps: durableChatMaxSteps(),
+          messages: modelMessages,
+        },
+      ]);
+
+      const durableStream = createUIMessageStream({
+        execute: async ({ writer }) => {
+          writer.write({
+            data: {
+              message: "Waiting...",
+              modelId: chatModel,
+              modelName: modelConfig?.name ?? chatModel,
+              phase: "waiting",
+            },
+            transient: true,
+            type: "data-waiting-status",
+          });
+          writer.merge(
+            run.readable.pipeThrough(createModelCallToUIChunkTransform())
+          );
+          if (titlePromise) {
+            try {
+              const title = await titlePromise;
+              writer.write({ data: title, type: "data-chat-title" });
+              updateChatTitleById({ chatId: id, title });
+            } catch {
+              /* non-fatal */
+            }
+          }
+        },
+        generateId: generateUUID,
+        onEnd: async ({ messages: finishedMessages }) => {
+          if (finishedMessages.length === 0) {
+            return;
+          }
+          await saveMessages({
+            messages: finishedMessages.map((finishedMessage) => ({
+              attachments: [],
+              chatId: id,
+              createdAt: new Date(),
+              id: finishedMessage.id,
+              parts: toPersistedParts(finishedMessage.parts),
+              role: finishedMessage.role,
+            })),
+          });
+        },
+        onError: (error) =>
+          formatModelError(error, modelConfig?.name ?? chatModel),
+      });
+
+      return createUIMessageStreamResponse({
+        consumeSseStream: ({ stream: sseStream }) =>
+          persistResumableStream(id, sseStream),
+        stream: durableStream,
+      });
+    }
+
     const stream = createUIMessageStream({
       execute: async ({ writer: dataStream }) => {
         const modelName = modelConfig?.name ?? chatModel;
@@ -336,45 +456,21 @@ export async function POST(request: Request) {
         };
         // Every tool is registered here. The model sees hints for the rest
         // and loads full schemas with findTools (see lib/ai/tool-pool.ts).
-        const registeredTools = {
-          createDocument: createDocument({
-            dataStream,
+        const registeredTools = buildChatTools({
+          apps: appsTools,
+          context: {
+            chatId: id,
+            includeChusky: true,
             modelId: chatModel,
-            session,
-          }),
-          editDocument: editDocument({ dataStream, session }),
-          ...createBusinessTools(session.user.id, userTimeZone ?? undefined),
-          ...createMemoryFileTools(session.user.id),
-          ...createReportTools(session.user.id),
-          ...createMeetingTools(session.user.id),
-          ...appsTools,
-          ...createSandboxTools(session.user.id),
-          ...(supportsTools && CHUSKY_ENABLED()
-            ? createChuskyTools(session.user.id)
-            : {}),
-          ...createTimerTools(session.user.id, id),
-          ...(supportsTools
-            ? createSubagentTools({
-                apps: appsTools,
-                modelId: chatModel,
-                providerOptions,
-                userId: session.user.id,
-              })
-            : {}),
-          getWeather,
-          renderChart,
-          renderDiagram,
-          requestSuggestions: requestSuggestions({
-            dataStream,
-            modelId: chatModel,
-            session,
-          }),
-          updateDocument: updateDocument({
-            dataStream,
-            modelId: chatModel,
-            session,
-          }),
-        };
+            providerOptions,
+            supportsTools,
+            timeZone: userTimeZone ?? undefined,
+            userId: session.user.id,
+            userType,
+          },
+          dataStream,
+          session,
+        });
         const tools = withToolFinder(registeredTools);
 
         const result = streamText({
