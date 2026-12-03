@@ -153,6 +153,10 @@ const PurePreviewMessage = ({
 
   const isUser = message.role === "user";
   const isAssistant = message.role === "assistant";
+  const activityParts = message.parts.filter(
+    isActivityPart
+  ) as unknown as AnyToolPart[];
+  const firstActivityIndex = message.parts.findIndex(isActivityPart);
 
   const hasAnyContent = message.parts?.some(
     (part) =>
@@ -381,25 +385,17 @@ const PurePreviewMessage = ({
     }
 
     if (isActivityPart(part)) {
-      // Only the first call of a run renders; the trace covers the whole run.
-      const startsRun =
-        index === 0 || !isActivityPart(message.parts[index - 1]);
-      if (!startsRun) {
+      if (index !== firstActivityIndex) {
         return null;
       }
 
-      let end = index;
-      while (end < message.parts.length && isActivityPart(message.parts[end])) {
-        end += 1;
-      }
-      const run = message.parts.slice(index, end) as unknown as AnyToolPart[];
-      const connectionUrls = run
+      const connectionUrls = activityParts
         .map((item) => findHostedConnectionUrl(item.output))
         .filter((url): url is string => Boolean(url));
 
       return (
         <div className="flex w-full flex-col gap-2" key={key}>
-          <ActivityTrace parts={run} streaming={isLoading} />
+          <ActivityTrace parts={activityParts} streaming={isLoading} />
           {connectionUrls.map((url) => (
             <a
               className="inline-flex min-h-10 w-fit items-center rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground transition-opacity hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
