@@ -144,6 +144,19 @@ export async function persistDurableReplyStep(args: {
     reply = message;
   }
 
+  const replyParts = toPersistedParts(reply?.parts ?? []);
+  const hasText = replyParts.some(
+    (part) => part.type === "text" && part.text.trim().length > 0
+  );
+  // A failed reply with no text would save as an empty bubble, which vanishes
+  // on refresh. Say what happened instead.
+  const failureText = [
+    {
+      text: "The reply was interrupted before it finished. Please try again.",
+      type: "text" as const,
+    },
+  ];
+
   await upsertMessage({
     message: {
       attachments: [],
@@ -151,7 +164,8 @@ export async function persistDurableReplyStep(args: {
       createdAt: new Date(),
       id: args.messageId,
       parts: [
-        ...toPersistedParts(reply?.parts ?? []),
+        ...replyParts,
+        ...(args.status === "failed" && !hasText ? failureText : []),
         {
           data: { status: args.status },
           id: `stream-status-${args.messageId}`,

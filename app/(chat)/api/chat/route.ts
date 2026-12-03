@@ -384,53 +384,9 @@ export async function POST(request: Request) {
           }
         },
         generateId: () => assistantMessageId,
-        onEnd: async ({
-          messages: finishedMessages,
-          outcome,
-          isAborted,
-          isCancelled,
-        }) => {
-          const finalStatus =
-            isAborted || isCancelled
-              ? "interrupted"
-              : outcome.status === "failed"
-                ? "failed"
-                : outcome.status === "completed"
-                  ? "completed"
-                  : "interrupted";
-          await Promise.all(
-            finishedMessages
-              .filter((finishedMessage) => finishedMessage.role === "assistant")
-              .map((finishedMessage) => {
-                let parts = toPersistedParts(finishedMessage.parts);
-                if (parts.length === 0 && modelErrorMessage) {
-                  parts = [{ text: modelErrorMessage, type: "text" as const }];
-                } else if (finalStatus === "failed" && modelErrorMessage) {
-                  parts = [
-                    ...parts,
-                    { text: `\n\n${modelErrorMessage}`, type: "text" as const },
-                  ];
-                }
-                return upsertMessage({
-                  message: {
-                    attachments: [],
-                    chatId: id,
-                    createdAt: new Date(),
-                    id: finishedMessage.id,
-                    parts: [
-                      ...parts,
-                      {
-                        data: { status: finalStatus },
-                        id: `stream-status-${finishedMessage.id}`,
-                        type: "data-streamStatus",
-                      },
-                    ],
-                    role: finishedMessage.role,
-                  },
-                });
-              })
-          );
-        },
+        // The workflow saves the reply (persistDurableReplyStep). Saving here
+        // too would overwrite it with whatever this response stream showed.
+        onEnd: () => undefined,
         onError: (error) =>
           formatModelError(error, modelConfig?.name ?? chatModel),
       });
