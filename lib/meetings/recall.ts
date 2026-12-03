@@ -294,7 +294,7 @@ function appendActivity(
   current: MeetingActivity[],
   type: string,
   message: string,
-  id = randomUUID()
+  id: string = randomUUID()
 ): MeetingActivity[] {
   return [
     ...current,
