@@ -12,6 +12,7 @@ import { KOLO_MEETING_AVATAR_BASE64 } from "@/lib/meetings/meeting-avatar";
 import {
   isMeetingModel,
   isMeetingVoice,
+  MEETING_THINK_LIVE_PROVIDER,
   type MeetingModelId,
   type MeetingVoiceId,
 } from "@/lib/meetings/options";
@@ -271,6 +272,9 @@ function buildCreateBotPayload(
               prompt: buildKoluPrompt(options.meetingContext),
               provider: { model: options.aiModel, type: "open_ai" },
             },
+            // Think Live manages conversational timing without replacing the
+            // selected AI Gateway reasoning model.
+            think_live: { provider: MEETING_THINK_LIVE_PROVIDER },
           },
         },
         kind: "deepgram",
