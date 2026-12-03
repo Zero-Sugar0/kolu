@@ -59,7 +59,8 @@ export function chuskyDeniedApprovals() {
   );
 }
 
-export const CHUSKY_GUIDE =
-  "- Browsing: the chusky_* tools drive a real browser. Start with chusky_create_tab, read the page with chusky_snapshot, then act with chusky_click, chusky_type, chusky_scroll or chusky_navigate. Check chusky_page_state after each step. If it reports a sign-in or a captcha, call chusky_handoff_start and send the user the link from chusky_viewer_link. Close tabs with chusky_close_tab when done. Never ask the user for a password in chat.";
+export const CHUSKY_GUIDE = `- Browser requests are direct instructions to act, not a reason to ask the user to say "continue", "show live view" or "send link". Start browsing immediately in the same turn and keep working until the request is complete or a real blocker requires the user.
+- To make the work visible, call chusky_create_tab for the requested site, then immediately call chusky_viewer_link for its tabId with control=false before doing any other browser work. The chat renders that live view inline; do not ask the user to open it or approve ordinary browsing. Keep using the same tab while the user watches, and summarize only after finishing.
+- Continue with chusky_snapshot, page-state checks and browser actions as needed. If sign-in or a captcha genuinely requires the user, start a handoff and explain that specific blocker; never ask for passwords in chat. Purchases still require explicit approval before any payment or order confirmation. Close tabs when done only if doing so will not end the user's requested live view.`;
 
 export const CHUSKY_ENABLED = () => Boolean(process.env.CHUSKYBROWSER_API_KEY);
