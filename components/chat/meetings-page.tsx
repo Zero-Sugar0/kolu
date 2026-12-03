@@ -157,19 +157,18 @@ export function MeetingsPage() {
 
   const handleLeave = useCallback((event: MouseEvent<HTMLButtonElement>) => {
     const id = event.currentTarget.dataset.meetingId;
-    if (id) void leaveMeeting(id);
+    if (id) leaveMeeting(id);
   }, [leaveMeeting]);
 
   const handleTab = useCallback((event: MouseEvent<HTMLButtonElement>) => {
-    const id = event.currentTarget.dataset.meetingId;
-    const tab = event.currentTarget.dataset.tab;
-    if (id && (tab === "activity" || tab === "transcript")) {
-      setTabs((current) => ({ ...current, [id]: tab }));
+    const { meetingId, tab } = event.currentTarget.dataset;
+    if (meetingId && (tab === "activity" || tab === "transcript")) {
+      setTabs((current) => ({ ...current, [meetingId]: tab }));
     }
   }, []);
 
   const handleRefresh = useCallback(() => {
-    void mutate();
+    return mutate();
   }, [mutate]);
 
   return (
