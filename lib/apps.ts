@@ -282,6 +282,11 @@ export async function getAppsCatalogPage({
         details?.auth_config_details ?? details?.authConfigDetails ?? [];
       const managedAuthValue =
         details?.composio_managed_auth ?? toolkit.composio_managed_auth ?? [];
+      const managedSchemesValue =
+        details?.composio_managed_auth_schemes ??
+        details?.composioManagedAuthSchemes ??
+        toolkit.composio_managed_auth_schemes ??
+        [];
       const meta = asRecord(toolkit.meta ?? details?.meta);
       const toolCountValue = meta.tools_count ?? meta.toolsCount;
       const toolCount =
@@ -294,13 +299,21 @@ export async function getAppsCatalogPage({
       const managedAuth = Array.isArray(managedAuthValue)
         ? (managedAuthValue as ManagedAuthRecord[])
         : [];
+      const managedSchemes = Array.isArray(managedSchemesValue)
+        ? managedSchemesValue.filter(
+            (scheme): scheme is string => typeof scheme === "string"
+          )
+        : [];
       const requiresConnection = authConfigs.some(
         (config) => config.mode !== "NO_AUTH"
       );
+      const canUseManagedAuth =
+        managedAuth.some((config) => Boolean(config.managed_app_id)) ||
+        authConfigs.some((config) =>
+          managedSchemes.includes(config.mode ?? "")
+        );
       return {
-        canConnect: managedAuth.some((config) =>
-          Boolean(config.managed_app_id)
-        ),
+        canConnect: canUseManagedAuth,
         category: toolkitCategories(toolkit)[0] ?? "Other",
         connectedAccountCount: activeConnections.get(toolkit.slug) ?? 0,
         description:
@@ -308,7 +321,7 @@ export async function getAppsCatalogPage({
           asString(meta.description) ??
           asString(details?.description) ??
           asString(asRecord(details?.meta).description) ??
-          "Connect this app to let your assistant work with it.",
+          "",
         logoUrl: toolkitLogo(toolkit),
         name: toolkit.name,
         requiresConnection: details ? requiresConnection : null,
@@ -348,11 +361,20 @@ export async function createManagedConnectionLink({
   const configValue =
     details.auth_config_details ?? details.authConfigDetails ?? [];
   const managedAuthValue = details.composio_managed_auth ?? [];
+  const managedSchemesValue =
+    details.composio_managed_auth_schemes ??
+    details.composioManagedAuthSchemes ??
+    [];
   const authConfigs = Array.isArray(configValue)
     ? (configValue as AuthConfigDetailsRecord[])
     : [];
   const managedAuth = Array.isArray(managedAuthValue)
     ? (managedAuthValue as ManagedAuthRecord[])
+    : [];
+  const managedSchemes = Array.isArray(managedSchemesValue)
+    ? managedSchemesValue.filter(
+        (scheme): scheme is string => typeof scheme === "string"
+      )
     : [];
 
   if (!authConfigs.some((config) => config.mode !== "NO_AUTH")) {
@@ -361,7 +383,10 @@ export async function createManagedConnectionLink({
       409
     );
   }
-  if (!managedAuth.some((config) => Boolean(config.managed_app_id))) {
+  if (
+    !managedAuth.some((config) => Boolean(config.managed_app_id)) &&
+    !authConfigs.some((config) => managedSchemes.includes(config.mode ?? ""))
+  ) {
     throw new AppsServiceError(
       "This app requires a connection method that is not available for managed setup.",
       409

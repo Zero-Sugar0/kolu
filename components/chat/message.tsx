@@ -26,6 +26,7 @@ import { DocumentPreview } from "./document-preview";
 import { MessageActions } from "./message-actions";
 import { MessageReasoning } from "./message-reasoning";
 import { PreviewAttachment } from "./preview-attachment";
+import { ChartResult, DiagramResult } from "./visualization-results";
 import { Weather } from "./weather";
 
 function WaitingText() {
@@ -303,6 +304,38 @@ const PurePreviewMessage = ({
             </ToolContent>
           </Tool>
         </div>
+      );
+    }
+
+    if (type === "tool-renderChart") {
+      const { toolCallId, state } = part;
+      return (
+        <Tool className="w-[min(100%,680px)]" defaultOpen key={toolCallId}>
+          <ToolHeader state={state} type="tool-renderChart" />
+          <ToolContent>
+            {state === "output-available" ? (
+              <ChartResult output={part.output} />
+            ) : (
+              <ToolInput input={part.input} />
+            )}
+          </ToolContent>
+        </Tool>
+      );
+    }
+
+    if (type === "tool-renderDiagram") {
+      const { toolCallId, state } = part;
+      return (
+        <Tool className="w-[min(100%,680px)]" defaultOpen key={toolCallId}>
+          <ToolHeader state={state} type="tool-renderDiagram" />
+          <ToolContent>
+            {state === "output-available" ? (
+              <DiagramResult output={part.output} />
+            ) : (
+              <ToolInput input={part.input} />
+            )}
+          </ToolContent>
+        </Tool>
       );
     }
 

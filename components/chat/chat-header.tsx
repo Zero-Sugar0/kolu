@@ -1,8 +1,6 @@
 "use client";
 
 import { PanelLeftIcon } from "lucide-react";
-import Image from "next/image";
-import Link from "next/link";
 import { memo } from "react";
 import { Button } from "@/components/ui/button";
 import { useSidebar } from "@/components/ui/sidebar";
@@ -34,15 +32,7 @@ function PureChatHeader({
         <PanelLeftIcon className="size-4" />
       </Button>
 
-      <Link
-        aria-label="Kolu home"
-        className="flex size-8 items-center justify-center rounded-full bg-white p-1 md:hidden"
-        href="/"
-      >
-        <Image alt="" height={24} src="/kolu-logo.png" width={24} />
-      </Link>
-
-      {!isReadonly && (
+      {!isReadonly && !isMobile && (
         <VisibilitySelector
           chatId={chatId}
           selectedVisibilityType={selectedVisibilityType}

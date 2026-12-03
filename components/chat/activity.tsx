@@ -62,6 +62,8 @@ const CUSTOM_TOOLS = new Set([
   "createDocument",
   "updateDocument",
   "requestSuggestions",
+  "renderChart",
+  "renderDiagram",
 ]);
 
 export function isActivityPart(part: { type: string }) {
@@ -476,7 +478,7 @@ function StepRow({ step }: { step: Step }) {
   return (
     <TraceCollapsible onOpenChange={setOpen} open={expanded}>
       <TraceCollapsibleTrigger>{line}</TraceCollapsibleTrigger>
-      <TraceCollapsibleContent>
+      <TraceCollapsibleContent className="max-h-[min(40dvh,16rem)] overflow-y-auto overscroll-contain">
         <CodeBlock className="my-1 ml-1" size="sm">
           <CodeBlockContent className="max-h-64" wrap>
             {step.body.text}
@@ -547,7 +549,7 @@ export function ActivityTrace({
             <ChevronDownIcon className="size-4 shrink-0 transition-transform group-data-[state=open]:rotate-180" />
           </TraceLine>
         </TraceCollapsibleTrigger>
-        <TraceCollapsibleContent>
+        <TraceCollapsibleContent className="max-h-[60dvh] overflow-y-auto overscroll-contain">
           <Trace>
             {steps.map((step) => (
               <StepRow key={step.id} step={step} />
