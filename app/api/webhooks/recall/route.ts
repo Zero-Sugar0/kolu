@@ -1,11 +1,12 @@
-import { after } from "next/server";
+import { verifyRequestFromRecall } from "@/lib/meetings/recall";
 import {
-  processRecallEvent,
-  verifyRequestFromRecall,
-} from "@/lib/meetings/recall";
+  enqueueRecallWebhook,
+  processRecallTranscriptInline,
+} from "@/lib/meetings/recall-webhooks";
 
 export async function POST(request: Request) {
   const raw = await request.text();
+
   try {
     verifyRequestFromRecall({
       headers: Object.fromEntries(request.headers.entries()),
@@ -23,26 +24,44 @@ export async function POST(request: Request) {
     );
   }
 
-  let event: unknown;
+  let event: Record<string, unknown>;
   try {
-    event = JSON.parse(raw);
+    const parsed: unknown = JSON.parse(raw);
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+      return Response.json(
+        { error: "Invalid event payload." },
+        { status: 400 }
+      );
+    }
+    event = parsed as Record<string, unknown>;
   } catch {
     return Response.json({ error: "Invalid JSON." }, { status: 400 });
   }
 
-  const webhookId =
-    request.headers.get("webhook-id") ??
-    request.headers.get("svix-id") ??
-    undefined;
-  after(async () => {
-    try {
-      await processRecallEvent(
-        event as Parameters<typeof processRecallEvent>[0],
-        webhookId
-      );
-    } catch (error) {
-      console.error("[recall] processing failed", error);
+  const eventId =
+    request.headers.get("webhook-id") ?? request.headers.get("svix-id");
+
+  if (!eventId) {
+    return Response.json(
+      { error: "Missing Recall webhook event ID." },
+      { status: 400 }
+    );
+  }
+
+  try {
+    if (event.event === "transcript.data") {
+      await processRecallTranscriptInline(eventId, event);
+    } else {
+      await enqueueRecallWebhook(eventId, event);
     }
-  });
-  return Response.json({ received: true });
+    return Response.json({ received: true });
+  } catch (error) {
+    // Do not acknowledge an event that has not been handed to durable
+    // processing. Recall can retry; the inbox primary key deduplicates it.
+    console.error("[recall] failed to persist or enqueue webhook", error);
+    return Response.json(
+      { error: "Webhook temporarily unavailable." },
+      { status: 503 }
+    );
+  }
 }
