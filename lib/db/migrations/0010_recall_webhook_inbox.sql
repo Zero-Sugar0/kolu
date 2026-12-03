@@ -1,4 +1,4 @@
-CREATE TABLE "RecallWebhookEvent" (
+CREATE TABLE IF NOT EXISTS "RecallWebhookEvent" (
   "id" text PRIMARY KEY NOT NULL,
   "payload" json NOT NULL,
   "status" varchar(16) DEFAULT 'pending' NOT NULL,
@@ -9,5 +9,5 @@ CREATE TABLE "RecallWebhookEvent" (
   "updatedAt" timestamp DEFAULT now() NOT NULL
 );
 --> statement-breakpoint
-CREATE INDEX "RecallWebhookEvent_status_updatedAt_idx"
+CREATE INDEX IF NOT EXISTS "RecallWebhookEvent_status_updatedAt_idx"
   ON "RecallWebhookEvent" USING btree ("status", "updatedAt");
