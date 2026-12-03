@@ -54,10 +54,7 @@ export async function POST(request: Request) {
     }
     ({ eventId } = body as { eventId: string });
   } catch {
-    return Response.json(
-      { error: "Invalid worker payload." },
-      { status: 400 }
-    );
+    return Response.json({ error: "Invalid worker payload." }, { status: 400 });
   }
 
   const now = new Date();
