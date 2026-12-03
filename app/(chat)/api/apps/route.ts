@@ -1,8 +1,9 @@
 import { z } from "zod";
 import { auth } from "@/app/(auth)/auth";
 import {
+  type AppSort,
   AppsServiceError,
-  createManagedConnectionLink,
+  createAppConnection,
   getAppsCatalogPage,
 } from "@/lib/apps";
 
@@ -10,7 +11,7 @@ function serviceErrorResponse(error: unknown) {
   if (error instanceof AppsServiceError) {
     return Response.json({ error: error.message }, { status: error.status });
   }
-  console.error("[apps] Apps service request failed", error);
+  console.error("[apps] Apps service request failed");
   return Response.json(
     { error: "Apps are temporarily unavailable. Please try again." },
     { status: 503 }
@@ -28,12 +29,17 @@ export async function GET(request: Request) {
   const page = Number.isInteger(rawPage) && rawPage > 0 ? rawPage : 1;
   const search = (searchParams.get("search") ?? "").slice(0, 120);
   const category = (searchParams.get("category") ?? "").slice(0, 80);
+  const connectedOnly = searchParams.get("connected") === "1";
+  const sort: AppSort =
+    searchParams.get("sort") === "connected" ? "connected" : "name";
 
   try {
     const result = await getAppsCatalogPage({
       category: category || undefined,
+      connectedOnly,
       page,
       search,
+      sort,
       userId: session.user.id,
     });
     return Response.json(result, {
@@ -77,7 +83,7 @@ export async function POST(request: Request) {
       request.url
     );
     callbackUrl.searchParams.set("connected", body.slug);
-    const result = await createManagedConnectionLink({
+    const result = await createAppConnection({
       callbackUrl: callbackUrl.toString(),
       slug: body.slug,
       userId: session.user.id,

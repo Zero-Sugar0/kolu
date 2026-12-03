@@ -4,6 +4,7 @@ import { Composio } from "@composio/core";
 
 const API_ORIGIN = "https://backend.composio.dev/api/v3.1";
 const CATALOG_LIMIT = 100;
+const SESSION_TOOLKIT_LIMIT = 50;
 const PAGE_SIZE = 25;
 
 type ApiRecord = Record<string, unknown>;
@@ -17,16 +18,7 @@ type AuthConfigDetailsRecord = ApiRecord & {
   mode?: string;
 };
 
-type ManagedAuthRecord = ApiRecord & {
-  managed_app_id?: string;
-  mode?: string;
-  is_default?: boolean;
-};
-
-type ConnectedAccountRecord = ApiRecord & {
-  status?: string;
-  toolkit?: { slug?: string };
-};
+export type AppSort = "name" | "connected";
 
 export type AppCatalogItem = {
   slug: string;
@@ -35,14 +27,18 @@ export type AppCatalogItem = {
   category: string;
   logoUrl: string | null;
   toolCount: number | null;
+  // False for apps that work without an account (no sign-in).
   requiresConnection: boolean | null;
+  // True when the app can be connected through the hosted redirect flow.
   canConnect: boolean;
-  connectedAccountCount: number;
+  // True when this user has an active connected account for the app.
+  connected: boolean;
 };
 
 export type AppsCatalogPage = {
   items: AppCatalogItem[];
   categories: string[];
+  categoryCounts: Record<string, number>;
   page: number;
   pageSize: number;
   total: number;
@@ -114,6 +110,10 @@ function asRecord(value: unknown): ApiRecord {
     : {};
 }
 
+function asList<T>(value: unknown): T[] {
+  return Array.isArray(value) ? (value as T[]) : [];
+}
+
 function asString(value: unknown): string | null {
   return typeof value === "string" && value.trim() ? value.trim() : null;
 }
@@ -149,14 +149,12 @@ function toolkitLogo(toolkit: ToolkitRecord): string | null {
   }
 }
 
-function connectedAccountToolkit(
-  account: ConnectedAccountRecord
-): string | null {
-  return (
-    asString(account.toolkit?.slug) ??
-    asString(account.toolkit_slug) ??
-    asString(account.app_slug)
+// Whether the app needs an account. Apps with only NO_AUTH configs do not.
+function readRequiresConnection(details: ApiRecord): boolean {
+  const authConfigs = asList<AuthConfigDetailsRecord>(
+    details.auth_config_details ?? details.authConfigDetails
   );
+  return authConfigs.some((config) => config.mode !== "NO_AUTH");
 }
 
 async function getAllToolkits(): Promise<ToolkitRecord[]> {
@@ -197,77 +195,118 @@ async function getToolkitDetails(slug: string): Promise<ApiRecord | null> {
   }
 }
 
-async function getConnectedAccounts(userId: string) {
-  const accounts: ConnectedAccountRecord[] = [];
+// Creates a Composio tool-router session for the user. Sessions scope the
+// user's connected accounts, and the session's toolkit list shows their status.
+async function createUserSession(userId: string): Promise<string> {
+  const session = await requestApi<ApiRecord>("/tool_router/session", {
+    body: { user_id: userId },
+    method: "POST",
+  });
+  const sessionId = asString(session.session_id);
+  if (!sessionId) {
+    throw new AppsServiceError(
+      "The Apps service did not start a session. Please try again.",
+      502
+    );
+  }
+  return sessionId;
+}
+
+// Slugs of the toolkits this user has a live connection to, read from the
+// session so the Apps page matches what the agent can use.
+async function getConnectedToolkitSlugs(userId: string): Promise<Set<string>> {
+  const sessionId = await createUserSession(userId);
+  const slugs = new Set<string>();
   let cursor: string | undefined;
 
-  for (let page = 0; page < 20; page += 1) {
-    const params = new URLSearchParams({ limit: "100" });
-    params.append("user_ids[]", userId);
+  for (let page = 0; page < 100; page += 1) {
+    const params = new URLSearchParams({
+      is_connected: "true",
+      limit: String(SESSION_TOOLKIT_LIMIT),
+    });
     if (cursor) {
       params.set("cursor", cursor);
     }
-    // biome-ignore lint/performance/noAwaitInLoops: The next account cursor depends on the current response.
+    // biome-ignore lint/performance/noAwaitInLoops: The next cursor depends on the current response.
     const result = await requestApi<{
-      items?: ConnectedAccountRecord[];
+      items?: ApiRecord[];
       next_cursor?: string | null;
-    }>(`/connected_accounts?${params.toString()}`, { cache: "no-store" });
-    accounts.push(...(result.items ?? []));
+    }>(
+      `/tool_router/session/${encodeURIComponent(sessionId)}/toolkits?${params.toString()}`,
+      { cache: "no-store" }
+    );
+    for (const item of asList<ApiRecord>(result.items)) {
+      const slug = asString(item.slug);
+      if (slug) {
+        slugs.add(slug);
+      }
+    }
     cursor = result.next_cursor ?? undefined;
     if (!cursor) {
-      return accounts;
+      return slugs;
     }
   }
 
-  return accounts;
+  return slugs;
 }
 
 export async function getAppsCatalogPage({
   category,
+  connectedOnly,
   page,
   search,
+  sort,
   userId,
 }: {
   category?: string;
+  connectedOnly: boolean;
   page: number;
   search: string;
+  sort: AppSort;
   userId: string;
 }): Promise<AppsCatalogPage> {
-  const [catalog, connectedAccounts] = await Promise.all([
+  const [catalog, connectedSlugs] = await Promise.all([
     getAllToolkits(),
-    getConnectedAccounts(userId),
+    getConnectedToolkitSlugs(userId),
   ]);
 
-  const activeConnections = new Map<string, number>();
-  for (const account of connectedAccounts) {
-    if (account.status !== "ACTIVE") {
-      continue;
-    }
-    const slug = connectedAccountToolkit(account);
-    if (slug) {
-      activeConnections.set(slug, (activeConnections.get(slug) ?? 0) + 1);
+  const categoryCounts: Record<string, number> = {};
+  for (const toolkit of catalog) {
+    for (const name of new Set(toolkitCategories(toolkit))) {
+      categoryCounts[name] = (categoryCounts[name] ?? 0) + 1;
     }
   }
-
-  const categories = Array.from(
-    new Set(catalog.flatMap((toolkit) => toolkitCategories(toolkit)))
-  ).sort((a, b) => a.localeCompare(b));
+  const categories = Object.keys(categoryCounts).sort((a, b) =>
+    a.localeCompare(b)
+  );
 
   const normalizedSearch = search.trim().toLocaleLowerCase();
-  const matching = catalog.filter((toolkit) => {
-    const matchesCategory =
-      !category || toolkitCategories(toolkit).includes(category);
-    const description =
-      asString(toolkit.description) ??
-      asString(asRecord(toolkit.meta).description) ??
-      "";
-    const matchesSearch =
-      !normalizedSearch ||
-      `${toolkit.name} ${toolkit.slug} ${description}`
-        .toLocaleLowerCase()
-        .includes(normalizedSearch);
-    return matchesCategory && matchesSearch;
-  });
+  const matching = catalog
+    .filter((toolkit) => {
+      const matchesCategory =
+        !category || toolkitCategories(toolkit).includes(category);
+      const matchesConnected =
+        !connectedOnly || connectedSlugs.has(toolkit.slug);
+      const description =
+        asString(toolkit.description) ??
+        asString(asRecord(toolkit.meta).description) ??
+        "";
+      const matchesSearch =
+        !normalizedSearch ||
+        `${toolkit.name} ${toolkit.slug} ${description}`
+          .toLocaleLowerCase()
+          .includes(normalizedSearch);
+      return matchesCategory && matchesConnected && matchesSearch;
+    })
+    .sort((a, b) => a.name.localeCompare(b.name));
+
+  if (sort === "connected") {
+    // Array.prototype.sort is stable, so names stay alphabetical within groups.
+    matching.sort(
+      (a, b) =>
+        Number(connectedSlugs.has(b.slug)) - Number(connectedSlugs.has(a.slug))
+    );
+  }
 
   const totalPages = Math.max(1, Math.ceil(matching.length / PAGE_SIZE));
   const safePage = Math.min(Math.max(1, page), totalPages);
@@ -278,44 +317,19 @@ export async function getAppsCatalogPage({
   const detailedItems = await Promise.all(
     pageItems.map(async (toolkit): Promise<AppCatalogItem> => {
       const details = await getToolkitDetails(toolkit.slug);
-      const configsValue =
-        details?.auth_config_details ?? details?.authConfigDetails ?? [];
-      const managedAuthValue =
-        details?.composio_managed_auth ?? toolkit.composio_managed_auth ?? [];
-      const managedSchemesValue =
-        details?.composio_managed_auth_schemes ??
-        details?.composioManagedAuthSchemes ??
-        toolkit.composio_managed_auth_schemes ??
-        [];
       const meta = asRecord(toolkit.meta ?? details?.meta);
       const toolCountValue = meta.tools_count ?? meta.toolsCount;
       const toolCount =
         typeof toolCountValue === "number" && Number.isFinite(toolCountValue)
           ? toolCountValue
           : null;
-      const authConfigs = Array.isArray(configsValue)
-        ? (configsValue as AuthConfigDetailsRecord[])
-        : [];
-      const managedAuth = Array.isArray(managedAuthValue)
-        ? (managedAuthValue as ManagedAuthRecord[])
-        : [];
-      const managedSchemes = Array.isArray(managedSchemesValue)
-        ? managedSchemesValue.filter(
-            (scheme): scheme is string => typeof scheme === "string"
-          )
-        : [];
-      const requiresConnection = authConfigs.some(
-        (config) => config.mode !== "NO_AUTH"
-      );
-      const canUseManagedAuth =
-        managedAuth.some((config) => Boolean(config.managed_app_id)) ||
-        authConfigs.some((config) =>
-          managedSchemes.includes(config.mode ?? "")
-        );
+      const requiresConnection = details
+        ? readRequiresConnection(details)
+        : null;
       return {
-        canConnect: canUseManagedAuth,
+        canConnect: requiresConnection === true,
         category: toolkitCategories(toolkit)[0] ?? "Other",
-        connectedAccountCount: activeConnections.get(toolkit.slug) ?? 0,
+        connected: connectedSlugs.has(toolkit.slug),
         description:
           asString(toolkit.description) ??
           asString(meta.description) ??
@@ -324,7 +338,7 @@ export async function getAppsCatalogPage({
           "",
         logoUrl: toolkitLogo(toolkit),
         name: toolkit.name,
-        requiresConnection: details ? requiresConnection : null,
+        requiresConnection,
         slug: toolkit.slug,
         toolCount,
       };
@@ -333,6 +347,7 @@ export async function getAppsCatalogPage({
 
   return {
     categories,
+    categoryCounts,
     items: detailedItems,
     page: safePage,
     pageSize: PAGE_SIZE,
@@ -341,7 +356,9 @@ export async function getAppsCatalogPage({
   };
 }
 
-export async function createManagedConnectionLink({
+// Starts the hosted connect flow for an app. The user signs in or enters
+// credentials on Composio's page and is sent back to callbackUrl.
+export async function createAppConnection({
   callbackUrl,
   slug,
   userId,
@@ -349,7 +366,7 @@ export async function createManagedConnectionLink({
   callbackUrl: string;
   slug: string;
   userId: string;
-}) {
+}): Promise<{ redirectUrl: string }> {
   const details = await getToolkitDetails(slug);
   if (!details) {
     throw new AppsServiceError(
@@ -357,38 +374,9 @@ export async function createManagedConnectionLink({
       404
     );
   }
-
-  const configValue =
-    details.auth_config_details ?? details.authConfigDetails ?? [];
-  const managedAuthValue = details.composio_managed_auth ?? [];
-  const managedSchemesValue =
-    details.composio_managed_auth_schemes ??
-    details.composioManagedAuthSchemes ??
-    [];
-  const authConfigs = Array.isArray(configValue)
-    ? (configValue as AuthConfigDetailsRecord[])
-    : [];
-  const managedAuth = Array.isArray(managedAuthValue)
-    ? (managedAuthValue as ManagedAuthRecord[])
-    : [];
-  const managedSchemes = Array.isArray(managedSchemesValue)
-    ? managedSchemesValue.filter(
-        (scheme): scheme is string => typeof scheme === "string"
-      )
-    : [];
-
-  if (!authConfigs.some((config) => config.mode !== "NO_AUTH")) {
+  if (!readRequiresConnection(details)) {
     throw new AppsServiceError(
       "This app does not need an account connection.",
-      409
-    );
-  }
-  if (
-    !managedAuth.some((config) => Boolean(config.managed_app_id)) &&
-    !authConfigs.some((config) => managedSchemes.includes(config.mode ?? ""))
-  ) {
-    throw new AppsServiceError(
-      "This app requires a connection method that is not available for managed setup.",
       409
     );
   }
