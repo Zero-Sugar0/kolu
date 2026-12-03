@@ -55,6 +55,7 @@ import {
   saveMessages,
   updateChatTitleById,
   updateMessage,
+  upsertMessage,
 } from "@/lib/db/queries";
 import type { DBMessage } from "@/lib/db/schema";
 import { KoluError } from "@/lib/errors";
@@ -62,6 +63,7 @@ import { checkIpRateLimit } from "@/lib/ratelimit";
 import type { ChatMessage, WaitingStatusData } from "@/lib/types";
 import { convertToUIMessages, generateUUID } from "@/lib/utils";
 import { durableChatTurn } from "@/lib/workflows/chat-turn";
+import { createTextCheckpointTransform } from "@/lib/workflows/checkpoint-text";
 import { bridgeToolManifest } from "@/lib/workflows/tool-bridge";
 import { resolveToolManifestStep } from "@/lib/workflows/tool-steps";
 import { type PostRequestBody, postRequestBodySchema } from "./schema";
@@ -277,11 +279,38 @@ export async function POST(request: Request) {
 
     const modelMessages = await convertToModelMessages(uiMessages);
     let modelErrorMessage: string | null = null;
+    const assistantMessageId = isToolApprovalFlow ? undefined : generateUUID();
+
+    if (assistantMessageId) {
+      await saveMessages({
+        messages: [
+          {
+            attachments: [],
+            chatId: id,
+            createdAt: new Date(),
+            id: assistantMessageId,
+            parts: [
+              {
+                data: { status: "streaming" },
+                id: `stream-status-${assistantMessageId}`,
+                type: "data-streamStatus",
+              },
+            ],
+            role: "assistant",
+          },
+        ],
+      });
+    }
 
     // Durable path (DURABLE_CHAT=1): the turn runs as a workflow run, and
     // this response reads its stream. Browser tools need approvals, which this
     // path does not handle yet, so they stay on the legacy path.
-    if (isDurableChatEnabled() && supportsTools && !isToolApprovalFlow) {
+    if (
+      isDurableChatEnabled() &&
+      supportsTools &&
+      !isToolApprovalFlow &&
+      assistantMessageId
+    ) {
       const durableProviderOptions = {
         ...(modelConfig?.gatewayOrder && {
           gateway: { order: modelConfig.gatewayOrder },
@@ -337,7 +366,23 @@ export async function POST(request: Request) {
             type: "data-waiting-status",
           });
           writer.merge(
-            run.readable.pipeThrough(createModelCallToUIChunkTransform())
+            run.readable
+              .pipeThrough(createModelCallToUIChunkTransform())
+              .pipeThrough(
+                createTextCheckpointTransform((text) =>
+                  updateMessage({
+                    id: assistantMessageId,
+                    parts: [
+                      { text, type: "text" },
+                      {
+                        data: { status: "streaming" },
+                        id: `stream-status-${assistantMessageId}`,
+                        type: "data-streamStatus",
+                      },
+                    ],
+                  })
+                )
+              )
           );
           if (titlePromise) {
             try {
@@ -349,21 +394,53 @@ export async function POST(request: Request) {
             }
           }
         },
-        generateId: generateUUID,
-        onEnd: async ({ messages: finishedMessages }) => {
-          if (finishedMessages.length === 0) {
-            return;
-          }
-          await saveMessages({
-            messages: finishedMessages.map((finishedMessage) => ({
-              attachments: [],
-              chatId: id,
-              createdAt: new Date(),
-              id: finishedMessage.id,
-              parts: toPersistedParts(finishedMessage.parts),
-              role: finishedMessage.role,
-            })),
-          });
+        generateId: () => assistantMessageId,
+        onEnd: async ({
+          messages: finishedMessages,
+          outcome,
+          isAborted,
+          isCancelled,
+        }) => {
+          const finalStatus =
+            isAborted || isCancelled
+              ? "interrupted"
+              : outcome.status === "failed"
+                ? "failed"
+                : outcome.status === "completed"
+                  ? "completed"
+                  : "interrupted";
+          await Promise.all(
+            finishedMessages
+              .filter((finishedMessage) => finishedMessage.role === "assistant")
+              .map((finishedMessage) => {
+                let parts = toPersistedParts(finishedMessage.parts);
+                if (parts.length === 0 && modelErrorMessage) {
+                  parts = [{ text: modelErrorMessage, type: "text" as const }];
+                } else if (finalStatus === "failed" && modelErrorMessage) {
+                  parts = [
+                    ...parts,
+                    { text: `\n\n${modelErrorMessage}`, type: "text" as const },
+                  ];
+                }
+                return upsertMessage({
+                  message: {
+                    attachments: [],
+                    chatId: id,
+                    createdAt: new Date(),
+                    id: finishedMessage.id,
+                    parts: [
+                      ...parts,
+                      {
+                        data: { status: finalStatus },
+                        id: `stream-status-${finishedMessage.id}`,
+                        type: "data-streamStatus",
+                      },
+                    ],
+                    role: finishedMessage.role,
+                  },
+                });
+              })
+          );
         },
         onError: (error) =>
           formatModelError(error, modelConfig?.name ?? chatModel),
@@ -380,6 +457,8 @@ export async function POST(request: Request) {
       execute: async ({ writer: dataStream }) => {
         const modelName = modelConfig?.name ?? chatModel;
         let hasModelActivity = false;
+        let checkpointText = "";
+        let lastCheckpointLength = 0;
         let healthCheckTimer: ReturnType<typeof setTimeout> | undefined;
 
         const clearHealthCheckTimer = () => {
@@ -494,9 +573,34 @@ export async function POST(request: Request) {
           onAbort() {
             stopWaitingStatus();
           },
-          onChunk({ chunk }) {
+          async onChunk({ chunk }) {
             if (isModelStreamActivity(chunk)) {
               markModelActive();
+            }
+
+            if (chunk.type === "text-delta" && assistantMessageId) {
+              checkpointText += chunk.text;
+
+              // Save the first text delta immediately, then checkpoint every
+              // 48 characters to bound the amount lost on abrupt termination.
+              if (
+                checkpointText.length > 0 &&
+                (lastCheckpointLength === 0 ||
+                  checkpointText.length - lastCheckpointLength >= 48)
+              ) {
+                lastCheckpointLength = checkpointText.length;
+                await updateMessage({
+                  id: assistantMessageId,
+                  parts: [
+                    { text: checkpointText, type: "text" },
+                    {
+                      data: { status: "streaming" },
+                      id: `stream-status-${assistantMessageId}`,
+                      type: "data-streamStatus",
+                    },
+                  ],
+                });
+              }
             }
           },
           onEnd() {
@@ -527,7 +631,7 @@ export async function POST(request: Request) {
             ? poolPrepareStep(tools)
             : () => ({ activeTools: [] }),
           providerOptions,
-          stopWhen: isStepCount(5),
+          stopWhen: isStepCount(12),
           telemetry: {
             functionId: "stream-text",
             isEnabled: isProductionEnvironment,
@@ -564,9 +668,17 @@ export async function POST(request: Request) {
           }
         }
       },
-      generateId: generateUUID,
-      onEnd: async ({ messages: finishedMessages }) => {
-        const lastAssistantMessage = [...finishedMessages]
+      generateId: () => assistantMessageId ?? generateUUID(),
+      onEnd: async ({
+        messages: finishedMessages,
+        outcome,
+        isAborted,
+        isCancelled,
+        responseMessage,
+      }) => {
+        const messagesToPersist =
+          finishedMessages.length > 0 ? finishedMessages : [responseMessage];
+        const lastAssistantMessage = [...messagesToPersist]
           .reverse()
           .find((finishedMessage) => finishedMessage.role === "assistant");
 
@@ -574,55 +686,62 @@ export async function POST(request: Request) {
           modelErrorMessage = `${modelConfig?.name ?? chatModel} returned an empty response. Please retry or choose another model.`;
         }
 
+        const finalStatus =
+          isAborted || isCancelled
+            ? "interrupted"
+            : outcome.status === "failed"
+              ? "failed"
+              : outcome.status === "completed"
+                ? "completed"
+                : "interrupted";
+
         const getPersistedParts = (
-          finishedMessage: (typeof finishedMessages)[number]
-        ) =>
-          finishedMessage.id === lastAssistantMessage?.id &&
-          finishedMessage.parts.length === 0 &&
-          modelErrorMessage
-            ? [{ text: modelErrorMessage, type: "text" as const }]
-            : toPersistedParts(finishedMessage.parts);
+          finishedMessage: (typeof messagesToPersist)[number]
+        ) => {
+          let parts = toPersistedParts(finishedMessage.parts);
 
-        if (isToolApprovalFlow) {
-          await Promise.all(
-            finishedMessages.map(async (finishedMsg) => {
-              const existingMsg = uiMessages.find(
-                (m) => m.id === finishedMsg.id
-              );
-              if (existingMsg) {
-                await updateMessage({
-                  id: finishedMsg.id,
-                  parts: getPersistedParts(finishedMsg),
-                });
-                return;
-              }
+          if (
+            finishedMessage.id === lastAssistantMessage?.id &&
+            modelErrorMessage
+          ) {
+            if (parts.length === 0) {
+              parts = [{ text: modelErrorMessage, type: "text" as const }];
+            } else if (finalStatus === "failed") {
+              parts = [
+                ...parts,
+                { text: `\n\n${modelErrorMessage}`, type: "text" as const },
+              ];
+            }
+          }
 
-              await saveMessages({
-                messages: [
-                  {
-                    attachments: [],
-                    chatId: id,
-                    createdAt: new Date(),
-                    id: finishedMsg.id,
-                    parts: getPersistedParts(finishedMsg),
-                    role: finishedMsg.role,
-                  },
-                ],
-              });
-            })
-          );
-        } else if (finishedMessages.length > 0) {
-          await saveMessages({
-            messages: finishedMessages.map((currentMessage) => ({
-              attachments: [],
-              chatId: id,
-              createdAt: new Date(),
-              id: currentMessage.id,
-              parts: getPersistedParts(currentMessage),
-              role: currentMessage.role,
-            })),
-          });
-        }
+          if (finishedMessage.role === "assistant") {
+            parts = [
+              ...parts,
+              {
+                data: { status: finalStatus },
+                id: `stream-status-${finishedMessage.id}`,
+                type: "data-streamStatus",
+              },
+            ];
+          }
+
+          return parts;
+        };
+
+        await Promise.all(
+          messagesToPersist.map(async (finishedMessage) => {
+            await upsertMessage({
+              message: {
+                attachments: [],
+                chatId: id,
+                createdAt: new Date(),
+                id: finishedMessage.id,
+                parts: getPersistedParts(finishedMessage),
+                role: finishedMessage.role,
+              },
+            });
+          })
+        );
       },
       onError: (error) => {
         const errorDetails = error as Record<string, unknown> | undefined;

@@ -1,5 +1,7 @@
 allowBuilds:
+  '@swc/core': false
   bufferutil: false
+  cbor-extract: false
   esbuild: false
   protobufjs: true
   sharp: false

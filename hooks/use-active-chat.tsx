@@ -24,7 +24,7 @@ import type { VisibilityType } from "@/components/chat/visibility-selector";
 import { useAutoResume } from "@/hooks/use-auto-resume";
 import { DEFAULT_CHAT_MODEL } from "@/lib/ai/models";
 import type { Vote } from "@/lib/db/schema";
-import type { ChatMessage } from "@/lib/types";
+import type { ChatMessage, WaitingStatusData } from "@/lib/types";
 import { fetcher, fetchWithErrorHandlers, generateUUID } from "@/lib/utils";
 
 type ActiveChatContextValue = {
@@ -115,10 +115,12 @@ export function ActiveChatProvider({ children }: { children: ReactNode }) {
     messages: initialMessages,
     onData: (dataPart) => {
       if (dataPart.type === "data-waiting-status") {
-        setWaitingStatus(dataPart.data);
+        // ai@7.0.188 widens data part types to unknown; the type guard above
+        // narrows the payload to WaitingStatusData.
+        setWaitingStatus(dataPart.data as WaitingStatusData);
         return;
       }
-      setDataStream((ds) => (ds ? [...ds, dataPart] : []));
+      setDataStream((ds) => (ds ? ([...ds, dataPart] as typeof ds) : []));
     },
     onError: (error) => {
       const message = error.message || "";

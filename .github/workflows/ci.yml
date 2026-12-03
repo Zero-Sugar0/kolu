@@ -24,7 +24,10 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm test:computer
+      - run: pnpm test:meetings
       - run: pnpm test:business
+      - run: pnpm test:subagents
+      - run: pnpm test:workflows
       - run: pnpm check
       - run: pnpm exec tsc --noEmit
       - run: pnpm db:check

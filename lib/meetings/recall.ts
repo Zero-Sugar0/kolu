@@ -8,10 +8,10 @@ import {
   type MeetingUtterance,
   meeting,
 } from "@/lib/db/schema";
-import { KOLO_MEETING_AVATAR_BASE64 } from "@/lib/meetings/meeting-avatar";
 import {
   isMeetingModel,
   isMeetingVoice,
+  MEETING_THINK_LIVE_PROVIDER,
   type MeetingModelId,
   type MeetingVoiceId,
 } from "@/lib/meetings/options";
@@ -219,13 +219,6 @@ function buildCreateBotPayload(
   };
 
   return {
-    automatic_video_output: {
-      in_call_not_recording: {
-        b64_data: KOLO_MEETING_AVATAR_BASE64,
-        kind: "jpeg",
-      },
-      in_call_recording: { b64_data: KOLO_MEETING_AVATAR_BASE64, kind: "jpeg" },
-    },
     bot_name:
       options.botName?.trim().slice(0, 100) || "Kolu — Business Assistant",
     chat: {
@@ -271,6 +264,9 @@ function buildCreateBotPayload(
               prompt: buildKoluPrompt(options.meetingContext),
               provider: { model: options.aiModel, type: "open_ai" },
             },
+            // Think Live manages conversational timing without replacing the
+            // selected AI Gateway reasoning model.
+            think_live: { provider: MEETING_THINK_LIVE_PROVIDER },
           },
         },
         kind: "deepgram",
@@ -289,11 +285,12 @@ function buildCreateBotPayload(
 function appendActivity(
   current: MeetingActivity[],
   type: string,
-  message: string
+  message: string,
+  id: string = randomUUID()
 ): MeetingActivity[] {
   return [
     ...current,
-    { createdAt: new Date().toISOString(), id: randomUUID(), message, type },
+    { createdAt: new Date().toISOString(), id, message, type },
   ].slice(-100);
 }
 
@@ -519,6 +516,15 @@ export async function processRecallEvent(
   if (!status) {
     return;
   }
+  // A worker can be retried after the meeting update committed but before the
+  // inbox row was marked processed. Use the provider event ID as the activity
+  // ID so that retry is safe for lifecycle events as well as transcripts.
+  if (
+    webhookId &&
+    item.activity.some((activity) => activity.id === webhookId)
+  ) {
+    return;
+  }
   const terminal = ["done", "fatal", "call_ended"].includes(status);
   const description: Record<string, string> = {
     call_ended: "The meeting call ended.",
@@ -535,7 +541,8 @@ export async function processRecallEvent(
       activity: appendActivity(
         item.activity,
         status,
-        description[status] ?? status
+        description[status] ?? status,
+        webhookId
       ),
       endedAt: terminal ? now : item.endedAt,
       error: ["bot.fatal", "bot.recording_permission_denied"].includes(

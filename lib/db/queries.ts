@@ -291,6 +291,29 @@ export async function updateMessage({
   }
 }
 
+export async function upsertMessage({
+  message: messageToSave,
+}: {
+  message: DBMessage;
+}) {
+  try {
+    return await db
+      .insert(message)
+      .values(messageToSave)
+      .onConflictDoUpdate({
+        set: {
+          attachments: messageToSave.attachments,
+          chatId: messageToSave.chatId,
+          parts: messageToSave.parts,
+          role: messageToSave.role,
+        },
+        target: message.id,
+      });
+  } catch (error) {
+    throw new KoluError("bad_request:database", { cause: error });
+  }
+}
+
 export async function getMessagesByChatId({ id }: { id: string }) {
   try {
     return await db

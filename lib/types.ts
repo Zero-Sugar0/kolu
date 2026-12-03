@@ -53,6 +53,9 @@ export type CustomUIDataTypes = {
   finish: null;
   "chat-title": string;
   "waiting-status": WaitingStatusData;
+  streamStatus: {
+    status: "streaming" | "completed" | "interrupted" | "failed";
+  };
 };
 
 export type ChatMessage = UIMessage<
