@@ -261,7 +261,7 @@ export async function processRecallEvent(event: RecallEvent, webhookId?: string)
     if (!text) return;
     const id = webhookId ?? `${data?.participant?.id ?? "speaker"}-${words[0]?.start_timestamp?.relative ?? now.getTime()}-${text.slice(0, 24)}`;
     if (item.transcript.some((line) => line.id === id)) return;
-    const line: MeetingUtterance = {
+    const utterance: MeetingUtterance = {
       id,
       speaker: data?.participant?.name || "Participant",
       participantId: typeof data?.participant?.id === "number" ? data.participant.id : null,
@@ -271,7 +271,7 @@ export async function processRecallEvent(event: RecallEvent, webhookId?: string)
       receivedAt: now.toISOString(),
     };
     await db.update(meeting).set({
-      transcript: [...item.transcript, line],
+      transcript: [...item.transcript, utterance],
       updatedAt: now,
     }).where(eq(meeting.id, item.id));
     return;
