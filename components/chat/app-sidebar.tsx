@@ -1,10 +1,15 @@
 "use client";
 
 import {
+  ActivityIcon,
   BlocksIcon,
   CalendarDaysIcon,
+  ChevronDownIcon,
+  ListChecksIcon,
+  NotebookIcon,
   PanelLeftIcon,
   PenSquareIcon,
+  TargetIcon,
   TrashIcon,
 } from "lucide-react";
 import Image from "next/image";
@@ -46,12 +51,48 @@ import {
 } from "../ui/alert-dialog";
 import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip";
 
+const WORKBOOK_SECTIONS = [
+  { href: "/workbook?tab=tasks", icon: ListChecksIcon, label: "Tasks" },
+  { href: "/workbook?tab=plans", icon: TargetIcon, label: "Plans" },
+  { href: "/workbook?tab=memory", icon: NotebookIcon, label: "Memory" },
+  { href: "/workbook?tab=activity", icon: ActivityIcon, label: "Activity" },
+] as const;
+
+function WorkbookLink({
+  href,
+  icon: Icon,
+  label,
+  onNavigate,
+}: {
+  href: string;
+  icon: typeof ListChecksIcon;
+  label: string;
+  onNavigate: () => void;
+}) {
+  return (
+    <Link
+      className="flex items-center gap-2 rounded-md px-2 py-1 text-[13px] text-sidebar-foreground/70 transition-colors hover:bg-sidebar-accent/50 hover:text-sidebar-foreground"
+      href={href}
+      onClick={onNavigate}
+    >
+      <Icon className="size-3.5" />
+      {label}
+    </Link>
+  );
+}
+
 export function AppSidebar({ user }: { user: User | undefined }) {
   const router = useRouter();
   const pathname = usePathname();
   const { setOpenMobile, toggleSidebar } = useSidebar();
   const { mutate } = useSWRConfig();
   const [showDeleteAllDialog, setShowDeleteAllDialog] = useState(false);
+  const [workbookOpen, setWorkbookOpen] = useState(false);
+  const toggleWorkbook = useCallback(
+    () => setWorkbookOpen((open) => !open),
+    []
+  );
+  const onWorkbookPage = pathname.replace(/\/$/, "").startsWith("/workbook");
 
   const closeMobile = useCallback(() => {
     setOpenMobile(false);
@@ -167,6 +208,36 @@ export function AppSidebar({ user }: { user: User | undefined }) {
                         <span>Meetings</span>
                       </Link>
                     </SidebarMenuButton>
+                  </SidebarMenuItem>
+                ) : null}
+                {user ? (
+                  <SidebarMenuItem>
+                    <SidebarMenuButton
+                      aria-expanded={workbookOpen}
+                      className="rounded-lg text-sidebar-foreground/70 transition-colors duration-150 hover:bg-sidebar-accent/50 hover:text-sidebar-foreground"
+                      isActive={onWorkbookPage}
+                      onClick={toggleWorkbook}
+                      tooltip="Workbook"
+                    >
+                      <NotebookIcon />
+                      <span>Workbook</span>
+                      <ChevronDownIcon
+                        className={`ml-auto size-4 transition-transform duration-150 ${workbookOpen ? "rotate-180" : ""}`}
+                      />
+                    </SidebarMenuButton>
+                    {workbookOpen ? (
+                      <div className="mt-1 flex flex-col gap-0.5 pl-6">
+                        {WORKBOOK_SECTIONS.map((section) => (
+                          <WorkbookLink
+                            href={section.href}
+                            icon={section.icon}
+                            key={section.href}
+                            label={section.label}
+                            onNavigate={closeMobile}
+                          />
+                        ))}
+                      </div>
+                    ) : null}
                   </SidebarMenuItem>
                 ) : null}
                 {user ? (
