@@ -77,7 +77,7 @@ export function createComputerTools(userId: string) {
     }),
     computerCreate: tool({
       description:
-        "Create or resume a persistent Computer workspace. Reuse the same workspaceKey for the same project; its files live on durable storage and survive runtime replacement.",
+        "Create or resume a persistent Computer workspace. Reuse the same workspaceKey for the same project. Files survive normal runtime stop/start; a separate persistent volume is required to preserve files across runtime replacement.",
       execute: async ({ name, workspaceKey }) => {
         try {
           const row = await createOwnedSandbox({ name, userId, workspaceKey });

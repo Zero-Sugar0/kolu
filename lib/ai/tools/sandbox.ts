@@ -3,6 +3,7 @@ import { posix } from "node:path";
 import { tool } from "ai";
 import { z } from "zod";
 import { createComputerTools } from "@/lib/ai/tools/computer";
+import { withDaytonaCapacityRetry } from "@/lib/sandbox/daytona-retry";
 import {
   createOwnedSandbox,
   deleteOwnedSandbox,
@@ -42,7 +43,7 @@ export function createSandboxTools(userId: string) {
     ...createComputerTools(userId),
     sandboxCreate: tool({
       description:
-        "Create or reuse the agent's persistent Linux Computer. Project files and commands belong in /workspace, which survives runtime stop and replacement.",
+        "Create or reuse the agent's persistent Linux Computer. Project files and commands belong in /workspace. Files survive normal runtime stop/start; a separate persistent volume is required to preserve files across runtime replacement.",
       execute: async ({ name }) => {
         try {
           const row = await createOwnedSandbox({
@@ -54,7 +55,11 @@ export function createSandboxTools(userId: string) {
             name: row.name,
             sandboxId: row.id,
             state: row.state,
-            storage: row.volumeId ? "persistent" : "legacy-ephemeral",
+            storage: row.volumeId
+              ? "persistent-volume"
+              : row.provider === "managed"
+                ? "persistent-runtime"
+                : "legacy-ephemeral",
           };
         } catch (error) {
           return { error: errorMessage(error) };
@@ -262,11 +267,13 @@ export function createSandboxTools(userId: string) {
       execute: async (input) => {
         try {
           const { sandbox } = await getOwnedSandbox(userId, input.sandboxId);
-          const result = await sandbox.process.run(input.command, {
-            cwd: input.cwd ? workspacePath(input.cwd) : "/workspace",
-            env: input.env,
-            timeoutSeconds: input.timeoutSeconds ?? 120,
-          });
+          const result = await withDaytonaCapacityRetry(() =>
+            sandbox.process.run(input.command, {
+              cwd: input.cwd ? workspacePath(input.cwd) : "/workspace",
+              env: input.env,
+              timeoutSeconds: input.timeoutSeconds ?? 120,
+            })
+          );
           return {
             exitCode: result.exitCode ?? null,
             output: clip(result.output),
@@ -289,8 +296,8 @@ export function createSandboxTools(userId: string) {
       description: "Start a stopped sandbox.",
       execute: async ({ sandboxId }) => {
         try {
-          const { sandbox } = await getOwnedSandbox(userId, sandboxId);
-          await sandbox.start();
+          // getOwnedSandbox activates and starts stopped runtimes already.
+          await getOwnedSandbox(userId, sandboxId);
           return { state: "started" };
         } catch (error) {
           return { error: errorMessage(error) };
