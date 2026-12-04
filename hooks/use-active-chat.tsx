@@ -151,12 +151,20 @@ export function ActiveChatProvider({ children }: { children: ReactNode }) {
         toast({ description: responseMessage, type: "error" });
       }
     },
-    onFinish: ({ message }) => {
+    onFinish: ({ message, isAbort, isError }) => {
+      // A reply that ended with no parts is only "empty" when nothing cut it
+      // short. Aborted and failed sends get their own message and a console line.
+      if (isAbort || isError) {
+        console.error("[chat] reply ended early", { isAbort, isError });
+      }
       if (message.role === "assistant" && message.parts.length === 0) {
+        const endedEarly = isAbort || isError;
         setResponseErrorMessage(
           (currentMessage) =>
             currentMessage ??
-            "The selected model returned an empty response. Please retry or choose another model."
+            (endedEarly
+              ? "The reply stopped before it started. Please try again."
+              : "The selected model returned an empty response. Please retry or choose another model.")
         );
       }
       mutate(unstable_serialize(getChatHistoryPaginationKey));
