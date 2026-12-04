@@ -38,6 +38,9 @@ export async function durableChatTurn(input: DurableChatInput) {
   );
 
   const agent = new WorkflowAgent({
+    // The tool steps take only their input. Storing the conversation again for
+    // every tool call would multiply the run's size.
+    includeMessagesInToolExecution: false,
     instructions: input.instructions,
     // A model id string is serializable. A model object is not, so the step
     // would fail to serialize its arguments. The SDK resolves the id through

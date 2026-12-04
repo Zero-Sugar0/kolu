@@ -27,6 +27,8 @@ export const ALWAYS_ON_TOOLS = [
   "sandboxListFiles",
   // The system prompt tells the model to share these links, so the model calls
   // them without loading them first. Keeping them on avoids a NoSuchToolError.
+  // Sub-agents. The model can call this without loading it first.
+  "delegate",
   "sandboxFileLink",
   "sandboxPreviewLink",
 ] as const;

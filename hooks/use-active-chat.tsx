@@ -9,6 +9,7 @@ import {
   type Dispatch,
   type ReactNode,
   type SetStateAction,
+  useCallback,
   useContext,
   useEffect,
   useMemo,
@@ -106,7 +107,7 @@ export function ActiveChatProvider({ children }: { children: ReactNode }) {
     setMessages,
     sendMessage,
     status,
-    stop,
+    stop: stopStream,
     regenerate,
     resumeStream,
     addToolApprovalResponse,
@@ -199,6 +200,16 @@ export function ActiveChatProvider({ children }: { children: ReactNode }) {
       },
     }),
   });
+
+  // Stop ends the browser's copy of the reply. The durable run keeps going on
+  // the server unless it is cancelled too.
+  const stop = useCallback(async () => {
+    await stopStream().catch(() => undefined);
+    await fetch(
+      `${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/api/chat/${encodeURIComponent(chatId)}/cancel`,
+      { method: "POST" }
+    ).catch(() => undefined);
+  }, [chatId, stopStream]);
 
   useEffect(() => {
     if (status === "submitted" || status === "ready" || status === "error") {
