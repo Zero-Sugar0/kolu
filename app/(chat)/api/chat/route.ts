@@ -53,6 +53,7 @@ import {
   getMessagesByChatId,
   saveChat,
   saveMessages,
+  setLastChatId,
   updateChatTitleById,
   updateMessage,
   upsertMessage,
@@ -166,6 +167,11 @@ export async function POST(request: Request) {
         visibility: selectedVisibilityType,
       });
       titlePromise = generateTitleFromUserMessage({ message });
+    }
+
+    if (message?.role === "user") {
+      // Proactive results go to the chat the user last wrote in.
+      await setLastChatId({ chatId: id, userId: session.user.id });
     }
 
     let uiMessages: ChatMessage[];

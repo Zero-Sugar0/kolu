@@ -88,15 +88,22 @@ export function ActiveChatProvider({ children }: { children: ReactNode }) {
     string | null
   >(null);
 
-  // Polls the saved messages while the tab is visible, so a result the agent
-  // posts later (a timer, a trigger) appears without a reload. SWR pauses the
-  // polling when the tab is hidden.
-  const { data: chatData, isLoading } = useSWR(
+  const messagesKey = isNewChat
+    ? null
+    : `${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/api/messages?chatId=${chatId}`;
+  const { data: chatData, isLoading } = useSWR(messagesKey, fetcher, {
+    revalidateOnFocus: false,
+  });
+
+  // A cheap check of the saved message count, once a minute while the tab is
+  // visible. SWR stops it when the tab is hidden or the page is closed. The
+  // full history is only fetched when the count goes up (see below).
+  const { data: countData } = useSWR<{ count: number }>(
     isNewChat
       ? null
-      : `${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/api/messages?chatId=${chatId}`,
+      : `${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/api/messages/count?chatId=${chatId}`,
     fetcher,
-    { refreshInterval: 15_000, revalidateOnFocus: false }
+    { refreshInterval: 60_000, revalidateOnFocus: false }
   );
 
   const initialMessages: ChatMessage[] = isNewChat
@@ -250,8 +257,24 @@ export function ActiveChatProvider({ children }: { children: ReactNode }) {
     }
   }, [chatId, chatData?.messages, setMessages]);
 
-  // Adds messages the server has that the page does not, but only while no
-  // reply is in progress, so a streaming reply is never replaced.
+  // When the server has more saved messages than the page, reload the history
+  // and show them. Only while no reply is in progress, so a streaming reply is
+  // never replaced. Each new count is requested once.
+  const requestedCountRef = useRef<number | null>(null);
+  useEffect(() => {
+    if (isNewChat || status !== "ready" || !countData || !messagesKey) {
+      return;
+    }
+    const loaded = chatData?.messages?.length ?? 0;
+    if (
+      countData.count > loaded &&
+      requestedCountRef.current !== countData.count
+    ) {
+      requestedCountRef.current = countData.count;
+      mutate(messagesKey);
+    }
+  }, [chatData, countData, isNewChat, messagesKey, mutate, status]);
+
   useEffect(() => {
     if (isNewChat || status !== "ready" || !chatData?.messages) {
       return;

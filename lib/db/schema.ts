@@ -19,8 +19,11 @@ export const user = pgTable("User", {
   email: varchar("email", { length: 64 }).notNull(),
   emailVerified: boolean("emailVerified").notNull().default(false),
   id: uuid("id").primaryKey().notNull().defaultRandom(),
+  // The chat the user last sent a message in. Proactive results are posted
+  // here, so they appear where the user was working.
   image: text("image"),
   isAnonymous: boolean("isAnonymous").notNull().default(false),
+  lastChatId: uuid("lastChatId"),
   name: text("name"),
   password: varchar("password", { length: 64 }),
   timeZone: varchar("timeZone", { length: 100 }),
@@ -43,16 +46,20 @@ export const chat = pgTable("Chat", {
 
 export type Chat = InferSelectModel<typeof chat>;
 
-export const message = pgTable("Message_v2", {
-  attachments: json("attachments").notNull(),
-  chatId: uuid("chatId")
-    .notNull()
-    .references(() => chat.id),
-  createdAt: timestamp("createdAt").notNull(),
-  id: uuid("id").primaryKey().notNull().defaultRandom(),
-  parts: json("parts").notNull(),
-  role: varchar("role").notNull(),
-});
+export const message = pgTable(
+  "Message_v2",
+  {
+    attachments: json("attachments").notNull(),
+    chatId: uuid("chatId")
+      .notNull()
+      .references(() => chat.id),
+    createdAt: timestamp("createdAt").notNull(),
+    id: uuid("id").primaryKey().notNull().defaultRandom(),
+    parts: json("parts").notNull(),
+    role: varchar("role").notNull(),
+  },
+  (table) => [index("Message_v2_chatId_idx").on(table.chatId)]
+);
 
 export type DBMessage = InferSelectModel<typeof message>;
 
