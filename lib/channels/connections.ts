@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, desc, eq, gt, isNull, sql } from "drizzle-orm";
+import { and, desc, eq, gt, isNull, or, sql } from "drizzle-orm";
 import {
   CHANNEL_LINK_ATTEMPT_WINDOW_MS,
   CHANNEL_LINK_CODE_COOLDOWN_MS,
@@ -35,7 +35,10 @@ export function listChannelConnectionsForUser(userId: string) {
     .orderBy(desc(channelConnection.createdAt));
 }
 
-export async function issueChannelLinkCode(userId: string) {
+export async function issueChannelLinkCode(
+  userId: string,
+  provider: ChannelProvider
+) {
   const now = new Date();
   const code = generateChannelLinkCode();
   const expiresAt = new Date(now.getTime() + CHANNEL_LINK_CODE_TTL_MS);
@@ -54,6 +57,7 @@ export async function issueChannelLinkCode(userId: string) {
       .where(
         and(
           eq(channelLinkCode.userId, userId),
+          eq(channelLinkCode.provider, provider),
           gt(
             channelLinkCode.createdAt,
             new Date(now.getTime() - CHANNEL_LINK_CODE_COOLDOWN_MS)
@@ -68,18 +72,22 @@ export async function issueChannelLinkCode(userId: string) {
       );
     }
 
+    // Only the codes for this channel are replaced. Codes for the other channel
+    // stay valid until they expire.
     await tx
       .update(channelLinkCode)
       .set({ consumedAt: now })
       .where(
         and(
           eq(channelLinkCode.userId, userId),
+          eq(channelLinkCode.provider, provider),
           isNull(channelLinkCode.consumedAt)
         )
       );
     await tx.insert(channelLinkCode).values({
       codeHash: hashChannelLinkCode(code),
       expiresAt,
+      provider,
       userId,
     });
   });
@@ -166,6 +174,11 @@ export function consumeChannelLinkCode({
       .where(
         and(
           eq(channelLinkCode.codeHash, codeHash),
+          // A code works only in the channel it was issued for.
+          or(
+            eq(channelLinkCode.provider, provider),
+            isNull(channelLinkCode.provider)
+          ),
           gt(channelLinkCode.expiresAt, now),
           isNull(channelLinkCode.consumedAt)
         )

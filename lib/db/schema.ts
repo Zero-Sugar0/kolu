@@ -615,6 +615,8 @@ export const channelLinkCode = pgTable(
       .defaultNow(),
     expiresAt: timestamp("expiresAt", { withTimezone: true }).notNull(),
     id: uuid("id").primaryKey().notNull().defaultRandom(),
+    // The channel this code links. Null only for codes issued before this column existed.
+    provider: varchar("provider", { enum: ["slack", "telegram"], length: 16 }),
     userId: uuid("userId")
       .notNull()
       .references(() => user.id, { onDelete: "cascade" }),

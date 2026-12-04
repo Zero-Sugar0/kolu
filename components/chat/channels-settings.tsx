@@ -1,18 +1,15 @@
 "use client";
 
-import {
-  CopyIcon,
-  Link2Icon,
-  MessageCircleIcon,
-  UnlinkIcon,
-} from "lucide-react";
+import { CopyIcon, Link2Icon, UnlinkIcon } from "lucide-react";
 import { useCallback, useState, useTransition } from "react";
 import { toast } from "sonner";
 import {
   createChannelLinkCode,
+  registerTelegramWebhookAction,
   revokeChannelConnectionAction,
   setPreferredChannelAction,
 } from "@/app/(chat)/settings/channel-actions";
+import { SlackIcon, TelegramIcon } from "@/components/chat/channel-icons";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 
@@ -25,16 +22,32 @@ type ChannelConnectionView = {
 
 const channelDetails = {
   slack: {
-    instructions: "Send `link CODE` in a direct message to your Slack bot.",
+    command: (code: string) => `link ${code}`,
+    instructions: "Send the command in a direct message to your Slack bot.",
     label: "Slack",
     webhookPath: "/api/webhooks/slack",
   },
   telegram: {
-    instructions: "Send `/link CODE` in a private chat with your Telegram bot.",
+    command: (code: string) => `/link ${code}`,
+    instructions: "Send the command in a private chat with your Telegram bot.",
     label: "Telegram",
     webhookPath: "/api/webhooks/telegram",
   },
 } as const;
+
+function ChannelIcon({
+  className,
+  provider,
+}: {
+  className?: string;
+  provider: "slack" | "telegram";
+}) {
+  return provider === "telegram" ? (
+    <TelegramIcon className={className} />
+  ) : (
+    <SlackIcon className={className} />
+  );
+}
 
 function ConnectionCard({
   connection,
@@ -59,8 +72,8 @@ function ConnectionCard({
   return (
     <div className="flex flex-col gap-4 rounded-xl border border-border/70 bg-card p-4 sm:flex-row sm:items-center sm:justify-between">
       <div className="flex min-w-0 items-start gap-3">
-        <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-muted text-foreground">
-          <MessageCircleIcon aria-hidden="true" className="size-5" />
+        <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-muted">
+          <ChannelIcon className="size-5" provider={connection.provider} />
         </span>
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
@@ -101,6 +114,103 @@ function ConnectionCard({
   );
 }
 
+type IssuedCode = { code: string; expiresAt: string };
+
+function LinkPanel({
+  issued,
+  onCopy,
+  provider,
+}: {
+  issued: IssuedCode;
+  onCopy: () => void;
+  provider: "slack" | "telegram";
+}) {
+  const details = channelDetails[provider];
+  const command = details.command(issued.code);
+  return (
+    <div className="mt-4 flex flex-col gap-3 rounded-xl border border-border bg-muted/50 p-4">
+      <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+        Expires in 10 minutes · single use · {details.label} only
+      </p>
+      <p className="text-sm">Send this exactly in your {details.label} bot:</p>
+      <code className="block break-all rounded-lg bg-background px-3 py-2 font-mono text-base font-semibold tracking-[0.06em]">
+        {command}
+      </code>
+      <div>
+        <Button onClick={onCopy} size="sm" variant="outline">
+          <CopyIcon data-icon="inline-start" />
+          Copy command
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+function ProviderCard({
+  entry,
+  isPending,
+  onCopy,
+  onLink,
+  onRegister,
+  provider,
+  ready,
+}: {
+  entry: IssuedCode | undefined;
+  isPending: boolean;
+  onCopy: (provider: "slack" | "telegram") => void;
+  onLink: (provider: "slack" | "telegram") => void;
+  onRegister: () => void;
+  provider: "slack" | "telegram";
+  ready: boolean;
+}) {
+  const details = channelDetails[provider];
+  const link = useCallback(() => onLink(provider), [onLink, provider]);
+  const copy = useCallback(() => onCopy(provider), [onCopy, provider]);
+  return (
+    <div className="rounded-xl border border-border/70 p-4">
+      <div className="flex items-center justify-between gap-3">
+        <div className="flex items-center gap-3">
+          <span className="flex size-9 items-center justify-center rounded-lg bg-muted">
+            <ChannelIcon className="size-5" provider={provider} />
+          </span>
+          <h3 className="font-medium">{details.label}</h3>
+        </div>
+        <Badge variant={ready ? "secondary" : "outline"}>
+          {ready ? "Bot ready" : "Setup needed"}
+        </Badge>
+      </div>
+      <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
+        {details.instructions}
+      </p>
+      <div className="mt-4 flex flex-wrap gap-2">
+        <Button disabled={isPending || !ready} onClick={link} size="sm">
+          <Link2Icon data-icon="inline-start" />
+          Link {details.label}
+        </Button>
+        {provider === "telegram" && ready ? (
+          <Button
+            disabled={isPending}
+            onClick={onRegister}
+            size="sm"
+            variant="outline"
+          >
+            Connect bot to Kolu
+          </Button>
+        ) : null}
+      </div>
+      {ready ? null : (
+        <p className="mt-3 text-xs leading-relaxed text-muted-foreground">
+          Set the bot credentials in your deployment environment. Webhook route:{" "}
+          <code>{details.webhookPath}</code>
+        </p>
+      )}
+      {entry ? (
+        <LinkPanel issued={entry} onCopy={copy} provider={provider} />
+      ) : null}
+    </div>
+  );
+}
+
 export function ChannelsSettings({
   connections,
   slackReady,
@@ -110,32 +220,54 @@ export function ChannelsSettings({
   slackReady: boolean;
   telegramReady: boolean;
 }) {
-  const [linkCode, setLinkCode] = useState<string | null>(null);
+  const [issued, setIssued] = useState<
+    Partial<Record<"slack" | "telegram", IssuedCode>>
+  >({});
   const [isPending, startTransition] = useTransition();
 
-  const generateCode = useCallback(() => {
+  const generateCode = useCallback((provider: "slack" | "telegram") => {
     startTransition(async () => {
-      const result = await createChannelLinkCode();
+      const result = await createChannelLinkCode(provider);
       if ("error" in result) {
         toast.error(result.error);
         return;
       }
-      setLinkCode(result.code);
-      toast.success("One-time code generated.");
+      setIssued((current) => ({
+        ...current,
+        [provider]: { code: result.code, expiresAt: result.expiresAt },
+      }));
+      toast.success(`${channelDetails[provider].label} code ready.`);
     });
   }, []);
 
-  const copyCode = useCallback(async () => {
-    if (!linkCode) {
-      return;
-    }
-    try {
-      await navigator.clipboard.writeText(linkCode);
-      toast.success("Code copied.");
-    } catch {
-      toast.error("Copy was blocked by your browser.");
-    }
-  }, [linkCode]);
+  const copyCommand = useCallback(
+    async (provider: "slack" | "telegram") => {
+      const entry = issued[provider];
+      if (!entry) {
+        return;
+      }
+      try {
+        await navigator.clipboard.writeText(
+          channelDetails[provider].command(entry.code)
+        );
+        toast.success("Command copied.");
+      } catch {
+        toast.error("Copy was blocked by your browser.");
+      }
+    },
+    [issued]
+  );
+
+  const registerWebhook = useCallback(() => {
+    startTransition(async () => {
+      const result = await registerTelegramWebhookAction();
+      if ("error" in result) {
+        toast.error(result.error);
+        return;
+      }
+      toast.success("Telegram can now reach Kolu.");
+    });
+  }, []);
 
   const updatePreference = useCallback((connection: ChannelConnectionView) => {
     startTransition(async () => {
@@ -166,73 +298,36 @@ export function ChannelsSettings({
   return (
     <div className="flex flex-col gap-6">
       <section className="rounded-2xl border border-border/70 bg-card/80 p-5 shadow-[var(--shadow-card)] sm:p-6">
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-          <div className="max-w-xl">
-            <div className="flex items-center gap-2">
-              <Link2Icon
-                aria-hidden="true"
-                className="size-4 text-muted-foreground"
-              />
-              <h2 className="text-[15px] font-semibold tracking-[-0.02em]">
-                Link a conversation
-              </h2>
-            </div>
-            <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
-              Link with a short-lived code. Messages from linked accounts use
-              the same private Kolu chat history as the web app.
-            </p>
+        <div className="max-w-xl">
+          <div className="flex items-center gap-2">
+            <Link2Icon
+              aria-hidden="true"
+              className="size-4 text-muted-foreground"
+            />
+            <h2 className="text-[15px] font-semibold tracking-[-0.02em]">
+              Link a conversation
+            </h2>
           </div>
-          <Button disabled={isPending} onClick={generateCode}>
-            <Link2Icon data-icon="inline-start" />
-            {isPending ? "Working…" : "Generate code"}
-          </Button>
+          <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+            Choose the channel you want to link. Each code works only in the
+            channel it was made for. Messages from linked accounts use the same
+            private Kolu chat history as the web app.
+          </p>
         </div>
 
-        {linkCode ? (
-          <div className="mt-5 flex flex-col gap-3 rounded-xl border border-border bg-muted/50 p-4 sm:flex-row sm:items-center sm:justify-between">
-            <div>
-              <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-                Expires in 10 minutes · single use
-              </p>
-              <code className="mt-1 block break-all font-mono text-xl font-semibold tracking-[0.16em]">
-                {linkCode}
-              </code>
-            </div>
-            <Button onClick={copyCode} size="sm" variant="outline">
-              <CopyIcon data-icon="inline-start" />
-              Copy code
-            </Button>
-          </div>
-        ) : null}
-
         <div className="mt-5 grid gap-3 md:grid-cols-2">
-          {(["slack", "telegram"] as const).map((provider) => {
-            const details = channelDetails[provider];
-            const ready = provider === "slack" ? slackReady : telegramReady;
-            return (
-              <div
-                className="rounded-xl border border-border/70 p-4"
-                key={provider}
-              >
-                <div className="flex items-center justify-between gap-3">
-                  <h3 className="font-medium">{details.label}</h3>
-                  <Badge variant={ready ? "secondary" : "outline"}>
-                    {ready ? "Bot ready" : "Setup needed"}
-                  </Badge>
-                </div>
-                <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
-                  {details.instructions}
-                </p>
-                {ready ? null : (
-                  <p className="mt-3 text-xs leading-relaxed text-muted-foreground">
-                    Configure the bot token and webhook secret in your
-                    deployment environment. Webhook route:{" "}
-                    <code>{details.webhookPath}</code>
-                  </p>
-                )}
-              </div>
-            );
-          })}
+          {(["slack", "telegram"] as const).map((provider) => (
+            <ProviderCard
+              entry={issued[provider]}
+              isPending={isPending}
+              key={provider}
+              onCopy={copyCommand}
+              onLink={generateCode}
+              onRegister={registerWebhook}
+              provider={provider}
+              ready={provider === "slack" ? slackReady : telegramReady}
+            />
+          ))}
         </div>
       </section>
 

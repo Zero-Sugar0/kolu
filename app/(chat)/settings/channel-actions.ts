@@ -7,6 +7,7 @@ import {
   revokeChannelConnection,
   setPreferredChannelConnection,
 } from "@/lib/channels/connections";
+import { registerTelegramWebhook } from "@/lib/channels/telegram-webhook";
 
 const idSchema = z.string().uuid();
 
@@ -18,14 +19,17 @@ async function requireUserId() {
   return session.user.id;
 }
 
-export async function createChannelLinkCode() {
+export async function createChannelLinkCode(provider: "slack" | "telegram") {
   const userId = await requireUserId();
   if (!userId) {
     return { error: "Sign in with a registered account to link a channel." };
   }
+  if (provider !== "slack" && provider !== "telegram") {
+    return { error: "Choose Slack or Telegram." };
+  }
 
   try {
-    const result = await issueChannelLinkCode(userId);
+    const result = await issueChannelLinkCode(userId, provider);
     return { code: result.code, expiresAt: result.expiresAt.toISOString() };
   } catch (error) {
     return {
@@ -74,4 +78,13 @@ export async function setPreferredChannelAction({
   } catch {
     return { error: "Channel connection not found." };
   }
+}
+
+export async function registerTelegramWebhookAction() {
+  const userId = await requireUserId();
+  if (!userId) {
+    return { error: "Sign in with a registered account first." };
+  }
+  const result = await registerTelegramWebhook();
+  return result.ok ? { url: result.url } : { error: result.error };
 }
