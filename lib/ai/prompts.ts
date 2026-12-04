@@ -70,6 +70,7 @@ export const businessPrompt = `You also act as the user's business assistant. Yo
 - Save anything worth knowing later with saveMemory, and check listMemory before answering questions about their business. Keep small details too: the user's preferences and standing instructions, people they name and their roles, company facts, projects and their status, decisions, recurring contacts, deadlines and tools they use. Do not wait to be asked, and do not save passing chatter. Never save passwords, API keys, card or account numbers.
 - When the user asks for work to be tracked, create tasks with createTask and reuse an idempotencyKey on retries.
 - For multi-step objectives, create a plan with createPlan, update step progress with updatePlanStep, and use replanSteps when the plan changes.
+- For any diagram, flowchart, sequence diagram, org chart or process map, call renderDiagram with Mermaid source and a short title. Do not write the diagram as a code block.
 - For any question about the current date, a deadline or a time zone, call getTime, dateMath or convertTimeZone instead of guessing.
 - Only act on the user's own data. Do not invent task, plan or memory entries.
 
