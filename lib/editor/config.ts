@@ -1,5 +1,5 @@
 import { textblockTypeInputRule } from "prosemirror-inputrules";
-import { Schema } from "prosemirror-model";
+import { type NodeSpec, Schema } from "prosemirror-model";
 import { schema } from "prosemirror-schema-basic";
 import { addListNodes } from "prosemirror-schema-list";
 import type { Transaction } from "prosemirror-state";
@@ -8,9 +8,49 @@ import type { MutableRefObject } from "react";
 
 import { buildContentFromDocument } from "./functions";
 
+const getCellAttrs = (dom: Node) => {
+  const element = dom as HTMLElement;
+  return {
+    colspan: Number(element.getAttribute("colspan") ?? 1),
+    rowspan: Number(element.getAttribute("rowspan") ?? 1),
+  };
+};
+
+const tableCellSpec: NodeSpec = {
+  attrs: { colspan: { default: 1 }, rowspan: { default: 1 } },
+  content: "block+",
+  isolating: true,
+  parseDOM: [{ getAttrs: getCellAttrs, tag: "td" }],
+  tableRole: "cell",
+  toDOM: (node) => ["td", node.attrs, 0],
+};
+
+const baseNodes = addListNodes(schema.spec.nodes, "paragraph block*", "block");
+const nodesWithTables = baseNodes
+  .addBefore("paragraph", "table", {
+    content: "table_row+",
+    isolating: true,
+    parseDOM: [{ tag: "table" }],
+    tableRole: "table",
+    toDOM: () => ["table", ["tbody", 0]],
+  })
+  .addBefore("paragraph", "table_row", {
+    content: "(table_cell | table_header)+",
+    parseDOM: [{ tag: "tr" }],
+    tableRole: "row",
+    toDOM: () => ["tr", 0],
+  })
+  .addBefore("paragraph", "table_cell", tableCellSpec)
+  .addBefore("paragraph", "table_header", {
+    ...tableCellSpec,
+    parseDOM: [{ getAttrs: getCellAttrs, tag: "th" }],
+    tableRole: "header_cell",
+    toDOM: (node) => ["th", node.attrs, 0],
+  });
+
 export const documentSchema = new Schema({
   marks: schema.spec.marks,
-  nodes: addListNodes(schema.spec.nodes, "paragraph block*", "block"),
+  nodes: nodesWithTables,
 });
 
 export function headingRule(level: number) {

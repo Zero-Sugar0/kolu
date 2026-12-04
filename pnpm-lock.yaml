@@ -191,11 +191,11 @@ importers:
         specifier: ^6.43.5
         version: 6.43.5
       '@composio/core':
-        specifier: ^0.32.0
-        version: 0.32.0(@aws-sdk/credential-provider-node@3.972.100)(@smithy/signature-v4@5.7.5)(ws@8.23.1(bufferutil@4.0.9))(zod@4.4.3)
+        specifier: ^0.33.0
+        version: 0.33.0(@aws-sdk/credential-provider-node@3.972.100)(@smithy/signature-v4@5.7.5)(ws@8.23.1(bufferutil@4.0.9))(zod@4.4.3)
       '@composio/vercel':
         specifier: ^0.13.0
-        version: 0.13.0(@composio/core@0.32.0(@aws-sdk/credential-provider-node@3.972.100)(@smithy/signature-v4@5.7.5)(ws@8.23.1(bufferutil@4.0.9))(zod@4.4.3))(ai@7.0.188(zod@4.4.3))
+        version: 0.13.0(@composio/core@0.33.0(@aws-sdk/credential-provider-node@3.972.100)(@smithy/signature-v4@5.7.5)(ws@8.23.1(bufferutil@4.0.9))(zod@4.4.3))(ai@7.0.188(zod@4.4.3))
       '@daytona/sdk':
         specifier: ^2.4.1
         version: 2.4.1(@opentelemetry/api@1.9.1)(bufferutil@4.0.9)(debug@4.4.3(supports-color@8.1.1))(supports-color@8.1.1)
@@ -757,14 +757,14 @@ packages:
       effect:
         optional: true
 
-  '@composio/core@0.32.0':
-    resolution: {integrity: sha512-3oryeZMNXTWzvVHgQUdzZD21ItaEne3Q9HEbeFT643pdqdYTgIN9WGKTkbrq6X+XKSzSOo8ti73az/NggKk5xQ==}
+  '@composio/core@0.33.0':
+    resolution: {integrity: sha512-XlUQ1vVDx0wCQgHDH3EH0FUwZso0pADAtUb2ge0ffcakqyoKIfeHpWVVguHQ6h88nDWXnFs+MOKEWI3GiDcCVA==}
     engines: {node: '>=22.22.3'}
     peerDependencies:
       zod: '>=3.25.76 <5'
 
-  '@composio/json-schema-to-zod@0.4.2':
-    resolution: {integrity: sha512-rl528cpSG34H/gPYSCDPl0DBIRn17rrj6b4m4CbGH9tnbgwL4uT4GjTVTrtX9PI1BaCvSeGyl0/oUNL7dRxkwA==}
+  '@composio/json-schema-to-zod@0.4.3':
+    resolution: {integrity: sha512-Eb2gKNPqK8+xr2IbEoHLZ3oIlQZn9BT6m/pfN+Z0yBhsWKIn8f6icG2yUbvE/dwnA++SAiW8Y/3nXlLnYCTqOQ==}
     engines: {node: '>=22.22.3'}
     peerDependencies:
       zod: '>=3.25.76 <5'
@@ -3472,12 +3472,12 @@ packages:
     resolution: {integrity: sha512-kQF8LGie/Hbdq9/psJxLE7owRTcqMQMhgybU04gCeR7cbQAr5t8OrjefDNColJv1QSSucFt4pLwRiARVmlOnug==}
     engines: {node: '>= 18'}
 
-  '@vercel/cli-exec@1.0.1':
-    resolution: {integrity: sha512-g9XerViJ/paZujufXYcu5XYI2vU2rtB4sgdpjUHde5RnOkdmpu0ngH46LCFGHoPXO/C+qDPSczIHIRN+8Q2YKQ==}
+  '@vercel/cli-exec@1.1.0':
+    resolution: {integrity: sha512-g7i9LUiBddzrXTi26DzMMbqcFGsKT++2f4ju+JjCVdpMFzVQz/K2eoossmvq0Ca7KryE4hpHcSAE2vY8fWct5Q==}
     engines: {node: '>= 18'}
 
-  '@vercel/functions@3.12.0':
-    resolution: {integrity: sha512-nblcv/WNBBgiqPbD0bYywmPsQ8gYzfqDmuWFHnGSoD1kkO29C6AfTyQ5ZBpv0mpeaw9XK5dkfMvWAyw8TBogyA==}
+  '@vercel/functions@3.12.1':
+    resolution: {integrity: sha512-SuKIj/2jfPFoIOBQVv0EWyVa8gZH2hkzypncDwT7hK9p7LoazDmMSVPtN2Kd5TUPBIT7L7Bz3KwfN0+B2ISJMg==}
     engines: {node: '>= 20'}
     peerDependencies:
       '@aws-sdk/credential-provider-web-identity': '*'
@@ -3508,8 +3508,8 @@ packages:
     resolution: {integrity: sha512-r00laGW6Pv778RoR6M2NxX91ycSj+PBwVo+fOb9Bif+F0IyUKt25zrvBzfEzQpeAzbqOgPZyQibEWDdDFApd+A==}
     engines: {node: '>= 20'}
 
-  '@vercel/oidc@5.0.0':
-    resolution: {integrity: sha512-lDKpcgVemApinr+DfFd3LYUac9yarx+Q/I0yJpdSfTdYQMK/Qso7BBYIc1YIgo6czRnpBi3hZTGBrmOrm/A+Xg==}
+  '@vercel/oidc@5.0.1':
+    resolution: {integrity: sha512-AaJchX1vXUOJy8WsBFRqJ0nANcCzyPebYE5tu4Ld6WC0O4/bMQM9C5EmZrI0lrFXdcGcy2QyVmTma8GcncmTTw==}
     engines: {node: '>= 20'}
 
   '@vercel/otel@1.14.2':
@@ -6999,10 +6999,10 @@ snapshots:
 
   '@composio/client@2.1.36': {}
 
-  '@composio/core@0.32.0(@aws-sdk/credential-provider-node@3.972.100)(@smithy/signature-v4@5.7.5)(ws@8.23.1(bufferutil@4.0.9))(zod@4.4.3)':
+  '@composio/core@0.33.0(@aws-sdk/credential-provider-node@3.972.100)(@smithy/signature-v4@5.7.5)(ws@8.23.1(bufferutil@4.0.9))(zod@4.4.3)':
     dependencies:
       '@composio/client': 2.1.36
-      '@composio/json-schema-to-zod': 0.4.2(zod@4.4.3)
+      '@composio/json-schema-to-zod': 0.4.3(zod@4.4.3)
       '@types/json-schema': 7.0.15
       is-fs-case-sensitive: 2.0.0
       openai: 7.66.0(@aws-sdk/credential-provider-node@3.972.100)(@smithy/signature-v4@5.7.5)(undici@7.30.2)(ws@8.23.1(bufferutil@4.0.9))(zod@4.4.3)
@@ -7020,16 +7020,16 @@ snapshots:
       - google-auth-library
       - ws
 
-  '@composio/json-schema-to-zod@0.4.2(zod@4.4.3)':
+  '@composio/json-schema-to-zod@0.4.3(zod@4.4.3)':
     dependencies:
       '@cfworker/json-schema': 4.1.7
       dequal: 2.0.3
       re2js: 2.10.0
       zod: 4.4.3
 
-  '@composio/vercel@0.13.0(@composio/core@0.32.0(@aws-sdk/credential-provider-node@3.972.100)(@smithy/signature-v4@5.7.5)(ws@8.23.1(bufferutil@4.0.9))(zod@4.4.3))(ai@7.0.188(zod@4.4.3))':
+  '@composio/vercel@0.13.0(@composio/core@0.33.0(@aws-sdk/credential-provider-node@3.972.100)(@smithy/signature-v4@5.7.5)(ws@8.23.1(bufferutil@4.0.9))(zod@4.4.3))(ai@7.0.188(zod@4.4.3))':
     dependencies:
-      '@composio/core': 0.32.0(@aws-sdk/credential-provider-node@3.972.100)(@smithy/signature-v4@5.7.5)(ws@8.23.1(bufferutil@4.0.9))(zod@4.4.3)
+      '@composio/core': 0.33.0(@aws-sdk/credential-provider-node@3.972.100)(@smithy/signature-v4@5.7.5)(ws@8.23.1(bufferutil@4.0.9))(zod@4.4.3)
       ai: 7.0.188(zod@4.4.3)
 
   '@daytona/analytics-api-client@0.234.1(debug@4.4.3(supports-color@8.1.1))(supports-color@8.1.1)':
@@ -9465,13 +9465,13 @@ snapshots:
     dependencies:
       execa: 5.1.1
 
-  '@vercel/cli-exec@1.0.1':
+  '@vercel/cli-exec@1.1.0':
     dependencies:
       execa: 5.1.1
 
-  '@vercel/functions@3.12.0(@aws-sdk/credential-provider-web-identity@3.972.92)(ws@8.23.1(bufferutil@4.0.9))':
+  '@vercel/functions@3.12.1(@aws-sdk/credential-provider-web-identity@3.972.92)(ws@8.23.1(bufferutil@4.0.9))':
     dependencies:
-      '@vercel/oidc': 5.0.0
+      '@vercel/oidc': 5.0.1
     optionalDependencies:
       '@aws-sdk/credential-provider-web-identity': 3.972.92
       ws: 8.23.1(bufferutil@4.0.9)
@@ -9491,10 +9491,10 @@ snapshots:
       '@vercel/cli-exec': 1.0.0
       jose: 5.10.0
 
-  '@vercel/oidc@5.0.0':
+  '@vercel/oidc@5.0.1':
     dependencies:
       '@vercel/cli-config': 0.4.0
-      '@vercel/cli-exec': 1.0.1
+      '@vercel/cli-exec': 1.1.0
 
   '@vercel/otel@1.14.2(@opentelemetry/api-logs@0.200.0)(@opentelemetry/api@1.9.1)(@opentelemetry/instrumentation@0.57.2(@opentelemetry/api@1.9.1)(supports-color@8.1.1))(@opentelemetry/resources@1.30.1(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-logs@0.57.2(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-metrics@1.30.1(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-trace-base@1.30.1(@opentelemetry/api@1.9.1))':
     dependencies:
@@ -9597,7 +9597,7 @@ snapshots:
       '@jridgewell/trace-mapping': 0.3.31
       '@standard-schema/spec': 1.1.0
       '@types/ms': 2.1.0
-      '@vercel/functions': 3.12.0(@aws-sdk/credential-provider-web-identity@3.972.92)(ws@8.23.1(bufferutil@4.0.9))
+      '@vercel/functions': 3.12.1(@aws-sdk/credential-provider-web-identity@3.972.92)(ws@8.23.1(bufferutil@4.0.9))
       '@workflow/errors': 5.2.1
       '@workflow/serde': 5.0.1
       '@workflow/utils': 5.1.1
@@ -9777,7 +9777,7 @@ snapshots:
 
   '@workflow/world-vercel@5.8.2(@aws-sdk/credential-provider-web-identity@3.972.92)(@opentelemetry/api@1.9.1)(bufferutil@4.0.9)':
     dependencies:
-      '@vercel/functions': 3.12.0(@aws-sdk/credential-provider-web-identity@3.972.92)(ws@8.23.1(bufferutil@4.0.9))
+      '@vercel/functions': 3.12.1(@aws-sdk/credential-provider-web-identity@3.972.92)(ws@8.23.1(bufferutil@4.0.9))
       '@vercel/oidc': 3.2.0
       '@vercel/queue': 0.11.1(@opentelemetry/api@1.9.1)
       '@workflow/errors': 5.2.1

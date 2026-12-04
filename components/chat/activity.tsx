@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  BlocksIcon,
   ChevronDownIcon,
   CircleAlertIcon,
   CircleCheckIcon,
@@ -9,7 +10,6 @@ import {
   FileTextIcon,
   LoaderCircleIcon,
   TerminalIcon,
-  WrenchIcon,
 } from "lucide-react";
 import { useMemo, useState } from "react";
 import { CodeBlock, CodeBlockContent } from "@/components/ui/code-block";
@@ -366,7 +366,7 @@ function iconFor(name: string) {
   if (name.includes("File") || name.includes("Memory")) {
     return FileTextIcon;
   }
-  return WrenchIcon;
+  return BlocksIcon;
 }
 
 // Reads one tool part into a step: its status, a short message on failure,

@@ -11,11 +11,20 @@ import {
 } from "@/components/ui/collapsible";
 import { cn } from "@/lib/utils";
 import {
+  BlocksIcon,
+  CalendarDaysIcon,
+  ChartNoAxesCombinedIcon,
   CheckCircleIcon,
   ChevronDownIcon,
   CircleIcon,
   ClockIcon,
-  WrenchIcon,
+  CloudSunIcon,
+  FileTextIcon,
+  GlobeIcon,
+  ListTodoIcon,
+  MailIcon,
+  SearchIcon,
+  TerminalIcon,
   XCircleIcon,
 } from "lucide-react";
 import { isValidElement } from "react";
@@ -72,6 +81,20 @@ export const getStatusBadge = (status: ToolPart["state"]) => (
   </Badge>
 );
 
+function iconForTool(name: string) {
+  const normalized = name.replace(/^COMPOSIO[_-]?/i, "");
+  if (/weather/i.test(normalized)) return CloudSunIcon;
+  if (/calendar|schedule|event/i.test(normalized)) return CalendarDaysIcon;
+  if (/chart|diagram|visual/i.test(normalized)) return ChartNoAxesCombinedIcon;
+  if (/mail|email|message|send/i.test(normalized)) return MailIcon;
+  if (/search|find|query|fetch|read|list/i.test(normalized)) return SearchIcon;
+  if (/file|document|memory|write|create|update|delete/i.test(normalized)) return FileTextIcon;
+  if (/sandbox|terminal|command|code/i.test(normalized)) return TerminalIcon;
+  if (/browser|web|navigate|url/i.test(normalized)) return GlobeIcon;
+  if (/task|plan|workflow/i.test(normalized)) return ListTodoIcon;
+  return BlocksIcon;
+}
+
 export const ToolHeader = ({
   className,
   title,
@@ -82,6 +105,7 @@ export const ToolHeader = ({
 }: ToolHeaderProps) => {
   const derivedName =
     type === "dynamic-tool" ? toolName : type.split("-").slice(1).join("-");
+  const ToolIcon = iconForTool(derivedName);
 
   return (
     <CollapsibleTrigger
@@ -92,7 +116,7 @@ export const ToolHeader = ({
       {...props}
     >
       <div className="flex items-center gap-2">
-        <WrenchIcon className="size-4 text-muted-foreground" />
+        <ToolIcon aria-hidden="true" className="size-4 text-muted-foreground" />
         <span className="font-medium text-sm">{title ?? derivedName}</span>
         {getStatusBadge(state)}
       </div>
