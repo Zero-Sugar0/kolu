@@ -319,33 +319,53 @@ const PurePreviewMessage = ({
 
     if (type === "tool-renderChart") {
       const { toolCallId, state } = part;
+      if (state === "output-error") {
+        return (
+          <p className="text-sm text-muted-foreground" key={toolCallId}>
+            chart could not be drawn.
+          </p>
+        );
+      }
+      if (state !== "output-available") {
+        return (
+          <p
+            className="animate-pulse text-sm text-muted-foreground"
+            key={toolCallId}
+          >
+            Drawing chart…
+          </p>
+        );
+      }
       return (
-        <Tool className="w-[min(100%,680px)]" defaultOpen key={toolCallId}>
-          <ToolHeader state={state} type="tool-renderChart" />
-          <ToolContent>
-            {state === "output-available" ? (
-              <ChartResult output={part.output} />
-            ) : (
-              <ToolInput input={part.input} />
-            )}
-          </ToolContent>
-        </Tool>
+        <div className="w-[min(100%,680px)]" key={toolCallId}>
+          <ChartResult output={part.output} />
+        </div>
       );
     }
 
     if (type === "tool-renderDiagram") {
       const { toolCallId, state } = part;
+      if (state === "output-error") {
+        return (
+          <p className="text-sm text-muted-foreground" key={toolCallId}>
+            diagram could not be drawn.
+          </p>
+        );
+      }
+      if (state !== "output-available") {
+        return (
+          <p
+            className="animate-pulse text-sm text-muted-foreground"
+            key={toolCallId}
+          >
+            Drawing diagram…
+          </p>
+        );
+      }
       return (
-        <Tool className="w-[min(100%,680px)]" defaultOpen key={toolCallId}>
-          <ToolHeader state={state} type="tool-renderDiagram" />
-          <ToolContent>
-            {state === "output-available" ? (
-              <DiagramResult output={part.output} />
-            ) : (
-              <ToolInput input={part.input} />
-            )}
-          </ToolContent>
-        </Tool>
+        <div className="w-[min(100%,680px)]" key={toolCallId}>
+          <DiagramResult output={part.output} />
+        </div>
       );
     }
 
