@@ -67,6 +67,11 @@ export async function durableChatTurn(input: DurableChatInput) {
     status = "failed";
     // Only the text is kept: an error object cannot be stored in a run.
     failureText = formatModelError(error, input.modelName);
+    console.error("[durable] turn failed", {
+      chatId: input.context.chatId,
+      error: error instanceof Error ? error.message : String(error),
+      runId: workflowRunId,
+    });
   }
 
   // The workflow saves its own reply from its run stream, so the reply is kept

@@ -44,4 +44,31 @@ describe("createTextCheckpointTransform", () => {
     const { passed } = await run(chunks, 48);
     assert.deepEqual(passed, chunks);
   });
+
+  it("does not hold chunks back while a save is slow", async () => {
+    let saveFinished = false;
+    const transform = createTextCheckpointTransform(
+      () =>
+        new Promise((resolve) => {
+          setTimeout(() => {
+            saveFinished = true;
+            resolve(undefined);
+          }, 50);
+        }),
+      48
+    );
+    const source = new ReadableStream<UIMessageChunk>({
+      start(controller) {
+        controller.enqueue(delta("hi"));
+        controller.enqueue({ type: "finish" } as UIMessageChunk);
+        controller.close();
+      },
+    });
+    const reader = source.pipeThrough(transform).getReader();
+    const first = await reader.read();
+    assert.equal(first.value?.type, "text-delta");
+    assert.equal(saveFinished, false);
+    await reader.read();
+    await reader.read();
+  });
 });
