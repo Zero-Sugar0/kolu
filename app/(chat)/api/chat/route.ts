@@ -357,8 +357,15 @@ export async function POST(request: Request) {
             transient: true,
             type: "data-waiting-status",
           });
+          // The run must keep flowing when the browser goes away, for example
+          // on a reload. Cancelling the response would otherwise cancel the
+          // run's stream, and the reply would stop before it is saved. One
+          // branch goes to the browser. The other always drains the run, and
+          // the stream route replays it on reconnect.
+          const [toBrowser, keepRunFlowing] = run.readable.tee();
+          keepRunFlowing.pipeTo(new WritableStream()).catch(() => undefined);
           writer.merge(
-            run.readable.pipeThrough(createChatChunkTransform()).pipeThrough(
+            toBrowser.pipeThrough(createChatChunkTransform()).pipeThrough(
               createTextCheckpointTransform((text) =>
                 updateMessage({
                   id: durableMessageId,
