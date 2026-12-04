@@ -5,10 +5,9 @@ import {
   ActivityIcon,
   ArrowLeftIcon,
   ArrowUpRightIcon,
-  CheckIcon,
+  ChevronDownIcon,
   CircleAlertIcon,
   Clock3Icon,
-  CopyIcon,
   LoaderCircleIcon,
   PauseIcon,
   PlayIcon,
@@ -17,7 +16,6 @@ import {
   SearchIcon,
   ShieldCheckIcon,
   Trash2Icon,
-  XIcon,
 } from "lucide-react";
 import Image from "next/image";
 import { useCallback, useMemo, useState } from "react";
@@ -63,8 +61,6 @@ type EventTrigger = {
 };
 
 type EventsPayload = {
-  webhookUrl?: string | null;
-  webhookEvents?: string[];
   connectedToolkitSlugs: string[];
   triggerTypes: EventType[];
   triggers: EventTrigger[];
@@ -72,13 +68,6 @@ type EventsPayload = {
 };
 
 const EVENTS_API = `${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/api/apps/events`;
-const WEBHOOK_EVENT_LABELS: Record<string, string> = {
-  "composio.connected_account.activated": "Account activated",
-  "composio.connected_account.expired": "Account expired",
-  "composio.trigger.disabled": "Trigger disabled",
-  "composio.trigger.message": "Trigger events",
-};
-
 async function fetchEvents(url: string): Promise<EventsPayload> {
   const response = await fetch(url, { cache: "no-store" });
   const result = (await response.json()) as EventsPayload;
@@ -118,7 +107,7 @@ function initialConfig({ config: { properties } }: EventType) {
 }
 
 function EventLogo({ event, size = 40 }: { event?: EventType; size?: number }) {
-  const name = event?.toolkit.name ?? "Event";
+  const name = titleCase(event?.toolkit.name ?? "Event");
   const logo = event?.toolkit.logo;
   return (
     <div
@@ -192,26 +181,15 @@ function EventRow({
           ) : null}
         </div>
         <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
-          <span className="font-mono">{trigger.id}</span>
           {trigger.createdAt ? (
             <span>
-              Created {new Date(trigger.createdAt).toLocaleDateString()}
+              Added {new Date(trigger.createdAt).toLocaleDateString()}
             </span>
           ) : null}
           {trigger.pollingInterval ? (
-            <span>Every {trigger.pollingInterval} min</span>
-          ) : null}
-          {trigger.fallbackReason ? (
-            <span className="text-muted-foreground">
-              Polling fallback: {trigger.fallbackReason}
-            </span>
+            <span>Checks every {trigger.pollingInterval} min</span>
           ) : null}
         </div>
-        {trigger.triggerConfig && Object.keys(trigger.triggerConfig).length ? (
-          <pre className="mt-3 max-h-24 overflow-auto rounded-lg bg-muted/60 p-2.5 font-mono text-[11px] leading-5 text-muted-foreground">
-            {JSON.stringify(trigger.triggerConfig, null, 2)}
-          </pre>
-        ) : null}
       </div>
       <div className="flex shrink-0 items-center gap-2">
         <Button
@@ -253,6 +231,7 @@ export function EventsPanel({
 }) {
   const [search, setSearch] = useState("");
   const [selectedSlug, setSelectedSlug] = useState("");
+  const [expandedToolkit, setExpandedToolkit] = useState("");
   const [configText, setConfigText] = useState("{}");
   const [deliveryType, setDeliveryType] = useState<"auto" | "webhook" | "poll">(
     "auto"
@@ -266,7 +245,6 @@ export function EventsPanel({
     fetchEvents,
     { revalidateOnFocus: false }
   );
-  const webhookUrl = data?.webhookUrl ?? "";
 
   const selectedEvent = data?.triggerTypes.find(
     (item) => item.slug === selectedSlug
@@ -283,6 +261,23 @@ export function EventsPanel({
         .includes(query)
     );
   }, [data?.triggerTypes, search]);
+  const eventGroups = useMemo(() => {
+    const groups = new Map<
+      string,
+      { app: EventType["toolkit"]; events: EventType[] }
+    >();
+    for (const event of filteredTypes) {
+      const existing = groups.get(event.toolkit.slug);
+      if (existing) {
+        existing.events.push(event);
+      } else {
+        groups.set(event.toolkit.slug, { app: event.toolkit, events: [event] });
+      }
+    }
+    return [...groups.values()].sort((left, right) =>
+      left.app.name.localeCompare(right.app.name)
+    );
+  }, [filteredTypes]);
   const enabledCount =
     data?.triggers.filter((item) => !item.disabledAt).length ?? 0;
   const pausedCount = (data?.triggers.length ?? 0) - enabledCount;
@@ -361,18 +356,6 @@ export function EventsPanel({
     }
   }, []);
 
-  const copyWebhookUrl = async () => {
-    if (!webhookUrl) {
-      return;
-    }
-    try {
-      await navigator.clipboard.writeText(webhookUrl);
-      toast({ description: "Webhook URL copied.", type: "success" });
-    } catch {
-      toast({ description: "Could not copy the webhook URL.", type: "error" });
-    }
-  };
-
   const createTrigger = async () => {
     if (!selectedEvent) {
       return;
@@ -399,7 +382,7 @@ export function EventsPanel({
       const response = await fetch(EVENTS_API, {
         body: JSON.stringify({
           config,
-          slug: selectedEvent.slug,
+          slug: selectedEvent?.slug,
           ...(deliveryType === "auto" ? {} : { type: deliveryType }),
           ...(deliveryType === "poll"
             ? { pollingInterval: Number(pollingInterval) }
@@ -417,7 +400,7 @@ export function EventsPanel({
       await mutate();
       setSelectedSlug("");
       toast({
-        description: `${selectedEvent.name} is now listening for events.`,
+        description: `${selectedEvent?.name} is now listening for events.`,
         type: "success",
       });
     } catch (cause) {
@@ -507,7 +490,7 @@ export function EventsPanel({
 
         <section
           aria-label="Trigger operations"
-          className="grid gap-3 sm:grid-cols-3"
+          className="grid grid-cols-3 gap-2 sm:gap-3"
         >
           <div className="flex items-center gap-3 rounded-2xl border border-border/70 bg-card p-4">
             <div className="flex size-9 items-center justify-center rounded-lg bg-secondary">
@@ -542,46 +525,6 @@ export function EventsPanel({
               <p className="text-xs text-muted-foreground">Paused</p>
             </div>
           </div>
-        </section>
-
-        <section
-          aria-labelledby="webhook-url-heading"
-          className="flex flex-col gap-3 rounded-2xl border border-border/70 bg-card p-4 sm:flex-row sm:items-center sm:justify-between"
-        >
-          <div className="min-w-0">
-            <h2 className="text-sm font-semibold" id="webhook-url-heading">
-              Webhook destination URL
-            </h2>
-            <p className="mt-1 text-xs leading-5 text-muted-foreground">
-              This public HTTPS URL is used for Composio deliveries. Creating a
-              trigger subscribes this endpoint to trigger messages, disabled
-              triggers, and connected-account activation or expiration. Set
-              PUBLIC_API_BASE_URL to avoid local URLs.
-            </p>
-            <code className="mt-2 block truncate rounded-lg bg-muted px-3 py-2 font-mono text-xs">
-              {webhookUrl ||
-                (isLoading
-                  ? "Resolving public callback URL…"
-                  : "Set PUBLIC_API_BASE_URL to your public HTTPS domain.")}
-            </code>
-            {data?.webhookEvents?.length ? (
-              <div className="mt-2 flex flex-wrap gap-1.5">
-                {data.webhookEvents.map((eventName) => (
-                  <Badge key={eventName} variant="secondary">
-                    {WEBHOOK_EVENT_LABELS[eventName] ?? titleCase(eventName)}
-                  </Badge>
-                ))}
-              </div>
-            ) : null}
-          </div>
-          <Button
-            disabled={!webhookUrl}
-            onClick={copyWebhookUrl}
-            size="sm"
-            variant="outline"
-          >
-            <CopyIcon data-icon="inline-start" /> Copy URL
-          </Button>
         </section>
 
         {error && !data ? (
@@ -718,70 +661,420 @@ export function EventsPanel({
                 />
               </div>
             </div>
-            <div className="grid gap-2 md:grid-cols-2">
-              {filteredTypes.map((event) => (
-                <article
-                  className="flex min-w-0 flex-col gap-3 rounded-2xl border border-border/70 bg-card p-4"
-                  key={event.slug}
-                >
-                  <div className="flex items-start gap-3">
-                    <EventLogo event={event} size={36} />
-                    <div className="min-w-0 flex-1">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <h3 className="text-sm font-semibold">{event.name}</h3>
-                        <Badge variant="outline">{event.toolkit.name}</Badge>
-                      </div>
-                      <p className="mt-1 line-clamp-2 text-xs leading-5 text-muted-foreground">
-                        {event.description}
-                      </p>
-                      <code className="mt-2 block truncate font-mono text-[11px] text-muted-foreground">
-                        {event.slug}
-                      </code>
-                      <code className="mt-1 block truncate font-mono text-[11px] text-muted-foreground">
-                        Toolkit: {event.toolkit.slug}
-                      </code>
-                    </div>
-                  </div>
-                  <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/60 pt-3">
-                    <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                      {(event.types?.length ? event.types : [event.type]).map(
-                        (kind) => (
-                          <span
-                            className="inline-flex items-center gap-1"
-                            key={kind}
-                          >
-                            {kind === "poll" ? (
-                              <Clock3Icon className="size-3.5" />
-                            ) : (
-                              <RadioIcon className="size-3.5" />
-                            )}
-                            {kind === "poll" ? "Polling" : "Webhook"}
-                          </span>
-                        )
-                      )}
-                      {event.requiresWebhookEndpointSetup ? (
-                        <span className="text-muted-foreground">
-                          Provider setup required
-                        </span>
-                      ) : null}
-                    </div>
-                    <Button
-                      onClick={() =>
-                        data.connectedToolkitSlugs.includes(event.toolkit.slug)
-                          ? chooseEvent(event)
-                          : onNavigate("all")
-                      }
-                      size="sm"
-                      variant="outline"
+            <div className="flex flex-col gap-2">
+              {eventGroups.map((group) => {
+                const isOpen = expandedToolkit === group.app.slug;
+                const isConnected = data.connectedToolkitSlugs.includes(
+                  group.app.slug
+                );
+                const appTriggerCount = group.events.reduce(
+                  (count, event) =>
+                    count +
+                    data.triggers.filter(
+                      (trigger) => trigger.triggerName === event.slug
+                    ).length,
+                  0
+                );
+                return (
+                  <section
+                    className="overflow-hidden rounded-2xl border border-border/70 bg-card transition-colors"
+                    key={group.app.slug}
+                  >
+                    <button
+                      aria-controls={`events-${group.app.slug}`}
+                      aria-expanded={isOpen}
+                      className="flex w-full items-center gap-3 p-3 text-left transition-colors hover:bg-accent/50 sm:p-4"
+                      onClick={() => {
+                        setExpandedToolkit(isOpen ? "" : group.app.slug);
+                        setSelectedSlug("");
+                      }}
+                      type="button"
                     >
-                      {data.connectedToolkitSlugs.includes(event.toolkit.slug)
-                        ? "Configure"
-                        : "Connect app"}
-                      <PlusIcon data-icon="inline-end" />
-                    </Button>
-                  </div>
-                </article>
-              ))}
+                      <EventLogo event={group.events[0]} size={40} />
+                      <span className="min-w-0 flex-1">
+                        <span className="flex flex-wrap items-center gap-2">
+                          <span className="truncate text-sm font-semibold">
+                            {titleCase(group.app.name)}
+                          </span>
+                          <Badge
+                            variant={isConnected ? "secondary" : "outline"}
+                          >
+                            {isConnected ? "Connected" : "Not connected"}
+                          </Badge>
+                        </span>
+                        <span className="mt-1 block text-xs text-muted-foreground">
+                          {group.events.length} event types
+                          {appTriggerCount
+                            ? ` · ${appTriggerCount} active`
+                            : ""}
+                        </span>
+                      </span>
+                      <ChevronDownIcon
+                        aria-hidden="true"
+                        className={cn(
+                          "size-4 shrink-0 text-muted-foreground transition-transform duration-200",
+                          isOpen && "rotate-180"
+                        )}
+                      />
+                    </button>
+                    <div
+                      className={cn(
+                        "grid transition-[grid-template-rows,opacity] duration-300 ease-out motion-reduce:transition-none",
+                        isOpen
+                          ? "grid-rows-[1fr] opacity-100"
+                          : "grid-rows-[0fr] opacity-0"
+                      )}
+                      id={`events-${group.app.slug}`}
+                      {...(isOpen ? {} : { inert: true })}
+                    >
+                      <div className="min-h-0 overflow-hidden">
+                        <div className="flex flex-col gap-2 border-t border-border/70 p-3 sm:p-4">
+                          {isConnected ? null : (
+                            <div className="flex flex-col gap-3 rounded-xl bg-muted/50 p-4 sm:flex-row sm:items-center sm:justify-between">
+                              <div>
+                                <p className="text-sm font-medium">
+                                  Connect {titleCase(group.app.name)} to enable
+                                  its events
+                                </p>
+                                <p className="mt-1 text-xs leading-5 text-muted-foreground">
+                                  Once connected, choose the events you want to
+                                  monitor.
+                                </p>
+                              </div>
+                              <Button
+                                onClick={() => onNavigate("all")}
+                                size="sm"
+                                variant="outline"
+                              >
+                                Connect app{" "}
+                                <ArrowUpRightIcon data-icon="inline-end" />
+                              </Button>
+                            </div>
+                          )}
+                          {group.events.map((event) => {
+                            const eventOpen = selectedSlug === event.slug;
+                            const configProperties =
+                              event.config.properties &&
+                              typeof event.config.properties === "object"
+                                ? (event.config.properties as Record<
+                                    string,
+                                    Record<string, unknown>
+                                  >)
+                                : {};
+                            const requiredFields = Array.isArray(
+                              event.config.required
+                            )
+                              ? event.config.required
+                              : [];
+                            return (
+                              <article
+                                className="overflow-hidden rounded-xl border border-border/60"
+                                key={event.slug}
+                              >
+                                <button
+                                  aria-controls={`event-config-${event.slug}`}
+                                  aria-expanded={eventOpen}
+                                  className="flex w-full items-center gap-3 p-3 text-left transition-colors hover:bg-accent/40"
+                                  onClick={() => {
+                                    if (!isConnected) {
+                                      onNavigate("all");
+                                      return;
+                                    }
+                                    if (eventOpen) {
+                                      setSelectedSlug("");
+                                    } else {
+                                      chooseEvent(event);
+                                    }
+                                  }}
+                                  type="button"
+                                >
+                                  <span className="min-w-0 flex-1">
+                                    <span className="block truncate text-sm font-medium">
+                                      {event.name}
+                                    </span>
+                                    <span className="mt-0.5 block line-clamp-2 text-xs leading-5 text-muted-foreground">
+                                      {event.description}
+                                    </span>
+                                  </span>
+                                  <span className="hidden shrink-0 items-center gap-2 text-xs text-muted-foreground sm:flex">
+                                    {(event.types?.length
+                                      ? event.types
+                                      : [event.type]
+                                    ).map((kind) => (
+                                      <span
+                                        className="inline-flex items-center gap-1"
+                                        key={kind}
+                                      >
+                                        {kind === "poll" ? (
+                                          <Clock3Icon className="size-3.5" />
+                                        ) : (
+                                          <RadioIcon className="size-3.5" />
+                                        )}
+                                        {kind === "poll"
+                                          ? "Polling"
+                                          : "Webhook"}
+                                      </span>
+                                    ))}
+                                  </span>
+                                  <ChevronDownIcon
+                                    aria-hidden="true"
+                                    className={cn(
+                                      "size-4 shrink-0 text-muted-foreground transition-transform duration-200",
+                                      eventOpen && "rotate-180"
+                                    )}
+                                  />
+                                </button>
+                                <div
+                                  className={cn(
+                                    "grid transition-[grid-template-rows,opacity] duration-300 ease-out motion-reduce:transition-none",
+                                    eventOpen
+                                      ? "grid-rows-[1fr] opacity-100"
+                                      : "grid-rows-[0fr] opacity-0"
+                                  )}
+                                  id={`event-config-${event.slug}`}
+                                  {...(eventOpen ? {} : { inert: true })}
+                                >
+                                  <div className="min-h-0 overflow-hidden">
+                                    <div className="flex flex-col gap-4 border-t border-border/60 p-3 sm:p-4">
+                                      {event.requiresWebhookEndpointSetup ? (
+                                        <p className="text-xs leading-5 text-muted-foreground">
+                                          This event may require setup in your{" "}
+                                          {event.toolkit.name} account.
+                                        </p>
+                                      ) : null}
+                                      {Object.keys(configProperties).length ? (
+                                        <div className="grid gap-3 sm:grid-cols-2">
+                                          {Object.entries(configProperties).map(
+                                            ([key, schema]) => {
+                                              const label =
+                                                typeof schema.title === "string"
+                                                  ? schema.title
+                                                  : titleCase(key);
+                                              const isRequired =
+                                                requiredFields.includes(key);
+                                              const currentConfig = JSON.parse(
+                                                configText
+                                              ) as Record<string, unknown>;
+                                              const value =
+                                                currentConfig[key] ??
+                                                schema.default ??
+                                                (schema.type === "boolean"
+                                                  ? false
+                                                  : "");
+                                              return (
+                                                <label
+                                                  className="flex flex-col gap-1.5 text-sm"
+                                                  htmlFor={`field-${event.slug}-${key}`}
+                                                  key={key}
+                                                >
+                                                  <span className="font-medium">
+                                                    {label}
+                                                    {isRequired ? (
+                                                      <span className="text-muted-foreground">
+                                                        {" "}
+                                                        · required
+                                                      </span>
+                                                    ) : null}
+                                                  </span>
+                                                  {schema.type === "boolean" ? (
+                                                    <input
+                                                      checked={Boolean(value)}
+                                                      className="size-4 accent-primary"
+                                                      id={`field-${event.slug}-${key}`}
+                                                      onChange={(change) => {
+                                                        currentConfig[key] =
+                                                          change.target.checked;
+                                                        setConfigText(
+                                                          JSON.stringify(
+                                                            currentConfig
+                                                          )
+                                                        );
+                                                      }}
+                                                      type="checkbox"
+                                                    />
+                                                  ) : Array.isArray(
+                                                      schema.enum
+                                                    ) ? (
+                                                    <select
+                                                      className="h-10 rounded-lg border border-input bg-background px-3 text-sm"
+                                                      id={`field-${event.slug}-${key}`}
+                                                      onChange={(change) => {
+                                                        currentConfig[key] =
+                                                          change.target.value;
+                                                        setConfigText(
+                                                          JSON.stringify(
+                                                            currentConfig
+                                                          )
+                                                        );
+                                                      }}
+                                                      value={String(value)}
+                                                    >
+                                                      <option value="">
+                                                        Choose an option
+                                                      </option>
+                                                      {schema.enum.map(
+                                                        (option) => (
+                                                          <option
+                                                            key={String(option)}
+                                                            value={String(
+                                                              option
+                                                            )}
+                                                          >
+                                                            {String(option)}
+                                                          </option>
+                                                        )
+                                                      )}
+                                                    </select>
+                                                  ) : (
+                                                    <Input
+                                                      id={`field-${event.slug}-${key}`}
+                                                      onChange={(change) => {
+                                                        currentConfig[key] =
+                                                          schema.type ===
+                                                            "number" ||
+                                                          schema.type ===
+                                                            "integer"
+                                                            ? change.target
+                                                                .value === ""
+                                                              ? ""
+                                                              : Number(
+                                                                  change.target
+                                                                    .value
+                                                                )
+                                                            : change.target
+                                                                .value;
+                                                        setConfigText(
+                                                          JSON.stringify(
+                                                            currentConfig
+                                                          )
+                                                        );
+                                                      }}
+                                                      placeholder={
+                                                        typeof schema.description ===
+                                                        "string"
+                                                          ? schema.description
+                                                          : `Enter ${label.toLowerCase()}`
+                                                      }
+                                                      type={
+                                                        schema.type ===
+                                                          "number" ||
+                                                        schema.type ===
+                                                          "integer"
+                                                          ? "number"
+                                                          : "text"
+                                                      }
+                                                      value={String(value)}
+                                                    />
+                                                  )}
+                                                  {typeof schema.description ===
+                                                  "string" ? (
+                                                    <span className="text-xs leading-5 text-muted-foreground">
+                                                      {schema.description}
+                                                    </span>
+                                                  ) : null}
+                                                </label>
+                                              );
+                                            }
+                                          )}
+                                        </div>
+                                      ) : (
+                                        <p className="text-sm text-muted-foreground">
+                                          No additional settings are needed for
+                                          this event.
+                                        </p>
+                                      )}
+                                      <div className="grid gap-3 sm:grid-cols-2">
+                                        <label
+                                          className="flex flex-col gap-1.5 text-sm"
+                                          htmlFor={`delivery-${event.slug}`}
+                                        >
+                                          <span className="font-medium">
+                                            Delivery
+                                          </span>
+                                          <select
+                                            className="h-10 rounded-lg border border-input bg-background px-3 text-sm"
+                                            id={`delivery-${event.slug}`}
+                                            onChange={(change) =>
+                                              setDeliveryType(
+                                                change.target.value as
+                                                  | "auto"
+                                                  | "webhook"
+                                                  | "poll"
+                                              )
+                                            }
+                                            value={deliveryType}
+                                          >
+                                            <option value="auto">
+                                              Automatic
+                                            </option>
+                                            {(
+                                              event.types ?? [event.type]
+                                            ).includes("webhook") ? (
+                                              <option value="webhook">
+                                                Webhook
+                                              </option>
+                                            ) : null}
+                                            {(
+                                              event.types ?? [event.type]
+                                            ).includes("poll") ? (
+                                              <option value="poll">
+                                                Polling
+                                              </option>
+                                            ) : null}
+                                          </select>
+                                        </label>
+                                        {deliveryType === "poll" ? (
+                                          <label
+                                            className="flex flex-col gap-1.5 text-sm"
+                                            htmlFor={`interval-${event.slug}`}
+                                          >
+                                            <span className="font-medium">
+                                              Check interval (minutes)
+                                            </span>
+                                            <Input
+                                              id={`interval-${event.slug}`}
+                                              max="1440"
+                                              min="1"
+                                              onChange={(change) =>
+                                                setPollingInterval(
+                                                  change.target.value
+                                                )
+                                              }
+                                              type="number"
+                                              value={pollingInterval}
+                                            />
+                                          </label>
+                                        ) : null}
+                                      </div>
+                                      <div className="flex justify-end">
+                                        <Button
+                                          disabled={creating}
+                                          onClick={createTrigger}
+                                          size="sm"
+                                        >
+                                          {creating ? (
+                                            <LoaderCircleIcon
+                                              className="animate-spin"
+                                              data-icon="inline-start"
+                                            />
+                                          ) : (
+                                            <PlusIcon data-icon="inline-start" />
+                                          )}
+                                          Subscribe to event
+                                        </Button>
+                                      </div>
+                                    </div>
+                                  </div>
+                                </div>
+                              </article>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    </div>
+                  </section>
+                );
+              })}
             </div>
             {filteredTypes.length ? null : (
               <p className="rounded-xl border border-dashed border-border p-6 text-center text-sm text-muted-foreground">
@@ -789,154 +1082,6 @@ export function EventsPanel({
               </p>
             )}
           </section>
-        ) : null}
-
-        {selectedEvent ? (
-          <div className="fixed inset-0 z-50 flex items-end justify-center bg-foreground/25 p-0 backdrop-blur-[2px] sm:items-center sm:p-4">
-            <section
-              aria-labelledby="configure-event-title"
-              aria-modal="true"
-              className="flex max-h-[92dvh] w-full max-w-xl flex-col overflow-hidden rounded-t-2xl border border-border bg-card shadow-[var(--shadow-float)] sm:rounded-2xl"
-              role="dialog"
-            >
-              <header className="flex items-start gap-3 border-b border-border/70 p-5">
-                <EventLogo event={selectedEvent} />
-                <div className="min-w-0 flex-1">
-                  <h2
-                    className="text-base font-semibold"
-                    id="configure-event-title"
-                  >
-                    Configure {selectedEvent.name}
-                  </h2>
-                  <p className="mt-1 text-sm leading-5 text-muted-foreground">
-                    {selectedEvent.toolkit.name} · event trigger configuration
-                  </p>
-                </div>
-                <Button
-                  aria-label="Close"
-                  onClick={() => setSelectedSlug("")}
-                  size="icon-sm"
-                  variant="ghost"
-                >
-                  <XIcon />
-                </Button>
-              </header>
-              <div className="flex-1 space-y-5 overflow-y-auto p-5">
-                <p className="text-sm leading-6 text-muted-foreground">
-                  {selectedEvent.description}
-                </p>
-                <div className="space-y-2">
-                  <label
-                    className="text-sm font-medium"
-                    htmlFor="trigger-config"
-                  >
-                    Trigger configuration
-                  </label>
-                  <p className="text-xs leading-5 text-muted-foreground">
-                    Use the schema below to provide the provider-specific
-                    fields. Required:{" "}
-                    {Array.isArray(selectedEvent.config.required) &&
-                    selectedEvent.config.required.length
-                      ? selectedEvent.config.required.join(", ")
-                      : "none"}
-                    .
-                  </p>
-                  <textarea
-                    autoCapitalize="off"
-                    autoComplete="off"
-                    className="min-h-40 w-full resize-y rounded-xl border border-input bg-background px-3 py-2.5 font-mono text-xs leading-5 outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                    id="trigger-config"
-                    onChange={(event) => setConfigText(event.target.value)}
-                    spellCheck={false}
-                    value={configText}
-                  />
-                </div>
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <div className="space-y-2">
-                    <label
-                      className="text-sm font-medium"
-                      htmlFor="delivery-mode"
-                    >
-                      Delivery mode
-                    </label>
-                    <select
-                      className="h-10 w-full rounded-xl border border-input bg-background px-3 text-sm"
-                      id="delivery-mode"
-                      onChange={(event) =>
-                        setDeliveryType(
-                          event.target.value as "auto" | "webhook" | "poll"
-                        )
-                      }
-                      value={deliveryType}
-                    >
-                      <option value="auto">Automatic (recommended)</option>
-                      {(selectedEvent.types ?? [selectedEvent.type]).includes(
-                        "webhook"
-                      ) ? (
-                        <option value="webhook">Webhook</option>
-                      ) : null}
-                      {(selectedEvent.types ?? [selectedEvent.type]).includes(
-                        "poll"
-                      ) ? (
-                        <option value="poll">Polling</option>
-                      ) : null}
-                    </select>
-                  </div>
-                  {deliveryType === "poll" ? (
-                    <div className="space-y-2">
-                      <label
-                        className="text-sm font-medium"
-                        htmlFor="poll-interval"
-                      >
-                        Check interval (minutes)
-                      </label>
-                      <Input
-                        id="poll-interval"
-                        max="1440"
-                        min="1"
-                        onChange={(event) =>
-                          setPollingInterval(event.target.value)
-                        }
-                        type="number"
-                        value={pollingInterval}
-                      />
-                    </div>
-                  ) : null}
-                </div>
-                {selectedEvent.requiresWebhookEndpointSetup ? (
-                  <div className="rounded-xl border border-border bg-muted/50 p-3 text-xs leading-5 text-muted-foreground">
-                    This trigger needs a provider-side webhook endpoint. Review
-                    the provider setup instructions before expecting events to
-                    arrive.
-                  </div>
-                ) : null}
-                <details className="rounded-xl border border-border p-3">
-                  <summary className="cursor-pointer text-sm font-medium">
-                    Payload schema
-                  </summary>
-                  <pre className="mt-3 max-h-48 overflow-auto font-mono text-[11px] leading-5 text-muted-foreground">
-                    {JSON.stringify(selectedEvent.payload, null, 2)}
-                  </pre>
-                </details>
-              </div>
-              <footer className="flex justify-end gap-2 border-t border-border/70 p-4">
-                <Button onClick={() => setSelectedSlug("")} variant="outline">
-                  Cancel
-                </Button>
-                <Button disabled={creating} onClick={createTrigger}>
-                  {creating ? (
-                    <LoaderCircleIcon
-                      className="animate-spin"
-                      data-icon="inline-start"
-                    />
-                  ) : (
-                    <CheckIcon data-icon="inline-start" />
-                  )}
-                  Create trigger
-                </Button>
-              </footer>
-            </section>
-          </div>
         ) : null}
       </div>
       <AlertDialog

@@ -139,7 +139,7 @@ function AppCard({ app }: { app: AppCatalogItem }) {
   const noAccountRequired = app.requiresConnection === false;
 
   return (
-    <article className="group flex min-w-0 items-center gap-3 rounded-xl border border-border/70 bg-card/80 px-3 py-3 transition-colors hover:bg-card sm:gap-4 sm:px-4">
+    <article className="group flex min-w-0 items-center gap-3 rounded-xl border border-border/70 bg-card/80 px-3 py-3 transition-[background-color,border-color,transform] duration-200 hover:-translate-y-0.5 hover:bg-card motion-reduce:transform-none sm:gap-4 sm:px-4">
       <AppLogo app={app} />
       <div className="min-w-0 flex-1">
         <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
