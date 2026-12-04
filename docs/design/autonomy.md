@@ -1,6 +1,6 @@
 # Autonomy: departments, triggers and the daily report
 
-Status: proposal for review. No behaviour changes in this PR.
+Status: proposal for review. Trigger intake (section 2, read-only version) is built in the trigger-intake PR. The rest is still a proposal.
 
 ## Where things stand
 

@@ -517,3 +517,48 @@ export const recallWebhookEvent = pgTable(
 );
 
 export type RecallWebhookEvent = InferSelectModel<typeof recallWebhookEvent>;
+
+// A trigger event from Composio. The webhook stores it and hands the id to a
+// QStash worker, which runs the agent on it. Composio's message id is the
+// primary key, so a redelivered webhook does not store the event twice.
+export const composioTriggerEvent = pgTable(
+  "ComposioTriggerEvent",
+  {
+    attempts: integer("attempts").notNull().default(0),
+    chatId: uuid("chatId").references(() => chat.id, { onDelete: "set null" }),
+    createdAt: timestamp("createdAt").notNull().defaultNow(),
+    error: text("error"),
+    id: text("id").primaryKey().notNull(),
+    payload: json("payload").notNull().$type<Record<string, unknown>>(),
+    qstashMessageId: text("qstashMessageId"),
+    result: text("result"),
+    status: varchar("status", {
+      enum: [
+        "pending",
+        "queued",
+        "processing",
+        "processed",
+        "halted",
+        "failed",
+      ],
+      length: 16,
+    })
+      .notNull()
+      .default("pending"),
+    triggerSlug: text("triggerSlug").notNull(),
+    updatedAt: timestamp("updatedAt").notNull().defaultNow(),
+    userId: uuid("userId")
+      .notNull()
+      .references(() => user.id),
+  },
+  (table) => [
+    index("ComposioTriggerEvent_status_updatedAt_idx").on(
+      table.status,
+      table.updatedAt
+    ),
+  ]
+);
+
+export type ComposioTriggerEvent = InferSelectModel<
+  typeof composioTriggerEvent
+>;

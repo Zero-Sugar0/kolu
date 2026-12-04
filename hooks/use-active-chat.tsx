@@ -88,12 +88,15 @@ export function ActiveChatProvider({ children }: { children: ReactNode }) {
     string | null
   >(null);
 
+  // Polls the saved messages while the tab is visible, so a result the agent
+  // posts later (a timer, a trigger) appears without a reload. SWR pauses the
+  // polling when the tab is hidden.
   const { data: chatData, isLoading } = useSWR(
     isNewChat
       ? null
       : `${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/api/messages?chatId=${chatId}`,
     fetcher,
-    { revalidateOnFocus: false }
+    { refreshInterval: 15_000, revalidateOnFocus: false }
   );
 
   const initialMessages: ChatMessage[] = isNewChat
@@ -246,6 +249,17 @@ export function ActiveChatProvider({ children }: { children: ReactNode }) {
       setMessages(chatData.messages);
     }
   }, [chatId, chatData?.messages, setMessages]);
+
+  // Adds messages the server has that the page does not, but only while no
+  // reply is in progress, so a streaming reply is never replaced.
+  useEffect(() => {
+    if (isNewChat || status !== "ready" || !chatData?.messages) {
+      return;
+    }
+    if (chatData.messages.length > messages.length) {
+      setMessages(chatData.messages);
+    }
+  }, [chatData?.messages, isNewChat, messages.length, setMessages, status]);
 
   const prevChatIdRef = useRef(chatId);
   useEffect(() => {
