@@ -1,4 +1,4 @@
-import type { CSSProperties, ReactNode } from "react";
+import type { CSSProperties } from "react";
 import {
   createHighlighterCore,
   type GrammarState,
@@ -92,24 +92,31 @@ export async function loadHighlighter(language: string) {
         }).tokens;
 
       // ANSI has no grammar state, so each line is tokenized on its own and
-      // gets the same colors whether it arrives in one piece or streams.
+      // gets the same colors whether the code arrives in one piece or streams.
       const tokens =
         lang === "ansi"
           ? code.split("\n").flatMap((line) => tokenize(line))
           : tokenize(code);
 
       return {
-        lines: tokens.map((line) =>
-          line.map((token, index) => (
-            <span
-              className="text-(--shiki-light) dark:text-(--shiki-dark)"
-              key={`${token.content}-${index}`}
-              style={token.htmlStyle as CSSProperties}
-            >
-              {token.content}
-            </span>
-          ))
-        ),
+        lines: tokens.map((line) => {
+          let offset = 0;
+
+          return line.map((token) => {
+            const key = `${offset}:${token.content}`;
+            offset += token.content.length;
+
+            return (
+              <span
+                className="text-(--shiki-light) dark:text-(--shiki-dark)"
+                key={key}
+                style={token.htmlStyle as CSSProperties}
+              >
+                {token.content}
+              </span>
+            );
+          });
+        }),
         state: shiki.getLastGrammarState(tokens),
       };
     },
