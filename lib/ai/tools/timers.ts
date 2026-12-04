@@ -104,7 +104,7 @@ export function createTimerTools(userId: string, chatId: string) {
       inputSchema: z.object({
         delaySeconds: z.number().int().min(1).max(MAX_DELAY_SECONDS),
         idempotencyKey: z.string().min(1).max(120).optional(),
-        kind: z.enum(["reminder", "check"]).default("check"),
+        kind: z.enum(["reminder", "check"]).catch("check"),
         label: z.string().min(1).max(120),
         payload: z
           .string()

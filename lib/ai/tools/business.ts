@@ -75,6 +75,14 @@ const taskStatusEnum = z.enum(["open", "in_progress", "done", "cancelled"]);
 const stepStatusEnum = z.enum(["pending", "in_progress", "done", "skipped"]);
 const memoryKindEnum = z.enum(["company", "preference", "project", "fact"]);
 
+// A date and time the database can store. Anything else is rejected with a
+// message the model can fix, instead of failing the query.
+const dueAtText = z
+  .string()
+  .refine((value) => !Number.isNaN(Date.parse(value)), {
+    message: "dueAt must be a date and time, such as 2026-12-10T09:00:00Z",
+  });
+
 export function createBusinessTools(userId: string, userTimeZone?: string) {
   return {
     convertTimeZone,
@@ -122,10 +130,10 @@ export function createBusinessTools(userId: string, userTimeZone?: string) {
       inputSchema: z.object({
         assignee: z.string().optional(),
         description: z.string().optional(),
-        dueAt: z.string().optional(),
+        dueAt: dueAtText.optional(),
         idempotencyKey: z.string().trim().min(1).max(200),
         planId: z.uuid().optional(),
-        priority: priorityEnum.optional(),
+        priority: priorityEnum.optional().catch(undefined),
         title: z.string().min(1).max(200),
       }),
     }),
@@ -255,7 +263,7 @@ export function createBusinessTools(userId: string, userTimeZone?: string) {
       inputSchema: z.object({
         limit: z.number().int().min(1).max(100).optional(),
         overdueOnly: z.boolean().optional(),
-        status: taskStatusEnum.optional(),
+        status: taskStatusEnum.optional().catch(undefined),
       }),
     }),
 
@@ -289,7 +297,7 @@ export function createBusinessTools(userId: string, userTimeZone?: string) {
       inputSchema: z.object({
         content: z.string().min(1).max(2000),
         key: z.string().min(1).max(100),
-        kind: memoryKindEnum.optional(),
+        kind: memoryKindEnum.optional().catch(undefined),
       }),
     }),
 
@@ -344,9 +352,9 @@ export function createBusinessTools(userId: string, userTimeZone?: string) {
       inputSchema: z.object({
         assignee: z.string().nullable().optional(),
         description: z.string().nullable().optional(),
-        dueAt: z.string().nullable().optional(),
-        priority: priorityEnum.optional(),
-        status: taskStatusEnum.optional(),
+        dueAt: dueAtText.nullable().optional(),
+        priority: priorityEnum.optional().catch(undefined),
+        status: taskStatusEnum.optional().catch(undefined),
         taskId: z.uuid(),
         title: z.string().min(1).max(200).optional(),
       }),

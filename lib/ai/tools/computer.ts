@@ -69,7 +69,7 @@ export function createComputerTools(userId: string) {
         }
       },
       inputSchema: z.object({
-        button: z.enum(["left", "middle", "right"]).optional(),
+        button: z.enum(["left", "middle", "right"]).optional().catch(undefined),
         computerId: workspaceId,
         x: z.number().int().min(0),
         y: z.number().int().min(0),

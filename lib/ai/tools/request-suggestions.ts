@@ -113,7 +113,7 @@ export const requestSuggestions = ({
     },
     inputSchema: z.object({
       documentId: z
-        .string()
+        .uuid()
         .describe(
           "The UUID of an existing document artifact that was previously created with createDocument"
         ),
