@@ -9,6 +9,7 @@ import {
   type Dispatch,
   type ReactNode,
   type SetStateAction,
+  useCallback,
   useContext,
   useEffect,
   useMemo,
@@ -24,8 +25,10 @@ import type { VisibilityType } from "@/components/chat/visibility-selector";
 import { useAutoResume } from "@/hooks/use-auto-resume";
 import { DEFAULT_CHAT_MODEL } from "@/lib/ai/models";
 import type { Vote } from "@/lib/db/schema";
-import type { ChatMessage } from "@/lib/types";
+import { KoluError } from "@/lib/errors";
+import type { ChatMessage, WaitingStatusData } from "@/lib/types";
 import { fetcher, fetchWithErrorHandlers, generateUUID } from "@/lib/utils";
+import { createResumingFetch } from "@/lib/workflows/resumable-stream";
 
 type ActiveChatContextValue = {
   chatId: string;
@@ -105,7 +108,7 @@ export function ActiveChatProvider({ children }: { children: ReactNode }) {
     setMessages,
     sendMessage,
     status,
-    stop,
+    stop: stopStream,
     regenerate,
     resumeStream,
     addToolApprovalResponse,
@@ -115,10 +118,12 @@ export function ActiveChatProvider({ children }: { children: ReactNode }) {
     messages: initialMessages,
     onData: (dataPart) => {
       if (dataPart.type === "data-waiting-status") {
-        setWaitingStatus(dataPart.data);
+        // ai@7.0.188 widens data part types to unknown; the type guard above
+        // narrows the payload to WaitingStatusData.
+        setWaitingStatus(dataPart.data as WaitingStatusData);
         return;
       }
-      setDataStream((ds) => (ds ? [...ds, dataPart] : []));
+      setDataStream((ds) => (ds ? ([...ds, dataPart] as typeof ds) : []));
     },
     onError: (error) => {
       const message = error.message || "";
@@ -132,8 +137,10 @@ export function ActiveChatProvider({ children }: { children: ReactNode }) {
         /^[A-Za-z0-9][A-Za-z0-9 .-]{0,79} requires AI Gateway credits\. Switch to a free-tier model or add credits\.$/.test(
           message
         );
+      // Errors Kolu raises itself (a message limit, a signed-out session) carry
+      // their own friendly text. Anything else is hidden behind the generic line.
       const responseMessage =
-        isCreditCardError || isSafeModelError
+        isCreditCardError || isSafeModelError || error instanceof KoluError
           ? message
           : "Kolu couldn't get a response from this model. Please try again or choose another model.";
 
@@ -144,12 +151,20 @@ export function ActiveChatProvider({ children }: { children: ReactNode }) {
         toast({ description: responseMessage, type: "error" });
       }
     },
-    onFinish: ({ message }) => {
+    onFinish: ({ message, isAbort, isError }) => {
+      // A reply that ended with no parts is only "empty" when nothing cut it
+      // short. Aborted and failed sends get their own message and a console line.
+      if (isAbort || isError) {
+        console.error("[chat] reply ended early", { isAbort, isError });
+      }
       if (message.role === "assistant" && message.parts.length === 0) {
+        const endedEarly = isAbort || isError;
         setResponseErrorMessage(
           (currentMessage) =>
             currentMessage ??
-            "The selected model returned an empty response. Please retry or choose another model."
+            (endedEarly
+              ? "The reply stopped before it started. Please try again."
+              : "The selected model returned an empty response. Please retry or choose another model.")
         );
       }
       mutate(unstable_serialize(getChatHistoryPaginationKey));
@@ -168,7 +183,7 @@ export function ActiveChatProvider({ children }: { children: ReactNode }) {
     },
     transport: new DefaultChatTransport({
       api: `${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/api/chat`,
-      fetch: fetchWithErrorHandlers,
+      fetch: createResumingFetch(fetchWithErrorHandlers),
       prepareSendMessagesRequest(request) {
         const lastMessage = request.messages.at(-1);
         const isToolApprovalContinuation =
@@ -196,6 +211,16 @@ export function ActiveChatProvider({ children }: { children: ReactNode }) {
       },
     }),
   });
+
+  // Stop ends the browser's copy of the reply. The durable run keeps going on
+  // the server unless it is cancelled too.
+  const stop = useCallback(async () => {
+    await stopStream().catch(() => undefined);
+    await fetch(
+      `${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/api/chat/${encodeURIComponent(chatId)}/cancel`,
+      { method: "POST" }
+    ).catch(() => undefined);
+  }, [chatId, stopStream]);
 
   useEffect(() => {
     if (status === "submitted" || status === "ready" || status === "error") {

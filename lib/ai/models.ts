@@ -70,6 +70,12 @@ export const chatModels: ChatModel[] = [
     provider: "deepseek",
   },
   {
+    description: "DeepSeek reasoning model with vision and tool use",
+    id: "deepseek/deepseek-v4.1-flash-1017",
+    name: "DeepSeek V4.1 Flash",
+    provider: "deepseek",
+  },
+  {
     description: "Moonshot AI flagship model",
     gatewayOrder: ["fireworks", "bedrock"],
     id: "moonshotai/kimi-k2.5",

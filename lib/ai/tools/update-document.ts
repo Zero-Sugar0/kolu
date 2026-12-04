@@ -72,6 +72,6 @@ export const updateDocument = ({
         .string()
         .default("Improve the content")
         .describe("The description of changes that need to be made"),
-      id: z.string().describe("The ID of the artifact to rewrite"),
+      id: z.uuid().describe("The ID of the artifact to rewrite"),
     }),
   });

@@ -102,7 +102,7 @@ export function createMemoryFileTools(userId: string) {
       inputSchema: z.object({
         content: z.string().min(1).max(50_000),
         description: z.string().max(300).optional(),
-        mode: z.enum(["replace", "append"]).optional(),
+        mode: z.enum(["replace", "append"]).optional().catch(undefined),
         name: z.string().min(1).max(64),
       }),
     }),

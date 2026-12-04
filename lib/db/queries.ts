@@ -622,14 +622,35 @@ export async function getMessageCountByUserId({
 export async function createStreamId({
   streamId,
   chatId,
+  runId,
 }: {
   streamId: string;
   chatId: string;
+  runId?: string;
 }) {
   try {
-    await db
-      .insert(stream)
-      .values({ chatId, createdAt: new Date(), id: streamId });
+    await db.insert(stream).values({
+      chatId,
+      createdAt: new Date(),
+      id: streamId,
+      runId: runId ?? null,
+    });
+  } catch (error) {
+    throw new KoluError("bad_request:database", { cause: error });
+  }
+}
+
+// The newest stream of a chat. runId is set when it belongs to a durable run.
+export async function getLatestStream({ chatId }: { chatId: string }) {
+  try {
+    const [latest] = await db
+      .select({ id: stream.id, runId: stream.runId })
+      .from(stream)
+      .where(eq(stream.chatId, chatId))
+      .orderBy(desc(stream.createdAt))
+      .limit(1)
+      .execute();
+    return latest;
   } catch (error) {
     throw new KoluError("bad_request:database", { cause: error });
   }

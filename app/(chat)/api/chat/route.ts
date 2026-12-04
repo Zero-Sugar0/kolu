@@ -11,9 +11,12 @@ import {
 import { checkBotId } from "botid/server";
 import { after } from "next/server";
 import { createResumableStreamContext } from "resumable-stream";
+import { start } from "workflow/api";
 import { auth, type UserType } from "@/app/(auth)/auth";
+import { buildChatTools, type ChatToolContext } from "@/lib/ai/chat-tools";
 import { entitlementsByUserType } from "@/lib/ai/entitlements";
 import { generateTitleFromUserMessage } from "@/lib/ai/generate-title";
+import { formatModelError } from "@/lib/ai/model-errors";
 import {
   allowedModelIds,
   chatModels,
@@ -31,25 +34,11 @@ import {
   withToolFinder,
 } from "@/lib/ai/tool-pool";
 import { getAppsAgentTools } from "@/lib/ai/tools/apps";
-import { createBusinessTools } from "@/lib/ai/tools/business";
 import {
   CHUSKY_ENABLED,
   CHUSKY_GUIDE,
   chuskyApprovalRules,
-  createChuskyTools,
 } from "@/lib/ai/tools/chuskybrowser/for-user";
-import { createDocument } from "@/lib/ai/tools/create-document";
-import { editDocument } from "@/lib/ai/tools/edit-document";
-import { getWeather } from "@/lib/ai/tools/get-weather";
-import { createMeetingTools } from "@/lib/ai/tools/meetings";
-import { createMemoryFileTools } from "@/lib/ai/tools/memory-files";
-import { createReportTools } from "@/lib/ai/tools/report";
-import { requestSuggestions } from "@/lib/ai/tools/request-suggestions";
-import { createSandboxTools } from "@/lib/ai/tools/sandbox";
-import { createSubagentTools } from "@/lib/ai/tools/subagents";
-import { createTimerTools } from "@/lib/ai/tools/timers";
-import { updateDocument } from "@/lib/ai/tools/update-document";
-import { renderChart, renderDiagram } from "@/lib/ai/tools/visualizations";
 import {
   ensureDefaultMemoryFiles,
   listMemoryFiles,
@@ -73,6 +62,12 @@ import { KoluError } from "@/lib/errors";
 import { checkIpRateLimit } from "@/lib/ratelimit";
 import type { ChatMessage, WaitingStatusData } from "@/lib/types";
 import { convertToUIMessages, generateUUID } from "@/lib/utils";
+import { createChatChunkTransform } from "@/lib/workflows/chat-chunks";
+import { durableChatTurn } from "@/lib/workflows/chat-turn";
+import { createTextCheckpointTransform } from "@/lib/workflows/checkpoint-text";
+import { DURABLE_RUN_HEADER } from "@/lib/workflows/resumable-stream";
+import { bridgeToolManifest } from "@/lib/workflows/tool-bridge";
+import { resolveToolManifestStep } from "@/lib/workflows/tool-steps";
 import { type PostRequestBody, postRequestBodySchema } from "./schema";
 
 export const maxDuration = 60;
@@ -85,23 +80,6 @@ function isModelStreamActivity(chunk: { type: string }) {
   );
 }
 
-function formatModelError(error: unknown, modelName: string) {
-  const detail = error instanceof Error ? error.message : String(error);
-  if (
-    detail.includes(
-      "AI Gateway requires a valid credit card on file to service requests"
-    )
-  ) {
-    return "AI Gateway requires a valid credit card on file to service requests. Please visit https://vercel.com/d?to=%2F%5Bteam%5D%2F%7E%2Fai%3Fmodal%3Dadd-credit-card to add a card and unlock your free credits.";
-  }
-
-  if (detail.includes("Free tier users do not have access to this model")) {
-    return `${modelName} requires AI Gateway credits. Switch to a free-tier model or add credits.`;
-  }
-
-  return `${modelName} couldn't respond. Please try again or choose another model.`;
-}
-
 function getStreamContext() {
   try {
     return createResumableStreamContext({ waitUntil: after });
@@ -111,6 +89,17 @@ function getStreamContext() {
 }
 
 export { getStreamContext };
+
+function isDurableChatEnabled() {
+  return process.env.DURABLE_CHAT === "1";
+}
+
+// Steps per durable turn. The legacy path stops after 5 steps; a durable turn
+// can run longer because each step is saved and retried on its own.
+function durableChatMaxSteps() {
+  const configured = Number(process.env.DURABLE_CHAT_MAX_STEPS);
+  return Number.isInteger(configured) && configured > 0 ? configured : 40;
+}
 
 export async function POST(request: Request) {
   let requestBody: PostRequestBody;
@@ -153,7 +142,9 @@ export async function POST(request: Request) {
     });
 
     if (messageCount > entitlementsByUserType[userType].maxMessagesPerHour) {
-      return new KoluError("rate_limit:chat").toResponse();
+      return new KoluError(
+        userType === "guest" ? "rate_limit:guest" : "rate_limit:chat"
+      ).toResponse();
     }
 
     const isToolApprovalFlow = Boolean(messages);
@@ -199,8 +190,12 @@ export async function POST(request: Request) {
       uiMessages = dbMessages.map((msg) => ({
         ...msg,
         parts: msg.parts.map((part) => {
+          // Only a call the server is waiting on takes a decision. A client
+          // cannot approve a call that never asked for approval.
+          const { state } = part as { state?: string };
           if (
             "toolCallId" in part &&
+            state === "approval-requested" &&
             approvalStates.has(String(part.toolCallId))
           ) {
             return { ...part, ...approvalStates.get(String(part.toolCallId)) };
@@ -276,6 +271,145 @@ export async function POST(request: Request) {
             role: "assistant",
           },
         ],
+      });
+    }
+
+    // Durable path (DURABLE_CHAT=1): the turn runs as a workflow run, and
+    // this response reads its stream. An approval answer is a new run. Its
+    // reply gets a message of its own, and the decided approval is saved first
+    // so the approved call is on record.
+    const durableMessageId = assistantMessageId ?? generateUUID();
+    if (isToolApprovalFlow && isDurableChatEnabled() && supportsTools) {
+      const decided = uiMessages.filter((candidate) =>
+        candidate.parts.some((part) => {
+          const { state } = part as { state?: string };
+          return state === "approval-responded" || state === "output-denied";
+        })
+      );
+      await Promise.all(
+        decided.map((candidate) =>
+          updateMessage({
+            id: candidate.id,
+            parts: toPersistedParts(candidate.parts),
+          })
+        )
+      );
+    }
+    if (isDurableChatEnabled() && supportsTools) {
+      const durableProviderOptions = {
+        ...(modelConfig?.gatewayOrder && {
+          gateway: { order: modelConfig.gatewayOrder },
+        }),
+        ...getReasoningProviderOptions(modelConfig),
+      };
+      const durableContext: ChatToolContext = {
+        chatId: id,
+        includeChusky: true,
+        modelId: chatModel,
+        providerOptions: durableProviderOptions,
+        supportsTools,
+        timeZone: userTimeZone ?? undefined,
+        userId: session.user.id,
+        userType,
+      };
+      const appsForPrompt = await getAppsAgentTools(session.user.id);
+      await ensureDefaultMemoryFiles(session.user.id);
+      const memoryFiles = await listMemoryFiles(session.user.id);
+      const manifest = await resolveToolManifestStep(durableContext);
+      // Hint-only tools: the prompt needs descriptions, not execution.
+      const hintTools = bridgeToolManifest(manifest, () => {
+        throw new Error("Hint-only tools cannot run.");
+      });
+      const instructions = systemPrompt({
+        hasAppsTools: Object.keys(appsForPrompt).length > 0,
+        memoryFiles,
+        requestHints,
+        supportsTools,
+        toolHints: [
+          supportsTools && CHUSKY_ENABLED() ? CHUSKY_GUIDE : "",
+          toolHintsPrompt(hintTools),
+        ]
+          .filter(Boolean)
+          .join("\n"),
+      });
+
+      const run = await start(durableChatTurn, [
+        {
+          assistantMessageId: durableMessageId,
+          context: durableContext,
+          instructions,
+          manifest,
+          maxSteps: durableChatMaxSteps(),
+          messages: modelMessages,
+          modelName: modelConfig?.name ?? chatModel,
+        },
+      ]);
+
+      const durableStream = createUIMessageStream({
+        execute: async ({ writer }) => {
+          writer.write({
+            data: {
+              message: "Waiting...",
+              modelId: chatModel,
+              modelName: modelConfig?.name ?? chatModel,
+              phase: "waiting",
+            },
+            transient: true,
+            type: "data-waiting-status",
+          });
+          // The run must keep flowing when the browser goes away, for example
+          // on a reload. Cancelling the response would otherwise cancel the
+          // run's stream, and the reply would stop before it is saved. One
+          // branch goes to the browser. The other always drains the run, and
+          // the stream route replays it on reconnect.
+          const [toBrowser, keepRunFlowing] = run.readable.tee();
+          keepRunFlowing.pipeTo(new WritableStream()).catch(() => undefined);
+          writer.merge(
+            toBrowser.pipeThrough(createChatChunkTransform()).pipeThrough(
+              createTextCheckpointTransform((text) =>
+                updateMessage({
+                  id: durableMessageId,
+                  parts: [
+                    { text, type: "text" },
+                    {
+                      data: { status: "streaming" },
+                      id: `stream-status-${durableMessageId}`,
+                      type: "data-streamStatus",
+                    },
+                  ],
+                })
+              )
+            )
+          );
+          if (titlePromise) {
+            try {
+              const title = await titlePromise;
+              writer.write({ data: title, type: "data-chat-title" });
+              updateChatTitleById({ chatId: id, title });
+            } catch {
+              /* non-fatal */
+            }
+          }
+        },
+        generateId: () => durableMessageId,
+        // The workflow saves the reply (persistDurableReplyStep). Saving here
+        // too would overwrite it with whatever this response stream showed.
+        onEnd: () => undefined,
+        onError: (error) =>
+          formatModelError(error, modelConfig?.name ?? chatModel),
+      });
+
+      // The run id is the resume handle: the stream route reads the run itself,
+      // so no copy of the response is kept.
+      await createStreamId({
+        chatId: id,
+        runId: run.runId,
+        streamId: generateUUID(),
+      });
+
+      return createUIMessageStreamResponse({
+        headers: { [DURABLE_RUN_HEADER]: run.runId },
+        stream: durableStream,
       });
     }
 
@@ -361,45 +495,21 @@ export async function POST(request: Request) {
         };
         // Every tool is registered here. The model sees hints for the rest
         // and loads full schemas with findTools (see lib/ai/tool-pool.ts).
-        const registeredTools = {
-          createDocument: createDocument({
-            dataStream,
+        const registeredTools = buildChatTools({
+          apps: appsTools,
+          context: {
+            chatId: id,
+            includeChusky: true,
             modelId: chatModel,
-            session,
-          }),
-          editDocument: editDocument({ dataStream, session }),
-          ...createBusinessTools(session.user.id, userTimeZone ?? undefined),
-          ...createMemoryFileTools(session.user.id),
-          ...createReportTools(session.user.id),
-          ...createMeetingTools(session.user.id),
-          ...appsTools,
-          ...createSandboxTools(session.user.id),
-          ...(supportsTools && CHUSKY_ENABLED()
-            ? createChuskyTools(session.user.id)
-            : {}),
-          ...createTimerTools(session.user.id, id),
-          ...(supportsTools
-            ? createSubagentTools({
-                apps: appsTools,
-                modelId: chatModel,
-                providerOptions,
-                userId: session.user.id,
-              })
-            : {}),
-          getWeather,
-          renderChart,
-          renderDiagram,
-          requestSuggestions: requestSuggestions({
-            dataStream,
-            modelId: chatModel,
-            session,
-          }),
-          updateDocument: updateDocument({
-            dataStream,
-            modelId: chatModel,
-            session,
-          }),
-        };
+            providerOptions,
+            supportsTools,
+            timeZone: userTimeZone ?? undefined,
+            userId: session.user.id,
+            userType,
+          },
+          dataStream,
+          session,
+        });
         const tools = withToolFinder(registeredTools);
 
         const result = streamText({

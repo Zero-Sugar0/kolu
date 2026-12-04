@@ -83,7 +83,7 @@ export const editDocument = ({ session, dataStream }: EditDocumentProps) =>
       };
     },
     inputSchema: z.object({
-      id: z.string().describe("The ID of the artifact to edit"),
+      id: z.uuid().describe("The ID of the artifact to edit"),
       new_string: z.string().describe("Replacement string"),
       old_string: z
         .string()

@@ -21,9 +21,10 @@ export async function buildBusinessReport(userId: string) {
 
   const [countsRow] = await db
     .select({
-      dueThisWeek: sql<number>`count(*) filter (where ${task.dueAt} >= ${now} and ${task.dueAt} < ${weekAhead})::int`,
+      // Raw SQL cannot take a Date as a parameter, so the times go as ISO text.
+      dueThisWeek: sql<number>`count(*) filter (where ${task.dueAt} >= ${now.toISOString()}::timestamptz and ${task.dueAt} < ${weekAhead.toISOString()}::timestamptz)::int`,
       open: sql<number>`count(*)::int`,
-      overdue: sql<number>`count(*) filter (where ${task.dueAt} < ${now})::int`,
+      overdue: sql<number>`count(*) filter (where ${task.dueAt} < ${now.toISOString()}::timestamptz)::int`,
     })
     .from(task)
     .where(live);

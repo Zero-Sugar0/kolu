@@ -48,10 +48,13 @@ The following describes the product direction. Items marked **In progress** or *
 | Planning | Turn goals into structured plans and actionable steps | In progress |
 | Task management | Create, prioritise, update, and track tasks | In progress |
 | Time intelligence | Current time, time-zone conversion, and date calculations | In progress |
-| Reminders | One-time and recurring reminders, snoozing, and cancellation | Planned |
+| Reminders | One-time and recurring timers that wake the agent and post the result to the chat. Needs QStash | In progress |
 | Proactive agent | Scheduled check-ins, follow-ups, and approved multi-step workflows | Planned |
-| Research | Research topics and competitors, with sourced findings | Planned |
-| Reporting | Produce business, project, progress, and research reports | Planned |
+| Research | A research department: a manager plans the work and specialists look up business data and memory | In progress |
+| Reporting | Business status report (open, overdue and finished tasks, active plans) | In progress |
+| Sub-agents | Department agents that work on a task and return a summary to the main chat | In progress |
+| Purchases | Shopping through the browser, with your approval before any payment | In progress |
+| Durable chat | Chat turns that keep running across restarts, and reconnect after a dropped connection | Preview only (`DURABLE_CHAT=1`) |
 
 <!--
 ## Deploy Your Own
@@ -82,10 +85,19 @@ Kolu is intended to combine responsive conversational interaction with durable e
 - **AI orchestration:** the AI SDK coordinates model responses and tool calls.
 - **Model access:** Vercel AI Gateway provides a unified interface to supported models. The configured model catalogue and provider routing live in `lib/ai/models.ts`.
 - **Application data:** PostgreSQL, accessed through Drizzle ORM, stores application data. Persistent business records are intended to remain the source of truth.
-- **Durable scheduling:** QStash is the planned mechanism for delayed messages and recurring schedules.
-- **Long-running work:** QStash Workflow is the planned mechanism for durable, resumable multi-step agent execution, including retries and checkpoints.
+- **Durable scheduling:** QStash delivers one-time timers and recurring checks when `QSTASH_TOKEN` is set. A timer that cannot be scheduled is marked failed, not left waiting.
+- **Long-running work:** chat turns can run as Vercel Workflow runs (see [Durable chat](#durable-chat-preview)). QStash Workflow is still planned for proactive, multi-step workflows.
 
-The reliability design includes per-user data ownership, idempotent handling of repeated deliveries, permission-aware execution, and traceable workflow status. QStash-backed reminders and proactive workflows are planned work; do not assume they are enabled in a deployment until the relevant implementation and configuration have landed.
+The reliability design includes per-user data ownership, idempotent handling of repeated deliveries, permission-aware execution, and traceable workflow status. Proactive workflows that run without a user present are still planned work; do not assume they are enabled in a deployment until the relevant implementation and configuration have landed.
+
+### Durable chat (preview)
+
+- Set `DURABLE_CHAT=1` to run chat turns as workflow runs. It is off by default, and the standard chat path is used otherwise.
+- Each model call and each tool call is a step with its own retries, so a turn can survive a redeploy, and the browser reconnects to a running turn after the 60-second route limit.
+- Stop cancels the run on the server, not only in the browser.
+- Purchases wait for your approval. The run stops at the request, and your answer starts a new turn.
+- `DURABLE_CHAT_MAX_STEPS` sets how many steps one turn may take.
+- Limits: sub-agent work runs inside one step, so a long sub-agent task may hit the step time limit. Title and status updates are not resent on reconnect.
 
 ## Technology
 
@@ -145,7 +157,7 @@ The build script runs database migrations before building. Ensure the configured
 - Verify signed QStash requests before processing scheduled or workflow callbacks.
 - Make retryable operations idempotent and record execution outcomes.
 
-See `.env.example` for the environment variables currently documented by the repository. As QStash-backed features are implemented, their required credentials and public callback URL must also be documented there.
+See `.env.example` for the environment variables currently documented by the repository. Timers need `QSTASH_TOKEN` and a public app URL for QStash callbacks. These are not yet listed in `.env.example`, so add them there before deploying timers.
 
 ## Project direction
 

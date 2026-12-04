@@ -1,11 +1,14 @@
+import { createUIMessageStreamResponse } from "ai";
+import { getRun } from "workflow/api";
 import { auth } from "@/app/(auth)/auth";
-import { getChatById, getStreamIdsByChatId } from "@/lib/db/queries";
+import { getChatById, getLatestStream } from "@/lib/db/queries";
+import { createChatChunkTransform } from "@/lib/workflows/chat-chunks";
 import { getStreamContext } from "../../route";
 
 const noStream = () => new Response(null, { status: 204 });
 
 export async function GET(
-  _request: Request,
+  request: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
   const session = await auth();
@@ -20,21 +23,39 @@ export async function GET(
     return new Response("Not found", { status: 404 });
   }
 
-  const streamContext = getStreamContext();
-  if (!streamContext) {
-    return noStream();
-  }
-
   try {
-    const streamIds = await getStreamIdsByChatId({ chatId: id });
-    const latestStreamId = streamIds.at(-1);
+    const latest = await getLatestStream({ chatId: id });
 
-    if (!latestStreamId) {
+    if (!latest) {
       return noStream();
     }
 
-    const resumedStream =
-      await streamContext.resumeExistingStream(latestStreamId);
+    // A durable turn: its workflow run holds the whole stream, from the start.
+    if (latest.runId) {
+      // The browser asks for the chunks after the ones it already has.
+      const startIndex = Number(
+        new URL(request.url).searchParams.get("startIndex") ?? "0"
+      );
+      if (!Number.isSafeInteger(startIndex) || startIndex < 0) {
+        return Response.json(
+          { error: "startIndex must be a non-negative safe integer" },
+          { status: 400 }
+        );
+      }
+      const run = getRun(latest.runId);
+      return createUIMessageStreamResponse({
+        stream: run
+          .getReadable()
+          .pipeThrough(createChatChunkTransform({ uiStartIndex: startIndex })),
+      });
+    }
+
+    const streamContext = getStreamContext();
+    if (!streamContext) {
+      return noStream();
+    }
+
+    const resumedStream = await streamContext.resumeExistingStream(latest.id);
 
     return resumedStream ? new Response(resumedStream) : noStream();
   } catch (error) {
