@@ -1,9 +1,5 @@
 "use client";
 
-import { cjk } from "@streamdown/cjk";
-import { code } from "@streamdown/code";
-import { math } from "@streamdown/math";
-import { mermaid } from "@streamdown/mermaid";
 import type * as React from "react";
 import {
   Area,
@@ -20,15 +16,13 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-import { Streamdown } from "streamdown";
+import { MermaidDiagram } from "@/components/chat/mermaid-diagram";
 import {
   type ChartConfig,
   ChartContainer,
   ChartTooltip,
   ChartTooltipContent,
 } from "@/components/ui/chart";
-
-const streamdownPlugins = { cjk, code, math, mermaid };
 
 type ChartPoint = { label: string; value: number };
 type ChartResultData = {
@@ -246,16 +240,5 @@ export function DiagramResult({ output }: { output: unknown }) {
   }
   const diagram = output as DiagramResultData;
 
-  return (
-    <figure className="w-full max-w-2xl overflow-hidden rounded-xl border border-border/60 bg-card p-4">
-      <figcaption className="mb-3 text-sm font-semibold text-foreground">
-        {diagram.title}
-      </figcaption>
-      <div className="min-w-0 overflow-x-auto rounded-lg bg-background p-3">
-        <Streamdown plugins={streamdownPlugins}>
-          {`\`\`\`mermaid\n${diagram.source}\n\`\`\``}
-        </Streamdown>
-      </div>
-    </figure>
-  );
+  return <MermaidDiagram source={diagram.source} title={diagram.title} />;
 }

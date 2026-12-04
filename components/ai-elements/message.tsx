@@ -1,8 +1,19 @@
 "use client";
 
 import type { UIMessage } from "ai";
-import type { ComponentProps, HTMLAttributes, ReactElement } from "react";
+import {
+  type ComponentProps,
+  Children,
+  type HTMLAttributes,
+  isValidElement,
+  type ReactElement,
+  type ReactNode,
+} from "react";
 
+import {
+  MermaidDiagram,
+  normalizeDiagramFences,
+} from "@/components/chat/mermaid-diagram";
 import { Button } from "@/components/ui/button";
 import {
   ButtonGroup,
@@ -321,17 +332,59 @@ export const MessageBranchPage = ({
 export type MessageResponseProps = ComponentProps<typeof Streamdown>;
 
 const streamdownPlugins = { cjk, code, math, mermaid };
+// Code blocks that are not diagrams use only the highlighter plugin.
+const codeOnlyPlugins = { code };
+
+function textOf(node: ReactNode): string {
+  if (typeof node === "string" || typeof node === "number") {
+    return String(node);
+  }
+  if (Array.isArray(node)) {
+    return node.map(textOf).join("");
+  }
+  if (isValidElement<{ children?: ReactNode }>(node)) {
+    return textOf(node.props.children);
+  }
+  return "";
+}
+
+// Diagrams render as frameless Mermaid figures. Every other fence keeps the
+// highlighted code block from Streamdown.
+function MarkdownPre({ children }: { children?: ReactNode }) {
+  const child = Children.toArray(children)[0];
+  if (!isValidElement<{ className?: string; children?: ReactNode }>(child)) {
+    return <pre>{children}</pre>;
+  }
+  const language =
+    /language-([^\s]+)/.exec(child.props.className ?? "")?.[1] ?? "";
+  const text = textOf(child.props.children).replace(/\n$/, "");
+  if (language.toLowerCase() === "mermaid") {
+    return <MermaidDiagram source={text} />;
+  }
+  return (
+    <Streamdown plugins={codeOnlyPlugins}>
+      {`\`\`\`${language}\n${text}\n\`\`\``}
+    </Streamdown>
+  );
+}
+
+const markdownComponents = { pre: MarkdownPre };
 
 export const MessageResponse = memo(
-  ({ className, ...props }: MessageResponseProps) => (
+  ({ className, children, ...props }: MessageResponseProps) => (
     <Streamdown
       className={cn(
         "kolu-markdown size-full [&>*:first-child]:mt-0 [&>*:last-child]:mb-0",
         className
       )}
+      components={markdownComponents}
       plugins={streamdownPlugins}
       {...props}
-    />
+    >
+      {typeof children === "string"
+        ? normalizeDiagramFences(children)
+        : children}
+    </Streamdown>
   ),
   (prevProps, nextProps) => prevProps.children === nextProps.children
 );
