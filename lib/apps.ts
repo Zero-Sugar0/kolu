@@ -212,7 +212,9 @@ async function createUserSession(userId: string): Promise<string> {
 
 // Slugs of the toolkits this user has a live connection to, read from the
 // session so the Apps page matches what the agent can use.
-async function getConnectedToolkitSlugs(userId: string): Promise<Set<string>> {
+export async function getConnectedToolkitSlugs(
+  userId: string
+): Promise<Set<string>> {
   const sessionId = await createUserSession(userId);
   const slugs = new Set<string>();
   let cursor: string | undefined;

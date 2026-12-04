@@ -21,6 +21,7 @@ import {
   useState,
 } from "react";
 import useSWR from "swr";
+import { EventsPanel } from "@/components/chat/events-panel";
 import { toast } from "@/components/chat/toast";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -49,11 +50,12 @@ const APP_SKELETON_KEYS = [
   "apps-loading-9",
 ];
 
-type AppsTab = "all" | "connected";
+type AppsTab = "all" | "connected" | "events";
 
 const APP_TABS: Array<{ label: string; value: AppsTab }> = [
   { label: "All", value: "all" },
   { label: "Connected", value: "connected" },
+  { label: "Events", value: "events" },
 ];
 
 const SORT_OPTIONS: Array<{ label: string; value: AppSort }> = [
@@ -334,6 +336,10 @@ export function AppsPage() {
   }, [mutate]);
 
   const activeFilterCount = (category ? 1 : 0) + (sort === "default" ? 0 : 1);
+
+  if (tab === "events") {
+    return <EventsPanel onNavigate={selectTab} />;
+  }
 
   return (
     <main className="h-dvh min-h-0 min-w-0 overflow-y-auto bg-background">
