@@ -65,6 +65,7 @@ import { convertToUIMessages, generateUUID } from "@/lib/utils";
 import { createChatChunkTransform } from "@/lib/workflows/chat-chunks";
 import { durableChatTurn } from "@/lib/workflows/chat-turn";
 import { createTextCheckpointTransform } from "@/lib/workflows/checkpoint-text";
+import { DURABLE_RUN_HEADER } from "@/lib/workflows/resumable-stream";
 import { bridgeToolManifest } from "@/lib/workflows/tool-bridge";
 import { resolveToolManifestStep } from "@/lib/workflows/tool-steps";
 import { type PostRequestBody, postRequestBodySchema } from "./schema";
@@ -382,7 +383,10 @@ export async function POST(request: Request) {
         streamId: generateUUID(),
       });
 
-      return createUIMessageStreamResponse({ stream: durableStream });
+      return createUIMessageStreamResponse({
+        headers: { [DURABLE_RUN_HEADER]: run.runId },
+        stream: durableStream,
+      });
     }
 
     const stream = createUIMessageStream({
