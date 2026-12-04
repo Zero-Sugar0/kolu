@@ -233,7 +233,11 @@ export function createBusinessTools(userId: string, userTimeZone?: string) {
           })),
         };
       },
-      inputSchema: z.object({ kind: memoryKindEnum.optional() }),
+      // A kind the model made up (for example "None") lists everything instead
+      // of failing the call.
+      inputSchema: z.object({
+        kind: memoryKindEnum.optional().catch(undefined),
+      }),
     }),
 
     listTasks: tool({
