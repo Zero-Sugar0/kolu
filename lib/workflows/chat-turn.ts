@@ -3,13 +3,12 @@ import { isStepCount, type ModelMessage } from "ai";
 import { getWorkflowMetadata, getWritable } from "workflow";
 import type { ChatToolContext } from "@/lib/ai/chat-tools";
 import { formatModelError } from "@/lib/ai/model-errors";
-import { activeToolNames, withToolFinder } from "@/lib/ai/tool-pool";
+import { withToolFinder } from "@/lib/ai/tool-pool";
 import { chuskyApprovalRules } from "@/lib/ai/tools/chuskybrowser/approval-rules";
 import {
   bridgeToolManifest,
   type ToolManifestEntry,
 } from "@/lib/workflows/tool-bridge";
-import { repairUnloadedToolCall } from "@/lib/workflows/tool-repair";
 import {
   persistDurableReplyStep,
   runChatToolStep,
@@ -48,19 +47,14 @@ export async function durableChatTurn(input: DurableChatInput) {
     // would fail to serialize its arguments. The SDK resolves the id through
     // the AI gateway, the same as getLanguageModel does.
     model: input.context.modelId,
-    // WorkflowAgent hands prepareStep provider-format messages. Their tool
-    // results have the same shape poolPrepareStep reads, so it is safe to cast.
-    prepareStep: ({ messages }) => ({
-      activeTools: activeToolNames(
-        tools,
-        messages as unknown as ModelMessage[]
-      ),
+    // Every tool is active on a durable turn. A tool the model has not loaded
+    // would otherwise fail with NoSuchToolError, and the SDK cannot repair that
+    // call from inside a workflow: a repair callback is not serializable. The
+    // cost is larger tool schemas on each step.
+    prepareStep: () => ({
+      activeTools: Object.keys(tools),
     }),
     providerOptions: input.context.providerOptions as never,
-    // A call to a tool the model has not loaded becomes a findTools call, so the
-    // model loads the schema and calls the tool on the next step.
-    repairToolCall: async ({ error, toolCall }) =>
-      repairUnloadedToolCall(toolCall, error, tools),
     // Purchases wait for the user. The run stops at the request, and the answer
     // comes back as a new turn (see the chat route).
     stopWhen: isStepCount(input.maxSteps),
