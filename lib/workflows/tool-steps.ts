@@ -121,7 +121,18 @@ export async function runChatToolStep(args: {
           toolCallId: args.toolCallId,
         } as never
       );
-      output = await settleToolOutput(raw);
+      // A tool that yields progress (the sub-agents do) shows each value as it
+      // comes. The last value is the result the model sees.
+      output = await settleToolOutput(raw, (item) => {
+        pendingWrites.push(
+          writer.write({
+            output: item,
+            preliminary: true,
+            toolCallId: args.toolCallId,
+            type: "tool-output-available",
+          } as UIMessageChunk)
+        );
+      });
     } catch (error) {
       return {
         modelOutput: null,

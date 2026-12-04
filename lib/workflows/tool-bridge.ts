@@ -39,11 +39,15 @@ function isAsyncIterable(value: unknown): value is AsyncIterable<unknown> {
 // A tool's execute may return a value, a promise, or an async generator of
 // preliminary results. A step can only return one value, so the generator is
 // drained and its last value is the output.
-export async function settleToolOutput(value: unknown): Promise<unknown> {
+export async function settleToolOutput(
+  value: unknown,
+  onPreliminary?: (item: unknown) => void
+): Promise<unknown> {
   if (isAsyncIterable(value)) {
     let last: unknown;
     for await (const item of value) {
       last = item;
+      onPreliminary?.(item);
     }
     return last;
   }

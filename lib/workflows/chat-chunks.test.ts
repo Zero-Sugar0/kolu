@@ -98,6 +98,24 @@ describe("createChatChunkTransform", () => {
     assert.deepEqual(out, ["text-delta", "finish-step", "finish"]);
   });
 
+  it("passes a tool's preliminary output through", async () => {
+    const parts = [
+      { id: "t", type: "text-start" },
+      {
+        output: { parts: [] },
+        preliminary: true,
+        toolCallId: "c1",
+        type: "tool-output-available",
+      },
+    ] as unknown as RunStreamPart[];
+
+    const out = (await run(createChatChunkTransform(), parts)).map(
+      (chunk) => chunk.type
+    );
+
+    assert.ok(out.includes("tool-output-available"));
+  });
+
   it("drops a repeated write id", async () => {
     const parts = [
       { data: "x", id: "d1", type: "data-kind", writeId: "w1" },

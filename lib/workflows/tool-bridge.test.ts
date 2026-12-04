@@ -112,3 +112,22 @@ describe("settleToolOutput", () => {
     assert.equal(await settleToolOutput(iterable), "last");
   });
 });
+
+describe("settleToolOutput progress", () => {
+  it("reports each yielded value before the last one is returned", async () => {
+    function* progress() {
+      yield "first";
+      yield "second";
+    }
+    // A sync generator would not exercise the async path, so use an async one.
+    const asyncProgress = async function* () {
+      yield* progress();
+    };
+    const seen: unknown[] = [];
+    const last = await settleToolOutput(asyncProgress(), (item) =>
+      seen.push(item)
+    );
+    assert.deepEqual(seen, ["first", "second"]);
+    assert.equal(last, "second");
+  });
+});

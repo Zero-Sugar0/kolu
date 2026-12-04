@@ -22,14 +22,17 @@ type TaggedPart = {
   writeId?: string;
 };
 
-// Tool steps write these chunks directly. The SDK converter has no case for
-// them, so they are forwarded as they are.
+// Tool steps write these chunks directly: data parts, and the progress a tool
+// yields as preliminary output. The SDK converter has no case for them, so
+// they are forwarded as they are.
 export function isCustomUIChunk(part: unknown): part is UIMessageChunk {
+  if (typeof part !== "object" || part === null) {
+    return false;
+  }
+  const { type } = part as { type?: unknown };
   return (
-    typeof part === "object" &&
-    part !== null &&
-    typeof (part as { type?: unknown }).type === "string" &&
-    (part as { type: string }).type.startsWith("data-")
+    typeof type === "string" &&
+    (type.startsWith("data-") || type === "tool-output-available")
   );
 }
 
