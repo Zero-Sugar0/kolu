@@ -13,9 +13,22 @@ export async function proxy(request: NextRequest) {
     return NextResponse.next();
   }
 
-  // QStash calls these routes without a browser session. Each one verifies
-  // QStash's request signature instead.
-  if (pathname.startsWith("/api/agent/callback")) {
+  // Provider webhooks and QStash workers have no browser session. Each route
+  // performs its own signature verification before accepting a request.
+  const publicWebhookRoutes = new Set([
+    "/api/agent/callback",
+    "/api/agent/event",
+    "/api/webhooks/composio",
+    "/api/webhooks/recall",
+    "/api/webhooks/recall/worker",
+    "/api/webhooks/slack",
+    "/api/webhooks/telegram",
+  ]);
+  const basePath = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
+  const routePath = pathname.startsWith(basePath)
+    ? pathname.slice(basePath.length) || "/"
+    : pathname;
+  if (publicWebhookRoutes.has(routePath)) {
     return NextResponse.next();
   }
 

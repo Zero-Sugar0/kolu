@@ -6,6 +6,10 @@ import { resolveProactiveChatId } from "@/lib/agent-events/target";
 import { buildEventTools } from "@/lib/agent-events/tools";
 import { DEFAULT_CHAT_MODEL } from "@/lib/ai/models";
 import { getLanguageModel } from "@/lib/ai/providers";
+import {
+  getPreferredChannelForUser,
+  postChannelUpdate,
+} from "@/lib/channels/bot";
 import { db, saveMessages } from "@/lib/db/queries";
 import { composioTriggerEvent } from "@/lib/db/schema";
 
@@ -155,6 +159,21 @@ async function handler(request: Request) {
       userId: claimed.userId,
     });
     await postToChat(chatId, claimed.triggerSlug, reply);
+    const preferredChannel = await getPreferredChannelForUser(claimed.userId);
+    if (preferredChannel) {
+      try {
+        await postChannelUpdate({
+          text: `**${claimed.triggerSlug}**\n\n${reply}`,
+          threadId: preferredChannel.threadId,
+        });
+      } catch (error) {
+        console.error("[agent-event] preferred channel delivery failed", {
+          connectionId: preferredChannel.threadId,
+          errorName: error instanceof Error ? error.name : "UnknownError",
+          eventId,
+        });
+      }
+    }
     await db
       .update(composioTriggerEvent)
       .set({

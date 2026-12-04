@@ -3,6 +3,7 @@ import "server-only";
 import { Client } from "@upstash/qstash";
 import { eq } from "drizzle-orm";
 import type { ParsedTriggerEvent } from "@/lib/agent-events/parse";
+import { getPublicWebhookUrl } from "@/lib/app-events";
 import { db } from "@/lib/db/queries";
 import { composioTriggerEvent } from "@/lib/db/schema";
 
@@ -17,11 +18,16 @@ function getQStash() {
 }
 
 function getWorkerUrl() {
-  const host = process.env.VERCEL_PROJECT_PRODUCTION_URL;
-  if (!host) {
-    throw new Error("VERCEL_PROJECT_PRODUCTION_URL is not set");
+  const webhookUrl = getPublicWebhookUrl();
+  if (!webhookUrl) {
+    throw new Error("A public HTTPS webhook URL is not configured.");
   }
-  return `https://${host}/api/agent/event`;
+  const workerUrl = new URL(webhookUrl);
+  workerUrl.pathname = workerUrl.pathname.replace(
+    /\/api\/webhooks\/composio$/,
+    "/api/agent/event"
+  );
+  return workerUrl.toString();
 }
 
 // Stores a trigger event once and queues the agent run. A repeated delivery
@@ -40,7 +46,14 @@ export async function queueTriggerEvent(event: ParsedTriggerEvent) {
     .returning({ id: composioTriggerEvent.id });
 
   if (inserted.length === 0) {
-    return { duplicate: true as const };
+    const [existing] = await db
+      .select({ status: composioTriggerEvent.status })
+      .from(composioTriggerEvent)
+      .where(eq(composioTriggerEvent.id, event.id))
+      .limit(1);
+    if (existing?.status !== "pending") {
+      return { duplicate: true as const };
+    }
   }
 
   const response = await getQStash().publishJSON({
