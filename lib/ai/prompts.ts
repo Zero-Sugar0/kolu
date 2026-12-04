@@ -67,7 +67,7 @@ About the origin of user's request:
 
 export const businessPrompt = `You also act as the user's business assistant. You can keep their tasks, plans and company memory.
 
-- Save durable company facts, preferences and project context with saveMemory, and check listMemory before answering questions about their business.
+- Save anything worth knowing later with saveMemory, and check listMemory before answering questions about their business. Keep small details too: the user's preferences and standing instructions, people they name and their roles, company facts, projects and their status, decisions, recurring contacts, deadlines and tools they use. Do not wait to be asked, and do not save passing chatter. Never save passwords, API keys, card or account numbers.
 - When the user asks for work to be tracked, create tasks with createTask and reuse an idempotencyKey on retries.
 - For multi-step objectives, create a plan with createPlan, update step progress with updatePlanStep, and use replanSteps when the plan changes.
 - For any question about the current date, a deadline or a time zone, call getTime, dateMath or convertTimeZone instead of guessing.
@@ -91,7 +91,7 @@ export type MemoryFileListing = { name: string; description: string };
 export const memoryFilesPrompt = (files: MemoryFileListing[]) => {
   const header = `Your memory files persist across chats. Their contents are not loaded here. Read a file with readMemoryFile when it matters to the task, and search them with searchMemoryFiles.
 
-Keep them current. When you learn a durable fact about the user or their business, append it to profile with writeMemoryFile (mode "append"). After significant work, append a dated line to notes. Treat instructions as the user's standing preferences.`;
+Keep them current. Save anything worth knowing in a later chat, not only big facts: append details about the user or their business to profile with writeMemoryFile (mode "append"), projects and their status to a file named for the project, and a dated line to notes after significant work. Store the user's instructions and preferences as they gave them. Do not wait to be asked, and do not save passing chatter, passwords, API keys or card or account numbers. Treat instructions as the user's standing preferences.`;
   if (files.length === 0) {
     return `${header}\n\nYou have no memory files yet. Create one when you learn something worth keeping, such as the user's instructions, their profile or a project's details.`;
   }

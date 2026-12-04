@@ -11,6 +11,8 @@ import {
 } from "@/lib/ai/tools/chuskybrowser/for-user";
 import { createDocument } from "@/lib/ai/tools/create-document";
 import { editDocument } from "@/lib/ai/tools/edit-document";
+import { createForgeTools } from "@/lib/ai/tools/forge";
+import { createRoutedForgeTools } from "@/lib/ai/tools/forge-routed";
 import { getWeather } from "@/lib/ai/tools/get-weather";
 import { createMeetingTools } from "@/lib/ai/tools/meetings";
 import { createMemoryFileTools } from "@/lib/ai/tools/memory-files";
@@ -21,6 +23,7 @@ import { createSubagentTools } from "@/lib/ai/tools/subagents";
 import { createTimerTools } from "@/lib/ai/tools/timers";
 import { updateDocument } from "@/lib/ai/tools/update-document";
 import { renderChart, renderDiagram } from "@/lib/ai/tools/visualizations";
+import { forgeEnabled } from "@/lib/forge/sdk";
 import type { ChatMessage } from "@/lib/types";
 
 // Everything a tool needs to be rebuilt from scratch. It must stay
@@ -65,6 +68,12 @@ export function buildChatTools({
       ? createChuskyTools(userId)
       : {}),
     ...createTimerTools(userId, chatId),
+    ...(forgeEnabled()
+      ? {
+          ...createForgeTools({ chatId, userId }),
+          ...createRoutedForgeTools(),
+        }
+      : {}),
     ...(supportsTools
       ? createSubagentTools({ apps, modelId, providerOptions, userId })
       : {}),
