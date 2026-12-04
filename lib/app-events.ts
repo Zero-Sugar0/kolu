@@ -185,19 +185,15 @@ function triggerQuery(userId: string) {
 }
 
 export async function getUserEvents(userId: string, toolkitSlugs: string[]) {
-  if (!toolkitSlugs.length) {
-    return { triggers: [], triggerTypes: [] };
-  }
-
   const typeParams = new URLSearchParams({ limit: "50" });
-  for (const slug of toolkitSlugs) {
-    typeParams.append("toolkit_slugs", slug);
-  }
   const [rawTypes, rawTriggers] = await Promise.all([
     getAllPages<unknown>("/triggers_types", typeParams),
-    getAllPages<unknown>("/trigger_instances/active", triggerQuery(userId)),
+    toolkitSlugs.length
+      ? getAllPages<unknown>("/trigger_instances/active", triggerQuery(userId))
+      : Promise.resolve([]),
   ]);
   return {
+    connectedToolkitSlugs: toolkitSlugs,
     triggers: rawTriggers
       .map(normalizeTriggerInstance)
       .filter((item): item is TriggerInstance => item !== null),

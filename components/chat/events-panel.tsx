@@ -9,6 +9,7 @@ import {
   CheckIcon,
   CircleAlertIcon,
   Clock3Icon,
+  CopyIcon,
   LoaderCircleIcon,
   PauseIcon,
   PlayIcon,
@@ -20,7 +21,7 @@ import {
   WebhookIcon,
   XIcon,
 } from "lucide-react";
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import useSWR from "swr";
 import { toast } from "@/components/chat/toast";
 import {
@@ -63,6 +64,7 @@ type EventTrigger = {
 };
 
 type EventsPayload = {
+  connectedToolkitSlugs: string[];
   triggerTypes: EventType[];
   triggers: EventTrigger[];
   error?: string;
@@ -225,11 +227,16 @@ export function EventsPanel({
   const [busy, setBusy] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
   const [pendingDelete, setPendingDelete] = useState<EventTrigger | null>(null);
+  const [webhookUrl, setWebhookUrl] = useState("");
   const { data, error, isLoading, mutate } = useSWR<EventsPayload>(
     EVENTS_API,
     fetchEvents,
     { revalidateOnFocus: false }
   );
+
+  useEffect(() => {
+    setWebhookUrl(`${window.location.origin}/api/webhooks/composio`);
+  }, []);
 
   const selectedEvent = data?.triggerTypes.find(
     (item) => item.slug === selectedSlug
@@ -324,6 +331,18 @@ export function EventsPanel({
     }
   }, []);
 
+  const copyWebhookUrl = async () => {
+    if (!webhookUrl) {
+      return;
+    }
+    try {
+      await navigator.clipboard.writeText(webhookUrl);
+      toast({ description: "Webhook URL copied.", type: "success" });
+    } catch {
+      toast({ description: "Could not copy the webhook URL.", type: "error" });
+    }
+  };
+
   const createTrigger = async () => {
     if (!selectedEvent) {
       return;
@@ -408,9 +427,8 @@ export function EventsPanel({
               Event triggers
             </h1>
             <p className="mt-1 max-w-2xl text-sm leading-6 text-muted-foreground">
-              Turn connected-app activity into event triggers. Create, pause,
-              resume, and remove trigger instances without leaving your
-              workspace.
+              Browse the complete trigger catalog, activate triggers for your
+              connected apps, and manage them from one workspace.
             </p>
           </div>
           <Button
@@ -494,6 +512,33 @@ export function EventsPanel({
               <p className="text-xs text-muted-foreground">Paused</p>
             </div>
           </div>
+        </section>
+
+        <section
+          aria-labelledby="webhook-url-heading"
+          className="flex flex-col gap-3 rounded-2xl border border-border/70 bg-card p-4 sm:flex-row sm:items-center sm:justify-between"
+        >
+          <div className="min-w-0">
+            <h2 className="text-sm font-semibold" id="webhook-url-heading">
+              Webhook destination URL
+            </h2>
+            <p className="mt-1 text-xs leading-5 text-muted-foreground">
+              Register this URL as your Composio webhook destination. The
+              endpoint verifies signed deliveries and acknowledges them; set
+              COMPOSIO_WEBHOOK_SECRET in project Vars to enable verification.
+            </p>
+            <code className="mt-2 block truncate rounded-lg bg-muted px-3 py-2 font-mono text-xs">
+              {webhookUrl || "Loading URL…"}
+            </code>
+          </div>
+          <Button
+            disabled={!webhookUrl}
+            onClick={copyWebhookUrl}
+            size="sm"
+            variant="outline"
+          >
+            <CopyIcon data-icon="inline-start" /> Copy URL
+          </Button>
         </section>
 
         {error && !data ? (
@@ -611,7 +656,8 @@ export function EventsPanel({
                   </Badge>
                 </div>
                 <p className="mt-1 text-sm text-muted-foreground">
-                  Only events from apps you have connected are shown.
+                  All available trigger types are listed. Connect an app to
+                  activate its triggers.
                 </p>
               </div>
               <div className="relative w-full sm:max-w-xs">
@@ -646,6 +692,12 @@ export function EventsPanel({
                       <p className="mt-1 line-clamp-2 text-xs leading-5 text-muted-foreground">
                         {event.description}
                       </p>
+                      <code className="mt-2 block truncate font-mono text-[11px] text-muted-foreground">
+                        {event.slug}
+                      </code>
+                      <code className="mt-1 block truncate font-mono text-[11px] text-muted-foreground">
+                        Toolkit: {event.toolkit.slug}
+                      </code>
                     </div>
                   </div>
                   <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/60 pt-3">
@@ -672,11 +724,17 @@ export function EventsPanel({
                       ) : null}
                     </div>
                     <Button
-                      onClick={() => chooseEvent(event)}
+                      onClick={() =>
+                        data.connectedToolkitSlugs.includes(event.toolkit.slug)
+                          ? chooseEvent(event)
+                          : onNavigate("all")
+                      }
                       size="sm"
                       variant="outline"
                     >
-                      Configure
+                      {data.connectedToolkitSlugs.includes(event.toolkit.slug)
+                        ? "Configure"
+                        : "Connect app"}
                       <PlusIcon data-icon="inline-end" />
                     </Button>
                   </div>

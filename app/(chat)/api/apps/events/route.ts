@@ -76,7 +76,7 @@ export async function POST(request: Request) {
     const triggerType = data.triggerTypes.find(
       (item) => item.slug === body.slug
     );
-    if (!triggerType) {
+    if (!triggerType || !connected.includes(triggerType.toolkit.slug)) {
       return Response.json(
         { error: "This trigger is not available for a connected app." },
         { status: 403 }
