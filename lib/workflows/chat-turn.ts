@@ -4,6 +4,7 @@ import { getWorkflowMetadata, getWritable } from "workflow";
 import type { ChatToolContext } from "@/lib/ai/chat-tools";
 import { formatModelError } from "@/lib/ai/model-errors";
 import { activeToolNames, withToolFinder } from "@/lib/ai/tool-pool";
+import { chuskyApprovalRules } from "@/lib/ai/tools/chuskybrowser/approval-rules";
 import {
   bridgeToolManifest,
   type ToolManifestEntry,
@@ -60,10 +61,13 @@ export async function durableChatTurn(input: DurableChatInput) {
     // model loads the schema and calls the tool on the next step.
     repairToolCall: async ({ error, toolCall }) =>
       repairUnloadedToolCall(toolCall, error, tools),
+    // Purchases wait for the user. The run stops at the request, and the answer
+    // comes back as a new turn (see the chat route).
     stopWhen: isStepCount(input.maxSteps),
     // No telemetry integration is registered. With telemetry on, the SDK
     // sends each error to a step, and a gateway error object cannot be stored.
     telemetry: { isEnabled: false },
+    toolApproval: chuskyApprovalRules,
     tools,
   });
 

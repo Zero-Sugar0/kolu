@@ -7,7 +7,6 @@ import type { SubagentProviderOptions } from "@/lib/ai/subagents/agents";
 import { createBusinessTools } from "@/lib/ai/tools/business";
 import {
   CHUSKY_ENABLED,
-  CHUSKY_PURCHASE_TOOLS,
   createChuskyTools,
 } from "@/lib/ai/tools/chuskybrowser/for-user";
 import { createDocument } from "@/lib/ai/tools/create-document";
@@ -28,9 +27,6 @@ import type { ChatMessage } from "@/lib/types";
 // JSON-serializable, because a durable run passes it into its steps.
 export type ChatToolContext = {
   chatId: string;
-  // Durable turns run without the purchase tools, because they need an
-  // explicit yes from the user, which a durable turn cannot ask for yet.
-  durable?: boolean;
   includeChusky: boolean;
   modelId: string;
   providerOptions: SubagentProviderOptions;
@@ -66,7 +62,7 @@ export function buildChatTools({
     ...apps,
     ...createSandboxTools(userId),
     ...(supportsTools && context.includeChusky && CHUSKY_ENABLED()
-      ? withoutPurchaseTools(createChuskyTools(userId), context.durable)
+      ? createChuskyTools(userId)
       : {}),
     ...createTimerTools(userId, chatId),
     ...(supportsTools
@@ -78,16 +74,4 @@ export function buildChatTools({
     requestSuggestions: requestSuggestions({ dataStream, modelId, session }),
     updateDocument: updateDocument({ dataStream, modelId, session }),
   };
-}
-
-// Browsing stays on every path. Purchases are left out of durable turns.
-function withoutPurchaseTools(tools: ToolSet, durable: boolean | undefined) {
-  if (!durable) {
-    return tools;
-  }
-  return Object.fromEntries(
-    Object.entries(tools).filter(
-      ([name]) => !(CHUSKY_PURCHASE_TOOLS as readonly string[]).includes(name)
-    )
-  );
 }

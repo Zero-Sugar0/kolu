@@ -188,8 +188,12 @@ export async function POST(request: Request) {
       uiMessages = dbMessages.map((msg) => ({
         ...msg,
         parts: msg.parts.map((part) => {
+          // Only a call the server is waiting on takes a decision. A client
+          // cannot approve a call that never asked for approval.
+          const { state } = part as { state?: string };
           if (
             "toolCallId" in part &&
+            state === "approval-requested" &&
             approvalStates.has(String(part.toolCallId))
           ) {
             return { ...part, ...approvalStates.get(String(part.toolCallId)) };
@@ -269,14 +273,27 @@ export async function POST(request: Request) {
     }
 
     // Durable path (DURABLE_CHAT=1): the turn runs as a workflow run, and
-    // this response reads its stream. Browser tools need approvals, which this
-    // path does not handle yet, so they stay on the legacy path.
-    if (
-      isDurableChatEnabled() &&
-      supportsTools &&
-      !isToolApprovalFlow &&
-      assistantMessageId
-    ) {
+    // this response reads its stream. An approval answer is a new run. Its
+    // reply gets a message of its own, and the decided approval is saved first
+    // so the approved call is on record.
+    const durableMessageId = assistantMessageId ?? generateUUID();
+    if (isToolApprovalFlow && isDurableChatEnabled() && supportsTools) {
+      const decided = uiMessages.filter((candidate) =>
+        candidate.parts.some((part) => {
+          const { state } = part as { state?: string };
+          return state === "approval-responded" || state === "output-denied";
+        })
+      );
+      await Promise.all(
+        decided.map((candidate) =>
+          updateMessage({
+            id: candidate.id,
+            parts: toPersistedParts(candidate.parts),
+          })
+        )
+      );
+    }
+    if (isDurableChatEnabled() && supportsTools) {
       const durableProviderOptions = {
         ...(modelConfig?.gatewayOrder && {
           gateway: { order: modelConfig.gatewayOrder },
@@ -285,7 +302,6 @@ export async function POST(request: Request) {
       };
       const durableContext: ChatToolContext = {
         chatId: id,
-        durable: true,
         includeChusky: true,
         modelId: chatModel,
         providerOptions: durableProviderOptions,
@@ -310,7 +326,6 @@ export async function POST(request: Request) {
         toolHints: [
           supportsTools && CHUSKY_ENABLED() ? CHUSKY_GUIDE : "",
           toolHintsPrompt(hintTools),
-          "Purchases and payments are not available in this chat mode.",
         ]
           .filter(Boolean)
           .join("\n"),
@@ -318,7 +333,7 @@ export async function POST(request: Request) {
 
       const run = await start(durableChatTurn, [
         {
-          assistantMessageId,
+          assistantMessageId: durableMessageId,
           context: durableContext,
           instructions,
           manifest,
@@ -344,12 +359,12 @@ export async function POST(request: Request) {
             run.readable.pipeThrough(createChatChunkTransform()).pipeThrough(
               createTextCheckpointTransform((text) =>
                 updateMessage({
-                  id: assistantMessageId,
+                  id: durableMessageId,
                   parts: [
                     { text, type: "text" },
                     {
                       data: { status: "streaming" },
-                      id: `stream-status-${assistantMessageId}`,
+                      id: `stream-status-${durableMessageId}`,
                       type: "data-streamStatus",
                     },
                   ],
@@ -367,7 +382,7 @@ export async function POST(request: Request) {
             }
           }
         },
-        generateId: () => assistantMessageId,
+        generateId: () => durableMessageId,
         // The workflow saves the reply (persistDurableReplyStep). Saving here
         // too would overwrite it with whatever this response stream showed.
         onEnd: () => undefined,
