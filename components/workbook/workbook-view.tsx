@@ -84,6 +84,42 @@ function formatDate(value: string) {
   });
 }
 
+// Activity results and memory can hold JSON. Show it as a formatted code block
+// instead of one long unreadable line.
+function toMarkdownText(value: string) {
+  const trimmed = value.trim();
+  if (
+    (trimmed.startsWith("{") || trimmed.startsWith("[")) &&
+    trimmed.length > 1
+  ) {
+    try {
+      return `\`\`\`json\n${JSON.stringify(JSON.parse(trimmed), null, 2)}\n\`\`\``;
+    } catch {
+      return value;
+    }
+  }
+  return value;
+}
+
+function Markdown({
+  children,
+  className,
+}: {
+  children: string;
+  className?: string;
+}) {
+  return (
+    <div
+      className={cn(
+        "workbook-md min-w-0 break-words text-sm leading-relaxed [&_p]:my-0 [&_p+p]:mt-1.5 [&_ol]:my-1 [&_ul]:my-1 [&_pre]:my-2 [&_pre]:max-w-full [&_pre]:overflow-x-auto [&_pre]:rounded-md [&_pre]:text-xs [&_code]:break-words [&_li]:my-0.5",
+        className
+      )}
+    >
+      <MessageResponse>{toMarkdownText(children)}</MessageResponse>
+    </div>
+  );
+}
+
 function Heading({ title, text }: { title: string; text: string }) {
   return (
     <div className="mb-4">
@@ -108,12 +144,12 @@ function TasksBoard({ tasks }: { tasks: TaskView[] }) {
     );
   }
   return (
-    <div className="grid min-w-0 gap-2 md:grid-cols-4">
+    <div className="grid min-w-0 gap-3 sm:grid-cols-2 xl:grid-cols-4">
       {TASK_COLUMNS.map((column) => {
         const items = tasks.filter((item) => item.status === column.id);
         return (
           <div
-            className="flex min-h-40 flex-col gap-2 rounded-xl bg-muted/40 p-3"
+            className="flex min-h-32 min-w-0 flex-col gap-2 rounded-xl bg-muted/40 p-2.5"
             key={column.id}
           >
             <div className="flex items-center justify-between px-1">
@@ -126,12 +162,10 @@ function TasksBoard({ tasks }: { tasks: TaskView[] }) {
             </div>
             {items.map((item) => (
               <div
-                className="min-w-0 rounded-lg border border-border/70 bg-card p-2.5 shadow-[var(--shadow-card)] sm:p-3"
+                className="min-w-0 rounded-lg border border-border/70 bg-card p-2.5 shadow-[var(--shadow-card)]"
                 key={item.id}
               >
-                <MessageResponse className="text-sm font-medium">
-                  {item.title}
-                </MessageResponse>
+                <Markdown className="font-medium">{item.title}</Markdown>
                 <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
                   <Badge
                     className={cn("capitalize", PRIORITY_STYLE[item.priority])}
@@ -187,7 +221,7 @@ function PlansList({ plans }: { plans: PlanView[] }) {
     );
   }
   return (
-    <div className="grid gap-3 md:grid-cols-2">
+    <div className="grid min-w-0 gap-3 lg:grid-cols-2">
       {plans.map((item) => {
         const done = item.steps.filter((step) => step.status === "done").length;
         const percent = item.steps.length
@@ -195,14 +229,14 @@ function PlansList({ plans }: { plans: PlanView[] }) {
           : 0;
         return (
           <div
-            className="rounded-xl border border-border/70 bg-card p-4 shadow-[var(--shadow-card)]"
+            className="min-w-0 rounded-xl border border-border/70 bg-card p-3 shadow-[var(--shadow-card)] sm:p-4"
             key={item.id}
           >
             <div className="flex items-start justify-between gap-3">
-              <MessageResponse className="min-w-0 text-sm font-medium">
+              <Markdown className="min-w-0 font-medium">
                 {item.objective}
-              </MessageResponse>
-              <Badge className="capitalize" variant="secondary">
+              </Markdown>
+              <Badge className="shrink-0 capitalize" variant="secondary">
                 {item.status}
               </Badge>
             </div>
@@ -217,10 +251,14 @@ function PlansList({ plans }: { plans: PlanView[] }) {
             </p>
             <ol className="mt-3 flex flex-col gap-2">
               {item.steps.map((step) => (
-                <li className="flex items-center gap-2 text-sm" key={step.id}>
+                <li
+                  className="flex min-w-0 items-center gap-2 text-sm"
+                  key={step.id}
+                >
                   <StepIcon status={step.status} />
                   <span
                     className={cn(
+                      "min-w-0 break-words",
                       step.status === "done" &&
                         "text-muted-foreground line-through"
                     )}
@@ -256,16 +294,16 @@ function MemoryList({ memory }: { memory: MemoryView[] }) {
             <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground capitalize">
               {kind}
             </h3>
-            <div className="grid gap-3 md:grid-cols-2">
+            <div className="grid min-w-0 gap-3 lg:grid-cols-2">
               {items.map((item) => (
                 <div
-                  className="rounded-xl border border-border/70 bg-card p-4"
+                  className="min-w-0 rounded-xl border border-border/70 bg-card p-3 sm:p-4"
                   key={item.id}
                 >
-                  <p className="text-sm font-medium">{item.key}</p>
-                  <MessageResponse className="mt-1 min-w-0 text-sm text-muted-foreground">
+                  <p className="break-words text-sm font-medium">{item.key}</p>
+                  <Markdown className="mt-1 text-muted-foreground">
                     {item.content}
-                  </MessageResponse>
+                  </Markdown>
                   <p className="mt-2 text-xs text-muted-foreground">
                     Updated {formatDate(item.updatedAt)}
                   </p>
@@ -289,26 +327,24 @@ function ActivityList({ activity }: { activity: ActivityView[] }) {
     <div className="flex flex-col gap-2">
       {activity.map((event) => (
         <div
-          className="flex min-w-0 flex-col gap-2 rounded-lg border border-border/70 bg-card p-3 sm:flex-row sm:items-start sm:justify-between"
+          className="flex min-w-0 flex-col gap-2 rounded-lg border border-border/70 bg-card p-2.5 sm:flex-row sm:items-start sm:justify-between sm:p-3"
           key={event.id}
         >
           <div className="min-w-0 flex-1">
             <p className="break-words text-sm font-medium">
               {event.triggerSlug}
             </p>
-            <p className="text-xs text-muted-foreground">
+            <p className="break-words text-xs text-muted-foreground">
               {formatDate(event.createdAt)} · {event.status}
               {event.error ? ` · ${event.error.slice(0, 120)}` : ""}
             </p>
             {event.result ? (
-              <MessageResponse className="mt-2 min-w-0 text-sm">
-                {event.result}
-              </MessageResponse>
+              <Markdown className="mt-2">{event.result}</Markdown>
             ) : null}
           </div>
           {event.chatId ? (
             <Link
-              className="text-sm text-primary underline-offset-4 hover:underline"
+              className="shrink-0 text-sm text-primary underline-offset-4 hover:underline"
               href={`/chat/${event.chatId}`}
             >
               Open chat
@@ -334,7 +370,7 @@ export function WorkbookView({
   tasks: TaskView[];
 }) {
   return (
-    <div className="mx-auto flex w-full min-w-0 max-w-6xl flex-col gap-5 px-3 py-4 sm:gap-6 sm:p-6">
+    <div className="mx-auto flex w-full min-w-0 max-w-6xl flex-col gap-4 px-3 py-4 sm:gap-5 sm:px-6 sm:py-6">
       <header className="flex items-start gap-3">
         <SidebarToggle className="mt-0.5 shrink-0" />
         <div className="min-w-0">
@@ -346,7 +382,7 @@ export function WorkbookView({
       </header>
       <nav
         aria-label="Workbook sections"
-        className="flex max-w-full flex-wrap gap-2"
+        className="flex max-w-full flex-wrap gap-1.5 sm:gap-2"
       >
         {TABS.map((tab) => {
           const Icon = tab.icon;
