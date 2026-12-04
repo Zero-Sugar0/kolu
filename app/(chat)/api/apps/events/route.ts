@@ -3,6 +3,8 @@ import { auth } from "@/app/(auth)/auth";
 import {
   createUserTrigger,
   deleteUserTrigger,
+  ensureComposioWebhookSubscription,
+  getComposioWebhookStatus,
   getUserEvents,
   updateUserTrigger,
 } from "@/lib/app-events";
@@ -28,10 +30,18 @@ export async function GET() {
   }
   try {
     const connected = await getConnectedToolkitSlugs(session.user.id);
-    const data = await getUserEvents(session.user.id, [...connected]);
-    return Response.json(data, {
-      headers: { "Cache-Control": "private, no-store, max-age=0" },
-    });
+    const [data, webhookStatus] = await Promise.all([
+      getUserEvents(session.user.id, [...connected]),
+      getComposioWebhookStatus(),
+    ]);
+    return Response.json(
+      {
+        ...data,
+        webhookEvents: webhookStatus.enabledEvents,
+        webhookUrl: webhookStatus.webhookUrl,
+      },
+      { headers: { "Cache-Control": "private, no-store, max-age=0" } }
+    );
   } catch (error) {
     return errorResponse(error);
   }
@@ -76,7 +86,7 @@ export async function POST(request: Request) {
     const triggerType = data.triggerTypes.find(
       (item) => item.slug === body.slug
     );
-    if (!triggerType || !connected.includes(triggerType.toolkit.slug)) {
+    if (!triggerType || !connected.has(triggerType.toolkit.slug)) {
       return Response.json(
         { error: "This trigger is not available for a connected app." },
         { status: 403 }
@@ -98,6 +108,7 @@ export async function POST(request: Request) {
         { status: 400 }
       );
     }
+    await ensureComposioWebhookSubscription();
     const result = await createUserTrigger({
       config: body.config,
       slug: body.slug,

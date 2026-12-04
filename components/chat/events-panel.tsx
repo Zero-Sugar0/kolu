@@ -5,7 +5,6 @@ import {
   ActivityIcon,
   ArrowLeftIcon,
   ArrowUpRightIcon,
-  BoltIcon,
   CheckIcon,
   CircleAlertIcon,
   Clock3Icon,
@@ -18,10 +17,10 @@ import {
   SearchIcon,
   ShieldCheckIcon,
   Trash2Icon,
-  WebhookIcon,
   XIcon,
 } from "lucide-react";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import Image from "next/image";
+import { useCallback, useMemo, useState } from "react";
 import useSWR from "swr";
 import { toast } from "@/components/chat/toast";
 import {
@@ -64,6 +63,8 @@ type EventTrigger = {
 };
 
 type EventsPayload = {
+  webhookUrl?: string | null;
+  webhookEvents?: string[];
   connectedToolkitSlugs: string[];
   triggerTypes: EventType[];
   triggers: EventTrigger[];
@@ -71,6 +72,12 @@ type EventsPayload = {
 };
 
 const EVENTS_API = `${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/api/apps/events`;
+const WEBHOOK_EVENT_LABELS: Record<string, string> = {
+  "composio.connected_account.activated": "Account activated",
+  "composio.connected_account.expired": "Account expired",
+  "composio.trigger.disabled": "Trigger disabled",
+  "composio.trigger.message": "Trigger events",
+};
 
 async function fetchEvents(url: string): Promise<EventsPayload> {
   const response = await fetch(url, { cache: "no-store" });
@@ -110,12 +117,40 @@ function initialConfig({ config: { properties } }: EventType) {
   );
 }
 
+function EventLogo({ event, size = 40 }: { event?: EventType; size?: number }) {
+  const name = event?.toolkit.name ?? "Event";
+  const logo = event?.toolkit.logo;
+  return (
+    <div
+      className="flex shrink-0 items-center justify-center overflow-hidden rounded-xl bg-muted/60 text-sm font-semibold text-foreground"
+      style={{ height: size, width: size }}
+    >
+      {logo ? (
+        <Image
+          alt={`${name} logo`}
+          className="size-full object-contain p-2"
+          height={size}
+          src={logo}
+          unoptimized
+          width={size}
+        />
+      ) : (
+        <span aria-hidden="true">
+          {name.trim().slice(0, 1).toUpperCase() || "A"}
+        </span>
+      )}
+    </div>
+  );
+}
+
 function EventRow({
   trigger,
+  event,
   onOperation,
   busy,
 }: {
   trigger: EventTrigger;
+  event?: EventType;
   onOperation: (
     trigger: EventTrigger,
     operation: "enable" | "disable" | "delete"
@@ -134,14 +169,13 @@ function EventRow({
   );
   return (
     <article className="flex flex-col gap-4 rounded-2xl border border-border/70 bg-card p-4 sm:flex-row sm:items-center sm:gap-5 sm:p-5">
-      <div className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-secondary text-foreground">
-        <BoltIcon aria-hidden="true" className="size-5" />
-      </div>
+      <EventLogo event={event} size={44} />
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-2">
           <h3 className="truncate text-sm font-semibold">
-            {titleCase(trigger.triggerName)}
+            {event?.name ?? titleCase(trigger.triggerName)}
           </h3>
+          {event ? <Badge variant="outline">{event.toolkit.name}</Badge> : null}
           <Badge className="gap-1" variant={disabled ? "outline" : "secondary"}>
             <span
               className={cn(
@@ -227,16 +261,12 @@ export function EventsPanel({
   const [busy, setBusy] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
   const [pendingDelete, setPendingDelete] = useState<EventTrigger | null>(null);
-  const [webhookUrl, setWebhookUrl] = useState("");
   const { data, error, isLoading, mutate } = useSWR<EventsPayload>(
     EVENTS_API,
     fetchEvents,
     { revalidateOnFocus: false }
   );
-
-  useEffect(() => {
-    setWebhookUrl(`${window.location.origin}/api/webhooks/composio`);
-  }, []);
+  const webhookUrl = data?.webhookUrl ?? "";
 
   const selectedEvent = data?.triggerTypes.find(
     (item) => item.slug === selectedSlug
@@ -523,13 +553,26 @@ export function EventsPanel({
               Webhook destination URL
             </h2>
             <p className="mt-1 text-xs leading-5 text-muted-foreground">
-              Register this URL as your Composio webhook destination. The
-              endpoint verifies signed deliveries and acknowledges them; set
-              COMPOSIO_WEBHOOK_SECRET in project Vars to enable verification.
+              This public HTTPS URL is used for Composio deliveries. Creating a
+              trigger subscribes this endpoint to trigger messages, disabled
+              triggers, and connected-account activation or expiration. Set
+              PUBLIC_API_BASE_URL to avoid local URLs.
             </p>
             <code className="mt-2 block truncate rounded-lg bg-muted px-3 py-2 font-mono text-xs">
-              {webhookUrl || "Loading URL…"}
+              {webhookUrl ||
+                (isLoading
+                  ? "Resolving public callback URL…"
+                  : "Set PUBLIC_API_BASE_URL to your public HTTPS domain.")}
             </code>
+            {data?.webhookEvents?.length ? (
+              <div className="mt-2 flex flex-wrap gap-1.5">
+                {data.webhookEvents.map((eventName) => (
+                  <Badge key={eventName} variant="secondary">
+                    {WEBHOOK_EVENT_LABELS[eventName] ?? titleCase(eventName)}
+                  </Badge>
+                ))}
+              </div>
+            ) : null}
           </div>
           <Button
             disabled={!webhookUrl}
@@ -618,6 +661,7 @@ export function EventsPanel({
               {data.triggers.map((trigger) => (
                 <EventRow
                   busy={busy}
+                  event={triggerNames.get(trigger.triggerName)}
                   key={trigger.id}
                   onOperation={runOperation}
                   trigger={{
@@ -681,9 +725,7 @@ export function EventsPanel({
                   key={event.slug}
                 >
                   <div className="flex items-start gap-3">
-                    <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-secondary">
-                      <WebhookIcon className="size-4" />
-                    </div>
+                    <EventLogo event={event} size={36} />
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-2">
                         <h3 className="text-sm font-semibold">{event.name}</h3>
@@ -758,9 +800,7 @@ export function EventsPanel({
               role="dialog"
             >
               <header className="flex items-start gap-3 border-b border-border/70 p-5">
-                <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-secondary">
-                  <WebhookIcon className="size-5" />
-                </div>
+                <EventLogo event={selectedEvent} />
                 <div className="min-w-0 flex-1">
                   <h2
                     className="text-base font-semibold"

@@ -1,10 +1,92 @@
 import "server-only";
 
+import { Composio } from "@composio/core";
 import { AppsServiceError } from "@/lib/apps";
 
 const API_ORIGIN = "https://backend.composio.dev/api/v3.1";
+const WEBHOOK_EVENTS = [
+  "composio.trigger.message",
+  "composio.trigger.disabled",
+  "composio.connected_account.expired",
+  "composio.connected_account.activated",
+];
 
 type JsonRecord = Record<string, unknown>;
+
+export function getPublicWebhookUrl() {
+  const configuredBase =
+    process.env.PUBLIC_API_BASE_URL ??
+    (process.env.VERCEL_PROJECT_PRODUCTION_URL
+      ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
+      : process.env.VERCEL_URL
+        ? `https://${process.env.VERCEL_URL}`
+        : undefined);
+  if (!configuredBase) {
+    return null;
+  }
+  try {
+    const base = new URL(configuredBase);
+    if (
+      base.protocol !== "https:" ||
+      /^(localhost|127\.0\.0\.1)$/i.test(base.hostname)
+    ) {
+      return null;
+    }
+    return `${base.origin}${base.pathname.replace(/\/$/, "")}/api/webhooks/composio`;
+  } catch {
+    return null;
+  }
+}
+
+function getComposioClient() {
+  return new Composio({ apiKey: getApiKey() });
+}
+
+export async function getComposioWebhookStatus() {
+  const configuredUrl = getPublicWebhookUrl();
+  try {
+    const composio = getComposioClient();
+    const { items } = await composio.webhooks.subscriptions.list();
+    const subscription =
+      items.find((item) => item.webhookUrl === configuredUrl) ??
+      items.find((item) => {
+        try {
+          const url = new URL(item.webhookUrl);
+          return (
+            url.protocol === "https:" &&
+            !/^(localhost|127\.0\.0\.1|::1)$/i.test(url.hostname)
+          );
+        } catch {
+          return false;
+        }
+      });
+    return {
+      enabledEvents: subscription?.enabledEvents ?? [],
+      webhookUrl: subscription?.webhookUrl ?? configuredUrl,
+    };
+  } catch {
+    return { enabledEvents: [], webhookUrl: configuredUrl };
+  }
+}
+
+export async function getComposioWebhookUrl() {
+  return (await getComposioWebhookStatus()).webhookUrl;
+}
+
+export async function ensureComposioWebhookSubscription() {
+  const webhookUrl = await getComposioWebhookUrl();
+  if (!webhookUrl) {
+    throw new AppsServiceError(
+      "Set PUBLIC_API_BASE_URL or configure a public HTTPS webhook URL in Composio before creating an event trigger.",
+      503
+    );
+  }
+  const composio = await getComposioClient();
+  await composio.triggers.setWebhookSubscription({
+    enabledEvents: WEBHOOK_EVENTS,
+    webhookUrl,
+  });
+}
 
 export type TriggerType = {
   slug: string;
