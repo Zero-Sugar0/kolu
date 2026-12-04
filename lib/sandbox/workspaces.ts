@@ -10,6 +10,7 @@ import {
   computerProcess,
   computerSnapshot,
 } from "@/lib/db/schema";
+import { withDaytonaCapacityRetry } from "@/lib/sandbox/daytona-retry";
 import {
   createRuntime,
   getRuntime,
@@ -69,9 +70,11 @@ async function restartManagedProcesses(
   await Promise.all(
     processes.map(async (process) => {
       try {
-        const result = await sandbox.process.run(
-          `nohup bash ${quote(process.scriptPath)} >> ${quote(process.logPath)} 2>&1 < /dev/null & echo $!`,
-          { cwd: WORKSPACE_MOUNT, timeoutSeconds: 10 }
+        const result = await withDaytonaCapacityRetry(() =>
+          sandbox.process.run(
+            `nohup bash ${quote(process.scriptPath)} >> ${quote(process.logPath)} 2>&1 < /dev/null & echo $!`,
+            { cwd: WORKSPACE_MOUNT, timeoutSeconds: 10 }
+          )
         );
         const pid = Number(result.output.trim().split("\n").at(-1));
         if (result.exitCode !== 0 || !Number.isInteger(pid) || pid <= 0) {
@@ -227,7 +230,7 @@ async function activateRuntime(row: AgentSandbox) {
     return sandbox;
   }
   if (sandbox.state !== "started") {
-    await sandbox.start();
+    await withDaytonaCapacityRetry(() => sandbox.start());
   }
   if (previousState === "stopped" || previousState === "error") {
     await restartManagedProcesses(sandbox, row);
