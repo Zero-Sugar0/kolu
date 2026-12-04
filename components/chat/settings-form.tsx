@@ -1,6 +1,6 @@
 "use client";
 
-import { CheckIcon, ChevronLeftIcon, CircleAlertIcon } from "lucide-react";
+import { CheckIcon, CircleAlertIcon } from "lucide-react";
 import Link from "next/link";
 import { useActionState } from "react";
 import {
@@ -10,6 +10,7 @@ import {
 } from "@/app/(chat)/settings/actions";
 import { ChannelsSettings } from "@/components/chat/channels-settings";
 import { PasswordInput } from "@/components/chat/password-input";
+import { SidebarToggle } from "@/components/chat/sidebar-toggle";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -93,15 +94,9 @@ export function SettingsForm({
 
   return (
     <div className="mx-auto flex w-full max-w-2xl flex-col gap-6 px-4 py-8 sm:px-6">
-      <header className="flex flex-col gap-3">
-        <Link
-          className="inline-flex w-fit items-center gap-1 text-sm text-muted-foreground transition-colors hover:text-foreground"
-          href="/"
-        >
-          <ChevronLeftIcon aria-hidden="true" className="size-4" />
-          Back to chat
-        </Link>
-        <div>
+      <header className="flex items-start gap-3">
+        <SidebarToggle className="mt-0.5 shrink-0" />
+        <div className="min-w-0">
           <h1 className="text-2xl font-semibold tracking-[-0.03em]">
             Settings
           </h1>

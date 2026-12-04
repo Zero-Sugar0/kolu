@@ -29,6 +29,13 @@ export async function createChannelLinkCode(provider: "slack" | "telegram") {
   }
 
   try {
+    if (provider === "telegram") {
+      const webhook = await registerTelegramWebhook();
+      if (!webhook.ok) {
+        return { error: webhook.error };
+      }
+    }
+
     const result = await issueChannelLinkCode(userId, provider);
     return { code: result.code, expiresAt: result.expiresAt.toISOString() };
   } catch (error) {
@@ -85,6 +92,12 @@ export async function registerTelegramWebhookAction() {
   if (!userId) {
     return { error: "Sign in with a registered account first." };
   }
-  const result = await registerTelegramWebhook();
-  return result.ok ? { url: result.url } : { error: result.error };
+  try {
+    const result = await registerTelegramWebhook();
+    return result.ok ? { url: result.url } : { error: result.error };
+  } catch {
+    return {
+      error: "Could not connect Telegram right now. Try again shortly.",
+    };
+  }
 }
