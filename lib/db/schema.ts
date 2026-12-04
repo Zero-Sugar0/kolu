@@ -569,3 +569,90 @@ export const composioTriggerEvent = pgTable(
 export type ComposioTriggerEvent = InferSelectModel<
   typeof composioTriggerEvent
 >;
+
+export const channelConnection = pgTable(
+  "ChannelConnection",
+  {
+    chatId: uuid("chatId")
+      .notNull()
+      .references(() => chat.id, { onDelete: "cascade" }),
+    createdAt: timestamp("createdAt").notNull().defaultNow(),
+    externalTenantId: text("externalTenantId").notNull(),
+    externalUserId: text("externalUserId").notNull(),
+    id: uuid("id").primaryKey().notNull().defaultRandom(),
+    preferredForUpdates: boolean("preferredForUpdates")
+      .notNull()
+      .default(false),
+    provider: varchar("provider", {
+      enum: ["slack", "telegram"],
+      length: 16,
+    }).notNull(),
+    threadId: text("threadId").notNull(),
+    updatedAt: timestamp("updatedAt").notNull().defaultNow(),
+    userId: uuid("userId")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+  },
+  (table) => [
+    uniqueIndex("ChannelConnection_identity_idx").on(
+      table.provider,
+      table.externalTenantId,
+      table.externalUserId
+    ),
+    index("ChannelConnection_userId_idx").on(table.userId),
+  ]
+);
+
+export type ChannelConnection = InferSelectModel<typeof channelConnection>;
+
+export const channelLinkCode = pgTable(
+  "ChannelLinkCode",
+  {
+    codeHash: text("codeHash").notNull(),
+    consumedAt: timestamp("consumedAt", { withTimezone: true }),
+    createdAt: timestamp("createdAt", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    expiresAt: timestamp("expiresAt", { withTimezone: true }).notNull(),
+    id: uuid("id").primaryKey().notNull().defaultRandom(),
+    userId: uuid("userId")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+  },
+  (table) => [
+    uniqueIndex("ChannelLinkCode_codeHash_idx").on(table.codeHash),
+    index("ChannelLinkCode_userId_createdAt_idx").on(
+      table.userId,
+      table.createdAt
+    ),
+  ]
+);
+
+export type ChannelLinkCode = InferSelectModel<typeof channelLinkCode>;
+
+export const channelLinkAttempt = pgTable(
+  "ChannelLinkAttempt",
+  {
+    attempts: integer("attempts").notNull().default(0),
+    externalTenantId: text("externalTenantId").notNull(),
+    externalUserId: text("externalUserId").notNull(),
+    id: uuid("id").primaryKey().notNull().defaultRandom(),
+    provider: varchar("provider", {
+      enum: ["slack", "telegram"],
+      length: 16,
+    }).notNull(),
+    updatedAt: timestamp("updatedAt", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    windowStartedAt: timestamp("windowStartedAt", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("ChannelLinkAttempt_identity_idx").on(
+      table.provider,
+      table.externalTenantId,
+      table.externalUserId
+    ),
+  ]
+);
