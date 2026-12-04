@@ -8,6 +8,7 @@ export type ErrorType =
 
 export type Surface =
   | "chat"
+  | "guest"
   | "auth"
   | "api"
   | "stream"
@@ -29,6 +30,7 @@ export const visibilityBySurface: Record<Surface, ErrorVisibility> = {
   chat: "response",
   database: "log",
   document: "response",
+  guest: "response",
   history: "response",
   stream: "response",
   suggestions: "response",
@@ -97,7 +99,9 @@ export function getMessageByErrorCode(errorCode: ErrorCode): string {
       return "Your account does not have access to this feature.";
 
     case "rate_limit:chat":
-      return "You've reached the message limit. Come back in 1 hour to continue chatting.";
+      return "You've reached your limit of messages for this hour. Please try again in about an hour.";
+    case "rate_limit:guest":
+      return "You've used your free guest messages for this hour. Sign in to keep chatting, or try again in about an hour.";
     case "not_found:chat":
       return "The requested chat was not found. Please check the chat ID and try again.";
     case "forbidden:chat":

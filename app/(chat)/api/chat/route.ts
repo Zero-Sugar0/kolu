@@ -142,7 +142,9 @@ export async function POST(request: Request) {
     });
 
     if (messageCount > entitlementsByUserType[userType].maxMessagesPerHour) {
-      return new KoluError("rate_limit:chat").toResponse();
+      return new KoluError(
+        userType === "guest" ? "rate_limit:guest" : "rate_limit:chat"
+      ).toResponse();
     }
 
     const isToolApprovalFlow = Boolean(messages);
