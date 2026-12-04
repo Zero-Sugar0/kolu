@@ -1,0 +1,1 @@
+ALTER TABLE "ChannelLinkCode" ADD COLUMN "provider" varchar(16);
