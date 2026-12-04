@@ -8,6 +8,7 @@ import {
   bridgeToolManifest,
   type ToolManifestEntry,
 } from "@/lib/workflows/tool-bridge";
+import { repairUnloadedToolCall } from "@/lib/workflows/tool-repair";
 import {
   persistDurableReplyStep,
   runChatToolStep,
@@ -55,6 +56,10 @@ export async function durableChatTurn(input: DurableChatInput) {
       ),
     }),
     providerOptions: input.context.providerOptions as never,
+    // A call to a tool the model has not loaded becomes a findTools call, so the
+    // model loads the schema and calls the tool on the next step.
+    repairToolCall: async ({ error, toolCall }) =>
+      repairUnloadedToolCall(toolCall, error, tools),
     stopWhen: isStepCount(input.maxSteps),
     // No telemetry integration is registered. With telemetry on, the SDK
     // sends each error to a step, and a gateway error object cannot be stored.
