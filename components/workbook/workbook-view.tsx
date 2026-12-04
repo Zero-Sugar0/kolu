@@ -1,0 +1,391 @@
+import {
+  ActivityIcon,
+  CheckCircle2Icon,
+  CircleDashedIcon,
+  CircleIcon,
+  CircleSlashIcon,
+  ListChecksIcon,
+  NotebookIcon,
+  TargetIcon,
+} from "lucide-react";
+import Link from "next/link";
+import { Badge } from "@/components/ui/badge";
+import { cn } from "@/lib/utils";
+
+export type WorkbookTab = "tasks" | "plans" | "memory" | "activity";
+
+type TaskView = {
+  dueAt: string | null;
+  id: string;
+  planId: string | null;
+  priority: "low" | "medium" | "high" | "urgent";
+  status: "open" | "in_progress" | "done" | "cancelled";
+  title: string;
+  updatedAt: string;
+};
+
+type PlanView = {
+  id: string;
+  objective: string;
+  status: "active" | "completed" | "archived";
+  steps: { id: string; status: string; title: string }[];
+};
+
+type MemoryView = {
+  content: string;
+  id: string;
+  kind: "company" | "preference" | "project" | "fact";
+  key: string;
+  updatedAt: string;
+};
+
+type ActivityView = {
+  chatId: string | null;
+  createdAt: string;
+  error: string | null;
+  id: string;
+  result: string | null;
+  status: string;
+  triggerSlug: string;
+};
+
+const TABS: { id: WorkbookTab; label: string; icon: typeof ListChecksIcon }[] =
+  [
+    { icon: ListChecksIcon, id: "tasks", label: "Tasks" },
+    { icon: TargetIcon, id: "plans", label: "Plans" },
+    { icon: NotebookIcon, id: "memory", label: "Memory" },
+    { icon: ActivityIcon, id: "activity", label: "Activity" },
+  ];
+
+const TASK_COLUMNS: { id: TaskView["status"]; label: string }[] = [
+  { id: "open", label: "To do" },
+  { id: "in_progress", label: "In progress" },
+  { id: "done", label: "Done" },
+  { id: "cancelled", label: "Cancelled" },
+];
+
+const PRIORITY_STYLE: Record<TaskView["priority"], string> = {
+  high: "border-primary/40 text-primary",
+  low: "text-muted-foreground",
+  medium: "text-foreground",
+  urgent: "border-destructive/50 text-destructive",
+};
+
+function formatDate(value: string) {
+  return new Date(value).toLocaleString(undefined, {
+    day: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    month: "short",
+  });
+}
+
+function Heading({ title, text }: { title: string; text: string }) {
+  return (
+    <div className="mb-4">
+      <h2 className="text-[15px] font-semibold tracking-[-0.02em]">{title}</h2>
+      <p className="mt-1 text-sm text-muted-foreground">{text}</p>
+    </div>
+  );
+}
+
+function Empty({ text }: { text: string }) {
+  return (
+    <div className="rounded-xl border border-dashed border-border p-5 text-sm text-muted-foreground">
+      {text}
+    </div>
+  );
+}
+
+function TasksBoard({ tasks }: { tasks: TaskView[] }) {
+  if (tasks.length === 0) {
+    return (
+      <Empty text="No tasks yet. Ask Kolu to add one, or it will add them as it works." />
+    );
+  }
+  return (
+    <div className="grid gap-3 md:grid-cols-4">
+      {TASK_COLUMNS.map((column) => {
+        const items = tasks.filter((item) => item.status === column.id);
+        return (
+          <div
+            className="flex min-h-40 flex-col gap-2 rounded-xl bg-muted/40 p-3"
+            key={column.id}
+          >
+            <div className="flex items-center justify-between px-1">
+              <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                {column.label}
+              </h3>
+              <span className="text-xs text-muted-foreground">
+                {items.length}
+              </span>
+            </div>
+            {items.map((item) => (
+              <div
+                className="rounded-lg border border-border/70 bg-card p-3 shadow-[var(--shadow-card)]"
+                key={item.id}
+              >
+                <p className="text-sm font-medium">{item.title}</p>
+                <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                  <Badge
+                    className={cn("capitalize", PRIORITY_STYLE[item.priority])}
+                    variant="outline"
+                  >
+                    {item.priority}
+                  </Badge>
+                  {item.dueAt ? (
+                    <span>Due {formatDate(item.dueAt)}</span>
+                  ) : null}
+                  <span>Updated {formatDate(item.updatedAt)}</span>
+                </div>
+              </div>
+            ))}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+function StepIcon({ status }: { status: string }) {
+  if (status === "done") {
+    return (
+      <CheckCircle2Icon aria-label="Done" className="size-4 text-primary" />
+    );
+  }
+  if (status === "in_progress") {
+    return (
+      <CircleDashedIcon
+        aria-label="In progress"
+        className="size-4 text-primary"
+      />
+    );
+  }
+  if (status === "skipped") {
+    return (
+      <CircleSlashIcon
+        aria-label="Skipped"
+        className="size-4 text-muted-foreground"
+      />
+    );
+  }
+  return (
+    <CircleIcon aria-label="Pending" className="size-4 text-muted-foreground" />
+  );
+}
+
+function PlansList({ plans }: { plans: PlanView[] }) {
+  if (plans.length === 0) {
+    return (
+      <Empty text="No plans yet. When Kolu plans a multi-step goal, it shows here." />
+    );
+  }
+  return (
+    <div className="grid gap-3 md:grid-cols-2">
+      {plans.map((item) => {
+        const done = item.steps.filter((step) => step.status === "done").length;
+        const percent = item.steps.length
+          ? Math.round((done / item.steps.length) * 100)
+          : 0;
+        return (
+          <div
+            className="rounded-xl border border-border/70 bg-card p-4 shadow-[var(--shadow-card)]"
+            key={item.id}
+          >
+            <div className="flex items-start justify-between gap-3">
+              <h3 className="text-sm font-medium">{item.objective}</h3>
+              <Badge className="capitalize" variant="secondary">
+                {item.status}
+              </Badge>
+            </div>
+            <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-muted">
+              <div
+                className="h-full rounded-full bg-primary"
+                style={{ width: `${percent}%` }}
+              />
+            </div>
+            <p className="mt-1 text-xs text-muted-foreground">
+              {done} of {item.steps.length} steps done
+            </p>
+            <ol className="mt-3 flex flex-col gap-2">
+              {item.steps.map((step) => (
+                <li className="flex items-center gap-2 text-sm" key={step.id}>
+                  <StepIcon status={step.status} />
+                  <span
+                    className={cn(
+                      step.status === "done" &&
+                        "text-muted-foreground line-through"
+                    )}
+                  >
+                    {step.title}
+                  </span>
+                </li>
+              ))}
+            </ol>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+function MemoryList({ memory }: { memory: MemoryView[] }) {
+  if (memory.length === 0) {
+    return (
+      <Empty text="Nothing saved yet. Facts, preferences and company details Kolu remembers show here." />
+    );
+  }
+  const kinds = ["company", "project", "preference", "fact"] as const;
+  return (
+    <div className="flex flex-col gap-5">
+      {kinds.map((kind) => {
+        const items = memory.filter((item) => item.kind === kind);
+        if (items.length === 0) {
+          return null;
+        }
+        return (
+          <div key={kind}>
+            <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground capitalize">
+              {kind}
+            </h3>
+            <div className="grid gap-3 md:grid-cols-2">
+              {items.map((item) => (
+                <div
+                  className="rounded-xl border border-border/70 bg-card p-4"
+                  key={item.id}
+                >
+                  <p className="text-sm font-medium">{item.key}</p>
+                  <p className="mt-1 whitespace-pre-wrap text-sm text-muted-foreground">
+                    {item.content}
+                  </p>
+                  <p className="mt-2 text-xs text-muted-foreground">
+                    Updated {formatDate(item.updatedAt)}
+                  </p>
+                </div>
+              ))}
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+function ActivityList({ activity }: { activity: ActivityView[] }) {
+  if (activity.length === 0) {
+    return (
+      <Empty text="No activity yet. Events from connected apps and their results show here." />
+    );
+  }
+  return (
+    <div className="flex flex-col gap-2">
+      {activity.map((event) => (
+        <div
+          className="flex flex-col gap-1 rounded-xl border border-border/70 bg-card p-4 sm:flex-row sm:items-center sm:justify-between"
+          key={event.id}
+        >
+          <div className="min-w-0">
+            <p className="text-sm font-medium">{event.triggerSlug}</p>
+            <p className="text-xs text-muted-foreground">
+              {formatDate(event.createdAt)} · {event.status}
+              {event.error ? ` · ${event.error.slice(0, 120)}` : ""}
+            </p>
+          </div>
+          {event.chatId ? (
+            <Link
+              className="text-sm text-primary underline-offset-4 hover:underline"
+              href={`/chat/${event.chatId}`}
+            >
+              Open chat
+            </Link>
+          ) : null}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+export function WorkbookView({
+  activeTab,
+  activity,
+  memory,
+  plans,
+  tasks,
+}: {
+  activeTab: WorkbookTab;
+  activity: ActivityView[];
+  memory: MemoryView[];
+  plans: PlanView[];
+  tasks: TaskView[];
+}) {
+  return (
+    <div className="mx-auto flex w-full max-w-6xl flex-col gap-6 p-4 sm:p-6">
+      <div>
+        <h1 className="text-xl font-semibold tracking-[-0.02em]">Workbook</h1>
+        <p className="mt-1 text-sm text-muted-foreground">
+          What Kolu is tracking, planning and remembering for you.
+        </p>
+      </div>
+      <nav aria-label="Workbook sections" className="flex flex-wrap gap-2">
+        {TABS.map((tab) => {
+          const Icon = tab.icon;
+          const active = tab.id === activeTab;
+          return (
+            <Link
+              aria-current={active ? "page" : undefined}
+              className={cn(
+                "flex items-center gap-2 rounded-lg border px-3 py-1.5 text-sm transition-colors",
+                active
+                  ? "border-primary/40 bg-primary/10 text-foreground"
+                  : "border-border text-muted-foreground hover:text-foreground"
+              )}
+              href={`/workbook?tab=${tab.id}`}
+              key={tab.id}
+            >
+              <Icon className="size-4" />
+              {tab.label}
+            </Link>
+          );
+        })}
+      </nav>
+      <section>
+        {activeTab === "tasks" ? (
+          <>
+            <Heading
+              text="Open, in progress and finished work."
+              title="Tasks"
+            />
+            <TasksBoard tasks={tasks} />
+          </>
+        ) : null}
+        {activeTab === "plans" ? (
+          <>
+            <Heading
+              text="Goals Kolu is working through, step by step."
+              title="Plans"
+            />
+            <PlansList plans={plans} />
+          </>
+        ) : null}
+        {activeTab === "memory" ? (
+          <>
+            <Heading
+              text="What Kolu has saved about you and your business."
+              title="Memory"
+            />
+            <MemoryList memory={memory} />
+          </>
+        ) : null}
+        {activeTab === "activity" ? (
+          <>
+            <Heading
+              text="Events Kolu handled on its own, and where it reported them."
+              title="Activity"
+            />
+            <ActivityList activity={activity} />
+          </>
+        ) : null}
+      </section>
+    </div>
+  );
+}
