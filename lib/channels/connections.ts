@@ -1,7 +1,15 @@
 import "server-only";
 
-import { createHash, randomBytes } from "node:crypto";
 import { and, desc, eq, gt, isNull, sql } from "drizzle-orm";
+import {
+  CHANNEL_LINK_ATTEMPT_WINDOW_MS,
+  CHANNEL_LINK_CODE_COOLDOWN_MS,
+  CHANNEL_LINK_CODE_TTL_MS,
+  generateChannelLinkCode,
+  hashChannelLinkCode,
+  isChannelLinkCodeUsable,
+  isChannelLinkRateLimited,
+} from "@/lib/channels/link-code";
 import { db } from "@/lib/db/queries";
 import {
   channelConnection,
@@ -12,10 +20,6 @@ import {
 } from "@/lib/db/schema";
 
 export type ChannelProvider = "slack" | "telegram";
-
-function hashCode(code: string) {
-  return createHash("sha256").update(code.trim().toUpperCase()).digest("hex");
-}
 
 export function listChannelConnectionsForUser(userId: string) {
   return db
@@ -33,8 +37,8 @@ export function listChannelConnectionsForUser(userId: string) {
 
 export async function issueChannelLinkCode(userId: string) {
   const now = new Date();
-  const code = randomBytes(6).toString("hex").toUpperCase();
-  const expiresAt = new Date(now.getTime() + 10 * 60_000);
+  const code = generateChannelLinkCode();
+  const expiresAt = new Date(now.getTime() + CHANNEL_LINK_CODE_TTL_MS);
 
   await db.transaction(async (tx) => {
     await tx
@@ -50,7 +54,10 @@ export async function issueChannelLinkCode(userId: string) {
       .where(
         and(
           eq(channelLinkCode.userId, userId),
-          gt(channelLinkCode.createdAt, new Date(now.getTime() - 30_000))
+          gt(
+            channelLinkCode.createdAt,
+            new Date(now.getTime() - CHANNEL_LINK_CODE_COOLDOWN_MS)
+          )
         )
       )
       .limit(1);
@@ -71,7 +78,7 @@ export async function issueChannelLinkCode(userId: string) {
         )
       );
     await tx.insert(channelLinkCode).values({
-      codeHash: hashCode(code),
+      codeHash: hashChannelLinkCode(code),
       expiresAt,
       userId,
     });
@@ -116,9 +123,11 @@ export function consumeChannelLinkCode({
   threadId: string;
 }) {
   const now = new Date();
-  const codeHash = hashCode(code);
+  const codeHash = hashChannelLinkCode(code);
   return db.transaction(async (tx) => {
-    const windowCutoff = new Date(now.getTime() - 10 * 60_000);
+    const windowCutoff = new Date(
+      now.getTime() - CHANNEL_LINK_ATTEMPT_WINDOW_MS
+    );
     const [attempt] = await tx
       .insert(channelLinkAttempt)
       .values({
@@ -142,12 +151,17 @@ export function consumeChannelLinkCode({
       })
       .returning({ attempts: channelLinkAttempt.attempts });
 
-    if (attempt.attempts > 5) {
+    if (isChannelLinkRateLimited(attempt.attempts)) {
       return { status: "rate_limited" as const };
     }
 
     const [link] = await tx
-      .select({ id: channelLinkCode.id, userId: channelLinkCode.userId })
+      .select({
+        consumedAt: channelLinkCode.consumedAt,
+        expiresAt: channelLinkCode.expiresAt,
+        id: channelLinkCode.id,
+        userId: channelLinkCode.userId,
+      })
       .from(channelLinkCode)
       .where(
         and(
@@ -159,7 +173,14 @@ export function consumeChannelLinkCode({
       .limit(1)
       .for("update");
 
-    if (!link) {
+    if (
+      !link ||
+      !isChannelLinkCodeUsable({
+        consumedAt: link.consumedAt,
+        expiresAt: link.expiresAt,
+        now,
+      })
+    ) {
       return { status: "invalid" as const };
     }
 

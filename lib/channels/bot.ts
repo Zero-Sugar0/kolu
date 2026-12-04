@@ -16,10 +16,10 @@ import {
   findChannelConnection,
   updateChannelThread,
 } from "@/lib/channels/connections";
+import { parseChannelLinkCommand } from "@/lib/channels/link-code";
 import { db, saveMessages, setLastChatId } from "@/lib/db/queries";
 import { channelConnection, type DBMessage, message } from "@/lib/db/schema";
 
-const LINK_CODE_PATTERN = /^(?:\/)?link(?:@[A-Za-z0-9_]+)?\s+([A-F0-9]{12})$/i;
 const MAX_INBOUND_CHARS = 6000;
 const MAX_HISTORY_MESSAGES = 24;
 
@@ -88,9 +88,9 @@ async function handleChannelMessage(
     externalUserId,
     provider,
   });
-  const linkMatch = LINK_CODE_PATTERN.exec(inboundText);
+  const linkCode = parseChannelLinkCommand(inboundText);
 
-  if (linkMatch) {
+  if (linkCode) {
     if (existing) {
       await thread.post(
         "This account is already linked. You can manage or revoke it in Kolu Settings → Channels."
@@ -99,7 +99,7 @@ async function handleChannelMessage(
     }
 
     const result = await consumeChannelLinkCode({
-      code: linkMatch[1],
+      code: linkCode,
       externalTenantId,
       externalUserId,
       provider,
