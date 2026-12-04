@@ -499,8 +499,109 @@ textarea:focus-visible {
   isolation: isolate;
 }
 
+/* Shared reading styles for streamed chat and generated text documents. */
+.kolu-markdown {
+  font-size: 0.9375rem;
+  line-height: 1.75;
+  color: var(--foreground);
+  overflow-wrap: anywhere;
+}
+
+.kolu-markdown :is(h1, h2, h3, h4) {
+  font-weight: 650;
+  line-height: 1.3;
+  color: var(--foreground);
+  letter-spacing: -0.025em;
+  text-wrap: balance;
+}
+
+.kolu-markdown :is(h1, h2) {
+  margin-block: 1.5em 0.6em;
+}
+.kolu-markdown :is(h3, h4) {
+  margin-block: 1.25em 0.5em;
+}
+.kolu-markdown :is(ul, ol) {
+  padding-inline-start: 1.5em;
+}
+.kolu-markdown li {
+  padding-inline-start: 0.25em;
+}
+.kolu-markdown li + li {
+  margin-block-start: 0.35em;
+}
+.kolu-markdown :is(ul, ol) ::marker {
+  color: var(--muted-foreground);
+}
+.kolu-markdown blockquote {
+  padding-inline-start: 1em;
+  margin-block: 1.25em;
+  color: var(--muted-foreground);
+  border-inline-start: 3px solid var(--border);
+}
+.kolu-markdown a {
+  color: var(--primary);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.kolu-markdown :not(pre) > code {
+  padding: 0.12em 0.35em;
+  font-size: 0.88em;
+  background: var(--muted);
+  border: 1px solid var(--border);
+  border-radius: 0.35rem;
+}
+.kolu-markdown hr {
+  margin-block: 1.75em;
+  border-color: var(--border);
+}
+
 /* Markdown code blocks and tables: one outer frame, no inner borders.
    Streamdown marks its wrappers with data-streamdown attributes. */
+.prose .ProseMirror {
+  font-size: 0.9375rem;
+  line-height: 1.75;
+  color: var(--foreground);
+  overflow-wrap: anywhere;
+}
+.prose .ProseMirror :is(h1, h2, h3, h4) {
+  font-weight: 650;
+  line-height: 1.3;
+  color: var(--foreground);
+  letter-spacing: -0.025em;
+  text-wrap: balance;
+}
+.prose .ProseMirror :is(ul, ol) {
+  padding-inline-start: 1.5em;
+}
+.prose .ProseMirror li + li {
+  margin-block-start: 0.35em;
+}
+.prose .ProseMirror blockquote {
+  padding-inline-start: 1em;
+  color: var(--muted-foreground);
+  border-inline-start: 3px solid var(--border);
+}
+.prose .ProseMirror :not(pre) > code {
+  padding: 0.12em 0.35em;
+  background: var(--muted);
+  border: 1px solid var(--border);
+  border-radius: 0.35rem;
+}
+.prose .ProseMirror table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.prose .ProseMirror :is(th, td) {
+  padding: 0.5rem 0.75rem;
+  vertical-align: top;
+  text-align: start;
+  border: 1px solid var(--border);
+}
+.prose .ProseMirror th {
+  font-weight: 600;
+  background: var(--muted);
+}
 .kolu-markdown [data-streamdown="code-block"] {
   background: var(--sidebar) !important;
   border: 1px solid var(--border) !important;
@@ -545,6 +646,22 @@ textarea:focus-visible {
   background-image: none !important;
   border: 0 !important;
   box-shadow: none !important;
+}
+
+.kolu-markdown [data-streamdown="table-wrapper"] th,
+.kolu-markdown [data-streamdown="table-wrapper"] td {
+  padding: 0.625rem 0.75rem;
+  vertical-align: top;
+  text-align: start;
+}
+
+.kolu-markdown [data-streamdown="table-wrapper"] th {
+  font-weight: 600;
+  background: var(--muted) !important;
+}
+
+.kolu-markdown [data-streamdown="table-wrapper"] td {
+  border-block-start: 1px solid var(--border) !important;
 }
 
 /* Phones: scale the whole UI down, like a zoomed-out view. Tailwind sizes text
