@@ -10,6 +10,7 @@ export function ChatRouteContent({ children }: { children: ReactNode }) {
   const normalizedPath = pathname.replace(/\/$/, "") || "/";
   const isStandaloneRoute =
     normalizedPath === "/settings" ||
+    normalizedPath === "/workbook" ||
     normalizedPath === "/apps" ||
     normalizedPath === "/meetings";
 

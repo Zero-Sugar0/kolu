@@ -18,6 +18,7 @@ export function SidebarToggle({
     <Tooltip>
       <TooltipTrigger asChild>
         <Button
+          aria-label="Toggle sidebar"
           className={className}
           data-testid="sidebar-toggle-button"
           onClick={toggleSidebar}

@@ -9,6 +9,8 @@ import {
   TargetIcon,
 } from "lucide-react";
 import Link from "next/link";
+import { MessageResponse } from "@/components/ai-elements/message";
+import { SidebarToggle } from "@/components/chat/sidebar-toggle";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 
@@ -104,7 +106,7 @@ function TasksBoard({ tasks }: { tasks: TaskView[] }) {
     );
   }
   return (
-    <div className="grid gap-3 md:grid-cols-4">
+    <div className="grid min-w-0 gap-2 md:grid-cols-4">
       {TASK_COLUMNS.map((column) => {
         const items = tasks.filter((item) => item.status === column.id);
         return (
@@ -122,10 +124,12 @@ function TasksBoard({ tasks }: { tasks: TaskView[] }) {
             </div>
             {items.map((item) => (
               <div
-                className="rounded-lg border border-border/70 bg-card p-3 shadow-[var(--shadow-card)]"
+                className="min-w-0 rounded-lg border border-border/70 bg-card p-2.5 shadow-[var(--shadow-card)] sm:p-3"
                 key={item.id}
               >
-                <p className="text-sm font-medium">{item.title}</p>
+                <MessageResponse className="text-sm font-medium">
+                  {item.title}
+                </MessageResponse>
                 <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
                   <Badge
                     className={cn("capitalize", PRIORITY_STYLE[item.priority])}
@@ -193,7 +197,9 @@ function PlansList({ plans }: { plans: PlanView[] }) {
             key={item.id}
           >
             <div className="flex items-start justify-between gap-3">
-              <h3 className="text-sm font-medium">{item.objective}</h3>
+              <MessageResponse className="min-w-0 text-sm font-medium">
+                {item.objective}
+              </MessageResponse>
               <Badge className="capitalize" variant="secondary">
                 {item.status}
               </Badge>
@@ -255,9 +261,9 @@ function MemoryList({ memory }: { memory: MemoryView[] }) {
                   key={item.id}
                 >
                   <p className="text-sm font-medium">{item.key}</p>
-                  <p className="mt-1 whitespace-pre-wrap text-sm text-muted-foreground">
+                  <MessageResponse className="mt-1 min-w-0 text-sm text-muted-foreground">
                     {item.content}
-                  </p>
+                  </MessageResponse>
                   <p className="mt-2 text-xs text-muted-foreground">
                     Updated {formatDate(item.updatedAt)}
                   </p>
@@ -281,15 +287,22 @@ function ActivityList({ activity }: { activity: ActivityView[] }) {
     <div className="flex flex-col gap-2">
       {activity.map((event) => (
         <div
-          className="flex flex-col gap-1 rounded-xl border border-border/70 bg-card p-4 sm:flex-row sm:items-center sm:justify-between"
+          className="flex min-w-0 flex-col gap-2 rounded-lg border border-border/70 bg-card p-3 sm:flex-row sm:items-start sm:justify-between"
           key={event.id}
         >
-          <div className="min-w-0">
-            <p className="text-sm font-medium">{event.triggerSlug}</p>
+          <div className="min-w-0 flex-1">
+            <p className="break-words text-sm font-medium">
+              {event.triggerSlug}
+            </p>
             <p className="text-xs text-muted-foreground">
               {formatDate(event.createdAt)} · {event.status}
               {event.error ? ` · ${event.error.slice(0, 120)}` : ""}
             </p>
+            {event.result ? (
+              <MessageResponse className="mt-2 min-w-0 text-sm">
+                {event.result}
+              </MessageResponse>
+            ) : null}
           </div>
           {event.chatId ? (
             <Link
@@ -319,14 +332,20 @@ export function WorkbookView({
   tasks: TaskView[];
 }) {
   return (
-    <div className="mx-auto flex w-full max-w-6xl flex-col gap-6 p-4 sm:p-6">
-      <div>
-        <h1 className="text-xl font-semibold tracking-[-0.02em]">Workbook</h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          What Kolu is tracking, planning and remembering for you.
-        </p>
-      </div>
-      <nav aria-label="Workbook sections" className="flex flex-wrap gap-2">
+    <div className="mx-auto flex w-full min-w-0 max-w-6xl flex-col gap-5 px-3 py-4 sm:gap-6 sm:p-6">
+      <header className="flex items-start gap-3">
+        <SidebarToggle className="mt-0.5 shrink-0" />
+        <div className="min-w-0">
+          <h1 className="text-xl font-semibold tracking-[-0.02em]">Workbook</h1>
+          <p className="mt-1 text-sm text-muted-foreground">
+            What Kolu is tracking, planning and remembering for you.
+          </p>
+        </div>
+      </header>
+      <nav
+        aria-label="Workbook sections"
+        className="flex max-w-full flex-wrap gap-2"
+      >
         {TABS.map((tab) => {
           const Icon = tab.icon;
           const active = tab.id === activeTab;
@@ -334,7 +353,7 @@ export function WorkbookView({
             <Link
               aria-current={active ? "page" : undefined}
               className={cn(
-                "flex items-center gap-2 rounded-lg border px-3 py-1.5 text-sm transition-colors",
+                "flex shrink-0 items-center gap-2 rounded-lg border px-2.5 py-1.5 text-sm transition-colors sm:px-3",
                 active
                   ? "border-primary/40 bg-primary/10 text-foreground"
                   : "border-border text-muted-foreground hover:text-foreground"

@@ -86,13 +86,13 @@ export function AppSidebar({ user }: { user: User | undefined }) {
   const pathname = usePathname();
   const { setOpenMobile, toggleSidebar } = useSidebar();
   const { mutate } = useSWRConfig();
+  const onWorkbookPage = pathname.replace(/\/$/, "").startsWith("/workbook");
   const [showDeleteAllDialog, setShowDeleteAllDialog] = useState(false);
-  const [workbookOpen, setWorkbookOpen] = useState(false);
+  const [workbookOpen, setWorkbookOpen] = useState(onWorkbookPage);
   const toggleWorkbook = useCallback(
     () => setWorkbookOpen((open) => !open),
     []
   );
-  const onWorkbookPage = pathname.replace(/\/$/, "").startsWith("/workbook");
 
   const closeMobile = useCallback(() => {
     setOpenMobile(false);

@@ -23,13 +23,15 @@ type ChannelConnectionView = {
 const channelDetails = {
   slack: {
     command: (code: string) => `link ${code}`,
-    instructions: "Send the command in a direct message to your Slack bot.",
+    instructions:
+      "Open a direct message with your installed Slack bot and send the command.",
     label: "Slack",
     webhookPath: "/api/webhooks/slack",
   },
   telegram: {
     command: (code: string) => `/link ${code}`,
-    instructions: "Send the command in a private chat with your Telegram bot.",
+    instructions:
+      "Open a private chat with your Telegram bot, press Start, then send the command.",
     label: "Telegram",
     webhookPath: "/api/webhooks/telegram",
   },
@@ -154,6 +156,7 @@ function ProviderCard({
   onRegister,
   provider,
   ready,
+  connectionCount,
 }: {
   entry: IssuedCode | undefined;
   isPending: boolean;
@@ -162,6 +165,7 @@ function ProviderCard({
   onRegister: () => void;
   provider: "slack" | "telegram";
   ready: boolean;
+  connectionCount: number;
 }) {
   const details = channelDetails[provider];
   const link = useCallback(() => onLink(provider), [onLink, provider]);
@@ -175,8 +179,12 @@ function ProviderCard({
           </span>
           <h3 className="font-medium">{details.label}</h3>
         </div>
-        <Badge variant={ready ? "secondary" : "outline"}>
-          {ready ? "Bot ready" : "Setup needed"}
+        <Badge variant={connectionCount > 0 ? "secondary" : "outline"}>
+          {connectionCount > 0
+            ? `Connected${connectionCount > 1 ? ` · ${connectionCount}` : ""}`
+            : ready
+              ? "Ready to link"
+              : "Setup needed"}
         </Badge>
       </div>
       <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
@@ -236,7 +244,11 @@ export function ChannelsSettings({
         ...current,
         [provider]: { code: result.code, expiresAt: result.expiresAt },
       }));
-      toast.success(`${channelDetails[provider].label} code ready.`);
+      toast.success(
+        provider === "telegram"
+          ? "Telegram webhook is active. Send the command to your bot to finish linking."
+          : "Slack code ready. Send the command to your bot to finish linking."
+      );
     });
   }, []);
 
@@ -318,6 +330,11 @@ export function ChannelsSettings({
         <div className="mt-5 grid gap-3 md:grid-cols-2">
           {(["slack", "telegram"] as const).map((provider) => (
             <ProviderCard
+              connectionCount={
+                connections.filter(
+                  (connection) => connection.provider === provider
+                ).length
+              }
               entry={issued[provider]}
               isPending={isPending}
               key={provider}
