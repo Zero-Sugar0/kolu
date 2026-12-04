@@ -78,7 +78,7 @@ function PureMessages({
         ref={messagesContainerRef}
         style={isArtifactVisible ? { scrollbarWidth: "none" } : undefined}
       >
-        <div className="mx-auto flex min-h-full min-w-0 max-w-4xl flex-col gap-1.5 px-2 py-5 md:gap-2 md:px-4 md:py-6">
+        <div className="mx-auto flex min-h-full min-w-0 max-w-4xl flex-col gap-1.5 px-2 py-5 md:gap-2 md:px-4 md:py-6 md:[zoom:0.9]">
           {messages.map((message, index) => (
             <PreviewMessage
               addToolApprovalResponse={addToolApprovalResponse}

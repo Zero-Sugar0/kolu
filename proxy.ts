@@ -18,6 +18,7 @@ export async function proxy(request: NextRequest) {
   const publicWebhookRoutes = new Set([
     "/api/agent/callback",
     "/api/agent/event",
+    "/api/forge/poll",
     "/api/webhooks/composio",
     "/api/webhooks/recall",
     "/api/webhooks/recall/worker",
