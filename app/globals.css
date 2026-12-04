@@ -504,7 +504,7 @@ textarea:focus-visible {
   font-size: 0.9375rem;
   line-height: 1.75;
   color: var(--foreground);
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 .kolu-markdown :is(h1, h2, h3, h4) {
@@ -551,6 +551,54 @@ textarea:focus-visible {
   border: 1px solid var(--border);
   border-radius: 0.35rem;
 }
+/* Tables: columns size to their content, words never split mid-word, and
+   wide tables scroll sideways inside their own frame instead of stretching
+   the page or squeezing the text. */
+.kolu-markdown [data-streamdown="table-wrapper"] {
+  min-width: 0;
+  max-width: 100%;
+}
+.kolu-markdown [data-streamdown="table-wrapper"] > div {
+  min-width: 0;
+  max-width: 100%;
+}
+.kolu-markdown [data-streamdown="table"] {
+  width: max-content;
+  min-width: 100%;
+  max-width: none;
+}
+.kolu-markdown [data-streamdown="table"] :is(th, td) {
+  min-width: 8rem;
+  max-width: 28rem;
+  padding: 0.5rem 0.75rem;
+  line-height: 1.5;
+  vertical-align: top;
+  word-break: normal;
+  overflow-wrap: normal;
+  white-space: normal;
+}
+.kolu-markdown [data-streamdown="table"] th {
+  white-space: nowrap;
+}
+
+/* Code blocks share the frame used by the app's command output blocks:
+   one border, muted fill, and sideways scrolling for long lines. */
+.kolu-markdown [data-streamdown="code-block"] {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  background: color-mix(in oklab, var(--muted) 40%, transparent);
+  border: 1px solid color-mix(in oklab, var(--border) 60%, transparent);
+  border-radius: 0.5rem;
+}
+.kolu-markdown [data-streamdown="code-block"] pre {
+  max-width: 100%;
+  overflow-x: auto;
+  overflow-wrap: normal;
+  white-space: pre;
+}
+
 .kolu-markdown hr {
   margin-block: 1.75em;
   border-color: var(--border);
