@@ -88,12 +88,22 @@ export function ActiveChatProvider({ children }: { children: ReactNode }) {
     string | null
   >(null);
 
-  const { data: chatData, isLoading } = useSWR(
+  const messagesKey = isNewChat
+    ? null
+    : `${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/api/messages?chatId=${chatId}`;
+  const { data: chatData, isLoading } = useSWR(messagesKey, fetcher, {
+    revalidateOnFocus: false,
+  });
+
+  // A cheap check of the saved message count, once a minute while the tab is
+  // visible. SWR stops it when the tab is hidden or the page is closed. The
+  // full history is only fetched when the count goes up (see below).
+  const { data: countData } = useSWR<{ count: number }>(
     isNewChat
       ? null
-      : `${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/api/messages?chatId=${chatId}`,
+      : `${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/api/messages/count?chatId=${chatId}`,
     fetcher,
-    { revalidateOnFocus: false }
+    { refreshInterval: 60_000, revalidateOnFocus: false }
   );
 
   const initialMessages: ChatMessage[] = isNewChat
@@ -246,6 +256,33 @@ export function ActiveChatProvider({ children }: { children: ReactNode }) {
       setMessages(chatData.messages);
     }
   }, [chatId, chatData?.messages, setMessages]);
+
+  // When the server has more saved messages than the page, reload the history
+  // and show them. Only while no reply is in progress, so a streaming reply is
+  // never replaced. Each new count is requested once.
+  const requestedCountRef = useRef<number | null>(null);
+  useEffect(() => {
+    if (isNewChat || status !== "ready" || !countData || !messagesKey) {
+      return;
+    }
+    const loaded = chatData?.messages?.length ?? 0;
+    if (
+      countData.count > loaded &&
+      requestedCountRef.current !== countData.count
+    ) {
+      requestedCountRef.current = countData.count;
+      mutate(messagesKey);
+    }
+  }, [chatData, countData, isNewChat, messagesKey, mutate, status]);
+
+  useEffect(() => {
+    if (isNewChat || status !== "ready" || !chatData?.messages) {
+      return;
+    }
+    if (chatData.messages.length > messages.length) {
+      setMessages(chatData.messages);
+    }
+  }, [chatData?.messages, isNewChat, messages.length, setMessages, status]);
 
   const prevChatIdRef = useRef(chatId);
   useEffect(() => {

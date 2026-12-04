@@ -670,3 +670,34 @@ export async function getStreamIdsByChatId({ chatId }: { chatId: string }) {
     throw new KoluError("bad_request:database", { cause: error });
   }
 }
+
+// Records the chat the user is working in, so proactive results go there.
+export async function setLastChatId({
+  userId,
+  chatId,
+}: {
+  userId: string;
+  chatId: string;
+}) {
+  await db
+    .update(user)
+    .set({ lastChatId: chatId, updatedAt: new Date() })
+    .where(eq(user.id, userId));
+}
+
+export async function getLastChatId(userId: string) {
+  const [row] = await db
+    .select({ lastChatId: user.lastChatId })
+    .from(user)
+    .where(eq(user.id, userId))
+    .limit(1);
+  return row?.lastChatId ?? null;
+}
+
+export async function countMessagesForChat({ id }: { id: string }) {
+  const [row] = await db
+    .select({ total: count() })
+    .from(message)
+    .where(eq(message.chatId, id));
+  return row?.total ?? 0;
+}

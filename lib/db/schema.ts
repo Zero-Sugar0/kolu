@@ -19,8 +19,11 @@ export const user = pgTable("User", {
   email: varchar("email", { length: 64 }).notNull(),
   emailVerified: boolean("emailVerified").notNull().default(false),
   id: uuid("id").primaryKey().notNull().defaultRandom(),
+  // The chat the user last sent a message in. Proactive results are posted
+  // here, so they appear where the user was working.
   image: text("image"),
   isAnonymous: boolean("isAnonymous").notNull().default(false),
+  lastChatId: uuid("lastChatId"),
   name: text("name"),
   password: varchar("password", { length: 64 }),
   timeZone: varchar("timeZone", { length: 100 }),
@@ -43,16 +46,20 @@ export const chat = pgTable("Chat", {
 
 export type Chat = InferSelectModel<typeof chat>;
 
-export const message = pgTable("Message_v2", {
-  attachments: json("attachments").notNull(),
-  chatId: uuid("chatId")
-    .notNull()
-    .references(() => chat.id),
-  createdAt: timestamp("createdAt").notNull(),
-  id: uuid("id").primaryKey().notNull().defaultRandom(),
-  parts: json("parts").notNull(),
-  role: varchar("role").notNull(),
-});
+export const message = pgTable(
+  "Message_v2",
+  {
+    attachments: json("attachments").notNull(),
+    chatId: uuid("chatId")
+      .notNull()
+      .references(() => chat.id),
+    createdAt: timestamp("createdAt").notNull(),
+    id: uuid("id").primaryKey().notNull().defaultRandom(),
+    parts: json("parts").notNull(),
+    role: varchar("role").notNull(),
+  },
+  (table) => [index("Message_v2_chatId_idx").on(table.chatId)]
+);
 
 export type DBMessage = InferSelectModel<typeof message>;
 
@@ -517,3 +524,48 @@ export const recallWebhookEvent = pgTable(
 );
 
 export type RecallWebhookEvent = InferSelectModel<typeof recallWebhookEvent>;
+
+// A trigger event from Composio. The webhook stores it and hands the id to a
+// QStash worker, which runs the agent on it. Composio's message id is the
+// primary key, so a redelivered webhook does not store the event twice.
+export const composioTriggerEvent = pgTable(
+  "ComposioTriggerEvent",
+  {
+    attempts: integer("attempts").notNull().default(0),
+    chatId: uuid("chatId").references(() => chat.id, { onDelete: "set null" }),
+    createdAt: timestamp("createdAt").notNull().defaultNow(),
+    error: text("error"),
+    id: text("id").primaryKey().notNull(),
+    payload: json("payload").notNull().$type<Record<string, unknown>>(),
+    qstashMessageId: text("qstashMessageId"),
+    result: text("result"),
+    status: varchar("status", {
+      enum: [
+        "pending",
+        "queued",
+        "processing",
+        "processed",
+        "halted",
+        "failed",
+      ],
+      length: 16,
+    })
+      .notNull()
+      .default("pending"),
+    triggerSlug: text("triggerSlug").notNull(),
+    updatedAt: timestamp("updatedAt").notNull().defaultNow(),
+    userId: uuid("userId")
+      .notNull()
+      .references(() => user.id),
+  },
+  (table) => [
+    index("ComposioTriggerEvent_status_updatedAt_idx").on(
+      table.status,
+      table.updatedAt
+    ),
+  ]
+);
+
+export type ComposioTriggerEvent = InferSelectModel<
+  typeof composioTriggerEvent
+>;
