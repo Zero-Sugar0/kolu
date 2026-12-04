@@ -238,10 +238,6 @@ function BotStatus({
         Live as {slack.bot ?? "your bot"}
         {slack.workspace ? ` in ${slack.workspace}` : ""}.
       </StatusLine>
-      <p className="text-xs leading-relaxed text-muted-foreground">
-        In your Slack app, Event Request URL should be{" "}
-        <code className="break-all">{slack.expectedUrl ?? "not set"}</code>.
-      </p>
     </div>
   );
 }
