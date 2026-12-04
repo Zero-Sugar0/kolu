@@ -1,6 +1,14 @@
 "use client";
 
-import { CopyIcon, Link2Icon, UnlinkIcon } from "lucide-react";
+import {
+  CheckIcon,
+  CircleAlertIcon,
+  CopyIcon,
+  Link2Icon,
+  RefreshCwIcon,
+  UnlinkIcon,
+} from "lucide-react";
+import { useRouter } from "next/navigation";
 import { useCallback, useState, useTransition } from "react";
 import { toast } from "sonner";
 import {
@@ -12,6 +20,11 @@ import {
 import { SlackIcon, TelegramIcon } from "@/components/chat/channel-icons";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import type {
+  ChannelStatus,
+  SlackStatus,
+  TelegramStatus,
+} from "@/lib/channels/status";
 
 type ChannelConnectionView = {
   createdAt: string;
@@ -148,24 +161,113 @@ function LinkPanel({
   );
 }
 
+function StatusLine({
+  children,
+  tone,
+}: {
+  children: React.ReactNode;
+  tone: "ok" | "warn";
+}) {
+  const Icon = tone === "ok" ? CheckIcon : CircleAlertIcon;
+  return (
+    <p
+      className={`flex items-start gap-2 text-xs leading-relaxed ${
+        tone === "ok" ? "text-foreground" : "text-destructive"
+      }`}
+    >
+      <Icon aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />
+      <span className="min-w-0 break-words">{children}</span>
+    </p>
+  );
+}
+
+function BotStatus({
+  provider,
+  status,
+}: {
+  provider: "slack" | "telegram";
+  status: TelegramStatus | SlackStatus;
+}) {
+  if (status.error) {
+    return <StatusLine tone="warn">{status.error}</StatusLine>;
+  }
+  if (!status.configured) {
+    return null;
+  }
+
+  if (provider === "telegram") {
+    const telegram = status as TelegramStatus;
+    if (!telegram.webhookMatches) {
+      return (
+        <StatusLine tone="warn">
+          Telegram is not delivering messages to Kolu yet
+          {telegram.webhookUrl ? ` (it points to ${telegram.webhookUrl})` : ""}.
+          Press Connect bot to Kolu.
+        </StatusLine>
+      );
+    }
+    return (
+      <div className="flex flex-col gap-1.5">
+        <StatusLine tone="ok">
+          Live as {telegram.bot ?? "your bot"}. Telegram delivers messages to
+          Kolu.
+        </StatusLine>
+        {telegram.pendingUpdates > 0 ? (
+          <StatusLine tone="warn">
+            {telegram.pendingUpdates} message
+            {telegram.pendingUpdates === 1 ? " is" : "s are"} waiting for Kolu
+            to receive them.
+          </StatusLine>
+        ) : null}
+        {telegram.lastError ? (
+          <StatusLine tone="warn">
+            Last Telegram delivery error: {telegram.lastError}
+            {telegram.lastErrorAt
+              ? ` (${new Date(telegram.lastErrorAt).toLocaleString()})`
+              : ""}
+          </StatusLine>
+        ) : null}
+      </div>
+    );
+  }
+
+  const slack = status as SlackStatus;
+  return (
+    <div className="flex flex-col gap-1.5">
+      <StatusLine tone="ok">
+        Live as {slack.bot ?? "your bot"}
+        {slack.workspace ? ` in ${slack.workspace}` : ""}.
+      </StatusLine>
+      <p className="text-xs leading-relaxed text-muted-foreground">
+        In your Slack app, Event Request URL should be{" "}
+        <code className="break-all">{slack.expectedUrl ?? "not set"}</code>.
+      </p>
+    </div>
+  );
+}
+
 function ProviderCard({
   entry,
   isPending,
+  live,
   onCopy,
   onLink,
   onRegister,
   provider,
   ready,
   connectionCount,
+  status,
 }: {
   entry: IssuedCode | undefined;
   isPending: boolean;
+  live: boolean;
   onCopy: (provider: "slack" | "telegram") => void;
   onLink: (provider: "slack" | "telegram") => void;
   onRegister: () => void;
   provider: "slack" | "telegram";
   ready: boolean;
   connectionCount: number;
+  status: TelegramStatus | SlackStatus;
 }) {
   const details = channelDetails[provider];
   const link = useCallback(() => onLink(provider), [onLink, provider]);
@@ -179,17 +281,24 @@ function ProviderCard({
           </span>
           <h3 className="font-medium">{details.label}</h3>
         </div>
-        <Badge variant={connectionCount > 0 ? "secondary" : "outline"}>
+        <Badge variant={connectionCount > 0 || live ? "secondary" : "outline"}>
           {connectionCount > 0
             ? `Connected${connectionCount > 1 ? ` · ${connectionCount}` : ""}`
-            : ready
-              ? "Ready to link"
-              : "Setup needed"}
+            : live
+              ? "Bot live"
+              : status.error
+                ? "Needs attention"
+                : ready
+                  ? "Ready to link"
+                  : "Setup needed"}
         </Badge>
       </div>
       <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
         {details.instructions}
       </p>
+      <div className="mt-3">
+        <BotStatus provider={provider} status={status} />
+      </div>
       <div className="mt-4 flex flex-wrap gap-2">
         <Button disabled={isPending || !ready} onClick={link} size="sm">
           <Link2Icon data-icon="inline-start" />
@@ -221,17 +330,20 @@ function ProviderCard({
 
 export function ChannelsSettings({
   connections,
-  slackReady,
-  telegramReady,
+  status,
 }: {
   connections: ChannelConnectionView[];
-  slackReady: boolean;
-  telegramReady: boolean;
+  status: ChannelStatus;
 }) {
   const [issued, setIssued] = useState<
     Partial<Record<"slack" | "telegram", IssuedCode>>
   >({});
   const [isPending, startTransition] = useTransition();
+  const router = useRouter();
+  const refreshStatus = useCallback(() => router.refresh(), [router]);
+  const slackReady = status.slack.configured && !status.slack.error;
+  const telegramReady = status.telegram.configured && !status.telegram.error;
+  const telegramLive = telegramReady && status.telegram.webhookMatches;
 
   const generateCode = useCallback((provider: "slack" | "telegram") => {
     startTransition(async () => {
@@ -310,22 +422,34 @@ export function ChannelsSettings({
   return (
     <div className="flex flex-col gap-6">
       <section className="rounded-2xl border border-border/70 bg-card/80 p-5 shadow-[var(--shadow-card)] sm:p-6">
-        <div className="max-w-xl">
-          <div className="flex items-center gap-2">
-            <Link2Icon
-              aria-hidden="true"
-              className="size-4 text-muted-foreground"
-            />
-            <h2 className="text-[15px] font-semibold tracking-[-0.02em]">
-              Link a conversation
-            </h2>
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="max-w-xl">
+            <div className="flex items-center gap-2">
+              <Link2Icon
+                aria-hidden="true"
+                className="size-4 text-muted-foreground"
+              />
+              <h2 className="text-[15px] font-semibold tracking-[-0.02em]">
+                Link a conversation
+              </h2>
+            </div>
+            <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+              Choose the channel you want to link. Each code works only in the
+              channel it was made for. Messages from linked accounts use the
+              same private Kolu chat history as the web app.
+            </p>
           </div>
-          <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
-            Choose the channel you want to link. Each code works only in the
-            channel it was made for. Messages from linked accounts use the same
-            private Kolu chat history as the web app.
-          </p>
+          <Button onClick={refreshStatus} size="sm" variant="outline">
+            <RefreshCwIcon data-icon="inline-start" />
+            Check status
+          </Button>
         </div>
+        {status.redisReady ? null : (
+          <p className="mt-4 rounded-lg border border-destructive/40 p-3 text-xs leading-relaxed text-destructive">
+            REDIS_URL is not set on this deployment, so channel messages cannot
+            be received. Add it in your environment variables and redeploy.
+          </p>
+        )}
 
         <div className="mt-5 grid gap-3 md:grid-cols-2">
           {(["slack", "telegram"] as const).map((provider) => (
@@ -338,11 +462,13 @@ export function ChannelsSettings({
               entry={issued[provider]}
               isPending={isPending}
               key={provider}
+              live={provider === "slack" ? slackReady : telegramLive}
               onCopy={copyCommand}
               onLink={generateCode}
               onRegister={registerWebhook}
               provider={provider}
               ready={provider === "slack" ? slackReady : telegramReady}
+              status={status[provider]}
             />
           ))}
         </div>

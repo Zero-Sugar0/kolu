@@ -14,6 +14,7 @@ import { SidebarToggle } from "@/components/chat/sidebar-toggle";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import type { ChannelStatus } from "@/lib/channels/status";
 
 const idle: SettingsActionState = { status: "idle" };
 
@@ -67,8 +68,7 @@ export function SettingsForm({
   name,
   email,
   canChangePassword,
-  slackReady,
-  telegramReady,
+  channelStatus,
 }: {
   activeTab: "account" | "channels";
   channelConnections: {
@@ -80,8 +80,7 @@ export function SettingsForm({
   name: string;
   email: string;
   canChangePassword: boolean;
-  slackReady: boolean;
-  telegramReady: boolean;
+  channelStatus: ChannelStatus;
 }) {
   const [profileState, profileAction, profilePending] = useActionState(
     updateProfileName,
@@ -139,8 +138,7 @@ export function SettingsForm({
       {activeTab === "channels" ? (
         <ChannelsSettings
           connections={channelConnections}
-          slackReady={slackReady}
-          telegramReady={telegramReady}
+          status={channelStatus}
         />
       ) : (
         <>

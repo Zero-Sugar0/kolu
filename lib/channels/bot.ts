@@ -74,6 +74,13 @@ async function handleChannelMessage(
   const externalTenantId = channel?.id;
   const inboundText = incoming.text?.trim().slice(0, MAX_INBOUND_CHARS) ?? "";
 
+  console.info("[channels] inbound message", {
+    hasChannel: Boolean(externalTenantId),
+    hasSender: Boolean(externalUserId),
+    isBot: Boolean(incoming.author?.isBot),
+    provider,
+  });
+
   if (
     !provider ||
     !externalUserId ||

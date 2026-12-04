@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { auth } from "@/app/(auth)/auth";
 import { SettingsForm } from "@/components/chat/settings-form";
 import { listChannelConnectionsForUser } from "@/lib/channels/connections";
+import { getChannelStatus } from "@/lib/channels/status";
 import { getUserById } from "@/lib/db/queries";
 
 export default async function Page({
@@ -15,9 +16,10 @@ export default async function Page({
     redirect("/login");
   }
 
-  const [account, connections] = await Promise.all([
+  const [account, connections, channelStatus] = await Promise.all([
     getUserById(session.user.id),
     listChannelConnectionsForUser(session.user.id),
+    getChannelStatus(),
   ]);
   if (!account) {
     redirect("/login");
@@ -31,15 +33,9 @@ export default async function Page({
         ...connection,
         createdAt: connection.createdAt.toISOString(),
       }))}
+      channelStatus={channelStatus}
       email={account.email}
       name={account.name ?? ""}
-      slackReady={Boolean(
-        process.env.SLACK_BOT_TOKEN && process.env.SLACK_SIGNING_SECRET
-      )}
-      telegramReady={Boolean(
-        process.env.TELEGRAM_BOT_TOKEN &&
-          process.env.TELEGRAM_WEBHOOK_SECRET_TOKEN
-      )}
     />
   );
 }
