@@ -109,14 +109,27 @@ export async function runChatToolStep(args: {
     }
     const input = checked?.success ? checked.value : args.input;
 
-    const raw = await tool.execute(
-      input as never,
-      {
-        messages: [],
-        toolCallId: args.toolCallId,
-      } as never
-    );
-    const output = await settleToolOutput(raw);
+    // A tool that throws is reported to the model as its result. If the error
+    // escaped the step, the workflow would retry the whole step, and a tool
+    // with side effects (a saved document, a sent message) would run again.
+    let output: unknown;
+    try {
+      const raw = await tool.execute(
+        input as never,
+        {
+          messages: [],
+          toolCallId: args.toolCallId,
+        } as never
+      );
+      output = await settleToolOutput(raw);
+    } catch (error) {
+      return {
+        modelOutput: null,
+        output: {
+          error: `${args.toolName} failed: ${error instanceof Error ? error.message : String(error)}`,
+        },
+      };
+    }
     const modelOutput = tool.toModelOutput
       ? await tool.toModelOutput({
           input: input as never,

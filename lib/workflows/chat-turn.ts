@@ -53,6 +53,9 @@ export async function durableChatTurn(input: DurableChatInput) {
     }),
     providerOptions: input.context.providerOptions as never,
     stopWhen: isStepCount(input.maxSteps),
+    // No telemetry integration is registered. With telemetry on, the SDK
+    // sends each error to a step, and a gateway error object cannot be stored.
+    telemetry: { isEnabled: false },
     tools,
   });
 
