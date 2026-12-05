@@ -19,9 +19,6 @@ import {
   recordMissionEvent,
 } from "@/lib/missions/store";
 
-// Model used to plan each cycle. Same default the meeting agent uses.
-export const MISSION_MODEL_ID = "openai/gpt-6-luna";
-
 export type CycleResult = {
   approvalIds: string[];
   done: boolean;
@@ -147,7 +144,8 @@ export async function planCycle({
   }
 
   const result = await generateText({
-    model: getLanguageModel(MISSION_MODEL_ID),
+    // The model the owner had selected in chat when the mission started.
+    model: getLanguageModel(mission.modelId),
     prompt: [
       `Cycle ${cycle}.`,
       "Recent history on this mission:",

@@ -53,7 +53,7 @@ export type QuietHours = {
 export type MissionRules = {
   // Owner may let Kolu act alone on an "ask" action. Never applies to "never".
   autoApprove: MissionAction[];
-  cycleEveryHours: number;
+  cycleEveryMinutes: number;
   maxContacts: number;
   maxCycles: number;
   maxSendsPerDay: number;
@@ -62,7 +62,7 @@ export type MissionRules = {
 
 export const DEFAULT_MISSION_RULES: MissionRules = {
   autoApprove: [],
-  cycleEveryHours: 24,
+  cycleEveryMinutes: 1440,
   maxContacts: 50,
   maxCycles: 30,
   maxSendsPerDay: 20,
@@ -70,7 +70,7 @@ export const DEFAULT_MISSION_RULES: MissionRules = {
 };
 
 const LIMITS = {
-  cycleEveryHours: [1, 24 * 30],
+  cycleEveryMinutes: [1, 60 * 24 * 30],
   maxContacts: [0, 1000],
   maxCycles: [1, 200],
   maxSendsPerDay: [0, 500],
@@ -106,13 +106,20 @@ export function parseMissionRules(input: unknown): MissionRules {
     quiet &&
     typeof quiet.startHour === "number" &&
     typeof quiet.endHour === "number" &&
-    typeof quiet.timeZone === "string"
+    typeof quiet.timeZone === "string" &&
+    isValidTimeZone(quiet.timeZone)
       ? {
           endHour: clampInt(quiet.endHour, [0, 23], 7),
           startHour: clampInt(quiet.startHour, [0, 23], 21),
           timeZone: quiet.timeZone.slice(0, 64),
         }
       : null;
+
+  // Older missions stored hours. Convert them so nothing is lost.
+  const legacyHours =
+    typeof raw.cycleEveryHours === "number"
+      ? raw.cycleEveryHours * 60
+      : undefined;
 
   const autoApprove = Array.isArray(raw.autoApprove)
     ? raw.autoApprove.filter(isMissionAction).filter(
@@ -123,10 +130,10 @@ export function parseMissionRules(input: unknown): MissionRules {
 
   return {
     autoApprove: [...new Set(autoApprove)],
-    cycleEveryHours: clampInt(
-      raw.cycleEveryHours,
-      LIMITS.cycleEveryHours,
-      DEFAULT_MISSION_RULES.cycleEveryHours
+    cycleEveryMinutes: clampInt(
+      raw.cycleEveryMinutes ?? legacyHours,
+      LIMITS.cycleEveryMinutes,
+      DEFAULT_MISSION_RULES.cycleEveryMinutes
     ),
     maxContacts: clampInt(
       raw.maxContacts,
@@ -206,6 +213,49 @@ export function checkQuota(
   return { allowed: true };
 }
 
+export function isValidTimeZone(timeZone: string): boolean {
+  try {
+    new Intl.DateTimeFormat("en-US", { timeZone }).format(new Date());
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+// The wall-clock hour and minute at a moment, in the owner's time zone.
+export function localHourMinute(
+  date: Date,
+  timeZone: string
+): { hour: number; minute: number } {
+  const parts = new Intl.DateTimeFormat("en-GB", {
+    hour: "2-digit",
+    hour12: false,
+    minute: "2-digit",
+    timeZone,
+  }).formatToParts(date);
+  const read = (type: string) =>
+    Number(parts.find((part) => part.type === type)?.value ?? 0);
+  return { hour: read("hour") % 24, minute: read("minute") };
+}
+
+// Minutes until quiet hours end, or 0 when it is not quiet now. Used to hold
+// cycles and approved sends until the owner's quiet window is over.
+export function quietMinutesRemaining(
+  date: Date,
+  quiet: QuietHours | null
+): number {
+  if (!quiet) {
+    return 0;
+  }
+  const { hour, minute } = localHourMinute(date, quiet.timeZone);
+  if (!isQuietHour(hour, quiet)) {
+    return 0;
+  }
+  const { endHour } = quiet;
+  const hoursUntilEnd = hour < endHour ? endHour - hour : 24 - hour + endHour;
+  return Math.max(1, hoursUntilEnd * 60 - minute);
+}
+
 // True when the hour falls inside quiet hours. Ranges can wrap past midnight
 // (21 to 7). The hour is already in the owner's time zone.
 export function isQuietHour(hour: number, quiet: QuietHours | null): boolean {
@@ -232,7 +282,9 @@ export function missionApprovalToken(approvalId: string): string {
 
 export type MissionSignal =
   | { type: "stop"; reason?: string }
-  | { type: "wake" };
+  | { type: "wake" }
+  // Rules changed: re-wait with the new interval instead of starting a cycle.
+  | { type: "rules" };
 
 export type ApprovalDecision = {
   decision: "approved" | "rejected";

@@ -21,7 +21,9 @@ import {
 } from "@/lib/missions/rules";
 
 export async function createMission(input: {
+  chatId?: string | null;
   goal: string;
+  modelId?: string;
   rules?: unknown;
   title: string;
   userId: string;
@@ -33,11 +35,34 @@ export async function createMission(input: {
   const [row] = await db
     .insert(mission)
     .values({
+      chatId: input.chatId ?? null,
       goal: input.goal,
+      modelId: input.modelId ?? DEFAULT_MODEL_ID,
       rules,
       title: input.title.slice(0, 200),
       userId: input.userId,
     })
+    .returning();
+  return row;
+}
+
+export const DEFAULT_MODEL_ID = "nvidia/nemotron-3.5-lightning-free";
+
+// Rules can be changed while the mission is live. The workflow reads them at
+// the start of every cycle, so a change applies from the next cycle.
+export async function updateMissionRules(
+  id: string,
+  rules: MissionRules
+): Promise<Mission | undefined> {
+  const [row] = await db
+    .update(mission)
+    .set({ rules, updatedAt: new Date() })
+    .where(
+      and(
+        eq(mission.id, id),
+        inArray(mission.status, ["active", "waiting", "paused"])
+      )
+    )
     .returning();
   return row;
 }

@@ -179,6 +179,13 @@ function ApprovalItem({
   );
 }
 
+function selectedChatModel(): string | undefined {
+  // The chat stores the model the owner picked in a cookie. A mission uses it,
+  // so it runs on the same model as the chat it was started from.
+  const match = document.cookie.match(/(?:^|; )chat-model=([^;]+)/);
+  return match ? decodeURIComponent(match[1]) : undefined;
+}
+
 function NewMissionForm({ onCreated }: { onCreated: () => void }) {
   const [submitting, setSubmitting] = useState(false);
   const [autoOutreach, setAutoOutreach] = useState(false);
@@ -197,9 +204,11 @@ function NewMissionForm({ onCreated }: { onCreated: () => void }) {
       const response = await fetch("/api/missions", {
         body: JSON.stringify({
           goal: String(form.get("goal") ?? ""),
+          modelId: selectedChatModel(),
           rules: {
             autoApprove: autoOutreach ? ["send_outreach", "send_followup"] : [],
-            cycleEveryHours: Number(form.get("cycleEveryHours")) || 24,
+            cycleEveryMinutes: Number(form.get("cycleEveryMinutes")) || 1440,
+            maxCycles: Number(form.get("maxCycles")) || 30,
             maxSendsPerDay: Number(form.get("maxSendsPerDay")) || 20,
           },
           title: String(form.get("title") ?? ""),
@@ -244,15 +253,26 @@ function NewMissionForm({ onCreated }: { onCreated: () => void }) {
           required
         />
       </div>
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid gap-3 sm:grid-cols-3">
         <div className="flex flex-col gap-1.5">
-          <Label htmlFor="mission-cycle">Check in every (hours)</Label>
+          <Label htmlFor="mission-cycle">Minutes between cycles</Label>
           <Input
-            defaultValue={24}
+            defaultValue={1440}
             id="mission-cycle"
-            max={720}
+            max={43_200}
             min={1}
-            name="cycleEveryHours"
+            name="cycleEveryMinutes"
+            type="number"
+          />
+        </div>
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor="mission-max-cycles">Max cycles</Label>
+          <Input
+            defaultValue={30}
+            id="mission-max-cycles"
+            max={200}
+            min={1}
+            name="maxCycles"
             type="number"
           />
         </div>

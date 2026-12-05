@@ -8,6 +8,7 @@ import {
   DEFAULT_MISSION_RULES,
   isQuietHour,
   parseMissionRules,
+  quietMinutesRemaining,
 } from "./rules";
 
 describe("parseMissionRules", () => {
@@ -17,11 +18,11 @@ describe("parseMissionRules", () => {
 
   it("clamps numbers into range", () => {
     const rules = parseMissionRules({
-      cycleEveryHours: 0,
+      cycleEveryMinutes: 0,
       maxCycles: 99_999,
       maxSendsPerDay: -4,
     });
-    assert.equal(rules.cycleEveryHours, 1);
+    assert.equal(rules.cycleEveryMinutes, 1);
     assert.equal(rules.maxCycles, 200);
     assert.equal(rules.maxSendsPerDay, 0);
   });
@@ -137,5 +138,55 @@ describe("classifyToolName", () => {
 
   it("treats unknown writes as commitments that ask", () => {
     assert.equal(classifyToolName("NOTION_UPDATE_PAGE"), "commit_terms");
+  });
+});
+
+describe("quietMinutesRemaining", () => {
+  const overnight = { endHour: 7, startHour: 21, timeZone: "UTC" };
+
+  it("is 0 outside quiet hours", () => {
+    assert.equal(
+      quietMinutesRemaining(new Date("2026-12-05T12:00:00Z"), overnight),
+      0
+    );
+  });
+
+  it("counts to the morning end when it is after midnight", () => {
+    assert.equal(
+      quietMinutesRemaining(new Date("2026-12-05T03:30:00Z"), overnight),
+      210
+    );
+  });
+
+  it("counts across midnight when it is in the evening", () => {
+    assert.equal(
+      quietMinutesRemaining(new Date("2026-12-05T23:00:00Z"), overnight),
+      480
+    );
+  });
+
+  it("uses the owner's time zone, not UTC", () => {
+    const quiet = { endHour: 7, startHour: 21, timeZone: "Asia/Singapore" };
+    // 14:00 UTC is 22:00 in Singapore, so quiet hours are on.
+    assert.equal(
+      quietMinutesRemaining(new Date("2026-12-05T14:00:00Z"), quiet),
+      540
+    );
+  });
+
+  it("keeps quiet hours out of parse results when the zone is invalid", () => {
+    assert.equal(
+      parseMissionRules({
+        quietHours: { endHour: 2, startHour: 1, timeZone: "Not/AZone" },
+      }).quietHours,
+      null
+    );
+  });
+
+  it("converts a legacy hours value to minutes", () => {
+    assert.equal(
+      parseMissionRules({ cycleEveryHours: 2 }).cycleEveryMinutes,
+      120
+    );
   });
 });

@@ -9,6 +9,7 @@ import {
 } from "@/lib/missions/rules";
 import {
   beginCycleStep,
+  clearanceStep,
   executeApprovedActionStep,
   expireApprovalStep,
   loadMissionStep,
@@ -40,8 +41,10 @@ export async function missionWorkflow(missionId: string) {
     if (isTerminal(current.status)) {
       return { missionId, status: current.status };
     }
-    if (current.status === "paused") {
-      await waitWhilePaused(missionId);
+    // A pause or quiet hours hold the mission here, before it plans anything.
+    const clearance = await clearanceStep(missionId);
+    if (!clearance.clear) {
+      await waitUntilClear(missionId);
       continue;
     }
 
@@ -56,18 +59,33 @@ export async function missionWorkflow(missionId: string) {
     }
 
     const result = await runCycleStep(missionId, cycle);
-    if (result.done) {
-      return finish(missionId, `Goal reached. ${result.summary}`);
-    }
 
-    // Approvals are handled in the order they were queued.
+    // Approvals queued this cycle are settled first, even if the goal is done.
     for (const approvalId of result.approvalIds) {
       // biome-ignore lint/performance/noAwaitInLoops: approvals wait for the owner one at a time
       await handleApproval(missionId, approvalId);
     }
 
+    if (result.done) {
+      return finish(missionId, `Goal reached. ${result.summary}`);
+    }
+    // The last allowed cycle is the end, so there is no wait after it.
+    if (cycle >= rules.maxCycles) {
+      return finish(missionId, "Reached the cycle limit set in the rules.");
+    }
+
     await markWaitingStep(missionId);
-    const signal = await waitForSignal(missionId, rules.cycleEveryHours);
+    // A rules change re-waits with the new interval. Any other wake ends the
+    // wait, so the next cycle begins.
+    let signal: MissionSignal = { type: "rules" };
+    while (signal.type === "rules") {
+      // biome-ignore lint/performance/noAwaitInLoops: each wait follows the last
+      const latest = await loadMissionStep(missionId);
+      const minutes = parseMissionRules(
+        latest?.rules ?? current.rules
+      ).cycleEveryMinutes;
+      signal = await waitForSignal(missionId, minutes);
+    }
     if (signal.type === "stop") {
       return finishStopped(missionId, signal.reason);
     }
@@ -92,17 +110,18 @@ async function finishStopped(missionId: string, reason?: string) {
   return { missionId, status: "stopped" as const };
 }
 
-// Waits while the mission is paused. Returns when the owner resumes it, or when
-// the mission ends.
-async function waitWhilePaused(missionId: string) {
-  let paused = true;
-  while (paused) {
-    // biome-ignore lint/performance/noAwaitInLoops: each check depends on the wait before it
-    const status = await missionStatusStep(missionId);
-    paused = status === "paused";
-    if (paused) {
+// Holds the run while it is paused or in quiet hours. Returns once it may run
+// again, or once the mission has ended.
+async function waitUntilClear(missionId: string) {
+  let clearance = await clearanceStep(missionId);
+  while (!clearance.clear) {
+    if (clearance.paused) {
+      // biome-ignore lint/performance/noAwaitInLoops: waits are sequential by design
       await waitForSignal(missionId, null);
+    } else {
+      await sleep(`${clearance.quietMinutes}m`);
     }
+    clearance = await clearanceStep(missionId);
   }
 }
 
@@ -111,7 +130,7 @@ async function waitWhilePaused(missionId: string) {
 // wait is not missed.
 async function waitForSignal(
   missionId: string,
-  cycleEveryHours: number | null
+  cycleEveryMinutes: number | null
 ): Promise<MissionSignal> {
   using hook = createHook<MissionSignal>({
     token: missionSignalToken(missionId),
@@ -121,7 +140,7 @@ async function waitForSignal(
   if (!status || isTerminal(status)) {
     return { reason: "Ended before the next cycle.", type: "stop" };
   }
-  if (cycleEveryHours === null) {
+  if (cycleEveryMinutes === null) {
     if (status !== "paused") {
       return { type: "wake" };
     }
@@ -132,7 +151,7 @@ async function waitForSignal(
   }
   return Promise.race([
     hook.then((signal) => signal),
-    sleep(`${cycleEveryHours}h`).then(
+    sleep(`${cycleEveryMinutes}m`).then(
       () => ({ type: "wake" }) as MissionSignal
     ),
   ]);
@@ -155,7 +174,7 @@ async function handleApproval(missionId: string, approvalId: string) {
   let outcome = await executeApprovedActionStep(approvalId);
   while (outcome.status === "held") {
     // biome-ignore lint/performance/noAwaitInLoops: held actions retry one at a time
-    await waitWhilePaused(missionId);
+    await waitUntilClear(missionId);
     outcome = await executeApprovedActionStep(approvalId);
   }
 }
