@@ -1,6 +1,10 @@
 import { badInput, currentOwner, unauthorized } from "@/lib/voice/api-auth";
 import { ensureVoiceAccount, quotePhoneNumber } from "@/lib/voice/service";
-import { describeVoiceError, searchLocalNumbers } from "@/lib/voice/twilio";
+import {
+  describeVoiceError,
+  searchLocalNumbers,
+  TwilioError,
+} from "@/lib/voice/twilio";
 
 export async function GET(request: Request) {
   const userId = await currentOwner();
@@ -29,6 +33,16 @@ export async function GET(request: Request) {
     return Response.json({ numbers, quote });
   } catch (error) {
     console.error("[voice] number search failed", describeVoiceError(error));
+    // Twilio rejects a bad search (for example an unknown area code) with a 400
+    // and a readable reason. Show that reason; keep everything else generic.
+    if (error instanceof TwilioError && error.status === 400) {
+      return Response.json(
+        {
+          error: `Twilio could not search those numbers: ${error.message}. Check the area code and try again.`,
+        },
+        { status: 400 }
+      );
+    }
     return Response.json(
       { error: "Numbers could not be searched right now." },
       { status: 502 }
