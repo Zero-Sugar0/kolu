@@ -27,8 +27,6 @@ export async function proxy(request: NextRequest) {
     "/api/webhooks/telegram",
     "/api/workflows/missions",
     "/api/voice/status",
-    // Run by QStash, which signs each request; the route verifies the signature.
-    "/api/photon/gateway",
   ]);
   const basePath = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
   const routePath = pathname.startsWith(basePath)

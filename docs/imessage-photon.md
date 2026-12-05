@@ -56,20 +56,6 @@ from the platform (Kolu's own history is used).
   send them.
 - Replies are Markdown. Photon drops raw HTML.
 
-## Gateway fallback (optional)
-
-Webhooks are the default. For a deployment where Photon cannot reach the
-webhook, the WebSocket gateway receives the same messages. QStash runs
-`/api/photon/gateway` every five minutes, and each run listens for four
-minutes, which fits the 300-second limit on Hobby. The route verifies QStash's
-signature, the same as Kolu's other QStash routes.
-
-Create the schedule once, after `PUBLIC_API_BASE_URL` and `QSTASH_TOKEN` are set:
-
-    pnpm exec tsx --conditions=react-server scripts/photon-gateway-schedule.ts
-
-Running it again does not add another schedule.
-
 ## Test it
 
 1. Generate a code in Settings and send `link CODE` from your own phone.
