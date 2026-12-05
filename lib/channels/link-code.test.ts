@@ -9,6 +9,7 @@ import {
   isChannelLinkCodeUsable,
   isChannelLinkRateLimited,
   parseChannelLinkCommand,
+  slashCommandText,
 } from "@/lib/channels/link-code";
 
 describe("channel link code security", () => {
@@ -69,5 +70,17 @@ describe("channel link code security", () => {
     assert.equal(CHANNEL_LINK_ATTEMPT_WINDOW_MS, 10 * 60_000);
     assert.equal(isChannelLinkRateLimited(CHANNEL_LINK_MAX_ATTEMPTS), false);
     assert.equal(isChannelLinkRateLimited(CHANNEL_LINK_MAX_ATTEMPTS + 1), true);
+  });
+});
+
+describe("slashCommandText", () => {
+  it("rebuilds the /link command so the link parser can read it", () => {
+    const text = slashCommandText("/link", "A1B2C3D4E5F6");
+    assert.equal(text, "/link A1B2C3D4E5F6");
+    assert.equal(parseChannelLinkCommand(text), "A1B2C3D4E5F6");
+  });
+
+  it("returns just the command when there are no arguments", () => {
+    assert.equal(slashCommandText("/start", ""), "/start");
   });
 });
