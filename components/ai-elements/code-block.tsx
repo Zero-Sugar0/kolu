@@ -242,8 +242,8 @@ const LINE_NUMBER_CLASSES = cn(
   "before:content-[counter(line)]",
   "before:inline-block",
   "before:[counter-increment:line]",
-  "before:w-8",
-  "before:mr-4",
+  "before:w-6",
+  "before:mr-2",
   "before:text-right",
   "before:text-muted-foreground/50",
   "before:font-mono",
@@ -369,7 +369,10 @@ export const CodeBlockActions = ({
   ...props
 }: HTMLAttributes<HTMLDivElement>) => (
   <div
-    className={cn("-my-1 -mr-1 flex items-center gap-2", className)}
+    className={cn(
+      "-mt-2 -mr-2 flex items-center gap-1 md:-mt-1 md:-mr-1",
+      className
+    )}
     {...props}
   >
     {children}
@@ -492,13 +495,13 @@ export const CodeBlockCopyButton = ({
 
   return (
     <Button
-      className={cn("shrink-0", className)}
+      className={cn("size-6 shrink-0", className)}
       onClick={copyToClipboard}
       size="icon"
       variant="ghost"
       {...props}
     >
-      {children ?? <Icon size={14} />}
+      {children ?? <Icon size={12} />}
     </Button>
   );
 };

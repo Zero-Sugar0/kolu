@@ -107,7 +107,11 @@ export function getChatHistoryPaginationKey(
 }
 
 export function SidebarHistory({ user }: { user: User | undefined }) {
-  const { setOpenMobile } = useSidebar();
+  const { setOpen, setOpenMobile } = useSidebar();
+  const closeSidebar = useCallback(() => {
+    setOpen(false);
+    setOpenMobile(false);
+  }, [setOpen, setOpenMobile]);
   const pathname = usePathname();
   const id = pathname?.startsWith("/chat/") ? pathname.split("/")[2] : null;
   const [historyOpen, setHistoryOpen] = useState(true);
@@ -285,7 +289,7 @@ export function SidebarHistory({ user }: { user: User | undefined }) {
                                   isActive={chat.id === id}
                                   key={chat.id}
                                   onDelete={handleShowDeleteDialog}
-                                  setOpenMobile={setOpenMobile}
+                                  onNavigate={closeSidebar}
                                 />
                               ))}
                             </div>
@@ -302,7 +306,7 @@ export function SidebarHistory({ user }: { user: User | undefined }) {
                                   isActive={chat.id === id}
                                   key={chat.id}
                                   onDelete={handleShowDeleteDialog}
-                                  setOpenMobile={setOpenMobile}
+                                  onNavigate={closeSidebar}
                                 />
                               ))}
                             </div>
@@ -319,7 +323,7 @@ export function SidebarHistory({ user }: { user: User | undefined }) {
                                   isActive={chat.id === id}
                                   key={chat.id}
                                   onDelete={handleShowDeleteDialog}
-                                  setOpenMobile={setOpenMobile}
+                                  onNavigate={closeSidebar}
                                 />
                               ))}
                             </div>
@@ -336,7 +340,7 @@ export function SidebarHistory({ user }: { user: User | undefined }) {
                                   isActive={chat.id === id}
                                   key={chat.id}
                                   onDelete={handleShowDeleteDialog}
-                                  setOpenMobile={setOpenMobile}
+                                  onNavigate={closeSidebar}
                                 />
                               ))}
                             </div>
@@ -353,7 +357,7 @@ export function SidebarHistory({ user }: { user: User | undefined }) {
                                   isActive={chat.id === id}
                                   key={chat.id}
                                   onDelete={handleShowDeleteDialog}
-                                  setOpenMobile={setOpenMobile}
+                                  onNavigate={closeSidebar}
                                 />
                               ))}
                             </div>

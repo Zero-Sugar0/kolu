@@ -78,6 +78,12 @@ import {
 // Helpers
 // ============================================================================
 
+// Enter submits only where a hardware keyboard is the main input. On phones and
+// tablets Enter inserts a newline instead.
+const isHardwareKeyboardDevice = () =>
+  typeof window !== "undefined" &&
+  window.matchMedia("(hover: hover) and (pointer: fine)").matches;
+
 const convertBlobUrlToDataUrl = async (url: string): Promise<string | null> => {
   try {
     const response = await fetch(url);

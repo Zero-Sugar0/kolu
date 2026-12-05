@@ -1,5 +1,6 @@
 "use client";
 import type { UseChatHelpers } from "@ai-sdk/react";
+import { format, isToday } from "date-fns";
 import { useCallback } from "react";
 import type { Vote } from "@/lib/db/schema";
 import type { ChatMessage } from "@/lib/types";
@@ -30,6 +31,23 @@ import { PreviewAttachment } from "./preview-attachment";
 import { type SubagentPart, SubagentRun } from "./subagent-run";
 import { ChartResult, DiagramResult } from "./visualization-results";
 import { Weather } from "./weather";
+
+function MessageTimestamp({ value }: { value: string }) {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) {
+    return null;
+  }
+
+  return (
+    <time
+      className="text-[11px] text-muted-foreground/70 tabular-nums"
+      dateTime={date.toISOString()}
+      title={format(date, "PPp")}
+    >
+      {isToday(date) ? format(date, "p") : format(date, "MMM d, p")}
+    </time>
+  );
+}
 
 function WaitingText() {
   const { waitingStatus } = useDataStream();
@@ -522,6 +540,9 @@ const PurePreviewMessage = ({
       {attachments}
       {parts}
       {actions}
+      {message.metadata?.createdAt ? (
+        <MessageTimestamp value={message.metadata.createdAt} />
+      ) : null}
     </>
   );
 

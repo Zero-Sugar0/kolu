@@ -519,6 +519,8 @@ export async function POST(request: Request) {
         const tools = withToolFinder(registeredTools);
 
         const result = streamText({
+          // The client's Stop aborts this request, which stops the model call.
+          abortSignal: request.signal,
           // Tool schemas go only to models the gateway reports as tool-capable
           // (see prepareStep). Sending them to a model without tool support
           // makes the provider reject the whole request.
