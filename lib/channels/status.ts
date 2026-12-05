@@ -1,6 +1,10 @@
 import "server-only";
 
-import { getPublicAppOrigin } from "@/lib/channels/telegram-webhook";
+import { photonConfigured } from "@/lib/channels/providers";
+import {
+  getPublicAppOrigin,
+  registerTelegramWebhook,
+} from "@/lib/channels/telegram-webhook";
 
 // Live connection checks for the Settings → Channels page. Each check asks the
 // provider directly, so the page reflects what Telegram and Slack will really
@@ -29,11 +33,56 @@ export type SlackStatus = {
   error: string | null;
 };
 
+export type PhotonStatus = {
+  configured: boolean;
+  webhookSecretSet: boolean;
+  // The URL to give Photon when creating the webhook destination. Null until the
+  // deployment has a public address (PUBLIC_API_BASE_URL or Vercel's URL).
+  webhookUrl: string | null;
+  error: string | null;
+};
+
 export type ChannelStatus = {
   redisReady: boolean;
   telegram: TelegramStatus;
   slack: SlackStatus;
+  imessage: PhotonStatus;
 };
+
+// Photon is configured by environment only: it has no public health check to
+// call, so this reports what the deployment has, and the webhook does the rest.
+export function getPhotonStatus(redisReady: boolean): PhotonStatus {
+  const configured = photonConfigured();
+  const webhookSecretSet = Boolean(process.env.PHOTON_WEBHOOK_SECRET);
+  const origin = getPublicAppOrigin();
+  const webhookUrl = origin ? `${origin}/api/webhooks/photon` : null;
+  const base = { configured, webhookSecretSet, webhookUrl };
+  if (!configured) {
+    return {
+      ...base,
+      error:
+        "PHOTON_PROJECT_ID and PHOTON_API_KEY are missing from the deployment.",
+    };
+  }
+  if (!redisReady) {
+    return { ...base, error: "REDIS_URL is missing, so the bot cannot run." };
+  }
+  if (!webhookSecretSet) {
+    return {
+      ...base,
+      error:
+        "PHOTON_WEBHOOK_SECRET is missing. Paste the signing secret of the Photon webhook below into it.",
+    };
+  }
+  if (!webhookUrl) {
+    return {
+      ...base,
+      error:
+        "Set PUBLIC_API_BASE_URL to this app's public address, so the webhook URL can be shown.",
+    };
+  }
+  return { ...base, error: null };
+}
 
 async function getTelegramStatus(redisReady: boolean): Promise<TelegramStatus> {
   const token = process.env.TELEGRAM_BOT_TOKEN;
@@ -95,6 +144,20 @@ async function getTelegramStatus(redisReady: boolean): Promise<TelegramStatus> {
       };
     }
     const webhookUrl = hook?.result?.url || null;
+    const matches = Boolean(webhookUrl && webhookUrl === expectedUrl);
+    if (!matches && expectedUrl) {
+      // The webhook is a deployment setting, not a user choice. Setting it again
+      // is idempotent, so it is safe to do whenever the deployed URL differs.
+      const repaired = await registerTelegramWebhook();
+      if (repaired.ok) {
+        return {
+          ...base,
+          bot: me.result.username ? `@${me.result.username}` : null,
+          webhookMatches: true,
+          webhookUrl: repaired.url,
+        };
+      }
+    }
     return {
       ...base,
       bot: me.result.username ? `@${me.result.username}` : null,
@@ -103,7 +166,7 @@ async function getTelegramStatus(redisReady: boolean): Promise<TelegramStatus> {
         ? new Date(hook.result.last_error_date * 1000).toISOString()
         : null,
       pendingUpdates: hook?.result?.pending_update_count ?? 0,
-      webhookMatches: Boolean(webhookUrl && webhookUrl === expectedUrl),
+      webhookMatches: matches,
       webhookUrl,
     };
   } catch {
@@ -174,5 +237,6 @@ export async function getChannelStatus(): Promise<ChannelStatus> {
     getTelegramStatus(redisReady),
     getSlackStatus(redisReady),
   ]);
-  return { redisReady, slack, telegram };
+  const imessage = getPhotonStatus(redisReady);
+  return { imessage, redisReady, slack, telegram };
 }

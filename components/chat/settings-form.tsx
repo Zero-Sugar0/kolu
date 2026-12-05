@@ -14,6 +14,7 @@ import { SidebarToggle } from "@/components/chat/sidebar-toggle";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import type { ChannelProvider } from "@/lib/channels/providers";
 import type { ChannelStatus } from "@/lib/channels/status";
 
 const idle: SettingsActionState = { status: "idle" };
@@ -75,7 +76,7 @@ export function SettingsForm({
     createdAt: string;
     id: string;
     preferredForUpdates: boolean;
-    provider: "slack" | "telegram";
+    provider: ChannelProvider;
   }[];
   name: string;
   email: string;
