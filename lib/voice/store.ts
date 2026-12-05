@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, desc, eq, sql } from "drizzle-orm";
+import { and, desc, eq, gte, sql } from "drizzle-orm";
 import { db } from "@/lib/db/queries";
 import {
   type VoiceAccount,
@@ -272,4 +272,22 @@ export async function finishCall(
       status: "completed",
     })
     .where(eq(voiceCall.id, callId));
+}
+
+// Outbound calls this business has placed since the given time, across agents.
+export async function countRecentOutboundCalls(
+  userId: string,
+  since: Date
+): Promise<number> {
+  const [row] = await db
+    .select({ count: sql<number>`count(*)::int` })
+    .from(voiceCall)
+    .where(
+      and(
+        eq(voiceCall.userId, userId),
+        eq(voiceCall.direction, "outbound"),
+        gte(voiceCall.createdAt, since)
+      )
+    );
+  return row?.count ?? 0;
 }
