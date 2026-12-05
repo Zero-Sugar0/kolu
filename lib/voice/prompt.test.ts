@@ -11,7 +11,7 @@ const agent: AgentFields = {
   thinkModel: "claude-haiku-4-5",
   thinkProvider: "anthropic",
   transferNumber: "+233200000000",
-  voice: "aura-2-athena-en",
+  voice: "flux-alexis-en",
 };
 const now = new Date("2026-12-05T10:00:00.000Z");
 
@@ -22,7 +22,13 @@ describe("buildCallConfig", () => {
       now,
     });
     assert.deepEqual(config.speak, {
-      provider: { model: "aura-2-athena-en", type: "deepgram" },
+      provider: {
+        expressivity: 1,
+        model: "flux-alexis-en",
+        speed: 1.05,
+        type: "deepgram",
+        version: "v2",
+      },
     });
     assert.deepEqual(config.think.provider, {
       model: "claude-haiku-4-5",
@@ -46,6 +52,7 @@ describe("buildCallConfig", () => {
     assert.match(config.think.prompt, /\+233555000111/);
     assert.match(config.think.prompt, /2026-12-05T10:00:00.000Z/);
     assert.match(config.think.prompt, /take_message/);
+    assert.match(config.think.prompt, /Use contractions/);
   });
 
   it("falls back to safe defaults when the agent has none", () => {
@@ -57,10 +64,34 @@ describe("buildCallConfig", () => {
     assert.equal(
       config.speak.provider &&
         (config.speak.provider as { model: string }).model,
-      "aura-2-athena-en"
+      "flux-alexis-en"
     );
     assert.match(config.greeting, /thanks for calling/);
     assert.match(config.think.prompt, /Caller's number: unknown/);
+  });
+
+  it("replaces an old Aura voice with the default Flux voice", () => {
+    const config = buildCallConfig(
+      { ...agent, voice: "flux-alexis-en" },
+      { callerNumber: "", now }
+    );
+    assert.equal(
+      (config.speak.provider as { model: string }).model,
+      "flux-alexis-en"
+    );
+  });
+
+  it("sets the sampling temperature only for OpenAI brains", () => {
+    const openai = buildCallConfig(
+      { ...agent, thinkModel: "gpt-4.1-mini", thinkProvider: "open_ai" },
+      { callerNumber: "", now }
+    );
+    assert.equal(
+      (openai.think.provider as { temperature: number }).temperature,
+      0.5
+    );
+    const claude = buildCallConfig(agent, { callerNumber: "", now });
+    assert.equal("temperature" in claude.think.provider, false);
   });
 
   it("drops a transfer number when the owner cleared it", () => {

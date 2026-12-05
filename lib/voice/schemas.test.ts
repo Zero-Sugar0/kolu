@@ -10,7 +10,7 @@ const valid = {
   name: "Ama",
   think: "anthropic:claude-haiku-4-5",
   transferNumber: "",
-  voice: "aura-2-athena-en",
+  voice: "flux-alexis-en",
 };
 
 describe("agentInputSchema", () => {

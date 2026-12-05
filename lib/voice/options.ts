@@ -2,46 +2,52 @@
 
 export const VOICE_OPTIONS = [
   {
-    description: "Calm, smooth and professional. Good for most businesses.",
-    id: "aura-2-athena-en",
-    label: "Athena",
-    tone: "Mature, female",
+    description: "Clear, professional, calm, caring and empathetic.",
+    id: "flux-alexis-en",
+    label: "Alexis",
+    tone: "Adult, female, American",
   },
   {
-    description: "Clear and confident, with a lot of energy.",
-    id: "aura-2-asteria-en",
-    label: "Asteria",
-    tone: "Adult, female",
+    description: "Clear, professional, calm and caring.",
+    id: "flux-elise-en",
+    label: "Elise",
+    tone: "Adult, female, American",
   },
   {
-    description: "Casual and expressive. Good for customer service.",
-    id: "aura-2-andromeda-en",
-    label: "Andromeda",
-    tone: "Adult, female",
+    description: "Clear, professional and caring. Good for financial services.",
+    id: "flux-haley-en",
+    label: "Haley",
+    tone: "Young adult, female, American",
   },
   {
-    description: "Natural and clear, comfortable for long calls.",
-    id: "aura-2-arcas-en",
-    label: "Arcas",
-    tone: "Adult, male",
+    description: "Warm, clear and calm. Good for customer service.",
+    id: "flux-sienna-en",
+    label: "Sienna",
+    tone: "Young adult, female, American",
   },
   {
-    description: "Confident and relaxed.",
-    id: "aura-2-apollo-en",
-    label: "Apollo",
-    tone: "Adult, male",
+    description: "Friendly, energetic and thoughtful.",
+    id: "flux-kit-en",
+    label: "Kit",
+    tone: "Young adult, male, British",
   },
   {
-    description: "Warm and caring.",
-    id: "aura-2-aries-en",
-    label: "Aries",
-    tone: "Adult, male",
+    description: "Clear, calm, professional and sincere.",
+    id: "flux-miles-en",
+    label: "Miles",
+    tone: "Adult, male, American",
   },
   {
-    description: "Enthusiastic and friendly.",
-    id: "aura-2-atlas-en",
-    label: "Atlas",
-    tone: "Mature, male",
+    description: "Warm, friendly and trustworthy.",
+    id: "flux-colin-en",
+    label: "Colin",
+    tone: "Adult, male, British",
+  },
+  {
+    description: "Deep, confident and calm.",
+    id: "flux-cliff-en",
+    label: "Cliff",
+    tone: "Mature, male, American",
   },
 ] as const;
 
@@ -53,9 +59,15 @@ export const THINK_OPTIONS = [
     provider: "anthropic",
   },
   {
-    description: "Quick and inexpensive.",
-    label: "GPT-4o mini",
-    model: "gpt-4o-mini",
+    description: "Fast, low latency.",
+    label: "GPT-4.1 mini",
+    model: "gpt-4.1-mini",
+    provider: "open_ai",
+  },
+  {
+    description: "Fastest and simplest answers.",
+    label: "GPT-4.1 nano",
+    model: "gpt-4.1-nano",
     provider: "open_ai",
   },
   {
@@ -66,7 +78,7 @@ export const THINK_OPTIONS = [
   },
 ] as const;
 
-export const DEFAULT_VOICE = "aura-2-athena-en";
+export const DEFAULT_VOICE = "flux-alexis-en";
 export const [DEFAULT_THINK] = THINK_OPTIONS;
 
 export function thinkKey({
