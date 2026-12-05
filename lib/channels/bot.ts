@@ -264,10 +264,13 @@ channelBot.onDirectMessage(async (thread, incoming, channel) => {
                 ? error.code
                 : undefined,
             errorMessage: error.message.slice(0, 600),
-            errorStack: error.stack?.split("\n").slice(0, 6).join("\n"),
             errorName: error.name,
+            errorStack: error.stack?.split("\n").slice(0, 6).join("\n"),
           }
-        : { errorMessage: String(error).slice(0, 600), errorName: "UnknownError" };
+        : {
+            errorMessage: String(error).slice(0, 600),
+            errorName: "UnknownError",
+          };
     console.error("[channels] inbound handler failed", {
       ...errorDetails,
       provider: getProvider(thread.id),
