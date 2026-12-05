@@ -64,7 +64,7 @@ export async function editMissionRules(
   }
   await notifyOwner({
     missionId: id,
-    text: `Rules changed: every ${rules.cycleEveryMinutes} min, up to ${rules.maxSendsPerDay} sends a day, quiet hours ${
+    text: `Rules changed: every ${rules.cycleEveryMinutes} min, quiet hours ${
       rules.quietHours
         ? `${rules.quietHours.startHour}:00 to ${rules.quietHours.endHour}:00 (${rules.quietHours.timeZone})`
         : "off"

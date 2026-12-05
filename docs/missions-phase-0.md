@@ -35,10 +35,24 @@ Missions run on **Upstash Workflow (QStash)**. Chat turns stay on Vercel Workflo
 Required env: `QSTASH_TOKEN`, `QSTASH_CURRENT_SIGNING_KEY`, `QSTASH_NEXT_SIGNING_KEY`,
 `PUBLIC_API_BASE_URL`.
 
+## Operating guide (`lib/missions/skills/mission-operator`)
+
+The mission operator skill is an index plus references. The index (`SKILL.md`)
+goes into every cycle's prompt: how a cycle works, the rules that always apply,
+what to do when something is missing or fails, and the list of references. Each
+reference (outreach, customer-support, finding-clients, onboarding-employees,
+crm-and-pipeline) is read by the model with `readMissionReference` only when it
+needs it. The owner's own `instructions` and `profile` memory files are added
+to the prompt too.
+
+Editing the skill is editing files in that folder. The folder is bundled with
+the workflow route (`outputFileTracingIncludes` in `next.config.ts`).
+
 ## Planner (`lib/missions/planner.ts`)
 
-Each cycle calls the model (`openai/gpt-6-luna`) with the goal, the rules, and the
-last 15 timeline events. It can call the owner's connected app tools (Composio).
+Each cycle calls the owner's selected model with the goal, the operating guide, the
+owner's memory files, and the last 15 timeline events. A cycle may take up to 60 model
+steps and 10 minutes. A cycle that runs out is recorded, and the next cycle carries on. It can call the owner's connected app tools (Composio).
 Every call goes through a gate:
 
 | Tool name pattern | Action class | Behaviour |
@@ -46,7 +60,7 @@ Every call goes through a gate:
 | read (GET, LIST, FIND, SEARCH, …) | research | Runs now |
 | deletion (DELETE, REMOVE, DESTROY, TRASH, …) | delete | Always asks the owner |
 | payment-like (PAY, CHARGE, TRANSFER, PURCHASE, REFUND, …) | pay | Always asks the owner |
-| outbound (SEND, REPLY, EMAIL, INVITE, BOOK, …) | send_outreach | Runs by default; checked against daily and contact limits. The owner can turn asking on |
+| outbound (SEND, REPLY, EMAIL, INVITE, BOOK, …) | send_outreach | Runs by default. The owner can turn asking on |
 | any other write (including batch tools) | commit_terms | Runs by default; the owner can turn asking on |
 
 Batch tools (names containing MULTI_EXECUTE, EXECUTE_TOOL or BATCH) are judged by the
@@ -74,7 +88,6 @@ mission re-waits with the new interval straight away.
 |---|---|
 | `cycleEveryMinutes` | Minutes between cycles (1 to 43,200) |
 | `maxCycles` | The mission finishes after this many cycles, with no wait after the last one |
-| `maxSendsPerDay` / `maxContacts` | Outbound limits, checked before any send |
 | `autoApprove` | Outbound actions Kolu may do without asking |
 | `quietHours` | `{ startHour, endHour, timeZone }`. Cycles and approved sends are held until the window ends. `null` turns it off |
 
@@ -100,7 +113,7 @@ Quiet hours are checked in the owner's time zone. A window can cross midnight
 
 ## Not done yet
 
-- Contacts and deals as tables. The planner keeps contacts in the timeline for now.
+- Contacts and deals are not stored by Kolu. They live in the owner's CRM, Google Sheets or Notion, through Composio.
 - Chat messages from a mission appear after a reload. They do not stream into an open chat.
 - Migrations `0017` and `0018` apply on deploy. Do not run them locally.
 - Failed runs: when a step fails after its retries, the failure callback marks the mission `failed`, records the error, and notifies the owner. Planning cycles retry once, since each one is slow and costly.

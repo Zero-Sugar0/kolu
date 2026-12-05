@@ -173,9 +173,11 @@ function ApprovalItem({
     onDecided();
   }, [approval.id, onDecided]);
 
+  // Each block sits in normal flow: the summary, then the link, then the
+  // buttons on their own row. Nothing overlaps on a phone.
   return (
-    <div className="flex flex-col gap-3 rounded-xl border border-border/60 p-4 sm:flex-row sm:items-center">
-      <div className="min-w-0 flex-1">
+    <div className="flex flex-col gap-4 rounded-xl border border-border/60 p-4">
+      <div className="flex min-w-0 flex-col gap-2">
         <MessageResponse className="kolu-markdown text-sm">
           {approval.summary}
         </MessageResponse>
@@ -186,7 +188,7 @@ function ApprovalItem({
           Open mission
         </Link>
       </div>
-      <div className="flex gap-2">
+      <div className="flex flex-wrap gap-2">
         <Button onClick={approve} size="sm">
           <CheckIcon className="size-4" />
           Approve
@@ -237,7 +239,6 @@ function NewMissionForm({ onCreated }: { onCreated: () => void }) {
               : [],
             cycleEveryMinutes: Number(form.get("cycleEveryMinutes")) || 1440,
             maxCycles: Number(form.get("maxCycles")) || 30,
-            maxSendsPerDay: Number(form.get("maxSendsPerDay")) || 20,
           },
           title: String(form.get("title") ?? ""),
         }),
@@ -281,7 +282,7 @@ function NewMissionForm({ onCreated }: { onCreated: () => void }) {
           required
         />
       </div>
-      <div className="grid gap-3 sm:grid-cols-3">
+      <div className="grid gap-3 sm:grid-cols-2">
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="mission-cycle">Minutes between cycles</Label>
           <Input
@@ -301,17 +302,6 @@ function NewMissionForm({ onCreated }: { onCreated: () => void }) {
             max={200}
             min={1}
             name="maxCycles"
-            type="number"
-          />
-        </div>
-        <div className="flex flex-col gap-1.5">
-          <Label htmlFor="mission-sends">Max sends per day</Label>
-          <Input
-            defaultValue={20}
-            id="mission-sends"
-            max={500}
-            min={0}
-            name="maxSendsPerDay"
             type="number"
           />
         </div>

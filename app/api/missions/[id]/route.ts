@@ -18,9 +18,11 @@ export async function GET(
   if (!mission || mission.userId !== session.user.id) {
     return Response.json({ error: "not found" }, { status: 404 });
   }
+  const page = await listMissionEvents(id);
   return Response.json({
     approvals: await listMissionApprovals(id),
-    events: await listMissionEvents(id),
+    events: page.events,
     mission,
+    nextBefore: page.nextBefore,
   });
 }

@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, count, desc, eq, gte, inArray, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import { db } from "@/lib/db/queries";
 import {
   type Mission,
@@ -159,16 +159,35 @@ export async function recordMissionEvent(input: {
   return row;
 }
 
-export function listMissionEvents(
+export const EVENT_PAGE_SIZE = 30;
+
+// Newest first. Pass `before` (the createdAt of the oldest event already shown)
+// to get the next page further back.
+export async function listMissionEvents(
   missionId: string,
-  limit = 100
-): Promise<MissionEvent[]> {
-  return db
+  options: { before?: Date; limit?: number } = {}
+): Promise<{ events: MissionEvent[]; nextBefore: string | null }> {
+  const limit = Math.min(Math.max(options.limit ?? EVENT_PAGE_SIZE, 1), 100);
+  const rows = await db
     .select()
     .from(missionEvent)
-    .where(eq(missionEvent.missionId, missionId))
+    .where(
+      options.before
+        ? and(
+            eq(missionEvent.missionId, missionId),
+            sql`${missionEvent.createdAt} < ${options.before}`
+          )
+        : eq(missionEvent.missionId, missionId)
+    )
     .orderBy(desc(missionEvent.createdAt))
-    .limit(limit);
+    .limit(limit + 1);
+  const hasMore = rows.length > limit;
+  const events = rows.slice(0, limit);
+  const last = events.at(-1);
+  return {
+    events,
+    nextBefore: hasMore && last ? last.createdAt.toISOString() : null,
+  };
 }
 
 export async function createApproval(input: {
@@ -257,31 +276,6 @@ export async function expireApproval(id: string) {
 }
 
 // Outbound sends today, used by the quota check. Counts events, not guesses.
-export async function countSendsSince(missionId: string, since: Date) {
-  const [row] = await db
-    .select({ value: count() })
-    .from(missionEvent)
-    .where(
-      and(
-        eq(missionEvent.missionId, missionId),
-        eq(missionEvent.kind, "sent"),
-        gte(missionEvent.createdAt, since)
-      )
-    );
-  return Number(row?.value ?? 0);
-}
-
-export async function countContacts(missionId: string) {
-  const [row] = await db
-    .select({
-      value: sql<number>`count(distinct ${missionEvent.data}->>'contact')`,
-    })
-    .from(missionEvent)
-    .where(
-      and(eq(missionEvent.missionId, missionId), eq(missionEvent.kind, "sent"))
-    );
-  return Number(row?.value ?? 0);
-}
 
 export async function activeMissionIds(userId: string) {
   const rows = await db

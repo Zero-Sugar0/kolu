@@ -3,7 +3,6 @@ import { describe, it } from "node:test";
 import {
   autonomyFor,
   canTransition,
-  checkQuota,
   classifyToolCall,
   classifyToolName,
   DEFAULT_MISSION_RULES,
@@ -21,11 +20,9 @@ describe("parseMissionRules", () => {
     const rules = parseMissionRules({
       cycleEveryMinutes: 0,
       maxCycles: 99_999,
-      maxSendsPerDay: -4,
     });
     assert.equal(rules.cycleEveryMinutes, 1);
     assert.equal(rules.maxCycles, 200);
-    assert.equal(rules.maxSendsPerDay, 0);
   });
 
   it("drops unknown actions and never-class actions from autoApprove", () => {
@@ -68,36 +65,6 @@ describe("autonomyFor", () => {
       "confirm"
     );
     assert.equal(autonomyFor("delete", { autoApprove: [] }), "confirm");
-  });
-});
-
-describe("checkQuota", () => {
-  const rules = { maxContacts: 2, maxSendsPerDay: 3 };
-
-  it("allows non-outbound actions regardless of usage", () => {
-    assert.equal(
-      checkQuota("research", { contactsSoFar: 99, sendsToday: 99 }, rules)
-        .allowed,
-      true
-    );
-  });
-
-  it("blocks outreach past the contact cap", () => {
-    const result = checkQuota(
-      "send_outreach",
-      { contactsSoFar: 2, sendsToday: 0 },
-      rules
-    );
-    assert.equal(result.allowed, false);
-  });
-
-  it("blocks any send past the daily cap", () => {
-    const result = checkQuota(
-      "send_followup",
-      { contactsSoFar: 0, sendsToday: 3 },
-      rules
-    );
-    assert.equal(result.allowed, false);
   });
 });
 

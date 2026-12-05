@@ -61,6 +61,11 @@ const nextConfig: NextConfig = {
     },
     incomingRequests: false,
   },
+  // The mission skill is read from disk at runtime, so its files must ship
+  // with the workflow route.
+  outputFileTracingIncludes: {
+    "/api/workflows/missions": ["./lib/missions/skills/**/*"],
+  },
   poweredByHeader: false,
   reactCompiler: true,
 };

@@ -56,9 +56,7 @@ export type MissionRules = {
   // Actions that run without asking. Payments and deletions always ask.
   autoApprove: MissionAction[];
   cycleEveryMinutes: number;
-  maxContacts: number;
   maxCycles: number;
-  maxSendsPerDay: number;
   quietHours: QuietHours | null;
 };
 
@@ -72,17 +70,13 @@ export const DEFAULT_MISSION_RULES: MissionRules = {
     "commit_terms",
   ],
   cycleEveryMinutes: 1440,
-  maxContacts: 50,
   maxCycles: 30,
-  maxSendsPerDay: 20,
   quietHours: null,
 };
 
 const LIMITS = {
   cycleEveryMinutes: [1, 60 * 24 * 30],
-  maxContacts: [0, 1000],
   maxCycles: [1, 200],
-  maxSendsPerDay: [0, 500],
 } as const;
 
 function clampInt(
@@ -144,20 +138,10 @@ export function parseMissionRules(input: unknown): MissionRules {
       LIMITS.cycleEveryMinutes,
       DEFAULT_MISSION_RULES.cycleEveryMinutes
     ),
-    maxContacts: clampInt(
-      raw.maxContacts,
-      LIMITS.maxContacts,
-      DEFAULT_MISSION_RULES.maxContacts
-    ),
     maxCycles: clampInt(
       raw.maxCycles,
       LIMITS.maxCycles,
       DEFAULT_MISSION_RULES.maxCycles
-    ),
-    maxSendsPerDay: clampInt(
-      raw.maxSendsPerDay,
-      LIMITS.maxSendsPerDay,
-      DEFAULT_MISSION_RULES.maxSendsPerDay
     ),
     quietHours,
   };
@@ -185,41 +169,6 @@ export function autonomyFor(
     return "auto";
   }
   return base;
-}
-
-export type QuotaInput = {
-  contactsSoFar: number;
-  sendsToday: number;
-};
-
-export type QuotaResult =
-  | { allowed: true }
-  | { allowed: false; reason: string };
-
-// Checked before any outbound action. Sending more than the daily cap or
-// contacting more people than the mission allows is refused, not queued.
-export function checkQuota(
-  action: MissionAction,
-  usage: QuotaInput,
-  rules: Pick<MissionRules, "maxContacts" | "maxSendsPerDay">
-): QuotaResult {
-  const outbound = action === "send_outreach" || action === "send_followup";
-  if (!outbound) {
-    return { allowed: true };
-  }
-  if (usage.sendsToday >= rules.maxSendsPerDay) {
-    return {
-      allowed: false,
-      reason: `Daily send limit reached (${rules.maxSendsPerDay}).`,
-    };
-  }
-  if (action === "send_outreach" && usage.contactsSoFar >= rules.maxContacts) {
-    return {
-      allowed: false,
-      reason: `Contact limit reached (${rules.maxContacts}).`,
-    };
-  }
-  return { allowed: true };
 }
 
 export function isValidTimeZone(timeZone: string): boolean {

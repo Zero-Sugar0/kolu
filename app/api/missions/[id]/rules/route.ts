@@ -6,9 +6,7 @@ import { getMission } from "@/lib/missions/store";
 const patchSchema = z.object({
   autoApprove: z.array(z.string()).optional(),
   cycleEveryMinutes: z.number().int().min(1).max(43_200).optional(),
-  maxContacts: z.number().int().min(0).max(1000).optional(),
   maxCycles: z.number().int().min(1).max(200).optional(),
-  maxSendsPerDay: z.number().int().min(0).max(500).optional(),
   quietHours: z
     .object({
       endHour: z.number().int().min(0).max(23),
