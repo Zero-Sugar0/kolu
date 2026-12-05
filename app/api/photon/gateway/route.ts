@@ -1,22 +1,20 @@
+import { verifySignatureAppRouter } from "@upstash/qstash/nextjs";
 import { after } from "next/server";
 
-export const maxDuration = 800;
+// Run by QStash on a schedule (see lib/channels/photon-gateway.ts). Like the
+// other QStash routes, verifySignatureAppRouter rejects any request whose
+// upstash-signature header does not match.
+//
+// Hobby plans allow at most 300 seconds, so the listener stays under that. The
+// schedule runs every five minutes, and the gateway resumes from its saved
+// cursor, so the short gap between runs does not lose messages.
+export const maxDuration = 300;
+const LISTENER_MS = 240_000;
 
-// For serverless hosts without a public webhook. A cron job calls this route
-// more often than a listener lasts, and each call holds one Photon WebSocket
-// open. CRON_SECRET stops anyone else from starting listeners on the API key.
-export async function GET(request: Request): Promise<Response> {
-  const cronSecret = process.env.CRON_SECRET;
-  if (!cronSecret) {
-    return new Response("CRON_SECRET not configured", { status: 500 });
-  }
-  if (request.headers.get("authorization") !== `Bearer ${cronSecret}`) {
-    return new Response("Unauthorized", { status: 401 });
-  }
+async function handler(): Promise<Response> {
   if (!(process.env.PHOTON_PROJECT_ID && process.env.PHOTON_API_KEY)) {
     return new Response("Photon is not configured", { status: 503 });
   }
-
   const { channelBot } = await import("@/lib/channels/bot");
   await channelBot.initialize();
   const adapter = channelBot.getAdapter("photon");
@@ -25,6 +23,8 @@ export async function GET(request: Request): Promise<Response> {
   }
   return adapter.startGatewayListener(
     { waitUntil: (task) => after(() => task) },
-    600_000
+    LISTENER_MS
   );
 }
+
+export const POST = verifySignatureAppRouter(handler);

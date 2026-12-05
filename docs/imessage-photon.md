@@ -56,14 +56,19 @@ from the platform (Kolu's own history is used).
   send them.
 - Replies are Markdown. Photon drops raw HTML.
 
-## Serverless without a webhook
+## Gateway fallback (optional)
 
-Webhooks are the default. A process without a public URL can receive messages
-through Photon's WebSocket gateway instead. The route
-`/api/photon/gateway` opens a listener when called with
-`Authorization: Bearer $CRON_SECRET`. Call it from a scheduler more often than
-a listener lasts (10 minutes). Set `CRON_SECRET` first, so only the scheduler
-can start listeners on the API key.
+Webhooks are the default. For a deployment where Photon cannot reach the
+webhook, the WebSocket gateway receives the same messages. QStash runs
+`/api/photon/gateway` every five minutes, and each run listens for four
+minutes, which fits the 300-second limit on Hobby. The route verifies QStash's
+signature, the same as Kolu's other QStash routes.
+
+Create the schedule once, after `PUBLIC_API_BASE_URL` and `QSTASH_TOKEN` are set:
+
+    pnpm exec tsx --conditions=react-server scripts/photon-gateway-schedule.ts
+
+Running it again does not add another schedule.
 
 ## Test it
 

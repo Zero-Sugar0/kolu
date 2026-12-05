@@ -27,7 +27,7 @@ export async function proxy(request: NextRequest) {
     "/api/webhooks/telegram",
     "/api/workflows/missions",
     "/api/voice/status",
-    // Scheduler-driven: the route checks its own bearer token (CRON_SECRET).
+    // Run by QStash, which signs each request; the route verifies the signature.
     "/api/photon/gateway",
   ]);
   const basePath = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
