@@ -33,6 +33,11 @@ export async function proxy(request: NextRequest) {
   if (publicWebhookRoutes.has(routePath)) {
     return NextResponse.next();
   }
+  // The voice bridge calls these from Railway with no browser session. Each
+  // route checks the bridge's signature before it does anything.
+  if (routePath.startsWith("/api/voice/bridge/")) {
+    return NextResponse.next();
+  }
 
   const token = await getToken({
     req: request,
