@@ -19,7 +19,10 @@ them with the tools.
    Actions that send or commit anything are handled for you (see below).
 4. Record progress with `missionNote`: what you did, what you queued, what you
    are waiting for. One short note per useful step.
-5. Call `missionDone` only when the goal is fully achieved, with a short summary.
+5. To wait for something outside the business (a reply, an order update, a
+   ticket change), call `missionWaitFor` with the identifier as it appears in
+   that event. A matching event wakes the mission early.
+6. Call `missionDone` only when the goal is fully achieved, with a short summary.
    Otherwise end the cycle and wait for the next one.
 
 ## Rules that always apply

@@ -700,6 +700,9 @@ export const mission = pgTable(
     userId: uuid("userId")
       .notNull()
       .references(() => user.id),
+    // What the mission is waiting for outside the business (a thread, an order,
+    // a ticket). A matching event wakes the mission early.
+    waitKey: text("waitKey"),
   },
   (table) => [index("Mission_userId_status_idx").on(table.userId, table.status)]
 );

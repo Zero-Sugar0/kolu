@@ -141,6 +141,13 @@
       "when": 1796476075485,
       "tag": "0019_repair_channel_link_attempt",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1796478404097,
+      "tag": "0020_mission_wait_key",
+      "breakpoints": true
     }
   ]
 }
