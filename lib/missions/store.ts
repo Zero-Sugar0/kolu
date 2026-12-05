@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, desc, eq, inArray, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, lt } from "drizzle-orm";
 import { db } from "@/lib/db/queries";
 import {
   type Mission,
@@ -180,7 +180,7 @@ export async function listMissionEvents(
       options.before
         ? and(
             eq(missionEvent.missionId, missionId),
-            sql`${missionEvent.createdAt} < ${options.before}`
+            lt(missionEvent.createdAt, options.before)
           )
         : eq(missionEvent.missionId, missionId)
     )

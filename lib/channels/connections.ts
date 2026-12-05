@@ -147,9 +147,9 @@ export function consumeChannelLinkCode({
       })
       .onConflictDoUpdate({
         set: {
-          attempts: sql`CASE WHEN ${channelLinkAttempt.windowStartedAt} <= ${windowCutoff} THEN 1 ELSE ${channelLinkAttempt.attempts} + 1 END`,
+          attempts: sql`CASE WHEN ${channelLinkAttempt.windowStartedAt} <= ${windowCutoff.toISOString()}::timestamptz THEN 1 ELSE ${channelLinkAttempt.attempts} + 1 END`,
           updatedAt: now,
-          windowStartedAt: sql`CASE WHEN ${channelLinkAttempt.windowStartedAt} <= ${windowCutoff} THEN ${now} ELSE ${channelLinkAttempt.windowStartedAt} END`,
+          windowStartedAt: sql`CASE WHEN ${channelLinkAttempt.windowStartedAt} <= ${windowCutoff.toISOString()}::timestamptz THEN ${now.toISOString()}::timestamptz ELSE ${channelLinkAttempt.windowStartedAt} END`,
         },
         target: [
           channelLinkAttempt.provider,
