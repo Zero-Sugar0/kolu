@@ -1,0 +1,72 @@
+import "server-only";
+
+import { Client } from "@upstash/workflow";
+import { missionApprovalToken, missionSignalToken } from "@/lib/missions/rules";
+
+// Mission runs are Upstash Workflow runs on QStash. Chat turns stay on Vercel
+// Workflow and are not touched by this file.
+
+let workflowClient: Client | undefined;
+
+function client(): Client {
+  if (!process.env.QSTASH_TOKEN) {
+    throw new Error("QSTASH_TOKEN is not configured");
+  }
+  workflowClient ??= new Client({ token: process.env.QSTASH_TOKEN });
+  return workflowClient;
+}
+
+export const MISSION_WORKFLOW_PATH = "/api/workflows/missions";
+
+export async function startMissionRun(missionId: string): Promise<string> {
+  const base = process.env.PUBLIC_API_BASE_URL?.replace(/\/$/, "");
+  if (!base) {
+    throw new Error("PUBLIC_API_BASE_URL is required to run missions.");
+  }
+  const { workflowRunId } = await client().trigger({
+    body: { missionId },
+    retries: 3,
+    url: `${base}${MISSION_WORKFLOW_PATH}`,
+  });
+  return workflowRunId;
+}
+
+// Signals pass the run id, so QStash keeps them even when the run is not
+// waiting yet (lookback). The run re-reads the database after each signal,
+// so a signal that arrives early is harmless.
+export async function signalMission(
+  runId: string | null,
+  missionId: string,
+  data: unknown
+) {
+  if (!runId) {
+    return;
+  }
+  await client().notify({
+    eventData: data,
+    eventId: missionSignalToken(missionId),
+    workflowRunId: runId,
+  });
+}
+
+export async function signalApproval(
+  runId: string | null,
+  approvalId: string,
+  data: unknown
+) {
+  if (!runId) {
+    return;
+  }
+  await client().notify({
+    eventData: data,
+    eventId: missionApprovalToken(approvalId),
+    workflowRunId: runId,
+  });
+}
+
+export async function cancelMissionRun(runId: string | null) {
+  if (!runId) {
+    return;
+  }
+  await client().cancel({ ids: runId });
+}

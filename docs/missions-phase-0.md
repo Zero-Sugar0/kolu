@@ -13,15 +13,27 @@ stopped at any time.
 
 ## Durable shape (`lib/missions/workflow.ts`)
 
-- One workflow run per mission. Each cycle: plan (`runCycleStep`), handle approvals,
-  then wait for the next cycle.
-- The wait is a durable hook (`mission:<id>:signal`) raced against `sleep(cycleEveryHours)`.
-- **Pause** sets status `paused` and wakes the wait. The run then waits on the hook
-  with no timer, so it costs nothing until **Resume**. A pause does not use up a cycle.
-- **Stop** cancels the run from outside, sets status `stopped`, and wakes the hook.
-- An approval waits on `mission-approval:<id>` for up to 7 days. An approved action
-  that is reached while the mission is paused is held until resume.
+Missions run on **Upstash Workflow (QStash)**. Chat turns stay on Vercel Workflow.
+
+- One Upstash workflow run per mission. The run calls `POST /api/workflows/missions`,
+  which QStash invokes with the mission id. It is public in `proxy.ts`, and QStash's
+  signature check is what protects it.
+- Each cycle: plan (`runCycleStep`), settle approvals, then wait for the next cycle.
+- The wait is `waitForEvent` on `mission:<id>:signal` with a timeout of the cycle
+  length. A timeout means the cycle is due.
+- **Pause** sets status `paused` and signals the run. The run then waits on the same
+  event with a 7-day timeout, and loops back to wait again if it times out while still paused.
+- **Resume** sets status `active` and signals the run.
+- **Rule edits** signal `rules`, so the run re-waits with the new interval.
+- **Stop** sets status `stopped`, cancels the run, and sends a stop signal as a fallback.
+- An approval waits on `mission-approval:<id>` for up to 7 days. An approved action that
+  is reached while the mission is paused or in quiet hours is held until it may run.
+- Signals are sent with the run id, so QStash keeps them if the run is not waiting yet.
+  The run always re-reads the database after a signal, so an early signal is harmless.
 - Status changes go through `canTransition`, so a late step cannot revive a stopped mission.
+
+Required env: `QSTASH_TOKEN`, `QSTASH_CURRENT_SIGNING_KEY`, `QSTASH_NEXT_SIGNING_KEY`,
+`PUBLIC_API_BASE_URL`.
 
 ## Planner (`lib/missions/planner.ts`)
 
@@ -87,6 +99,7 @@ Quiet hours are checked in the owner's time zone. A window can cross midnight
 - Contacts and deals as tables. The planner keeps contacts in the timeline for now.
 - Chat messages from a mission appear after a reload. They do not stream into an open chat.
 - Migrations `0017` and `0018` apply on deploy. Do not run them locally.
+- Failed runs: if a step exhausts its retries, the run ends and the mission stays `active`. A failure handler that marks it `failed` is the next step.
 
 ## Quick test (run in chat)
 

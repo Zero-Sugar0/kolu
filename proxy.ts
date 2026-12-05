@@ -24,6 +24,7 @@ export async function proxy(request: NextRequest) {
     "/api/webhooks/recall/worker",
     "/api/webhooks/slack",
     "/api/webhooks/telegram",
+    "/api/workflows/missions",
   ]);
   const basePath = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
   const routePath = pathname.startsWith(basePath)

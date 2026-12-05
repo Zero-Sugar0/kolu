@@ -1,26 +1,26 @@
 import "server-only";
 
-import { getRun, resumeHook, start } from "workflow/api";
 import { notifyOwner } from "@/lib/missions/notify";
+import { isTerminal, parseMissionRules } from "@/lib/missions/rules";
 import {
-  isTerminal,
-  missionApprovalToken,
-  missionSignalToken,
-  parseMissionRules,
-} from "@/lib/missions/rules";
+  cancelMissionRun,
+  signalApproval,
+  signalMission,
+  startMissionRun,
+} from "@/lib/missions/signals";
 import {
   createMission,
   decideApproval,
   getMission,
-  recordMissionEvent,
   setMissionStatus,
   setRunId,
   updateMissionRules,
 } from "@/lib/missions/store";
-import { missionWorkflow } from "@/lib/missions/workflow";
 
-// Shared by the HTTP routes and the chat tools, so both start and stop a
-// mission the same way.
+// Shared by the HTTP routes and the chat tools, so both control a mission the
+// same way. Every change is written to the database first. The signal only
+// wakes the run, which then re-reads the database.
+
 export async function startMission(input: {
   chatId?: string | null;
   goal: string;
@@ -35,13 +35,20 @@ export async function startMission(input: {
     text: `Started "${row.title}". It checks in every ${row.rules.cycleEveryMinutes} min, for up to ${row.rules.maxCycles} cycles. Model: ${row.modelId}.`,
     userId: row.userId,
   });
-  const run = await start(missionWorkflow, [row.id]);
-  await setRunId(row.id, run.runId);
-  return { ...row, runId: run.runId };
+  try {
+    const runId = await startMissionRun(row.id);
+    await setRunId(row.id, runId);
+    return { ...row, runId };
+  } catch (error) {
+    // Without a run the mission can never start, so it is marked failed now.
+    const message = error instanceof Error ? error.message : "Unknown error";
+    await setMissionStatus(row.id, "failed", {
+      lastError: message.slice(0, 500),
+    });
+    throw error;
+  }
 }
 
-// Rules are merged over the current ones and validated. The sleeping cycle is
-// woken so the new cycle length or quiet hours apply straight away.
 export async function editMissionRules(
   id: string,
   patch: Record<string, unknown>
@@ -55,18 +62,16 @@ export async function editMissionRules(
   if (!row) {
     return { ok: false as const, reason: "conflict" as const };
   }
-  await recordMissionEvent({
-    kind: "rules",
+  await notifyOwner({
     missionId: id,
-    summary: `Rules changed: every ${rules.cycleEveryMinutes} min, up to ${rules.maxSendsPerDay} sends a day, quiet hours ${
+    text: `Rules changed: every ${rules.cycleEveryMinutes} min, up to ${rules.maxSendsPerDay} sends a day, quiet hours ${
       rules.quietHours
         ? `${rules.quietHours.startHour}:00 to ${rules.quietHours.endHour}:00 (${rules.quietHours.timeZone})`
         : "off"
     }.`,
+    userId: current.userId,
   });
-  await resumeHook(missionSignalToken(id), { type: "rules" }).catch(
-    () => undefined
-  );
+  await signalMission(row.runId, id, { type: "rules" });
   return { ok: true as const, rules };
 }
 
@@ -86,20 +91,16 @@ export async function stopMission(
   if (!changed) {
     return { ok: false as const, reason: "conflict" as const };
   }
-  await recordMissionEvent({
-    kind: "stop_requested",
+  await notifyOwner({
     missionId: id,
-    summary: reason,
+    text: `Stopped. ${reason}`,
+    userId: row.userId,
   });
 
-  // Cancelling the run stops any step in flight. Resuming the signal wakes a
-  // mission that is sleeping between cycles. Either may already be finished.
-  if (row.runId) {
-    await getRun(row.runId)
-      .cancel()
-      .catch(() => undefined);
-  }
-  await resumeHook(missionSignalToken(id), { reason, type: "stop" }).catch(
+  // Cancelling ends any step in flight and any wait, at once. The stop signal
+  // is a fallback in case the cancel call fails.
+  await cancelMissionRun(row.runId).catch(() => undefined);
+  await signalMission(row.runId, id, { reason, type: "stop" }).catch(
     () => undefined
   );
   return { alreadyEnded: false, ok: true as const, status: "stopped" as const };
@@ -117,15 +118,12 @@ export async function pauseMission(id: string) {
   if (!changed) {
     return { ok: false as const, reason: "conflict" as const };
   }
-  await recordMissionEvent({
-    kind: "paused",
+  await notifyOwner({
     missionId: id,
-    summary: "Paused by the owner.",
+    text: "Paused. It will not run until you resume it.",
+    userId: row.userId,
   });
-  // Wakes a mission that is sleeping between cycles, so it sees the pause now.
-  await resumeHook(missionSignalToken(id), { type: "wake" }).catch(
-    () => undefined
-  );
+  await signalMission(row.runId, id, { type: "wake" }).catch(() => undefined);
   return { ok: true as const, status: "paused" as const };
 }
 
@@ -141,14 +139,12 @@ export async function resumeMission(id: string) {
   if (!changed) {
     return { ok: false as const, reason: "conflict" as const };
   }
-  await recordMissionEvent({
-    kind: "resumed",
+  await notifyOwner({
     missionId: id,
-    summary: "Resumed by the owner.",
+    text: "Resumed. It will run its next cycle now.",
+    userId: row.userId,
   });
-  await resumeHook(missionSignalToken(id), { type: "wake" }).catch(
-    () => undefined
-  );
+  await signalMission(row.runId, id, { type: "wake" }).catch(() => undefined);
   return { ok: true as const, status: "active" as const };
 }
 
@@ -164,9 +160,10 @@ export async function decideMissionApproval(input: {
   if (!row) {
     return null;
   }
-  // The workflow may still be waiting on this approval. If it is not, it
-  // reads the stored decision when it gets there.
-  await resumeHook(missionApprovalToken(input.approvalId), {
+  // The decision is stored first. If the run is not waiting yet, it reads the
+  // stored decision when it gets there.
+  const mission = await getMission(row.missionId);
+  await signalApproval(mission?.runId ?? null, input.approvalId, {
     decision: input.decision,
     note: input.note,
   }).catch(() => undefined);

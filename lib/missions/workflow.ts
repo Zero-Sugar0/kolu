@@ -1,4 +1,5 @@
-import { createHook, sleep } from "workflow";
+// biome-ignore-all lint/performance/noAwaitInLoops: durable steps run one at a time by design
+import type { WorkflowContext } from "@upstash/workflow";
 import {
   type ApprovalDecision,
   isTerminal,
@@ -22,169 +23,224 @@ import {
   setStatusStep,
 } from "@/lib/missions/steps";
 
-// A mission is one durable run that loops: plan a cycle, wait for the next one,
-// repeat. Pause and resume do not end the run. A paused run waits on its signal
-// hook with no timer, so it costs nothing until the owner resumes it. Stop
-// cancels the run from the outside.
-export async function missionWorkflow(missionId: string) {
-  "use workflow";
+// One mission is one Upstash Workflow run. The handler runs again from the top
+// on every call, and finished steps return their saved results. So every
+// decision that depends on the outside world is made inside a step, and the
+// step names are generated in the same order each time.
+//
+// Waits use waitForEvent (a signal, with a timeout) and sleep (quiet hours).
+// Pause, resume, rule edits and approvals all send signals, and the database
+// status is always re-read after a signal.
 
-  await recordEventStep(missionId, "started", "Mission started.");
+export type MissionPayload = { missionId: string };
+
+type Duration = `${bigint}${"m" | "d"}`;
+
+type Flow = {
+  run: <T>(label: string, fn: () => Promise<T>) => Promise<T>;
+  sleep: (label: string, duration: Duration) => Promise<void>;
+  wait: (
+    label: string,
+    eventId: string,
+    timeout: Duration
+  ) => Promise<{ eventData: unknown; timeout: boolean }>;
+};
+
+function minutesDuration(count: number): Duration {
+  return `${Math.max(1, Math.floor(count))}m` as Duration;
+}
+
+export async function runMission(context: WorkflowContext<MissionPayload>) {
+  const { missionId } = context.requestPayload;
+
+  let seq = 0;
+  const named = (label: string) => {
+    seq += 1;
+    return `${label}:${seq}`;
+  };
+  const flow: Flow = {
+    run: (label, fn) => context.run(named(label), fn),
+    sleep: (label, duration) => context.sleep(named(label), duration),
+    wait: (label, eventId, timeout) =>
+      context.waitForEvent(named(label), eventId, { timeout }),
+  };
+
+  await flow.run("started", () =>
+    recordEventStep(missionId, "started", "Mission run began.")
+  );
 
   let cycle = 1;
   while (true) {
-    // biome-ignore lint/performance/noAwaitInLoops: each step depends on the one before
-    const current = await loadMissionStep(missionId);
+    const current = await flow.run("load", () => loadMissionStep(missionId));
     if (!current) {
       return { missionId, status: "missing" as const };
     }
     if (isTerminal(current.status)) {
       return { missionId, status: current.status };
     }
-    // A pause or quiet hours hold the mission here, before it plans anything.
-    const clearance = await clearanceStep(missionId);
-    if (!clearance.clear) {
-      await waitUntilClear(missionId);
+
+    // A pause or quiet hours hold the mission before it plans anything.
+    await waitUntilClear(flow, missionId);
+    const reloaded = await flow.run("reload", () => loadMissionStep(missionId));
+    if (!reloaded || isTerminal(reloaded.status)) {
       continue;
     }
 
-    const rules = parseMissionRules(current.rules);
+    const rules = parseMissionRules(reloaded.rules);
     if (cycle > rules.maxCycles) {
-      return finish(missionId, "Reached the cycle limit set in the rules.");
+      return finish(
+        flow,
+        missionId,
+        "Reached the cycle limit set in the rules."
+      );
     }
 
-    const status = await beginCycleStep(missionId, cycle);
+    const status = await flow.run("begin", () =>
+      beginCycleStep(missionId, cycle)
+    );
     if (!status || isTerminal(status) || status === "paused") {
       continue;
     }
 
-    const result = await runCycleStep(missionId, cycle);
+    const result = await flow.run(`cycle-${cycle}`, () =>
+      runCycleStep(missionId, cycle)
+    );
 
     // Approvals queued this cycle are settled first, even if the goal is done.
     for (const approvalId of result.approvalIds) {
-      // biome-ignore lint/performance/noAwaitInLoops: approvals wait for the owner one at a time
-      await handleApproval(missionId, approvalId);
+      await handleApproval(flow, missionId, approvalId);
     }
 
     if (result.done) {
-      return finish(missionId, `Goal reached. ${result.summary}`);
+      return finish(flow, missionId, `Goal reached. ${result.summary}`);
     }
     // The last allowed cycle is the end, so there is no wait after it.
     if (cycle >= rules.maxCycles) {
-      return finish(missionId, "Reached the cycle limit set in the rules.");
+      return finish(
+        flow,
+        missionId,
+        "Reached the cycle limit set in the rules."
+      );
     }
 
-    await markWaitingStep(missionId);
-    // A rules change re-waits with the new interval. Any other wake ends the
+    await flow.run("waiting", () => markWaitingStep(missionId));
+
+    // A rules change re-waits with the new interval. Any other signal ends the
     // wait, so the next cycle begins.
     let signal: MissionSignal = { type: "rules" };
     while (signal.type === "rules") {
-      // biome-ignore lint/performance/noAwaitInLoops: each wait follows the last
-      const latest = await loadMissionStep(missionId);
-      const minutes = parseMissionRules(
-        latest?.rules ?? current.rules
+      const latest = await flow.run("rules", () => loadMissionStep(missionId));
+      const interval = parseMissionRules(
+        latest?.rules ?? reloaded.rules
       ).cycleEveryMinutes;
-      signal = await waitForSignal(missionId, minutes);
+      signal = await waitForSignal(flow, missionId, interval);
     }
     if (signal.type === "stop") {
-      return finishStopped(missionId, signal.reason);
+      return finishStopped(flow, missionId, signal.reason);
     }
     cycle += 1;
   }
 }
 
-async function finish(missionId: string, summary: string) {
-  await setStatusStep(missionId, "completed");
-  await recordEventStep(missionId, "completed", summary);
-  await notifyStep(missionId, `Mission finished. ${summary}`);
+async function finish(flow: Flow, missionId: string, summary: string) {
+  await flow.run("finish-status", () => setStatusStep(missionId, "completed"));
+  await flow.run("finish-event", () =>
+    recordEventStep(missionId, "completed", summary)
+  );
+  await flow.run("finish-notify", () =>
+    notifyStep(missionId, `Mission finished. ${summary}`)
+  );
   return { missionId, status: "completed" as const };
 }
 
-async function finishStopped(missionId: string, reason?: string) {
-  await setStatusStep(missionId, "stopped");
-  await recordEventStep(
-    missionId,
-    "stopped",
-    reason ?? "Stopped by the owner."
+async function finishStopped(flow: Flow, missionId: string, reason?: string) {
+  await flow.run("stopped-status", () => setStatusStep(missionId, "stopped"));
+  await flow.run("stopped-event", () =>
+    recordEventStep(missionId, "stopped", reason ?? "Stopped by the owner.")
   );
   return { missionId, status: "stopped" as const };
 }
 
-// Holds the run while it is paused or in quiet hours. Returns once it may run
-// again, or once the mission has ended.
-async function waitUntilClear(missionId: string) {
-  let clearance = await clearanceStep(missionId);
+// Holds the run while it is paused or in quiet hours. Returns when it may run
+// again, or when the mission has ended.
+async function waitUntilClear(flow: Flow, missionId: string) {
+  let clearance = await flow.run("clearance", () => clearanceStep(missionId));
   while (!clearance.clear) {
     if (clearance.paused) {
-      // biome-ignore lint/performance/noAwaitInLoops: waits are sequential by design
-      await waitForSignal(missionId, null);
+      await waitForSignal(flow, missionId, null);
     } else {
-      await sleep(`${clearance.quietMinutes}m`);
+      await flow.sleep("quiet", minutesDuration(clearance.quietMinutes));
     }
-    clearance = await clearanceStep(missionId);
+    clearance = await flow.run("clearance", () => clearanceStep(missionId));
   }
 }
 
-// One wait, either for the next cycle (with a timer) or for a resume (no timer).
-// The status is read after the hook exists, so a change made just before the
-// wait is not missed.
+// One wait: for the next cycle (minutes), or for a resume (null, no timer).
+// The status is checked first, so a change made just before the wait is not missed.
 async function waitForSignal(
+  flow: Flow,
   missionId: string,
   cycleEveryMinutes: number | null
 ): Promise<MissionSignal> {
-  using hook = createHook<MissionSignal>({
-    token: missionSignalToken(missionId),
-  });
-
-  const status = await missionStatusStep(missionId);
+  const status = await flow.run("status", () => missionStatusStep(missionId));
   if (!status || isTerminal(status)) {
     return { reason: "Ended before the next cycle.", type: "stop" };
   }
-  if (cycleEveryMinutes === null) {
-    if (status !== "paused") {
-      return { type: "wake" };
-    }
-    return hook.then((signal) => signal);
-  }
-  if (status === "paused") {
+  const alreadyChanged =
+    cycleEveryMinutes === null ? status !== "paused" : status === "paused";
+  if (alreadyChanged) {
     return { type: "wake" };
   }
-  return Promise.race([
-    hook.then((signal) => signal),
-    sleep(`${cycleEveryMinutes}m`).then(
-      () => ({ type: "wake" }) as MissionSignal
-    ),
-  ]);
+
+  const result = await flow.wait(
+    "signal",
+    missionSignalToken(missionId),
+    cycleEveryMinutes === null ? "7d" : minutesDuration(cycleEveryMinutes)
+  );
+  // A timeout means the cycle is due, or a paused mission should look again.
+  if (result.timeout) {
+    return { type: "wake" };
+  }
+  return result.eventData as MissionSignal;
 }
 
-// Waits for the owner's decision on one approval, for up to 7 days. If the
-// decision came in before the hook existed, the stored one is used.
-async function handleApproval(missionId: string, approvalId: string) {
-  const decision = await waitForApproval(approvalId);
-  await recordEventStep(
-    missionId,
-    decision.decision === "approved" ? "approved" : "rejected",
-    decision.note ?? `${decision.decision} by the owner.`,
-    { approvalId }
+async function handleApproval(
+  flow: Flow,
+  missionId: string,
+  approvalId: string
+) {
+  const decision = await waitForApproval(flow, approvalId);
+  await flow.run("approval-recorded", () =>
+    recordEventStep(
+      missionId,
+      decision.decision === "approved" ? "approved" : "rejected",
+      decision.note ?? `${decision.decision} by the owner.`,
+      { approvalId }
+    )
   );
   if (decision.decision !== "approved") {
     return;
   }
 
-  let outcome = await executeApprovedActionStep(approvalId);
+  let outcome = await flow.run("execute", () =>
+    executeApprovedActionStep(approvalId)
+  );
   while (outcome.status === "held") {
-    // biome-ignore lint/performance/noAwaitInLoops: held actions retry one at a time
-    await waitUntilClear(missionId);
-    outcome = await executeApprovedActionStep(approvalId);
+    await waitUntilClear(flow, missionId);
+    outcome = await flow.run("execute", () =>
+      executeApprovedActionStep(approvalId)
+    );
   }
 }
 
-async function waitForApproval(approvalId: string): Promise<ApprovalDecision> {
-  using hook = createHook<ApprovalDecision>({
-    token: missionApprovalToken(approvalId),
-  });
-
-  const existing = await readApprovalStep(approvalId);
+// Waits up to 7 days for the owner. A decision already stored is used as is.
+async function waitForApproval(
+  flow: Flow,
+  approvalId: string
+): Promise<ApprovalDecision> {
+  const existing = await flow.run("approval-status", () =>
+    readApprovalStep(approvalId)
+  );
   if (existing.status !== "pending") {
     return {
       decision: existing.status === "approved" ? "approved" : "rejected",
@@ -192,17 +248,17 @@ async function waitForApproval(approvalId: string): Promise<ApprovalDecision> {
     };
   }
 
-  const result = await Promise.race([
-    hook.then((decision) => ({ decision, kind: "decision" as const })),
-    sleep("7d").then(() => ({ kind: "timeout" as const })),
-  ]);
-
-  if (result.kind === "timeout") {
-    await expireApprovalStep(approvalId);
+  const result = await flow.wait(
+    "approval",
+    missionApprovalToken(approvalId),
+    "7d"
+  );
+  if (result.timeout) {
+    await flow.run("approval-expire", () => expireApprovalStep(approvalId));
     return {
       decision: "rejected",
       note: "Expired after 7 days with no decision.",
     };
   }
-  return result.decision;
+  return result.eventData as ApprovalDecision;
 }
