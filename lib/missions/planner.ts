@@ -9,6 +9,7 @@ import {
   autonomyFor,
   checkQuota,
   classifyToolCall,
+  isTerminal,
   type MissionAction,
   parseMissionRules,
 } from "@/lib/missions/rules";
@@ -16,6 +17,7 @@ import {
   countContacts,
   countSendsSince,
   createApproval,
+  getMission,
   recordMissionEvent,
 } from "@/lib/missions/store";
 
@@ -71,6 +73,18 @@ export async function planCycle({
     input: unknown,
     run: () => Promise<unknown>
   ): Promise<unknown> => {
+    // A cycle can be running when the owner pauses or stops. Each call checks
+    // the stored status first, so nothing new is done after either.
+    const current = await getMission(mission.id);
+    if (!current || isTerminal(current.status)) {
+      return { error: "The mission has ended. Do not run any more actions." };
+    }
+    if (current.status === "paused") {
+      return {
+        error: "The mission is paused. Do not run actions until it resumes.",
+      };
+    }
+
     // Payments and deletions always wait for the owner, whatever the rules say.
     // Everything else follows the owner's rules and the daily and contact limits.
     const autonomy = autonomyFor(action, rules);
