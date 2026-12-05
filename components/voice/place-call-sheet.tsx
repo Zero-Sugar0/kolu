@@ -28,22 +28,6 @@ type Limits = {
   window: { fromHour: number; timeZone: string | null; toHour: number };
 };
 
-const TEST_NUMBER_KEY = "kolu-voice-test-number";
-
-// The brief for a test call. The agent introduces itself and answers a few questions,
-// so the owner can hear how it sounds before it calls anyone else.
-const TEST_BRIEF = {
-  endWhen: "The owner says goodbye, or after about two minutes.",
-  mustCollect: [] as string[],
-  mustNotSay: ["Do not promise prices, bookings, or availability."],
-  mustSay: [
-    "Say this is a test call from the business's agent.",
-    "Introduce yourself by name and say what you can help with.",
-    "Answer one or two questions from the owner, then say goodbye.",
-  ],
-  purpose: "Test call to the owner, to check how the agent sounds and answers",
-};
-
 const selectClass =
   "h-11 w-full rounded-lg border border-input bg-background px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
@@ -53,22 +37,6 @@ function lines(value: string): string[] {
     .split("\n")
     .map((line) => line.trim())
     .filter(Boolean);
-}
-
-function readSavedTestNumber(): string {
-  try {
-    return window.localStorage.getItem(TEST_NUMBER_KEY) ?? "";
-  } catch {
-    return "";
-  }
-}
-
-function saveTestNumber(value: string) {
-  try {
-    window.localStorage.setItem(TEST_NUMBER_KEY, value);
-  } catch {
-    // Private windows can block storage. The number is simply asked for again.
-  }
 }
 
 export function PlaceCallSheet({
@@ -91,7 +59,6 @@ export function PlaceCallSheet({
     open ? "/api/voice/outbound-limits" : null,
     fetcher
   );
-  const [testMode, setTestMode] = useState(false);
   const [agentId, setAgentId] = useState("");
   const [numberId, setNumberId] = useState("");
   const [to, setTo] = useState("");
@@ -103,31 +70,22 @@ export function PlaceCallSheet({
   const [confirmed, setConfirmed] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [testNumber, setTestNumber] = useState(readSavedTestNumber);
 
   const agents = agentsData?.agents ?? [];
   const numbers = numbersData?.numbers ?? [];
-  const destination = testMode ? testNumber : to;
   const canSubmit =
-    !busy &&
-    agentId &&
-    numberId &&
-    destination &&
-    (testMode || purpose.trim()) &&
-    confirmed;
+    !busy && agentId && numberId && to && purpose.trim() && confirmed;
 
   async function submit() {
     setBusy(true);
     setError(null);
-    const brief = testMode
-      ? TEST_BRIEF
-      : {
-          endWhen,
-          mustCollect: lines(mustCollect),
-          mustNotSay: lines(mustNotSay),
-          mustSay: lines(mustSay),
-          purpose: purpose.trim(),
-        };
+    const brief = {
+      endWhen,
+      mustCollect: lines(mustCollect),
+      mustNotSay: lines(mustNotSay),
+      mustSay: lines(mustSay),
+      purpose: purpose.trim(),
+    };
     try {
       const response = await fetch("/api/voice/calls/outbound", {
         body: JSON.stringify({
@@ -135,7 +93,7 @@ export function PlaceCallSheet({
           brief,
           confirmed: true,
           numberId,
-          to: destination.replace(/\s+/g, ""),
+          to: to.replace(/\s+/g, ""),
         }),
         headers: { "Content-Type": "application/json" },
         method: "POST",
@@ -148,14 +106,7 @@ export function PlaceCallSheet({
         await refresh();
         return;
       }
-      if (testMode) {
-        saveTestNumber(testNumber);
-      }
-      toast.success(
-        testMode
-          ? "Calling your phone now. Answer it to talk to the agent."
-          : "Calling now. The call will appear in Activity."
-      );
+      toast.success("Calling now. The call will appear in Activity.");
       await refresh();
       onOpenChange(false);
       setPurpose("");
@@ -174,26 +125,14 @@ export function PlaceCallSheet({
     <Sheet onOpenChange={onOpenChange} open={open}>
       <SheetContent className="flex w-full flex-col gap-0 overflow-y-auto sm:max-w-md">
         <SheetHeader>
-          <SheetTitle>
-            {testMode ? "Call me to test" : "Place a call"}
-          </SheetTitle>
+          <SheetTitle>Place a call</SheetTitle>
           <SheetDescription>
-            {testMode
-              ? "The agent calls your phone. Answer it and talk to the agent, to hear how it sounds."
-              : "The agent calls one number, says the disclosure first, and follows this brief."}
+            The agent calls one number, says the disclosure first, and follows
+            this brief.
           </SheetDescription>
         </SheetHeader>
 
         <div className="flex flex-col gap-4 px-4 pb-4">
-          <Button
-            className="min-h-11 w-full"
-            onClick={() => setTestMode((value) => !value)}
-            type="button"
-            variant="outline"
-          >
-            {testMode ? "Back to a full call" : "Call me to test instead"}
-          </Button>
-
           {limits ? (
             zoneSet ? (
               <p className="rounded-lg bg-muted/60 px-3 py-2 text-muted-foreground text-xs">
@@ -242,75 +181,58 @@ export function PlaceCallSheet({
             </select>
           </div>
 
-          {testMode ? (
+          <div className="contents">
             <div className="flex flex-col gap-1.5 text-sm">
-              <span className="font-medium">Your phone number</span>
+              <span className="font-medium">Number to call</span>
               <Input
                 className="min-h-11"
                 inputMode="tel"
-                onChange={(event) => setTestNumber(event.target.value)}
+                onChange={(event) => setTo(event.target.value)}
                 placeholder="+15551234567"
-                value={testNumber}
+                value={to}
               />
-              <span className="text-muted-foreground text-xs">
-                Use the full number with the country code. It is remembered on
-                this device.
-              </span>
             </div>
-          ) : (
-            <>
-              <div className="flex flex-col gap-1.5 text-sm">
-                <span className="font-medium">Number to call</span>
-                <Input
-                  className="min-h-11"
-                  inputMode="tel"
-                  onChange={(event) => setTo(event.target.value)}
-                  placeholder="+15551234567"
-                  value={to}
-                />
-              </div>
-              <div className="flex flex-col gap-1.5 text-sm">
-                <span className="font-medium">Purpose</span>
-                <Input
-                  className="min-h-11"
-                  maxLength={300}
-                  onChange={(event) => setPurpose(event.target.value)}
-                  placeholder="Remind the patient of Tuesday's appointment"
-                  value={purpose}
-                />
-              </div>
-              <div className="flex flex-col gap-1.5 text-sm">
-                <span className="font-medium">Must say (one per line)</span>
-                <Textarea
-                  onChange={(event) => setMustSay(event.target.value)}
-                  value={mustSay}
-                />
-              </div>
-              <div className="flex flex-col gap-1.5 text-sm">
-                <span className="font-medium">Must collect (one per line)</span>
-                <Textarea
-                  onChange={(event) => setMustCollect(event.target.value)}
-                  value={mustCollect}
-                />
-              </div>
-              <div className="flex flex-col gap-1.5 text-sm">
-                <span className="font-medium">Must not say (one per line)</span>
-                <Textarea
-                  onChange={(event) => setMustNotSay(event.target.value)}
-                  value={mustNotSay}
-                />
-              </div>
-              <div className="flex flex-col gap-1.5 text-sm">
-                <span className="font-medium">End the call when</span>
-                <Input
-                  className="min-h-11"
-                  maxLength={300}
-                  onChange={(event) => setEndWhen(event.target.value)}
-                  value={endWhen}
-                />
-              </div>
-            </>
-          )}
+            <div className="flex flex-col gap-1.5 text-sm">
+              <span className="font-medium">Purpose</span>
+              <Input
+                className="min-h-11"
+                maxLength={300}
+                onChange={(event) => setPurpose(event.target.value)}
+                placeholder="Remind the patient of Tuesday's appointment"
+                value={purpose}
+              />
+            </div>
+            <div className="flex flex-col gap-1.5 text-sm">
+              <span className="font-medium">Must say (one per line)</span>
+              <Textarea
+                onChange={(event) => setMustSay(event.target.value)}
+                value={mustSay}
+              />
+            </div>
+            <div className="flex flex-col gap-1.5 text-sm">
+              <span className="font-medium">Must collect (one per line)</span>
+              <Textarea
+                onChange={(event) => setMustCollect(event.target.value)}
+                value={mustCollect}
+              />
+            </div>
+            <div className="flex flex-col gap-1.5 text-sm">
+              <span className="font-medium">Must not say (one per line)</span>
+              <Textarea
+                onChange={(event) => setMustNotSay(event.target.value)}
+                value={mustNotSay}
+              />
+            </div>
+            <div className="flex flex-col gap-1.5 text-sm">
+              <span className="font-medium">End the call when</span>
+              <Input
+                className="min-h-11"
+                maxLength={300}
+                onChange={(event) => setEndWhen(event.target.value)}
+                value={endWhen}
+              />
+            </div>
+          </div>
 
           <label className="flex min-h-11 items-start gap-3 rounded-lg border border-border/70 p-3 text-sm">
             <input
@@ -320,9 +242,8 @@ export function PlaceCallSheet({
               type="checkbox"
             />
             <span>
-              {testMode
-                ? "I want the agent to call my phone now. It opens by saying it is automated and for this business."
-                : "I have checked the number and the brief. The call opens by saying it is automated and for this business."}
+              I have checked the number and the brief. The call opens by saying
+              it is automated and for this business.
             </span>
           </label>
 
@@ -340,7 +261,7 @@ export function PlaceCallSheet({
             onClick={submit}
             type="button"
           >
-            {busy ? "Placing call…" : testMode ? "Call me now" : "Place call"}
+            {busy ? "Placing call…" : "Place call"}
           </Button>
         </SheetFooter>
       </SheetContent>
