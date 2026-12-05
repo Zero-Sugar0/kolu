@@ -18,6 +18,7 @@ import {
   createApproval,
   getMission,
   recordMissionEvent,
+  setMissionWaitKey,
 } from "@/lib/missions/store";
 
 export type CycleResult = {
@@ -205,6 +206,23 @@ export async function planCycle({
           return { ok: true };
         },
         inputSchema: z.object({ note: z.string().min(1).max(1000) }),
+      }),
+      missionWaitFor: tool({
+        description:
+          "Wait for something outside the business to arrive, such as a reply in a thread, an order update or a ticket change. Give the identifier exactly as it appears in that event (a thread id, order number, ticket id or email address). When an event carrying it arrives, the mission wakes early and its next cycle runs. Call this at the end of a cycle that must wait.",
+        execute: async ({ key, reason }) => {
+          await setMissionWaitKey(mission.id, key);
+          await recordMissionEvent({
+            kind: "note",
+            missionId: mission.id,
+            summary: `Waiting for ${key}: ${reason}`,
+          });
+          return { ok: true, waitingFor: key };
+        },
+        inputSchema: z.object({
+          key: z.string().min(3).max(200),
+          reason: z.string().min(1).max(300),
+        }),
       }),
       readMissionReference: tool({
         description:

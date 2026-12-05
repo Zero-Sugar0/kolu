@@ -98,7 +98,12 @@ export async function beginCycle(
 ): Promise<string | undefined> {
   const [row] = await db
     .update(mission)
-    .set({ cycles: cycle, status: "active", updatedAt: new Date() })
+    .set({
+      cycles: cycle,
+      status: "active",
+      updatedAt: new Date(),
+      waitKey: null,
+    })
     .where(
       and(eq(mission.id, id), inArray(mission.status, ["active", "waiting"]))
     )
@@ -288,4 +293,50 @@ export async function activeMissionIds(userId: string) {
       )
     );
   return rows.map((row) => row.id);
+}
+
+export async function setMissionWaitKey(
+  id: string,
+  waitKey: string | null
+): Promise<void> {
+  await db
+    .update(mission)
+    .set({ updatedAt: new Date(), waitKey })
+    .where(eq(mission.id, id));
+}
+
+// Claims the wait key, so one event wakes a mission once.
+export async function claimMissionWaitKey(
+  id: string,
+  waitKey: string
+): Promise<boolean> {
+  const rows = await db
+    .update(mission)
+    .set({ updatedAt: new Date(), waitKey: null })
+    .where(and(eq(mission.id, id), eq(mission.waitKey, waitKey)))
+    .returning({ id: mission.id });
+  return rows.length > 0;
+}
+
+export async function findMissionsWaitingFor(
+  userId: string,
+  keys: string[]
+): Promise<{ id: string; runId: string | null; waitKey: string }[]> {
+  if (keys.length === 0) {
+    return [];
+  }
+  const rows = await db
+    .select({ id: mission.id, runId: mission.runId, waitKey: mission.waitKey })
+    .from(mission)
+    .where(
+      and(
+        eq(mission.userId, userId),
+        inArray(mission.waitKey, keys),
+        inArray(mission.status, ["active", "waiting"])
+      )
+    );
+  return rows.filter(
+    (row): row is { id: string; runId: string | null; waitKey: string } =>
+      row.waitKey !== null
+  );
 }
