@@ -15,6 +15,7 @@ import {
   type MeetingModelId,
   type MeetingVoiceId,
 } from "@/lib/meetings/options";
+import { transcriptTextFromWords } from "@/lib/meetings/transcript";
 
 export type RecallRegion =
   | "us-west-2"
@@ -182,6 +183,10 @@ export type CreateMeetingOptions = {
   meetingContext?: string;
 };
 
+// English meetings transcribe best with a fixed English hint. "multi" mixed in
+// other languages and produced words that were not spoken.
+const MEETING_TRANSCRIPT_LANGUAGE = "en";
+
 function buildKoluPrompt(meetingContext?: string): string {
   const context = meetingContext?.trim();
   return context
@@ -210,7 +215,7 @@ function buildCreateBotPayload(
       diarization: { use_separate_streams_when_available: true },
       provider: {
         deepgram_streaming: {
-          language: "multi",
+          language: MEETING_TRANSCRIPT_LANGUAGE,
           mip_opt_out: true,
           model: "nova-3",
         },
@@ -281,6 +286,11 @@ function buildCreateBotPayload(
     },
   };
 }
+
+// Statuses that mean the bot has not yet started transcribing. Receiving
+// transcript words proves the bot is in the call and recording, so the
+// meeting moves to live even if a status webhook was missed.
+const PRE_LIVE_STATUSES = ["joining", "waiting_room", "in_meeting"];
 
 function appendActivity(
   current: MeetingActivity[],
@@ -469,10 +479,7 @@ export async function processRecallEvent(
   if (event.event === "transcript.data") {
     const data = event.data?.data;
     const words = data?.words ?? [];
-    const text = words
-      .map((word) => word.text ?? "")
-      .join("")
-      .trim();
+    const text = transcriptTextFromWords(words);
     if (!text) {
       return;
     }
@@ -492,9 +499,18 @@ export async function processRecallEvent(
       startSeconds: words[0]?.start_timestamp?.relative ?? null,
       text,
     };
+    const isPreLive = PRE_LIVE_STATUSES.includes(item.status);
     await db
       .update(meeting)
       .set({
+        activity: isPreLive
+          ? appendActivity(
+              item.activity,
+              "live",
+              "Live transcription started. Kolu is in the meeting."
+            )
+          : item.activity,
+        status: isPreLive ? "live" : item.status,
         transcript: [...item.transcript, utterance],
         updatedAt: now,
       })
