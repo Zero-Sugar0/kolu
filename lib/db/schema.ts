@@ -13,6 +13,7 @@ import {
   uuid,
   varchar,
 } from "drizzle-orm/pg-core";
+import { CHANNEL_PROVIDERS } from "@/lib/channels/providers";
 
 export const user = pgTable("User", {
   createdAt: timestamp("createdAt").notNull().defaultNow(),
@@ -584,7 +585,7 @@ export const channelConnection = pgTable(
       .notNull()
       .default(false),
     provider: varchar("provider", {
-      enum: ["slack", "telegram"],
+      enum: CHANNEL_PROVIDERS,
       length: 16,
     }).notNull(),
     threadId: text("threadId").notNull(),
@@ -616,7 +617,7 @@ export const channelLinkCode = pgTable(
     expiresAt: timestamp("expiresAt", { withTimezone: true }).notNull(),
     id: uuid("id").primaryKey().notNull().defaultRandom(),
     // The channel this code links. Null only for codes issued before this column existed.
-    provider: varchar("provider", { enum: ["slack", "telegram"], length: 16 }),
+    provider: varchar("provider", { enum: CHANNEL_PROVIDERS, length: 16 }),
     userId: uuid("userId")
       .notNull()
       .references(() => user.id, { onDelete: "cascade" }),
@@ -641,7 +642,7 @@ export const channelLinkAttempt = pgTable(
     externalUserId: text("externalUserId").notNull(),
     id: uuid("id").primaryKey().notNull().defaultRandom(),
     provider: varchar("provider", {
-      enum: ["slack", "telegram"],
+      enum: CHANNEL_PROVIDERS,
       length: 16,
     }).notNull(),
     updatedAt: timestamp("updatedAt", { withTimezone: true })

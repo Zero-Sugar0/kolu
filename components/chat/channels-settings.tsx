@@ -5,6 +5,7 @@ import {
   CircleAlertIcon,
   CopyIcon,
   Link2Icon,
+  MessageCircleIcon,
   RefreshCwIcon,
   UnlinkIcon,
 } from "lucide-react";
@@ -13,15 +14,19 @@ import { useCallback, useState, useTransition } from "react";
 import { toast } from "sonner";
 import {
   createChannelLinkCode,
-  registerTelegramWebhookAction,
   revokeChannelConnectionAction,
   setPreferredChannelAction,
 } from "@/app/(chat)/settings/channel-actions";
 import { SlackIcon, TelegramIcon } from "@/components/chat/channel-icons";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import {
+  CHANNEL_PROVIDERS,
+  type ChannelProvider,
+} from "@/lib/channels/providers";
 import type {
   ChannelStatus,
+  PhotonStatus,
   SlackStatus,
   TelegramStatus,
 } from "@/lib/channels/status";
@@ -30,10 +35,16 @@ type ChannelConnectionView = {
   createdAt: string;
   id: string;
   preferredForUpdates: boolean;
-  provider: "slack" | "telegram";
+  provider: ChannelProvider;
 };
 
 const channelDetails = {
+  imessage: {
+    command: (code: string) => `link ${code}`,
+    instructions:
+      "Open a conversation with the Kolu iMessage number and send the command. iMessage on Photon's beta carries text and images only.",
+    label: "iMessage",
+  },
   slack: {
     command: (code: string) => `link ${code}`,
     instructions:
@@ -53,13 +64,15 @@ function ChannelIcon({
   provider,
 }: {
   className?: string;
-  provider: "slack" | "telegram";
+  provider: ChannelProvider;
 }) {
-  return provider === "telegram" ? (
-    <TelegramIcon className={className} />
-  ) : (
-    <SlackIcon className={className} />
-  );
+  if (provider === "telegram") {
+    return <TelegramIcon className={className} />;
+  }
+  if (provider === "imessage") {
+    return <MessageCircleIcon className={className} />;
+  }
+  return <SlackIcon className={className} />;
 }
 
 function ConnectionCard({
@@ -136,7 +149,7 @@ function LinkPanel({
 }: {
   issued: IssuedCode;
   onCopy: () => void;
-  provider: "slack" | "telegram";
+  provider: ChannelProvider;
 }) {
   const details = channelDetails[provider];
   const command = details.command(issued.code);
@@ -183,8 +196,8 @@ function BotStatus({
   provider,
   status,
 }: {
-  provider: "slack" | "telegram";
-  status: TelegramStatus | SlackStatus;
+  provider: ChannelProvider;
+  status: TelegramStatus | SlackStatus | PhotonStatus;
 }) {
   if (status.error) {
     return <StatusLine tone="warn">{status.error}</StatusLine>;
@@ -198,8 +211,8 @@ function BotStatus({
     if (!telegram.webhookMatches) {
       return (
         <StatusLine tone="warn">
-          Telegram is not delivering messages to Kolu yet. Press Connect bot to
-          Kolu.
+          Telegram is not delivering messages to Kolu yet. Kolu sets this up
+          automatically, so check status again in a moment.
         </StatusLine>
       );
     }
@@ -228,6 +241,22 @@ function BotStatus({
     );
   }
 
+  if (provider === "imessage") {
+    const photon = status as PhotonStatus;
+    return (
+      <div className="flex flex-col gap-1.5">
+        <StatusLine tone="ok">
+          iMessage is configured. Messages arrive through Photon's webhook.
+        </StatusLine>
+        {photon.webhookSecretSet ? null : (
+          <StatusLine tone="warn">
+            Add PHOTON_WEBHOOK_SECRET so Kolu can verify messages.
+          </StatusLine>
+        )}
+      </div>
+    );
+  }
+
   const slack = status as SlackStatus;
   return (
     <div className="flex flex-col gap-1.5">
@@ -245,7 +274,6 @@ function ProviderCard({
   live,
   onCopy,
   onLink,
-  onRegister,
   provider,
   ready,
   connectionCount,
@@ -254,13 +282,12 @@ function ProviderCard({
   entry: IssuedCode | undefined;
   isPending: boolean;
   live: boolean;
-  onCopy: (provider: "slack" | "telegram") => void;
-  onLink: (provider: "slack" | "telegram") => void;
-  onRegister: () => void;
-  provider: "slack" | "telegram";
+  onCopy: (provider: ChannelProvider) => void;
+  onLink: (provider: ChannelProvider) => void;
+  provider: ChannelProvider;
   ready: boolean;
   connectionCount: number;
-  status: TelegramStatus | SlackStatus;
+  status: TelegramStatus | SlackStatus | PhotonStatus;
 }) {
   const details = channelDetails[provider];
   const link = useCallback(() => onLink(provider), [onLink, provider]);
@@ -297,16 +324,6 @@ function ProviderCard({
           <Link2Icon data-icon="inline-start" />
           Link {details.label}
         </Button>
-        {provider === "telegram" && ready ? (
-          <Button
-            disabled={isPending}
-            onClick={onRegister}
-            size="sm"
-            variant="outline"
-          >
-            Connect bot to Kolu
-          </Button>
-        ) : null}
       </div>
       {ready ? null : (
         <p className="mt-3 text-xs leading-relaxed text-muted-foreground">
@@ -329,7 +346,7 @@ export function ChannelsSettings({
   status: ChannelStatus;
 }) {
   const [issued, setIssued] = useState<
-    Partial<Record<"slack" | "telegram", IssuedCode>>
+    Partial<Record<ChannelProvider, IssuedCode>>
   >({});
   const [isPending, startTransition] = useTransition();
   const router = useRouter();
@@ -337,8 +354,15 @@ export function ChannelsSettings({
   const slackReady = status.slack.configured && !status.slack.error;
   const telegramReady = status.telegram.configured && !status.telegram.error;
   const telegramLive = telegramReady && status.telegram.webhookMatches;
+  const imessageReady = status.imessage.configured && !status.imessage.error;
+  const readyFor = (provider: ChannelProvider) =>
+    provider === "slack"
+      ? slackReady
+      : provider === "telegram"
+        ? telegramReady
+        : imessageReady;
 
-  const generateCode = useCallback((provider: "slack" | "telegram") => {
+  const generateCode = useCallback((provider: ChannelProvider) => {
     startTransition(async () => {
       const result = await createChannelLinkCode(provider);
       if ("error" in result) {
@@ -358,7 +382,7 @@ export function ChannelsSettings({
   }, []);
 
   const copyCommand = useCallback(
-    async (provider: "slack" | "telegram") => {
+    async (provider: ChannelProvider) => {
       const entry = issued[provider];
       if (!entry) {
         return;
@@ -374,17 +398,6 @@ export function ChannelsSettings({
     },
     [issued]
   );
-
-  const registerWebhook = useCallback(() => {
-    startTransition(async () => {
-      const result = await registerTelegramWebhookAction();
-      if ("error" in result) {
-        toast.error(result.error);
-        return;
-      }
-      toast.success("Telegram can now reach Kolu.");
-    });
-  }, []);
 
   const updatePreference = useCallback((connection: ChannelConnectionView) => {
     startTransition(async () => {
@@ -445,7 +458,7 @@ export function ChannelsSettings({
         )}
 
         <div className="mt-5 grid gap-3 md:grid-cols-2">
-          {(["slack", "telegram"] as const).map((provider) => (
+          {CHANNEL_PROVIDERS.map((provider) => (
             <ProviderCard
               connectionCount={
                 connections.filter(
@@ -455,12 +468,11 @@ export function ChannelsSettings({
               entry={issued[provider]}
               isPending={isPending}
               key={provider}
-              live={provider === "slack" ? false : telegramLive}
+              live={provider === "telegram" ? telegramLive : false}
               onCopy={copyCommand}
               onLink={generateCode}
-              onRegister={registerWebhook}
               provider={provider}
-              ready={provider === "slack" ? slackReady : telegramReady}
+              ready={readyFor(provider)}
               status={status[provider]}
             />
           ))}

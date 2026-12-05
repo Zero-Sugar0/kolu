@@ -3,6 +3,7 @@ import "server-only";
 import { createSlackAdapter } from "@chat-adapter/slack";
 import { createRedisState } from "@chat-adapter/state-redis";
 import { createTelegramAdapter } from "@chat-adapter/telegram";
+import { createPhotonAdapter } from "@photon-ai/chat-adapter";
 import { generateText, stepCountIs } from "ai";
 import { type Channel, Chat, type Message, type Thread } from "chat";
 import { and, desc, eq } from "drizzle-orm";
@@ -11,7 +12,6 @@ import { buildEventTools } from "@/lib/agent-events/tools";
 import { DEFAULT_CHAT_MODEL } from "@/lib/ai/models";
 import { getLanguageModel } from "@/lib/ai/providers";
 import {
-  type ChannelProvider,
   consumeChannelLinkCode,
   findChannelConnection,
   updateChannelThread,
@@ -20,6 +20,11 @@ import {
   parseChannelLinkCommand,
   slashCommandText,
 } from "@/lib/channels/link-code";
+import {
+  type ChannelProvider,
+  photonConfigured,
+  providerForThreadId,
+} from "@/lib/channels/providers";
 import { db, saveMessages, setLastChatId } from "@/lib/db/queries";
 import { channelConnection, type DBMessage, message } from "@/lib/db/schema";
 
@@ -30,19 +35,16 @@ export const channelBot = new Chat({
   adapters: {
     slack: createSlackAdapter(),
     telegram: createTelegramAdapter({ persistThreadHistory: false }),
+    // Photon's constructor throws without its credentials, so it is only added
+    // when they are set. Slack and Telegram must keep working without it.
+    ...(photonConfigured() ? { photon: createPhotonAdapter() } : {}),
   },
   state: createRedisState({ keyPrefix: "kolu:channels" }),
   userName: process.env.CHANNEL_BOT_NAME ?? "Kolu",
 }).registerSingleton();
 
 function getProvider(threadId: string): ChannelProvider | null {
-  if (threadId.startsWith("slack:")) {
-    return "slack";
-  }
-  if (threadId.startsWith("telegram:")) {
-    return "telegram";
-  }
-  return null;
+  return providerForThreadId(threadId);
 }
 
 function textFromParts(parts: DBMessage["parts"]) {

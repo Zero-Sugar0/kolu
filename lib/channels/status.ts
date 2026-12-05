@@ -1,6 +1,10 @@
 import "server-only";
 
-import { getPublicAppOrigin } from "@/lib/channels/telegram-webhook";
+import { photonConfigured } from "@/lib/channels/providers";
+import {
+  getPublicAppOrigin,
+  registerTelegramWebhook,
+} from "@/lib/channels/telegram-webhook";
 
 // Live connection checks for the Settings → Channels page. Each check asks the
 // provider directly, so the page reflects what Telegram and Slack will really
@@ -29,11 +33,49 @@ export type SlackStatus = {
   error: string | null;
 };
 
+export type PhotonStatus = {
+  configured: boolean;
+  webhookSecretSet: boolean;
+  error: string | null;
+};
+
 export type ChannelStatus = {
   redisReady: boolean;
   telegram: TelegramStatus;
   slack: SlackStatus;
+  imessage: PhotonStatus;
 };
+
+// Photon is configured by environment only: it has no public health check to
+// call, so this reports what the deployment has, and the webhook does the rest.
+export function getPhotonStatus(redisReady: boolean): PhotonStatus {
+  const configured = photonConfigured();
+  const webhookSecretSet = Boolean(process.env.PHOTON_WEBHOOK_SECRET);
+  if (!configured) {
+    return {
+      configured,
+      error:
+        "PHOTON_PROJECT_ID and PHOTON_API_KEY are missing, so iMessage is off.",
+      webhookSecretSet,
+    };
+  }
+  if (!redisReady) {
+    return {
+      configured,
+      error: "REDIS_URL is missing, so the bot cannot run.",
+      webhookSecretSet,
+    };
+  }
+  if (!webhookSecretSet) {
+    return {
+      configured,
+      error:
+        "PHOTON_WEBHOOK_SECRET is missing, so Kolu cannot verify iMessage messages.",
+      webhookSecretSet,
+    };
+  }
+  return { configured, error: null, webhookSecretSet };
+}
 
 async function getTelegramStatus(redisReady: boolean): Promise<TelegramStatus> {
   const token = process.env.TELEGRAM_BOT_TOKEN;
@@ -95,6 +137,20 @@ async function getTelegramStatus(redisReady: boolean): Promise<TelegramStatus> {
       };
     }
     const webhookUrl = hook?.result?.url || null;
+    const matches = Boolean(webhookUrl && webhookUrl === expectedUrl);
+    if (!matches && expectedUrl) {
+      // The webhook is a deployment setting, not a user choice. Setting it again
+      // is idempotent, so it is safe to do whenever the deployed URL differs.
+      const repaired = await registerTelegramWebhook();
+      if (repaired.ok) {
+        return {
+          ...base,
+          bot: me.result.username ? `@${me.result.username}` : null,
+          webhookMatches: true,
+          webhookUrl: repaired.url,
+        };
+      }
+    }
     return {
       ...base,
       bot: me.result.username ? `@${me.result.username}` : null,
@@ -103,7 +159,7 @@ async function getTelegramStatus(redisReady: boolean): Promise<TelegramStatus> {
         ? new Date(hook.result.last_error_date * 1000).toISOString()
         : null,
       pendingUpdates: hook?.result?.pending_update_count ?? 0,
-      webhookMatches: Boolean(webhookUrl && webhookUrl === expectedUrl),
+      webhookMatches: matches,
       webhookUrl,
     };
   } catch {
@@ -174,5 +230,6 @@ export async function getChannelStatus(): Promise<ChannelStatus> {
     getTelegramStatus(redisReady),
     getSlackStatus(redisReady),
   ]);
-  return { redisReady, slack, telegram };
+  const imessage = getPhotonStatus(redisReady);
+  return { imessage, redisReady, slack, telegram };
 }

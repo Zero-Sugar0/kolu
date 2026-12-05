@@ -7,6 +7,8 @@ import {
   revokeChannelConnection,
   setPreferredChannelConnection,
 } from "@/lib/channels/connections";
+import type { ChannelProvider } from "@/lib/channels/providers";
+import { CHANNEL_PROVIDERS, photonConfigured } from "@/lib/channels/providers";
 import { registerTelegramWebhook } from "@/lib/channels/telegram-webhook";
 
 const idSchema = z.string().uuid();
@@ -19,13 +21,13 @@ async function requireUserId() {
   return session.user.id;
 }
 
-export async function createChannelLinkCode(provider: "slack" | "telegram") {
+export async function createChannelLinkCode(provider: ChannelProvider) {
   const userId = await requireUserId();
   if (!userId) {
     return { error: "Sign in with a registered account to link a channel." };
   }
-  if (provider !== "slack" && provider !== "telegram") {
-    return { error: "Choose Slack or Telegram." };
+  if (!CHANNEL_PROVIDERS.includes(provider)) {
+    return { error: "Choose Slack, Telegram, or iMessage." };
   }
 
   try {
@@ -34,6 +36,12 @@ export async function createChannelLinkCode(provider: "slack" | "telegram") {
       if (!webhook.ok) {
         return { error: webhook.error };
       }
+    }
+    if (provider === "imessage" && !photonConfigured()) {
+      return {
+        error:
+          "iMessage is not set up on this deployment. Add the Photon project ID and API key first.",
+      };
     }
 
     const result = await issueChannelLinkCode(userId, provider);
@@ -84,20 +92,5 @@ export async function setPreferredChannelAction({
     return { ok: true };
   } catch {
     return { error: "Channel connection not found." };
-  }
-}
-
-export async function registerTelegramWebhookAction() {
-  const userId = await requireUserId();
-  if (!userId) {
-    return { error: "Sign in with a registered account first." };
-  }
-  try {
-    const result = await registerTelegramWebhook();
-    return result.ok ? { url: result.url } : { error: result.error };
-  } catch {
-    return {
-      error: "Could not connect Telegram right now. Try again shortly.",
-    };
   }
 }
