@@ -11,9 +11,11 @@ import {
   TargetIcon,
 } from "lucide-react";
 import Link from "next/link";
+import { useCallback, useState } from "react";
 import { MessageResponse } from "@/components/ai-elements/message";
 import { SidebarToggle } from "@/components/chat/sidebar-toggle";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
 export type WorkbookTab = "tasks" | "plans" | "memory" | "activity";
@@ -74,6 +76,8 @@ const PRIORITY_STYLE: Record<TaskView["priority"], string> = {
   medium: "text-foreground",
   urgent: "border-destructive/50 text-destructive",
 };
+
+const ACTIVITY_PAGE_SIZE = 7;
 
 function formatDate(value: string) {
   return new Date(value).toLocaleString(undefined, {
@@ -318,41 +322,84 @@ function MemoryList({ memory }: { memory: MemoryView[] }) {
 }
 
 function ActivityList({ activity }: { activity: ActivityView[] }) {
+  const [page, setPage] = useState(0);
+  const pageCount = Math.ceil(activity.length / ACTIVITY_PAGE_SIZE);
+  const goToPreviousPage = useCallback(
+    () => setPage((p) => Math.max(Math.min(p, pageCount - 1) - 1, 0)),
+    [pageCount]
+  );
+  const goToNextPage = useCallback(
+    () => setPage((p) => Math.min(p, pageCount - 1) + 1),
+    [pageCount]
+  );
   if (activity.length === 0) {
     return (
       <Empty text="No activity yet. Events from connected apps and their results show here." />
     );
   }
+  const currentPage = Math.min(page, pageCount - 1);
+  const visible = activity.slice(
+    currentPage * ACTIVITY_PAGE_SIZE,
+    (currentPage + 1) * ACTIVITY_PAGE_SIZE
+  );
   return (
-    <div className="flex flex-col gap-2">
-      {activity.map((event) => (
-        <div
-          className="flex min-w-0 flex-col gap-2 rounded-lg border border-border/70 bg-card p-2.5 sm:flex-row sm:items-start sm:justify-between sm:p-3"
-          key={event.id}
-        >
-          <div className="min-w-0 flex-1">
-            <p className="break-words text-sm font-medium">
-              {event.triggerSlug}
-            </p>
-            <p className="break-words text-xs text-muted-foreground">
-              {formatDate(event.createdAt)} · {event.status}
-              {event.error ? ` · ${event.error.slice(0, 120)}` : ""}
-            </p>
-            {event.result ? (
-              <Markdown className="mt-2">{event.result}</Markdown>
+    <>
+      <div className="flex flex-col gap-2">
+        {visible.map((event) => (
+          <div
+            className="flex min-w-0 flex-col gap-2 rounded-lg border border-border/70 bg-card p-2.5 sm:flex-row sm:items-start sm:justify-between sm:p-3"
+            key={event.id}
+          >
+            <div className="min-w-0 flex-1">
+              <p className="break-words text-sm font-medium">
+                {event.triggerSlug}
+              </p>
+              <p className="break-words text-xs text-muted-foreground">
+                {formatDate(event.createdAt)} · {event.status}
+                {event.error ? ` · ${event.error.slice(0, 120)}` : ""}
+              </p>
+              {event.result ? (
+                <Markdown className="mt-2">{event.result}</Markdown>
+              ) : null}
+            </div>
+            {event.chatId ? (
+              <Link
+                className="shrink-0 text-sm text-primary underline-offset-4 hover:underline"
+                href={`/chat/${event.chatId}`}
+              >
+                Open chat
+              </Link>
             ) : null}
           </div>
-          {event.chatId ? (
-            <Link
-              className="shrink-0 text-sm text-primary underline-offset-4 hover:underline"
-              href={`/chat/${event.chatId}`}
-            >
-              Open chat
-            </Link>
-          ) : null}
-        </div>
-      ))}
-    </div>
+        ))}
+      </div>
+      {pageCount > 1 ? (
+        <nav
+          aria-label="Activity pages"
+          className="mt-4 flex items-center justify-between gap-3"
+        >
+          <Button
+            disabled={currentPage === 0}
+            onClick={goToPreviousPage}
+            size="sm"
+            variant="outline"
+          >
+            Previous
+          </Button>
+          <p className="text-xs text-muted-foreground">
+            Page {currentPage + 1} of {pageCount}
+          </p>
+          <Button
+            disabled={currentPage === pageCount - 1}
+            onClick={goToNextPage}
+            size="sm"
+            variant="outline"
+          >
+            Next
+          </Button>
+        </nav>
+      ) : null}
+    </>
   );
 }
 

@@ -85,7 +85,7 @@ function WorkbookLink({
 export function AppSidebar({ user }: { user: User | undefined }) {
   const router = useRouter();
   const pathname = usePathname();
-  const { setOpenMobile, toggleSidebar } = useSidebar();
+  const { setOpen, setOpenMobile, toggleSidebar } = useSidebar();
   const { mutate } = useSWRConfig();
   const onWorkbookPage = pathname.replace(/\/$/, "").startsWith("/workbook");
   const [showDeleteAllDialog, setShowDeleteAllDialog] = useState(false);
@@ -96,17 +96,19 @@ export function AppSidebar({ user }: { user: User | undefined }) {
   );
 
   const closeMobile = useCallback(() => {
+    setOpen(false);
     setOpenMobile(false);
-  }, [setOpenMobile]);
+  }, [setOpen, setOpenMobile]);
 
   const handleToggleSidebar = useCallback(() => {
     toggleSidebar();
   }, [toggleSidebar]);
 
   const handleNewChat = useCallback(() => {
+    setOpen(false);
     setOpenMobile(false);
     router.push("/");
-  }, [router, setOpenMobile]);
+  }, [router, setOpen, setOpenMobile]);
 
   const handleShowDeleteAllDialog = useCallback(() => {
     setShowDeleteAllDialog(true);
