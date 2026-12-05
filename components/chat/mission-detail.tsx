@@ -1,21 +1,31 @@
 "use client";
 
-import { ArrowLeftIcon, PauseIcon, PlayIcon, SquareIcon } from "lucide-react";
+import {
+  ArrowLeftIcon,
+  CheckIcon,
+  PauseIcon,
+  PlayIcon,
+  SquareIcon,
+  XIcon,
+} from "lucide-react";
 import Link from "next/link";
 import type { ChangeEvent, FormEvent } from "react";
 import { useCallback, useState } from "react";
 import { toast } from "sonner";
 import useSWR, { useSWRConfig } from "swr";
+import { MessageResponse } from "@/components/ai-elements/message";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { SidebarTrigger } from "@/components/ui/sidebar";
 import {
   EVENT_LABELS,
+  EVENT_TONE,
   isActiveStatus,
   STATUS_LABELS,
+  STATUS_TONE,
 } from "@/lib/missions/format";
-import { fetcher } from "@/lib/utils";
+import { cn, fetcher } from "@/lib/utils";
 
 type Rules = {
   autoApprove: string[];
@@ -37,7 +47,12 @@ type Mission = {
   title: string;
 };
 
-type Event = { createdAt: string; id: string; kind: string; summary: string };
+type MissionEventRow = {
+  createdAt: string;
+  id: string;
+  kind: string;
+  summary: string;
+};
 
 type Approval = {
   action: string;
@@ -48,13 +63,14 @@ type Approval = {
 
 type DetailResponse = {
   approvals: Approval[];
-  events: Event[];
+  events: MissionEventRow[];
   mission: Mission;
 };
 
 function describeInterval(minutes: number) {
   if (minutes % 1440 === 0) {
-    return `${minutes / 1440} day${minutes === 1440 ? "" : "s"}`;
+    const days = minutes / 1440;
+    return `${days} day${days === 1 ? "" : "s"}`;
   }
   if (minutes % 60 === 0) {
     return `${minutes / 60} h`;
@@ -96,7 +112,7 @@ export function MissionDetail({ id }: { id: string }) {
 
   if (error) {
     return (
-      <div className="mx-auto max-w-3xl px-4 py-6">
+      <div className="mx-auto max-w-3xl px-4 py-10">
         <p className="text-muted-foreground text-sm">
           This mission was not found.
         </p>
@@ -108,7 +124,7 @@ export function MissionDetail({ id }: { id: string }) {
   }
   if (!data) {
     return (
-      <div className="mx-auto max-w-3xl px-4 py-6 text-muted-foreground text-sm">
+      <div className="mx-auto max-w-4xl px-4 py-10 text-muted-foreground text-sm">
         Loading…
       </div>
     );
@@ -119,26 +135,28 @@ export function MissionDetail({ id }: { id: string }) {
   const pending = approvals.filter((approval) => approval.status === "pending");
 
   return (
-    <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-4 py-6 md:px-8">
-      <header className="flex items-start gap-3 border-b border-border/60 pb-4">
-        <SidebarTrigger className="mt-0.5 size-8 shrink-0 rounded-lg border border-border/60 text-muted-foreground hover:bg-accent hover:text-foreground" />
-        <div className="min-w-0 flex-1">
-          <Link
-            className="inline-flex items-center gap-1 text-muted-foreground text-xs hover:underline"
-            href="/missions"
-          >
-            <ArrowLeftIcon className="size-3" /> All missions
-          </Link>
-          <h1 className="break-words font-semibold text-xl">{mission.title}</h1>
-          <p className="text-muted-foreground text-sm">
-            {STATUS_LABELS[mission.status] ?? mission.status} · {mission.cycles}{" "}
-            cycle{mission.cycles === 1 ? "" : "s"} · every{" "}
-            {describeInterval(mission.rules.cycleEveryMinutes)} · model{" "}
-            {mission.modelId}
-          </p>
+    <div className="mx-auto flex w-full max-w-4xl flex-col gap-6 px-4 py-6 md:px-8">
+      <header className="flex flex-col gap-4 border-border/60 border-b pb-5">
+        <div className="flex items-start gap-3">
+          <SidebarTrigger className="mt-0.5 size-8 shrink-0 rounded-lg border border-border/60 text-muted-foreground hover:bg-accent hover:text-foreground" />
+          <div className="min-w-0 flex-1">
+            <Link
+              className="inline-flex items-center gap-1 text-muted-foreground text-xs hover:text-foreground"
+              href="/missions"
+            >
+              <ArrowLeftIcon className="size-3" /> All missions
+            </Link>
+            <div className="mt-1 flex flex-wrap items-center gap-2">
+              <h1 className="break-words font-semibold text-2xl tracking-tight">
+                {mission.title}
+              </h1>
+              <StatusPill status={mission.status} />
+            </div>
+          </div>
         </div>
+
         {ended ? null : (
-          <div className="flex shrink-0 flex-wrap justify-end gap-2">
+          <div className="flex flex-wrap gap-2 sm:justify-end">
             {mission.status === "paused" ? (
               <Button
                 disabled={busy}
@@ -191,57 +209,144 @@ export function MissionDetail({ id }: { id: string }) {
         )}
       </header>
 
+      <dl className="grid grid-cols-2 gap-3 md:grid-cols-4">
+        <Stat
+          label="Cycles"
+          value={`${mission.cycles} of ${mission.rules.maxCycles}`}
+        />
+        <Stat
+          label="Check-in"
+          value={`every ${describeInterval(mission.rules.cycleEveryMinutes)}`}
+        />
+        <Stat
+          highlight={pending.length > 0}
+          label="Waiting for you"
+          value={String(pending.length)}
+        />
+        <Stat label="Model" value={mission.modelId} />
+      </dl>
+
       {mission.lastError ? (
-        <p className="rounded-lg border border-destructive/40 p-3 text-destructive text-sm">
+        <p className="rounded-xl border border-red-500/40 bg-red-500/5 p-4 text-red-700 text-sm dark:text-red-300">
           {mission.lastError}
         </p>
       ) : null}
 
-      <section className="flex flex-col gap-2">
-        <h2 className="font-medium text-sm">Goal</h2>
-        <p className="whitespace-pre-wrap break-words text-sm">
+      <Card title="Goal">
+        <MessageResponse className="kolu-markdown text-sm leading-relaxed">
           {mission.goal}
-        </p>
-      </section>
+        </MessageResponse>
+      </Card>
+
+      {pending.length > 0 ? (
+        <Card title="Waiting for your approval" tone="amber">
+          <div className="flex flex-col gap-3">
+            {pending.map((approval) => (
+              <ApprovalRow approval={approval} key={approval.id} />
+            ))}
+          </div>
+        </Card>
+      ) : null}
 
       {ended ? null : <RulesEditor id={id} rules={mission.rules} />}
 
-      {pending.length > 0 ? (
-        <section className="flex flex-col gap-2">
-          <h2 className="font-medium text-sm">Waiting for your approval</h2>
-          {pending.map((approval) => (
-            <ApprovalRow approval={approval} key={approval.id} />
-          ))}
-        </section>
-      ) : null}
-
-      <section className="flex flex-col gap-2">
-        <h2 className="font-medium text-sm">Timeline</h2>
+      <Card title="Timeline">
         {events.length === 0 ? (
           <p className="text-muted-foreground text-sm">
             Nothing has happened yet.
           </p>
         ) : (
-          <ol className="flex flex-col divide-y divide-border/60 rounded-xl border border-border/60">
-            {events.map((event) => (
-              <li className="flex flex-col gap-0.5 p-3" key={event.id}>
-                <div className="flex items-center gap-2 text-xs">
-                  <span className="font-medium">
-                    {EVENT_LABELS[event.kind] ?? event.kind}
-                  </span>
-                  <span className="text-muted-foreground">
-                    {new Date(event.createdAt).toLocaleString()}
-                  </span>
+          <ol className="flex flex-col">
+            {events.map((event, index) => (
+              <li className="relative flex gap-4 pb-6 last:pb-0" key={event.id}>
+                <div className="flex flex-col items-center">
+                  <span className="mt-1.5 size-2.5 rounded-full bg-foreground/40" />
+                  {index < events.length - 1 ? (
+                    <span className="mt-1 w-px flex-1 bg-border" />
+                  ) : null}
                 </div>
-                <p className="whitespace-pre-wrap break-words text-sm">
-                  {event.summary}
-                </p>
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-2 text-xs">
+                    <span
+                      className={cn(
+                        "rounded-full px-2 py-0.5 font-medium",
+                        EVENT_TONE[event.kind] ??
+                          "bg-muted text-muted-foreground"
+                      )}
+                    >
+                      {EVENT_LABELS[event.kind] ?? event.kind}
+                    </span>
+                    <span className="text-muted-foreground">
+                      {new Date(event.createdAt).toLocaleString()}
+                    </span>
+                  </div>
+                  <MessageResponse className="kolu-markdown mt-2 text-sm leading-relaxed">
+                    {event.summary}
+                  </MessageResponse>
+                </div>
               </li>
             ))}
           </ol>
         )}
-      </section>
+      </Card>
     </div>
+  );
+}
+
+function StatusPill({ status }: { status: string }) {
+  return (
+    <span
+      className={cn(
+        "rounded-full px-2.5 py-0.5 font-medium text-xs",
+        STATUS_TONE[status] ?? "bg-muted text-muted-foreground"
+      )}
+    >
+      {STATUS_LABELS[status] ?? status}
+    </span>
+  );
+}
+
+function Stat({
+  highlight,
+  label,
+  value,
+}: {
+  highlight?: boolean;
+  label: string;
+  value: string;
+}) {
+  return (
+    <div
+      className={cn(
+        "flex min-w-0 flex-col gap-1 rounded-xl border border-border/60 bg-card p-3",
+        highlight && "border-amber-500/50 bg-amber-500/5"
+      )}
+    >
+      <dt className="text-muted-foreground text-xs">{label}</dt>
+      <dd className="truncate font-medium text-sm">{value}</dd>
+    </div>
+  );
+}
+
+function Card({
+  children,
+  title,
+  tone,
+}: {
+  children: React.ReactNode;
+  title: string;
+  tone?: "amber";
+}) {
+  return (
+    <section
+      className={cn(
+        "flex flex-col gap-4 rounded-2xl border border-border/60 bg-card p-5",
+        tone === "amber" && "border-amber-500/50"
+      )}
+    >
+      <h2 className="font-semibold text-base tracking-tight">{title}</h2>
+      {children}
+    </section>
   );
 }
 
@@ -275,8 +380,8 @@ function RulesEditor({ id, rules }: { id: string; rules: Rules }) {
       const response = await fetch(`/api/missions/${id}/rules`, {
         body: JSON.stringify({
           autoApprove: form.autoOutreach
-            ? ["send_outreach", "send_followup"]
-            : [],
+            ? ["send_outreach", "send_followup", "book_meeting"]
+            : ["send_followup", "book_meeting"],
           cycleEveryMinutes: Number(form.cycleEveryMinutes),
           maxCycles: Number(form.maxCycles),
           maxSendsPerDay: Number(form.maxSendsPerDay),
@@ -304,13 +409,12 @@ function RulesEditor({ id, rules }: { id: string; rules: Rules }) {
 
   return (
     <form
-      className="flex flex-col gap-3 rounded-xl border border-border/60 p-4"
+      className="flex flex-col gap-4 rounded-2xl border border-border/60 bg-card p-5"
       onSubmit={save}
     >
-      <h2 className="font-medium text-sm">Rules</h2>
+      <h2 className="font-semibold text-base tracking-tight">Rules</h2>
       <div className="grid gap-3 sm:grid-cols-3">
-        <div className="flex flex-col gap-1.5">
-          <Label htmlFor="rule-cycle">Minutes between cycles</Label>
+        <Field htmlFor="rule-cycle" label="Minutes between check-ins">
           <Input
             id="rule-cycle"
             max={43_200}
@@ -320,9 +424,8 @@ function RulesEditor({ id, rules }: { id: string; rules: Rules }) {
             type="number"
             value={form.cycleEveryMinutes}
           />
-        </div>
-        <div className="flex flex-col gap-1.5">
-          <Label htmlFor="rule-max-cycles">Max cycles</Label>
+        </Field>
+        <Field htmlFor="rule-max-cycles" label="Max cycles">
           <Input
             id="rule-max-cycles"
             max={200}
@@ -332,9 +435,8 @@ function RulesEditor({ id, rules }: { id: string; rules: Rules }) {
             type="number"
             value={form.maxCycles}
           />
-        </div>
-        <div className="flex flex-col gap-1.5">
-          <Label htmlFor="rule-sends">Max sends per day</Label>
+        </Field>
+        <Field htmlFor="rule-sends" label="Max sends per day">
           <Input
             id="rule-sends"
             max={500}
@@ -344,7 +446,7 @@ function RulesEditor({ id, rules }: { id: string; rules: Rules }) {
             type="number"
             value={form.maxSendsPerDay}
           />
-        </div>
+        </Field>
       </div>
 
       <label className="flex items-center gap-2 text-sm">
@@ -354,12 +456,11 @@ function RulesEditor({ id, rules }: { id: string; rules: Rules }) {
           onChange={onFieldChange}
           type="checkbox"
         />
-        Quiet hours: hold cycles and sends between
+        Quiet hours: hold check-ins and sends between
       </label>
       {form.quietOn ? (
         <div className="grid gap-3 sm:grid-cols-3">
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor="rule-quiet-start">Start hour (0–23)</Label>
+          <Field htmlFor="rule-quiet-start" label="Start hour (0–23)">
             <Input
               id="rule-quiet-start"
               max={23}
@@ -369,9 +470,8 @@ function RulesEditor({ id, rules }: { id: string; rules: Rules }) {
               type="number"
               value={form.quietStart}
             />
-          </div>
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor="rule-quiet-end">End hour (0–23)</Label>
+          </Field>
+          <Field htmlFor="rule-quiet-end" label="End hour (0–23)">
             <Input
               id="rule-quiet-end"
               max={23}
@@ -381,16 +481,15 @@ function RulesEditor({ id, rules }: { id: string; rules: Rules }) {
               type="number"
               value={form.quietEnd}
             />
-          </div>
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor="rule-quiet-zone">Time zone</Label>
+          </Field>
+          <Field htmlFor="rule-quiet-zone" label="Time zone">
             <Input
               id="rule-quiet-zone"
               name="quietZone"
               onChange={onFieldChange}
               value={form.quietZone}
             />
-          </div>
+          </Field>
         </div>
       ) : null}
 
@@ -402,7 +501,10 @@ function RulesEditor({ id, rules }: { id: string; rules: Rules }) {
           onChange={onFieldChange}
           type="checkbox"
         />
-        <span>Send outreach and follow-ups without asking me each time.</span>
+        <span>
+          Send first messages to new contacts without asking. Follow-ups and
+          bookings already run without asking.
+        </span>
       </label>
 
       <div className="flex justify-end">
@@ -411,6 +513,23 @@ function RulesEditor({ id, rules }: { id: string; rules: Rules }) {
         </Button>
       </div>
     </form>
+  );
+}
+
+function Field({
+  children,
+  htmlFor,
+  label,
+}: {
+  children: React.ReactNode;
+  htmlFor: string;
+  label: string;
+}) {
+  return (
+    <div className="flex flex-col gap-1.5">
+      <Label htmlFor={htmlFor}>{label}</Label>
+      {children}
+    </div>
   );
 }
 
@@ -423,7 +542,13 @@ function ApprovalRow({ approval }: { approval: Approval }) {
         headers: { "Content-Type": "application/json" },
         method: "POST",
       });
-      if (!response.ok) {
+      if (response.ok) {
+        toast.success(
+          decision === "approved"
+            ? "Approved. Kolu will send it now."
+            : "Rejected."
+        );
+      } else {
         toast.error("That approval was already decided.");
       }
       mutate(
@@ -435,14 +560,19 @@ function ApprovalRow({ approval }: { approval: Approval }) {
   const onApprove = useCallback(() => decide("approved"), [decide]);
   const onReject = useCallback(() => decide("rejected"), [decide]);
   return (
-    <div className="flex flex-col gap-2 rounded-xl border border-border/60 p-3 sm:flex-row sm:items-center">
-      <p className="min-w-0 flex-1 break-words text-sm">{approval.summary}</p>
+    <div className="flex flex-col gap-3 rounded-xl border border-border/60 p-4 sm:flex-row sm:items-center">
+      <div className="min-w-0 flex-1">
+        <p className="break-words font-medium text-sm">{approval.summary}</p>
+        <p className="text-muted-foreground text-xs">
+          {approval.action.replaceAll("_", " ")}
+        </p>
+      </div>
       <div className="flex gap-2">
         <Button onClick={onApprove} size="sm">
-          Approve
+          <CheckIcon className="size-4" /> Approve
         </Button>
         <Button onClick={onReject} size="sm" variant="outline">
-          Reject
+          <XIcon className="size-4" /> Reject
         </Button>
       </div>
     </div>

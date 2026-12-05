@@ -60,8 +60,10 @@ export type MissionRules = {
   quietHours: QuietHours | null;
 };
 
+// Routine follow-ups and bookings run without asking. New outreach to people
+// who have not replied still asks, unless the owner allows it.
 export const DEFAULT_MISSION_RULES: MissionRules = {
-  autoApprove: [],
+  autoApprove: ["send_followup", "book_meeting"],
   cycleEveryMinutes: 1440,
   maxContacts: 50,
   maxCycles: 30,
@@ -126,7 +128,7 @@ export function parseMissionRules(input: unknown): MissionRules {
         // "never" actions cannot be switched on by the owner.
         (action) => ACTION_CLASS[action] === "ask"
       )
-    : [];
+    : DEFAULT_MISSION_RULES.autoApprove;
 
   return {
     autoApprove: [...new Set(autoApprove)],

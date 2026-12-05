@@ -152,7 +152,7 @@ export async function planCycle({
       describeHistory(events) || "- (none yet)",
       "Decide the next useful steps and take them with the tools.",
     ].join("\n"),
-    stopWhen: stepCountIs(12),
+    stopWhen: stepCountIs(8),
     system: [
       "You are Kolu, working on a mission for its owner.",
       `Goal: ${mission.goal}`,

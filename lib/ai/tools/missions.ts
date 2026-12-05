@@ -69,7 +69,7 @@ export function createMissionTools(
           .array(z.enum(["send_outreach", "send_followup", "book_meeting"]))
           .optional()
           .describe(
-            "Actions Kolu may do without asking. Leave empty to ask for each one."
+            "Actions Kolu may do without asking. Follow-ups and bookings already run without asking; add send_outreach only if the owner wants first messages to new contacts sent without approval."
           ),
         cycleEveryMinutes: z
           .number()

@@ -190,3 +190,19 @@ describe("quietMinutesRemaining", () => {
     );
   });
 });
+
+describe("default auto-approval", () => {
+  it("runs follow-ups and bookings without asking by default", () => {
+    const rules = parseMissionRules({});
+    assert.equal(autonomyFor("send_followup", rules), "auto");
+    assert.equal(autonomyFor("book_meeting", rules), "auto");
+    assert.equal(autonomyFor("send_outreach", rules), "ask");
+  });
+
+  it("an explicit empty list turns the defaults off", () => {
+    assert.equal(
+      autonomyFor("send_followup", parseMissionRules({ autoApprove: [] })),
+      "ask"
+    );
+  });
+});

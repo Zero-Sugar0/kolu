@@ -91,7 +91,7 @@ Quiet hours are checked in the owner's time zone. A window can cross midnight
 | Class | Actions | Behaviour |
 |---|---|---|
 | auto | research, draft | Done and logged |
-| ask | send_outreach, send_followup, book_meeting, commit_terms | Approval queue, unless listed in `autoApprove` |
+| ask | send_outreach, send_followup, book_meeting, commit_terms | Approval queue. Follow-ups and bookings run without asking by default (`autoApprove`). First messages to new contacts still ask unless the owner allows them |
 | never | pay, share_private_data | Refused. Owners cannot switch these on |
 
 ## Not done yet
@@ -99,7 +99,7 @@ Quiet hours are checked in the owner's time zone. A window can cross midnight
 - Contacts and deals as tables. The planner keeps contacts in the timeline for now.
 - Chat messages from a mission appear after a reload. They do not stream into an open chat.
 - Migrations `0017` and `0018` apply on deploy. Do not run them locally.
-- Failed runs: if a step exhausts its retries, the run ends and the mission stays `active`. A failure handler that marks it `failed` is the next step.
+- Failed runs: when a step fails after its retries, the failure callback marks the mission `failed`, records the error, and notifies the owner. Planning cycles retry once, since each one is slow and costly.
 
 ## Quick test (run in chat)
 

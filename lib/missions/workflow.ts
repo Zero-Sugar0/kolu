@@ -36,8 +36,14 @@ export type MissionPayload = { missionId: string };
 
 type Duration = `${bigint}${"m" | "d"}`;
 
+type StepOptions = { retries?: number; retryDelay?: string };
+
 type Flow = {
-  run: <T>(label: string, fn: () => Promise<T>) => Promise<T>;
+  run: <T>(
+    label: string,
+    fn: () => Promise<T>,
+    options?: StepOptions
+  ) => Promise<T>;
   sleep: (label: string, duration: Duration) => Promise<void>;
   wait: (
     label: string,
@@ -59,7 +65,7 @@ export async function runMission(context: WorkflowContext<MissionPayload>) {
     return `${label}:${seq}`;
   };
   const flow: Flow = {
-    run: (label, fn) => context.run(named(label), fn),
+    run: (label, fn, options) => context.run(named(label), fn, options),
     sleep: (label, duration) => context.sleep(named(label), duration),
     wait: (label, eventId, timeout) =>
       context.waitForEvent(named(label), eventId, { timeout }),
@@ -102,8 +108,12 @@ export async function runMission(context: WorkflowContext<MissionPayload>) {
       continue;
     }
 
-    const result = await flow.run(`cycle-${cycle}`, () =>
-      runCycleStep(missionId, cycle)
+    // A planning cycle is slow and costly, so it is not retried more than once.
+    // Its own errors are already recorded and the next cycle carries on.
+    const result = await flow.run(
+      `cycle-${cycle}`,
+      () => runCycleStep(missionId, cycle),
+      { retries: 1 }
     );
 
     // Approvals queued this cycle are settled first, even if the goal is done.

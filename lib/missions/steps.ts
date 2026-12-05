@@ -3,6 +3,7 @@ import { notifyOwner } from "@/lib/missions/notify";
 import { type CycleResult, planCycle } from "@/lib/missions/planner";
 import {
   checkQuota,
+  isTerminal,
   type MissionAction,
   type MissionStatus,
   parseMissionRules,
@@ -249,4 +250,21 @@ export async function readApprovalStep(approvalId: string) {
 export async function expireApprovalStep(approvalId: string) {
   const { expireApproval } = await import("@/lib/missions/store");
   await expireApproval(approvalId);
+}
+
+// Called by the workflow's failure callback once every retry has failed, so
+// the mission does not stay "active" with no run behind it.
+export async function failMissionStep(missionId: string, message: string) {
+  const row = await getMission(missionId);
+  if (!row || isTerminal(row.status)) {
+    return;
+  }
+  await setMissionStatus(missionId, "failed", {
+    lastError: message.slice(0, 500),
+  });
+  await notifyOwner({
+    missionId,
+    text: `The run failed after its retries and needs attention: ${message.slice(0, 300)}`,
+    userId: row.userId,
+  });
 }
