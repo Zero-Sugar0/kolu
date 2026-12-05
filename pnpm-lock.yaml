@@ -220,6 +220,9 @@ importers:
       '@radix-ui/react-use-controllable-state':
         specifier: ^1.2.3
         version: 1.2.3(@types/react@18.3.31)(react@19.2.7)
+      '@shadcn/react':
+        specifier: ^0.3.1
+        version: 0.3.1(@types/react@18.3.31)(react@19.2.7)
       '@streamdown/cjk':
         specifier: ^1.0.3
         version: 1.0.3(@types/mdast@4.0.4)(micromark-util-types@2.0.2)(micromark@4.0.2(supports-color@8.1.1))(react@19.2.7)(supports-color@8.1.1)(unified@11.0.5)
@@ -3039,6 +3042,17 @@ packages:
       react:
         optional: true
       react-redux:
+        optional: true
+
+  '@shadcn/react@0.3.1':
+    resolution: {integrity: sha512-2gOR0HDMtWeRsCZfNDaU0YDFdgH3zsDQ6lz67Fv/y/qjY9y+R8kJqAn6q56phqv7/zHi0wqURjntrNO9zL7vnQ==}
+    peerDependencies:
+      '@types/react': '>=19'
+      react: '>=19'
+    peerDependenciesMeta:
+      '@types/react':
+        optional: true
+      react:
         optional: true
 
   '@shikijs/core@3.21.0':
@@ -9252,6 +9266,11 @@ snapshots:
       '@types/react': 18.3.31
       react: 19.2.7
       react-redux: 9.3.1(@types/react@18.3.31)(react@19.2.7)(redux@5.0.1)
+
+  '@shadcn/react@0.3.1(@types/react@18.3.31)(react@19.2.7)':
+    optionalDependencies:
+      '@types/react': 18.3.31
+      react: 19.2.7
 
   '@shikijs/core@3.21.0':
     dependencies:
