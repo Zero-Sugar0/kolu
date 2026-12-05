@@ -380,7 +380,7 @@ function RulesEditor({ id, rules }: { id: string; rules: Rules }) {
       const response = await fetch(`/api/missions/${id}/rules`, {
         body: JSON.stringify({
           autoApprove: form.autoOutreach
-            ? ["send_outreach", "send_followup", "book_meeting"]
+            ? ["send_outreach", "send_followup", "book_meeting", "commit_terms"]
             : ["send_followup", "book_meeting"],
           cycleEveryMinutes: Number(form.cycleEveryMinutes),
           maxCycles: Number(form.maxCycles),
@@ -502,8 +502,8 @@ function RulesEditor({ id, rules }: { id: string; rules: Rules }) {
           type="checkbox"
         />
         <span>
-          Send first messages to new contacts without asking. Follow-ups and
-          bookings already run without asking.
+          Act without asking me: outreach, follow-ups, bookings and other
+          writes. Payments and deletions always wait for my approval.
         </span>
       </label>
 

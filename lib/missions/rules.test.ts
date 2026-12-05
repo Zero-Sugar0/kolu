@@ -4,6 +4,7 @@ import {
   autonomyFor,
   canTransition,
   checkQuota,
+  classifyToolCall,
   classifyToolName,
   DEFAULT_MISSION_RULES,
   isQuietHour,
@@ -61,15 +62,12 @@ describe("autonomyFor", () => {
     );
   });
 
-  it("never lets an owner switch on a never action", () => {
+  it("always asks for payments and deletions, even when allowed", () => {
     assert.equal(
       autonomyFor("pay", { autoApprove: ["pay" as never] }),
-      "never"
+      "confirm"
     );
-    assert.equal(
-      autonomyFor("share_private_data", { autoApprove: [] }),
-      "never"
-    );
+    assert.equal(autonomyFor("delete", { autoApprove: [] }), "confirm");
   });
 });
 
@@ -130,14 +128,31 @@ describe("isQuietHour", () => {
 });
 
 describe("classifyToolName", () => {
-  it("treats reads as research, sends as outreach, and payments as never", () => {
+  it("treats reads as research, sends as outreach, payments and deletions as confirm", () => {
     assert.equal(classifyToolName("GMAIL_FETCH_EMAILS"), "research");
     assert.equal(classifyToolName("GMAIL_SEND_EMAIL"), "send_outreach");
     assert.equal(classifyToolName("STRIPE_CREATE_PAYMENT"), "pay");
+    assert.equal(classifyToolName("GMAIL_DELETE_EMAIL"), "delete");
   });
 
-  it("treats unknown writes as commitments that ask", () => {
+  it("treats other writes as commitments that run by default", () => {
     assert.equal(classifyToolName("NOTION_UPDATE_PAGE"), "commit_terms");
+    assert.equal(autonomyFor("commit_terms", parseMissionRules({})), "auto");
+  });
+
+  it("judges a batch call by the tools it runs", () => {
+    assert.equal(
+      classifyToolCall("COMPOSIO_MULTI_EXECUTE", {
+        tools: [{ tool_slug: "GMAIL_DELETE_EMAIL" }],
+      }),
+      "delete"
+    );
+    assert.equal(
+      classifyToolCall("COMPOSIO_MULTI_EXECUTE", {
+        tools: [{ tool_slug: "GMAIL_FETCH_EMAILS" }],
+      }),
+      "commit_terms"
+    );
   });
 });
 
@@ -192,17 +207,16 @@ describe("quietMinutesRemaining", () => {
 });
 
 describe("default auto-approval", () => {
-  it("runs follow-ups and bookings without asking by default", () => {
+  it("runs outreach, follow-ups and bookings without asking by default", () => {
     const rules = parseMissionRules({});
     assert.equal(autonomyFor("send_followup", rules), "auto");
     assert.equal(autonomyFor("book_meeting", rules), "auto");
-    assert.equal(autonomyFor("send_outreach", rules), "ask");
+    assert.equal(autonomyFor("send_outreach", rules), "auto");
   });
 
-  it("an explicit empty list turns the defaults off", () => {
-    assert.equal(
-      autonomyFor("send_followup", parseMissionRules({ autoApprove: [] })),
-      "ask"
-    );
+  it("an explicit empty list turns asking on for everything except payments and deletions", () => {
+    const rules = parseMissionRules({ autoApprove: [] });
+    assert.equal(autonomyFor("send_followup", rules), "ask");
+    assert.equal(autonomyFor("pay", rules), "confirm");
   });
 });

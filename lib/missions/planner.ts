@@ -8,7 +8,7 @@ import type { Mission, MissionEvent } from "@/lib/db/schema";
 import {
   autonomyFor,
   checkQuota,
-  classifyToolName,
+  classifyToolCall,
   type MissionAction,
   parseMissionRules,
 } from "@/lib/missions/rules";
@@ -49,8 +49,8 @@ function describeHistory(events: MissionEvent[]) {
 }
 
 // Plans one cycle. The model may call the owner's connected app tools. Each
-// call passes a gate: reads run, outbound actions wait for approval, payments
-// are refused, and quotas are checked before anything is sent.
+// call passes a gate: reads and routine actions run, payments and deletions
+// always wait for the owner, and quotas are checked before any send.
 export async function planCycle({
   cycle,
   events,
@@ -71,30 +71,25 @@ export async function planCycle({
     input: unknown,
     run: () => Promise<unknown>
   ): Promise<unknown> => {
-    if (action === "pay") {
-      await recordMissionEvent({
-        kind: "blocked",
-        missionId: mission.id,
-        summary: `Refused ${name}: payments are never done by Kolu alone.`,
-      });
-      return { error: "Refused. Payments need the owner to do them directly." };
-    }
-
-    const [sendsToday, contactsSoFar] = await Promise.all([
-      countSendsSince(mission.id, startOfToday()),
-      countContacts(mission.id),
-    ]);
-    const quota = checkQuota(action, { contactsSoFar, sendsToday }, rules);
-    if (!quota.allowed) {
-      await recordMissionEvent({
-        kind: "blocked",
-        missionId: mission.id,
-        summary: quota.reason,
-      });
-      return { error: quota.reason };
-    }
-
+    // Payments and deletions always wait for the owner, whatever the rules say.
+    // Everything else follows the owner's rules and the daily and contact limits.
     const autonomy = autonomyFor(action, rules);
+    if (autonomy !== "confirm") {
+      const [sendsToday, contactsSoFar] = await Promise.all([
+        countSendsSince(mission.id, startOfToday()),
+        countContacts(mission.id),
+      ]);
+      const quota = checkQuota(action, { contactsSoFar, sendsToday }, rules);
+      if (!quota.allowed) {
+        await recordMissionEvent({
+          kind: "blocked",
+          missionId: mission.id,
+          summary: quota.reason,
+        });
+        return { error: quota.reason };
+      }
+    }
+
     if (autonomy === "auto") {
       const output = await run();
       if (action !== "research") {
@@ -130,11 +125,10 @@ export async function planCycle({
     const original = definition as ToolSet[string] & {
       execute?: (input: unknown, options: unknown) => Promise<unknown>;
     };
-    const action = classifyToolName(name);
     gatedTools[name] = {
       ...original,
       execute: (input: unknown, options: unknown) =>
-        gate(name, action, input, () => {
+        gate(name, classifyToolCall(name, input), input, () => {
           if (!original.execute) {
             return Promise.resolve({ error: "This tool cannot run." });
           }

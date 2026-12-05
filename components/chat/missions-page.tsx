@@ -209,7 +209,7 @@ function selectedChatModel(): string | undefined {
 
 function NewMissionForm({ onCreated }: { onCreated: () => void }) {
   const [submitting, setSubmitting] = useState(false);
-  const [autoOutreach, setAutoOutreach] = useState(false);
+  const [autoOutreach, setAutoOutreach] = useState(true);
 
   const toggleAutoOutreach = useCallback(
     (event: ChangeEvent<HTMLInputElement>) =>
@@ -227,7 +227,14 @@ function NewMissionForm({ onCreated }: { onCreated: () => void }) {
           goal: String(form.get("goal") ?? ""),
           modelId: selectedChatModel(),
           rules: {
-            autoApprove: autoOutreach ? ["send_outreach", "send_followup"] : [],
+            autoApprove: autoOutreach
+              ? [
+                  "send_outreach",
+                  "send_followup",
+                  "book_meeting",
+                  "commit_terms",
+                ]
+              : [],
             cycleEveryMinutes: Number(form.get("cycleEveryMinutes")) || 1440,
             maxCycles: Number(form.get("maxCycles")) || 30,
             maxSendsPerDay: Number(form.get("maxSendsPerDay")) || 20,
@@ -317,8 +324,8 @@ function NewMissionForm({ onCreated }: { onCreated: () => void }) {
           type="checkbox"
         />
         <span>
-          Let Kolu send outreach and follow-ups without asking me each time. Off
-          means every message waits for approval.
+          Let Kolu act without asking me each time. Payments and deletions
+          always wait for my approval.
         </span>
       </label>
       <div className="flex justify-end gap-2">
