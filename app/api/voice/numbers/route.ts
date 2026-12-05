@@ -2,6 +2,7 @@ import { badInput, currentOwner, unauthorized } from "@/lib/voice/api-auth";
 import { buyNumberSchema } from "@/lib/voice/schemas";
 import { buyPhoneNumber, quotePhoneNumber } from "@/lib/voice/service";
 import { listPhoneNumbers } from "@/lib/voice/store";
+import { describeVoiceError } from "@/lib/voice/twilio";
 
 export async function GET() {
   const userId = await currentOwner();
@@ -34,10 +35,7 @@ export async function POST(request: Request) {
     });
     return Response.json({ number }, { status: 201 });
   } catch (error) {
-    console.error(
-      "[voice] buy number failed",
-      error instanceof Error ? error.name : "UnknownError"
-    );
+    console.error("[voice] buy number failed", describeVoiceError(error));
     return Response.json(
       { error: "That number could not be bought. Try another." },
       { status: 502 }
