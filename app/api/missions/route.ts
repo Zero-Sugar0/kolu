@@ -4,7 +4,9 @@ import { startMission } from "@/lib/missions/service";
 import { listMissions } from "@/lib/missions/store";
 
 const createSchema = z.object({
+  chatId: z.uuid().nullable().optional(),
   goal: z.string().trim().min(1).max(4000),
+  modelId: z.string().min(1).max(120).optional(),
   rules: z.record(z.string(), z.unknown()).optional(),
   title: z.string().trim().min(1).max(200),
 });

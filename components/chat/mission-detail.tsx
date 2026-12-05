@@ -2,10 +2,13 @@
 
 import { ArrowLeftIcon, PauseIcon, PlayIcon, SquareIcon } from "lucide-react";
 import Link from "next/link";
+import type { ChangeEvent, FormEvent } from "react";
 import { useCallback, useState } from "react";
 import { toast } from "sonner";
 import useSWR, { useSWRConfig } from "swr";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { SidebarTrigger } from "@/components/ui/sidebar";
 import {
   EVENT_LABELS,
@@ -14,30 +17,27 @@ import {
 } from "@/lib/missions/format";
 import { fetcher } from "@/lib/utils";
 
+type Rules = {
+  autoApprove: string[];
+  cycleEveryMinutes: number;
+  maxCycles: number;
+  maxContacts: number;
+  maxSendsPerDay: number;
+  quietHours: { endHour: number; startHour: number; timeZone: string } | null;
+};
+
 type Mission = {
   cycles: number;
-  createdAt: string;
   goal: string;
   id: string;
   lastError: string | null;
-  rules: {
-    autoApprove: string[];
-    cycleEveryHours: number;
-    maxCycles: number;
-    maxContacts: number;
-    maxSendsPerDay: number;
-  };
+  modelId: string;
+  rules: Rules;
   status: string;
   title: string;
-  updatedAt: string;
 };
 
-type Event = {
-  createdAt: string;
-  id: string;
-  kind: string;
-  summary: string;
-};
+type Event = { createdAt: string; id: string; kind: string; summary: string };
 
 type Approval = {
   action: string;
@@ -51,6 +51,16 @@ type DetailResponse = {
   events: Event[];
   mission: Mission;
 };
+
+function describeInterval(minutes: number) {
+  if (minutes % 1440 === 0) {
+    return `${minutes / 1440} day${minutes === 1440 ? "" : "s"}`;
+  }
+  if (minutes % 60 === 0) {
+    return `${minutes / 60} h`;
+  }
+  return `${minutes} min`;
+}
 
 export function MissionDetail({ id }: { id: string }) {
   const { mutate } = useSWRConfig();
@@ -122,9 +132,9 @@ export function MissionDetail({ id }: { id: string }) {
           <h1 className="break-words font-semibold text-xl">{mission.title}</h1>
           <p className="text-muted-foreground text-sm">
             {STATUS_LABELS[mission.status] ?? mission.status} · {mission.cycles}{" "}
-            cycle
-            {mission.cycles === 1 ? "" : "s"} · every{" "}
-            {mission.rules.cycleEveryHours}h
+            cycle{mission.cycles === 1 ? "" : "s"} · every{" "}
+            {describeInterval(mission.rules.cycleEveryMinutes)} · model{" "}
+            {mission.modelId}
           </p>
         </div>
         {ended ? null : (
@@ -192,14 +202,9 @@ export function MissionDetail({ id }: { id: string }) {
         <p className="whitespace-pre-wrap break-words text-sm">
           {mission.goal}
         </p>
-        <p className="text-muted-foreground text-xs">
-          Limits: {mission.rules.maxSendsPerDay} sends a day,{" "}
-          {mission.rules.maxContacts} contacts in total.{" "}
-          {mission.rules.autoApprove.length > 0
-            ? `Sends without asking: ${mission.rules.autoApprove.join(", ")}.`
-            : "Every outbound message waits for your approval."}
-        </p>
       </section>
+
+      {ended ? null : <RulesEditor id={id} rules={mission.rules} />}
 
       {pending.length > 0 ? (
         <section className="flex flex-col gap-2">
@@ -237,6 +242,175 @@ export function MissionDetail({ id }: { id: string }) {
         )}
       </section>
     </div>
+  );
+}
+
+function RulesEditor({ id, rules }: { id: string; rules: Rules }) {
+  const { mutate } = useSWRConfig();
+  const browserZone = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+  const [form, setForm] = useState({
+    autoOutreach: rules.autoApprove.includes("send_outreach"),
+    cycleEveryMinutes: String(rules.cycleEveryMinutes),
+    maxCycles: String(rules.maxCycles),
+    maxSendsPerDay: String(rules.maxSendsPerDay),
+    quietEnd: String(rules.quietHours?.endHour ?? 7),
+    quietOn: rules.quietHours !== null,
+    quietStart: String(rules.quietHours?.startHour ?? 21),
+    quietZone: rules.quietHours?.timeZone ?? browserZone,
+  });
+  const [saving, setSaving] = useState(false);
+
+  const onFieldChange = useCallback((event: ChangeEvent<HTMLInputElement>) => {
+    const { checked, name, type, value } = event.target;
+    setForm((current) => ({
+      ...current,
+      [name]: type === "checkbox" ? checked : value,
+    }));
+  }, []);
+
+  const save = useCallback(
+    async (event: FormEvent<HTMLFormElement>) => {
+      event.preventDefault();
+      setSaving(true);
+      const response = await fetch(`/api/missions/${id}/rules`, {
+        body: JSON.stringify({
+          autoApprove: form.autoOutreach
+            ? ["send_outreach", "send_followup"]
+            : [],
+          cycleEveryMinutes: Number(form.cycleEveryMinutes),
+          maxCycles: Number(form.maxCycles),
+          maxSendsPerDay: Number(form.maxSendsPerDay),
+          quietHours: form.quietOn
+            ? {
+                endHour: Number(form.quietEnd),
+                startHour: Number(form.quietStart),
+                timeZone: form.quietZone,
+              }
+            : null,
+        }),
+        headers: { "Content-Type": "application/json" },
+        method: "PATCH",
+      });
+      setSaving(false);
+      if (!response.ok) {
+        toast.error("The rules could not be saved. Check the values.");
+        return;
+      }
+      toast.success("Rules saved. They apply from the next cycle.");
+      mutate(`/api/missions/${id}`);
+    },
+    [form, id, mutate]
+  );
+
+  return (
+    <form
+      className="flex flex-col gap-3 rounded-xl border border-border/60 p-4"
+      onSubmit={save}
+    >
+      <h2 className="font-medium text-sm">Rules</h2>
+      <div className="grid gap-3 sm:grid-cols-3">
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor="rule-cycle">Minutes between cycles</Label>
+          <Input
+            id="rule-cycle"
+            max={43_200}
+            min={1}
+            name="cycleEveryMinutes"
+            onChange={onFieldChange}
+            type="number"
+            value={form.cycleEveryMinutes}
+          />
+        </div>
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor="rule-max-cycles">Max cycles</Label>
+          <Input
+            id="rule-max-cycles"
+            max={200}
+            min={1}
+            name="maxCycles"
+            onChange={onFieldChange}
+            type="number"
+            value={form.maxCycles}
+          />
+        </div>
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor="rule-sends">Max sends per day</Label>
+          <Input
+            id="rule-sends"
+            max={500}
+            min={0}
+            name="maxSendsPerDay"
+            onChange={onFieldChange}
+            type="number"
+            value={form.maxSendsPerDay}
+          />
+        </div>
+      </div>
+
+      <label className="flex items-center gap-2 text-sm">
+        <input
+          checked={form.quietOn}
+          name="quietOn"
+          onChange={onFieldChange}
+          type="checkbox"
+        />
+        Quiet hours: hold cycles and sends between
+      </label>
+      {form.quietOn ? (
+        <div className="grid gap-3 sm:grid-cols-3">
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor="rule-quiet-start">Start hour (0–23)</Label>
+            <Input
+              id="rule-quiet-start"
+              max={23}
+              min={0}
+              name="quietStart"
+              onChange={onFieldChange}
+              type="number"
+              value={form.quietStart}
+            />
+          </div>
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor="rule-quiet-end">End hour (0–23)</Label>
+            <Input
+              id="rule-quiet-end"
+              max={23}
+              min={0}
+              name="quietEnd"
+              onChange={onFieldChange}
+              type="number"
+              value={form.quietEnd}
+            />
+          </div>
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor="rule-quiet-zone">Time zone</Label>
+            <Input
+              id="rule-quiet-zone"
+              name="quietZone"
+              onChange={onFieldChange}
+              value={form.quietZone}
+            />
+          </div>
+        </div>
+      ) : null}
+
+      <label className="flex items-start gap-2 text-sm">
+        <input
+          checked={form.autoOutreach}
+          className="mt-1"
+          name="autoOutreach"
+          onChange={onFieldChange}
+          type="checkbox"
+        />
+        <span>Send outreach and follow-ups without asking me each time.</span>
+      </label>
+
+      <div className="flex justify-end">
+        <Button disabled={saving} size="sm" type="submit">
+          {saving ? "Saving…" : "Save rules"}
+        </Button>
+      </div>
+    </form>
   );
 }
 

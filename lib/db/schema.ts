@@ -663,7 +663,7 @@ export const channelLinkAttempt = pgTable(
 // Its rules decide what it may do alone; anything else waits in the approval queue.
 export type MissionRulesJson = {
   autoApprove: string[];
-  cycleEveryHours: number;
+  cycleEveryMinutes: number;
   maxContacts: number;
   maxCycles: number;
   maxSendsPerDay: number;
@@ -673,6 +673,7 @@ export type MissionRulesJson = {
 export const mission = pgTable(
   "Mission",
   {
+    chatId: uuid("chatId").references(() => chat.id, { onDelete: "set null" }),
     completedAt: timestamp("completedAt", { withTimezone: true }),
     createdAt: timestamp("createdAt", { withTimezone: true })
       .notNull()
@@ -681,6 +682,9 @@ export const mission = pgTable(
     goal: text("goal").notNull(),
     id: uuid("id").primaryKey().notNull().defaultRandom(),
     lastError: text("lastError"),
+    modelId: varchar("modelId", { length: 120 })
+      .notNull()
+      .default("nvidia/nemotron-3.5-lightning-free"),
     rules: json("rules").$type<MissionRulesJson>().notNull(),
     runId: text("runId"),
     status: varchar("status", {

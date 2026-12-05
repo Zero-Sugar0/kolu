@@ -1,10 +1,12 @@
 import "server-only";
 
 import { getRun, resumeHook, start } from "workflow/api";
+import { notifyOwner } from "@/lib/missions/notify";
 import {
   isTerminal,
   missionApprovalToken,
   missionSignalToken,
+  parseMissionRules,
 } from "@/lib/missions/rules";
 import {
   createMission,
@@ -13,21 +15,59 @@ import {
   recordMissionEvent,
   setMissionStatus,
   setRunId,
+  updateMissionRules,
 } from "@/lib/missions/store";
 import { missionWorkflow } from "@/lib/missions/workflow";
 
 // Shared by the HTTP routes and the chat tools, so both start and stop a
 // mission the same way.
 export async function startMission(input: {
+  chatId?: string | null;
   goal: string;
+  modelId?: string;
   rules?: unknown;
   title: string;
   userId: string;
 }) {
   const row = await createMission(input);
+  await notifyOwner({
+    missionId: row.id,
+    text: `Started "${row.title}". It checks in every ${row.rules.cycleEveryMinutes} min, for up to ${row.rules.maxCycles} cycles. Model: ${row.modelId}.`,
+    userId: row.userId,
+  });
   const run = await start(missionWorkflow, [row.id]);
   await setRunId(row.id, run.runId);
   return { ...row, runId: run.runId };
+}
+
+// Rules are merged over the current ones and validated. The sleeping cycle is
+// woken so the new cycle length or quiet hours apply straight away.
+export async function editMissionRules(
+  id: string,
+  patch: Record<string, unknown>
+) {
+  const current = await getMission(id);
+  if (!current) {
+    return { ok: false as const, reason: "not_found" as const };
+  }
+  const rules = parseMissionRules({ ...current.rules, ...patch });
+  const row = await updateMissionRules(id, rules);
+  if (!row) {
+    return { ok: false as const, reason: "conflict" as const };
+  }
+  await recordMissionEvent({
+    kind: "rules",
+    missionId: id,
+    summary: `Rules changed: every ${rules.cycleEveryMinutes} min, up to ${rules.maxSendsPerDay} sends a day, quiet hours ${
+      rules.quietHours
+        ? `${rules.quietHours.startHour}:00 to ${rules.quietHours.endHour}:00 (${rules.quietHours.timeZone})`
+        : "off"
+    }.`,
+  });
+  await resumeHook(missionSignalToken(id), { type: "rules" }).catch(
+    () => undefined
+  );
+  return { ok: true as const, rules };
 }
 
 export async function stopMission(

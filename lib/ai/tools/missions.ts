@@ -1,6 +1,7 @@
 import { tool } from "ai";
 import { z } from "zod";
 import {
+  editMissionRules,
   pauseMission,
   resumeMission,
   startMission,
@@ -12,28 +13,53 @@ function errorMessage(error: unknown) {
   return error instanceof Error ? error.message : "Something went wrong.";
 }
 
-// Missions run in the background, so the chat can start one and walk away.
-// Every mission is scoped to the signed-in user.
-export function createMissionTools(userId: string) {
+// Missions run in the background across time, so the chat can start one and
+// walk away. Each mission is scoped to the signed-in user, uses the model the
+// owner picked in this chat, and reports back into this chat.
+export function createMissionTools(
+  userId: string,
+  { chatId, modelId }: { chatId: string; modelId: string }
+) {
+  const ownedMission = async (missionId: string) => {
+    const mission = await getMission(missionId);
+    return mission && mission.userId === userId ? mission : null;
+  };
+
   return {
     missionCreate: tool({
       description:
-        "Start a mission: a goal Kolu works toward over several days, checking in on a schedule. Use it when the owner asks Kolu to keep working on something. Outbound messages wait for the owner's approval unless the rules allow them. Give a short title and a clear goal.",
+        "Start a mission: a goal that takes time, such as work that needs waiting between steps, a check later, or pausing and resuming. Do NOT use it for one-off tasks you can finish in this chat (listing or summarising emails, answering a question, drafting something). Those you just do. Missions report progress back into this chat. Outbound messages wait for the owner's approval unless autoApprove allows them.",
       execute: async ({
         autoApprove,
-        cycleEveryHours,
+        cycleEveryMinutes,
         goal,
+        maxCycles,
         maxSendsPerDay,
         title,
       }) => {
         try {
           const mission = await startMission({
+            chatId,
             goal,
-            rules: { autoApprove, cycleEveryHours, maxSendsPerDay },
+            modelId,
+            rules: {
+              autoApprove,
+              cycleEveryMinutes,
+              maxCycles,
+              maxSendsPerDay,
+            },
             title,
             userId,
           });
-          return { mission: { id: mission.id, status: mission.status, title } };
+          return {
+            mission: {
+              cycleEveryMinutes: mission.rules.cycleEveryMinutes,
+              id: mission.id,
+              maxCycles: mission.rules.maxCycles,
+              status: mission.status,
+              title,
+            },
+          };
         } catch (error) {
           return { error: errorMessage(error) };
         }
@@ -45,8 +71,15 @@ export function createMissionTools(userId: string) {
           .describe(
             "Actions Kolu may do without asking. Leave empty to ask for each one."
           ),
-        cycleEveryHours: z.number().int().min(1).max(720).optional(),
+        cycleEveryMinutes: z
+          .number()
+          .int()
+          .min(1)
+          .max(43_200)
+          .optional()
+          .describe("Minutes to wait between cycles. Use 3 for a short test."),
         goal: z.string().min(1).max(4000),
+        maxCycles: z.number().int().min(1).max(200).optional(),
         maxSendsPerDay: z.number().int().min(0).max(500).optional(),
         title: z.string().min(1).max(200),
       }),
@@ -75,8 +108,7 @@ export function createMissionTools(userId: string) {
         "Pause a mission by id. It stops planning until it is resumed. Use it when the owner asks to hold or pause a mission.",
       execute: async ({ missionId }) => {
         try {
-          const mission = await getMission(missionId);
-          if (!mission || mission.userId !== userId) {
+          if (!(await ownedMission(missionId))) {
             return { error: "Mission not found." };
           }
           const result = await pauseMission(missionId);
@@ -93,8 +125,7 @@ export function createMissionTools(userId: string) {
       description: "Resume a paused mission by id.",
       execute: async ({ missionId }) => {
         try {
-          const mission = await getMission(missionId);
-          if (!mission || mission.userId !== userId) {
+          if (!(await ownedMission(missionId))) {
             return { error: "Mission not found." };
           }
           const result = await resumeMission(missionId);
@@ -109,11 +140,10 @@ export function createMissionTools(userId: string) {
     }),
     missionStop: tool({
       description:
-        "Stop a mission by id. It stops right away, even if it is waiting for the next cycle. Use it when the owner asks to stop or pause a mission.",
+        "Stop a mission by id. It stops right away, even if it is waiting for the next cycle. Use it when the owner asks to stop a mission.",
       execute: async ({ missionId }) => {
         try {
-          const mission = await getMission(missionId);
-          if (!mission || mission.userId !== userId) {
+          if (!(await ownedMission(missionId))) {
             return { error: "Mission not found." };
           }
           const result = await stopMission(missionId, "Stopped from chat.");
@@ -125,6 +155,35 @@ export function createMissionTools(userId: string) {
         }
       },
       inputSchema: z.object({ missionId: z.uuid() }),
+    }),
+    missionUpdateRules: tool({
+      description:
+        "Change a live mission's rules: minutes between cycles, the number of cycles, daily send limit, or quiet hours (quietHours with startHour, endHour and an IANA timeZone; use null to turn them off). Takes effect from the next cycle.",
+      execute: async ({ missionId, ...patch }) => {
+        try {
+          if (!(await ownedMission(missionId))) {
+            return { error: "Mission not found." };
+          }
+          const result = await editMissionRules(missionId, patch);
+          return result.ok ? { rules: result.rules } : { error: result.reason };
+        } catch (error) {
+          return { error: errorMessage(error) };
+        }
+      },
+      inputSchema: z.object({
+        cycleEveryMinutes: z.number().int().min(1).max(43_200).optional(),
+        maxCycles: z.number().int().min(1).max(200).optional(),
+        maxSendsPerDay: z.number().int().min(0).max(500).optional(),
+        missionId: z.uuid(),
+        quietHours: z
+          .object({
+            endHour: z.number().int().min(0).max(23),
+            startHour: z.number().int().min(0).max(23),
+            timeZone: z.string().min(1).max(64),
+          })
+          .nullable()
+          .optional(),
+      }),
     }),
   };
 }

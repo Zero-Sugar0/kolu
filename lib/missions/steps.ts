@@ -6,6 +6,7 @@ import {
   type MissionAction,
   type MissionStatus,
   parseMissionRules,
+  quietMinutesRemaining,
 } from "@/lib/missions/rules";
 import {
   beginCycle,
@@ -67,6 +68,35 @@ export async function beginCycleStep(missionId: string, cycle: number) {
   return status ?? null;
 }
 
+// Whether a mission may run now. A paused mission waits for resume. A mission in
+// quiet hours waits for them to end. Anything else is clear to run.
+export async function clearanceStep(missionId: string) {
+  "use step";
+  const row = await getMission(missionId);
+  if (
+    !row ||
+    row.status === "stopped" ||
+    row.status === "completed" ||
+    row.status === "failed"
+  ) {
+    return { clear: true, paused: false, quietMinutes: 0 };
+  }
+  if (row.status === "paused") {
+    return { clear: false, paused: true, quietMinutes: 0 };
+  }
+  const rules = parseMissionRules(row.rules);
+  const quietMinutes = quietMinutesRemaining(new Date(), rules.quietHours);
+  if (quietMinutes > 0) {
+    await recordMissionEvent({
+      kind: "quiet",
+      missionId,
+      summary: `Quiet hours are on. Holding until they end, about ${Math.ceil(quietMinutes / 60)}h from now.`,
+    });
+    return { clear: false, paused: false, quietMinutes };
+  }
+  return { clear: true, paused: false, quietMinutes: 0 };
+}
+
 export async function markWaitingStep(missionId: string) {
   "use step";
   await markWaiting(missionId);
@@ -91,6 +121,13 @@ export async function runCycleStep(
       missionId,
       summary: `Cycle ${cycle}: ${result.summary || "No update this cycle."}`,
     });
+    if (result.summary) {
+      await notifyOwner({
+        missionId,
+        text: `Cycle ${cycle} of ${mission.title}: ${result.summary}`,
+        userId: mission.userId,
+      });
+    }
     if (result.approvalIds.length > 0) {
       await notifyOwner({
         missionId,
@@ -136,7 +173,13 @@ export async function executeApprovedActionStep(approvalId: string) {
   ) {
     return { status: "skipped" as const };
   }
-  if (mission.status === "paused") {
+  if (
+    mission.status === "paused" ||
+    quietMinutesRemaining(
+      new Date(),
+      parseMissionRules(mission.rules).quietHours
+    ) > 0
+  ) {
     return { status: "held" as const };
   }
 

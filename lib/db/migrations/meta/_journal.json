@@ -127,6 +127,13 @@
       "when": 1796433985029,
       "tag": "0017_mission_phase_0",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1796436934891,
+      "tag": "0018_mission_chat_model_quiet",
+      "breakpoints": true
     }
   ]
 }

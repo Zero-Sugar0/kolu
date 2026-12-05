@@ -69,7 +69,7 @@ export function buildChatTools({
       ? createChuskyTools(userId)
       : {}),
     ...createTimerTools(userId, chatId),
-    ...(supportsTools ? createMissionTools(userId) : {}),
+    ...(supportsTools ? createMissionTools(userId, { chatId, modelId }) : {}),
     ...(forgeEnabled()
       ? {
           ...createForgeTools({ chatId, userId }),

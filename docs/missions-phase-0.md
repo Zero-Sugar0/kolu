@@ -46,9 +46,35 @@ The model also gets two internal tools: `missionNote` (progress on the timeline)
 
 Every notice is stored on the timeline. If the owner has Telegram or Slack linked, the
 same text is posted to the preferred channel. A failed post never fails the mission.
-Notices are sent when approvals are waiting and when a mission finishes.
+Notices are also written into the chat that started the mission (see "Model and chat").
 
-## Action classes (rules)
+## Rules (editable while live)
+
+Set when the mission starts, and changed any time from the mission page or with
+`missionUpdateRules` in chat. A change applies from the next cycle, and a waiting
+mission re-waits with the new interval straight away.
+
+| Rule | Meaning |
+|---|---|
+| `cycleEveryMinutes` | Minutes between cycles (1 to 43,200) |
+| `maxCycles` | The mission finishes after this many cycles, with no wait after the last one |
+| `maxSendsPerDay` / `maxContacts` | Outbound limits, checked before any send |
+| `autoApprove` | Outbound actions Kolu may do without asking |
+| `quietHours` | `{ startHour, endHour, timeZone }`. Cycles and approved sends are held until the window ends. `null` turns it off |
+
+Quiet hours are checked in the owner's time zone. A window can cross midnight
+(for example 21 to 7).
+
+## Model and chat
+
+- A mission uses the model selected in the chat that started it. Missions created
+  from `/missions` use the model in the `chat-model` cookie.
+- The chat id is stored with the mission. Its start, cycle summaries, approvals,
+  pause, resume, stop, and completion are written into that chat as assistant
+  messages, and also posted to Telegram or Slack when linked. Messages appear in
+  the chat after it reloads.
+
+## Action classes
 
 | Class | Actions | Behaviour |
 |---|---|---|
@@ -56,11 +82,19 @@ Notices are sent when approvals are waiting and when a mission finishes.
 | ask | send_outreach, send_followup, book_meeting, commit_terms | Approval queue, unless listed in `autoApprove` |
 | never | pay, share_private_data | Refused. Owners cannot switch these on |
 
-Limits per mission: `maxSendsPerDay`, `maxContacts`, `maxCycles`, `cycleEveryHours`.
-
 ## Not done yet
 
 - Contacts and deals as tables. The planner keeps contacts in the timeline for now.
-- Editing a mission's rules after it starts. Create a new mission for now.
-- Quiet hours are stored and tested, but not yet enforced by the planner.
-- Migration `0017_mission_phase_0.sql` applies on deploy. Do not run it locally.
+- Chat messages from a mission appear after a reload. They do not stream into an open chat.
+- Migrations `0017` and `0018` apply on deploy. Do not run them locally.
+
+## Quick test (run in chat)
+
+Ask Kolu: "Start a mission titled 'Pause and resume test' with the goal: 'This is a
+test. Cycle 1: call missionNote with "cycle 1 done". Cycle 2: call missionNote with
+"cycle 2 done". Cycle 3: call missionNote with "cycle 3 done", then call missionDone
+with the summary "all three cycles done".' Use cycleEveryMinutes 3 and maxCycles 3.'
+
+Expected: start notice in chat, cycle 1 now, cycle 2 after about 3 minutes, cycle 3
+after about 6, then a completion message. Pause during a wait to check it holds, and
+resume to check it continues.
