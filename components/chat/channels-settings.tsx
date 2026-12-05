@@ -217,7 +217,9 @@ function BotStatus({
             <p className="mb-1 text-[11px] font-medium text-muted-foreground">
               Active Telegram webhook
             </p>
-            <code className="block break-all text-xs">{telegram.webhookUrl}</code>
+            <code className="block break-all text-xs">
+              {telegram.webhookUrl}
+            </code>
           </div>
         ) : null}
         {telegram.pendingUpdates > 0 ? (
