@@ -632,6 +632,7 @@ export const channelLinkCode = pgTable(
 
 export type ChannelLinkCode = InferSelectModel<typeof channelLinkCode>;
 
+// Canonical Drizzle source for channel-link rate limiting. Keep migrations aligned.
 export const channelLinkAttempt = pgTable(
   "ChannelLinkAttempt",
   {

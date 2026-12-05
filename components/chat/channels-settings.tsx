@@ -198,9 +198,8 @@ function BotStatus({
     if (!telegram.webhookMatches) {
       return (
         <StatusLine tone="warn">
-          Telegram is not delivering messages to Kolu yet
-          .
-          Press Connect bot to Kolu.
+          Telegram is not delivering messages to Kolu yet. Press Connect bot to
+          Kolu.
         </StatusLine>
       );
     }
