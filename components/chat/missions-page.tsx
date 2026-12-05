@@ -173,9 +173,11 @@ function ApprovalItem({
     onDecided();
   }, [approval.id, onDecided]);
 
+  // Each block sits in normal flow: the summary, then the link, then the
+  // buttons on their own row. Nothing overlaps on a phone.
   return (
-    <div className="flex flex-col gap-3 rounded-xl border border-border/60 p-4 sm:flex-row sm:items-center">
-      <div className="min-w-0 flex-1">
+    <div className="flex flex-col gap-4 rounded-xl border border-border/60 p-4">
+      <div className="flex min-w-0 flex-col gap-2">
         <MessageResponse className="kolu-markdown text-sm">
           {approval.summary}
         </MessageResponse>
@@ -186,7 +188,7 @@ function ApprovalItem({
           Open mission
         </Link>
       </div>
-      <div className="flex gap-2">
+      <div className="flex flex-wrap gap-2">
         <Button onClick={approve} size="sm">
           <CheckIcon className="size-4" />
           Approve

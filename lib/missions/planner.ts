@@ -26,11 +26,12 @@ export type CycleResult = {
   summary: string;
 };
 
-// A cycle may use many tool calls (a long reply thread, a batch of leads). The
-// step budget and the time budget are both generous. A cycle that runs out is
-// recorded, and the next cycle carries on from the timeline.
+// A cycle runs inside one workflow step, which is one request to the route. On
+// Vercel Hobby a request may run at most 300 seconds, so a cycle stops at 240
+// seconds to leave room for its own saving. A cycle that runs out is recorded,
+// and the next cycle carries on from the timeline.
 const MAX_MODEL_STEPS = 60;
-const CYCLE_TIME_BUDGET_MS = 10 * 60 * 1000;
+const CYCLE_TIME_BUDGET_MS = 240 * 1000;
 const MAX_OWNER_FILE_CHARS = 8000;
 
 function contactFrom(input: unknown): string | null {

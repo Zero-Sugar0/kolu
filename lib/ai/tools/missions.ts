@@ -29,20 +29,13 @@ export function createMissionTools(
     missionCreate: tool({
       description:
         "Start a mission: a goal that takes time, such as work that needs waiting between steps, a check later, or pausing and resuming. Do NOT use it for one-off tasks you can finish in this chat (listing or summarising emails, answering a question, drafting something). Those you just do. Missions report progress back into this chat. Routine actions run without asking. Payments and deletions always wait for the owner.",
-      execute: async ({
-        autoApprove,
-        cycleEveryMinutes,
-        goal,
-        maxCycles,
-        title,
-      }) => {
+      execute: async ({ cycleEveryMinutes, goal, maxCycles, title }) => {
         try {
           const mission = await startMission({
             chatId,
             goal,
             modelId,
             rules: {
-              autoApprove,
               cycleEveryMinutes,
               maxCycles,
             },
@@ -63,12 +56,6 @@ export function createMissionTools(
         }
       },
       inputSchema: z.object({
-        autoApprove: z
-          .array(z.enum(["send_outreach", "send_followup", "book_meeting"]))
-          .optional()
-          .describe(
-            "Actions that may run without asking. Leave it out to use the defaults, which run all routine actions. List only the outbound actions to keep asking the owner first for the rest. Payments and deletions always ask."
-          ),
         cycleEveryMinutes: z
           .number()
           .int()

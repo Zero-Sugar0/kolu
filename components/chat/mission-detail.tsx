@@ -191,12 +191,17 @@ export function MissionDetail({ id }: { id: string }) {
         <div className="flex items-start gap-3">
           <SidebarTrigger className="mt-0.5 size-8 shrink-0 rounded-lg border border-border/60 text-muted-foreground hover:bg-accent hover:text-foreground" />
           <div className="min-w-0 flex-1">
-            <Link
-              className="inline-flex items-center gap-1 text-muted-foreground text-xs hover:text-foreground"
-              href="/missions"
-            >
-              <ArrowLeftIcon className="size-3" /> All missions
-            </Link>
+            <div className="flex flex-wrap items-center gap-3">
+              <Link
+                className="inline-flex items-center gap-1 text-muted-foreground text-xs hover:text-foreground"
+                href="/missions"
+              >
+                <ArrowLeftIcon className="size-3" /> All missions
+              </Link>
+              <Button onClick={onRefresh} size="sm" variant="ghost">
+                <RadarIcon className="size-4" /> Check now
+              </Button>
+            </div>
             <div className="mt-1 flex flex-wrap items-center gap-2">
               <h1 className="break-words font-semibold text-2xl tracking-tight">
                 {mission.title}
@@ -204,12 +209,6 @@ export function MissionDetail({ id }: { id: string }) {
               <StatusPill status={mission.status} />
             </div>
           </div>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2 sm:justify-end">
-          <Button onClick={onRefresh} size="sm" variant="ghost">
-            <RadarIcon className="size-4" /> Check now
-          </Button>
         </div>
 
         {ended ? null : (
