@@ -52,9 +52,9 @@ export function TimeZoneButton() {
   }
 
   return (
-    <div className="relative">
+    <div className="relative min-w-0">
       <Button
-        className="min-h-11"
+        className="min-h-11 w-full min-w-0 justify-start sm:w-auto"
         onClick={() => {
           setDraft(current ?? "");
           setOpen((value) => !value);
@@ -62,7 +62,9 @@ export function TimeZoneButton() {
         type="button"
         variant="outline"
       >
-        {current ? `Time zone: ${current}` : "Set time zone"}
+        <span className="truncate">
+          {current ? `Zone: ${current}` : "Set time zone"}
+        </span>
       </Button>
       {open ? (
         <div className="absolute right-0 z-20 mt-2 flex w-72 max-w-[90vw] flex-col gap-2 rounded-xl border border-border bg-popover p-3 text-popover-foreground shadow-lg">

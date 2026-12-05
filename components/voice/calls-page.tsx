@@ -82,22 +82,24 @@ export function CallsPage() {
 
   return (
     <div className="mx-auto flex w-full max-w-6xl flex-col gap-5 px-3 py-3 sm:gap-6 sm:px-5 sm:py-5 lg:px-8">
-      <header className="flex min-w-0 items-start gap-3 border-border/60 border-b pb-4">
-        <SidebarTrigger className="mt-0.5 size-8 shrink-0 rounded-lg border border-border/60 text-muted-foreground hover:bg-accent hover:text-foreground" />
-        <div className="min-w-0">
-          <h1 className="font-semibold text-2xl tracking-tight sm:text-[28px]">
-            Calls
-          </h1>
-          <p className="mt-1 max-w-2xl text-muted-foreground text-xs leading-5 sm:text-sm">
-            Your phone agents, the numbers they answer on, and every call they
-            have taken.
-          </p>
+      <header className="flex min-w-0 flex-col gap-4 border-border/60 border-b pb-4 sm:flex-row sm:items-start sm:gap-3">
+        <div className="flex min-w-0 items-start gap-3 sm:flex-1">
+          <SidebarTrigger className="mt-0.5 size-8 shrink-0 rounded-lg border border-border/60 text-muted-foreground hover:bg-accent hover:text-foreground" />
+          <div className="min-w-0">
+            <h1 className="font-semibold text-2xl tracking-tight sm:text-[28px]">
+              Calls
+            </h1>
+            <p className="mt-1 text-muted-foreground text-xs leading-5 sm:text-sm">
+              Your phone agents, the numbers they answer on, and every call they
+              have taken.
+            </p>
+          </div>
         </div>
-        <div className="ml-auto flex shrink-0 flex-wrap items-center justify-end gap-2">
+        <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:shrink-0 sm:items-center sm:justify-end">
           <TimeZoneButton />
           <TestCallButton />
           <Button
-            className="min-h-11"
+            className="col-span-2 min-h-11 sm:col-span-1"
             onClick={() => setCallOpen(true)}
             type="button"
           >

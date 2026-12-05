@@ -8,6 +8,7 @@ import {
   findCallByTwilioSid,
   getVoiceAccountBySid,
 } from "@/lib/voice/store";
+import { cleanupTestRows, TEST_CALL_PURPOSE } from "@/lib/voice/test-call";
 import { isValidTwilioSignature } from "@/lib/voice/twilio-signature";
 
 // Handles one Twilio status callback. The signature is checked with the auth
@@ -43,6 +44,9 @@ export async function handleStatusCallback(input: {
     return { ok: true };
   }
   const changed = await applyCallStatus(call.id, mapped);
+  if (call.purpose === TEST_CALL_PURPOSE) {
+    await cleanupTestRows(call.userId);
+  }
   if (changed && call.direction === "outbound") {
     await notifyOwner(
       call.userId,

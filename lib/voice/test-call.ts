@@ -8,6 +8,7 @@ import { isWithinCallingHours } from "@/lib/voice/outbound-policy";
 import { agentColumns, agentInputSchema } from "@/lib/voice/schemas";
 import { bridgeBaseUrl } from "@/lib/voice/service";
 import {
+  deleteAgentNamed,
   deleteVoiceAccount,
   getVoiceAccount,
   insertAgent,
@@ -18,40 +19,56 @@ import {
   setCallTwilioSid,
 } from "@/lib/voice/store";
 import { templateById, templateDraft } from "@/lib/voice/templates";
-import { placeCall as placeTwilioCall } from "@/lib/voice/twilio";
+import {
+  masterCredentials,
+  placeCall as placeTwilioCall,
+} from "@/lib/voice/twilio";
 
-// A temporary test that calls from one existing number on the main Twilio account,
-// with no sub-account. It is switched on by env vars and removed afterwards.
-// Remove it by unsetting VOICE_TEST_CALL_ENABLED and calling DELETE on the test route.
+// A temporary test: one call from a number on the main Twilio account to a phone
+// the owner types in. It needs only VOICE_TEST_CALL_ENABLED=true. The account
+// credentials are the ones already in TWILIO_ACCOUNT_SID and TWILIO_AUTH_TOKEN.
+// When the call ends, the temporary account row and the test agent are removed.
 export const TEST_AGENT_NAME = "Test agent";
+export const TEST_CALL_PURPOSE =
+  "Test call to check that calls and the agent work";
 
-type TestConfig = {
-  accountSid: string;
-  authToken: string;
-  from: string;
-  to: string;
-};
+const E164 = /^\+[1-9]\d{6,14}$/;
 
-export function testCallConfig(): TestConfig | null {
+export function testCallEnabled(): boolean {
   if (process.env.VOICE_TEST_CALL_ENABLED !== "true") {
-    return null;
+    return false;
   }
-  const accountSid = process.env.VOICE_TEST_ACCOUNT_SID ?? "";
-  const authToken = process.env.VOICE_TEST_AUTH_TOKEN ?? "";
-  const from = process.env.VOICE_TEST_FROM_NUMBER ?? "";
-  const to = process.env.VOICE_TEST_TO_NUMBER ?? "";
-  if (!(accountSid && authToken && from && to)) {
-    return null;
+  try {
+    masterCredentials();
+    return true;
+  } catch {
+    return false;
   }
-  return { accountSid, authToken, from, to };
+}
+
+// Removes what a test call left behind: the temporary account row for this owner
+// and the test agent. Safe to run more than once.
+export async function cleanupTestRows(userId: string): Promise<void> {
+  const existing = await getVoiceAccount(userId);
+  if (
+    existing &&
+    testCallEnabled() &&
+    existing.twilioAccountSid === masterCredentials().accountSid
+  ) {
+    await deleteVoiceAccount(userId);
+  }
+  await deleteAgentNamed(userId, TEST_AGENT_NAME);
 }
 
 export async function placeTestCall(
-  userId: string
+  userId: string,
+  input: { from: string; to: string }
 ): Promise<{ callId: string }> {
-  const config = testCallConfig();
-  if (!config) {
+  if (!testCallEnabled()) {
     throw new Error("Test calls are not enabled.");
+  }
+  if (!(E164.test(input.from) && E164.test(input.to))) {
+    throw new Error("Both numbers must start with + and the country code.");
   }
   const zone = await getUserTimeZone(userId);
   if (!zone) {
@@ -63,18 +80,19 @@ export async function placeTestCall(
     );
   }
 
-  // The bridge checks Twilio's signature with the account stored for this user,
-  // so the test account is stored for the owner while the test runs.
+  const master = masterCredentials();
+  // The bridge checks Twilio's signature with the account stored for this owner,
+  // so the main account is stored for the owner while the test runs.
   const existing = await getVoiceAccount(userId);
-  if (existing && existing.twilioAccountSid !== config.accountSid) {
+  if (existing && existing.twilioAccountSid !== master.accountSid) {
     throw new Error(
-      "This owner already has a Kolu account. Test with a different owner."
+      "This owner already has a Kolu account, so the test cannot run for them."
     );
   }
   if (!existing) {
     await insertVoiceAccount({
-      twilioAccountSid: config.accountSid,
-      twilioAuthTokenEnc: encryptSecret(config.authToken),
+      twilioAccountSid: master.accountSid,
+      twilioAuthTokenEnc: encryptSecret(master.authToken),
       userId,
     });
   }
@@ -101,47 +119,32 @@ export async function placeTestCall(
       "Introduce yourself by name and say what you can help with.",
       "Answer one or two questions from the owner, then say goodbye.",
     ],
-    purpose: "Test call to check that calls and the agent work",
+    purpose: TEST_CALL_PURPOSE,
   });
   const call = await insertCall({
     agentId: agent.id,
     brief,
     direction: "outbound",
-    fromNumber: config.from,
+    fromNumber: input.from,
     phoneNumberId: null,
     purpose: brief.purpose,
     status: "queued",
-    toNumber: config.to,
+    toNumber: input.to,
     twilioSid: null,
     userId,
   });
   try {
-    const sid = await placeTwilioCall(
-      { accountSid: config.accountSid, authToken: config.authToken },
-      {
-        from: config.from,
-        statusCallback: `${appBaseUrl()}/api/voice/status`,
-        to: config.to,
-        url: `${bridgeBaseUrl()}/twilio/voice?callId=${call.id}`,
-      }
-    );
+    const sid = await placeTwilioCall(master, {
+      from: input.from,
+      statusCallback: `${appBaseUrl()}/api/voice/status`,
+      to: input.to,
+      url: `${bridgeBaseUrl()}/twilio/voice?callId=${call.id}`,
+    });
     await setCallTwilioSid(call.id, sid);
   } catch (error) {
     await markCallFailed(call.id);
+    await cleanupTestRows(userId);
     throw error;
   }
   return { callId: call.id };
-}
-
-// Removes the temporary account row for this owner, so no test credentials stay stored.
-export async function removeTestAccount(userId: string): Promise<boolean> {
-  const config = testCallConfig();
-  const existing = await getVoiceAccount(userId);
-  if (
-    !(existing && config && existing.twilioAccountSid === config.accountSid)
-  ) {
-    return false;
-  }
-  await deleteVoiceAccount(userId);
-  return true;
 }
