@@ -4,18 +4,17 @@ import { generateText, stepCountIs, type ToolSet, tool } from "ai";
 import { z } from "zod";
 import { getLanguageModel } from "@/lib/ai/providers";
 import { getAppsAgentTools } from "@/lib/ai/tools/apps";
+import { getMemoryFile } from "@/lib/business/memory-files";
 import type { Mission, MissionEvent } from "@/lib/db/schema";
 import {
   autonomyFor,
-  checkQuota,
   classifyToolCall,
   isTerminal,
   type MissionAction,
   parseMissionRules,
 } from "@/lib/missions/rules";
+import { loadMissionIndex, readMissionReference } from "@/lib/missions/skills";
 import {
-  countContacts,
-  countSendsSince,
   createApproval,
   getMission,
   recordMissionEvent,
@@ -27,11 +26,12 @@ export type CycleResult = {
   summary: string;
 };
 
-function startOfToday() {
-  const day = new Date();
-  day.setUTCHours(0, 0, 0, 0);
-  return day;
-}
+// A cycle may use many tool calls (a long reply thread, a batch of leads). The
+// step budget and the time budget are both generous. A cycle that runs out is
+// recorded, and the next cycle carries on from the timeline.
+const MAX_MODEL_STEPS = 60;
+const CYCLE_TIME_BUDGET_MS = 10 * 60 * 1000;
+const MAX_OWNER_FILE_CHARS = 8000;
 
 function contactFrom(input: unknown): string | null {
   if (!input || typeof input !== "object") {
@@ -50,9 +50,28 @@ function describeHistory(events: MissionEvent[]) {
     .join("\n");
 }
 
+// The owner's own instructions and profile, saved in their memory files. They
+// are the owner's words, so the operator follows them.
+async function ownerContext(userId: string): Promise<string> {
+  const names = ["instructions", "profile"] as const;
+  const files = await Promise.all(
+    names.map((name) => getMemoryFile(userId, name).catch(() => undefined))
+  );
+  return names
+    .map((name, index) => {
+      const content = files[index]?.content.trim() ?? "";
+      if (!content) {
+        return `${name}: (none saved yet)`;
+      }
+      return `${name}:\n${content.slice(0, MAX_OWNER_FILE_CHARS)}`;
+    })
+    .join("\n\n");
+}
+
 // Plans one cycle. The model may call the owner's connected app tools. Each
-// call passes a gate: reads and routine actions run, payments and deletions
-// always wait for the owner, and quotas are checked before any send.
+// call passes a gate: it stops at once if the mission was stopped, paused or
+// finished, runs routine actions, and queues payments and deletions (and any
+// action the owner asked to approve) for the owner.
 export async function planCycle({
   cycle,
   events,
@@ -85,25 +104,7 @@ export async function planCycle({
       };
     }
 
-    // Payments and deletions always wait for the owner, whatever the rules say.
-    // Everything else follows the owner's rules and the daily and contact limits.
     const autonomy = autonomyFor(action, rules);
-    if (autonomy !== "confirm") {
-      const [sendsToday, contactsSoFar] = await Promise.all([
-        countSendsSince(mission.id, startOfToday()),
-        countContacts(mission.id),
-      ]);
-      const quota = checkQuota(action, { contactsSoFar, sendsToday }, rules);
-      if (!quota.allowed) {
-        await recordMissionEvent({
-          kind: "blocked",
-          missionId: mission.id,
-          summary: quota.reason,
-        });
-        return { error: quota.reason };
-      }
-    }
-
     if (autonomy === "auto") {
       const output = await run();
       if (action !== "research") {
@@ -151,7 +152,13 @@ export async function planCycle({
     } as ToolSet[string];
   }
 
+  const [index, owner] = await Promise.all([
+    loadMissionIndex(),
+    ownerContext(mission.userId),
+  ]);
+
   const result = await generateText({
+    abortSignal: AbortSignal.timeout(CYCLE_TIME_BUDGET_MS),
     // The model the owner had selected in chat when the mission started.
     model: getLanguageModel(mission.modelId),
     prompt: [
@@ -160,15 +167,18 @@ export async function planCycle({
       describeHistory(events) || "- (none yet)",
       "Decide the next useful steps and take them with the tools.",
     ].join("\n"),
-    stopWhen: stepCountIs(8),
+    stopWhen: stepCountIs(MAX_MODEL_STEPS),
     system: [
-      "You are Kolu, working on a mission for its owner.",
+      "You are Kolu, running a mission for the owner of a business.",
       `Goal: ${mission.goal}`,
-      `Limits: at most ${rules.maxSendsPerDay} outbound sends a day and ${rules.maxContacts} contacts in total.`,
-      "Read-only tools run now. Actions that send or commit anything are queued for the owner's approval. Tell the owner what you queued, and do not retry a queued action.",
+      "Operating guide. This is the index of your references. Read a reference with readMissionReference before doing that kind of work.",
+      index,
+      "Owner's context:",
+      owner,
+      "Read-only tools run now. Actions that send or commit anything run at once unless the owner asked to approve them. Payments and deletions always wait for the owner. Tell the owner what you did or queued, and do not retry a queued action.",
       "Call missionNote for progress worth keeping. Call missionDone only when the goal is fully achieved, with a short summary.",
-      "Never invent facts about people, prices or commitments. Keep each cycle focused on the next steps.",
-    ].join("\n"),
+      "Never invent facts about people, prices or commitments.",
+    ].join("\n\n"),
     tools: {
       ...gatedTools,
       missionDone: tool({
@@ -192,6 +202,20 @@ export async function planCycle({
           return { ok: true };
         },
         inputSchema: z.object({ note: z.string().min(1).max(1000) }),
+      }),
+      readMissionReference: tool({
+        description:
+          "Read one reference from the operating guide, by its name (for example outreach or crm-and-pipeline). Read it before doing that kind of work.",
+        execute: async ({ name }) => {
+          try {
+            return { content: await readMissionReference(name) };
+          } catch (error) {
+            return {
+              error: error instanceof Error ? error.message : "Not found.",
+            };
+          }
+        },
+        inputSchema: z.object({ name: z.string().min(1).max(64) }),
       }),
     },
   });

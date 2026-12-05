@@ -5,7 +5,7 @@ import {
   CheckIcon,
   PauseIcon,
   PlayIcon,
-  RefreshCwIcon,
+  RadarIcon,
   SquareIcon,
   XIcon,
 } from "lucide-react";
@@ -32,8 +32,6 @@ type Rules = {
   autoApprove: string[];
   cycleEveryMinutes: number;
   maxCycles: number;
-  maxContacts: number;
-  maxSendsPerDay: number;
   quietHours: { endHour: number; startHour: number; timeZone: string } | null;
 };
 
@@ -66,7 +64,15 @@ type DetailResponse = {
   approvals: Approval[];
   events: MissionEventRow[];
   mission: Mission;
+  nextBefore: string | null;
 };
+
+// The first page comes with the detail. Older pages are added on request, and
+// any event already shown is not repeated.
+function mergeEvents(first: MissionEventRow[], more: MissionEventRow[]) {
+  const seen = new Set(first.map((event) => event.id));
+  return [...first, ...more.filter((event) => !seen.has(event.id))];
+}
 
 function describeInterval(minutes: number) {
   if (minutes % 1440 === 0) {
@@ -101,6 +107,34 @@ export function MissionDetail({ id }: { id: string }) {
     watchUntil.current = Date.now() + WATCH_MS;
     mutate(key);
   }, [key, mutate]);
+
+  const [older, setOlder] = useState<MissionEventRow[]>([]);
+  const [olderCursor, setOlderCursor] = useState<string | null | undefined>(
+    undefined
+  );
+  const [loadingOlder, setLoadingOlder] = useState(false);
+  const cursor =
+    olderCursor === undefined ? (data?.nextBefore ?? null) : olderCursor;
+  const loadOlder = useCallback(async () => {
+    if (!cursor) {
+      return;
+    }
+    setLoadingOlder(true);
+    const response = await fetch(
+      `/api/missions/${id}/events?before=${encodeURIComponent(cursor)}`
+    );
+    setLoadingOlder(false);
+    if (!response.ok) {
+      toast.error("Older events could not be loaded.");
+      return;
+    }
+    const page = (await response.json()) as {
+      events: MissionEventRow[];
+      nextBefore: string | null;
+    };
+    setOlder((current) => mergeEvents(current, page.events));
+    setOlderCursor(page.nextBefore);
+  }, [cursor, id]);
   const [busy, setBusy] = useState(false);
   const [confirmingStop, setConfirmingStop] = useState(false);
 
@@ -146,7 +180,8 @@ export function MissionDetail({ id }: { id: string }) {
     );
   }
 
-  const { mission, events, approvals } = data;
+  const { mission, approvals } = data;
+  const events = mergeEvents(data.events, older);
   const ended = !isActiveStatus(mission.status);
   const pending = approvals.filter((approval) => approval.status === "pending");
 
@@ -173,7 +208,7 @@ export function MissionDetail({ id }: { id: string }) {
 
         <div className="flex flex-wrap items-center gap-2 sm:justify-end">
           <Button onClick={onRefresh} size="sm" variant="ghost">
-            <RefreshCwIcon className="size-4" /> Refresh
+            <RadarIcon className="size-4" /> Check now
           </Button>
         </div>
 
@@ -310,6 +345,18 @@ export function MissionDetail({ id }: { id: string }) {
             ))}
           </ol>
         )}
+        {cursor ? (
+          <div className="pt-4">
+            <Button
+              disabled={loadingOlder}
+              onClick={loadOlder}
+              size="sm"
+              variant="outline"
+            >
+              {loadingOlder ? "Loading…" : "Load older events"}
+            </Button>
+          </div>
+        ) : null}
       </Card>
     </div>
   );
@@ -379,7 +426,6 @@ function RulesEditor({ id, rules }: { id: string; rules: Rules }) {
     autoOutreach: rules.autoApprove.includes("send_outreach"),
     cycleEveryMinutes: String(rules.cycleEveryMinutes),
     maxCycles: String(rules.maxCycles),
-    maxSendsPerDay: String(rules.maxSendsPerDay),
     quietEnd: String(rules.quietHours?.endHour ?? 7),
     quietOn: rules.quietHours !== null,
     quietStart: String(rules.quietHours?.startHour ?? 21),
@@ -406,7 +452,6 @@ function RulesEditor({ id, rules }: { id: string; rules: Rules }) {
             : ["send_followup", "book_meeting"],
           cycleEveryMinutes: Number(form.cycleEveryMinutes),
           maxCycles: Number(form.maxCycles),
-          maxSendsPerDay: Number(form.maxSendsPerDay),
           quietHours: form.quietOn
             ? {
                 endHour: Number(form.quietEnd),
@@ -435,7 +480,7 @@ function RulesEditor({ id, rules }: { id: string; rules: Rules }) {
       onSubmit={save}
     >
       <h2 className="font-semibold text-base tracking-tight">Rules</h2>
-      <div className="grid gap-3 sm:grid-cols-3">
+      <div className="grid gap-3 sm:grid-cols-2">
         <Field htmlFor="rule-cycle" label="Minutes between check-ins">
           <Input
             id="rule-cycle"
@@ -456,17 +501,6 @@ function RulesEditor({ id, rules }: { id: string; rules: Rules }) {
             onChange={onFieldChange}
             type="number"
             value={form.maxCycles}
-          />
-        </Field>
-        <Field htmlFor="rule-sends" label="Max sends per day">
-          <Input
-            id="rule-sends"
-            max={500}
-            min={0}
-            name="maxSendsPerDay"
-            onChange={onFieldChange}
-            type="number"
-            value={form.maxSendsPerDay}
           />
         </Field>
       </div>

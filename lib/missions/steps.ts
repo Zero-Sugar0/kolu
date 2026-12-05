@@ -2,17 +2,13 @@ import { getAppsAgentTools } from "@/lib/ai/tools/apps";
 import { notifyOwner } from "@/lib/missions/notify";
 import { type CycleResult, planCycle } from "@/lib/missions/planner";
 import {
-  checkQuota,
   isTerminal,
-  type MissionAction,
   type MissionStatus,
   parseMissionRules,
   quietMinutesRemaining,
 } from "@/lib/missions/rules";
 import {
   beginCycle,
-  countContacts,
-  countSendsSince,
   getApproval,
   getMission,
   listMissionEvents,
@@ -107,7 +103,7 @@ export async function runCycleStep(
     return { approvalIds: [], done: true, summary: "Mission not found." };
   }
   try {
-    const events = await listMissionEvents(missionId, 15);
+    const { events } = await listMissionEvents(missionId, { limit: 15 });
     const result = await planCycle({ cycle, events, mission });
     await recordMissionEvent({
       kind: "cycle",
@@ -180,25 +176,6 @@ export async function executeApprovedActionStep(approvalId: string) {
     toolName?: string;
   };
   const toolName = payload.toolName ?? "";
-  const rules = parseMissionRules(mission.rules);
-  const [sendsToday, contactsSoFar] = await Promise.all([
-    countSendsSince(mission.id, startOfDay()),
-    countContacts(mission.id),
-  ]);
-  const quota = checkQuota(
-    approval.action as MissionAction,
-    { contactsSoFar, sendsToday },
-    rules
-  );
-  if (!quota.allowed) {
-    await recordMissionEvent({
-      kind: "blocked",
-      missionId: mission.id,
-      summary: quota.reason,
-    });
-    return { status: "blocked" as const };
-  }
-
   const tools = await getAppsAgentTools(mission.userId);
   const tool = tools[toolName];
   if (!tool?.execute) {
@@ -232,12 +209,6 @@ export async function executeApprovedActionStep(approvalId: string) {
     });
     return { status: "failed" as const };
   }
-}
-
-function startOfDay() {
-  const day = new Date();
-  day.setUTCHours(0, 0, 0, 0);
-  return day;
 }
 
 export async function readApprovalStep(approvalId: string) {

@@ -664,9 +664,7 @@ export const channelLinkAttempt = pgTable(
 export type MissionRulesJson = {
   autoApprove: string[];
   cycleEveryMinutes: number;
-  maxContacts: number;
   maxCycles: number;
-  maxSendsPerDay: number;
   quietHours: { endHour: number; startHour: number; timeZone: string } | null;
 };
 

@@ -237,7 +237,6 @@ function NewMissionForm({ onCreated }: { onCreated: () => void }) {
               : [],
             cycleEveryMinutes: Number(form.get("cycleEveryMinutes")) || 1440,
             maxCycles: Number(form.get("maxCycles")) || 30,
-            maxSendsPerDay: Number(form.get("maxSendsPerDay")) || 20,
           },
           title: String(form.get("title") ?? ""),
         }),
@@ -281,7 +280,7 @@ function NewMissionForm({ onCreated }: { onCreated: () => void }) {
           required
         />
       </div>
-      <div className="grid gap-3 sm:grid-cols-3">
+      <div className="grid gap-3 sm:grid-cols-2">
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="mission-cycle">Minutes between cycles</Label>
           <Input
@@ -301,17 +300,6 @@ function NewMissionForm({ onCreated }: { onCreated: () => void }) {
             max={200}
             min={1}
             name="maxCycles"
-            type="number"
-          />
-        </div>
-        <div className="flex flex-col gap-1.5">
-          <Label htmlFor="mission-sends">Max sends per day</Label>
-          <Input
-            defaultValue={20}
-            id="mission-sends"
-            max={500}
-            min={0}
-            name="maxSendsPerDay"
             type="number"
           />
         </div>

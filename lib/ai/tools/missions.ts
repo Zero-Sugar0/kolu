@@ -28,13 +28,12 @@ export function createMissionTools(
   return {
     missionCreate: tool({
       description:
-        "Start a mission: a goal that takes time, such as work that needs waiting between steps, a check later, or pausing and resuming. Do NOT use it for one-off tasks you can finish in this chat (listing or summarising emails, answering a question, drafting something). Those you just do. Missions report progress back into this chat. Outbound messages wait for the owner's approval unless autoApprove allows them.",
+        "Start a mission: a goal that takes time, such as work that needs waiting between steps, a check later, or pausing and resuming. Do NOT use it for one-off tasks you can finish in this chat (listing or summarising emails, answering a question, drafting something). Those you just do. Missions report progress back into this chat. Routine actions run without asking. Payments and deletions always wait for the owner.",
       execute: async ({
         autoApprove,
         cycleEveryMinutes,
         goal,
         maxCycles,
-        maxSendsPerDay,
         title,
       }) => {
         try {
@@ -46,7 +45,6 @@ export function createMissionTools(
               autoApprove,
               cycleEveryMinutes,
               maxCycles,
-              maxSendsPerDay,
             },
             title,
             userId,
@@ -69,7 +67,7 @@ export function createMissionTools(
           .array(z.enum(["send_outreach", "send_followup", "book_meeting"]))
           .optional()
           .describe(
-            "Actions Kolu may do without asking. Follow-ups and bookings already run without asking; add send_outreach only if the owner wants first messages to new contacts sent without approval."
+            "Actions that may run without asking. Leave it out to use the defaults, which run all routine actions. List only the outbound actions to keep asking the owner first for the rest. Payments and deletions always ask."
           ),
         cycleEveryMinutes: z
           .number()
@@ -80,7 +78,6 @@ export function createMissionTools(
           .describe("Minutes to wait between cycles. Use 3 for a short test."),
         goal: z.string().min(1).max(4000),
         maxCycles: z.number().int().min(1).max(200).optional(),
-        maxSendsPerDay: z.number().int().min(0).max(500).optional(),
         title: z.string().min(1).max(200),
       }),
     }),
@@ -173,7 +170,6 @@ export function createMissionTools(
       inputSchema: z.object({
         cycleEveryMinutes: z.number().int().min(1).max(43_200).optional(),
         maxCycles: z.number().int().min(1).max(200).optional(),
-        maxSendsPerDay: z.number().int().min(0).max(500).optional(),
         missionId: z.uuid(),
         quietHours: z
           .object({
