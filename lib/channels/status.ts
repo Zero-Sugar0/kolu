@@ -1,6 +1,9 @@
 import "server-only";
 
-import { photonConfigured } from "@/lib/channels/providers";
+import {
+  normalizeIMessageNumber,
+  photonConfigured,
+} from "@/lib/channels/providers";
 import {
   getPublicAppOrigin,
   registerTelegramWebhook,
@@ -35,10 +38,11 @@ export type SlackStatus = {
 
 export type PhotonStatus = {
   configured: boolean;
-  webhookSecretSet: boolean;
-  // The URL to give Photon when creating the webhook destination. Null until the
-  // deployment has a public address (PUBLIC_API_BASE_URL or Vercel's URL).
-  webhookUrl: string | null;
+  // The number people text to start a conversation. It comes from Photon's
+  // dashboard, so the operator sets it once in the environment.
+  number: string | null;
+  // Why iMessage is not ready. Logged for operators; the Channels page only says
+  // that iMessage is not set up yet.
   error: string | null;
 };
 
@@ -50,35 +54,41 @@ export type ChannelStatus = {
 };
 
 // Photon is configured by environment only: it has no public health check to
-// call, so this reports what the deployment has, and the webhook does the rest.
+// call, so this reports what the deployment has.
 export function getPhotonStatus(redisReady: boolean): PhotonStatus {
   const configured = photonConfigured();
-  const webhookSecretSet = Boolean(process.env.PHOTON_WEBHOOK_SECRET);
-  const origin = getPublicAppOrigin();
-  const webhookUrl = origin ? `${origin}/api/webhooks/photon` : null;
-  const base = { configured, webhookSecretSet, webhookUrl };
+  const rawNumber = process.env.PHOTON_IMESSAGE_NUMBER;
+  const number = normalizeIMessageNumber(rawNumber);
+  const base = { configured, number };
   if (!configured) {
     return {
       ...base,
-      error:
-        "PHOTON_PROJECT_ID and PHOTON_API_KEY are missing from the deployment.",
+      error: "PHOTON_PROJECT_ID and PHOTON_API_KEY are missing.",
     };
   }
   if (!redisReady) {
     return { ...base, error: "REDIS_URL is missing, so the bot cannot run." };
   }
-  if (!webhookSecretSet) {
+  if (!process.env.PHOTON_WEBHOOK_SECRET) {
     return {
       ...base,
       error:
-        "PHOTON_WEBHOOK_SECRET is missing. Paste the signing secret of the Photon webhook below into it.",
+        "PHOTON_WEBHOOK_SECRET is missing, so messages cannot be verified.",
     };
   }
-  if (!webhookUrl) {
+  if (!getPublicAppOrigin()) {
     return {
       ...base,
       error:
-        "Set PUBLIC_API_BASE_URL to this app's public address, so the webhook URL can be shown.",
+        "PUBLIC_API_BASE_URL is missing, so Photon has no webhook address.",
+    };
+  }
+  if (!number) {
+    return {
+      ...base,
+      error: rawNumber?.trim()
+        ? "PHOTON_IMESSAGE_NUMBER is not a full number. Use the form +15551234567."
+        : "PHOTON_IMESSAGE_NUMBER is missing, so users have no number to text.",
     };
   }
   return { ...base, error: null };

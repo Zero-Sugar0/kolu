@@ -24,3 +24,16 @@ export function photonConfigured(
 ): boolean {
   return Boolean(env.PHOTON_PROJECT_ID && env.PHOTON_API_KEY);
 }
+
+// The number people text to reach the iMessage channel. Photon shows it in full,
+// but it is often pasted with spaces, dashes or brackets. Returns the number in
+// the form users type, or null when the value is not a complete number.
+export function normalizeIMessageNumber(
+  raw: string | undefined | null
+): string | null {
+  if (!raw) {
+    return null;
+  }
+  const compact = raw.trim().replace(/[\s\-().]/g, "");
+  return /^\+[1-9]\d{6,14}$/.test(compact) ? compact : null;
+}
