@@ -66,3 +66,52 @@ brain, greeting, rules, transfer number).
   memory.
 - A Vercel request takes at most 300 seconds on Hobby. Every voice route is
   short and does not hold a call open.
+
+## Outbound call tool
+
+The agent can place a call on the business's behalf with `place_outbound_call`.
+Kolu checks each request in `lib/voice/outbound-policy.ts`:
+
+- The destination must be the number the caller dialled from (on an inbound
+  call) or the agent's transfer number. Any other number is refused.
+- The number must be in full international form (`+` and country code).
+- The business may place at most `OUTBOUND_LIMITS.perHour` calls an hour.
+- Each call is stored as an outbound `VoiceCall` on the same agent.
+
+The tool's schema lives in the Railway voice bridge, which must register it
+with Deepgram. Add this function to the bridge's agent configuration:
+
+```json
+{
+  "name": "place_outbound_call",
+  "description": "Call the caller back, or the business's own transfer number, after the caller has agreed to it. Only these two numbers are allowed.",
+  "parameters": {
+    "type": "object",
+    "properties": {
+      "to": {
+        "type": "string",
+        "description": "The number to call, in full international form, for example +233201234567."
+      },
+      "reason": {
+        "type": "string",
+        "description": "A short reason for the call, for the business's records."
+      }
+    },
+    "required": ["to"]
+  }
+}
+```
+
+The bridge posts each call to `/api/voice/bridge/tool` with `name` set to
+`place_outbound_call` and `arguments` as a JSON string, the same way it already
+handles `take_message`.
+
+## Consent
+
+Calling a person on the business's behalf is regulated. In the US, automated
+calls to a number need the recipient's prior consent. The call-back rule keeps
+calls to numbers that just called in, which is the lowest-risk case, but the
+business is still responsible for the calls its agents place. Before the tool
+is switched on for a business, it should confirm that its customers consent to
+calls, and that it keeps records of that consent. Recording a call and
+disclosing that it is automated are also not built yet.

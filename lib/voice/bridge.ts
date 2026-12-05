@@ -6,12 +6,19 @@ import {
   getPreferredChannelForUser,
   postChannelUpdate,
 } from "@/lib/channels/bot";
+import type { VoiceCall } from "@/lib/db/schema";
 import { decryptSecret } from "@/lib/voice/crypto";
+import {
+  checkOutboundDestination,
+  OUTBOUND_LIMITS,
+} from "@/lib/voice/outbound-policy";
 import type { CallConfig } from "@/lib/voice/prompt";
 import { buildCallConfig } from "@/lib/voice/prompt";
+import { startOutboundCall } from "@/lib/voice/service";
 import {
   appendMessage,
   appendTurns,
+  countRecentOutboundCalls,
   findCallByTwilioSid,
   findNumberByE164,
   finishCall,
@@ -131,15 +138,13 @@ export async function runAgentTool(input: {
   if (!call) {
     return { message: "This call is no longer open." };
   }
+  if (input.name === "place_outbound_call") {
+    return placeOutboundCall(call, parseToolArgs(input.arguments));
+  }
   if (input.name !== "take_message") {
     return { message: "There is no such function." };
   }
-  let args: Record<string, unknown> = {};
-  try {
-    args = JSON.parse(input.arguments) as Record<string, unknown>;
-  } catch {
-    args = {};
-  }
+  const args = parseToolArgs(input.arguments);
   const callerName = clip(args.caller_name, 120);
   const reason = clip(args.reason, 1000);
   const callbackNumber = clip(args.callback_number, 30) || null;
@@ -159,6 +164,68 @@ export async function runAgentTool(input: {
     `**Message from ${callerName}**\n\n${reason}${callbackNumber ? `\n\nCall back: ${callbackNumber}` : ""}`
   );
   return { message: "Message saved. The owner will get it." };
+}
+
+function parseToolArgs(text: string): Record<string, unknown> {
+  try {
+    return JSON.parse(text) as Record<string, unknown>;
+  } catch {
+    return {};
+  }
+}
+
+// The agent places a call on the business's behalf. The destination must pass
+// the policy in outbound-policy.ts, and the business has an hourly cap. The
+// call is recorded like any other outbound call.
+async function placeOutboundCall(
+  call: VoiceCall,
+  args: Record<string, unknown>
+): Promise<{ message: string }> {
+  if (!call.agentId) {
+    return { message: "This line has no agent, so no call can be placed." };
+  }
+  const [agent, number] = await Promise.all([
+    getAgentById(call.agentId),
+    findNumberByE164(call.toNumber),
+  ]);
+  if (!(agent && number)) {
+    return { message: "This line is not set up for calls. Take a message." };
+  }
+  const to = clip(args.to, 30);
+  const decision = checkOutboundDestination({
+    callerNumber: call.fromNumber,
+    direction: call.direction,
+    to,
+    transferNumber: agent.transferNumber,
+  });
+  if (!decision.ok) {
+    return { message: decision.reason };
+  }
+  const recent = await countRecentOutboundCalls(
+    call.userId,
+    new Date(Date.now() - 60 * 60 * 1000)
+  );
+  if (recent >= OUTBOUND_LIMITS.perHour) {
+    return {
+      message:
+        "The hourly limit for calls has been reached. Offer to have the team call back.",
+    };
+  }
+  try {
+    await startOutboundCall(call.userId, {
+      agentId: agent.id,
+      numberId: number.id,
+      to,
+    });
+  } catch {
+    return {
+      message: "The call could not be placed. Offer to take a message.",
+    };
+  }
+  return {
+    message:
+      "Calling now. Tell the caller you are calling them, and keep it brief.",
+  };
 }
 
 export async function saveTurns(
