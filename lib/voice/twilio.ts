@@ -90,6 +90,19 @@ export async function createSubaccount(
   return { accountSid: created.sid, authToken: created.auth_token };
 }
 
+// Closes a subaccount. Used only to undo a subaccount that was created at Twilio
+// but never recorded here, so it does not stay open and count toward the limit.
+export async function closeSubaccount(accountSid: string): Promise<void> {
+  await twilioRequest(
+    masterCredentials(),
+    `${API}/Accounts/${accountSid}.json`,
+    {
+      form: new URLSearchParams({ Status: "closed" }),
+      method: "POST",
+    }
+  );
+}
+
 export type AvailableNumber = {
   e164: string;
   locality: string | null;

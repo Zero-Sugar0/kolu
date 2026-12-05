@@ -33,12 +33,12 @@ export async function GET(request: Request) {
     return Response.json({ numbers, quote });
   } catch (error) {
     console.error("[voice] number search failed", describeVoiceError(error));
-    // Twilio rejects a bad search (for example an unknown area code) with a 400
-    // and a readable reason. Show that reason; keep everything else generic.
+    // Twilio rejects a request with a 400 and a readable reason. Show the reason;
+    // keep everything else generic.
     if (error instanceof TwilioError && error.status === 400) {
       return Response.json(
         {
-          error: `Twilio could not search those numbers: ${error.message}. Check the area code and try again.`,
+          error: `Twilio could not search those numbers: ${error.message}.`,
         },
         { status: 400 }
       );

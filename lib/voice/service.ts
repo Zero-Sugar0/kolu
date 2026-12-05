@@ -19,6 +19,7 @@ import {
 import {
   baseNumberPriceCents,
   buyNumber,
+  closeSubaccount,
   createSubaccount,
   placeCall,
   releaseNumber,
@@ -41,15 +42,30 @@ export async function ensureVoiceAccount(
       authToken: decryptSecret(existing.twilioAuthTokenEnc),
     };
   }
+  // Check the encryption key before anything is created at Twilio. A failure
+  // after creation would leave a subaccount that nothing here refers to.
+  encryptSecret("setup-check");
   const created = await createSubaccount(`Kolu ${userId.slice(0, 8)}`);
-  await insertVoiceAccount({
-    twilioAccountSid: created.accountSid,
-    twilioAuthTokenEnc: encryptSecret(created.authToken),
-    userId,
-  });
+  const undo = () => closeSubaccount(created.accountSid).catch(() => undefined);
+  try {
+    await insertVoiceAccount({
+      twilioAccountSid: created.accountSid,
+      twilioAuthTokenEnc: encryptSecret(created.authToken),
+      userId,
+    });
+  } catch (error) {
+    await undo();
+    throw error;
+  }
   const saved = await getVoiceAccount(userId);
   if (!saved) {
+    await undo();
     throw new Error("Voice account was not saved");
+  }
+  // Another request for this user may have saved first. Keep the saved one and
+  // close the duplicate, so only one subaccount is ever in use per business.
+  if (saved.twilioAccountSid !== created.accountSid) {
+    await undo();
   }
   return {
     accountSid: saved.twilioAccountSid,
