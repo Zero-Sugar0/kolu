@@ -37,9 +37,14 @@ brain, greeting, rules, transfer number).
 
 ## Agents
 
-- The voice is one of the Deepgram Aura-2 voices on the form.
+- The voice is a Flux TTS voice (`flux-…-en`, Deepgram v2). Speed 1.05 and
+  expressivity 1 are fixed for now. Agents saved with an older Aura voice use
+  the default voice.
 - The brain is one of the managed models Deepgram runs (default Claude Haiku
-  4.5). Listening uses Deepgram Flux.
+  4.5; also GPT-4.1 mini and nano, and Gemini 2.5 Flash). Listening uses Flux
+  STT with turn-taking set to end-of-turn 0.75, eager 0.55 and a 1.2 s timeout.
+- Transfer and end-of-call are deferred until the turn is confirmed, so a
+  caller who keeps talking does not hang up by accident.
 - The prompt is built from the business description, the may and must-not
   rules, the caller's number and the current time.
 - The agent can take messages (saved on the call and posted to the owner's
