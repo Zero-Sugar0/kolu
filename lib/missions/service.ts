@@ -65,6 +65,53 @@ export async function stopMission(
   return { alreadyEnded: false, ok: true as const, status: "stopped" as const };
 }
 
+export async function pauseMission(id: string) {
+  const row = await getMission(id);
+  if (!row) {
+    return { ok: false as const, reason: "not_found" as const };
+  }
+  if (isTerminal(row.status)) {
+    return { ok: false as const, reason: "conflict" as const };
+  }
+  const changed = await setMissionStatus(id, "paused");
+  if (!changed) {
+    return { ok: false as const, reason: "conflict" as const };
+  }
+  await recordMissionEvent({
+    kind: "paused",
+    missionId: id,
+    summary: "Paused by the owner.",
+  });
+  // Wakes a mission that is sleeping between cycles, so it sees the pause now.
+  await resumeHook(missionSignalToken(id), { type: "wake" }).catch(
+    () => undefined
+  );
+  return { ok: true as const, status: "paused" as const };
+}
+
+export async function resumeMission(id: string) {
+  const row = await getMission(id);
+  if (!row) {
+    return { ok: false as const, reason: "not_found" as const };
+  }
+  if (row.status !== "paused") {
+    return { ok: false as const, reason: "conflict" as const };
+  }
+  const changed = await setMissionStatus(id, "active");
+  if (!changed) {
+    return { ok: false as const, reason: "conflict" as const };
+  }
+  await recordMissionEvent({
+    kind: "resumed",
+    missionId: id,
+    summary: "Resumed by the owner.",
+  });
+  await resumeHook(missionSignalToken(id), { type: "wake" }).catch(
+    () => undefined
+  );
+  return { ok: true as const, status: "active" as const };
+}
+
 export async function decideMissionApproval(input: {
   approvalId: string;
   decision: "approved" | "rejected";

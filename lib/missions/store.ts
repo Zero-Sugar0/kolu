@@ -56,6 +56,35 @@ export function listMissions(userId: string): Promise<Mission[]> {
     .limit(100);
 }
 
+// Moves an active or waiting mission into a cycle. A paused or ended mission
+// is left alone, and the caller reads back the status it actually has.
+// Marks the end of a cycle's work as waiting, but only while the mission is
+// still active, so a pause made during the cycle is not overwritten.
+export async function markWaiting(id: string): Promise<void> {
+  await db
+    .update(mission)
+    .set({ status: "waiting", updatedAt: new Date() })
+    .where(and(eq(mission.id, id), eq(mission.status, "active")));
+}
+
+export async function beginCycle(
+  id: string,
+  cycle: number
+): Promise<string | undefined> {
+  const [row] = await db
+    .update(mission)
+    .set({ cycles: cycle, status: "active", updatedAt: new Date() })
+    .where(
+      and(eq(mission.id, id), inArray(mission.status, ["active", "waiting"]))
+    )
+    .returning({ status: mission.status });
+  if (row) {
+    return row.status;
+  }
+  const current = await getMission(id);
+  return current?.status;
+}
+
 export async function setRunId(id: string, runId: string) {
   await db
     .update(mission)
@@ -180,6 +209,17 @@ export async function decideApproval(
     )
     .returning();
   return row;
+}
+
+export function listMissionApprovals(
+  missionId: string
+): Promise<MissionApproval[]> {
+  return db
+    .select()
+    .from(missionApproval)
+    .where(eq(missionApproval.missionId, missionId))
+    .orderBy(desc(missionApproval.createdAt))
+    .limit(100);
 }
 
 export async function expireApproval(id: string) {

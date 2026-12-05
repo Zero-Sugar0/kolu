@@ -1,6 +1,11 @@
 import { tool } from "ai";
 import { z } from "zod";
-import { startMission, stopMission } from "@/lib/missions/service";
+import {
+  pauseMission,
+  resumeMission,
+  startMission,
+  stopMission,
+} from "@/lib/missions/service";
 import { getMission, listMissions } from "@/lib/missions/store";
 
 function errorMessage(error: unknown) {
@@ -64,6 +69,43 @@ export function createMissionTools(userId: string) {
         }
       },
       inputSchema: z.object({}),
+    }),
+    missionPause: tool({
+      description:
+        "Pause a mission by id. It stops planning until it is resumed. Use it when the owner asks to hold or pause a mission.",
+      execute: async ({ missionId }) => {
+        try {
+          const mission = await getMission(missionId);
+          if (!mission || mission.userId !== userId) {
+            return { error: "Mission not found." };
+          }
+          const result = await pauseMission(missionId);
+          return result.ok
+            ? { status: result.status }
+            : { error: result.reason };
+        } catch (error) {
+          return { error: errorMessage(error) };
+        }
+      },
+      inputSchema: z.object({ missionId: z.uuid() }),
+    }),
+    missionResume: tool({
+      description: "Resume a paused mission by id.",
+      execute: async ({ missionId }) => {
+        try {
+          const mission = await getMission(missionId);
+          if (!mission || mission.userId !== userId) {
+            return { error: "Mission not found." };
+          }
+          const result = await resumeMission(missionId);
+          return result.ok
+            ? { status: result.status }
+            : { error: result.reason };
+        } catch (error) {
+          return { error: errorMessage(error) };
+        }
+      },
+      inputSchema: z.object({ missionId: z.uuid() }),
     }),
     missionStop: tool({
       description:

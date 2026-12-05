@@ -4,6 +4,7 @@ import {
   autonomyFor,
   canTransition,
   checkQuota,
+  classifyToolName,
   DEFAULT_MISSION_RULES,
   isQuietHour,
   parseMissionRules,
@@ -124,5 +125,17 @@ describe("isQuietHour", () => {
 
   it("is off when no quiet hours are set", () => {
     assert.equal(isQuietHour(3, null), false);
+  });
+});
+
+describe("classifyToolName", () => {
+  it("treats reads as research, sends as outreach, and payments as never", () => {
+    assert.equal(classifyToolName("GMAIL_FETCH_EMAILS"), "research");
+    assert.equal(classifyToolName("GMAIL_SEND_EMAIL"), "send_outreach");
+    assert.equal(classifyToolName("STRIPE_CREATE_PAYMENT"), "pay");
+  });
+
+  it("treats unknown writes as commitments that ask", () => {
+    assert.equal(classifyToolName("NOTION_UPDATE_PAGE"), "commit_terms");
   });
 });

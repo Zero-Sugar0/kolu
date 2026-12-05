@@ -1,39 +1,38 @@
 import { createHook, sleep } from "workflow";
 import {
-  ACTION_CLASS,
   type ApprovalDecision,
-  autonomyFor,
-  checkQuota,
   isTerminal,
-  type MissionRules,
   type MissionSignal,
   missionApprovalToken,
   missionSignalToken,
   parseMissionRules,
 } from "@/lib/missions/rules";
 import {
-  createApprovalStep,
+  beginCycleStep,
+  executeApprovedActionStep,
   expireApprovalStep,
-  isStoppedStep,
   loadMissionStep,
-  type MissionProposal,
-  outboundUsageStep,
+  markWaitingStep,
+  missionStatusStep,
+  notifyStep,
   readApprovalStep,
   recordEventStep,
   runCycleStep,
   setStatusStep,
 } from "@/lib/missions/steps";
 
-// A mission is one durable run. It loops: plan a cycle, then wait for the next
-// cycle, a stop, or an owner decision. The wait is a durable hook plus a sleep,
-// so a redeploy does not drop it, and a stop wakes it at once.
+// A mission is one durable run that loops: plan a cycle, wait for the next one,
+// repeat. Pause and resume do not end the run. A paused run waits on its signal
+// hook with no timer, so it costs nothing until the owner resumes it. Stop
+// cancels the run from the outside.
 export async function missionWorkflow(missionId: string) {
   "use workflow";
 
   await recordEventStep(missionId, "started", "Mission started.");
 
-  for (let cycle = 1; ; cycle += 1) {
-    // biome-ignore lint/performance/noAwaitInLoops: each cycle depends on the last one
+  let cycle = 1;
+  while (true) {
+    // biome-ignore lint/performance/noAwaitInLoops: each step depends on the one before
     const current = await loadMissionStep(missionId);
     if (!current) {
       return { missionId, status: "missing" as const };
@@ -41,54 +40,96 @@ export async function missionWorkflow(missionId: string) {
     if (isTerminal(current.status)) {
       return { missionId, status: current.status };
     }
-    // Rules are stored as JSON, so they are re-validated on every cycle.
+    if (current.status === "paused") {
+      await waitWhilePaused(missionId);
+      continue;
+    }
+
     const rules = parseMissionRules(current.rules);
     if (cycle > rules.maxCycles) {
-      await setStatusStep(missionId, "completed", { cycles: cycle - 1 });
-      await recordEventStep(
-        missionId,
-        "completed",
-        "Reached the cycle limit set in the rules."
-      );
-      return { missionId, status: "completed" as const };
+      return finish(missionId, "Reached the cycle limit set in the rules.");
     }
 
-    const { proposals } = await runCycleStep(missionId, cycle);
-    // Sequential on purpose: each proposal may wait for the owner in turn.
-    for (const proposal of proposals) {
-      // biome-ignore lint/performance/noAwaitInLoops: proposals are handled one at a time
-      await handleProposal(missionId, current.userId, proposal, rules);
+    const status = await beginCycleStep(missionId, cycle);
+    if (!status || isTerminal(status) || status === "paused") {
+      continue;
     }
 
-    await setStatusStep(missionId, "waiting", { cycles: cycle });
+    const result = await runCycleStep(missionId, cycle);
+    if (result.done) {
+      return finish(missionId, `Goal reached. ${result.summary}`);
+    }
+
+    // Approvals are handled in the order they were queued.
+    for (const approvalId of result.approvalIds) {
+      // biome-ignore lint/performance/noAwaitInLoops: approvals wait for the owner one at a time
+      await handleApproval(missionId, approvalId);
+    }
+
+    await markWaitingStep(missionId);
     const signal = await waitForSignal(missionId, rules.cycleEveryHours);
     if (signal.type === "stop") {
-      await setStatusStep(missionId, "stopped");
-      await recordEventStep(
-        missionId,
-        "stopped",
-        signal.reason ?? "Stopped by the owner."
-      );
-      return { missionId, status: "stopped" as const };
+      return finishStopped(missionId, signal.reason);
     }
-    await setStatusStep(missionId, "active");
+    cycle += 1;
   }
 }
 
-// Waits for a signal or the next cycle. The stop check runs after the hook
-// exists, so a stop that arrives just before the wait is not missed.
+async function finish(missionId: string, summary: string) {
+  await setStatusStep(missionId, "completed");
+  await recordEventStep(missionId, "completed", summary);
+  await notifyStep(missionId, `Mission finished. ${summary}`);
+  return { missionId, status: "completed" as const };
+}
+
+async function finishStopped(missionId: string, reason?: string) {
+  await setStatusStep(missionId, "stopped");
+  await recordEventStep(
+    missionId,
+    "stopped",
+    reason ?? "Stopped by the owner."
+  );
+  return { missionId, status: "stopped" as const };
+}
+
+// Waits while the mission is paused. Returns when the owner resumes it, or when
+// the mission ends.
+async function waitWhilePaused(missionId: string) {
+  let paused = true;
+  while (paused) {
+    // biome-ignore lint/performance/noAwaitInLoops: each check depends on the wait before it
+    const status = await missionStatusStep(missionId);
+    paused = status === "paused";
+    if (paused) {
+      await waitForSignal(missionId, null);
+    }
+  }
+}
+
+// One wait, either for the next cycle (with a timer) or for a resume (no timer).
+// The status is read after the hook exists, so a change made just before the
+// wait is not missed.
 async function waitForSignal(
   missionId: string,
-  cycleEveryHours: number
+  cycleEveryHours: number | null
 ): Promise<MissionSignal> {
   using hook = createHook<MissionSignal>({
     token: missionSignalToken(missionId),
   });
 
-  if (await isStoppedStep(missionId)) {
-    return { reason: "Stopped before the next cycle.", type: "stop" };
+  const status = await missionStatusStep(missionId);
+  if (!status || isTerminal(status)) {
+    return { reason: "Ended before the next cycle.", type: "stop" };
   }
-
+  if (cycleEveryHours === null) {
+    if (status !== "paused") {
+      return { type: "wake" };
+    }
+    return hook.then((signal) => signal);
+  }
+  if (status === "paused") {
+    return { type: "wake" };
+  }
   return Promise.race([
     hook.then((signal) => signal),
     sleep(`${cycleEveryHours}h`).then(
@@ -97,75 +138,28 @@ async function waitForSignal(
   ]);
 }
 
-// Decides what to do with one proposed action, using the rules and quotas.
-async function handleProposal(
-  missionId: string,
-  userId: string,
-  proposal: MissionProposal,
-  rules: MissionRules
-) {
-  const autonomy = autonomyFor(proposal.action, rules);
-  if (autonomy === "never") {
-    await recordEventStep(
-      missionId,
-      "blocked",
-      `Refused: ${proposal.action} is never done by Kolu alone. ${proposal.summary}`
-    );
-    return;
-  }
-
-  const quota = checkQuota(
-    proposal.action,
-    await outboundUsageStep(missionId),
-    rules
-  );
-  if (!quota.allowed) {
-    await recordEventStep(missionId, "blocked", quota.reason, {
-      action: proposal.action,
-    });
-    return;
-  }
-
-  if (autonomy === "auto") {
-    if (ACTION_CLASS[proposal.action] === "ask") {
-      // Outbound sending is not wired yet. Logged, not sent.
-      await recordEventStep(
-        missionId,
-        "blocked",
-        `Allowed by the rules, but sending is not connected yet (Phase 1): ${proposal.summary}`,
-        { action: proposal.action }
-      );
-      return;
-    }
-    await recordEventStep(missionId, "done", proposal.summary, {
-      action: proposal.action,
-    });
-    return;
-  }
-
-  const approval = await createApprovalStep({
-    action: proposal.action,
-    missionId,
-    payload: { contact: proposal.contact, ...proposal.payload },
-    summary: proposal.summary,
-    userId,
-  });
-  await recordEventStep(missionId, "approval_requested", proposal.summary, {
-    action: proposal.action,
-    approvalId: approval.id,
-  });
-
-  const decision = await waitForApproval(approval.id);
+// Waits for the owner's decision on one approval, for up to 7 days. If the
+// decision came in before the hook existed, the stored one is used.
+async function handleApproval(missionId: string, approvalId: string) {
+  const decision = await waitForApproval(approvalId);
   await recordEventStep(
     missionId,
     decision.decision === "approved" ? "approved" : "rejected",
     decision.note ?? `${decision.decision} by the owner.`,
-    { approvalId: approval.id }
+    { approvalId }
   );
+  if (decision.decision !== "approved") {
+    return;
+  }
+
+  let outcome = await executeApprovedActionStep(approvalId);
+  while (outcome.status === "held") {
+    // biome-ignore lint/performance/noAwaitInLoops: held actions retry one at a time
+    await waitWhilePaused(missionId);
+    outcome = await executeApprovedActionStep(approvalId);
+  }
 }
 
-// Waits up to 7 days for the owner. If the decision came in before the hook
-// existed, the stored status is used instead.
 async function waitForApproval(approvalId: string): Promise<ApprovalDecision> {
   using hook = createHook<ApprovalDecision>({
     token: missionApprovalToken(approvalId),

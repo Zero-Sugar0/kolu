@@ -1,5 +1,9 @@
 import { auth } from "@/app/(auth)/auth";
-import { getMission, listMissionEvents } from "@/lib/missions/store";
+import {
+  getMission,
+  listMissionApprovals,
+  listMissionEvents,
+} from "@/lib/missions/store";
 
 export async function GET(
   _request: Request,
@@ -15,6 +19,7 @@ export async function GET(
     return Response.json({ error: "not found" }, { status: 404 });
   }
   return Response.json({
+    approvals: await listMissionApprovals(id),
     events: await listMissionEvents(id),
     mission,
   });

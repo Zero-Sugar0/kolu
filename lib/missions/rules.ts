@@ -238,3 +238,26 @@ export type ApprovalDecision = {
   decision: "approved" | "rejected";
   note?: string;
 };
+
+// Maps a tool name to the action it performs. Tool names from Composio look
+// like GMAIL_SEND_EMAIL or GOOGLECALENDAR_FIND_EVENT. Unknown writes are treated
+// as commitments, which always ask. Payment-like names are never allowed.
+const NEVER_TOOL =
+  /PAY|PAYMENT|CHARGE|TRANSFER|WITHDRAW|PURCHASE|CHECKOUT|BUY|REFUND/i;
+const READ_TOOL =
+  /GET|LIST|FIND|SEARCH|FETCH|READ|QUERY|RETRIEVE|CHECK|VIEW|LOOKUP/i;
+const OUTBOUND_TOOL =
+  /SEND|REPLY|EMAIL|MESSAGE|POST|INVITE|BOOK|SCHEDULE|CREATE_EVENT|TWEET|COMMENT/i;
+
+export function classifyToolName(name: string): MissionAction {
+  if (NEVER_TOOL.test(name)) {
+    return "pay";
+  }
+  if (READ_TOOL.test(name)) {
+    return "research";
+  }
+  if (OUTBOUND_TOOL.test(name)) {
+    return "send_outreach";
+  }
+  return "commit_terms";
+}

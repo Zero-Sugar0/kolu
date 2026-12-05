@@ -1,50 +1,66 @@
-# Missions, Phase 0: durable run, stop, approval queue
+# Missions: how they run
 
-Phase 0 is the foundation for missions. It runs a goal as a durable workflow,
-lets the owner stop it at any time, and holds every outbound action for
-approval. It does not send anything yet. Sending, the planner and the UI come next.
+A mission is a goal Kolu works toward over days. It plans in cycles, waits between
+them, asks the owner before anything outbound, and can be paused, resumed, or
+stopped at any time.
 
-## What is built
+## Where to find it
 
-| Piece | Where |
-|---|---|
-| Tables `Mission`, `MissionEvent`, `MissionApproval` | `lib/db/schema.ts`, migration `0017_mission_phase_0.sql` (not applied locally; applies on deploy) |
-| Rules: statuses, action classes, quotas, quiet hours | `lib/missions/rules.ts` (pure, tested in `rules.test.ts`) |
-| Durable run: cycle loop, sleep, stop signal, approval wait | `lib/missions/workflow.ts` (`"use workflow"`) |
-| Steps: one database read or write each | `lib/missions/steps.ts` (`"use step"`) |
-| Store queries | `lib/missions/store.ts` |
-| Start, stop, decide, shared by routes and chat | `lib/missions/service.ts` |
-| HTTP | `app/api/missions` (list, create), `[id]` (detail), `[id]/stop`, `approvals` (pending), `approvals/[id]` (decide) |
-| Chat tools | `lib/ai/tools/missions.ts`: `missionCreate`, `missionList`, `missionStop` |
+- Sidebar: **Missions**. `/missions` lists missions and the approval queue.
+- `/missions/[id]` shows the goal, limits, pending approvals, the timeline, and the
+  Pause, Resume and Stop controls.
+- In chat: `missionCreate`, `missionList`, `missionPause`, `missionResume`, `missionStop`.
 
-## Durable shape
+## Durable shape (`lib/missions/workflow.ts`)
 
-- Each cycle runs one step, then waits. The wait is `createHook` on the token
-  `mission:<id>:signal`, raced against `sleep(cycleEveryHours)`.
-- Stop cancels the run, sets status `stopped`, and resumes the signal hook. A
-  stop that lands just before the hook exists is caught by a status check after
-  the hook is created.
-- An ask-class action creates an approval row and waits on
-  `mission-approval:<approvalId>` for up to 7 days. If the owner decides before
-  the hook exists, the stored decision is used.
-- Status moves go through `canTransition`. A stopped, completed or failed mission
-  cannot be revived by a late step.
+- One workflow run per mission. Each cycle: plan (`runCycleStep`), handle approvals,
+  then wait for the next cycle.
+- The wait is a durable hook (`mission:<id>:signal`) raced against `sleep(cycleEveryHours)`.
+- **Pause** sets status `paused` and wakes the wait. The run then waits on the hook
+  with no timer, so it costs nothing until **Resume**. A pause does not use up a cycle.
+- **Stop** cancels the run from outside, sets status `stopped`, and wakes the hook.
+- An approval waits on `mission-approval:<id>` for up to 7 days. An approved action
+  that is reached while the mission is paused is held until resume.
+- Status changes go through `canTransition`, so a late step cannot revive a stopped mission.
 
-## Action classes
+## Planner (`lib/missions/planner.ts`)
+
+Each cycle calls the model (`openai/gpt-6-luna`) with the goal, the rules, and the
+last 15 timeline events. It can call the owner's connected app tools (Composio).
+Every call goes through a gate:
+
+| Tool name pattern | Action class | Behaviour |
+|---|---|---|
+| read (GET, LIST, FIND, SEARCH, …) | research | Runs now |
+| payment-like (PAY, CHARGE, TRANSFER, …) | pay | Refused, always |
+| outbound (SEND, REPLY, EMAIL, INVITE, BOOK, …) | send_outreach | Asks, unless the owner allowed it; checked against daily and contact limits |
+| any other write | commit_terms | Asks |
+
+Queued actions are not retried by the model. They run after the owner approves,
+in `executeApprovedActionStep`, which checks the mission status and the limits again.
+
+The model also gets two internal tools: `missionNote` (progress on the timeline) and
+`missionDone` (ends the mission with a summary).
+
+## Notifications
+
+Every notice is stored on the timeline. If the owner has Telegram or Slack linked, the
+same text is posted to the preferred channel. A failed post never fails the mission.
+Notices are sent when approvals are waiting and when a mission finishes.
+
+## Action classes (rules)
 
 | Class | Actions | Behaviour |
 |---|---|---|
 | auto | research, draft | Done and logged |
-| ask | send_outreach, send_followup, book_meeting, commit_terms | Approval queue, unless the owner added the action to `autoApprove` |
-| never | pay, share_private_data | Refused. The owner cannot switch these on |
+| ask | send_outreach, send_followup, book_meeting, commit_terms | Approval queue, unless listed in `autoApprove` |
+| never | pay, share_private_data | Refused. Owners cannot switch these on |
 
-Outbound sends are capped by `maxSendsPerDay` and `maxContacts`. A quota hit is
-logged as `blocked`, not queued.
+Limits per mission: `maxSendsPerDay`, `maxContacts`, `maxCycles`, `cycleEveryHours`.
 
-## Not in Phase 0
+## Not done yet
 
-- Planner: `runCycleStep` records the cycle and proposes nothing yet.
-- Sending through email, Slack, Telegram, or the calendar.
-- Approval UI in the workbook. Approvals are listed and decided through the API.
-- Contacts and deals as tables. Phase 1 adds them with the first outreach.
-- Migration `0017` must be applied on deploy (do not run it locally).
+- Contacts and deals as tables. The planner keeps contacts in the timeline for now.
+- Editing a mission's rules after it starts. Create a new mission for now.
+- Quiet hours are stored and tested, but not yet enforced by the planner.
+- Migration `0017_mission_phase_0.sql` applies on deploy. Do not run it locally.
