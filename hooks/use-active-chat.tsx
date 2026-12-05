@@ -328,8 +328,10 @@ export function ActiveChatProvider({ children }: { children: ReactNode }) {
   useAutoResume({
     autoResume: !isNewChat && !!chatData,
     initialMessages,
+    messages,
     resumeStream,
     setMessages,
+    status,
   });
 
   const isReadonly = isNewChat ? false : (chatData?.isReadonly ?? false);
