@@ -76,12 +76,14 @@ export function CallsPage() {
   const [tab, setTab] = useState<Tab>("activity");
 
   return (
-    <div className="mx-auto flex w-full max-w-5xl flex-col gap-6 px-4 py-6 md:px-8">
-      <header className="flex items-start gap-3 border-border/60 border-b pb-5">
-        <SidebarTrigger className="mt-0.5 size-9 shrink-0 rounded-lg border border-border/60 text-muted-foreground hover:bg-accent hover:text-foreground" />
+    <div className="mx-auto flex w-full max-w-6xl flex-col gap-5 px-3 py-3 sm:gap-6 sm:px-5 sm:py-5 lg:px-8">
+      <header className="flex min-w-0 items-start gap-3 border-border/60 border-b pb-4">
+        <SidebarTrigger className="mt-0.5 size-8 shrink-0 rounded-lg border border-border/60 text-muted-foreground hover:bg-accent hover:text-foreground" />
         <div className="min-w-0">
-          <h1 className="font-semibold text-xl tracking-tight">Calls</h1>
-          <p className="mt-1 text-muted-foreground text-sm">
+          <h1 className="font-semibold text-2xl tracking-tight sm:text-[28px]">
+            Calls
+          </h1>
+          <p className="mt-1 max-w-2xl text-muted-foreground text-xs leading-5 sm:text-sm">
             Your phone agents, the numbers they answer on, and every call they
             have taken.
           </p>
@@ -181,7 +183,7 @@ function ActivityPanel({ onOpenNumbers }: { onOpenNumbers: () => void }) {
                     {formatWhen(call.startedAt)}
                   </span>
                 </span>
-                <span className="hidden shrink-0 flex-col items-end gap-1 sm:flex">
+                <span className="flex shrink-0 flex-col items-end gap-1">
                   <span
                     className={cn(
                       "rounded-full px-2 py-0.5 text-xs",
