@@ -16,7 +16,10 @@ import {
   findChannelConnection,
   updateChannelThread,
 } from "@/lib/channels/connections";
-import { parseChannelLinkCommand } from "@/lib/channels/link-code";
+import {
+  parseChannelLinkCommand,
+  slashCommandText,
+} from "@/lib/channels/link-code";
 import { db, saveMessages, setLastChatId } from "@/lib/db/queries";
 import { channelConnection, type DBMessage, message } from "@/lib/db/schema";
 
@@ -70,7 +73,7 @@ async function postPairingInstructions(
 
 async function handleChannelMessage(
   thread: Thread,
-  incoming: Message,
+  incoming: InboundMessage,
   channel: Channel,
   onStage?: (stage: string) => void
 ) {
@@ -225,7 +228,9 @@ async function handleChannelMessage(
         },
       ],
     });
-    await thread.post(reply);
+    // Markdown, so each platform renders bold, lists and links. Slack gets its
+    // own mrkdwn and Telegram its own formatting from the adapter.
+    await thread.post({ markdown: reply });
   } catch (error) {
     console.error("[channels] agent turn failed", {
       connectionId: existing.id,
@@ -249,7 +254,15 @@ async function handleChannelMessage(
   }
 }
 
-channelBot.onDirectMessage(async (thread, incoming, channel) => {
+// What the handler needs from an incoming message. Plain messages pass the
+// adapter's message; slash commands pass a message built from the command.
+type InboundMessage = Pick<Message, "author" | "text">;
+
+async function handleInbound(
+  thread: Thread,
+  incoming: InboundMessage,
+  channel: Channel
+): Promise<void> {
   let stage = "initialize";
   try {
     await handleChannelMessage(thread, incoming, channel, (nextStage) => {
@@ -298,7 +311,31 @@ channelBot.onDirectMessage(async (thread, incoming, channel) => {
       });
     }
   }
-});
+}
+
+channelBot.onDirectMessage((thread, incoming, channel) =>
+  handleInbound(thread, incoming, channel)
+);
+
+// Telegram reads a message that starts with "/" as a bot command. "/link CODE"
+// and "/start" therefore never reach onDirectMessage, and the bot stayed silent.
+// They are routed here and handled exactly like a plain message.
+for (const command of ["/link", "/start"]) {
+  channelBot.onSlashCommand(command, (event) => {
+    console.info("[channels] slash command received", {
+      command,
+      provider: getProvider(event.channel.id),
+    });
+    return handleInbound(
+      channelBot.thread(event.channel.id),
+      {
+        author: event.user,
+        text: slashCommandText(event.command, event.text),
+      },
+      event.channel
+    );
+  });
+}
 
 export async function postChannelUpdate({
   threadId,
