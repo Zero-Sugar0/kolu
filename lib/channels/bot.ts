@@ -58,9 +58,13 @@ function textFromParts(parts: DBMessage["parts"]) {
     .join("\n");
 }
 
-async function postPairingInstructions(thread: Thread) {
+async function postPairingInstructions(
+  thread: Thread,
+  provider: ChannelProvider
+) {
+  const command = provider === "telegram" ? "/link CODE" : "link CODE";
   await thread.post(
-    "To link this conversation, open Kolu → Settings → Channels, generate a one-time code, then send `link CODE` here. The code expires after 10 minutes and can only be used once."
+    `To link this conversation, open Kolu → Settings → Channels, generate a one-time code, then send \`${command}\` here. The code expires after 10 minutes and can only be used once.`
   );
 }
 
@@ -79,6 +83,7 @@ async function handleChannelMessage(
     hasSender: Boolean(externalUserId),
     isBot: Boolean(incoming.author?.isBot),
     provider,
+    threadId: thread.id,
   });
 
   if (
@@ -139,7 +144,7 @@ async function handleChannelMessage(
   }
 
   if (!existing) {
-    await postPairingInstructions(thread);
+    await postPairingInstructions(thread, provider);
     return;
   }
 
@@ -237,7 +242,30 @@ async function handleChannelMessage(
   }
 }
 
-channelBot.onDirectMessage(handleChannelMessage);
+channelBot.onDirectMessage(async (thread, incoming, channel) => {
+  try {
+    await handleChannelMessage(thread, incoming, channel);
+  } catch (error) {
+    // A database failure during pairing used to reject the handler before it
+    // reached the agent-turn catch, making the bot appear to ignore the code.
+    console.error("[channels] inbound handler failed", {
+      errorName: error instanceof Error ? error.name : "UnknownError",
+      provider: getProvider(thread.id),
+      threadId: thread.id,
+    });
+    try {
+      await thread.post(
+        "I received your message, but couldn't complete that step because of a temporary Kolu error. Please try again in a moment."
+      );
+    } catch (replyError) {
+      console.error("[channels] failed to post inbound error reply", {
+        errorName:
+          replyError instanceof Error ? replyError.name : "UnknownError",
+        threadId: thread.id,
+      });
+    }
+  }
+});
 
 export async function postChannelUpdate({
   threadId,
