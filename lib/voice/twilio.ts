@@ -32,7 +32,7 @@ export class TwilioError extends Error {
   }
 }
 
-function masterCredentials(): TwilioCredentials {
+export function masterCredentials(): TwilioCredentials {
   const accountSid = process.env.TWILIO_ACCOUNT_SID;
   const authToken = process.env.TWILIO_AUTH_TOKEN;
   if (!(accountSid && authToken)) {

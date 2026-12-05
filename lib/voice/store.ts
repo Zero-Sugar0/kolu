@@ -374,3 +374,14 @@ export async function getVoiceAccountBySid(accountSid: string) {
     .limit(1);
   return row;
 }
+
+export async function deleteVoiceAccount(userId: string) {
+  await db.delete(voiceAccount).where(eq(voiceAccount.userId, userId));
+}
+
+// Removes an agent by name. Calls that used it keep their records (the link is cleared).
+export async function deleteAgentNamed(userId: string, name: string) {
+  await db
+    .delete(voiceAgent)
+    .where(and(eq(voiceAgent.userId, userId), eq(voiceAgent.name, name)));
+}
