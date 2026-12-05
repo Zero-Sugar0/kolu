@@ -176,6 +176,8 @@ export async function planCycle({
       index,
       "Owner's context:",
       owner,
+      `This is cycle ${cycle} of ${rules.maxCycles}. Do only the steps for this cycle. A goal that lists steps by cycle number is split across cycles, and the waits between cycles are real: do not do a later cycle's work now, and do not write its notes early.`,
+      "Call missionDone only when the whole goal is complete. If this cycle is not the last one and the goal still has steps left, end the cycle without it.",
       "Read-only tools run now. Actions that send or commit anything run at once unless the owner asked to approve them. Payments and deletions always wait for the owner. Tell the owner what you did or queued, and do not retry a queued action.",
       "Call missionNote for progress worth keeping. Call missionDone only when the goal is fully achieved, with a short summary.",
       "Never invent facts about people, prices or commitments.",
