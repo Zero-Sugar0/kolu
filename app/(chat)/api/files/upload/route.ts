@@ -46,15 +46,16 @@ export async function POST(request: Request) {
 
     const filename = (formData.get("file") as File).name;
     const safeName = filename.replace(/[^a-zA-Z0-9._-]/g, "_");
-    const fileBuffer = await file.arrayBuffer();
 
     try {
-      const data = await put(`${safeName}`, fileBuffer, {
+      const data = await put(safeName, file, {
         access: "public",
+        contentType: file.type,
       });
 
       return NextResponse.json(data);
-    } catch {
+    } catch (error) {
+      console.error("[upload] Blob put failed", error);
       return NextResponse.json({ error: "Upload failed" }, { status: 500 });
     }
   } catch {
