@@ -5,9 +5,12 @@ import { describeVoiceError, TwilioError } from "@/lib/voice/twilio";
 describe("describeVoiceError", () => {
   it("reports the Twilio status without any credentials", () => {
     const text = describeVoiceError(
-      new TwilioError(401, "Twilio responded 401")
+      new TwilioError(400, "Invalid AreaCode", 21_211)
     );
-    assert.equal(text, "TwilioError status=401");
+    assert.equal(
+      text,
+      "TwilioError status=400 code=21211 message=Invalid AreaCode"
+    );
   });
 
   it("keeps the error name and a short message for other failures", () => {

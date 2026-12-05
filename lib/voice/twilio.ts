@@ -12,7 +12,7 @@ export type TwilioCredentials = { accountSid: string; authToken: string };
 // without the auth token or any caller data.
 export function describeVoiceError(error: unknown): string {
   if (error instanceof TwilioError) {
-    return `TwilioError status=${error.status}`;
+    return `TwilioError status=${error.status} code=${error.code ?? "none"} message=${error.message}`;
   }
   if (error instanceof Error) {
     return `${error.name}: ${error.message.slice(0, 200)}`;
@@ -21,12 +21,14 @@ export function describeVoiceError(error: unknown): string {
 }
 
 export class TwilioError extends Error {
+  code: number | null;
   status: number;
 
-  constructor(status: number, message: string) {
+  constructor(status: number, message: string, code: number | null = null) {
     super(message);
     this.name = "TwilioError";
     this.status = status;
+    this.code = code;
   }
 }
 
@@ -57,9 +59,15 @@ async function twilioRequest<T>(
     return null;
   }
   if (!response.ok) {
+    // Twilio's error body names the rejected parameter. It holds no credentials.
+    const body = (await response.json().catch(() => null)) as {
+      code?: number;
+      message?: string;
+    } | null;
     throw new TwilioError(
       response.status,
-      `Twilio responded ${response.status}`
+      body?.message?.slice(0, 200) ?? `Twilio responded ${response.status}`,
+      typeof body?.code === "number" ? body.code : null
     );
   }
   return (await response.json()) as T;
