@@ -34,3 +34,9 @@ export function isChannelLinkCodeUsable({
 export function isChannelLinkRateLimited(attempts: number) {
   return attempts > CHANNEL_LINK_MAX_ATTEMPTS;
 }
+
+// Rebuilds the text of a slash command, so "/link" and its code can be read by
+// the same parser as a plain "link CODE" message.
+export function slashCommandText(command: string, args: string): string {
+  return [command, args].filter(Boolean).join(" ").trim();
+}
