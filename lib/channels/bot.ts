@@ -71,8 +71,10 @@ async function postPairingInstructions(
 async function handleChannelMessage(
   thread: Thread,
   incoming: Message,
-  channel: Channel
+  channel: Channel,
+  onStage?: (stage: string) => void
 ) {
+  onStage?.("read_inbound_message");
   const provider = getProvider(thread.id);
   const externalUserId = incoming.author?.userId;
   const externalTenantId = channel?.id;
@@ -95,6 +97,7 @@ async function handleChannelMessage(
     return;
   }
 
+  onStage?.("find_existing_connection");
   const existing = await findChannelConnection({
     externalTenantId,
     externalUserId,
@@ -103,6 +106,7 @@ async function handleChannelMessage(
   const linkCode = parseChannelLinkCommand(inboundText);
 
   if (linkCode) {
+    onStage?.("process_link_code");
     if (existing) {
       await thread.post(
         "This account is already linked. You can manage or revoke it in Kolu Settings → Channels."
@@ -110,6 +114,7 @@ async function handleChannelMessage(
       return;
     }
 
+    onStage?.("consume_link_code_database_transaction");
     const result = await consumeChannelLinkCode({
       code: linkCode,
       externalTenantId,
@@ -136,7 +141,9 @@ async function handleChannelMessage(
       return;
     }
 
+    onStage?.("subscribe_linked_thread");
     await thread.subscribe();
+    onStage?.("send_link_confirmation");
     await thread.post(
       "Linked. This conversation now shares your Kolu chat history. You can continue here or on the web."
     );
@@ -243,14 +250,28 @@ async function handleChannelMessage(
 }
 
 channelBot.onDirectMessage(async (thread, incoming, channel) => {
+  let stage = "initialize";
   try {
-    await handleChannelMessage(thread, incoming, channel);
+    await handleChannelMessage(thread, incoming, channel, (nextStage) => {
+      stage = nextStage;
+    });
   } catch (error) {
-    // A database failure during pairing used to reject the handler before it
-    // reached the agent-turn catch, making the bot appear to ignore the code.
+    const errorDetails =
+      error instanceof Error
+        ? {
+            errorCode:
+              "code" in error && typeof error.code === "string"
+                ? error.code
+                : undefined,
+            errorMessage: error.message.slice(0, 600),
+            errorStack: error.stack?.split("\n").slice(0, 6).join("\n"),
+            errorName: error.name,
+          }
+        : { errorMessage: String(error).slice(0, 600), errorName: "UnknownError" };
     console.error("[channels] inbound handler failed", {
-      errorName: error instanceof Error ? error.name : "UnknownError",
+      ...errorDetails,
       provider: getProvider(thread.id),
+      stage,
       threadId: thread.id,
     });
     try {
