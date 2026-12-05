@@ -134,6 +134,13 @@
       "when": 1796436934891,
       "tag": "0018_mission_chat_model_quiet",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1796476075485,
+      "tag": "0019_repair_channel_link_attempt",
+      "breakpoints": true
     }
   ]
 }
