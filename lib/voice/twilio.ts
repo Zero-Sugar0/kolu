@@ -8,6 +8,17 @@ import { FALLBACK_BASE_CENTS } from "@/lib/voice/pricing";
 const API = "https://api.twilio.com/2010-04-01";
 
 export type TwilioCredentials = { accountSid: string; authToken: string };
+// Logs enough to tell a Twilio rejection from a configuration or database fault,
+// without the auth token or any caller data.
+export function describeVoiceError(error: unknown): string {
+  if (error instanceof TwilioError) {
+    return `TwilioError status=${error.status}`;
+  }
+  if (error instanceof Error) {
+    return `${error.name}: ${error.message.slice(0, 200)}`;
+  }
+  return "UnknownError";
+}
 
 export class TwilioError extends Error {
   status: number;
