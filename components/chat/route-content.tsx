@@ -13,7 +13,6 @@ export function ChatRouteContent({ children }: { children: ReactNode }) {
     normalizedPath === "/workbook" ||
     normalizedPath === "/apps" ||
     normalizedPath === "/meetings" ||
-    normalizedPath === "/calls" ||
     normalizedPath.startsWith("/missions");
 
   if (isStandaloneRoute) {
