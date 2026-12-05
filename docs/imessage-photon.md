@@ -56,15 +56,6 @@ from the platform (Kolu's own history is used).
   send them.
 - Replies are Markdown. Photon drops raw HTML.
 
-## Serverless without a webhook
-
-Webhooks are the default. A process without a public URL can receive messages
-through Photon's WebSocket gateway instead. The route
-`/api/photon/gateway` opens a listener when called with
-`Authorization: Bearer $CRON_SECRET`. Call it from a scheduler more often than
-a listener lasts (10 minutes). Set `CRON_SECRET` first, so only the scheduler
-can start listeners on the API key.
-
 ## Test it
 
 1. Generate a code in Settings and send `link CODE` from your own phone.
