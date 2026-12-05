@@ -39,14 +39,12 @@ const channelDetails = {
     instructions:
       "Open a direct message with your installed Slack bot and send the command.",
     label: "Slack",
-    webhookPath: "/api/webhooks/slack",
   },
   telegram: {
     command: (code: string) => `/link ${code}`,
     instructions:
       "Open a private chat with your Telegram bot, press Start, then send the command.",
     label: "Telegram",
-    webhookPath: "/api/webhooks/telegram",
   },
 } as const;
 
@@ -201,7 +199,7 @@ function BotStatus({
       return (
         <StatusLine tone="warn">
           Telegram is not delivering messages to Kolu yet
-          {telegram.webhookUrl ? ` (it points to ${telegram.webhookUrl})` : ""}.
+          .
           Press Connect bot to Kolu.
         </StatusLine>
       );
@@ -212,16 +210,6 @@ function BotStatus({
           Live as {telegram.bot ?? "your bot"}. Telegram delivers messages to
           Kolu.
         </StatusLine>
-        {telegram.webhookUrl ? (
-          <div className="rounded-md bg-muted px-2 py-1.5">
-            <p className="mb-1 text-[11px] font-medium text-muted-foreground">
-              Active Telegram webhook
-            </p>
-            <code className="block break-all text-xs">
-              {telegram.webhookUrl}
-            </code>
-          </div>
-        ) : null}
         {telegram.pendingUpdates > 0 ? (
           <StatusLine tone="warn">
             {telegram.pendingUpdates} message
@@ -248,10 +236,6 @@ function BotStatus({
         Slack accepted the bot token for {slack.bot ?? "your bot"}
         {slack.workspace ? ` in ${slack.workspace}` : ""}.
       </StatusLine>
-      <code className="block break-all rounded-md bg-muted px-2 py-1.5 text-xs">
-        {slack.expectedUrl ??
-          "Set PUBLIC_API_BASE_URL to show the Slack webhook URL."}
-      </code>
     </div>
   );
 }
@@ -327,8 +311,8 @@ function ProviderCard({
       </div>
       {ready ? null : (
         <p className="mt-3 text-xs leading-relaxed text-muted-foreground">
-          Set the bot credentials in your deployment environment. Webhook route:{" "}
-          <code>{details.webhookPath}</code>
+          Set the bot credentials in your deployment environment to enable this
+          channel.
         </p>
       )}
       {entry ? (
