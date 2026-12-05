@@ -2,9 +2,10 @@
 
 import { isToday, isYesterday, subMonths, subWeeks } from "date-fns";
 import { motion } from "framer-motion";
+import { ChevronDownIcon } from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
 import type { User } from "next-auth";
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 import useSWRInfinite from "swr/infinite";
 import {
@@ -18,6 +19,11 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from "@/components/ui/collapsible";
+import {
   SidebarGroup,
   SidebarGroupContent,
   SidebarGroupLabel,
@@ -25,7 +31,7 @@ import {
   useSidebar,
 } from "@/components/ui/sidebar";
 import type { Chat } from "@/lib/db/schema";
-import { fetcher } from "@/lib/utils";
+import { cn, fetcher } from "@/lib/utils";
 import { LoaderIcon } from "./icons";
 import { ChatItem } from "./sidebar-history-item";
 
@@ -36,6 +42,8 @@ type GroupedChats = {
   lastMonth: Chat[];
   older: Chat[];
 };
+
+const HISTORY_OPEN_KEY = "sidebar_history_open";
 
 export type ChatHistory = {
   chats: Chat[];
@@ -102,6 +110,19 @@ export function SidebarHistory({ user }: { user: User | undefined }) {
   const { setOpenMobile } = useSidebar();
   const pathname = usePathname();
   const id = pathname?.startsWith("/chat/") ? pathname.split("/")[2] : null;
+  const [historyOpen, setHistoryOpen] = useState(true);
+
+  useEffect(() => {
+    const saved = window.localStorage.getItem(HISTORY_OPEN_KEY);
+    if (saved !== null) {
+      setHistoryOpen(saved === "1");
+    }
+  }, []);
+
+  const handleHistoryOpenChange = useCallback((open: boolean) => {
+    setHistoryOpen(open);
+    window.localStorage.setItem(HISTORY_OPEN_KEY, open ? "1" : "0");
+  }, []);
 
   const {
     data: paginatedChatHistories,
@@ -224,122 +245,138 @@ export function SidebarHistory({ user }: { user: User | undefined }) {
   return (
     <>
       <SidebarGroup className="group-data-[collapsible=icon]:hidden">
-        <SidebarGroupLabel className="text-[10px] font-semibold uppercase tracking-[0.12em] text-sidebar-foreground/70">
-          History
-        </SidebarGroupLabel>
-        <SidebarGroupContent>
-          <SidebarMenu>
-            {paginatedChatHistories
-              ? (() => {
-                  const chatsFromHistory = paginatedChatHistories.flatMap(
-                    (paginatedChatHistory) => paginatedChatHistory.chats
-                  );
+        <Collapsible onOpenChange={handleHistoryOpenChange} open={historyOpen}>
+          <CollapsibleTrigger asChild>
+            <button
+              aria-expanded={historyOpen}
+              className="flex min-h-11 w-full items-center justify-between rounded-md px-2 text-left font-semibold text-[10px] text-sidebar-foreground/70 uppercase tracking-[0.12em] hover:text-sidebar-foreground md:min-h-8"
+              type="button"
+            >
+              History
+              <ChevronDownIcon
+                className={cn(
+                  "size-3.5 transition-transform",
+                  historyOpen ? "" : "-rotate-90"
+                )}
+              />
+            </button>
+          </CollapsibleTrigger>
+          <CollapsibleContent>
+            <SidebarGroupContent>
+              <SidebarMenu>
+                {paginatedChatHistories
+                  ? (() => {
+                      const chatsFromHistory = paginatedChatHistories.flatMap(
+                        (paginatedChatHistory) => paginatedChatHistory.chats
+                      );
 
-                  const groupedChats = groupChatsByDate(chatsFromHistory);
+                      const groupedChats = groupChatsByDate(chatsFromHistory);
 
-                  return (
-                    <div className="flex flex-col gap-4">
-                      {groupedChats.today.length > 0 && (
-                        <div>
-                          <div className="px-2 py-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-sidebar-foreground/70">
-                            Today
-                          </div>
-                          {groupedChats.today.map((chat) => (
-                            <ChatItem
-                              chat={chat}
-                              isActive={chat.id === id}
-                              key={chat.id}
-                              onDelete={handleShowDeleteDialog}
-                              setOpenMobile={setOpenMobile}
-                            />
-                          ))}
+                      return (
+                        <div className="flex flex-col gap-4">
+                          {groupedChats.today.length > 0 && (
+                            <div>
+                              <div className="px-2 py-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-sidebar-foreground/70">
+                                Today
+                              </div>
+                              {groupedChats.today.map((chat) => (
+                                <ChatItem
+                                  chat={chat}
+                                  isActive={chat.id === id}
+                                  key={chat.id}
+                                  onDelete={handleShowDeleteDialog}
+                                  setOpenMobile={setOpenMobile}
+                                />
+                              ))}
+                            </div>
+                          )}
+
+                          {groupedChats.yesterday.length > 0 && (
+                            <div>
+                              <div className="px-2 py-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-sidebar-foreground/70">
+                                Yesterday
+                              </div>
+                              {groupedChats.yesterday.map((chat) => (
+                                <ChatItem
+                                  chat={chat}
+                                  isActive={chat.id === id}
+                                  key={chat.id}
+                                  onDelete={handleShowDeleteDialog}
+                                  setOpenMobile={setOpenMobile}
+                                />
+                              ))}
+                            </div>
+                          )}
+
+                          {groupedChats.lastWeek.length > 0 && (
+                            <div>
+                              <div className="px-2 py-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-sidebar-foreground/70">
+                                Last 7 days
+                              </div>
+                              {groupedChats.lastWeek.map((chat) => (
+                                <ChatItem
+                                  chat={chat}
+                                  isActive={chat.id === id}
+                                  key={chat.id}
+                                  onDelete={handleShowDeleteDialog}
+                                  setOpenMobile={setOpenMobile}
+                                />
+                              ))}
+                            </div>
+                          )}
+
+                          {groupedChats.lastMonth.length > 0 && (
+                            <div>
+                              <div className="px-2 py-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-sidebar-foreground/70">
+                                Last 30 days
+                              </div>
+                              {groupedChats.lastMonth.map((chat) => (
+                                <ChatItem
+                                  chat={chat}
+                                  isActive={chat.id === id}
+                                  key={chat.id}
+                                  onDelete={handleShowDeleteDialog}
+                                  setOpenMobile={setOpenMobile}
+                                />
+                              ))}
+                            </div>
+                          )}
+
+                          {groupedChats.older.length > 0 && (
+                            <div>
+                              <div className="px-2 py-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-sidebar-foreground/70">
+                                Older
+                              </div>
+                              {groupedChats.older.map((chat) => (
+                                <ChatItem
+                                  chat={chat}
+                                  isActive={chat.id === id}
+                                  key={chat.id}
+                                  onDelete={handleShowDeleteDialog}
+                                  setOpenMobile={setOpenMobile}
+                                />
+                              ))}
+                            </div>
+                          )}
                         </div>
-                      )}
+                      );
+                    })()
+                  : null}
+              </SidebarMenu>
 
-                      {groupedChats.yesterday.length > 0 && (
-                        <div>
-                          <div className="px-2 py-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-sidebar-foreground/70">
-                            Yesterday
-                          </div>
-                          {groupedChats.yesterday.map((chat) => (
-                            <ChatItem
-                              chat={chat}
-                              isActive={chat.id === id}
-                              key={chat.id}
-                              onDelete={handleShowDeleteDialog}
-                              setOpenMobile={setOpenMobile}
-                            />
-                          ))}
-                        </div>
-                      )}
+              <motion.div onViewportEnter={handleViewportEnter} />
 
-                      {groupedChats.lastWeek.length > 0 && (
-                        <div>
-                          <div className="px-2 py-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-sidebar-foreground/70">
-                            Last 7 days
-                          </div>
-                          {groupedChats.lastWeek.map((chat) => (
-                            <ChatItem
-                              chat={chat}
-                              isActive={chat.id === id}
-                              key={chat.id}
-                              onDelete={handleShowDeleteDialog}
-                              setOpenMobile={setOpenMobile}
-                            />
-                          ))}
-                        </div>
-                      )}
-
-                      {groupedChats.lastMonth.length > 0 && (
-                        <div>
-                          <div className="px-2 py-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-sidebar-foreground/70">
-                            Last 30 days
-                          </div>
-                          {groupedChats.lastMonth.map((chat) => (
-                            <ChatItem
-                              chat={chat}
-                              isActive={chat.id === id}
-                              key={chat.id}
-                              onDelete={handleShowDeleteDialog}
-                              setOpenMobile={setOpenMobile}
-                            />
-                          ))}
-                        </div>
-                      )}
-
-                      {groupedChats.older.length > 0 && (
-                        <div>
-                          <div className="px-2 py-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-sidebar-foreground/70">
-                            Older
-                          </div>
-                          {groupedChats.older.map((chat) => (
-                            <ChatItem
-                              chat={chat}
-                              isActive={chat.id === id}
-                              key={chat.id}
-                              onDelete={handleShowDeleteDialog}
-                              setOpenMobile={setOpenMobile}
-                            />
-                          ))}
-                        </div>
-                      )}
-                    </div>
-                  );
-                })()
-              : null}
-          </SidebarMenu>
-
-          <motion.div onViewportEnter={handleViewportEnter} />
-
-          {hasReachedEnd ? null : (
-            <div className="mt-1 flex flex-row items-center gap-2 px-4 py-2 text-sidebar-foreground/50">
-              <div className="animate-spin">
-                <LoaderIcon />
-              </div>
-              <div className="text-[11px]">Loading...</div>
-            </div>
-          )}
-        </SidebarGroupContent>
+              {hasReachedEnd ? null : (
+                <div className="mt-1 flex flex-row items-center gap-2 px-4 py-2 text-sidebar-foreground/50">
+                  <div className="animate-spin">
+                    <LoaderIcon />
+                  </div>
+                  <div className="text-[11px]">Loading...</div>
+                </div>
+              )}
+            </SidebarGroupContent>
+          </CollapsibleContent>
+        </Collapsible>
       </SidebarGroup>
 
       <AlertDialog onOpenChange={setShowDeleteDialog} open={showDeleteDialog}>
