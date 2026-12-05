@@ -1,0 +1,56 @@
+// Input rules for the Calls page API. Pure, so they can be tested directly.
+import { z } from "zod";
+import { THINK_OPTIONS, thinkKey, VOICE_OPTIONS } from "@/lib/voice/options";
+
+const E164 = /^\+[1-9]\d{6,14}$/;
+const THINK_KEYS = THINK_OPTIONS.map((option) => thinkKey(option));
+const VOICE_IDS = VOICE_OPTIONS.map((voice) => voice.id);
+
+export const agentInputSchema = z.object({
+  businessDescription: z.string().max(2000).default(""),
+  greeting: z.string().max(500).default(""),
+  mayDo: z.string().max(2000).default(""),
+  mayNotDo: z.string().max(2000).default(""),
+  name: z.string().trim().min(1).max(120),
+  think: z.enum(THINK_KEYS as [string, ...string[]]),
+  transferNumber: z
+    .union([z.string().regex(E164), z.literal("")])
+    .nullable()
+    .optional()
+    .transform((value) => (value ? value : null)),
+  voice: z.enum(VOICE_IDS as [string, ...string[]]),
+});
+
+export type AgentInput = z.infer<typeof agentInputSchema>;
+
+// Turns the form's values into the columns we store.
+export function agentColumns(input: AgentInput) {
+  const [provider, model] = input.think.split(":") as [string, string];
+  return {
+    businessDescription: input.businessDescription,
+    greeting: input.greeting,
+    mayDo: input.mayDo,
+    mayNotDo: input.mayNotDo,
+    name: input.name,
+    thinkModel: model,
+    thinkProvider: provider,
+    transferNumber: input.transferNumber ?? null,
+    voice: input.voice,
+  };
+}
+
+export const buyNumberSchema = z.object({
+  e164: z.string().regex(E164, "Use a full number starting with +"),
+  locality: z.string().max(120).nullable().optional(),
+  region: z.string().max(60).nullable().optional(),
+});
+
+export const assignNumberSchema = z.object({
+  agentId: z.string().uuid().nullable(),
+});
+
+export const outboundCallSchema = z.object({
+  agentId: z.string().uuid(),
+  numberId: z.string().uuid(),
+  to: z.string().regex(E164, "Use a full number starting with +"),
+});
