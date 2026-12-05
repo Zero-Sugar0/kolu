@@ -212,6 +212,14 @@ function BotStatus({
           Live as {telegram.bot ?? "your bot"}. Telegram delivers messages to
           Kolu.
         </StatusLine>
+        {telegram.webhookUrl ? (
+          <div className="rounded-md bg-muted px-2 py-1.5">
+            <p className="mb-1 text-[11px] font-medium text-muted-foreground">
+              Active Telegram webhook
+            </p>
+            <code className="block break-all text-xs">{telegram.webhookUrl}</code>
+          </div>
+        ) : null}
         {telegram.pendingUpdates > 0 ? (
           <StatusLine tone="warn">
             {telegram.pendingUpdates} message
