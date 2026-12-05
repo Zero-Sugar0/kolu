@@ -1,6 +1,9 @@
 import "server-only";
 
-import { photonConfigured } from "@/lib/channels/providers";
+import {
+  normalizeIMessageNumber,
+  photonConfigured,
+} from "@/lib/channels/providers";
 import {
   getPublicAppOrigin,
   registerTelegramWebhook,
@@ -54,7 +57,8 @@ export type ChannelStatus = {
 // call, so this reports what the deployment has.
 export function getPhotonStatus(redisReady: boolean): PhotonStatus {
   const configured = photonConfigured();
-  const number = process.env.PHOTON_IMESSAGE_NUMBER?.trim() || null;
+  const rawNumber = process.env.PHOTON_IMESSAGE_NUMBER;
+  const number = normalizeIMessageNumber(rawNumber);
   const base = { configured, number };
   if (!configured) {
     return {
@@ -82,8 +86,9 @@ export function getPhotonStatus(redisReady: boolean): PhotonStatus {
   if (!number) {
     return {
       ...base,
-      error:
-        "PHOTON_IMESSAGE_NUMBER is missing, so users have no number to text.",
+      error: rawNumber?.trim()
+        ? "PHOTON_IMESSAGE_NUMBER is not a full number. Use the form +15551234567."
+        : "PHOTON_IMESSAGE_NUMBER is missing, so users have no number to text.",
     };
   }
   return { ...base, error: null };
