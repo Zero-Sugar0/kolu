@@ -70,6 +70,15 @@ export function BrowserPreviews({ parts }: { parts: AnyToolPart[] }) {
           return null;
         }
         const name = getToolName(part);
+        if (name === "chusky_create_tab") {
+          const output = part.output as { liveViewUrl?: unknown } | null;
+          const url =
+            typeof output?.liveViewUrl === "string" &&
+            /^https?:\/\//.test(output.liveViewUrl)
+              ? output.liveViewUrl
+              : undefined;
+          return url ? <LiveView key={part.toolCallId} url={url} /> : null;
+        }
         if (name === "chusky_viewer_link") {
           const url = findViewerUrl(part.output);
           return url ? <LiveView key={part.toolCallId} url={url} /> : null;
