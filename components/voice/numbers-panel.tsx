@@ -53,11 +53,10 @@ async function sendJson(
 
 export function NumbersPanel() {
   const refresh = useVoiceRefresh();
-  const { data } = useSWR<{
-    numbers: NumberRow[];
-    quote: Quote;
-    webhookUrl: string;
-  }>("/api/voice/numbers", fetcher);
+  const { data } = useSWR<{ numbers: NumberRow[]; quote: Quote }>(
+    "/api/voice/numbers",
+    fetcher
+  );
   const { data: agentData } = useSWR<{ agents: AgentOption[] }>(
     "/api/voice/agents",
     fetcher
@@ -164,26 +163,6 @@ export function NumbersPanel() {
     }
   }
 
-  async function repairWebhook(numberId: string) {
-    setBusy(numberId);
-    try {
-      const response = await fetch(`/api/voice/numbers/${numberId}/webhook`, {
-        method: "POST",
-      });
-      const json = (await response.json().catch(() => ({}))) as {
-        error?: string;
-      };
-      if (!response.ok) {
-        toast.error(json.error ?? "The webhook could not be set.");
-        return;
-      }
-      toast.success("Inbound calls now go to the agent.");
-      await refresh();
-    } finally {
-      setBusy(null);
-    }
-  }
-
   return (
     <section aria-label="Phone numbers" className="flex flex-col gap-8">
       <div className="flex flex-col gap-3">
@@ -193,7 +172,6 @@ export function NumbersPanel() {
             Each number is answered by the agent you assign to it.
           </p>
         </div>
-        {data?.webhookUrl ? <WebhookCard url={data.webhookUrl} /> : null}
         {numbers.length === 0 ? (
           <p className="rounded-2xl border border-border/70 border-dashed p-5 text-muted-foreground text-sm">
             You have no numbers yet. Search below to buy one.
@@ -235,16 +213,7 @@ export function NumbersPanel() {
                       {agent.name}
                     </option>
                   ))}
-                </select>
-                <Button
-                  className="min-h-11"
-                  disabled={busy === number.id}
-                  onClick={() => repairWebhook(number.id)}
-                  type="button"
-                  variant="outline"
-                >
-                  Fix webhook
-                </Button>
+                </select>{" "}
                 {confirming === number.id ? (
                   <div className="flex gap-2">
                     <Button
@@ -361,37 +330,5 @@ export function NumbersPanel() {
         ) : null}
       </div>
     </section>
-  );
-}
-
-// The address to paste into Twilio for a number's inbound calls.
-function WebhookCard({ url }: { url: string }) {
-  return (
-    <div className="flex flex-col gap-2 rounded-2xl border border-border/70 p-4">
-      <p className="font-medium text-sm">Inbound calls webhook</p>
-      <p className="text-muted-foreground text-xs">
-        Numbers bought here are set up automatically. For a number managed in
-        Twilio, open its Voice settings, set "A call comes in" to Webhook with
-        POST, and paste this address.
-      </p>
-      <div className="flex min-w-0 gap-2">
-        <code className="min-w-0 flex-1 truncate rounded-lg bg-muted px-3 py-2 text-xs">
-          {url}
-        </code>
-        <Button
-          className="min-h-11 shrink-0"
-          onClick={() => {
-            navigator.clipboard.writeText(url).then(
-              () => toast.success("Webhook address copied."),
-              () => toast.error("Could not copy. Select the address instead.")
-            );
-          }}
-          type="button"
-          variant="outline"
-        >
-          Copy
-        </Button>
-      </div>
-    </div>
   );
 }

@@ -160,21 +160,6 @@ export async function buyNumber(
   return { e164: bought.phone_number, sid: bought.sid };
 }
 
-export async function setNumberVoiceUrl(
-  account: TwilioCredentials,
-  numberSid: string,
-  voiceUrl: string
-): Promise<void> {
-  await twilioRequest(
-    account,
-    `${API}/Accounts/${account.accountSid}/IncomingPhoneNumbers/${numberSid}.json`,
-    {
-      form: new URLSearchParams({ VoiceMethod: "POST", VoiceUrl: voiceUrl }),
-      method: "POST",
-    }
-  );
-}
-
 export async function releaseNumber(
   account: TwilioCredentials,
   numberSid: string

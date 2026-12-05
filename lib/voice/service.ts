@@ -33,7 +33,6 @@ import {
   createSubaccount,
   placeCall as placeTwilioCall,
   releaseNumber,
-  setNumberVoiceUrl,
   type TwilioCredentials,
 } from "@/lib/voice/twilio";
 
@@ -128,22 +127,6 @@ export async function buyPhoneNumber(
     await releaseNumber(account, bought.sid).catch(() => undefined);
     throw error;
   }
-}
-
-// Points an owned number's inbound calls at the bridge again. Numbers bought here
-// are set up on purchase; this repairs one that was changed in Twilio.
-export async function repairNumberWebhook(userId: string, numberId: string) {
-  const row = await getPhoneNumber(userId, numberId);
-  if (!row) {
-    return false;
-  }
-  const account = await ensureVoiceAccount(userId);
-  await setNumberVoiceUrl(account, row.twilioSid, inboundWebhookUrl());
-  return true;
-}
-
-export function inboundWebhookUrl(): string {
-  return `${bridgeBaseUrl()}/twilio/voice`;
 }
 
 export async function releasePhoneNumber(userId: string, numberId: string) {
