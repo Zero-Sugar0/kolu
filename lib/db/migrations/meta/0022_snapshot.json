@@ -1395,10 +1395,7 @@
       "compositePrimaryKeys": {
         "Document_id_createdAt_pk": {
           "name": "Document_id_createdAt_pk",
-          "columns": [
-            "id",
-            "createdAt"
-          ]
+          "columns": ["id", "createdAt"]
         }
       },
       "uniqueConstraints": {},
@@ -2310,9 +2307,7 @@
       "compositePrimaryKeys": {
         "Stream_id_pk": {
           "name": "Stream_id_pk",
-          "columns": [
-            "id"
-          ]
+          "columns": ["id"]
         }
       },
       "uniqueConstraints": {},
@@ -2396,14 +2391,8 @@
           "name": "Suggestion_documentId_documentCreatedAt_Document_id_createdAt_fk",
           "tableFrom": "Suggestion",
           "tableTo": "Document",
-          "columnsFrom": [
-            "documentId",
-            "documentCreatedAt"
-          ],
-          "columnsTo": [
-            "id",
-            "createdAt"
-          ],
+          "columnsFrom": ["documentId", "documentCreatedAt"],
+          "columnsTo": ["id", "createdAt"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -2411,9 +2400,7 @@
       "compositePrimaryKeys": {
         "Suggestion_id_pk": {
           "name": "Suggestion_id_pk",
-          "columns": [
-            "id"
-          ]
+          "columns": ["id"]
         }
       },
       "uniqueConstraints": {},
@@ -2717,9 +2704,7 @@
         "VoiceAccount_userId_unique": {
           "name": "VoiceAccount_userId_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "userId"
-          ]
+          "columns": ["userId"]
         }
       },
       "policies": {},
@@ -2998,9 +2983,7 @@
         "VoiceCall_twilioSid_unique": {
           "name": "VoiceCall_twilioSid_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "twilioSid"
-          ]
+          "columns": ["twilioSid"]
         }
       },
       "policies": {},
@@ -3116,16 +3099,12 @@
         "VoicePhoneNumber_e164_unique": {
           "name": "VoicePhoneNumber_e164_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "e164"
-          ]
+          "columns": ["e164"]
         },
         "VoicePhoneNumber_twilioSid_unique": {
           "name": "VoicePhoneNumber_twilioSid_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "twilioSid"
-          ]
+          "columns": ["twilioSid"]
         }
       },
       "policies": {},
@@ -3179,10 +3158,7 @@
       "compositePrimaryKeys": {
         "Vote_v2_chatId_messageId_pk": {
           "name": "Vote_v2_chatId_messageId_pk",
-          "columns": [
-            "chatId",
-            "messageId"
-          ]
+          "columns": ["chatId", "messageId"]
         }
       },
       "uniqueConstraints": {},
