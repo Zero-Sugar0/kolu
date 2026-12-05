@@ -169,6 +169,13 @@
       "when": 1796495569946,
       "tag": "0023_outbound_calls",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1796505903785,
+      "tag": "0024_channel_message_links",
+      "breakpoints": true
     }
   ]
 }

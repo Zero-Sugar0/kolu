@@ -606,6 +606,36 @@ export const channelConnection = pgTable(
 
 export type ChannelConnection = InferSelectModel<typeof channelConnection>;
 
+// Ties a message on a messaging platform to the Kolu message it became, so a
+// reaction, edit or deletion on the platform can find the right message.
+export const channelMessageLink = pgTable(
+  "ChannelMessageLink",
+  {
+    createdAt: timestamp("createdAt", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    externalMessageId: text("externalMessageId").notNull(),
+    externalThreadId: text("externalThreadId").notNull(),
+    id: uuid("id").primaryKey().notNull().defaultRandom(),
+    messageId: uuid("messageId")
+      .notNull()
+      .references(() => message.id, { onDelete: "cascade" }),
+    provider: varchar("provider", {
+      enum: CHANNEL_PROVIDERS,
+      length: 16,
+    }).notNull(),
+  },
+  (table) => [
+    uniqueIndex("ChannelMessageLink_identity_idx").on(
+      table.provider,
+      table.externalMessageId
+    ),
+    index("ChannelMessageLink_messageId_idx").on(table.messageId),
+  ]
+);
+
+export type ChannelMessageLink = InferSelectModel<typeof channelMessageLink>;
+
 export const channelLinkCode = pgTable(
   "ChannelLinkCode",
   {

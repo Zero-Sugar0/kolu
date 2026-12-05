@@ -26,6 +26,29 @@ A person opens Settings → Channels, generates an iMessage code, and sends
 `link CODE` to the Kolu iMessage number. Codes expire after 10 minutes and can
 be used once.
 
+## Events
+
+Photon's webhook is subscribed to `message.received` only. Photon delivers
+reactions, edits and deletions as content inside that event, so no other
+subscription is needed. Kolu handles each one:
+
+- **Messages** start a reply, as on Slack and Telegram. In a group, a mention
+  starts a conversation, and later messages in that thread are answered for
+  linked people only.
+- **Typing.** Kolu shows the typing indicator while the agent works, and sends it
+  again every few seconds until the reply is ready.
+- **Read receipts.** The message is marked as read when Kolu receives it.
+- **Acknowledgement.** Kolu adds a 👀 reaction while it works and removes it when
+  the reply is sent. Platforms that refuse reactions, such as iMessage, skip it.
+- **Thumbs up and down** on an agent reply are recorded as the same feedback the
+  web app records. Removing the reaction clears it.
+- **Edits** update the user's message in Kolu. The agent does not answer again.
+- **Deletions** remove the user's message from Kolu, with its feedback.
+
+Not built yet: downloading attachments into the chat (Kolu names them only),
+sending attachments from the agent, and importing earlier conversation history
+from the platform (Kolu's own history is used).
+
 ## Limits
 
 - Photon's Beta platform carries text and images only on iMessage.

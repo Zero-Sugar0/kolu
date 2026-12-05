@@ -36,6 +36,9 @@ export type SlackStatus = {
 export type PhotonStatus = {
   configured: boolean;
   webhookSecretSet: boolean;
+  // The URL to give Photon when creating the webhook destination. Null until the
+  // deployment has a public address (PUBLIC_API_BASE_URL or Vercel's URL).
+  webhookUrl: string | null;
   error: string | null;
 };
 
@@ -51,30 +54,34 @@ export type ChannelStatus = {
 export function getPhotonStatus(redisReady: boolean): PhotonStatus {
   const configured = photonConfigured();
   const webhookSecretSet = Boolean(process.env.PHOTON_WEBHOOK_SECRET);
+  const origin = getPublicAppOrigin();
+  const webhookUrl = origin ? `${origin}/api/webhooks/photon` : null;
+  const base = { configured, webhookSecretSet, webhookUrl };
   if (!configured) {
     return {
-      configured,
+      ...base,
       error:
-        "PHOTON_PROJECT_ID and PHOTON_API_KEY are missing, so iMessage is off.",
-      webhookSecretSet,
+        "PHOTON_PROJECT_ID and PHOTON_API_KEY are missing from the deployment.",
     };
   }
   if (!redisReady) {
-    return {
-      configured,
-      error: "REDIS_URL is missing, so the bot cannot run.",
-      webhookSecretSet,
-    };
+    return { ...base, error: "REDIS_URL is missing, so the bot cannot run." };
   }
   if (!webhookSecretSet) {
     return {
-      configured,
+      ...base,
       error:
-        "PHOTON_WEBHOOK_SECRET is missing, so Kolu cannot verify iMessage messages.",
-      webhookSecretSet,
+        "PHOTON_WEBHOOK_SECRET is missing. Paste the signing secret of the Photon webhook below into it.",
     };
   }
-  return { configured, error: null, webhookSecretSet };
+  if (!webhookUrl) {
+    return {
+      ...base,
+      error:
+        "Set PUBLIC_API_BASE_URL to this app's public address, so the webhook URL can be shown.",
+    };
+  }
+  return { ...base, error: null };
 }
 
 async function getTelegramStatus(redisReady: boolean): Promise<TelegramStatus> {
