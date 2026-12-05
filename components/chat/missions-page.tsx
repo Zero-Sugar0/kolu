@@ -50,15 +50,15 @@ async function decideApprovalRequest(
 
 export function MissionsPage() {
   const { mutate } = useSWRConfig();
+  // No polling here. Lists refresh when the tab is shown again, and after any
+  // action on the page.
   const { data: missionData } = useSWR<{ missions: MissionRow[] }>(
     "/api/missions",
-    fetcher,
-    { refreshInterval: 10_000 }
+    fetcher
   );
   const { data: approvalData } = useSWR<{ approvals: ApprovalRow[] }>(
     "/api/missions/approvals",
-    fetcher,
-    { refreshInterval: 10_000 }
+    fetcher
   );
   const [showForm, setShowForm] = useState(false);
 

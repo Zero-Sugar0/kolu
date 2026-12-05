@@ -5,12 +5,13 @@ import {
   CheckIcon,
   PauseIcon,
   PlayIcon,
+  RefreshCwIcon,
   SquareIcon,
   XIcon,
 } from "lucide-react";
 import Link from "next/link";
 import type { ChangeEvent, FormEvent } from "react";
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { toast } from "sonner";
 import useSWR, { useSWRConfig } from "swr";
 import { MessageResponse } from "@/components/ai-elements/message";
@@ -78,13 +79,28 @@ function describeInterval(minutes: number) {
   return `${minutes} min`;
 }
 
+// The page checks for updates every 30 seconds, but only for 10 minutes after
+// it opens or after Refresh is pressed. Finished missions never poll. Returning
+// to the tab always refreshes once.
+const POLL_MS = 30_000;
+const WATCH_MS = 10 * 60 * 1000;
+
 export function MissionDetail({ id }: { id: string }) {
   const { mutate } = useSWRConfig();
   const key = `/api/missions/${id}`;
+  const watchUntil = useRef(Date.now() + WATCH_MS);
   const { data, error } = useSWR<DetailResponse>(key, fetcher, {
     refreshInterval: (latest) =>
-      latest && !isActiveStatus(latest.mission.status) ? 0 : 5000,
+      latest &&
+      isActiveStatus(latest.mission.status) &&
+      Date.now() < watchUntil.current
+        ? POLL_MS
+        : 0,
   });
+  const onRefresh = useCallback(() => {
+    watchUntil.current = Date.now() + WATCH_MS;
+    mutate(key);
+  }, [key, mutate]);
   const [busy, setBusy] = useState(false);
   const [confirmingStop, setConfirmingStop] = useState(false);
 
@@ -153,6 +169,12 @@ export function MissionDetail({ id }: { id: string }) {
               <StatusPill status={mission.status} />
             </div>
           </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2 sm:justify-end">
+          <Button onClick={onRefresh} size="sm" variant="ghost">
+            <RefreshCwIcon className="size-4" /> Refresh
+          </Button>
         </div>
 
         {ended ? null : (
