@@ -243,30 +243,17 @@ function BotStatus({
 
   if (provider === "imessage") {
     const photon = status as PhotonStatus;
+    if (photon.error || !photon.number) {
+      return (
+        <StatusLine tone="warn">
+          iMessage is not set up yet. Check back later.
+        </StatusLine>
+      );
+    }
     return (
-      <div className="flex flex-col gap-2">
-        {photon.error ? (
-          <StatusLine tone="warn">{photon.error}</StatusLine>
-        ) : (
-          <StatusLine tone="ok">
-            iMessage is set up. Photon delivers messages to this webhook.
-          </StatusLine>
-        )}
-        <div className="rounded-lg border border-border/60 bg-muted/40 p-3 text-xs leading-relaxed">
-          <p className="font-medium text-foreground">Connect Photon</p>
-          <p className="mt-1 text-muted-foreground">
-            1. In Photon's dashboard, create a webhook destination with this URL
-            and subscribe it to message.received:
-          </p>
-          <code className="mt-1 block break-all rounded bg-background px-2 py-1 text-foreground">
-            {photon.webhookUrl ?? "Set PUBLIC_API_BASE_URL to show the URL."}
-          </code>
-          <p className="mt-2 text-muted-foreground">
-            2. Copy the destination's signing secret (whsec_...) into
-            PHOTON_WEBHOOK_SECRET on Vercel, then redeploy.
-          </p>
-        </div>
-      </div>
+      <StatusLine tone="ok">
+        Text {photon.number} from your phone to start.
+      </StatusLine>
     );
   }
 
