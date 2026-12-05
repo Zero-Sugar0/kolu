@@ -256,13 +256,22 @@ channelBot.onDirectMessage(async (thread, incoming, channel) => {
       stage = nextStage;
     });
   } catch (error) {
+    // Drizzle wraps driver errors: the Postgres code (e.g. 42P10, 42703) lives
+    // on `error.cause`, not on the wrapper. Read both so logs show the real cause.
+    const cause =
+      error instanceof Error && error.cause instanceof Error
+        ? error.cause
+        : undefined;
     const errorDetails =
       error instanceof Error
         ? {
+            causeMessage: cause?.message.slice(0, 300),
             errorCode:
               "code" in error && typeof error.code === "string"
                 ? error.code
-                : undefined,
+                : cause && "code" in cause && typeof cause.code === "string"
+                  ? cause.code
+                  : undefined,
             errorMessage: error.message.slice(0, 600),
             errorName: error.name,
             errorStack: error.stack?.split("\n").slice(0, 6).join("\n"),
