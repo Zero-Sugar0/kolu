@@ -238,12 +238,6 @@ function BotStatus({
         Slack accepted the bot token for {slack.bot ?? "your bot"}
         {slack.workspace ? ` in ${slack.workspace}` : ""}.
       </StatusLine>
-      <StatusLine tone="warn">
-        Token validity does not confirm message delivery. In Slack App Settings,
-        verify the Events API Request URL below and subscribe to the
-        <code> message.im </code> bot event. Grant <code>im:history</code> and
-        <code> chat:write </code>, then reinstall the app after changing scopes.
-      </StatusLine>
       <code className="block break-all rounded-md bg-muted px-2 py-1.5 text-xs">
         {slack.expectedUrl ??
           "Set PUBLIC_API_BASE_URL to show the Slack webhook URL."}
