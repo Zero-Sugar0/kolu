@@ -157,15 +157,27 @@ export async function runChatToolStep(args: {
 
 // Saves the finished assistant reply. It reads the run's own stream, which
 // holds every chunk the model and tools wrote, and turns it into one UI message.
-export async function persistDurableReplyStep(args: {
+type DurableReplyArgs = {
   chatId: string;
   messageId: string;
   failureText?: string;
   runId: string;
-  status: "completed" | "failed";
-}): Promise<void> {
+  status: "completed" | "failed" | "interrupted";
+};
+
+export async function persistDurableReplyStep(
+  args: DurableReplyArgs
+): Promise<void> {
   "use step";
 
+  await persistDurableReply(args);
+}
+
+// Kept outside the step so the cancel route can save a stopped reply, which
+// never reaches the workflow's final step.
+export async function persistDurableReply(
+  args: DurableReplyArgs
+): Promise<void> {
   const runStream = getRun(args.runId).getReadable();
   const uiChunks = runStream.pipeThrough(createChatChunkTransform());
 
@@ -197,7 +209,7 @@ export async function persistDurableReplyStep(args: {
       id: args.messageId,
       parts: [
         ...replyParts,
-        ...(args.status === "failed" && !hasText ? failureParts : []),
+        ...(args.status !== "completed" && !hasText ? failureParts : []),
         {
           data: { status: args.status },
           id: `stream-status-${args.messageId}`,
