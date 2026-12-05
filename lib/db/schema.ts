@@ -758,3 +758,124 @@ export const missionApproval = pgTable(
 export type Mission = InferSelectModel<typeof mission>;
 export type MissionEvent = InferSelectModel<typeof missionEvent>;
 export type MissionApproval = InferSelectModel<typeof missionApproval>;
+
+// Voice calls. Each business has one Twilio subaccount, which owns its phone
+// numbers. The subaccount's auth token is stored encrypted.
+export const voiceAccount = pgTable("VoiceAccount", {
+  createdAt: timestamp("createdAt", { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+  id: uuid("id").primaryKey().notNull().defaultRandom(),
+  twilioAccountSid: varchar("twilioAccountSid", { length: 64 }).notNull(),
+  twilioAuthTokenEnc: text("twilioAuthTokenEnc").notNull(),
+  userId: uuid("userId")
+    .notNull()
+    .unique()
+    .references(() => user.id, { onDelete: "cascade" }),
+});
+
+export const voiceAgent = pgTable("VoiceAgent", {
+  businessDescription: text("businessDescription").notNull().default(""),
+  createdAt: timestamp("createdAt", { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+  greeting: text("greeting").notNull().default(""),
+  id: uuid("id").primaryKey().notNull().defaultRandom(),
+  mayDo: text("mayDo").notNull().default(""),
+  mayNotDo: text("mayNotDo").notNull().default(""),
+  name: varchar("name", { length: 120 }).notNull(),
+  thinkModel: varchar("thinkModel", { length: 120 }).notNull(),
+  thinkProvider: varchar("thinkProvider", { length: 40 }).notNull(),
+  transferNumber: varchar("transferNumber", { length: 20 }),
+  updatedAt: timestamp("updatedAt", { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+  userId: uuid("userId")
+    .notNull()
+    .references(() => user.id, { onDelete: "cascade" }),
+  voice: varchar("voice", { length: 60 }).notNull(),
+});
+
+export const voicePhoneNumber = pgTable(
+  "VoicePhoneNumber",
+  {
+    agentId: uuid("agentId").references(() => voiceAgent.id, {
+      onDelete: "set null",
+    }),
+    createdAt: timestamp("createdAt", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    e164: varchar("e164", { length: 20 }).notNull().unique(),
+    id: uuid("id").primaryKey().notNull().defaultRandom(),
+    locality: varchar("locality", { length: 120 }),
+    // What Twilio charges us each month, and what the business pays us.
+    monthlyCostCents: integer("monthlyCostCents").notNull(),
+    priceCents: integer("priceCents").notNull(),
+    region: varchar("region", { length: 60 }),
+    twilioSid: varchar("twilioSid", { length: 64 }).notNull().unique(),
+    userId: uuid("userId")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+  },
+  (table) => [index("VoicePhoneNumber_userId_idx").on(table.userId)]
+);
+
+export type VoiceTurn = {
+  at: string;
+  role: "assistant" | "user";
+  text: string;
+};
+export type VoiceMessage = {
+  at: string;
+  callbackNumber: string | null;
+  callerName: string;
+  reason: string;
+};
+
+export const voiceCall = pgTable(
+  "VoiceCall",
+  {
+    agentId: uuid("agentId").references(() => voiceAgent.id, {
+      onDelete: "set null",
+    }),
+    createdAt: timestamp("createdAt", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    direction: varchar("direction", {
+      enum: ["inbound", "outbound"],
+      length: 10,
+    }).notNull(),
+    durationSeconds: integer("durationSeconds"),
+    endedAt: timestamp("endedAt", { withTimezone: true }),
+    endedReason: varchar("endedReason", { length: 60 }),
+    fromNumber: varchar("fromNumber", { length: 20 }).notNull(),
+    id: uuid("id").primaryKey().notNull().defaultRandom(),
+    messages: json("messages").$type<VoiceMessage[]>().notNull().default([]),
+    phoneNumberId: uuid("phoneNumberId").references(() => voicePhoneNumber.id, {
+      onDelete: "set null",
+    }),
+    startedAt: timestamp("startedAt", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    status: varchar("status", {
+      enum: ["queued", "in_progress", "completed", "failed"],
+      length: 16,
+    })
+      .notNull()
+      .default("queued"),
+    toNumber: varchar("toNumber", { length: 20 }).notNull(),
+    transcript: json("transcript").$type<VoiceTurn[]>().notNull().default([]),
+    twilioSid: varchar("twilioSid", { length: 64 }).unique(),
+    userId: uuid("userId")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+  },
+  (table) => [
+    index("VoiceCall_userId_startedAt_idx").on(table.userId, table.startedAt),
+  ]
+);
+
+export type VoiceAccount = InferSelectModel<typeof voiceAccount>;
+export type VoiceAgent = InferSelectModel<typeof voiceAgent>;
+export type VoicePhoneNumber = InferSelectModel<typeof voicePhoneNumber>;
+export type VoiceCall = InferSelectModel<typeof voiceCall>;

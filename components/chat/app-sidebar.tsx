@@ -39,6 +39,7 @@ import {
   SidebarTrigger,
   useSidebar,
 } from "@/components/ui/sidebar";
+import { ActivityGlyph as CallsSidebarGlyph } from "@/components/voice/voice-icons";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -208,6 +209,23 @@ export function AppSidebar({ user }: { user: User | undefined }) {
                       <Link href="/missions" onClick={closeMobile}>
                         <TargetIcon />
                         <span>Missions</span>
+                      </Link>
+                    </SidebarMenuButton>
+                  </SidebarMenuItem>
+                ) : null}
+                {user ? (
+                  <SidebarMenuItem>
+                    <SidebarMenuButton
+                      asChild
+                      className="rounded-lg text-sidebar-foreground/70 transition-colors duration-150 hover:bg-sidebar-accent/50 hover:text-sidebar-foreground"
+                      isActive={pathname
+                        .replace(/\/$/, "")
+                        .startsWith("/calls")}
+                      tooltip="Calls"
+                    >
+                      <Link href="/calls" onClick={closeMobile}>
+                        <CallsSidebarGlyph />
+                        <span>Calls</span>
                       </Link>
                     </SidebarMenuButton>
                   </SidebarMenuItem>

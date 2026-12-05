@@ -148,6 +148,13 @@
       "when": 1796478404097,
       "tag": "0020_mission_wait_key",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1796481559949,
+      "tag": "0021_voice_calls",
+      "breakpoints": true
     }
   ]
 }
