@@ -75,20 +75,30 @@ export function TestCallButton() {
             </DialogDescription>
           </DialogHeader>
           <div className="flex flex-col gap-3">
-            <Input
-              className="min-h-11"
-              inputMode="tel"
-              onChange={(event) => setFrom(event.target.value)}
-              placeholder="From: +15551234567"
-              value={from}
-            />
-            <Input
-              className="min-h-11"
-              inputMode="tel"
-              onChange={(event) => setTo(event.target.value)}
-              placeholder="To: +233..."
-              value={to}
-            />
+            <div className="flex flex-col gap-1.5 text-sm">
+              <span className="font-medium">
+                From (your number on the account)
+              </span>
+              <Input
+                className="min-h-11"
+                inputMode="tel"
+                onChange={(event) => setFrom(event.target.value)}
+                placeholder="+15551234567"
+                value={from}
+              />
+            </div>
+            <div className="flex flex-col gap-1.5 text-sm">
+              <span className="font-medium">
+                To (the phone that should ring)
+              </span>
+              <Input
+                className="min-h-11"
+                inputMode="tel"
+                onChange={(event) => setTo(event.target.value)}
+                placeholder="+233..."
+                value={to}
+              />
+            </div>
             <Button
               className="min-h-11"
               disabled={!(from && to) || busy}
