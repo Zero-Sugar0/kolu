@@ -14,6 +14,8 @@ import {
 import { SidebarTrigger } from "@/components/ui/sidebar";
 import { AgentsPanel } from "@/components/voice/agents-panel";
 import { NumbersPanel } from "@/components/voice/numbers-panel";
+import { PlaceCallSheet } from "@/components/voice/place-call-sheet";
+import { TimeZoneButton } from "@/components/voice/time-zone-button";
 import {
   formatDuration,
   formatWhen,
@@ -40,6 +42,7 @@ type CallRow = {
   id: string;
   messageCount: number;
   numberLabel: string | null;
+  purpose: string | null;
   startedAt: string;
   status: string;
   toNumber: string;
@@ -74,6 +77,7 @@ const TABS: { id: Tab; label: string; Icon: typeof ActivityGlyph }[] = [
 
 export function CallsPage() {
   const [tab, setTab] = useState<Tab>("activity");
+  const [callOpen, setCallOpen] = useState(false);
 
   return (
     <div className="mx-auto flex w-full max-w-6xl flex-col gap-5 px-3 py-3 sm:gap-6 sm:px-5 sm:py-5 lg:px-8">
@@ -88,7 +92,18 @@ export function CallsPage() {
             have taken.
           </p>
         </div>
+        <div className="ml-auto flex shrink-0 flex-wrap items-center justify-end gap-2">
+          <TimeZoneButton />
+          <Button
+            className="min-h-11"
+            onClick={() => setCallOpen(true)}
+            type="button"
+          >
+            Place a call
+          </Button>
+        </div>
       </header>
+      <PlaceCallSheet onOpenChange={setCallOpen} open={callOpen} />
 
       <div
         aria-label="Calls sections"
@@ -182,6 +197,16 @@ function ActivityPanel({ onOpenNumbers }: { onOpenNumbers: () => void }) {
                     {call.agentName ?? "No agent"} ·{" "}
                     {formatWhen(call.startedAt)}
                   </span>
+                  {call.purpose ? (
+                    <span className="block truncate text-muted-foreground text-xs">
+                      {call.purpose}
+                    </span>
+                  ) : null}
+                  {call.status === "failed" && call.endedReason ? (
+                    <span className="block text-destructive text-xs">
+                      Not placed: {call.endedReason}
+                    </span>
+                  ) : null}
                 </span>
                 <span className="flex shrink-0 flex-col items-end gap-1">
                   <span

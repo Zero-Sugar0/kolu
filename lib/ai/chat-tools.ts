@@ -24,6 +24,7 @@ import { createSubagentTools } from "@/lib/ai/tools/subagents";
 import { createTimerTools } from "@/lib/ai/tools/timers";
 import { updateDocument } from "@/lib/ai/tools/update-document";
 import { renderChart, renderDiagram } from "@/lib/ai/tools/visualizations";
+import { createVoiceCallTools } from "@/lib/ai/tools/voice-calls";
 import { forgeEnabled } from "@/lib/forge/sdk";
 import type { ChatMessage } from "@/lib/types";
 
@@ -63,6 +64,7 @@ export function buildChatTools({
     ...createMemoryFileTools(userId),
     ...createReportTools(userId),
     ...createMeetingTools(userId),
+    ...createVoiceCallTools(userId),
     ...apps,
     ...createSandboxTools(userId),
     ...(supportsTools && context.includeChusky && CHUSKY_ENABLED()

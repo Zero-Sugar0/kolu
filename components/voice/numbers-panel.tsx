@@ -213,7 +213,7 @@ export function NumbersPanel() {
                       {agent.name}
                     </option>
                   ))}
-                </select>
+                </select>{" "}
                 {confirming === number.id ? (
                   <div className="flex gap-2">
                     <Button

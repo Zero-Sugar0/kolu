@@ -1,11 +1,20 @@
 import "server-only";
 
-import { decryptSecret, encryptSecret } from "@/lib/voice/crypto";
 // Actions the owner takes from the Calls page: set up the business's Twilio
 // subaccount, buy and release numbers, and place outbound calls.
-import { requireEnv } from "@/lib/voice/env";
+import { getUserTimeZone } from "@/lib/business/store";
+import type { VoiceBrief } from "@/lib/db/schema";
+import { decryptSecret, encryptSecret } from "@/lib/voice/crypto";
+import { appBaseUrl, requireEnv } from "@/lib/voice/env";
+import {
+  CALLING_HOURS,
+  checkOutboundCaps,
+  isWithinCallingHours,
+  OUTBOUND_LIMITS,
+} from "@/lib/voice/outbound-policy";
 import { markupFromEnv, priceWithMarkup } from "@/lib/voice/pricing";
 import {
+  countOutboundCalls,
   deletePhoneNumber,
   getAgent,
   getPhoneNumber,
@@ -13,6 +22,7 @@ import {
   insertCall,
   insertPhoneNumber,
   insertVoiceAccount,
+  isDoNotCall,
   markCallFailed,
   setCallTwilioSid,
 } from "@/lib/voice/store";
@@ -21,7 +31,7 @@ import {
   buyNumber,
   closeSubaccount,
   createSubaccount,
-  placeCall,
+  placeCall as placeTwilioCall,
   releaseNumber,
   type TwilioCredentials,
 } from "@/lib/voice/twilio";
@@ -130,23 +140,81 @@ export async function releasePhoneNumber(userId: string, numberId: string) {
   return true;
 }
 
-export async function startOutboundCall(
+export type PlaceCallResult =
+  | { callId: string; ok: true }
+  | { callId: string | null; ok: false; reason: string };
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+const HOUR_MS = 60 * 60 * 1000;
+
+// The one way an outbound call starts. The UI and the chat tool both call it, so
+// the rules cannot be skipped. A refused call is kept as a failed call with its
+// reason, so the owner can see what was refused and why.
+export async function placeCall(
   userId: string,
-  input: { agentId: string; numberId: string; to: string }
-) {
-  if (!E164.test(input.to)) {
-    throw new Error("Use the full number to call, starting with +");
-  }
+  input: { agentId: string; brief: VoiceBrief; numberId: string; to: string }
+): Promise<PlaceCallResult> {
   const agent = await getAgent(userId, input.agentId);
   const number = await getPhoneNumber(userId, input.numberId);
   if (!(agent && number)) {
-    throw new Error("Agent or number not found");
+    return {
+      callId: null,
+      ok: false,
+      reason: "That agent or number was not found.",
+    };
   }
+  if (!E164.test(input.to)) {
+    return refuse(userId, {
+      agentId: agent.id,
+      brief: input.brief,
+      fromNumber: number.e164,
+      numberId: number.id,
+      reason:
+        "That number is not in full international form. Ask for it again.",
+      to: input.to,
+    });
+  }
+
+  const now = new Date();
+  const [hour, day, calleeToday, open, doNotCall] = await Promise.all([
+    countOutboundCalls(userId, { since: new Date(now.getTime() - HOUR_MS) }),
+    countOutboundCalls(userId, { since: new Date(now.getTime() - DAY_MS) }),
+    countOutboundCalls(userId, {
+      since: new Date(now.getTime() - DAY_MS),
+      to: input.to,
+    }),
+    countOutboundCalls(userId, { openOnly: true }),
+    isDoNotCall(userId, input.to),
+  ]);
+  const zone = await getUserTimeZone(userId);
+  const caps = checkOutboundCaps({ calleeToday, day, doNotCall, hour, open });
+  let reason: string | null = null;
+  if (!zone) {
+    reason =
+      "Set your time zone on the Calls page first. Calls only go out in your local hours.";
+  } else if (!isWithinCallingHours(now, zone)) {
+    reason = `Calls only go out between ${CALLING_HOURS.fromHour}:00 and ${CALLING_HOURS.toHour}:00 in your time zone. Try again later.`;
+  } else if (!caps.ok) {
+    ({ reason } = caps);
+  }
+  if (reason) {
+    return refuse(userId, {
+      agentId: agent.id,
+      brief: input.brief,
+      fromNumber: number.e164,
+      numberId: number.id,
+      reason,
+      to: input.to,
+    });
+  }
+
   const call = await insertCall({
     agentId: agent.id,
+    brief: input.brief,
     direction: "outbound",
     fromNumber: number.e164,
     phoneNumberId: number.id,
+    purpose: input.brief.purpose,
     status: "queued",
     toNumber: input.to,
     twilioSid: null,
@@ -154,15 +222,74 @@ export async function startOutboundCall(
   });
   try {
     const account = await ensureVoiceAccount(userId);
-    const sid = await placeCall(account, {
+    const sid = await placeTwilioCall(account, {
       from: number.e164,
+      statusCallback: `${appBaseUrl()}/api/voice/status`,
       to: input.to,
       url: `${bridgeBaseUrl()}/twilio/voice?callId=${call.id}`,
     });
     await setCallTwilioSid(call.id, sid);
   } catch (error) {
+    console.error(
+      "[voice] outbound call not placed",
+      error instanceof Error ? error.name : "UnknownError"
+    );
     await markCallFailed(call.id);
-    throw error;
+    return {
+      callId: call.id,
+      ok: false,
+      reason: "The call could not be placed. Try again.",
+    };
   }
-  return call;
+  return { callId: call.id, ok: true };
+}
+
+// Records a refused call with its reason. The reason never contains the number.
+async function refuse(
+  userId: string,
+  input: {
+    agentId: string;
+    brief: VoiceBrief;
+    fromNumber: string;
+    numberId: string;
+    reason: string;
+    to: string;
+  }
+): Promise<PlaceCallResult> {
+  console.warn("[voice] outbound call refused", input.reason);
+  const call = await insertCall({
+    agentId: input.agentId,
+    brief: input.brief,
+    direction: "outbound",
+    endedReason: input.reason,
+    fromNumber: input.fromNumber,
+    phoneNumberId: input.numberId,
+    purpose: input.brief.purpose,
+    status: "failed",
+    toNumber: input.to,
+    twilioSid: null,
+    userId,
+  });
+  return { callId: call.id, ok: false, reason: input.reason };
+}
+
+// The limits the Calls page shows before the owner places a call.
+export async function outboundLimits(userId: string) {
+  const now = new Date();
+  const [hour, day] = await Promise.all([
+    countOutboundCalls(userId, { since: new Date(now.getTime() - HOUR_MS) }),
+    countOutboundCalls(userId, { since: new Date(now.getTime() - DAY_MS) }),
+  ]);
+  const timeZone = await getUserTimeZone(userId);
+  return {
+    dayLimit: OUTBOUND_LIMITS.perDay,
+    dayUsed: day,
+    hourLimit: OUTBOUND_LIMITS.perHour,
+    hourUsed: hour,
+    window: {
+      fromHour: CALLING_HOURS.fromHour,
+      timeZone,
+      toHour: CALLING_HOURS.toHour,
+    },
+  };
 }

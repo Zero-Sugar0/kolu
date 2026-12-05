@@ -102,6 +102,19 @@ export const AGENT_TEMPLATES: AgentTemplate[] = [
   },
   {
     businessDescription:
+      "[Business name] is a dental office. We call patients to remind them of upcoming appointments and confirm them.",
+    greeting:
+      "Hello, this is an automated call for [Business name] about your upcoming appointment.",
+    id: "appointment-reminder",
+    mayDo:
+      "Remind the patient of the date and time of their appointment. Ask them to confirm, or to ask for a change. Take a note of a change request for the office to confirm.",
+    mayNotDo: `${COMMON_NOT}\nDo not move, cancel, or confirm a booking yourself. Do not give medical advice. If the callee asks to stop receiving calls, say you will note it, and end the call.`,
+    name: "Appointment reminder",
+    summary:
+      "Calls a patient or client to remind them of an appointment and take a change request.",
+  },
+  {
+    businessDescription:
       "[Business name] is a salon and spa. We offer hair, nails, and treatments by appointment.",
     greeting:
       "Thanks for calling [Business name]. Would you like to book an appointment or ask about a service?",

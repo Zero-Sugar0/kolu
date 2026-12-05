@@ -27,6 +27,7 @@ export async function GET() {
       numberLabel: call.phoneNumberId
         ? (numberLabels.get(call.phoneNumberId) ?? null)
         : null,
+      purpose: call.purpose,
       startedAt: call.startedAt,
       status: call.status,
       toNumber: call.toNumber,
