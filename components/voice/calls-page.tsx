@@ -15,6 +15,7 @@ import { SidebarTrigger } from "@/components/ui/sidebar";
 import { AgentsPanel } from "@/components/voice/agents-panel";
 import { NumbersPanel } from "@/components/voice/numbers-panel";
 import { PlaceCallSheet } from "@/components/voice/place-call-sheet";
+import { TestCallButton } from "@/components/voice/test-call-button";
 import { TimeZoneButton } from "@/components/voice/time-zone-button";
 import {
   formatDuration,
@@ -94,6 +95,7 @@ export function CallsPage() {
         </div>
         <div className="ml-auto flex shrink-0 flex-wrap items-center justify-end gap-2">
           <TimeZoneButton />
+          <TestCallButton />
           <Button
             className="min-h-11"
             onClick={() => setCallOpen(true)}

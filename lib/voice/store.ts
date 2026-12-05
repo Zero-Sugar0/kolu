@@ -374,3 +374,7 @@ export async function getVoiceAccountBySid(accountSid: string) {
     .limit(1);
   return row;
 }
+
+export async function deleteVoiceAccount(userId: string) {
+  await db.delete(voiceAccount).where(eq(voiceAccount.userId, userId));
+}
