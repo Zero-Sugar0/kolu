@@ -16,6 +16,7 @@ import { createRoutedForgeTools } from "@/lib/ai/tools/forge-routed";
 import { getWeather } from "@/lib/ai/tools/get-weather";
 import { createMeetingTools } from "@/lib/ai/tools/meetings";
 import { createMemoryFileTools } from "@/lib/ai/tools/memory-files";
+import { createMissionTools } from "@/lib/ai/tools/missions";
 import { createReportTools } from "@/lib/ai/tools/report";
 import { requestSuggestions } from "@/lib/ai/tools/request-suggestions";
 import { createSandboxTools } from "@/lib/ai/tools/sandbox";
@@ -68,6 +69,7 @@ export function buildChatTools({
       ? createChuskyTools(userId)
       : {}),
     ...createTimerTools(userId, chatId),
+    ...(supportsTools ? createMissionTools(userId) : {}),
     ...(forgeEnabled()
       ? {
           ...createForgeTools({ chatId, userId }),

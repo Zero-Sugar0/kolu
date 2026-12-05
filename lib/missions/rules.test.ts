@@ -1,0 +1,141 @@
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+import {
+  autonomyFor,
+  canTransition,
+  checkQuota,
+  classifyToolName,
+  DEFAULT_MISSION_RULES,
+  isQuietHour,
+  parseMissionRules,
+} from "./rules";
+
+describe("parseMissionRules", () => {
+  it("returns defaults for empty input", () => {
+    assert.deepEqual(parseMissionRules(undefined), DEFAULT_MISSION_RULES);
+  });
+
+  it("clamps numbers into range", () => {
+    const rules = parseMissionRules({
+      cycleEveryHours: 0,
+      maxCycles: 99_999,
+      maxSendsPerDay: -4,
+    });
+    assert.equal(rules.cycleEveryHours, 1);
+    assert.equal(rules.maxCycles, 200);
+    assert.equal(rules.maxSendsPerDay, 0);
+  });
+
+  it("drops unknown actions and never-class actions from autoApprove", () => {
+    const rules = parseMissionRules({
+      autoApprove: ["send_outreach", "pay", "nonsense", "send_outreach"],
+    });
+    assert.deepEqual(rules.autoApprove, ["send_outreach"]);
+  });
+
+  it("keeps quiet hours only when complete", () => {
+    assert.equal(
+      parseMissionRules({ quietHours: { startHour: 1 } }).quietHours,
+      null
+    );
+    assert.deepEqual(
+      parseMissionRules({
+        quietHours: { endHour: 7, startHour: 21, timeZone: "Asia/Singapore" },
+      }).quietHours,
+      { endHour: 7, startHour: 21, timeZone: "Asia/Singapore" }
+    );
+  });
+});
+
+describe("autonomyFor", () => {
+  it("lets research run alone and asks before outreach", () => {
+    assert.equal(autonomyFor("research", { autoApprove: [] }), "auto");
+    assert.equal(autonomyFor("send_outreach", { autoApprove: [] }), "ask");
+  });
+
+  it("only raises ask actions to auto when the owner allowed it", () => {
+    assert.equal(
+      autonomyFor("send_followup", { autoApprove: ["send_followup"] }),
+      "auto"
+    );
+  });
+
+  it("never lets an owner switch on a never action", () => {
+    assert.equal(
+      autonomyFor("pay", { autoApprove: ["pay" as never] }),
+      "never"
+    );
+    assert.equal(
+      autonomyFor("share_private_data", { autoApprove: [] }),
+      "never"
+    );
+  });
+});
+
+describe("checkQuota", () => {
+  const rules = { maxContacts: 2, maxSendsPerDay: 3 };
+
+  it("allows non-outbound actions regardless of usage", () => {
+    assert.equal(
+      checkQuota("research", { contactsSoFar: 99, sendsToday: 99 }, rules)
+        .allowed,
+      true
+    );
+  });
+
+  it("blocks outreach past the contact cap", () => {
+    const result = checkQuota(
+      "send_outreach",
+      { contactsSoFar: 2, sendsToday: 0 },
+      rules
+    );
+    assert.equal(result.allowed, false);
+  });
+
+  it("blocks any send past the daily cap", () => {
+    const result = checkQuota(
+      "send_followup",
+      { contactsSoFar: 0, sendsToday: 3 },
+      rules
+    );
+    assert.equal(result.allowed, false);
+  });
+});
+
+describe("canTransition", () => {
+  it("never leaves a terminal state", () => {
+    assert.equal(canTransition("stopped", "active"), false);
+    assert.equal(canTransition("completed", "waiting"), false);
+  });
+
+  it("allows moves between live states", () => {
+    assert.equal(canTransition("active", "waiting"), true);
+    assert.equal(canTransition("paused", "active"), true);
+  });
+});
+
+describe("isQuietHour", () => {
+  const overnight = { endHour: 7, startHour: 21, timeZone: "UTC" };
+
+  it("handles ranges that wrap past midnight", () => {
+    assert.equal(isQuietHour(23, overnight), true);
+    assert.equal(isQuietHour(3, overnight), true);
+    assert.equal(isQuietHour(12, overnight), false);
+  });
+
+  it("is off when no quiet hours are set", () => {
+    assert.equal(isQuietHour(3, null), false);
+  });
+});
+
+describe("classifyToolName", () => {
+  it("treats reads as research, sends as outreach, and payments as never", () => {
+    assert.equal(classifyToolName("GMAIL_FETCH_EMAILS"), "research");
+    assert.equal(classifyToolName("GMAIL_SEND_EMAIL"), "send_outreach");
+    assert.equal(classifyToolName("STRIPE_CREATE_PAYMENT"), "pay");
+  });
+
+  it("treats unknown writes as commitments that ask", () => {
+    assert.equal(classifyToolName("NOTION_UPDATE_PAGE"), "commit_terms");
+  });
+});
