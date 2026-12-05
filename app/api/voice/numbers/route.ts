@@ -1,6 +1,10 @@
 import { badInput, currentOwner, unauthorized } from "@/lib/voice/api-auth";
 import { buyNumberSchema } from "@/lib/voice/schemas";
-import { buyPhoneNumber, quotePhoneNumber } from "@/lib/voice/service";
+import {
+  buyPhoneNumber,
+  inboundWebhookUrl,
+  quotePhoneNumber,
+} from "@/lib/voice/service";
 import { listPhoneNumbers } from "@/lib/voice/store";
 import { describeVoiceError } from "@/lib/voice/twilio";
 
@@ -13,7 +17,7 @@ export async function GET() {
     listPhoneNumbers(userId),
     quotePhoneNumber(),
   ]);
-  return Response.json({ numbers, quote });
+  return Response.json({ numbers, quote, webhookUrl: inboundWebhookUrl() });
 }
 
 export async function POST(request: Request) {

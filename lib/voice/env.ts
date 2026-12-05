@@ -27,16 +27,3 @@ export function appBaseUrl(): string {
   }
   return `${url.origin}${url.pathname.replace(/\/$/, "")}`;
 }
-
-// The calling window is judged in this time zone until calls can use the
-// callee's own time zone.
-export function callingTimeZone(): string {
-  const configured = process.env.VOICE_BUSINESS_TIMEZONE ?? "UTC";
-  try {
-    return new Intl.DateTimeFormat("en-GB", {
-      timeZone: configured,
-    }).resolvedOptions().timeZone;
-  } catch {
-    return "UTC";
-  }
-}

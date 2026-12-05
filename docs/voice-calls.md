@@ -56,7 +56,8 @@ brain, greeting, rules, transfer number).
   call `placeCall` in `lib/voice/service.ts`, which applies every rule.
 - The owner confirms the number and the brief. The chat tool needs the user's
   own yes, quoted in `userWords`.
-- Calls go out 08:00 to 21:00 in `VOICE_BUSINESS_TIMEZONE`. Caps: 10 an hour,
+- Calls go out 08:00 to 21:00 in the owner's own time zone, set on the Calls page.
+  Until it is set, calls are refused. Caps: 10 an hour,
   100 a day, 2 per callee a day, 3 open at once. A refused attempt is kept as a
   failed call with its reason.
 - Each outbound call opens with a fixed disclosure that says it is automated.

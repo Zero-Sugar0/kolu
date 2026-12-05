@@ -1,10 +1,11 @@
 import "server-only";
 
-import type { VoiceBrief } from "@/lib/db/schema";
-import { decryptSecret, encryptSecret } from "@/lib/voice/crypto";
 // Actions the owner takes from the Calls page: set up the business's Twilio
 // subaccount, buy and release numbers, and place outbound calls.
-import { appBaseUrl, callingTimeZone, requireEnv } from "@/lib/voice/env";
+import { getUserTimeZone } from "@/lib/business/store";
+import type { VoiceBrief } from "@/lib/db/schema";
+import { decryptSecret, encryptSecret } from "@/lib/voice/crypto";
+import { appBaseUrl, requireEnv } from "@/lib/voice/env";
 import {
   CALLING_HOURS,
   checkOutboundCaps,
@@ -32,6 +33,7 @@ import {
   createSubaccount,
   placeCall as placeTwilioCall,
   releaseNumber,
+  setNumberVoiceUrl,
   type TwilioCredentials,
 } from "@/lib/voice/twilio";
 
@@ -128,6 +130,22 @@ export async function buyPhoneNumber(
   }
 }
 
+// Points an owned number's inbound calls at the bridge again. Numbers bought here
+// are set up on purchase; this repairs one that was changed in Twilio.
+export async function repairNumberWebhook(userId: string, numberId: string) {
+  const row = await getPhoneNumber(userId, numberId);
+  if (!row) {
+    return false;
+  }
+  const account = await ensureVoiceAccount(userId);
+  await setNumberVoiceUrl(account, row.twilioSid, inboundWebhookUrl());
+  return true;
+}
+
+export function inboundWebhookUrl(): string {
+  return `${bridgeBaseUrl()}/twilio/voice`;
+}
+
 export async function releasePhoneNumber(userId: string, numberId: string) {
   const row = await getPhoneNumber(userId, numberId);
   if (!row) {
@@ -185,20 +203,17 @@ export async function placeCall(
     countOutboundCalls(userId, { openOnly: true }),
     isDoNotCall(userId, input.to),
   ]);
-  const reason =
-    (isWithinCallingHours(now, callingTimeZone())
-      ? null
-      : `Calls only go out between ${CALLING_HOURS.fromHour}:00 and ${CALLING_HOURS.toHour}:00 local time. Try again later.`) ??
-    (() => {
-      const decision = checkOutboundCaps({
-        calleeToday,
-        day,
-        doNotCall,
-        hour,
-        open,
-      });
-      return decision.ok ? null : decision.reason;
-    })();
+  const zone = await getUserTimeZone(userId);
+  const caps = checkOutboundCaps({ calleeToday, day, doNotCall, hour, open });
+  let reason: string | null = null;
+  if (!zone) {
+    reason =
+      "Set your time zone on the Calls page first. Calls only go out in your local hours.";
+  } else if (!isWithinCallingHours(now, zone)) {
+    reason = `Calls only go out between ${CALLING_HOURS.fromHour}:00 and ${CALLING_HOURS.toHour}:00 in your time zone. Try again later.`;
+  } else if (!caps.ok) {
+    ({ reason } = caps);
+  }
   if (reason) {
     return refuse(userId, {
       agentId: agent.id,
@@ -282,6 +297,7 @@ export async function outboundLimits(userId: string) {
     countOutboundCalls(userId, { since: new Date(now.getTime() - HOUR_MS) }),
     countOutboundCalls(userId, { since: new Date(now.getTime() - DAY_MS) }),
   ]);
+  const timeZone = await getUserTimeZone(userId);
   return {
     dayLimit: OUTBOUND_LIMITS.perDay,
     dayUsed: day,
@@ -289,7 +305,7 @@ export async function outboundLimits(userId: string) {
     hourUsed: hour,
     window: {
       fromHour: CALLING_HOURS.fromHour,
-      timeZone: callingTimeZone(),
+      timeZone,
       toHour: CALLING_HOURS.toHour,
     },
   };
