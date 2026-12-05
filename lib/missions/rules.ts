@@ -1,0 +1,240 @@
+// Pure mission rules: status changes, what a mission may do alone, and quotas.
+// No server-only imports here, so the tests run under tsx.
+
+export const MISSION_STATUSES = [
+  "active",
+  "waiting",
+  "paused",
+  "stopped",
+  "completed",
+  "failed",
+] as const;
+export type MissionStatus = (typeof MISSION_STATUSES)[number];
+
+export const TERMINAL_STATUSES: readonly MissionStatus[] = [
+  "stopped",
+  "completed",
+  "failed",
+];
+
+// Every kind of action a mission can propose. The class decides who signs off.
+export const MISSION_ACTIONS = [
+  "research",
+  "draft",
+  "send_outreach",
+  "send_followup",
+  "book_meeting",
+  "commit_terms",
+  "pay",
+  "share_private_data",
+] as const;
+export type MissionAction = (typeof MISSION_ACTIONS)[number];
+
+// auto: Kolu does it and logs it. ask: waits for the owner. never: refused.
+export type AutonomyClass = "auto" | "ask" | "never";
+
+export const ACTION_CLASS: Record<MissionAction, AutonomyClass> = {
+  book_meeting: "ask",
+  commit_terms: "ask",
+  draft: "auto",
+  pay: "never",
+  research: "auto",
+  send_followup: "ask",
+  send_outreach: "ask",
+  share_private_data: "never",
+};
+
+export type QuietHours = {
+  endHour: number;
+  startHour: number;
+  timeZone: string;
+};
+
+export type MissionRules = {
+  // Owner may let Kolu act alone on an "ask" action. Never applies to "never".
+  autoApprove: MissionAction[];
+  cycleEveryHours: number;
+  maxContacts: number;
+  maxCycles: number;
+  maxSendsPerDay: number;
+  quietHours: QuietHours | null;
+};
+
+export const DEFAULT_MISSION_RULES: MissionRules = {
+  autoApprove: [],
+  cycleEveryHours: 24,
+  maxContacts: 50,
+  maxCycles: 30,
+  maxSendsPerDay: 20,
+  quietHours: null,
+};
+
+const LIMITS = {
+  cycleEveryHours: [1, 24 * 30],
+  maxContacts: [0, 1000],
+  maxCycles: [1, 200],
+  maxSendsPerDay: [0, 500],
+} as const;
+
+function clampInt(
+  value: unknown,
+  [min, max]: readonly [number, number],
+  fallback: number
+) {
+  if (typeof value !== "number" || !Number.isFinite(value)) {
+    return fallback;
+  }
+  return Math.min(max, Math.max(min, Math.floor(value)));
+}
+
+function isMissionAction(value: unknown): value is MissionAction {
+  return (
+    typeof value === "string" &&
+    (MISSION_ACTIONS as readonly string[]).includes(value)
+  );
+}
+
+// Accepts partial input from the API or a chat tool and returns full, safe rules.
+// Anything that is not a known action or a sane number falls back to the default.
+export function parseMissionRules(input: unknown): MissionRules {
+  const raw = (input && typeof input === "object" ? input : {}) as Record<
+    string,
+    unknown
+  >;
+  const quiet = raw.quietHours as Record<string, unknown> | null | undefined;
+  const quietHours =
+    quiet &&
+    typeof quiet.startHour === "number" &&
+    typeof quiet.endHour === "number" &&
+    typeof quiet.timeZone === "string"
+      ? {
+          endHour: clampInt(quiet.endHour, [0, 23], 7),
+          startHour: clampInt(quiet.startHour, [0, 23], 21),
+          timeZone: quiet.timeZone.slice(0, 64),
+        }
+      : null;
+
+  const autoApprove = Array.isArray(raw.autoApprove)
+    ? raw.autoApprove.filter(isMissionAction).filter(
+        // "never" actions cannot be switched on by the owner.
+        (action) => ACTION_CLASS[action] === "ask"
+      )
+    : [];
+
+  return {
+    autoApprove: [...new Set(autoApprove)],
+    cycleEveryHours: clampInt(
+      raw.cycleEveryHours,
+      LIMITS.cycleEveryHours,
+      DEFAULT_MISSION_RULES.cycleEveryHours
+    ),
+    maxContacts: clampInt(
+      raw.maxContacts,
+      LIMITS.maxContacts,
+      DEFAULT_MISSION_RULES.maxContacts
+    ),
+    maxCycles: clampInt(
+      raw.maxCycles,
+      LIMITS.maxCycles,
+      DEFAULT_MISSION_RULES.maxCycles
+    ),
+    maxSendsPerDay: clampInt(
+      raw.maxSendsPerDay,
+      LIMITS.maxSendsPerDay,
+      DEFAULT_MISSION_RULES.maxSendsPerDay
+    ),
+    quietHours,
+  };
+}
+
+export function isTerminal(status: string): boolean {
+  return (TERMINAL_STATUSES as readonly string[]).includes(status);
+}
+
+// Stopped, completed and failed missions never restart. Paused and waiting
+// missions can run again, and so can active ones.
+export function canTransition(from: MissionStatus, to: MissionStatus): boolean {
+  return !isTerminal(from) || from === to;
+}
+
+export function autonomyFor(
+  action: MissionAction,
+  rules: Pick<MissionRules, "autoApprove">
+): AutonomyClass {
+  const base = ACTION_CLASS[action];
+  if (base === "never") {
+    return "never";
+  }
+  if (base === "ask" && rules.autoApprove.includes(action)) {
+    return "auto";
+  }
+  return base;
+}
+
+export type QuotaInput = {
+  contactsSoFar: number;
+  sendsToday: number;
+};
+
+export type QuotaResult =
+  | { allowed: true }
+  | { allowed: false; reason: string };
+
+// Checked before any outbound action. Sending more than the daily cap or
+// contacting more people than the mission allows is refused, not queued.
+export function checkQuota(
+  action: MissionAction,
+  usage: QuotaInput,
+  rules: Pick<MissionRules, "maxContacts" | "maxSendsPerDay">
+): QuotaResult {
+  const outbound = action === "send_outreach" || action === "send_followup";
+  if (!outbound) {
+    return { allowed: true };
+  }
+  if (usage.sendsToday >= rules.maxSendsPerDay) {
+    return {
+      allowed: false,
+      reason: `Daily send limit reached (${rules.maxSendsPerDay}).`,
+    };
+  }
+  if (action === "send_outreach" && usage.contactsSoFar >= rules.maxContacts) {
+    return {
+      allowed: false,
+      reason: `Contact limit reached (${rules.maxContacts}).`,
+    };
+  }
+  return { allowed: true };
+}
+
+// True when the hour falls inside quiet hours. Ranges can wrap past midnight
+// (21 to 7). The hour is already in the owner's time zone.
+export function isQuietHour(hour: number, quiet: QuietHours | null): boolean {
+  if (!quiet) {
+    return false;
+  }
+  const { startHour, endHour } = quiet;
+  if (startHour === endHour) {
+    return false;
+  }
+  if (startHour < endHour) {
+    return hour >= startHour && hour < endHour;
+  }
+  return hour >= startHour || hour < endHour;
+}
+
+export function missionSignalToken(missionId: string): string {
+  return `mission:${missionId}:signal`;
+}
+
+export function missionApprovalToken(approvalId: string): string {
+  return `mission-approval:${approvalId}`;
+}
+
+export type MissionSignal =
+  | { type: "stop"; reason?: string }
+  | { type: "wake" };
+
+export type ApprovalDecision = {
+  decision: "approved" | "rejected";
+  note?: string;
+};

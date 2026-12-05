@@ -1,0 +1,232 @@
+import "server-only";
+
+import { and, count, desc, eq, gte, inArray, sql } from "drizzle-orm";
+import { db } from "@/lib/db/queries";
+import {
+  type Mission,
+  type MissionApproval,
+  type MissionEvent,
+  mission,
+  missionApproval,
+  missionEvent,
+} from "@/lib/db/schema";
+import {
+  type ApprovalDecision,
+  canTransition,
+  DEFAULT_MISSION_RULES,
+  type MissionAction,
+  type MissionRules,
+  type MissionStatus,
+  parseMissionRules,
+} from "@/lib/missions/rules";
+
+export async function createMission(input: {
+  goal: string;
+  rules?: unknown;
+  title: string;
+  userId: string;
+}): Promise<Mission> {
+  const rules: MissionRules = parseMissionRules({
+    ...DEFAULT_MISSION_RULES,
+    ...(input.rules && typeof input.rules === "object" ? input.rules : {}),
+  });
+  const [row] = await db
+    .insert(mission)
+    .values({
+      goal: input.goal,
+      rules,
+      title: input.title.slice(0, 200),
+      userId: input.userId,
+    })
+    .returning();
+  return row;
+}
+
+export async function getMission(id: string): Promise<Mission | undefined> {
+  const [row] = await db.select().from(mission).where(eq(mission.id, id));
+  return row;
+}
+
+export function listMissions(userId: string): Promise<Mission[]> {
+  return db
+    .select()
+    .from(mission)
+    .where(eq(mission.userId, userId))
+    .orderBy(desc(mission.updatedAt))
+    .limit(100);
+}
+
+export async function setRunId(id: string, runId: string) {
+  await db
+    .update(mission)
+    .set({ runId, updatedAt: new Date() })
+    .where(eq(mission.id, id));
+}
+
+// Status changes go through canTransition, so a stopped mission cannot be
+// revived by a late workflow step.
+export async function setMissionStatus(
+  id: string,
+  to: MissionStatus,
+  extra: Partial<Pick<Mission, "cycles" | "lastError">> = {}
+): Promise<boolean> {
+  const current = await getMission(id);
+  if (!current || !canTransition(current.status as MissionStatus, to)) {
+    return false;
+  }
+  await db
+    .update(mission)
+    .set({
+      ...extra,
+      completedAt: to === "completed" ? new Date() : undefined,
+      status: to,
+      stoppedAt: to === "stopped" ? new Date() : undefined,
+      updatedAt: new Date(),
+    })
+    .where(eq(mission.id, id));
+  return true;
+}
+
+export async function recordMissionEvent(input: {
+  data?: Record<string, unknown>;
+  kind: string;
+  missionId: string;
+  summary: string;
+}): Promise<MissionEvent> {
+  const [row] = await db
+    .insert(missionEvent)
+    .values({
+      data: input.data ?? null,
+      kind: input.kind,
+      missionId: input.missionId,
+      summary: input.summary.slice(0, 2000),
+    })
+    .returning();
+  return row;
+}
+
+export function listMissionEvents(
+  missionId: string,
+  limit = 100
+): Promise<MissionEvent[]> {
+  return db
+    .select()
+    .from(missionEvent)
+    .where(eq(missionEvent.missionId, missionId))
+    .orderBy(desc(missionEvent.createdAt))
+    .limit(limit);
+}
+
+export async function createApproval(input: {
+  action: MissionAction;
+  missionId: string;
+  payload?: Record<string, unknown>;
+  summary: string;
+  userId: string;
+}): Promise<MissionApproval> {
+  const [row] = await db
+    .insert(missionApproval)
+    .values({
+      action: input.action,
+      missionId: input.missionId,
+      payload: input.payload ?? null,
+      summary: input.summary.slice(0, 2000),
+      userId: input.userId,
+    })
+    .returning();
+  return row;
+}
+
+export async function getApproval(
+  id: string
+): Promise<MissionApproval | undefined> {
+  const [row] = await db
+    .select()
+    .from(missionApproval)
+    .where(eq(missionApproval.id, id));
+  return row;
+}
+
+export function listPendingApprovals(
+  userId: string
+): Promise<MissionApproval[]> {
+  return db
+    .select()
+    .from(missionApproval)
+    .where(
+      and(
+        eq(missionApproval.userId, userId),
+        eq(missionApproval.status, "pending")
+      )
+    )
+    .orderBy(desc(missionApproval.createdAt))
+    .limit(100);
+}
+
+// Only a pending approval can be decided. The first decision wins.
+export async function decideApproval(
+  id: string,
+  decision: ApprovalDecision
+): Promise<MissionApproval | undefined> {
+  const [row] = await db
+    .update(missionApproval)
+    .set({
+      decidedAt: new Date(),
+      decisionNote: decision.note?.slice(0, 1000) ?? null,
+      status: decision.decision,
+    })
+    .where(
+      and(eq(missionApproval.id, id), eq(missionApproval.status, "pending"))
+    )
+    .returning();
+  return row;
+}
+
+export async function expireApproval(id: string) {
+  await db
+    .update(missionApproval)
+    .set({ decidedAt: new Date(), status: "expired" })
+    .where(
+      and(eq(missionApproval.id, id), eq(missionApproval.status, "pending"))
+    );
+}
+
+// Outbound sends today, used by the quota check. Counts events, not guesses.
+export async function countSendsSince(missionId: string, since: Date) {
+  const [row] = await db
+    .select({ value: count() })
+    .from(missionEvent)
+    .where(
+      and(
+        eq(missionEvent.missionId, missionId),
+        eq(missionEvent.kind, "sent"),
+        gte(missionEvent.createdAt, since)
+      )
+    );
+  return Number(row?.value ?? 0);
+}
+
+export async function countContacts(missionId: string) {
+  const [row] = await db
+    .select({
+      value: sql<number>`count(distinct ${missionEvent.data}->>'contact')`,
+    })
+    .from(missionEvent)
+    .where(
+      and(eq(missionEvent.missionId, missionId), eq(missionEvent.kind, "sent"))
+    );
+  return Number(row?.value ?? 0);
+}
+
+export async function activeMissionIds(userId: string) {
+  const rows = await db
+    .select({ id: mission.id })
+    .from(mission)
+    .where(
+      and(
+        eq(mission.userId, userId),
+        inArray(mission.status, ["active", "waiting", "paused"])
+      )
+    );
+  return rows.map((row) => row.id);
+}

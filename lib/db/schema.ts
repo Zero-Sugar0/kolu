@@ -658,3 +658,97 @@ export const channelLinkAttempt = pgTable(
     ),
   ]
 );
+
+// Missions: goals Kolu runs end to end. A mission is one durable workflow run.
+// Its rules decide what it may do alone; anything else waits in the approval queue.
+export type MissionRulesJson = {
+  autoApprove: string[];
+  cycleEveryHours: number;
+  maxContacts: number;
+  maxCycles: number;
+  maxSendsPerDay: number;
+  quietHours: { endHour: number; startHour: number; timeZone: string } | null;
+};
+
+export const mission = pgTable(
+  "Mission",
+  {
+    completedAt: timestamp("completedAt", { withTimezone: true }),
+    createdAt: timestamp("createdAt", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    cycles: integer("cycles").notNull().default(0),
+    goal: text("goal").notNull(),
+    id: uuid("id").primaryKey().notNull().defaultRandom(),
+    lastError: text("lastError"),
+    rules: json("rules").$type<MissionRulesJson>().notNull(),
+    runId: text("runId"),
+    status: varchar("status", {
+      enum: ["active", "waiting", "paused", "stopped", "completed", "failed"],
+      length: 16,
+    })
+      .notNull()
+      .default("active"),
+    stoppedAt: timestamp("stoppedAt", { withTimezone: true }),
+    title: varchar("title", { length: 200 }).notNull(),
+    updatedAt: timestamp("updatedAt", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    userId: uuid("userId")
+      .notNull()
+      .references(() => user.id),
+  },
+  (table) => [index("Mission_userId_status_idx").on(table.userId, table.status)]
+);
+
+export const missionEvent = pgTable(
+  "MissionEvent",
+  {
+    createdAt: timestamp("createdAt", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    data: json("data").$type<Record<string, unknown>>(),
+    id: uuid("id").primaryKey().notNull().defaultRandom(),
+    kind: varchar("kind", { length: 40 }).notNull(),
+    missionId: uuid("missionId")
+      .notNull()
+      .references(() => mission.id, { onDelete: "cascade" }),
+    summary: text("summary").notNull(),
+  },
+  (table) => [index("MissionEvent_missionId_idx").on(table.missionId)]
+);
+
+export const missionApproval = pgTable(
+  "MissionApproval",
+  {
+    action: varchar("action", { length: 40 }).notNull(),
+    createdAt: timestamp("createdAt", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    decidedAt: timestamp("decidedAt", { withTimezone: true }),
+    decisionNote: text("decisionNote"),
+    id: uuid("id").primaryKey().notNull().defaultRandom(),
+    missionId: uuid("missionId")
+      .notNull()
+      .references(() => mission.id, { onDelete: "cascade" }),
+    payload: json("payload").$type<Record<string, unknown>>(),
+    status: varchar("status", {
+      enum: ["pending", "approved", "rejected", "expired"],
+      length: 16,
+    })
+      .notNull()
+      .default("pending"),
+    summary: text("summary").notNull(),
+    userId: uuid("userId")
+      .notNull()
+      .references(() => user.id),
+  },
+  (table) => [
+    index("MissionApproval_userId_status_idx").on(table.userId, table.status),
+    index("MissionApproval_missionId_idx").on(table.missionId),
+  ]
+);
+
+export type Mission = InferSelectModel<typeof mission>;
+export type MissionEvent = InferSelectModel<typeof missionEvent>;
+export type MissionApproval = InferSelectModel<typeof missionApproval>;
