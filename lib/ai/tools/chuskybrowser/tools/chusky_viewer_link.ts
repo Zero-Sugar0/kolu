@@ -4,7 +4,7 @@ import { callChusky } from "../lib/chusky";
 
 export const chusky_viewer_link = tool({
   description:
-    "Immediately after creating a tab for a user-requested browser task, call this with control=false so the chat can render the live view inline while you continue working. Do not ask the user to request or approve the view. Set control=true only when the user must take over the tab. Keep the returned URL private to this user; do not print it in chat.",
+    "Call this only when the user must take over a tab: set control=true. A live view for a new tab is already attached by chusky_create_tab, so do not call this for normal browsing. Keep the returned URL private to this user; do not print it in chat.",
   execute: async (input) => callChusky("chusky_viewer_link", input),
   inputSchema: z.object({
     control: z
