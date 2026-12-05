@@ -13,15 +13,27 @@ stopped at any time.
 
 ## Durable shape (`lib/missions/workflow.ts`)
 
-- One workflow run per mission. Each cycle: plan (`runCycleStep`), handle approvals,
-  then wait for the next cycle.
-- The wait is a durable hook (`mission:<id>:signal`) raced against `sleep(cycleEveryHours)`.
-- **Pause** sets status `paused` and wakes the wait. The run then waits on the hook
-  with no timer, so it costs nothing until **Resume**. A pause does not use up a cycle.
-- **Stop** cancels the run from outside, sets status `stopped`, and wakes the hook.
-- An approval waits on `mission-approval:<id>` for up to 7 days. An approved action
-  that is reached while the mission is paused is held until resume.
+Missions run on **Upstash Workflow (QStash)**. Chat turns stay on Vercel Workflow.
+
+- One Upstash workflow run per mission. The run calls `POST /api/workflows/missions`,
+  which QStash invokes with the mission id. It is public in `proxy.ts`, and QStash's
+  signature check is what protects it.
+- Each cycle: plan (`runCycleStep`), settle approvals, then wait for the next cycle.
+- The wait is `waitForEvent` on `mission:<id>:signal` with a timeout of the cycle
+  length. A timeout means the cycle is due.
+- **Pause** sets status `paused` and signals the run. The run then waits on the same
+  event with a 7-day timeout, and loops back to wait again if it times out while still paused.
+- **Resume** sets status `active` and signals the run.
+- **Rule edits** signal `rules`, so the run re-waits with the new interval.
+- **Stop** sets status `stopped`, cancels the run, and sends a stop signal as a fallback.
+- An approval waits on `mission-approval:<id>` for up to 7 days. An approved action that
+  is reached while the mission is paused or in quiet hours is held until it may run.
+- Signals are sent with the run id, so QStash keeps them if the run is not waiting yet.
+  The run always re-reads the database after a signal, so an early signal is harmless.
 - Status changes go through `canTransition`, so a late step cannot revive a stopped mission.
+
+Required env: `QSTASH_TOKEN`, `QSTASH_CURRENT_SIGNING_KEY`, `QSTASH_NEXT_SIGNING_KEY`,
+`PUBLIC_API_BASE_URL`.
 
 ## Planner (`lib/missions/planner.ts`)
 
@@ -32,9 +44,13 @@ Every call goes through a gate:
 | Tool name pattern | Action class | Behaviour |
 |---|---|---|
 | read (GET, LIST, FIND, SEARCH, …) | research | Runs now |
-| payment-like (PAY, CHARGE, TRANSFER, …) | pay | Refused, always |
-| outbound (SEND, REPLY, EMAIL, INVITE, BOOK, …) | send_outreach | Asks, unless the owner allowed it; checked against daily and contact limits |
-| any other write | commit_terms | Asks |
+| deletion (DELETE, REMOVE, DESTROY, TRASH, …) | delete | Always asks the owner |
+| payment-like (PAY, CHARGE, TRANSFER, PURCHASE, REFUND, …) | pay | Always asks the owner |
+| outbound (SEND, REPLY, EMAIL, INVITE, BOOK, …) | send_outreach | Runs by default; checked against daily and contact limits. The owner can turn asking on |
+| any other write (including batch tools) | commit_terms | Runs by default; the owner can turn asking on |
+
+Batch tools (names containing MULTI_EXECUTE, EXECUTE_TOOL or BATCH) are judged by the
+tool slugs in their input, so a deletion or payment inside a batch still asks.
 
 Queued actions are not retried by the model. They run after the owner approves,
 in `executeApprovedActionStep`, which checks the mission status and the limits again.
@@ -79,16 +95,22 @@ Quiet hours are checked in the owner's time zone. A window can cross midnight
 | Class | Actions | Behaviour |
 |---|---|---|
 | auto | research, draft | Done and logged |
-| ask | send_outreach, send_followup, book_meeting, commit_terms | Approval queue, unless listed in `autoApprove` |
-| never | pay, share_private_data | Refused. Owners cannot switch these on |
+| ask | send_outreach, send_followup, book_meeting, commit_terms | Run without asking by default (`autoApprove`). The owner can turn asking on for any of them |
+| confirm | pay, delete | Always waits for the owner's approval. Cannot be switched off |
 
 ## Not done yet
 
 - Contacts and deals as tables. The planner keeps contacts in the timeline for now.
 - Chat messages from a mission appear after a reload. They do not stream into an open chat.
 - Migrations `0017` and `0018` apply on deploy. Do not run them locally.
+- Failed runs: when a step fails after its retries, the failure callback marks the mission `failed`, records the error, and notifies the owner. Planning cycles retry once, since each one is slow and costly.
 
 ## Quick test (run in chat)
+
+Inbox check (needs Gmail connected through Composio). Read-only, so it runs without asking:
+
+"Start a mission titled 'Inbox check test' with the goal: 'Read-only check. Cycle 1: list up to 5 unread emails and call missionNote with a one-line summary of each. Cycle 2: check again and note how many are new. Cycle 3: call missionDone with a short summary.' Use cycleEveryMinutes 3 and maxCycles 3, then tell me the mission id."
+
 
 Ask Kolu: "Start a mission titled 'Pause and resume test' with the goal: 'This is a
 test. Cycle 1: call missionNote with "cycle 1 done". Cycle 2: call missionNote with

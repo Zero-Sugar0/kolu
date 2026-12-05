@@ -3,6 +3,7 @@ import { notifyOwner } from "@/lib/missions/notify";
 import { type CycleResult, planCycle } from "@/lib/missions/planner";
 import {
   checkQuota,
+  isTerminal,
   type MissionAction,
   type MissionStatus,
   parseMissionRules,
@@ -24,7 +25,6 @@ import {
 // read or write, so a retry does not leave half a change behind.
 
 export async function loadMissionStep(missionId: string) {
-  "use step";
   const row = await getMission(missionId);
   if (!row) {
     return null;
@@ -37,7 +37,6 @@ export async function loadMissionStep(missionId: string) {
 }
 
 export async function missionStatusStep(missionId: string) {
-  "use step";
   const row = await getMission(missionId);
   return row?.status ?? null;
 }
@@ -48,7 +47,6 @@ export async function recordEventStep(
   summary: string,
   data?: Record<string, unknown>
 ) {
-  "use step";
   await recordMissionEvent({ data, kind, missionId, summary });
 }
 
@@ -57,13 +55,11 @@ export async function setStatusStep(
   status: MissionStatus,
   extra: { cycles?: number; lastError?: string | null } = {}
 ) {
-  "use step";
   const changed = await setMissionStatus(missionId, status, extra);
   return changed;
 }
 
 export async function beginCycleStep(missionId: string, cycle: number) {
-  "use step";
   const status = await beginCycle(missionId, cycle);
   return status ?? null;
 }
@@ -71,7 +67,6 @@ export async function beginCycleStep(missionId: string, cycle: number) {
 // Whether a mission may run now. A paused mission waits for resume. A mission in
 // quiet hours waits for them to end. Anything else is clear to run.
 export async function clearanceStep(missionId: string) {
-  "use step";
   const row = await getMission(missionId);
   if (
     !row ||
@@ -98,7 +93,6 @@ export async function clearanceStep(missionId: string) {
 }
 
 export async function markWaitingStep(missionId: string) {
-  "use step";
   await markWaiting(missionId);
 }
 
@@ -108,7 +102,6 @@ export async function runCycleStep(
   missionId: string,
   cycle: number
 ): Promise<CycleResult> {
-  "use step";
   const mission = await getMission(missionId);
   if (!mission) {
     return { approvalIds: [], done: true, summary: "Mission not found." };
@@ -148,7 +141,6 @@ export async function runCycleStep(
 }
 
 export async function notifyStep(missionId: string, text: string) {
-  "use step";
   const mission = await getMission(missionId);
   if (!mission) {
     return;
@@ -159,7 +151,6 @@ export async function notifyStep(missionId: string, text: string) {
 // Runs an approved action. Held while the mission is paused, so the owner's
 // pause is respected even after they approve.
 export async function executeApprovedActionStep(approvalId: string) {
-  "use step";
   const approval = await getApproval(approvalId);
   if (!approval) {
     return { status: "skipped" as const };
@@ -250,7 +241,6 @@ function startOfDay() {
 }
 
 export async function readApprovalStep(approvalId: string) {
-  "use step";
   const row = await getApproval(approvalId);
   return row
     ? { decisionNote: row.decisionNote, status: row.status }
@@ -258,7 +248,23 @@ export async function readApprovalStep(approvalId: string) {
 }
 
 export async function expireApprovalStep(approvalId: string) {
-  "use step";
   const { expireApproval } = await import("@/lib/missions/store");
   await expireApproval(approvalId);
+}
+
+// Called by the workflow's failure callback once every retry has failed, so
+// the mission does not stay "active" with no run behind it.
+export async function failMissionStep(missionId: string, message: string) {
+  const row = await getMission(missionId);
+  if (!row || isTerminal(row.status)) {
+    return;
+  }
+  await setMissionStatus(missionId, "failed", {
+    lastError: message.slice(0, 500),
+  });
+  await notifyOwner({
+    missionId,
+    text: `The run failed after its retries and needs attention: ${message.slice(0, 300)}`,
+    userId: row.userId,
+  });
 }

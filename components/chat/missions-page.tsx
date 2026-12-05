@@ -6,12 +6,13 @@ import type { ChangeEvent, FormEvent } from "react";
 import { useCallback, useState } from "react";
 import { toast } from "sonner";
 import useSWR, { useSWRConfig } from "swr";
+import { MessageResponse } from "@/components/ai-elements/message";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { SidebarTrigger } from "@/components/ui/sidebar";
-import { STATUS_LABELS } from "@/lib/missions/format";
-import { fetcher } from "@/lib/utils";
+import { STATUS_LABELS, STATUS_TONE } from "@/lib/missions/format";
+import { cn, fetcher } from "@/lib/utils";
 
 type MissionRow = {
   cycles: number;
@@ -40,20 +41,24 @@ async function decideApprovalRequest(
   });
   if (!response.ok) {
     toast.error("That approval was already decided.");
+    return;
   }
+  toast.success(
+    decision === "approved" ? "Approved. Kolu will send it now." : "Rejected."
+  );
 }
 
 export function MissionsPage() {
   const { mutate } = useSWRConfig();
+  // No polling here. Lists refresh when the tab is shown again, and after any
+  // action on the page.
   const { data: missionData } = useSWR<{ missions: MissionRow[] }>(
     "/api/missions",
-    fetcher,
-    { refreshInterval: 10_000 }
+    fetcher
   );
   const { data: approvalData } = useSWR<{ approvals: ApprovalRow[] }>(
     "/api/missions/approvals",
-    fetcher,
-    { refreshInterval: 10_000 }
+    fetcher
   );
   const [showForm, setShowForm] = useState(false);
 
@@ -70,14 +75,14 @@ export function MissionsPage() {
   const missions = missionData?.missions ?? [];
 
   return (
-    <div className="mx-auto flex w-full max-w-5xl flex-col gap-6 px-4 py-6 md:px-8">
-      <header className="flex items-start gap-3 border-b border-border/60 pb-4">
+    <div className="mx-auto flex w-full max-w-4xl flex-col gap-6 px-4 py-6 md:px-8">
+      <header className="flex items-start gap-3 border-border/60 border-b pb-5">
         <SidebarTrigger className="mt-0.5 size-8 shrink-0 rounded-lg border border-border/60 text-muted-foreground hover:bg-accent hover:text-foreground" />
         <div className="min-w-0 flex-1">
-          <h1 className="font-semibold text-xl">Missions</h1>
+          <h1 className="font-semibold text-2xl tracking-tight">Missions</h1>
           <p className="text-muted-foreground text-sm">
-            Goals Kolu works on over days. Anything that sends or commits waits
-            for your approval.
+            Goals Kolu works on over days. Anything that sends or commits
+            outside the rules waits for your approval.
           </p>
         </div>
         <Button onClick={toggleForm} size="sm" variant="outline">
@@ -88,10 +93,15 @@ export function MissionsPage() {
 
       {showForm ? <NewMissionForm onCreated={onCreated} /> : null}
 
-      <section className="flex flex-col gap-2">
-        <h2 className="font-medium text-sm">
-          Waiting for you ({approvals.length})
-        </h2>
+      <section className="flex flex-col gap-3 rounded-2xl border border-border/60 bg-card p-5">
+        <div className="flex items-center justify-between">
+          <h2 className="font-semibold text-base tracking-tight">
+            Waiting for you
+          </h2>
+          <span className="rounded-full bg-muted px-2 py-0.5 text-muted-foreground text-xs">
+            {approvals.length}
+          </span>
+        </div>
         {approvals.length === 0 ? (
           <p className="text-muted-foreground text-sm">
             Nothing needs your approval.
@@ -107,28 +117,37 @@ export function MissionsPage() {
         )}
       </section>
 
-      <section className="flex flex-col gap-2">
-        <h2 className="font-medium text-sm">All missions</h2>
+      <section className="flex flex-col gap-3">
+        <h2 className="font-semibold text-base tracking-tight">All missions</h2>
         {missions.length === 0 ? (
           <p className="text-muted-foreground text-sm">
             No missions yet. Start one here, or ask Kolu in chat to keep working
-            on a goal.
+            on a goal that takes time.
           </p>
         ) : (
           missions.map((mission) => (
             <Link
-              className="flex flex-col gap-1 rounded-xl border border-border/60 p-3 transition-colors hover:bg-accent/40 sm:flex-row sm:items-center sm:justify-between"
+              className="flex flex-col gap-2 rounded-2xl border border-border/60 bg-card p-4 transition-colors hover:border-foreground/20 sm:flex-row sm:items-center sm:justify-between"
               href={`/missions/${mission.id}`}
               key={mission.id}
             >
-              <span className="min-w-0 truncate font-medium text-sm">
-                {mission.title}
-              </span>
+              <div className="flex min-w-0 items-center gap-2">
+                <span className="truncate font-medium text-sm">
+                  {mission.title}
+                </span>
+                <span
+                  className={cn(
+                    "shrink-0 rounded-full px-2 py-0.5 font-medium text-xs",
+                    STATUS_TONE[mission.status] ??
+                      "bg-muted text-muted-foreground"
+                  )}
+                >
+                  {STATUS_LABELS[mission.status] ?? mission.status}
+                </span>
+              </div>
               <span className="text-muted-foreground text-xs">
-                {STATUS_LABELS[mission.status] ?? mission.status} ·{" "}
-                {mission.cycles} cycle
-                {mission.cycles === 1 ? "" : "s"} · updated{" "}
-                {new Date(mission.updatedAt).toLocaleString()}
+                {mission.cycles} cycle{mission.cycles === 1 ? "" : "s"} ·
+                updated {new Date(mission.updatedAt).toLocaleString()}
               </span>
             </Link>
           ))
@@ -155,9 +174,11 @@ function ApprovalItem({
   }, [approval.id, onDecided]);
 
   return (
-    <div className="flex flex-col gap-2 rounded-xl border border-border/60 p-3 sm:flex-row sm:items-center">
+    <div className="flex flex-col gap-3 rounded-xl border border-border/60 p-4 sm:flex-row sm:items-center">
       <div className="min-w-0 flex-1">
-        <p className="break-words text-sm">{approval.summary}</p>
+        <MessageResponse className="kolu-markdown text-sm">
+          {approval.summary}
+        </MessageResponse>
         <Link
           className="text-muted-foreground text-xs underline-offset-2 hover:underline"
           href={`/missions/${approval.missionId}`}
@@ -188,7 +209,7 @@ function selectedChatModel(): string | undefined {
 
 function NewMissionForm({ onCreated }: { onCreated: () => void }) {
   const [submitting, setSubmitting] = useState(false);
-  const [autoOutreach, setAutoOutreach] = useState(false);
+  const [autoOutreach, setAutoOutreach] = useState(true);
 
   const toggleAutoOutreach = useCallback(
     (event: ChangeEvent<HTMLInputElement>) =>
@@ -206,7 +227,14 @@ function NewMissionForm({ onCreated }: { onCreated: () => void }) {
           goal: String(form.get("goal") ?? ""),
           modelId: selectedChatModel(),
           rules: {
-            autoApprove: autoOutreach ? ["send_outreach", "send_followup"] : [],
+            autoApprove: autoOutreach
+              ? [
+                  "send_outreach",
+                  "send_followup",
+                  "book_meeting",
+                  "commit_terms",
+                ]
+              : [],
             cycleEveryMinutes: Number(form.get("cycleEveryMinutes")) || 1440,
             maxCycles: Number(form.get("maxCycles")) || 30,
             maxSendsPerDay: Number(form.get("maxSendsPerDay")) || 20,
@@ -296,8 +324,8 @@ function NewMissionForm({ onCreated }: { onCreated: () => void }) {
           type="checkbox"
         />
         <span>
-          Let Kolu send outreach and follow-ups without asking me each time. Off
-          means every message waits for approval.
+          Let Kolu act without asking me each time. Payments and deletions
+          always wait for my approval.
         </span>
       </label>
       <div className="flex justify-end gap-2">
