@@ -18,6 +18,11 @@ import {
   thinkKey,
   VOICE_OPTIONS,
 } from "@/lib/voice/options";
+import {
+  AGENT_TEMPLATES,
+  templateById,
+  templateDraft,
+} from "@/lib/voice/templates";
 
 type AgentRow = {
   businessDescription: string;
@@ -57,6 +62,18 @@ const EMPTY_DRAFT: Draft = {
 const selectClass =
   "h-11 w-full rounded-lg border border-input bg-background px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
+// Which values the editor opens with: the saved agent, a template, or a blank form.
+function startingDraft(
+  current: AgentRow | undefined,
+  templateId: string | null
+): Draft {
+  if (current) {
+    return draftFrom(current);
+  }
+  const template = templateId ? templateById(templateId) : undefined;
+  return template ? templateDraft(template) : EMPTY_DRAFT;
+}
+
 function draftFrom(agent: AgentRow): Draft {
   return {
     businessDescription: agent.businessDescription,
@@ -75,6 +92,8 @@ export function AgentsPanel() {
   const { data } = useSWR<{ agents: AgentRow[] }>("/api/voice/agents", fetcher);
   // "new" opens an empty form. An id opens that agent. null shows the list.
   const [editing, setEditing] = useState<string | null>(null);
+  // The template a new agent starts from. Null means a blank form.
+  const [templateId, setTemplateId] = useState<string | null>(null);
   const agents = data?.agents ?? [];
   const current =
     editing && editing !== "new"
@@ -85,7 +104,7 @@ export function AgentsPanel() {
     return (
       <AgentEditor
         agentId={editing === "new" ? null : editing}
-        initial={current ? draftFrom(current) : EMPTY_DRAFT}
+        initial={startingDraft(current, templateId)}
         onClose={() => setEditing(null)}
         onSaved={() => {
           setEditing(null);
@@ -106,12 +125,47 @@ export function AgentsPanel() {
         </div>
         <Button
           className="min-h-11 shrink-0"
-          onClick={() => setEditing("new")}
+          onClick={() => {
+            setTemplateId(null);
+            setEditing("new");
+          }}
           type="button"
         >
           New agent
         </Button>
       </div>
+
+      <section
+        aria-label="Start from a template"
+        className="flex flex-col gap-3"
+      >
+        <div>
+          <h2 className="font-medium">Start from a template</h2>
+          <p className="text-muted-foreground text-sm">
+            Pick the kind of business. Add your details and a transfer number,
+            then save.
+          </p>
+        </div>
+        <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {AGENT_TEMPLATES.map((template) => (
+            <li key={template.id}>
+              <button
+                className="flex h-full min-h-11 w-full flex-col gap-2 rounded-2xl border border-border/70 p-4 text-left transition-colors hover:bg-accent/50"
+                onClick={() => {
+                  setTemplateId(template.id);
+                  setEditing("new");
+                }}
+                type="button"
+              >
+                <span className="font-medium text-sm">{template.name}</span>
+                <span className="text-muted-foreground text-xs leading-5">
+                  {template.summary}
+                </span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      </section>
 
       {data && agents.length === 0 ? (
         <div className="flex flex-col items-start gap-3 rounded-2xl border border-border/70 border-dashed p-6">
