@@ -249,7 +249,7 @@ export function SidebarHistory({ user }: { user: User | undefined }) {
           <CollapsibleTrigger asChild>
             <button
               aria-expanded={historyOpen}
-              className="flex h-8 w-full items-center justify-between rounded-md px-2 text-left font-semibold text-[10px] text-sidebar-foreground/70 uppercase tracking-[0.12em] hover:text-sidebar-foreground"
+              className="flex min-h-11 w-full items-center justify-between rounded-md px-2 text-left font-semibold text-[10px] text-sidebar-foreground/70 uppercase tracking-[0.12em] hover:text-sidebar-foreground md:min-h-8"
               type="button"
             >
               History
