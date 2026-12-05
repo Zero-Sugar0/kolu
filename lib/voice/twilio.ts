@@ -173,7 +173,7 @@ export async function releaseNumber(
 
 export async function placeCall(
   account: TwilioCredentials,
-  call: { from: string; to: string; url: string }
+  call: { from: string; statusCallback: string; to: string; url: string }
 ): Promise<string> {
   const created = await twilioRequest<{ sid: string }>(
     account,
@@ -182,6 +182,8 @@ export async function placeCall(
       form: new URLSearchParams({
         From: call.from,
         Method: "POST",
+        StatusCallback: call.statusCallback,
+        StatusCallbackMethod: "POST",
         To: call.to,
         Url: call.url,
       }),

@@ -1,7 +1,10 @@
 import { badInput, currentOwner, unauthorized } from "@/lib/voice/api-auth";
 import { outboundCallSchema } from "@/lib/voice/schemas";
-import { startOutboundCall } from "@/lib/voice/service";
+import { placeCall } from "@/lib/voice/service";
 
+// Places an outbound call from the Calls page. The rules are applied by placeCall,
+// so this route cannot skip them. A refused call is still recorded, and the
+// response says why.
 export async function POST(request: Request) {
   const userId = await currentOwner();
   if (!userId) {
@@ -16,12 +19,19 @@ export async function POST(request: Request) {
     );
   }
   try {
-    const call = await startOutboundCall(userId, {
+    const result = await placeCall(userId, {
       agentId: parsed.data.agentId,
+      brief: parsed.data.brief,
       numberId: parsed.data.numberId,
       to: parsed.data.to,
     });
-    return Response.json({ callId: call.id }, { status: 201 });
+    if (!result.ok) {
+      return Response.json(
+        { callId: result.callId, error: result.reason },
+        { status: result.callId ? 422 : 404 }
+      );
+    }
+    return Response.json({ callId: result.callId }, { status: 201 });
   } catch (error) {
     console.error(
       "[voice] outbound call failed",

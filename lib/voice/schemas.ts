@@ -1,5 +1,6 @@
 // Input rules for the Calls page API. Pure, so they can be tested directly.
 import { z } from "zod";
+import { briefSchema } from "@/lib/voice/brief";
 import { THINK_OPTIONS, thinkKey, VOICE_OPTIONS } from "@/lib/voice/options";
 
 const E164 = /^\+[1-9]\d{6,14}$/;
@@ -49,8 +50,17 @@ export const assignNumberSchema = z.object({
   agentId: z.string().uuid().nullable(),
 });
 
+// The owner must tick the confirmation: the number and the brief were reviewed.
 export const outboundCallSchema = z.object({
   agentId: z.string().uuid(),
+  brief: briefSchema,
+  confirmed: z.literal(true, {
+    message: "Confirm the number and the brief before the call is placed",
+  }),
   numberId: z.string().uuid(),
   to: z.string().regex(E164, "Use a full number starting with +"),
+});
+
+export const doNotCallSchema = z.object({
+  e164: z.string().regex(E164, "Use a full number starting with +"),
 });

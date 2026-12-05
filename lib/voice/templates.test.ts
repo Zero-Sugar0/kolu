@@ -8,10 +8,10 @@ import {
 } from "@/lib/voice/templates";
 
 describe("agent templates", () => {
-  it("ships seven distinct starting points", () => {
-    assert.equal(AGENT_TEMPLATES.length, 7);
+  it("ships eight distinct starting points", () => {
+    assert.equal(AGENT_TEMPLATES.length, 8);
     const ids = new Set(AGENT_TEMPLATES.map((template) => template.id));
-    assert.equal(ids.size, 7);
+    assert.equal(ids.size, 8);
   });
 
   it("gives every template a draft the agent form accepts", () => {

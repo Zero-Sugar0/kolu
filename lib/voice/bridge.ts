@@ -1,12 +1,6 @@
 import "server-only";
-
-// What the voice bridge asks of Kolu. Every call has already passed the
-// signature check in the route. These functions only do the work.
-import {
-  getPreferredChannelForUser,
-  postChannelUpdate,
-} from "@/lib/channels/bot";
 import { decryptSecret } from "@/lib/voice/crypto";
+import { notifyOwner } from "@/lib/voice/notify";
 import type { CallConfig } from "@/lib/voice/prompt";
 import { buildCallConfig } from "@/lib/voice/prompt";
 import {
@@ -71,7 +65,11 @@ export async function resolveCall(input: {
     return {
       ...account,
       callId: call.id,
-      config: buildCallConfig(agent, { callerNumber: call.toNumber, now }),
+      config: buildCallConfig(agent, {
+        brief: call.brief,
+        callerNumber: call.toNumber,
+        now,
+      }),
     };
   }
 
@@ -105,21 +103,6 @@ export async function resolveCall(input: {
     callId: call.id,
     config: buildCallConfig(agent, { callerNumber: input.from ?? "", now }),
   };
-}
-
-async function notifyOwner(userId: string, text: string) {
-  const channel = await getPreferredChannelForUser(userId);
-  if (!channel) {
-    return;
-  }
-  try {
-    await postChannelUpdate({ text, threadId: channel.threadId });
-  } catch (error) {
-    console.error(
-      "[voice] owner notification failed",
-      error instanceof Error ? error.name : "UnknownError"
-    );
-  }
 }
 
 export async function runAgentTool(input: {

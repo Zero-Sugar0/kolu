@@ -1,6 +1,15 @@
 # Outbound calls: plan
 
-Status: plan only. Nothing here is built yet.
+Status: built on `feat/outbound-calls`. Not yet live-tested with Twilio.
+
+What is built: the brief, the policy (hours, caps, do-not-call), the shared
+`placeCall` service, the bridge brief section, the status callback, owner
+notification, the Calls page sheet, the chat tools `callOptions`, `callPlace`
+and `callGet`, and the "Appointment reminder" template.
+
+Not built: recording and its disclosure, billing, voicemail handling, retries,
+callee time zones from the area code (the business time zone is used), and
+removing PR #7 (it is closed).
 
 ## Goal
 

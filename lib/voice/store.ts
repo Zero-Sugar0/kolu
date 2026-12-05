@@ -1,10 +1,11 @@
 import "server-only";
 
-import { and, desc, eq, gte, sql } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, ne, sql } from "drizzle-orm";
 import { db } from "@/lib/db/queries";
 import {
   type VoiceAccount,
   type VoiceAgent,
+  type VoiceBrief,
   type VoiceCall,
   type VoiceMessage,
   type VoicePhoneNumber,
@@ -12,6 +13,7 @@ import {
   voiceAccount,
   voiceAgent,
   voiceCall,
+  voiceDoNotCall,
   voicePhoneNumber,
 } from "@/lib/db/schema";
 
@@ -208,9 +210,12 @@ export async function findCallByTwilioSid(
 
 export async function insertCall(input: {
   agentId: string | null;
+  brief?: VoiceBrief | null;
   direction: "inbound" | "outbound";
+  endedReason?: string | null;
   fromNumber: string;
   phoneNumberId: string | null;
+  purpose?: string | null;
   status: VoiceCall["status"];
   toNumber: string;
   twilioSid: string | null;
@@ -274,20 +279,98 @@ export async function finishCall(
     .where(eq(voiceCall.id, callId));
 }
 
-// Outbound calls this business has placed since the given time, across agents.
-export async function countRecentOutboundCalls(
+// Counts this business's outbound calls. Refused attempts (status "failed" with a
+// reason) do not count toward the limits. Only the calls that were placed do.
+export async function countOutboundCalls(
   userId: string,
-  since: Date
+  input: { since?: Date; to?: string; openOnly?: boolean }
 ): Promise<number> {
+  const conditions = [
+    eq(voiceCall.userId, userId),
+    eq(voiceCall.direction, "outbound"),
+    ne(voiceCall.status, "failed"),
+  ];
+  if (input.since) {
+    conditions.push(gte(voiceCall.createdAt, input.since));
+  }
+  if (input.to) {
+    conditions.push(eq(voiceCall.toNumber, input.to));
+  }
+  if (input.openOnly) {
+    conditions.push(inArray(voiceCall.status, ["queued", "in_progress"]));
+  }
   const [row] = await db
     .select({ count: sql<number>`count(*)::int` })
     .from(voiceCall)
+    .where(and(...conditions));
+  return row?.count ?? 0;
+}
+
+export async function isDoNotCall(
+  userId: string,
+  e164: string
+): Promise<boolean> {
+  const [row] = await db
+    .select({ id: voiceDoNotCall.id })
+    .from(voiceDoNotCall)
+    .where(
+      and(eq(voiceDoNotCall.userId, userId), eq(voiceDoNotCall.e164, e164))
+    )
+    .limit(1);
+  return Boolean(row);
+}
+
+export function listDoNotCall(
+  userId: string
+): Promise<{ e164: string; id: string }[]> {
+  return db
+    .select({ e164: voiceDoNotCall.e164, id: voiceDoNotCall.id })
+    .from(voiceDoNotCall)
+    .where(eq(voiceDoNotCall.userId, userId))
+    .orderBy(desc(voiceDoNotCall.createdAt));
+}
+
+export async function addDoNotCall(userId: string, e164: string) {
+  await db
+    .insert(voiceDoNotCall)
+    .values({ e164, userId })
+    .onConflictDoNothing();
+}
+
+export async function removeDoNotCall(userId: string, id: string) {
+  await db
+    .delete(voiceDoNotCall)
+    .where(and(eq(voiceDoNotCall.id, id), eq(voiceDoNotCall.userId, userId)));
+}
+
+// Records what the status callback reported. A call that already ended is left
+// alone, so a late or repeated callback changes nothing.
+export async function applyCallStatus(
+  callId: string,
+  input: { status: VoiceCall["status"]; endedReason: string }
+): Promise<boolean> {
+  const updated = await db
+    .update(voiceCall)
+    .set({
+      endedAt: new Date(),
+      endedReason: input.endedReason.slice(0, 60),
+      status: input.status,
+    })
     .where(
       and(
-        eq(voiceCall.userId, userId),
-        eq(voiceCall.direction, "outbound"),
-        gte(voiceCall.createdAt, since)
+        eq(voiceCall.id, callId),
+        inArray(voiceCall.status, ["queued", "in_progress"])
       )
-    );
-  return row?.count ?? 0;
+    )
+    .returning({ id: voiceCall.id });
+  return updated.length > 0;
+}
+
+export async function getVoiceAccountBySid(accountSid: string) {
+  const [row] = await db
+    .select()
+    .from(voiceAccount)
+    .where(eq(voiceAccount.twilioAccountSid, accountSid))
+    .limit(1);
+  return row;
 }

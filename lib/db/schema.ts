@@ -825,6 +825,14 @@ export type VoiceTurn = {
   role: "assistant" | "user";
   text: string;
 };
+export type VoiceBrief = {
+  endWhen: string;
+  mustCollect: string[];
+  mustNotSay: string[];
+  mustSay: string[];
+  purpose: string;
+};
+
 export type VoiceMessage = {
   at: string;
   callbackNumber: string | null;
@@ -838,6 +846,8 @@ export const voiceCall = pgTable(
     agentId: uuid("agentId").references(() => voiceAgent.id, {
       onDelete: "set null",
     }),
+    // For outbound calls: the structured brief the owner approved, and its purpose.
+    brief: json("brief").$type<VoiceBrief | null>(),
     createdAt: timestamp("createdAt", { withTimezone: true })
       .notNull()
       .defaultNow(),
@@ -854,11 +864,19 @@ export const voiceCall = pgTable(
     phoneNumberId: uuid("phoneNumberId").references(() => voicePhoneNumber.id, {
       onDelete: "set null",
     }),
+    purpose: varchar("purpose", { length: 300 }),
     startedAt: timestamp("startedAt", { withTimezone: true })
       .notNull()
       .defaultNow(),
     status: varchar("status", {
-      enum: ["queued", "in_progress", "completed", "failed"],
+      enum: [
+        "queued",
+        "in_progress",
+        "completed",
+        "failed",
+        "no_answer",
+        "busy",
+      ],
       length: 16,
     })
       .notNull()
@@ -875,7 +893,27 @@ export const voiceCall = pgTable(
   ]
 );
 
+// Numbers a business must never call. Added by the owner, or when a callee asks
+// not to be called again.
+export const voiceDoNotCall = pgTable(
+  "VoiceDoNotCall",
+  {
+    createdAt: timestamp("createdAt", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    e164: varchar("e164", { length: 20 }).notNull(),
+    id: uuid("id").primaryKey().notNull().defaultRandom(),
+    userId: uuid("userId")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+  },
+  (table) => [
+    uniqueIndex("VoiceDoNotCall_userId_e164_key").on(table.userId, table.e164),
+  ]
+);
+
 export type VoiceAccount = InferSelectModel<typeof voiceAccount>;
 export type VoiceAgent = InferSelectModel<typeof voiceAgent>;
 export type VoicePhoneNumber = InferSelectModel<typeof voicePhoneNumber>;
 export type VoiceCall = InferSelectModel<typeof voiceCall>;
+export type VoiceDoNotCall = InferSelectModel<typeof voiceDoNotCall>;

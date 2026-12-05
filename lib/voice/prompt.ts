@@ -1,5 +1,7 @@
 // Turns a saved agent into the settings the voice bridge sends to Deepgram.
 // Pure, so it can be tested without a database.
+import type { VoiceBrief } from "@/lib/db/schema";
+import { outboundDisclosure, renderBriefSection } from "@/lib/voice/brief";
 import {
   DEFAULT_VOICE,
   THINK_OPTIONS,
@@ -91,7 +93,7 @@ export function buildPrompt(
 
 export function buildCallConfig(
   agent: AgentFields,
-  call: { callerNumber: string; now: Date }
+  call: { brief?: VoiceBrief | null; callerNumber: string; now: Date }
 ): CallConfig {
   const brain =
     THINK_OPTIONS.find(
@@ -108,9 +110,10 @@ export function buildCallConfig(
         }
       : { model: brain.model, type: brain.provider };
   return {
-    greeting:
-      clip(agent.greeting) ||
-      "Hello, thanks for calling. How can I help you today?",
+    greeting: call.brief
+      ? outboundDisclosure(agent.name)
+      : clip(agent.greeting) ||
+        "Hello, thanks for calling. How can I help you today?",
     listen: {
       provider: {
         eager_eot_threshold: CALL_TUNING.eagerEotThreshold,
@@ -130,7 +133,12 @@ export function buildCallConfig(
         version: "v2",
       },
     },
-    think: { prompt: buildPrompt(agent, call), provider },
+    think: {
+      prompt: call.brief
+        ? `${buildPrompt(agent, call)}\n\n${renderBriefSection(call.brief)}`
+        : buildPrompt(agent, call),
+      provider,
+    },
     transferNumber: agent.transferNumber,
   };
 }

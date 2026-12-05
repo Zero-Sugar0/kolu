@@ -50,6 +50,21 @@ brain, greeting, rules, transfer number).
 - The agent can take messages (saved on the call and posted to the owner's
   preferred channel), transfer to the owner's number, and end the call.
 
+## Outbound calls
+
+- Placed from the Calls page ("Place a call") or the chat tool `callPlace`. Both
+  call `placeCall` in `lib/voice/service.ts`, which applies every rule.
+- The owner confirms the number and the brief. The chat tool needs the user's
+  own yes, quoted in `userWords`.
+- Calls go out 08:00 to 21:00 in `VOICE_BUSINESS_TIMEZONE`. Caps: 10 an hour,
+  100 a day, 2 per callee a day, 3 open at once. A refused attempt is kept as a
+  failed call with its reason.
+- Each outbound call opens with a fixed disclosure that says it is automated.
+- Twilio's status callback (`/api/voice/status`) ends the call. The owner gets
+  one message per ended call.
+- Do-not-call numbers: `/api/voice/do-not-call`. The bridge does not yet end a
+  call when a callee says "stop calling"; the agent notes it and ends the call.
+
 ## Not built yet
 
 - Billing for numbers and call minutes.
@@ -57,6 +72,7 @@ brain, greeting, rules, transfer number).
 - Call summaries. The transcript and messages are stored, not summarised.
 - App tools on calls (email, calendar). Calls only take messages and transfer.
 - Deleting an agent.
+- Recording, billing for outbound minutes, voicemail, and retries.
 - Live tests against Twilio and Deepgram. The bridge's Twilio signature check
   matches Twilio's documented sample, but no call has been placed yet.
 
