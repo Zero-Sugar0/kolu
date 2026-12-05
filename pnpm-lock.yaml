@@ -214,6 +214,9 @@ importers:
       '@opentelemetry/api-logs':
         specifier: ^0.200.0
         version: 0.200.0
+      '@photon-ai/chat-adapter':
+        specifier: ^0.3.0
+        version: 0.3.0(ai@7.0.188(zod@4.4.3))(bufferutil@4.0.9)(chat@4.45.0(ai@7.0.188(zod@4.4.3))(supports-color@8.1.1)(workflow@5.8.2(@aws-sdk/credential-provider-web-identity@3.972.92)(@opentelemetry/api@1.9.1)(bufferutil@4.0.9)(confbox@0.1.8)(dotenv@17.4.2)(jiti@2.7.0)(magic-string@0.30.21)(mlly@1.8.0)(next@16.2.10(@opentelemetry/api@1.9.1)(@playwright/test@1.61.1)(babel-plugin-macros@3.1.0)(babel-plugin-react-compiler@1.0.0)(react-dom@19.2.7(react@19.2.7))(react@19.2.7))(typescript@5.8.2)(ws@8.23.1(bufferutil@4.0.9)))(zod@4.4.3))(supports-color@8.1.1)(workflow@5.8.2(@aws-sdk/credential-provider-web-identity@3.972.92)(@opentelemetry/api@1.9.1)(bufferutil@4.0.9)(confbox@0.1.8)(dotenv@17.4.2)(jiti@2.7.0)(magic-string@0.30.21)(mlly@1.8.0)(next@16.2.10(@opentelemetry/api@1.9.1)(@playwright/test@1.61.1)(babel-plugin-macros@3.1.0)(babel-plugin-react-compiler@1.0.0)(react-dom@19.2.7(react@19.2.7))(react@19.2.7))(typescript@5.8.2)(ws@8.23.1(bufferutil@4.0.9)))(zod@4.4.3)
       '@radix-ui/react-use-controllable-state':
         specifier: ^1.2.3
         version: 1.2.3(@types/react@18.3.31)(react@19.2.7)
@@ -2052,6 +2055,12 @@ packages:
 
   '@panva/hkdf@1.2.1':
     resolution: {integrity: sha512-6oclG6Y3PiDFcoyk8srjLfVKyMfVCKJ27JwNPViuXziFpmdz+MZnZN/aKY0JGXgYuO/VghU0jcOAZgWXZ1Dmrw==}
+
+  '@photon-ai/chat-adapter@0.3.0':
+    resolution: {integrity: sha512-wePDLifygpugkA2qZDq6EME1FmlfouI7UN0nokHs8qZ6+KQ/d8XoLBF+mDw4Yg9LbK8iCSzzJlTPeHNmFWxgPg==}
+    engines: {node: '>=20'}
+    peerDependencies:
+      chat: ^4.44.0
 
   '@playwright/test@1.61.1':
     resolution: {integrity: sha512-8nKv6+0RJSL9FE4jYOEGXnPeM/Hg12qZpmqzZjRh3qM0Y7c3z1mrOTfFLids72RDQYVh9WpLEfR5WdpNX4fkig==}
@@ -5477,9 +5486,17 @@ packages:
     resolution: {integrity: sha512-sPU4uV7dYlvtWJxwwxHD0PuihVNiE7TyAbQ5SWxDCB9mUYvOgroQOwYQQOKPJ8CIbE+1ETVlOoK1UC2nU3gYvg==}
     engines: {node: '>= 0.6'}
 
+  mime-db@1.54.0:
+    resolution: {integrity: sha512-aU5EJuIN2WDemCcAp2vFBfp/m4EAhWJnUNSSw0ixs7/kXbd6Pg64EmwJkNdFhB8aWt1sH2CTXrLxo/iAGV3oPQ==}
+    engines: {node: '>= 0.6'}
+
   mime-types@2.1.35:
     resolution: {integrity: sha512-ZDY+bPm5zTTF+YpCrAU9nK0UgICYPT0QtT1NZWFv4s++TNkcgVaT0g6+4R2uI4MjQjzysHB1zxuWL50hzaeXiw==}
     engines: {node: '>= 0.6'}
+
+  mime-types@3.0.2:
+    resolution: {integrity: sha512-Lbgzdk0h4juoQ9fCKXW4by0UJqj+nOOrI9MJ1sSj4nI8aI2eo1qmvQEie4VD1glsS250n15LsWsYtCugiStS5A==}
+    engines: {node: '>=18'}
 
   mimic-fn@2.1.0:
     resolution: {integrity: sha512-OqbOk5oEQeAZ8WXWydlu9HJjz9WVdEIvamMCcXmuqUYjTknH/sqsWvhQ3vgwKFRR1HpjvNBKQ37nbJgYzGqGcg==}
@@ -8253,6 +8270,20 @@ snapshots:
   '@opentelemetry/semantic-conventions@1.45.0': {}
 
   '@panva/hkdf@1.2.1': {}
+
+  '@photon-ai/chat-adapter@0.3.0(ai@7.0.188(zod@4.4.3))(bufferutil@4.0.9)(chat@4.45.0(ai@7.0.188(zod@4.4.3))(supports-color@8.1.1)(workflow@5.8.2(@aws-sdk/credential-provider-web-identity@3.972.92)(@opentelemetry/api@1.9.1)(bufferutil@4.0.9)(confbox@0.1.8)(dotenv@17.4.2)(jiti@2.7.0)(magic-string@0.30.21)(mlly@1.8.0)(next@16.2.10(@opentelemetry/api@1.9.1)(@playwright/test@1.61.1)(babel-plugin-macros@3.1.0)(babel-plugin-react-compiler@1.0.0)(react-dom@19.2.7(react@19.2.7))(react@19.2.7))(typescript@5.8.2)(ws@8.23.1(bufferutil@4.0.9)))(zod@4.4.3))(supports-color@8.1.1)(workflow@5.8.2(@aws-sdk/credential-provider-web-identity@3.972.92)(@opentelemetry/api@1.9.1)(bufferutil@4.0.9)(confbox@0.1.8)(dotenv@17.4.2)(jiti@2.7.0)(magic-string@0.30.21)(mlly@1.8.0)(next@16.2.10(@opentelemetry/api@1.9.1)(@playwright/test@1.61.1)(babel-plugin-macros@3.1.0)(babel-plugin-react-compiler@1.0.0)(react-dom@19.2.7(react@19.2.7))(react@19.2.7))(typescript@5.8.2)(ws@8.23.1(bufferutil@4.0.9)))(zod@4.4.3)':
+    dependencies:
+      '@chat-adapter/shared': 4.45.0(ai@7.0.188(zod@4.4.3))(supports-color@8.1.1)(workflow@5.8.2(@aws-sdk/credential-provider-web-identity@3.972.92)(@opentelemetry/api@1.9.1)(bufferutil@4.0.9)(confbox@0.1.8)(dotenv@17.4.2)(jiti@2.7.0)(magic-string@0.30.21)(mlly@1.8.0)(next@16.2.10(@opentelemetry/api@1.9.1)(@playwright/test@1.61.1)(babel-plugin-macros@3.1.0)(babel-plugin-react-compiler@1.0.0)(react-dom@19.2.7(react@19.2.7))(react@19.2.7))(typescript@5.8.2)(ws@8.23.1(bufferutil@4.0.9)))(zod@4.4.3)
+      chat: 4.45.0(ai@7.0.188(zod@4.4.3))(supports-color@8.1.1)(workflow@5.8.2(@aws-sdk/credential-provider-web-identity@3.972.92)(@opentelemetry/api@1.9.1)(bufferutil@4.0.9)(confbox@0.1.8)(dotenv@17.4.2)(jiti@2.7.0)(magic-string@0.30.21)(mlly@1.8.0)(next@16.2.10(@opentelemetry/api@1.9.1)(@playwright/test@1.61.1)(babel-plugin-macros@3.1.0)(babel-plugin-react-compiler@1.0.0)(react-dom@19.2.7(react@19.2.7))(react@19.2.7))(typescript@5.8.2)(ws@8.23.1(bufferutil@4.0.9)))(zod@4.4.3)
+      mime-types: 3.0.2
+      socket.io-client: 4.8.4(bufferutil@4.0.9)(supports-color@8.1.1)
+    transitivePeerDependencies:
+      - ai
+      - bufferutil
+      - supports-color
+      - utf-8-validate
+      - workflow
+      - zod
 
   '@playwright/test@1.61.1':
     dependencies:
@@ -12120,9 +12151,15 @@ snapshots:
 
   mime-db@1.52.0: {}
 
+  mime-db@1.54.0: {}
+
   mime-types@2.1.35:
     dependencies:
       mime-db: 1.52.0
+
+  mime-types@3.0.2:
+    dependencies:
+      mime-db: 1.54.0
 
   mimic-fn@2.1.0: {}
 

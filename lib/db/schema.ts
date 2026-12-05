@@ -13,6 +13,7 @@ import {
   uuid,
   varchar,
 } from "drizzle-orm/pg-core";
+import { CHANNEL_PROVIDERS } from "@/lib/channels/providers";
 
 export const user = pgTable("User", {
   createdAt: timestamp("createdAt").notNull().defaultNow(),
@@ -584,7 +585,7 @@ export const channelConnection = pgTable(
       .notNull()
       .default(false),
     provider: varchar("provider", {
-      enum: ["slack", "telegram"],
+      enum: CHANNEL_PROVIDERS,
       length: 16,
     }).notNull(),
     threadId: text("threadId").notNull(),
@@ -605,6 +606,36 @@ export const channelConnection = pgTable(
 
 export type ChannelConnection = InferSelectModel<typeof channelConnection>;
 
+// Ties a message on a messaging platform to the Kolu message it became, so a
+// reaction, edit or deletion on the platform can find the right message.
+export const channelMessageLink = pgTable(
+  "ChannelMessageLink",
+  {
+    createdAt: timestamp("createdAt", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    externalMessageId: text("externalMessageId").notNull(),
+    externalThreadId: text("externalThreadId").notNull(),
+    id: uuid("id").primaryKey().notNull().defaultRandom(),
+    messageId: uuid("messageId")
+      .notNull()
+      .references(() => message.id, { onDelete: "cascade" }),
+    provider: varchar("provider", {
+      enum: CHANNEL_PROVIDERS,
+      length: 16,
+    }).notNull(),
+  },
+  (table) => [
+    uniqueIndex("ChannelMessageLink_identity_idx").on(
+      table.provider,
+      table.externalMessageId
+    ),
+    index("ChannelMessageLink_messageId_idx").on(table.messageId),
+  ]
+);
+
+export type ChannelMessageLink = InferSelectModel<typeof channelMessageLink>;
+
 export const channelLinkCode = pgTable(
   "ChannelLinkCode",
   {
@@ -616,7 +647,7 @@ export const channelLinkCode = pgTable(
     expiresAt: timestamp("expiresAt", { withTimezone: true }).notNull(),
     id: uuid("id").primaryKey().notNull().defaultRandom(),
     // The channel this code links. Null only for codes issued before this column existed.
-    provider: varchar("provider", { enum: ["slack", "telegram"], length: 16 }),
+    provider: varchar("provider", { enum: CHANNEL_PROVIDERS, length: 16 }),
     userId: uuid("userId")
       .notNull()
       .references(() => user.id, { onDelete: "cascade" }),
@@ -641,7 +672,7 @@ export const channelLinkAttempt = pgTable(
     externalUserId: text("externalUserId").notNull(),
     id: uuid("id").primaryKey().notNull().defaultRandom(),
     provider: varchar("provider", {
-      enum: ["slack", "telegram"],
+      enum: CHANNEL_PROVIDERS,
       length: 16,
     }).notNull(),
     updatedAt: timestamp("updatedAt", { withTimezone: true })

@@ -10,6 +10,7 @@ import {
   isChannelLinkCodeUsable,
   isChannelLinkRateLimited,
 } from "@/lib/channels/link-code";
+import type { ChannelProvider } from "@/lib/channels/providers";
 import { db } from "@/lib/db/queries";
 import {
   channelConnection,
@@ -19,7 +20,7 @@ import {
   user,
 } from "@/lib/db/schema";
 
-export type ChannelProvider = "slack" | "telegram";
+export type { ChannelProvider } from "@/lib/channels/providers";
 
 export function listChannelConnectionsForUser(userId: string) {
   return db
