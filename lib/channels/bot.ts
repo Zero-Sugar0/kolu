@@ -77,8 +77,6 @@ export const channelBot = new Chat({
     ...(photonConfigured() ? { photon: createPhotonAdapter() } : {}),
     ...(whatsappConfigured() ? { whatsapp: createWhatsAppAdapter() } : {}),
   },
-  // Without REDIS_URL the bot is reported as not runnable (lib/channels/status.ts),
-  // so in-memory state only keeps module load from crashing the build.
   state: createRedisState({ keyPrefix: "kolu:channels" }),
   userName: process.env.CHANNEL_BOT_NAME ?? "Kolu",
 }).registerSingleton();
