@@ -326,7 +326,9 @@ export async function POST(request: Request) {
         userId: session.user.id,
         userType,
       };
-      const appsForPrompt = await getAppsAgentTools(session.user.id);
+      // Guests never get the Apps tools, so the agent does not see them at all.
+      const appsForPrompt =
+        userType === "guest" ? {} : await getAppsAgentTools(session.user.id);
       await ensureDefaultMemoryFiles(session.user.id);
       const memoryFiles = await listMemoryFiles(session.user.id);
       const manifest = await resolveToolManifestStep(durableContext);
@@ -494,9 +496,11 @@ export async function POST(request: Request) {
           clearHealthCheckTimer();
         };
 
-        const appsTools = supportsTools
-          ? await getAppsAgentTools(session.user.id)
-          : {};
+        // Guests never get the Apps tools, so the agent does not see them at all.
+        const appsTools =
+          supportsTools && userType !== "guest"
+            ? await getAppsAgentTools(session.user.id)
+            : {};
         let memoryFiles: Awaited<ReturnType<typeof listMemoryFiles>> = [];
         if (supportsTools) {
           await ensureDefaultMemoryFiles(session.user.id);
