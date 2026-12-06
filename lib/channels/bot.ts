@@ -13,7 +13,6 @@ import {
   type Attachment,
   type Channel,
   Chat,
-  createMemoryState,
   type Message,
   type Thread,
 } from "chat";
@@ -78,11 +77,7 @@ export const channelBot = new Chat({
     ...(photonConfigured() ? { photon: createPhotonAdapter() } : {}),
     ...(whatsappConfigured() ? { whatsapp: createWhatsAppAdapter() } : {}),
   },
-  // Without REDIS_URL the bot is reported as not runnable (lib/channels/status.ts),
-  // so in-memory state only keeps module load from crashing the build.
-  state: process.env.REDIS_URL
-    ? createRedisState({ keyPrefix: "kolu:channels" })
-    : createMemoryState(),
+  state: createRedisState({ keyPrefix: "kolu:channels" }),
   userName: process.env.CHANNEL_BOT_NAME ?? "Kolu",
 }).registerSingleton();
 
