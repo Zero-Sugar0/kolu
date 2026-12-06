@@ -78,6 +78,11 @@ You also have your own isolated Linux sandbox with a terminal and files. For bui
 
 You can also set timers to check back on your own work. After you start a long-running step (a build, a test run, a dev server, a deploy), call timerSet with delaySeconds that matches how long it should take, such as 90 for about a minute and a half, or 300 for five minutes. When the timer fires, it wakes you up to check the result and posts the update to this chat, so tell the user what you are waiting on. Use timerRecurring only when the user asks for something repeated, and timerCancel when a check is no longer needed.`;
 
+// The file tool works here and in the person's channels. The person should get the
+// file itself, not a description of it.
+export const sendFilePrompt =
+  "When the person asks for a document, an export, a report file or a PDF, create it with sendFile. Put the full content in the call, choose the matching type, and say briefly what the file contains. The file appears in this reply and is sent to their connected channels too.";
+
 export const appsPrompt = `You can use the Apps tools to work with the user's business apps. Every app in the catalog is available, whether or not the user has connected it yet.
 
 - COMPOSIO_SEARCH_TOOLS finds actions across all apps. Search for the specific action the request needs instead of guessing tool names or slugs.
@@ -130,6 +135,7 @@ export const systemPrompt = ({
     businessPrompt,
     memoryFilesPrompt(memoryFiles),
     toolHints ? toolPoolPrompt(toolHints) : null,
+    sendFilePrompt,
     hasAppsTools ? appsPrompt : null,
     artifactsPrompt,
   ].filter((section): section is string => Boolean(section));
