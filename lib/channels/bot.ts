@@ -447,24 +447,55 @@ async function deliverFiles(
   thread: Thread,
   files: StoredAgentFile[]
 ): Promise<void> {
-  for (const file of files) {
-    try {
-      // biome-ignore lint/performance/noAwaitInLoops: files must arrive in the order they were made
-      const response = await fetch(file.url);
-      if (!response.ok) {
-        throw new Error(`file fetch ${response.status}`);
+  if (files.length === 0) {
+    return;
+  }
+  // The file uploads guide: one post can carry several files, and Telegram sends
+  // them as one media group. A file that cannot be fetched goes out as its link in
+  // the same post, so one failure does not cost the rest.
+  const uploads = await Promise.all(
+    files.map(async (file) => {
+      try {
+        const response = await fetch(file.url);
+        if (!response.ok) {
+          throw new Error(`file fetch ${response.status}`);
+        }
+        const data = Buffer.from(await response.arrayBuffer());
+        return { data, filename: file.name, mimeType: file.mediaType };
+      } catch (error) {
+        console.error("[channels] file fetch failed", {
+          errorName: error instanceof Error ? error.name : "UnknownError",
+        });
+        return null;
       }
-      const data = Buffer.from(await response.arrayBuffer());
+    })
+  );
+  const delivered = uploads.flatMap((upload) => (upload ? [upload] : []));
+  const links = files
+    .filter((_, index) => uploads[index] === null)
+    .map((file) => `${file.name}: ${file.url}`);
+  const caption =
+    files.length === 1
+      ? `Here is ${files[0].name}.`
+      : `Here are ${files.length} files.`;
+  try {
+    if (delivered.length > 0) {
       await thread.post({
-        files: [{ data, filename: file.name, mimeType: file.mediaType }],
-        markdown: `Here is ${file.name}.`,
+        files: delivered,
+        markdown: links.length ? `${caption}\n\n${links.join("\n")}` : caption,
       });
-    } catch (error) {
-      console.error("[channels] file delivery failed", {
-        errorName: error instanceof Error ? error.name : "UnknownError",
-      });
-      await thread.post(`${file.name}: ${file.url}`).catch(() => undefined);
+    } else {
+      await thread.post(`${caption}\n\n${links.join("\n")}`);
     }
+  } catch (error) {
+    console.error("[channels] file delivery failed", {
+      errorName: error instanceof Error ? error.name : "UnknownError",
+    });
+    await thread
+      .post(
+        `${caption}\n\n${files.map((f) => `${f.name}: ${f.url}`).join("\n")}`
+      )
+      .catch(() => undefined);
   }
 }
 
