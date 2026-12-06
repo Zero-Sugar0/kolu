@@ -1,12 +1,13 @@
 // biome-ignore-all lint/performance/noJsxPropsBind: handlers are inline on purpose in these short lists; each row re-renders cheaply.
 "use client";
 
-import { PhoneCall } from "lucide-react";
+import { PhoneCall, XIcon } from "lucide-react";
 import { useState } from "react";
 import useSWR from "swr";
 import { Button } from "@/components/ui/button";
 import {
   Sheet,
+  SheetClose,
   SheetContent,
   SheetDescription,
   SheetHeader,
@@ -258,24 +259,41 @@ function CallSheet({
   return (
     <Sheet onOpenChange={(open) => !open && onClose()} open={Boolean(callId)}>
       <SheetContent
-        className="flex h-[88dvh] flex-col gap-0 rounded-t-2xl p-0 sm:mx-auto sm:max-w-2xl"
+        className="flex h-[70dvh] flex-col gap-0 rounded-t-2xl p-0 sm:mx-auto sm:max-w-2xl"
+        showCloseButton={false}
         side="bottom"
       >
-        <SheetHeader className="gap-1 border-border/60 border-b px-5 pt-5 pb-4 text-left">
-          <div className="flex items-center justify-between gap-3 pr-8">
+        <div
+          aria-hidden="true"
+          className="mx-auto mt-2 h-1 w-10 shrink-0 rounded-full bg-muted-foreground/30"
+        />
+        <SheetHeader className="gap-1 border-border/60 border-b px-5 pt-3 pb-4 text-left">
+          <div className="flex items-center justify-between gap-3">
             <SheetTitle className="truncate font-semibold text-lg tabular-nums">
               {title}
             </SheetTitle>
-            {data ? (
-              <span
-                className={cn(
-                  "shrink-0 rounded-full px-2.5 py-1 text-xs",
-                  STATUS_TONE[data.call.status]
-                )}
-              >
-                {STATUS_LABEL[data.call.status] ?? data.call.status}
-              </span>
-            ) : null}
+            <div className="flex shrink-0 items-center gap-2">
+              {data ? (
+                <span
+                  className={cn(
+                    "rounded-full px-2.5 py-1 text-xs",
+                    STATUS_TONE[data.call.status]
+                  )}
+                >
+                  {STATUS_LABEL[data.call.status] ?? data.call.status}
+                </span>
+              ) : null}
+              <SheetClose asChild>
+                <Button
+                  aria-label="Close call details"
+                  size="icon-sm"
+                  type="button"
+                  variant="ghost"
+                >
+                  <XIcon aria-hidden="true" className="size-4" />
+                </Button>
+              </SheetClose>
+            </div>
           </div>
           <SheetDescription className="text-xs">
             {data
