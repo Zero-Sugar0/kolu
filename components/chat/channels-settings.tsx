@@ -514,13 +514,11 @@ export function ChannelsSettings({
           Additional channels
         </h2>
         <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
-          WhatsApp Business and iMessage need provider-specific business or
-          relay infrastructure. They are not enabled until those endpoints and
-          credentials are configured.
+          WhatsApp Business needs provider-specific business infrastructure. It
+          is not enabled until those endpoints and credentials are configured.
         </p>
         <div className="mt-4 flex flex-wrap gap-2">
           <Badge variant="outline">WhatsApp · not configured</Badge>
-          <Badge variant="outline">iMessage · provider required</Badge>
         </div>
       </section>
 
