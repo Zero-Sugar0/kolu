@@ -23,8 +23,17 @@ export async function POST(request: Request): Promise<Response> {
   }
 
   const { channelBot } = await import("@/lib/channels/bot");
+  // The adapter exists only when its credentials are set (see lib/channels/bot.ts).
+  const handle = channelBot.webhooks.slack;
+  if (!handle) {
+    console.error("[slack-webhook] adapter is not running");
+    return Response.json(
+      { error: "Slack is not configured on this deployment." },
+      { status: 503 }
+    );
+  }
   console.info("[slack-webhook] update received");
-  return await channelBot.webhooks.slack(request, {
+  return await handle(request, {
     waitUntil: (task) => after(() => task),
   });
 }
