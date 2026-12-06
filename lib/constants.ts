@@ -12,9 +12,10 @@ export const guestRegex = /^guest-\d+$/;
 
 export const DUMMY_PASSWORD = generateDummyPassword();
 
+// Starting points that show what the agent can do with the owner's connected apps.
 export const suggestions = [
-  "What are the advantages of using Next.js?",
-  "Write code to demonstrate Dijkstra's algorithm",
-  "Help me write an essay about Silicon Valley",
-  "What is the weather in San Francisco?",
+  "Read my unread emails and draft replies to the ones that need an answer",
+  "Check my calendar for tomorrow and point out anything that clashes",
+  "Summarize my Notion page for this week's priorities",
+  "Start a mission to follow up with clients who have not replied this week",
 ];
