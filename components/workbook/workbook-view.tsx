@@ -2,6 +2,7 @@
 
 import {
   ActivityIcon,
+  BookOpenIcon,
   CheckCircle2Icon,
   CircleDashedIcon,
   CircleIcon,
@@ -16,9 +17,19 @@ import { MessageResponse } from "@/components/ai-elements/message";
 import { SidebarToggle } from "@/components/chat/sidebar-toggle";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import {
+  KnowledgePanel,
+  type KnowledgeProposal,
+  type KnowledgeRow,
+} from "@/components/workbook/knowledge-panel";
 import { cn } from "@/lib/utils";
 
-export type WorkbookTab = "tasks" | "plans" | "memory" | "activity";
+export type WorkbookTab =
+  | "tasks"
+  | "plans"
+  | "memory"
+  | "knowledge"
+  | "activity";
 
 type TaskView = {
   dueAt: string | null;
@@ -60,6 +71,7 @@ const TABS: { id: WorkbookTab; label: string; icon: typeof ListChecksIcon }[] =
     { icon: ListChecksIcon, id: "tasks", label: "Tasks" },
     { icon: TargetIcon, id: "plans", label: "Plans" },
     { icon: NotebookIcon, id: "memory", label: "Memory" },
+    { icon: BookOpenIcon, id: "knowledge", label: "Knowledge" },
     { icon: ActivityIcon, id: "activity", label: "Activity" },
   ];
 
@@ -406,14 +418,18 @@ function ActivityList({ activity }: { activity: ActivityView[] }) {
 export function WorkbookView({
   activeTab,
   activity,
+  knowledge = [],
   memory,
   plans,
+  proposals = [],
   tasks,
 }: {
   activeTab: WorkbookTab;
   activity: ActivityView[];
+  knowledge?: KnowledgeRow[];
   memory: MemoryView[];
   plans: PlanView[];
+  proposals?: KnowledgeProposal[];
   tasks: TaskView[];
 }) {
   return (
@@ -478,6 +494,15 @@ export function WorkbookView({
               title="Memory"
             />
             <MemoryList memory={memory} />
+          </>
+        ) : null}
+        {activeTab === "knowledge" ? (
+          <>
+            <Heading
+              text="The answers Kolu gives about your business. Kolu can propose changes, and they wait here for your approval."
+              title="Knowledge"
+            />
+            <KnowledgePanel entries={knowledge} proposals={proposals} />
           </>
         ) : null}
         {activeTab === "activity" ? (

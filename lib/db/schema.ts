@@ -765,9 +765,9 @@ export const missionApproval = pgTable(
     decidedAt: timestamp("decidedAt", { withTimezone: true }),
     decisionNote: text("decisionNote"),
     id: uuid("id").primaryKey().notNull().defaultRandom(),
-    missionId: uuid("missionId")
-      .notNull()
-      .references(() => mission.id, { onDelete: "cascade" }),
+    missionId: uuid("missionId").references(() => mission.id, {
+      onDelete: "cascade",
+    }),
     payload: json("payload").$type<Record<string, unknown>>(),
     status: varchar("status", {
       enum: ["pending", "approved", "rejected", "expired"],
@@ -970,3 +970,55 @@ export type VoiceBusiness = InferSelectModel<typeof voiceBusiness>;
 export type VoicePhoneNumber = InferSelectModel<typeof voicePhoneNumber>;
 export type VoiceCall = InferSelectModel<typeof voiceCall>;
 export type VoiceDoNotCall = InferSelectModel<typeof voiceDoNotCall>;
+
+// The owner's business knowledge: policies, prices, hours, FAQ answers. The agent
+// searches it and proposes changes; a change takes effect only when approved.
+export const knowledgeEntry = pgTable(
+  "KnowledgeEntry",
+  {
+    content: text("content").notNull(),
+    createdAt: timestamp("createdAt", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    id: uuid("id").primaryKey().notNull().defaultRandom(),
+    source: varchar("source", { enum: ["owner", "approved"], length: 16 })
+      .notNull()
+      .default("owner"),
+    tags: json("tags").$type<string[]>().notNull().default([]),
+    title: varchar("title", { length: 160 }).notNull(),
+    updatedAt: timestamp("updatedAt", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    userId: uuid("userId")
+      .notNull()
+      .references(() => user.id),
+  },
+  (table) => [index("KnowledgeEntry_userId_idx").on(table.userId)]
+);
+
+export type KnowledgeEntry = InferSelectModel<typeof knowledgeEntry>;
+
+// Every message the agent sends the owner, so the owner can see what was said and
+// the hourly limit can be counted.
+export const ownerNotice = pgTable(
+  "OwnerNotice",
+  {
+    createdAt: timestamp("createdAt", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    delivered: varchar("delivered", {
+      enum: ["channel", "chat", "none"],
+      length: 16,
+    }).notNull(),
+    id: uuid("id").primaryKey().notNull().defaultRandom(),
+    text: text("text").notNull(),
+    userId: uuid("userId")
+      .notNull()
+      .references(() => user.id),
+  },
+  (table) => [
+    index("OwnerNotice_userId_createdAt_idx").on(table.userId, table.createdAt),
+  ]
+);
+
+export type OwnerNotice = InferSelectModel<typeof ownerNotice>;

@@ -4,9 +4,17 @@ import {
   type WorkbookTab,
   WorkbookView,
 } from "@/components/workbook/workbook-view";
+import { listKnowledge } from "@/lib/knowledge/store";
+import { listPendingApprovals } from "@/lib/missions/store";
 import { getWorkbookData } from "@/lib/workbook/queries";
 
-const TABS: WorkbookTab[] = ["tasks", "plans", "memory", "activity"];
+const TABS: WorkbookTab[] = [
+  "tasks",
+  "plans",
+  "memory",
+  "knowledge",
+  "activity",
+];
 
 export default async function Page({
   searchParams,
@@ -20,6 +28,14 @@ export default async function Page({
   }
 
   const data = await getWorkbookData(session.user.id);
+  const knowledge = await listKnowledge(session.user.id);
+  const proposals = (await listPendingApprovals(session.user.id))
+    .filter((approval) => approval.action === "knowledge_update")
+    .map((approval) => ({
+      id: approval.id,
+      payload: approval.payload as Record<string, unknown> | null,
+      summary: approval.summary,
+    }));
   const activeTab = TABS.find((item) => item === tab) ?? "tasks";
 
   return (
@@ -28,6 +44,14 @@ export default async function Page({
       activity={data.activity.map((event) => ({
         ...event,
         createdAt: event.createdAt.toISOString(),
+      }))}
+      knowledge={knowledge.map((entry) => ({
+        content: entry.content,
+        id: entry.id,
+        source: entry.source,
+        tags: entry.tags,
+        title: entry.title,
+        updatedAt: entry.updatedAt.toISOString(),
       }))}
       memory={data.memory.map((item) => ({
         content: item.content,
@@ -48,6 +72,7 @@ export default async function Page({
             title: step.title,
           })),
       }))}
+      proposals={proposals}
       tasks={data.tasks.map((item) => ({
         dueAt: item.dueAt?.toISOString() ?? null,
         id: item.id,

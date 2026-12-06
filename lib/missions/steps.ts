@@ -148,7 +148,8 @@ export async function notifyStep(missionId: string, text: string) {
 // pause is respected even after they approve.
 export async function executeApprovedActionStep(approvalId: string) {
   const approval = await getApproval(approvalId);
-  if (!approval) {
+  // An approval the agent requested outside a mission has no run to resume here.
+  if (!approval?.missionId) {
     return { status: "skipped" as const };
   }
   const mission = await getMission(approval.missionId);
