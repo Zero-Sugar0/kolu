@@ -247,6 +247,7 @@ function CallSheet({
     callId ? `/api/voice/calls/${callId}` : null,
     fetcher
   );
+  const [tab, setTab] = useState<"outcome" | "transcript">("transcript");
   return (
     <Sheet onOpenChange={(open) => !open && onClose()} open={Boolean(callId)}>
       <SheetContent className="w-full overflow-y-auto sm:max-w-md" side="right">
@@ -280,15 +281,39 @@ function CallSheet({
               </span>
             </div>
 
-            {data.call.messages.length ? (
+            <div className="grid grid-cols-2 gap-2" role="tablist">
+              {(["transcript", "outcome"] as const).map((key) => (
+                <Button
+                  aria-selected={tab === key}
+                  className="min-h-11"
+                  key={key}
+                  onClick={() => setTab(key)}
+                  role="tab"
+                  type="button"
+                  variant={tab === key ? "default" : "outline"}
+                >
+                  {key === "transcript" ? "Transcript" : "Outcome"}
+                </Button>
+              ))}
+            </div>
+
+            {tab === "outcome" ? (
               <section className="flex flex-col gap-2">
-                <h2 className="font-medium text-sm">Messages taken</h2>
+                {data.call.messages.length === 0 ? (
+                  <p className="text-muted-foreground text-sm">
+                    Nothing was recorded for this call yet.
+                  </p>
+                ) : null}
                 {data.call.messages.map((message) => (
                   <div
                     className="rounded-xl border border-border/70 p-3 text-sm"
-                    key={message.at}
+                    key={`${message.at}-${message.callerName}`}
                   >
-                    <p className="font-medium">{message.callerName}</p>
+                    <p className="font-medium">
+                      {message.callerName === "Call outcome"
+                        ? "Outcome"
+                        : message.callerName}
+                    </p>
                     <p className="mt-1 whitespace-pre-wrap text-muted-foreground">
                       {message.reason}
                     </p>
@@ -300,36 +325,35 @@ function CallSheet({
                   </div>
                 ))}
               </section>
-            ) : null}
-
-            <section className="flex flex-col gap-2">
-              <h2 className="font-medium text-sm">Transcript</h2>
-              {data.call.transcript.length === 0 ? (
-                <p className="text-muted-foreground text-sm">
-                  No words were recorded for this call.
-                </p>
-              ) : null}
-              {data.call.transcript.map((turn) => (
-                <div
-                  className={cn(
-                    "flex",
-                    turn.role === "user" ? "justify-start" : "justify-end"
-                  )}
-                  key={`${turn.at}-${turn.text.slice(0, 12)}`}
-                >
-                  <p
-                    className={cn(
-                      "max-w-[85%] rounded-2xl px-3 py-2 text-sm",
-                      turn.role === "user"
-                        ? "bg-muted"
-                        : "bg-primary text-primary-foreground"
-                    )}
-                  >
-                    {turn.text}
+            ) : (
+              <section className="flex flex-col gap-2">
+                {data.call.transcript.length === 0 ? (
+                  <p className="text-muted-foreground text-sm">
+                    No words were recorded for this call.
                   </p>
-                </div>
-              ))}
-            </section>
+                ) : null}
+                {data.call.transcript.map((turn) => (
+                  <div
+                    className={cn(
+                      "flex",
+                      turn.role === "user" ? "justify-start" : "justify-end"
+                    )}
+                    key={`${turn.at}-${turn.text.slice(0, 12)}`}
+                  >
+                    <p
+                      className={cn(
+                        "max-w-[85%] rounded-2xl px-3 py-2 text-sm",
+                        turn.role === "user"
+                          ? "bg-muted"
+                          : "bg-primary text-primary-foreground"
+                      )}
+                    >
+                      {turn.text}
+                    </p>
+                  </div>
+                ))}
+              </section>
+            )}
           </div>
         ) : null}
       </SheetContent>

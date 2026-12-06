@@ -1,8 +1,10 @@
 import "server-only";
+import type { VoiceCall } from "@/lib/db/schema";
+import { callFunctions, runCallTool } from "@/lib/voice/call-tools";
 import { decryptSecret } from "@/lib/voice/crypto";
 import { notifyOwner } from "@/lib/voice/notify";
 import type { CallConfig } from "@/lib/voice/prompt";
-import { buildCallConfig } from "@/lib/voice/prompt";
+import { buildCallConfig, TOOLS_GUIDE } from "@/lib/voice/prompt";
 import {
   appendMessage,
   appendTurns,
@@ -43,6 +45,24 @@ async function accountFor(userId: string) {
 // Finds the agent and the call for a stream that is starting. Outbound calls
 // come with their callId. Inbound calls are matched by the number that was
 // dialled, and a row is created for them.
+// Adds the owner's tools to the call configuration, and a short guide for using them.
+async function withTools(
+  config: CallConfig,
+  call: VoiceCall
+): Promise<CallConfig> {
+  const functions = await callFunctions(call);
+  return {
+    ...config,
+    functions,
+    think: {
+      ...config.think,
+      prompt: functions.length
+        ? `${config.think.prompt}\n\n${TOOLS_GUIDE}`
+        : config.think.prompt,
+    },
+  };
+}
+
 export async function resolveCall(input: {
   callId?: string;
   callSid?: string;
@@ -65,11 +85,14 @@ export async function resolveCall(input: {
     return {
       ...account,
       callId: call.id,
-      config: buildCallConfig(agent, {
-        brief: call.brief,
-        callerNumber: call.toNumber,
-        now,
-      }),
+      config: await withTools(
+        buildCallConfig(agent, {
+          brief: call.brief,
+          callerNumber: call.toNumber,
+          now,
+        }),
+        call
+      ),
     };
   }
 
@@ -101,7 +124,10 @@ export async function resolveCall(input: {
   return {
     ...account,
     callId: call.id,
-    config: buildCallConfig(agent, { callerNumber: input.from ?? "", now }),
+    config: await withTools(
+      buildCallConfig(agent, { callerNumber: input.from ?? "", now }),
+      call
+    ),
   };
 }
 
@@ -115,7 +141,9 @@ export async function runAgentTool(input: {
     return { message: "This call is no longer open." };
   }
   if (input.name !== "take_message") {
-    return { message: "There is no such function." };
+    return {
+      message: await runCallTool(call, input.name, input.arguments),
+    };
   }
   let args: Record<string, unknown> = {};
   try {

@@ -116,8 +116,9 @@ export async function placeTestCall(
     endWhen: "The owner says goodbye, or after about two minutes.",
     mustNotSay: ["Do not promise prices, bookings, or availability."],
     mustSay: [
-      "Introduce yourself by name and say what you can help with.",
+      "Introduce yourself by name. Before you answer anything else, call get_business_facts and say what the business does.",
       "Answer one or two questions from the owner, then say goodbye.",
+      "Before you say goodbye, call log_outcome with one sentence about how the test went.",
     ],
     purpose: TEST_CALL_PURPOSE,
   });
