@@ -4,8 +4,13 @@ import { type AgentFields, buildCallConfig } from "./prompt";
 
 const agent: AgentFields = {
   apps: [],
-  businessDescription: "We repair bicycles in Accra.",
-  businessName: "Pedal Works",
+  business: {
+    address: "",
+    description: "We repair bicycles in Accra.",
+    hours: "",
+    name: "Pedal Works",
+    policies: "",
+  },
   greeting: "",
   mayDo: "",
   mayNotDo: "",

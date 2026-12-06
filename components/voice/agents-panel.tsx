@@ -30,8 +30,6 @@ type AppChoice = { name: string; slug: string };
 
 type AgentRow = {
   apps: AppChoice[];
-  businessDescription: string;
-  businessName: string;
   greeting: string;
   id: string;
   mayDo: string;
@@ -45,8 +43,6 @@ type AgentRow = {
 
 type Draft = {
   apps: AppChoice[];
-  businessDescription: string;
-  businessName: string;
   greeting: string;
   mayDo: string;
   mayNotDo: string;
@@ -58,8 +54,6 @@ type Draft = {
 
 const EMPTY_DRAFT: Draft = {
   apps: [],
-  businessDescription: "",
-  businessName: "",
   greeting: "",
   mayDo: "",
   mayNotDo: "",
@@ -87,8 +81,6 @@ function startingDraft(
 function draftFrom(agent: AgentRow): Draft {
   return {
     apps: agent.apps ?? [],
-    businessDescription: agent.businessDescription,
-    businessName: agent.businessName ?? "",
     greeting: agent.greeting,
     mayDo: agent.mayDo,
     mayNotDo: agent.mayNotDo,
@@ -218,7 +210,7 @@ export function AgentsPanel() {
                   </span>
                 </span>
                 <span className="line-clamp-2 text-muted-foreground text-sm">
-                  {agent.businessDescription || "No business description yet."}
+                  {agent.mayDo || "No instructions yet."}
                 </span>
               </button>
             </li>
@@ -349,29 +341,10 @@ function AgentEditor({
         />
       </div>
 
-      <div className="flex flex-col gap-1.5">
-        <Label htmlFor="agent-business-name">Business name</Label>
-        <Input
-          id="agent-business-name"
-          maxLength={120}
-          onChange={(event) => set("businessName", event.target.value)}
-          placeholder="The name callers should hear, e.g. Pedal Works"
-          required
-          value={draft.businessName}
-        />
-      </div>
-
-      <div className="flex flex-col gap-1.5">
-        <Label htmlFor="agent-business">About the business</Label>
-        <Textarea
-          id="agent-business"
-          maxLength={2000}
-          onChange={(event) => set("businessDescription", event.target.value)}
-          placeholder="What you sell, where you are, opening hours, anything a caller may ask."
-          rows={4}
-          value={draft.businessDescription}
-        />
-      </div>
+      <p className="text-muted-foreground text-xs">
+        The business name, hours, address and policies come from Settings, then
+        Business. Every agent uses them.
+      </p>
 
       <div className="grid gap-4 md:grid-cols-2">
         <div className="flex flex-col gap-1.5">

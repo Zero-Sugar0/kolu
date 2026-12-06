@@ -7,6 +7,18 @@ const E164 = /^\+[1-9]\d{6,14}$/;
 const THINK_KEYS = THINK_OPTIONS.map((option) => thinkKey(option));
 const VOICE_IDS = VOICE_OPTIONS.map((voice) => voice.id);
 
+export const businessInputSchema = z.object({
+  address: z.string().trim().max(300).default(""),
+  description: z.string().trim().max(2000).default(""),
+  hours: z.string().trim().max(500).default(""),
+  name: z
+    .string()
+    .trim()
+    .min(1, "Enter the business name the caller should hear")
+    .max(120),
+  policies: z.string().trim().max(3000).default(""),
+});
+
 export const agentInputSchema = z.object({
   apps: z
     .array(
@@ -17,12 +29,6 @@ export const agentInputSchema = z.object({
     )
     .max(50)
     .default([]),
-  businessDescription: z.string().max(2000).default(""),
-  businessName: z
-    .string()
-    .trim()
-    .min(1, "Enter the business name the caller should hear")
-    .max(120),
   greeting: z.string().max(500).default(""),
   mayDo: z.string().max(2000).default(""),
   mayNotDo: z.string().max(2000).default(""),
@@ -43,8 +49,6 @@ export function agentColumns(input: AgentInput) {
   const [provider, model] = input.think.split(":") as [string, string];
   return {
     apps: input.apps,
-    businessDescription: input.businessDescription,
-    businessName: input.businessName,
     greeting: input.greeting,
     mayDo: input.mayDo,
     mayNotDo: input.mayNotDo,
