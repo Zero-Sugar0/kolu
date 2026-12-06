@@ -3,6 +3,7 @@ import "server-only";
 import {
   normalizeIMessageNumber,
   photonConfigured,
+  whatsappConfigured,
 } from "@/lib/channels/providers";
 import {
   getPublicAppOrigin,
@@ -46,11 +47,39 @@ export type PhotonStatus = {
   error: string | null;
 };
 
+export type WhatsAppStatus = {
+  configured: boolean;
+  // The business number people message to start linking. Set by the operator.
+  number: string | null;
+  error: string | null;
+};
+
+export function getWhatsAppStatus(redisReady: boolean): WhatsAppStatus {
+  const configured = whatsappConfigured();
+  const number = normalizeIMessageNumber(process.env.WHATSAPP_BUSINESS_NUMBER);
+  const base = { configured, number };
+  if (!configured) {
+    return { ...base, error: "The WhatsApp Business credentials are missing." };
+  }
+  if (!redisReady) {
+    return { ...base, error: "REDIS_URL is missing, so the bot cannot run." };
+  }
+  if (!number) {
+    return {
+      ...base,
+      error:
+        "WHATSAPP_BUSINESS_NUMBER is missing, so users have no number to message.",
+    };
+  }
+  return { ...base, error: null };
+}
+
 export type ChannelStatus = {
   redisReady: boolean;
   telegram: TelegramStatus;
   slack: SlackStatus;
   imessage: PhotonStatus;
+  whatsapp: WhatsAppStatus;
 };
 
 // Photon is configured by environment only: it has no public health check to
@@ -248,5 +277,6 @@ export async function getChannelStatus(): Promise<ChannelStatus> {
     getSlackStatus(redisReady),
   ]);
   const imessage = getPhotonStatus(redisReady);
-  return { imessage, redisReady, slack, telegram };
+  const whatsapp = getWhatsAppStatus(redisReady);
+  return { imessage, redisReady, slack, telegram, whatsapp };
 }

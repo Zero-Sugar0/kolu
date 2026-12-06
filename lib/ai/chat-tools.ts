@@ -20,6 +20,7 @@ import { createMissionTools } from "@/lib/ai/tools/missions";
 import { createReportTools } from "@/lib/ai/tools/report";
 import { requestSuggestions } from "@/lib/ai/tools/request-suggestions";
 import { createSandboxTools } from "@/lib/ai/tools/sandbox";
+import { createSendFileTool } from "@/lib/ai/tools/send-file";
 import { createSubagentTools } from "@/lib/ai/tools/subagents";
 import { createTimerTools } from "@/lib/ai/tools/timers";
 import { updateDocument } from "@/lib/ai/tools/update-document";
@@ -60,6 +61,7 @@ export function buildChatTools({
   return {
     createDocument: createDocument({ dataStream, modelId, session }),
     editDocument: editDocument({ dataStream, session }),
+    sendFile: createSendFileTool({ dataStream }),
     ...createBusinessTools(userId, timeZone),
     ...createMemoryFileTools(userId),
     ...createReportTools(userId),

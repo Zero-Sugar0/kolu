@@ -29,6 +29,7 @@ import type {
   PhotonStatus,
   SlackStatus,
   TelegramStatus,
+  WhatsAppStatus,
 } from "@/lib/channels/status";
 
 type ChannelConnectionView = {
@@ -57,6 +58,12 @@ const channelDetails = {
       "Open a private chat with your Telegram bot, press Start, then send the command.",
     label: "Telegram",
   },
+  whatsapp: {
+    command: (code: string) => `link ${code}`,
+    instructions:
+      "Message the Kolu WhatsApp number from your phone. Your first message must be the command.",
+    label: "WhatsApp",
+  },
 } as const;
 
 function ChannelIcon({
@@ -69,7 +76,7 @@ function ChannelIcon({
   if (provider === "telegram") {
     return <TelegramIcon className={className} />;
   }
-  if (provider === "imessage") {
+  if (provider === "imessage" || provider === "whatsapp") {
     return <MessageCircleIcon className={className} />;
   }
   return <SlackIcon className={className} />;
@@ -197,7 +204,7 @@ function BotStatus({
   status,
 }: {
   provider: ChannelProvider;
-  status: TelegramStatus | SlackStatus | PhotonStatus;
+  status: TelegramStatus | SlackStatus | PhotonStatus | WhatsAppStatus;
 }) {
   if (status.error) {
     return <StatusLine tone="warn">{status.error}</StatusLine>;
@@ -238,6 +245,22 @@ function BotStatus({
           </StatusLine>
         ) : null}
       </div>
+    );
+  }
+
+  if (provider === "whatsapp") {
+    const whatsapp = status as WhatsAppStatus;
+    if (whatsapp.error || !whatsapp.number) {
+      return (
+        <StatusLine tone="warn">
+          WhatsApp is not set up yet. Check back later.
+        </StatusLine>
+      );
+    }
+    return (
+      <StatusLine tone="ok">
+        Message {whatsapp.number} from your phone to start.
+      </StatusLine>
     );
   }
 
@@ -287,7 +310,7 @@ function ProviderCard({
   provider: ChannelProvider;
   ready: boolean;
   connectionCount: number;
-  status: TelegramStatus | SlackStatus | PhotonStatus;
+  status: TelegramStatus | SlackStatus | PhotonStatus | WhatsAppStatus;
 }) {
   const details = channelDetails[provider];
   const link = useCallback(() => onLink(provider), [onLink, provider]);
@@ -355,12 +378,15 @@ export function ChannelsSettings({
   const telegramReady = status.telegram.configured && !status.telegram.error;
   const telegramLive = telegramReady && status.telegram.webhookMatches;
   const imessageReady = status.imessage.configured && !status.imessage.error;
+  const whatsappReady = status.whatsapp.configured && !status.whatsapp.error;
   const readyFor = (provider: ChannelProvider) =>
     provider === "slack"
       ? slackReady
       : provider === "telegram"
         ? telegramReady
-        : imessageReady;
+        : provider === "whatsapp"
+          ? whatsappReady
+          : imessageReady;
 
   const generateCode = useCallback((provider: ChannelProvider) => {
     startTransition(async () => {
