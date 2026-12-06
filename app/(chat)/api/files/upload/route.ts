@@ -3,7 +3,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 
 import { auth } from "@/app/(auth)/auth";
-import { uploadFolder, uploadUrl } from "@/lib/files/uploads";
+import { ownedFileUrl, uploadFolder } from "@/lib/files/uploads";
 
 const FileSchema = z.object({
   file: z
@@ -62,7 +62,7 @@ export async function POST(request: Request) {
       return NextResponse.json({
         contentType: file.type,
         pathname: safeName,
-        url: uploadUrl(blob.pathname),
+        url: ownedFileUrl(blob.pathname),
       });
     } catch (error) {
       console.error("[upload] Blob put failed", error);

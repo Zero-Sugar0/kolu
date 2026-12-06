@@ -259,8 +259,9 @@ export async function POST(request: Request) {
 
     // The model gets the owner's uploads as bytes, and only the recent history
     // that fits its context. The saved chat is not changed.
-    const modelInput = trimHistory(
-      await inlineUploadedFiles(uiMessages, session.user.id)
+    const modelInput = await inlineUploadedFiles(
+      trimHistory(uiMessages),
+      session.user.id
     );
     const modelMessages = await convertToModelMessages(modelInput);
     let modelErrorMessage: string | null = null;
