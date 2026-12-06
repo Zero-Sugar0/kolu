@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { memo, useCallback } from "react";
 import { useChatVisibility } from "@/hooks/use-chat-visibility";
+import { formatHistoryTime } from "@/lib/chat/history-time";
 import type { Chat } from "@/lib/db/schema";
 import {
   DropdownMenu,
@@ -60,8 +61,18 @@ const PureChatItem = ({
         className="h-8 rounded-none text-[13px] text-sidebar-foreground/50 transition-all duration-150 hover:bg-transparent hover:text-sidebar-foreground data-active:bg-transparent data-active:font-normal data-active:text-sidebar-foreground/50 data-[active=true]:text-sidebar-foreground data-[active=true]:font-medium data-[active=true]:border-b data-[active=true]:border-dashed data-[active=true]:border-sidebar-foreground/50"
         isActive={isActive}
       >
-        <Link href={`/chat/${chat.id}`} onClick={onNavigate}>
+        <Link
+          className="flex w-full min-w-0 items-center justify-between gap-2"
+          href={`/chat/${chat.id}`}
+          onClick={onNavigate}
+        >
           <span className="truncate">{chat.title}</span>
+          <time
+            className="shrink-0 text-[11px] text-sidebar-foreground/40 tabular-nums"
+            dateTime={new Date(chat.createdAt).toISOString()}
+          >
+            {formatHistoryTime(chat.createdAt)}
+          </time>
         </Link>
       </SidebarMenuButton>
 
