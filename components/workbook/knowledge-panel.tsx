@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import type React from "react";
 import { useCallback, useState, useTransition } from "react";
 import { toast } from "sonner";
+import { MessageResponse } from "@/components/ai-elements/message";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -146,13 +147,13 @@ export function KnowledgePanel({
   }, [content, router, tags, title]);
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex min-w-0 flex-col gap-5 sm:gap-6">
       {proposals.length > 0 ? (
         <section className="flex flex-col gap-3">
           <h3 className="font-medium text-sm">Proposed by Kolu</h3>
           {proposals.map((proposal) => (
             <div
-              className="flex flex-col gap-2 rounded-xl border border-border/70 p-4"
+              className="flex min-w-0 flex-col gap-2 rounded-xl border border-border/70 p-3 sm:p-4"
               key={proposal.id}
             >
               <p className="text-muted-foreground text-xs">
@@ -162,12 +163,13 @@ export function KnowledgePanel({
                 <p className="font-medium text-sm">{proposal.payload.title}</p>
               ) : null}
               {proposal.payload?.content ? (
-                <p className="whitespace-pre-wrap text-sm">
-                  {proposal.payload.content}
-                </p>
+                <div className="min-w-0 text-sm">
+                  <MessageResponse>{proposal.payload.content}</MessageResponse>
+                </div>
               ) : null}
-              <div className="flex gap-2">
+              <div className="flex flex-wrap gap-2">
                 <Button
+                  className="min-h-11 sm:min-h-8"
                   data-approval-id={proposal.id}
                   data-decision="approved"
                   disabled={pending}
@@ -177,6 +179,7 @@ export function KnowledgePanel({
                   Approve
                 </Button>
                 <Button
+                  className="min-h-11 sm:min-h-8"
                   data-approval-id={proposal.id}
                   data-decision="rejected"
                   disabled={pending}
@@ -192,7 +195,7 @@ export function KnowledgePanel({
         </section>
       ) : null}
 
-      <section className="flex flex-col gap-3 rounded-xl border border-border/70 p-4">
+      <section className="flex min-w-0 flex-col gap-3 rounded-xl border border-border/70 p-3 sm:p-4">
         <h3 className="font-medium text-sm">Add an entry</h3>
         <Input
           onChange={onTitleChange}
@@ -212,6 +215,7 @@ export function KnowledgePanel({
         />
         <div>
           <Button
+            className="min-h-11 sm:min-h-8"
             disabled={pending || !title.trim() || !content.trim()}
             onClick={create}
             size="sm"
@@ -230,12 +234,15 @@ export function KnowledgePanel({
         ) : null}
         {entries.map((entry) => (
           <div
-            className="flex flex-col gap-2 rounded-xl border border-border/70 p-4"
+            className="flex min-w-0 flex-col gap-2 rounded-xl border border-border/70 p-3 sm:p-4"
             key={entry.id}
           >
-            <div className="flex items-start justify-between gap-3">
-              <p className="font-medium text-sm">{entry.title}</p>
+            <div className="flex flex-wrap items-start justify-between gap-2 sm:gap-3">
+              <p className="min-w-0 break-words font-medium text-sm">
+                {entry.title}
+              </p>
               <Button
+                className="min-h-11 sm:min-h-8"
                 data-entry-id={entry.id}
                 disabled={pending}
                 onClick={onDeleteClick}
@@ -245,9 +252,9 @@ export function KnowledgePanel({
                 Delete
               </Button>
             </div>
-            <p className="whitespace-pre-wrap text-muted-foreground text-sm">
-              {entry.content}
-            </p>
+            <div className="min-w-0 text-sm">
+              <MessageResponse>{entry.content}</MessageResponse>
+            </div>
             <p className="text-muted-foreground text-xs">
               {entry.tags.length ? `${entry.tags.join(", ")} · ` : ""}
               {entry.source === "approved" ? "Approved change" : "Added by you"}
