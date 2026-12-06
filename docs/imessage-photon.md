@@ -42,11 +42,16 @@ because they are tapbacks. Kolu skips them without an error. Edits and deletions
 from the person are not supported on iMessage Beta either.
 
 Incoming files are saved to Vercel Blob and shown in the chat, the same as files
-sent on the web. Voice notes are transcribed when `CHANNEL_TRANSCRIPTION_MODEL`
-names a transcription model on the AI Gateway; without it, the audio is saved and
-the agent is told it was not read. The agent reads images only when
-`CHANNEL_MODEL_SUPPORTS_IMAGES=true`, which must be set only for a model that
-accepts images. Kolu does not send files from the agent yet.
+sent on the web. Voice notes are transcribed with `microsoft/mai-transcribe-2.5`
+through the AI Gateway; set `CHANNEL_TRANSCRIPTION_MODEL` to use another model, or
+to `off` to keep voice notes unread. A turn with images goes to a model that can
+see them: the default model if it accepts images, otherwise a vision model from
+the chat's list.
+
+The agent can create a file and send it with `sendFile`: text, Markdown, CSV, JSON
+or PDF. In a channel the file is posted to the conversation, and a platform that
+cannot carry it (iMessage on Photon's beta takes text and images only) receives
+the link instead.
 
 ## Events
 

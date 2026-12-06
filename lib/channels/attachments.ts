@@ -12,7 +12,9 @@ import {
 
 // Files sent through a channel are stored like files uploaded on the web: in
 // Vercel Blob, referenced from the message's parts. Voice notes are transcribed
-// through the AI Gateway when CHANNEL_TRANSCRIPTION_MODEL names a model.
+// through the AI Gateway. CHANNEL_TRANSCRIPTION_MODEL overrides the model; set it
+// to "off" to keep voice notes unread.
+const DEFAULT_TRANSCRIPTION_MODEL = "microsoft/mai-transcribe-2.5";
 
 export type StoredAttachment = {
   kind: "image" | "audio" | "file";
@@ -38,8 +40,10 @@ async function downloadAttachment(file: Attachment): Promise<Buffer | null> {
 }
 
 async function transcribeVoice(data: Buffer): Promise<TranscriptOutcome> {
-  const modelId = process.env.CHANNEL_TRANSCRIPTION_MODEL?.trim();
-  if (!modelId) {
+  const modelId =
+    process.env.CHANNEL_TRANSCRIPTION_MODEL?.trim() ||
+    DEFAULT_TRANSCRIPTION_MODEL;
+  if (modelId === "off") {
     return { status: "unavailable" };
   }
   try {
