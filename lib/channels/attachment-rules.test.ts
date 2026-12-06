@@ -3,6 +3,8 @@ import { describe, it } from "node:test";
 import {
   attachmentKind,
   attachmentName,
+  isHeicLike,
+  isModelImageType,
   isWithinAttachmentLimit,
   MAX_ATTACHMENT_BYTES,
   voiceNote,
@@ -50,5 +52,23 @@ describe("voiceNote", () => {
   it("says plainly when the audio could not be read", () => {
     assert.match(voiceNote({ status: "unavailable" }), /not set up/);
     assert.match(voiceNote({ status: "failed" }), /failed/);
+  });
+});
+
+describe("HEIC handling", () => {
+  it("recognises HEIC and HEIF by type or by extension", () => {
+    assert.equal(isHeicLike({ mimeType: "image/heic" }), true);
+    assert.equal(isHeicLike({ mimeType: "image/heif-sequence" }), true);
+    assert.equal(isHeicLike({ name: "IMG_2927.HEIC" }), true);
+    assert.equal(
+      isHeicLike({ mimeType: "image/jpeg", name: "photo.jpg" }),
+      false
+    );
+  });
+
+  it("sends the model only formats it accepts", () => {
+    assert.equal(isModelImageType("image/jpeg"), true);
+    assert.equal(isModelImageType("image/png"), true);
+    assert.equal(isModelImageType("image/heic"), false);
   });
 });

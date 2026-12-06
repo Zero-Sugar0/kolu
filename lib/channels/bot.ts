@@ -17,7 +17,11 @@ import { resolveProactiveChatId } from "@/lib/agent-events/target";
 import { buildEventTools } from "@/lib/agent-events/tools";
 import { DEFAULT_CHAT_MODEL } from "@/lib/ai/models";
 import { getLanguageModel } from "@/lib/ai/providers";
-import { attachmentName, voiceNote } from "@/lib/channels/attachment-rules";
+import {
+  attachmentName,
+  isModelImageType,
+  voiceNote,
+} from "@/lib/channels/attachment-rules";
 import { storeInboundAttachment } from "@/lib/channels/attachments";
 import {
   consumeChannelLinkCode,
@@ -83,7 +87,7 @@ function imagePartsFrom(parts: DBMessage["parts"]) {
       part.type === "file" &&
       "mediaType" in part &&
       typeof part.mediaType === "string" &&
-      part.mediaType.startsWith("image/") &&
+      isModelImageType(part.mediaType) &&
       "url" in part &&
       typeof part.url === "string"
     ) {
@@ -253,7 +257,9 @@ async function handleChannelMessage(
     attachmentLines.push(
       saved.kind === "audio"
         ? voiceNote(saved.transcript ?? { status: "unavailable" })
-        : `[attachment: ${saved.name}]`
+        : saved.readable
+          ? `[attachment: ${saved.name}]`
+          : `[image could not be read: ${saved.name}. Tell the person it arrived and ask them to resend it as a JPEG or PNG.]`
     );
   });
   const contentText = [inboundText, ...attachmentLines]
