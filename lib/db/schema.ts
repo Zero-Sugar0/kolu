@@ -715,6 +715,7 @@ export const mission = pgTable(
     modelId: varchar("modelId", { length: 120 })
       .notNull()
       .default("nvidia/nemotron-3.5-lightning-free"),
+    planId: uuid("planId").references(() => plan.id, { onDelete: "set null" }),
     rules: json("rules").$type<MissionRulesJson>().notNull(),
     runId: text("runId"),
     status: varchar("status", {

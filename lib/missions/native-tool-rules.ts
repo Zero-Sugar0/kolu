@@ -30,6 +30,8 @@ const RESEARCH = new Set([
   "approvalStatus",
   "knowledgeRead",
   "knowledgeSearch",
+  "listMemory",
+  "listTasks",
   "listMemoryFiles",
   "readMemoryFile",
   "sandboxFileLink",
@@ -43,7 +45,16 @@ const RESEARCH = new Set([
 // Writes the agent makes. The sandbox and the computer are the agent's own machine,
 // so their writes and their code run freely. Writes to the owner's memory and plan
 // run and are logged.
-const DRAFT = new Set(["createPlan", "createTask", "writeMemoryFile"]);
+// The agent\'s own bookkeeping, and writes to the owner\'s plan, tasks and memory.
+// Reversible, so they run.
+const DRAFT = new Set([
+  "createPlan",
+  "createTask",
+  "replanSteps",
+  "updatePlanStep",
+  "updateTask",
+  "writeMemoryFile",
+]);
 
 // Removing the owner's own records always waits for the owner.
 const DELETE = new Set(["deleteMemoryFile", "forgetMemory"]);
