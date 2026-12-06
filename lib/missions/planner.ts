@@ -6,6 +6,8 @@ import { getLanguageModel } from "@/lib/ai/providers";
 import { getAppsAgentTools } from "@/lib/ai/tools/apps";
 import { getMemoryFile } from "@/lib/business/memory-files";
 import type { Mission, MissionEvent } from "@/lib/db/schema";
+import { classifyNativeTool } from "@/lib/missions/native-tool-rules";
+import { nativeMissionTools } from "@/lib/missions/native-tools";
 import {
   autonomyFor,
   classifyToolCall,
@@ -136,22 +138,42 @@ export async function planCycle({
     };
   };
 
-  const appTools = await getAppsAgentTools(mission.userId);
-  const gatedTools: ToolSet = {};
-  for (const [name, definition] of Object.entries(appTools)) {
+  // Every tool a cycle can use goes through the same gate: connected apps first,
+  // then the owner's native tools. Each is classified by name and by input.
+  const gateWith = (
+    name: string,
+    definition: unknown,
+    classify: (input: unknown) => MissionAction
+  ): ToolSet[string] => {
     const original = definition as ToolSet[string] & {
       execute?: (input: unknown, options: unknown) => Promise<unknown>;
     };
-    gatedTools[name] = {
+    return {
       ...original,
       execute: (input: unknown, options: unknown) =>
-        gate(name, classifyToolCall(name, input), input, () => {
+        gate(name, classify(input), input, () => {
           if (!original.execute) {
             return Promise.resolve({ error: "This tool cannot run." });
           }
           return Promise.resolve(original.execute(input, options));
         }),
     } as ToolSet[string];
+  };
+  const appTools = await getAppsAgentTools(mission.userId);
+  const nativeTools = nativeMissionTools(
+    mission.userId,
+    rules.quietHours?.timeZone ?? "UTC"
+  );
+  const gatedTools: ToolSet = {};
+  for (const [name, definition] of Object.entries(appTools)) {
+    gatedTools[name] = gateWith(name, definition, (input) =>
+      classifyToolCall(name, input)
+    );
+  }
+  for (const [name, definition] of Object.entries(nativeTools)) {
+    gatedTools[name] = gateWith(name, definition, () =>
+      classifyNativeTool(name)
+    );
   }
 
   const [index, owner] = await Promise.all([
@@ -173,6 +195,7 @@ export async function planCycle({
     system: [
       "You are Kolu, running a mission for the owner of a business.",
       `Goal: ${mission.goal}`,
+      currentTimeNote(rules.quietHours?.timeZone ?? "UTC"),
       "Operating guide. This is the index of your references. Read a reference with readMissionReference before doing that kind of work.",
       index,
       "Owner's context:",
@@ -243,4 +266,20 @@ export async function planCycle({
 
   const finalSummary = done ? doneSummary : result.text.trim().slice(0, 1500);
   return { approvalIds, done, summary: finalSummary };
+}
+
+// The model has no clock of its own. Without this it guesses the date.
+function currentTimeNote(timeZone: string): string {
+  const now = new Date();
+  let local = now.toISOString();
+  try {
+    local = now.toLocaleString("en-US", {
+      dateStyle: "full",
+      timeStyle: "short",
+      timeZone,
+    });
+  } catch {
+    // An unknown zone falls back to UTC, which is already shown.
+  }
+  return `Now: ${now.toISOString()} (UTC). Local time for the owner (${timeZone}): ${local}. Use this for every date, time and "today".`;
 }
