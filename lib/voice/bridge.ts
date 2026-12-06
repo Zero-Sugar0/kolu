@@ -1,3 +1,4 @@
+import { recordUsage } from "@/lib/usage/usage";
 import "server-only";
 import type { VoiceAgent, VoiceCall } from "@/lib/db/schema";
 import type { BusinessFacts } from "@/lib/voice/business";
@@ -235,6 +236,11 @@ export async function endCall(input: {
     1,
     Math.round((Number.isFinite(duration) ? duration : 0) / 60)
   );
+  await recordUsage({
+    kind: "voice_minute",
+    quantity: Number.isFinite(duration) && duration > 0 ? duration / 60 : 0,
+    userId: call.userId,
+  });
   await notifyOwner(
     call.userId,
     `**Call ${call.direction === "inbound" ? "from" : "to"} ${call.direction === "inbound" ? call.fromNumber : call.toNumber}** ended after about ${minutes} min.`

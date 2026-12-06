@@ -6,6 +6,7 @@ const MEMBER_PAGES = [
   "/meetings",
   "/missions",
   "/settings",
+  "/usage",
   "/workbook",
 ];
 
