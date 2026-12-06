@@ -24,8 +24,12 @@ import {
   templateDraft,
 } from "@/lib/voice/templates";
 
+type AppChoice = { name: string; slug: string };
+
 type AgentRow = {
+  apps: AppChoice[];
   businessDescription: string;
+  businessName: string;
   greeting: string;
   id: string;
   mayDo: string;
@@ -38,7 +42,9 @@ type AgentRow = {
 };
 
 type Draft = {
+  apps: AppChoice[];
   businessDescription: string;
+  businessName: string;
   greeting: string;
   mayDo: string;
   mayNotDo: string;
@@ -49,7 +55,9 @@ type Draft = {
 };
 
 const EMPTY_DRAFT: Draft = {
+  apps: [],
   businessDescription: "",
+  businessName: "",
   greeting: "",
   mayDo: "",
   mayNotDo: "",
@@ -76,7 +84,9 @@ function startingDraft(
 
 function draftFrom(agent: AgentRow): Draft {
   return {
+    apps: agent.apps ?? [],
     businessDescription: agent.businessDescription,
+    businessName: agent.businessName ?? "",
     greeting: agent.greeting,
     mayDo: agent.mayDo,
     mayNotDo: agent.mayNotDo,
@@ -357,6 +367,18 @@ function AgentEditor({
       </div>
 
       <div className="flex flex-col gap-1.5">
+        <Label htmlFor="agent-business-name">Business name</Label>
+        <Input
+          id="agent-business-name"
+          maxLength={120}
+          onChange={(event) => set("businessName", event.target.value)}
+          placeholder="The name callers should hear, e.g. Pedal Works"
+          required
+          value={draft.businessName}
+        />
+      </div>
+
+      <div className="flex flex-col gap-1.5">
         <Label htmlFor="agent-business">About the business</Label>
         <Textarea
           id="agent-business"
@@ -393,6 +415,8 @@ function AgentEditor({
         </div>
       </div>
 
+      <AppPicker onChange={(apps) => set("apps", apps)} selected={draft.apps} />
+
       <div className="flex flex-col gap-1.5">
         <Label htmlFor="agent-transfer">Transfer calls to (optional)</Label>
         <Input
@@ -426,5 +450,81 @@ function AgentEditor({
         </Button>
       </div>
     </form>
+  );
+}
+
+type ConnectedApp = {
+  connected: boolean;
+  logoUrl: string | null;
+  name: string;
+  slug: string;
+};
+
+// Pick which of the owner's connected apps this agent may use. Only connected
+// apps are listed, so the agent is never given an app it cannot reach.
+function AppPicker({
+  onChange,
+  selected,
+}: {
+  onChange: (apps: AppChoice[]) => void;
+  selected: AppChoice[];
+}) {
+  const { data } = useSWR<{ items: ConnectedApp[] }>(
+    "/api/apps?connected=1",
+    fetcher
+  );
+  const apps = (data?.items ?? []).filter((app) => app.connected);
+  const chosen = new Set(selected.map((app) => app.slug));
+
+  function toggle(app: ConnectedApp) {
+    if (chosen.has(app.slug)) {
+      onChange(selected.filter((item) => item.slug !== app.slug));
+      return;
+    }
+    onChange([...selected, { name: app.name, slug: app.slug }]);
+  }
+
+  return (
+    <div className="flex flex-col gap-1.5">
+      <Label>Apps this agent can use</Label>
+      {apps.length === 0 ? (
+        <p className="text-muted-foreground text-sm">
+          No apps are connected yet. Connect them on the Apps page, then come
+          back to pick the ones this agent can use.
+        </p>
+      ) : (
+        <div className="flex flex-wrap gap-2">
+          {apps.map((app) => {
+            const on = chosen.has(app.slug);
+            return (
+              <button
+                aria-pressed={on}
+                className={cn(
+                  "flex items-center gap-2 rounded-lg border px-3 py-1.5 text-sm",
+                  on
+                    ? "border-primary bg-primary/10 text-foreground"
+                    : "border-border text-muted-foreground hover:text-foreground"
+                )}
+                key={app.slug}
+                onClick={() => toggle(app)}
+                type="button"
+              >
+                {app.logoUrl ? (
+                  // biome-ignore lint/performance/noImgElement: logos come from Composio's CDN.
+                  <img
+                    alt=""
+                    className="size-5 object-contain"
+                    height={20}
+                    src={app.logoUrl}
+                    width={20}
+                  />
+                ) : null}
+                {app.name}
+              </button>
+            );
+          })}
+        </div>
+      )}
+    </div>
   );
 }

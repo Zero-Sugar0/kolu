@@ -16,7 +16,10 @@ describe("agent templates", () => {
 
   it("gives every template a draft the agent form accepts", () => {
     for (const template of AGENT_TEMPLATES) {
-      const parsed = agentInputSchema.safeParse(templateDraft(template));
+      const parsed = agentInputSchema.safeParse({
+        ...templateDraft(template),
+        businessName: "Test business",
+      });
       assert.ok(
         parsed.success,
         `${template.id}: ${JSON.stringify(parsed.error?.issues)}`

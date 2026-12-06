@@ -135,7 +135,9 @@ export function templateById(id: string): AgentTemplate | undefined {
 // The form values for a template. The transfer number is left blank on purpose.
 export function templateDraft(template: AgentTemplate) {
   return {
+    apps: [] as { name: string; slug: string }[],
     businessDescription: template.businessDescription,
+    businessName: "",
     greeting: template.greeting,
     mayDo: template.mayDo,
     mayNotDo: template.mayNotDo,

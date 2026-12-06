@@ -13,7 +13,9 @@ import {
 import { buildCallConfig } from "@/lib/voice/prompt";
 
 const agent = {
+  apps: [],
   businessDescription: "Clinic",
+  businessName: "Pedal Works",
   greeting: "Hello",
   mayDo: "",
   mayNotDo: "",
@@ -62,7 +64,10 @@ describe("outbound config", () => {
       callerNumber: "+15550001111",
       now: new Date(0),
     });
-    assert.equal(config.greeting, outboundDisclosure("Reminder"));
+    assert.equal(
+      config.greeting,
+      outboundDisclosure("Reminder", "Pedal Works")
+    );
     assert.match(config.think.prompt, /Call brief from the owner/);
   });
 

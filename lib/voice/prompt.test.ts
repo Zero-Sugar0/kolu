@@ -3,7 +3,9 @@ import { describe, it } from "node:test";
 import { type AgentFields, buildCallConfig } from "./prompt";
 
 const agent: AgentFields = {
+  apps: [],
   businessDescription: "We repair bicycles in Accra.",
+  businessName: "Pedal Works",
   greeting: "",
   mayDo: "",
   mayNotDo: "",
@@ -100,5 +102,45 @@ describe("buildCallConfig", () => {
       { callerNumber: "", now }
     );
     assert.equal(config.transferNumber, null);
+  });
+});
+
+describe("buildPrompt direction and apps", () => {
+  it("tells an inbound agent a caller phoned the business", () => {
+    const config = buildCallConfig(agent, { callerNumber: "", now });
+    assert.match(config.think.prompt, /A caller phoned Pedal Works/);
+  });
+
+  it("names the business and the purpose on an outbound call", () => {
+    const config = buildCallConfig(agent, {
+      brief: {
+        endWhen: "",
+        mustCollect: [],
+        mustNotSay: [],
+        mustSay: [],
+        purpose: "Confirm Thursday's repair",
+      },
+      callerNumber: "",
+      direction: "outbound",
+      now,
+    });
+    assert.equal(
+      config.greeting,
+      "Hi, this is Ama, an automated assistant calling for Pedal Works. Is now a good time to talk?"
+    );
+    assert.match(config.think.prompt, /did not call you/);
+  });
+
+  it("lists the apps the agent may use, and nothing else", () => {
+    const withApps = buildCallConfig(
+      { ...agent, apps: [{ name: "Stripe", slug: "stripe" }] },
+      { callerNumber: "", now }
+    );
+    assert.match(
+      withApps.think.prompt,
+      /Apps you can use for Pedal Works: Stripe\./
+    );
+    const none = buildCallConfig(agent, { callerNumber: "", now });
+    assert.match(none.think.prompt, /no access to any apps/);
   });
 });
