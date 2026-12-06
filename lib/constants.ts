@@ -17,4 +17,6 @@ export const suggestions = [
   "Go through my unread emails, check tomorrow's calendar for clashes, and summarize my Notion priorities for this week. Tell me what needs my attention.",
   "Start a mission to follow up with clients who have not replied this week",
   "Turn my unread emails into a to-do list in Notion",
+  "Draft a follow-up email to the client from my last meeting and send it once I approve",
+  "Book a 30-minute slot with a client next week that fits my calendar",
 ];
