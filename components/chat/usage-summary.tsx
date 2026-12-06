@@ -36,7 +36,7 @@ export function UsageSummary({
 }) {
   const total = rows.reduce((sum, row) => sum + row.estimatedCostUsd, 0);
   return (
-    <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-4 py-6">
+    <div className="mx-auto flex w-full max-w-3xl flex-col gap-4 px-4 py-4 sm:gap-5 sm:py-6">
       <header className="flex items-start gap-3">
         <SidebarToggle className="mt-0.5 shrink-0" />
         <div className="min-w-0">
@@ -47,19 +47,19 @@ export function UsageSummary({
         </div>
       </header>
 
-      <section className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+      <section className="grid grid-cols-2 gap-2 sm:gap-3">
         {rows.map((row) => {
           const meta = LABELS[row.kind];
           return (
             <div
-              className="flex flex-col gap-2 rounded-xl border border-border/60 p-4"
+              className="flex min-w-0 flex-col gap-1 rounded-lg border border-border/60 p-3"
               data-testid={`usage-${row.kind}`}
               key={row.kind}
             >
-              <span className="text-muted-foreground text-sm">
+              <span className="truncate text-muted-foreground text-xs sm:text-sm">
                 {meta.label}
               </span>
-              <span className="font-semibold text-2xl tabular-nums">
+              <span className="font-semibold text-xl tabular-nums sm:text-2xl">
                 {row.quantity.toFixed(meta.digits)}
                 <span className="ml-1.5 font-normal text-muted-foreground text-sm">
                   {meta.unit}
@@ -73,7 +73,7 @@ export function UsageSummary({
         })}
       </section>
 
-      <div className="flex items-center justify-between rounded-xl border border-border/60 bg-muted/40 px-4 py-3">
+      <div className="flex items-center justify-between rounded-lg border border-border/60 bg-muted/40 px-3 py-2.5">
         <span className="text-sm">Estimated total this month</span>
         <span className="font-semibold tabular-nums">{usd(total)}</span>
       </div>
