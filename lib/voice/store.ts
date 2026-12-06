@@ -250,7 +250,8 @@ export async function appendTurns(callId: string, turns: VoiceTurn[]) {
   await db
     .update(voiceCall)
     .set({
-      transcript: sql`${voiceCall.transcript} || ${JSON.stringify(turns)}::json`,
+      // json has no || operator in Postgres, so join as jsonb and cast back.
+      transcript: sql`((${voiceCall.transcript})::jsonb || ${JSON.stringify(turns)}::jsonb)::json`,
     })
     .where(eq(voiceCall.id, callId));
 }
@@ -259,7 +260,7 @@ export async function appendMessage(callId: string, message: VoiceMessage) {
   await db
     .update(voiceCall)
     .set({
-      messages: sql`${voiceCall.messages} || ${JSON.stringify([message])}::json`,
+      messages: sql`((${voiceCall.messages})::jsonb || ${JSON.stringify([message])}::jsonb)::json`,
     })
     .where(eq(voiceCall.id, callId));
 }
