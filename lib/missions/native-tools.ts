@@ -1,0 +1,38 @@
+import "server-only";
+
+import type { ToolSet } from "ai";
+import { createBusinessTools } from "@/lib/ai/tools/business";
+import {
+  CHUSKY_ENABLED,
+  createChuskyTools,
+} from "@/lib/ai/tools/chuskybrowser/for-user";
+import { createComputerTools } from "@/lib/ai/tools/computer";
+import { createForgeTools } from "@/lib/ai/tools/forge";
+import { createRoutedForgeTools } from "@/lib/ai/tools/forge-routed";
+import { createMeetingTools } from "@/lib/ai/tools/meetings";
+import { createMemoryFileTools } from "@/lib/ai/tools/memory-files";
+import { createReportTools } from "@/lib/ai/tools/report";
+import { createSandboxTools } from "@/lib/ai/tools/sandbox";
+import { createVoiceCallTools } from "@/lib/ai/tools/voice-calls";
+import { forgeEnabled } from "@/lib/forge/sdk";
+
+// The autonomous tool set: the owner's business, memory, reports, the agent's own
+// sandbox and computer, meetings, calls, the browser and forge. Missions and event
+// runs both draw from here, so an agent that acts on its own can do what the chat
+// can. Timers, missions and subagents stay out: they need a chat or schedule
+// themselves. Purchases are gated in classifyNativeTool, not removed.
+export function nativeMissionTools(userId: string, timeZone: string): ToolSet {
+  return {
+    ...createBusinessTools(userId, timeZone),
+    ...createComputerTools(userId),
+    ...createMemoryFileTools(userId),
+    ...createMeetingTools(userId),
+    ...createReportTools(userId),
+    ...createSandboxTools(userId),
+    ...createVoiceCallTools(userId),
+    ...(CHUSKY_ENABLED() ? createChuskyTools(userId) : {}),
+    ...(forgeEnabled()
+      ? { ...createForgeTools({ userId }), ...createRoutedForgeTools() }
+      : {}),
+  } as ToolSet;
+}
