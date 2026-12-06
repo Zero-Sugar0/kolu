@@ -1,6 +1,7 @@
 import "server-only";
 
 import type { ToolSet } from "ai";
+import { createApprovalTools } from "@/lib/ai/tools/approvals";
 import { createBusinessTools } from "@/lib/ai/tools/business";
 import {
   CHUSKY_ENABLED,
@@ -9,8 +10,10 @@ import {
 import { createComputerTools } from "@/lib/ai/tools/computer";
 import { createForgeTools } from "@/lib/ai/tools/forge";
 import { createRoutedForgeTools } from "@/lib/ai/tools/forge-routed";
+import { createKnowledgeTools } from "@/lib/ai/tools/knowledge";
 import { createMeetingTools } from "@/lib/ai/tools/meetings";
 import { createMemoryFileTools } from "@/lib/ai/tools/memory-files";
+import { createOwnerNotifyTools } from "@/lib/ai/tools/owner-notify";
 import { createReportTools } from "@/lib/ai/tools/report";
 import { createSandboxTools } from "@/lib/ai/tools/sandbox";
 import { createVoiceCallTools } from "@/lib/ai/tools/voice-calls";
@@ -30,6 +33,9 @@ export function nativeMissionTools(userId: string, timeZone: string): ToolSet {
     ...createReportTools(userId),
     ...createSandboxTools(userId),
     ...createVoiceCallTools(userId),
+    ...createKnowledgeTools(userId),
+    ...createApprovalTools(userId),
+    ...createOwnerNotifyTools(userId),
     ...(CHUSKY_ENABLED() ? createChuskyTools(userId) : {}),
     ...(forgeEnabled()
       ? { ...createForgeTools({ userId }), ...createRoutedForgeTools() }

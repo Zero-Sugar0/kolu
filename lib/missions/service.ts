@@ -1,3 +1,4 @@
+import { applyKnowledgeProposal } from "@/lib/knowledge/store";
 import "server-only";
 
 import { notifyOwner } from "@/lib/missions/notify";
@@ -162,10 +163,17 @@ export async function decideMissionApproval(input: {
   }
   // The decision is stored first. If the run is not waiting yet, it reads the
   // stored decision when it gets there.
-  const mission = await getMission(row.missionId);
-  await signalApproval(mission?.runId ?? null, input.approvalId, {
-    decision: input.decision,
-    note: input.note,
-  }).catch(() => undefined);
+  if (row.missionId) {
+    const mission = await getMission(row.missionId);
+    await signalApproval(mission?.runId ?? null, input.approvalId, {
+      decision: input.decision,
+      note: input.note,
+    }).catch(() => undefined);
+  }
+  // An approved knowledge change takes effect now. Nothing else runs on approval:
+  // the agent checks the decision and acts itself.
+  if (row.action === "knowledge_update" && input.decision === "approved") {
+    await applyKnowledgeProposal(row.userId, row.payload);
+  }
   return row;
 }

@@ -5,9 +5,11 @@ import { z } from "zod";
 import { getLanguageModel } from "@/lib/ai/providers";
 import { getAppsAgentTools } from "@/lib/ai/tools/apps";
 import { getMemoryFile } from "@/lib/business/memory-files";
+import { createPlan, getPlan } from "@/lib/business/store";
 import type { Mission, MissionEvent } from "@/lib/db/schema";
 import { classifyNativeTool } from "@/lib/missions/native-tool-rules";
 import { nativeMissionTools } from "@/lib/missions/native-tools";
+import { describePlan } from "@/lib/missions/plan-view";
 import {
   autonomyFor,
   classifyToolCall,
@@ -20,6 +22,7 @@ import {
   createApproval,
   getMission,
   recordMissionEvent,
+  setMissionPlanId,
   setMissionWaitKey,
 } from "@/lib/missions/store";
 
@@ -176,10 +179,16 @@ export async function planCycle({
     );
   }
 
-  const [index, owner] = await Promise.all([
+  const [index, owner, planState] = await Promise.all([
     loadMissionIndex(),
     ownerContext(mission.userId),
+    mission.planId
+      ? getPlan({ planId: mission.planId, userId: mission.userId })
+      : Promise.resolve(null),
   ]);
+  const openSteps = planState
+    ? planState.steps.filter((step) => step.status !== "done").length
+    : 0;
 
   const result = await generateText({
     abortSignal: AbortSignal.timeout(CYCLE_TIME_BUDGET_MS),
@@ -200,8 +209,9 @@ export async function planCycle({
       index,
       "Owner's context:",
       owner,
+      describePlan(planState),
       `This is cycle ${cycle} of ${rules.maxCycles}. Do only the steps for this cycle. A goal that lists steps by cycle number is split across cycles, and the waits between cycles are real: do not do a later cycle's work now, and do not write its notes early.`,
-      "Call missionDone only when the whole goal is complete. If this cycle is not the last one and the goal still has steps left, end the cycle without it.",
+      "Call missionDone only when the whole goal is complete and every plan step is done. If this cycle is not the last one and the goal still has steps left, end the cycle without it.",
       "Read-only tools run now. Actions that send or commit anything run at once unless the owner asked to approve them. Payments and deletions always wait for the owner. Tell the owner what you did or queued, and do not retry a queued action.",
       "Call missionNote for progress worth keeping. Call missionDone only when the goal is fully achieved, with a short summary.",
       "Never invent facts about people, prices or commitments.",
@@ -210,8 +220,13 @@ export async function planCycle({
       ...gatedTools,
       missionDone: tool({
         description:
-          "Call once the goal is fully achieved. Ends the mission with the summary.",
+          "Call once the goal is fully achieved and every plan step is done. Ends the mission with the summary.",
         execute: ({ summary }) => {
+          if (openSteps > 0) {
+            return {
+              error: `${openSteps} plan step(s) are still open. Finish them first, or end the cycle without missionDone.`,
+            };
+          }
           done = true;
           doneSummary = summary;
           return { ok: true };
@@ -229,6 +244,27 @@ export async function planCycle({
           return { ok: true };
         },
         inputSchema: z.object({ note: z.string().min(1).max(1000) }),
+      }),
+      missionPlan: tool({
+        description:
+          "Set the ordered steps that achieve the goal. Call it once, at the start, when the mission has no plan yet. Each step should be a concrete action the agent can finish.",
+        execute: async ({ steps }) => {
+          if (mission.planId) {
+            return {
+              error: "This mission already has a plan. Work its open steps.",
+            };
+          }
+          const created = await createPlan({
+            objective: mission.goal.slice(0, 500),
+            steps,
+            userId: mission.userId,
+          });
+          await setMissionPlanId(mission.id, created.plan.id);
+          return { ok: true, steps: created.steps.length };
+        },
+        inputSchema: z.object({
+          steps: z.array(z.string().min(3).max(300)).min(1).max(30),
+        }),
       }),
       missionWaitFor: tool({
         description:

@@ -1,0 +1,2 @@
+ALTER TABLE "Mission" ADD COLUMN "planId" uuid;--> statement-breakpoint
+ALTER TABLE "Mission" ADD CONSTRAINT "Mission_planId_Plan_id_fk" FOREIGN KEY ("planId") REFERENCES "public"."Plan"("id") ON DELETE set null ON UPDATE no action;

@@ -101,7 +101,7 @@ export async function runMission(context: WorkflowContext<MissionPayload>) {
       return finish(
         flow,
         missionId,
-        "Reached the cycle limit set in the rules."
+        "Reached the cycle limit set in the rules before the goal was complete. Open plan steps are listed in the plan."
       );
     }
 
@@ -133,7 +133,7 @@ export async function runMission(context: WorkflowContext<MissionPayload>) {
       return finish(
         flow,
         missionId,
-        "Reached the cycle limit set in the rules."
+        "Reached the cycle limit set in the rules before the goal was complete. Open plan steps are listed in the plan."
       );
     }
 

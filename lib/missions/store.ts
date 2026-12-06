@@ -46,7 +46,7 @@ export async function createMission(input: {
   return row;
 }
 
-export const DEFAULT_MODEL_ID = "nvidia/nemotron-3.5-lightning-free";
+export const DEFAULT_MODEL_ID = "openai/gpt-6-luna";
 
 // Rules can be changed while the mission is live. The workflow reads them at
 // the start of every cycle, so a change applies from the next cycle.
@@ -197,7 +197,8 @@ export async function listMissionEvents(
 
 export async function createApproval(input: {
   action: MissionAction;
-  missionId: string;
+  // Null for an approval the agent requests outside any mission.
+  missionId: string | null;
   payload?: Record<string, unknown>;
   summary: string;
   userId: string;
@@ -339,4 +340,15 @@ export async function findMissionsWaitingFor(
     (row): row is { id: string; runId: string | null; waitKey: string } =>
       row.waitKey !== null
   );
+}
+
+// Links a mission to the plan it works through.
+export async function setMissionPlanId(
+  missionId: string,
+  planId: string
+): Promise<void> {
+  await db
+    .update(mission)
+    .set({ planId, updatedAt: new Date() })
+    .where(eq(mission.id, missionId));
 }

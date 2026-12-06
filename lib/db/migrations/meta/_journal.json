@@ -204,6 +204,20 @@
       "when": 1796595551900,
       "tag": "0028_usage_cost",
       "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "7",
+      "when": 1796595552900,
+      "tag": "0029_knowledge_notices_approvals",
+      "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "7",
+      "when": 1796595817257,
+      "tag": "0030_mission_plan",
+      "breakpoints": true
     }
   ]
 }
