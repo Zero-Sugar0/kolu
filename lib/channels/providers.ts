@@ -17,12 +17,20 @@ export function providerForThreadId(threadId: string): ChannelProvider | null {
   return THREAD_PREFIX_PROVIDERS[prefix] ?? null;
 }
 
-// Photon needs a project and an API key. Without them the adapter cannot start,
-// so the bot must leave it out rather than fail for every channel.
-export function photonConfigured(
-  env: Record<string, string | undefined> = process.env
-): boolean {
+type Env = Record<string, string | undefined>;
+
+// Each adapter fails at import when its credentials are missing. The bot leaves
+// an unconfigured adapter out so the build and the other channels still start.
+export function photonConfigured(env: Env = process.env): boolean {
   return Boolean(env.PHOTON_PROJECT_ID && env.PHOTON_API_KEY);
+}
+
+export function slackConfigured(env: Env = process.env): boolean {
+  return Boolean(env.SLACK_SIGNING_SECRET);
+}
+
+export function telegramConfigured(env: Env = process.env): boolean {
+  return Boolean(env.TELEGRAM_BOT_TOKEN);
 }
 
 // The number people text to reach the iMessage channel. Photon shows it in full,
