@@ -10,12 +10,12 @@ describe("classifyNativeTool", () => {
 
   it("makes deletions wait for the owner", () => {
     assert.equal(classifyNativeTool("deleteMemoryFile"), "delete");
-    assert.equal(classifyNativeTool("sandboxDelete"), "delete");
   });
 
-  it("makes running code or driving a machine wait for the owner", () => {
-    assert.equal(classifyNativeTool("sandboxCreate"), "run_code");
-    assert.equal(classifyNativeTool("computerClick"), "run_code");
+  it("runs the agent's own sandbox and computer without asking", () => {
+    assert.equal(classifyNativeTool("sandboxCreate"), "draft");
+    assert.equal(classifyNativeTool("sandboxDelete"), "draft");
+    assert.equal(classifyNativeTool("computerClick"), "draft");
   });
 
   it("asks the owner about anything it does not know", () => {

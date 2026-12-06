@@ -27,7 +27,6 @@ export const MISSION_ACTIONS = [
   "commit_terms",
   "pay",
   "delete",
-  "run_code",
 ] as const;
 export type MissionAction = (typeof MISSION_ACTIONS)[number];
 
@@ -43,7 +42,6 @@ export const ACTION_CLASS: Record<MissionAction, AutonomyClass> = {
   draft: "auto",
   pay: "confirm",
   research: "auto",
-  run_code: "confirm",
   send_followup: "ask",
   send_outreach: "ask",
 };
