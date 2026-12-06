@@ -197,6 +197,13 @@
       "when": 1796594543319,
       "tag": "0027_knowledge_notices_approvals",
       "breakpoints": true
+    },
+    {
+      "idx": 28,
+      "version": "7",
+      "when": 1796595817257,
+      "tag": "0028_mission_plan",
+      "breakpoints": true
     }
   ]
 }
