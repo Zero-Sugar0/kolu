@@ -4,6 +4,7 @@ import type { ToolSet, UIMessageStreamWriter } from "ai";
 import type { Session } from "next-auth";
 import type { UserType } from "@/app/(auth)/auth";
 import type { SubagentProviderOptions } from "@/lib/ai/subagents/agents";
+import { createApprovalTools } from "@/lib/ai/tools/approvals";
 import { createBusinessTools } from "@/lib/ai/tools/business";
 import {
   CHUSKY_ENABLED,
@@ -14,9 +15,11 @@ import { editDocument } from "@/lib/ai/tools/edit-document";
 import { createForgeTools } from "@/lib/ai/tools/forge";
 import { createRoutedForgeTools } from "@/lib/ai/tools/forge-routed";
 import { getWeather } from "@/lib/ai/tools/get-weather";
+import { createKnowledgeTools } from "@/lib/ai/tools/knowledge";
 import { createMeetingTools } from "@/lib/ai/tools/meetings";
 import { createMemoryFileTools } from "@/lib/ai/tools/memory-files";
 import { createMissionTools } from "@/lib/ai/tools/missions";
+import { createOwnerNotifyTools } from "@/lib/ai/tools/owner-notify";
 import { createReportTools } from "@/lib/ai/tools/report";
 import { requestSuggestions } from "@/lib/ai/tools/request-suggestions";
 import { createSandboxTools } from "@/lib/ai/tools/sandbox";
@@ -62,6 +65,9 @@ export function buildChatTools({
     createDocument: createDocument({ dataStream, modelId, session }),
     editDocument: editDocument({ dataStream, session }),
     sendFile: createSendFileTool({ dataStream, userId }),
+    ...createKnowledgeTools(userId),
+    ...createApprovalTools(userId),
+    ...createOwnerNotifyTools(userId),
     ...createBusinessTools(userId, timeZone),
     ...createMemoryFileTools(userId),
     ...createReportTools(userId),

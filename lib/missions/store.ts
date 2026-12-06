@@ -197,7 +197,8 @@ export async function listMissionEvents(
 
 export async function createApproval(input: {
   action: MissionAction;
-  missionId: string;
+  // Null for an approval the agent requests outside any mission.
+  missionId: string | null;
   payload?: Record<string, unknown>;
   summary: string;
   userId: string;
