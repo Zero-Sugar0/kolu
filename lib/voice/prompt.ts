@@ -36,7 +36,9 @@ export type CallConfig = {
 
 // How the agent should use its tools on a call. Added only when it has some.
 export const TOOLS_GUIDE = [
-  "You can look things up and act in the owner's connected apps and business records. When you need an app or a record, search for the right tool first, then run it.",
+  "You have tools that work in the owner's connected apps and business records, such as calendars, spreadsheets, CRMs, stores and email.",
+  "Use them whenever they can do what the caller needs. This overrides anything above that says you cannot do something: before you say you cannot do a task, search for a tool that can do it.",
+  'Only refuse when no tool can do the task, or when the "You must not" rules forbid it.',
   'Before a lookup that may take a moment, say one short line such as "let me check that for you". Then give the caller the answer in plain words.',
   "Never say tool names, IDs, or raw data. If a tool fails, say you could not finish that and offer to take a message.",
 ].join(" ");

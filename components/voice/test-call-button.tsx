@@ -20,10 +20,10 @@ import { fetcher } from "@/lib/utils";
 // owner types in, from a number on the main Twilio account.
 export function TestCallButton() {
   const refresh = useVoiceRefresh();
-  const { data } = useSWR<{ enabled: boolean }>(
-    "/api/voice/test-call",
-    fetcher
-  );
+  const { data } = useSWR<{
+    apps?: { composioConfigured: boolean; connected: string[] };
+    enabled: boolean;
+  }>("/api/voice/test-call", fetcher);
   const [open, setOpen] = useState(false);
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
@@ -75,6 +75,13 @@ export function TestCallButton() {
             </DialogDescription>
           </DialogHeader>
           <div className="flex flex-col gap-3">
+            <p className="rounded-lg bg-muted/60 px-3 py-2 text-xs">
+              {data?.apps?.composioConfigured
+                ? data.apps.connected.length
+                  ? `Connected apps the agent can use: ${data.apps.connected.join(", ")}`
+                  : "No apps are connected yet. Connect them on the Apps page."
+                : "Composio is not configured (COMPOSIO_API_KEY is missing), so the agent has only its business tools."}
+            </p>
             <div className="flex flex-col gap-1.5 text-sm">
               <span className="font-medium">
                 From (your number on the account)
