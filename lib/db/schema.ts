@@ -7,6 +7,7 @@ import {
   json,
   pgTable,
   primaryKey,
+  real,
   text,
   timestamp,
   uniqueIndex,
@@ -970,3 +971,22 @@ export type VoiceBusiness = InferSelectModel<typeof voiceBusiness>;
 export type VoicePhoneNumber = InferSelectModel<typeof voicePhoneNumber>;
 export type VoiceCall = InferSelectModel<typeof voiceCall>;
 export type VoiceDoNotCall = InferSelectModel<typeof voiceDoNotCall>;
+
+// One row per billable action: a chat message, a mission cycle, call minutes or
+// meeting hours. Costs are worked out from these rows when they are read, so a
+// price change never needs a migration.
+export const usageEvent = pgTable(
+  "UsageEvent",
+  {
+    createdAt: timestamp("createdAt").notNull().defaultNow(),
+    id: uuid("id").primaryKey().notNull().defaultRandom(),
+    kind: varchar("kind", { length: 40 }).notNull(),
+    quantity: real("quantity").notNull(),
+    userId: uuid("userId")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+  },
+  (table) => [
+    index("UsageEvent_userId_createdAt_idx").on(table.userId, table.createdAt),
+  ]
+);

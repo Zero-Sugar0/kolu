@@ -16,6 +16,7 @@ import {
   type MeetingVoiceId,
 } from "@/lib/meetings/options";
 import { transcriptTextFromWords } from "@/lib/meetings/transcript";
+import { recordMeetingUsage } from "@/lib/usage/usage";
 
 export type RecallRegion =
   | "us-west-2"
@@ -377,6 +378,14 @@ export async function leaveMeeting(userId: string, id: string) {
       body: "{}",
       method: "POST",
     });
+    const leftAt = new Date();
+    if (!item.endedAt) {
+      await recordMeetingUsage({
+        endedAt: leftAt,
+        startedAt: item.createdAt,
+        userId,
+      });
+    }
     const [updated] = await db
       .update(meeting)
       .set({
@@ -385,7 +394,7 @@ export async function leaveMeeting(userId: string, id: string) {
           "left",
           "Kolu left the meeting."
         ),
-        endedAt: new Date(),
+        endedAt: leftAt,
         status: "left",
         updatedAt: new Date(),
       })
@@ -542,6 +551,13 @@ export async function processRecallEvent(
     return;
   }
   const terminal = ["done", "fatal", "call_ended"].includes(status);
+  if (terminal && !item.endedAt) {
+    await recordMeetingUsage({
+      endedAt: now,
+      startedAt: item.createdAt,
+      userId: item.userId,
+    });
+  }
   const description: Record<string, string> = {
     call_ended: "The meeting call ended.",
     done: "Meeting processing completed.",

@@ -16,6 +16,7 @@ import {
   recordMissionEvent,
   setMissionStatus,
 } from "@/lib/missions/store";
+import { recordUsage } from "@/lib/usage/usage";
 
 // Steps run with full Node.js access and retry on failure. Each one is a small
 // read or write, so a retry does not leave half a change behind.
@@ -105,6 +106,11 @@ export async function runCycleStep(
   try {
     const { events } = await listMissionEvents(missionId, { limit: 15 });
     const result = await planCycle({ cycle, events, mission });
+    await recordUsage({
+      kind: "mission_cycle",
+      quantity: 1,
+      userId: mission.userId,
+    });
     await recordMissionEvent({
       kind: "cycle",
       missionId,
