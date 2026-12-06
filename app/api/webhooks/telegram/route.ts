@@ -28,8 +28,17 @@ export async function POST(request: Request): Promise<Response> {
   }
 
   const { channelBot } = await import("@/lib/channels/bot");
+  // The adapter exists only when its credentials are set (see lib/channels/bot.ts).
+  const handle = channelBot.webhooks.telegram;
+  if (!handle) {
+    console.error("[telegram-webhook] adapter is not running");
+    return Response.json(
+      { error: "Telegram is not configured on this deployment." },
+      { status: 503 }
+    );
+  }
   console.info("[telegram-webhook] update received");
-  return await channelBot.webhooks.telegram(request, {
+  return await handle(request, {
     waitUntil: (task) => after(() => task),
   });
 }
