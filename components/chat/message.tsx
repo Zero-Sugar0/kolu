@@ -1,7 +1,7 @@
 "use client";
 import type { UseChatHelpers } from "@ai-sdk/react";
 import { format, isToday } from "date-fns";
-import { useCallback } from "react";
+import { useCallback, useState } from "react";
 import type { Vote } from "@/lib/db/schema";
 import type { ChatMessage } from "@/lib/types";
 import { cn, sanitizeText } from "@/lib/utils";
@@ -148,6 +148,9 @@ function ToolApprovalActions({
   );
 }
 
+// A message from this session has no stored time until the page reloads. It gets
+// the moment it first appeared, which is when it was sent or when its reply began.
+// Messages loaded from the database keep their stored time.
 const PurePreviewMessage = ({
   addToolApprovalResponse,
   chatId,
@@ -171,6 +174,8 @@ const PurePreviewMessage = ({
   requiresScrollPadding: boolean;
   onEdit?: (message: ChatMessage) => void;
 }) => {
+  const [firstSeenAt] = useState(() => new Date().toISOString());
+  const timestamp = message.metadata?.createdAt ?? firstSeenAt;
   const attachmentsFromMessage = message.parts.filter(
     (part) => part.type === "file"
   );
@@ -540,9 +545,7 @@ const PurePreviewMessage = ({
       {attachments}
       {parts}
       {actions}
-      {message.metadata?.createdAt ? (
-        <MessageTimestamp value={message.metadata.createdAt} />
-      ) : null}
+      <MessageTimestamp value={timestamp} />
     </>
   );
 
