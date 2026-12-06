@@ -16,6 +16,7 @@ import { auth, type UserType } from "@/app/(auth)/auth";
 import { buildChatTools, type ChatToolContext } from "@/lib/ai/chat-tools";
 import { entitlementsByUserType } from "@/lib/ai/entitlements";
 import { generateTitleFromUserMessage } from "@/lib/ai/generate-title";
+import { trimHistory } from "@/lib/ai/history";
 import { formatModelError } from "@/lib/ai/model-errors";
 import {
   allowedModelIds,
@@ -60,6 +61,7 @@ import {
 } from "@/lib/db/queries";
 import type { DBMessage } from "@/lib/db/schema";
 import { KoluError } from "@/lib/errors";
+import { inlineUploadedFiles } from "@/lib/files/uploads";
 import { checkIpRateLimit } from "@/lib/ratelimit";
 import type { ChatMessage, WaitingStatusData } from "@/lib/types";
 import { convertToUIMessages, generateUUID } from "@/lib/utils";
@@ -255,7 +257,12 @@ export async function POST(request: Request) {
     const capabilities = modelCapabilities[chatModel];
     const supportsTools = capabilities?.tools === true;
 
-    const modelMessages = await convertToModelMessages(uiMessages);
+    // The model gets the owner's uploads as bytes, and only the recent history
+    // that fits its context. The saved chat is not changed.
+    const modelInput = trimHistory(
+      await inlineUploadedFiles(uiMessages, session.user.id)
+    );
+    const modelMessages = await convertToModelMessages(modelInput);
     let modelErrorMessage: string | null = null;
     const assistantMessageId = isToolApprovalFlow ? undefined : generateUUID();
 
