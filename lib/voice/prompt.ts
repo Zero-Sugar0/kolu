@@ -26,8 +26,21 @@ export type CallConfig = {
   listen: Record<string, unknown>;
   speak: Record<string, unknown>;
   think: { provider: Record<string, unknown>; prompt: string };
+  // Think Live: backchannels, presence checks and frustration. Runs next to the
+  // reasoning model, so it works with any brain.
+  thinkLive: Record<string, unknown>;
   transferNumber: string | null;
 };
+
+// Think Live settings for a live call. restricted_terms keeps "human" out of its
+// own lines; "transfer" is not restricted because our agents offer transfers.
+export const THINK_LIVE = {
+  agentBackchannelSensitivity: 0.35,
+  frustrationMaxCount: 2,
+  presenceCheckIntervalMs: 5000,
+  presenceCheckMaxCount: 2,
+  restrictedTerms: ["human"],
+} as const;
 
 // Tuned for a live phone call. Turn-taking: the agent answers once the caller
 // has clearly finished. Speech: Flux TTS at a natural pace, with expressivity 1.
@@ -138,6 +151,17 @@ export function buildCallConfig(
         ? `${buildPrompt(agent, call)}\n\n${renderBriefSection(call.brief)}`
         : buildPrompt(agent, call),
       provider,
+    },
+    thinkLive: {
+      provider: {
+        agent_backchannel_sensitivity: THINK_LIVE.agentBackchannelSensitivity,
+        frustration_max_count: THINK_LIVE.frustrationMaxCount,
+        presence_check_interval_ms: THINK_LIVE.presenceCheckIntervalMs,
+        presence_check_max_count: THINK_LIVE.presenceCheckMaxCount,
+        restricted_terms: THINK_LIVE.restrictedTerms,
+        type: "deepgram",
+        version: "v1",
+      },
     },
     transferNumber: agent.transferNumber,
   };
