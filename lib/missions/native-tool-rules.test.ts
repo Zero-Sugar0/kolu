@@ -21,4 +21,16 @@ describe("classifyNativeTool", () => {
   it("asks the owner about anything it does not know", () => {
     assert.equal(classifyNativeTool("somethingNew"), "commit_terms");
   });
+
+  it("classifies calls and meetings by what they do on the outside", () => {
+    assert.equal(classifyNativeTool("callPlace"), "send_outreach");
+    assert.equal(classifyNativeTool("callGet"), "research");
+    assert.equal(classifyNativeTool("meetingJoin"), "book_meeting");
+    assert.equal(classifyNativeTool("meetingSendChat"), "send_outreach");
+  });
+
+  it("keeps the name-based rules for tools it has not listed", () => {
+    assert.equal(classifyNativeTool("forgeRequest"), "commit_terms");
+    assert.equal(classifyNativeTool("forgeBalance"), "research");
+  });
 });

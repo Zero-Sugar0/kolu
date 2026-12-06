@@ -3,13 +3,9 @@ import "server-only";
 import type { ToolSet } from "ai";
 import { DEFAULT_CHAT_MODEL } from "@/lib/ai/models";
 import { getAppsAgentTools } from "@/lib/ai/tools/apps";
-import { createBusinessTools } from "@/lib/ai/tools/business";
-import { createComputerTools } from "@/lib/ai/tools/computer";
-import { createMemoryFileTools } from "@/lib/ai/tools/memory-files";
 import { createMissionTools } from "@/lib/ai/tools/missions";
-import { createReportTools } from "@/lib/ai/tools/report";
-import { createSandboxTools } from "@/lib/ai/tools/sandbox";
 import { createTimerTools } from "@/lib/ai/tools/timers";
+import { nativeMissionTools } from "@/lib/missions/native-tools";
 
 // The tools an event run can use. It acts on its own, so it gets the same
 // working tools as a chat, minus the ones that spend money (purchases) and the
@@ -23,11 +19,7 @@ export async function buildEventTools({
   chatId: string;
 }): Promise<ToolSet> {
   return {
-    ...createBusinessTools(userId),
-    ...createMemoryFileTools(userId),
-    ...createReportTools(userId),
-    ...createSandboxTools(userId),
-    ...createComputerTools(userId),
+    ...nativeMissionTools(userId, "UTC"),
     ...createTimerTools(userId, chatId),
     // Follow-ups that run over days are missions, so the event run can start one.
     ...createMissionTools(userId, { chatId, modelId: DEFAULT_CHAT_MODEL }),

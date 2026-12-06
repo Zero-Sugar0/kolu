@@ -1,7 +1,23 @@
 // How a mission's native tools are gated. Pure, so the mapping is testable.
-// Anything not listed defaults to "commit_terms", which asks the owner first, so a
+// Anything not listed uses the name-based rules, which ask the owner first, so a
 // new tool that touches the owner's world is never run unseen by accident.
-import type { MissionAction } from "@/lib/missions/rules";
+import { classifyToolName, type MissionAction } from "@/lib/missions/rules";
+
+// Tools that act on the outside world, classified by what they do.
+const EXPLICIT: Record<string, MissionAction> = {
+  callGet: "research",
+  callOptions: "research",
+  callPlace: "send_outreach",
+  forgeBalance: "research",
+  forgeCallResult: "research",
+  forgeGet: "research",
+  forgeSearch: "research",
+  forgeTaskStatus: "research",
+  meetingJoin: "book_meeting",
+  meetingLeave: "draft",
+  meetingList: "research",
+  meetingSendChat: "send_outreach",
+};
 
 const RESEARCH = new Set([
   "businessReport",
@@ -41,5 +57,5 @@ export function classifyNativeTool(name: string): MissionAction {
   if (DELETE.has(name)) {
     return "delete";
   }
-  return "commit_terms";
+  return EXPLICIT[name] ?? classifyToolName(name);
 }
