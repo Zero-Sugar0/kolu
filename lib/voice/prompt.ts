@@ -2,7 +2,7 @@
 // Pure, so it can be tested without a database.
 import type { VoiceBrief } from "@/lib/db/schema";
 import { outboundDisclosure, renderBriefSection } from "@/lib/voice/brief";
-import type { BusinessFacts } from "@/lib/voice/business";
+import { type BusinessFacts, describeWeekHours } from "@/lib/voice/business";
 import type { CallToolDefinition } from "@/lib/voice/call-tool-schema";
 import {
   DEFAULT_VOICE,
@@ -96,8 +96,8 @@ export function buildPrompt(
     "",
     "About the business:",
     clip(agent.business.description) || "(not described yet)",
-    ...(agent.business.hours
-      ? [`Opening hours: ${clip(agent.business.hours)}`]
+    ...(describeWeekHours(agent.business.hours).length
+      ? [`Opening hours: ${describeWeekHours(agent.business.hours).join("; ")}`]
       : []),
     ...(agent.business.address
       ? [`Address: ${clip(agent.business.address)}`]
