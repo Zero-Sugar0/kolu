@@ -1,6 +1,7 @@
 import { type NextRequest, NextResponse } from "next/server";
 import { getToken } from "next-auth/jwt";
 import { guestRegex, isDevelopmentEnvironment } from "./lib/constants";
+import { isMemberOnlyPage } from "./lib/guest-access";
 
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
@@ -62,6 +63,12 @@ export async function proxy(request: NextRequest) {
 
   if (token && !isGuest && ["/login", "/register"].includes(pathname)) {
     return NextResponse.redirect(new URL(`${base}/`, request.url));
+  }
+
+  // Guests can chat, see documents and check the weather. Other pages need an
+  // account, so they go to sign-in.
+  if (isGuest && isMemberOnlyPage(routePath) && !routePath.startsWith("/api")) {
+    return NextResponse.redirect(new URL(`${base}/login`, request.url));
   }
 
   return NextResponse.next();

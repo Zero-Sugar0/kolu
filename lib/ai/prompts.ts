@@ -110,18 +110,25 @@ Keep them current. Save anything worth knowing in a later chat, not only big fac
 export const toolPoolPrompt = (hints: string) =>
   `You have more tools than the ones you can see. Call findTools with the tool names or keywords you need to load their full parameters, then call the tool. Tools you have not loaded:\n${hints}`;
 
+// The person is not signed in. Only a few tools are available, so the agent says
+// what needs an account rather than trying other tools.
+const guestPrompt =
+  "This person is not signed in. You can only create and edit documents and check the weather. For anything else, such as email, calendar, apps, calls, meetings or files, say that you can do it once they sign in to their account. Do not call any other tool or claim that a tool is missing.";
+
 export const systemPrompt = ({
   requestHints,
   supportsTools,
   hasAppsTools,
   toolHints = "",
   memoryFiles = [],
+  isGuest = false,
 }: {
   requestHints: RequestHints;
   supportsTools: boolean;
   hasAppsTools: boolean;
   toolHints?: string;
   memoryFiles?: MemoryFileListing[];
+  isGuest?: boolean;
 }) => {
   const requestPrompt = getRequestPromptFromHints(requestHints);
 
@@ -132,6 +139,7 @@ export const systemPrompt = ({
   const sections = [
     regularPrompt,
     requestPrompt,
+    isGuest ? guestPrompt : null,
     businessPrompt,
     memoryFilesPrompt(memoryFiles),
     toolHints ? toolPoolPrompt(toolHints) : null,

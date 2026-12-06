@@ -336,6 +336,7 @@ export async function POST(request: Request) {
       });
       const instructions = systemPrompt({
         hasAppsTools: Object.keys(appsForPrompt).length > 0,
+        isGuest: userType === "guest",
         memoryFiles,
         requestHints,
         supportsTools,
@@ -534,6 +535,7 @@ export async function POST(request: Request) {
           // makes the provider reject the whole request.
           instructions: systemPrompt({
             hasAppsTools: Object.keys(appsTools).length > 0,
+            isGuest: userType === "guest",
             memoryFiles,
             requestHints,
             supportsTools,
