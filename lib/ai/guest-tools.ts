@@ -1,4 +1,5 @@
 import type { ToolSet } from "ai";
+import { withToolFinder } from "@/lib/ai/tool-pool";
 
 // Guests who have not signed in can use only these tools: creating and editing
 // documents, and checking the weather. Every other tool is left out of the turn,
@@ -9,6 +10,15 @@ export const GUEST_TOOL_NAMES = [
   "updateDocument",
   "getWeather",
 ] as const;
+
+// Adds findTools for signed-in users only. A guest's tools are fixed, so the finder
+// would only show them a tool list they cannot use.
+export function withToolFinderFor(
+  tools: ToolSet,
+  userType: "guest" | "regular"
+): ToolSet {
+  return userType === "guest" ? tools : withToolFinder(tools);
+}
 
 export function toolsForUserType(
   tools: ToolSet,
