@@ -15,5 +15,23 @@ export function formatModelError(error: unknown, modelName: string) {
     return `${modelName} requires AI Gateway credits. Switch to a free-tier model or add credits.`;
   }
 
+  if (isContextTooLong(detail)) {
+    return "This chat has grown too long for the model to read. Start a new chat to keep going.";
+  }
+
   return `${modelName} couldn't respond. Please try again or choose another model.`;
+}
+
+// Providers report an overlong prompt in several ways. Any of them means the
+// chat no longer fits the model's context.
+function isContextTooLong(detail: string) {
+  const text = detail.toLowerCase();
+  return (
+    text.includes("context length") ||
+    text.includes("context window") ||
+    text.includes("maximum context") ||
+    text.includes("prompt is too long") ||
+    text.includes("too many tokens") ||
+    text.includes("context_length_exceeded")
+  );
 }

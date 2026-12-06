@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 
 import { auth } from "@/app/(auth)/auth";
+import { uploadFolder, uploadUrl } from "@/lib/files/uploads";
 
 const FileSchema = z.object({
   file: z
@@ -48,12 +49,21 @@ export async function POST(request: Request) {
     const safeName = filename.replace(/[^a-zA-Z0-9._-]/g, "_");
 
     try {
-      const data = await put(safeName, file, {
-        access: "public",
-        contentType: file.type,
-      });
+      // The store is private: the file is served to its owner through /api/files.
+      const blob = await put(
+        `${uploadFolder(session.user.id)}${crypto.randomUUID()}-${safeName}`,
+        file,
+        {
+          access: "private",
+          contentType: file.type,
+        }
+      );
 
-      return NextResponse.json(data);
+      return NextResponse.json({
+        contentType: file.type,
+        pathname: safeName,
+        url: uploadUrl(blob.pathname),
+      });
     } catch (error) {
       console.error("[upload] Blob put failed", error);
       return NextResponse.json({ error: "Upload failed" }, { status: 500 });
