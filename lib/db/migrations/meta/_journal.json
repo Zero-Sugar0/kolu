@@ -176,6 +176,20 @@
       "when": 1796505903785,
       "tag": "0024_channel_message_links",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1796526936084,
+      "tag": "0025_young_mercury",
+      "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1796528690340,
+      "tag": "0026_abnormal_machine_man",
+      "breakpoints": true
     }
   ]
 }

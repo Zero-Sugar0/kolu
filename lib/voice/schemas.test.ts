@@ -3,7 +3,7 @@ import { describe, it } from "node:test";
 import { agentColumns, agentInputSchema } from "./schemas";
 
 const valid = {
-  businessDescription: "Bicycle repairs",
+  apps: [],
   greeting: "Hello",
   mayDo: "Book repairs",
   mayNotDo: "Quote prices",

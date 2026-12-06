@@ -14,6 +14,7 @@ import {
   addDoNotCall,
   appendMessage,
   getAgentById,
+  getBusinessFacts,
   isDoNotCall,
 } from "@/lib/voice/store";
 
@@ -55,7 +56,7 @@ function nativeTools(call: VoiceCall): ToolSet {
           ? await getAgentById(call.agentId)
           : undefined;
         return {
-          businessDescription: agent?.businessDescription ?? "",
+          business: await getBusinessFacts(userId),
           mayDo: agent?.mayDo ?? "",
           mayNotDo: agent?.mayNotDo ?? "",
           purpose: call.purpose ?? "",
@@ -133,7 +134,11 @@ async function callTools(call: VoiceCall): Promise<ToolSet> {
   if (cached && cached.expires > Date.now()) {
     return cached.tools;
   }
-  const apps = await getAppsAgentTools(call.userId);
+  const agent = call.agentId ? await getAgentById(call.agentId) : undefined;
+  const apps = await getAppsAgentTools(
+    call.userId,
+    (agent?.apps ?? []).map((app) => app.slug)
+  );
   const tools: ToolSet = { ...apps, ...nativeTools(call) };
   console.info("[voice] call tools ready", {
     appTools: Object.keys(apps).length,

@@ -2,6 +2,7 @@
 // Pure, so it can be tested without a database.
 import type { VoiceBrief } from "@/lib/db/schema";
 import { outboundDisclosure, renderBriefSection } from "@/lib/voice/brief";
+import type { BusinessFacts } from "@/lib/voice/business";
 import type { CallToolDefinition } from "@/lib/voice/call-tool-schema";
 import {
   DEFAULT_VOICE,
@@ -11,7 +12,8 @@ import {
 } from "@/lib/voice/options";
 
 export type AgentFields = {
-  businessDescription: string;
+  apps: { name: string; slug: string }[];
+  business: BusinessFacts;
   greeting: string;
   mayDo: string;
   mayNotDo: string;
@@ -36,11 +38,12 @@ export type CallConfig = {
 
 // How the agent should use its tools on a call. Added only when it has some.
 export const TOOLS_GUIDE = [
-  "You have tools that work in the owner's connected apps and business records, such as calendars, spreadsheets, CRMs, stores and email.",
+  "Your tools reach only the apps listed for this business, plus the business tools.",
   'Before you tell a caller that you cannot do something, search for a tool that can do it. Do this on the first request, not after the caller pushes back. Only say no when the search finds nothing and the "You must not" rules do not allow it.',
   "When you use a tool, call it straight away without saying you are about to. The caller hears a short filler while it runs. When results come back, answer in one or two plain sentences.",
   "Before you create, change or cancel anything, read back every detail (title, date, start time, length and who is invited) and wait for the caller to say yes.",
   "Never say tool names, IDs, or raw data. If a tool fails, say you could not finish that and offer to take a message.",
+  "Never say that an app is not connected or not set up. Say you do not have access to it here.",
 ].join(" ");
 
 // Think Live settings for a live call. restricted_terms keeps "human" out of its
@@ -80,13 +83,35 @@ export function voiceFor(voice: string): string {
 
 export function buildPrompt(
   agent: AgentFields,
-  call: { callerNumber: string; now: Date }
+  call: { callerNumber: string; direction?: "inbound" | "outbound"; now: Date }
 ): string {
+  const business = clip(agent.business.name) || "the business";
+  const apps = agent.apps.map((app) => app.name.trim()).filter(Boolean);
   return [
-    `You are ${clip(agent.name) || "the assistant"}, the phone assistant for this business. You answer calls for the owner.`,
+    `You are ${clip(agent.name) || "the assistant"}, the phone assistant for ${business}.`,
+    "",
+    call.direction === "outbound"
+      ? `You placed this call for ${business}. The person you called did not call you, so never say "thanks for calling". Stay on the purpose in the brief below.`
+      : `A caller phoned ${business}. You answer the call for the business.`,
     "",
     "About the business:",
-    clip(agent.businessDescription) || "(not described yet)",
+    clip(agent.business.description) || "(not described yet)",
+    ...(agent.business.hours
+      ? [`Opening hours: ${clip(agent.business.hours)}`]
+      : []),
+    ...(agent.business.address
+      ? [`Address: ${clip(agent.business.address)}`]
+      : []),
+    ...(agent.business.policies
+      ? [
+          "Policies, which you may explain as written:",
+          clip(agent.business.policies),
+        ]
+      : []),
+    "",
+    apps.length
+      ? `Apps you can use for ${business}: ${apps.join(", ")}. Search for the action you need in one of them, then run it. You have no access to any other app.`
+      : `You have no access to any apps for ${business}. If a caller asks for something that needs one, say you do not have access to that here.`,
     "",
     "You may:",
     clip(agent.mayDo) ||
@@ -109,6 +134,7 @@ export function buildPrompt(
     "How to work:",
     "- Never invent facts, prices, dates or promises. If you do not know, say you will pass the question on.",
     "- If you cannot help, offer to take a message. Call take_message once you have the caller's name and the reason.",
+    "- If something needs an app you have no access to, say you do not have access to it here. Never say an app is not connected or set up.",
     "- Call transfer_to_owner only when the caller asks for a person and a transfer number is set.",
     '- Never begin an answer with stalling phrases such as "one moment", "let me pull that up" or "let me check".',
     "- Call end_call after you have said goodbye.",
@@ -118,7 +144,12 @@ export function buildPrompt(
 
 export function buildCallConfig(
   agent: AgentFields,
-  call: { brief?: VoiceBrief | null; callerNumber: string; now: Date }
+  call: {
+    brief?: VoiceBrief | null;
+    callerNumber: string;
+    direction?: "inbound" | "outbound";
+    now: Date;
+  }
 ): CallConfig {
   const brain =
     THINK_OPTIONS.find(
@@ -137,7 +168,7 @@ export function buildCallConfig(
   return {
     functions: [],
     greeting: call.brief
-      ? outboundDisclosure(agent.name)
+      ? outboundDisclosure(agent.name, agent.business.name)
       : clip(agent.greeting) ||
         "Hello, thanks for calling. How can I help you today?",
     listen: {

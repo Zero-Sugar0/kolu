@@ -1,11 +1,13 @@
 // biome-ignore-all lint/performance/noJsxPropsBind: handlers are inline on purpose in these short lists; each row re-renders cheaply.
 "use client";
 
+import { PhoneCall, XIcon } from "lucide-react";
 import { useState } from "react";
 import useSWR from "swr";
 import { Button } from "@/components/ui/button";
 import {
   Sheet,
+  SheetClose,
   SheetContent,
   SheetDescription,
   SheetHeader,
@@ -82,10 +84,10 @@ export function CallsPage() {
 
   return (
     <div className="mx-auto flex w-full max-w-6xl flex-col gap-5 px-3 py-3 sm:gap-6 sm:px-5 sm:py-5 lg:px-8">
-      <header className="flex min-w-0 flex-col gap-4 border-border/60 border-b pb-4 sm:flex-row sm:items-start sm:gap-3">
-        <div className="flex min-w-0 items-start gap-3 sm:flex-1">
+      <header className="flex min-w-0 flex-col gap-4 border-border/60 border-b pb-4">
+        <div className="flex min-w-0 items-start gap-3">
           <SidebarTrigger className="mt-0.5 size-8 shrink-0 rounded-lg border border-border/60 text-muted-foreground hover:bg-accent hover:text-foreground" />
-          <div className="min-w-0">
+          <div className="min-w-0 flex-1">
             <h1 className="font-semibold text-2xl tracking-tight sm:text-[28px]">
               Calls
             </h1>
@@ -94,12 +96,12 @@ export function CallsPage() {
               have taken.
             </p>
           </div>
-        </div>
-        <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:shrink-0 sm:items-center sm:justify-end">
           <TimeZoneButton />
+        </div>
+        <div className="grid grid-cols-2 gap-2 sm:flex sm:justify-end">
           <TestCallButton />
           <Button
-            className="col-span-2 min-h-11 sm:col-span-1"
+            className="col-span-2 min-h-11 sm:col-span-1 sm:min-w-40"
             onClick={() => setCallOpen(true)}
             type="button"
           >
@@ -248,114 +250,158 @@ function CallSheet({
     fetcher
   );
   const [tab, setTab] = useState<"outcome" | "transcript">("transcript");
+  const title = data
+    ? data.direction === "inbound"
+      ? data.fromNumber
+      : data.toNumber
+    : "Call";
+
   return (
     <Sheet onOpenChange={(open) => !open && onClose()} open={Boolean(callId)}>
-      <SheetContent className="w-full overflow-y-auto sm:max-w-md" side="right">
-        <SheetHeader>
-          <SheetTitle>
+      <SheetContent
+        className="flex h-[70dvh] flex-col gap-0 rounded-t-2xl p-0 sm:mx-auto sm:max-w-2xl"
+        showCloseButton={false}
+        side="bottom"
+      >
+        <div
+          aria-hidden="true"
+          className="mx-auto mt-2 h-1 w-10 shrink-0 rounded-full bg-muted-foreground/30"
+        />
+        <SheetHeader className="gap-1 border-border/60 border-b px-5 pt-3 pb-4 text-left">
+          <div className="flex items-center justify-between gap-3">
+            <SheetTitle className="truncate font-semibold text-lg tabular-nums">
+              {title}
+            </SheetTitle>
+            <div className="flex shrink-0 items-center gap-2">
+              {data ? (
+                <span
+                  className={cn(
+                    "rounded-full px-2.5 py-1 text-xs",
+                    STATUS_TONE[data.call.status]
+                  )}
+                >
+                  {STATUS_LABEL[data.call.status] ?? data.call.status}
+                </span>
+              ) : null}
+              <SheetClose asChild>
+                <Button
+                  aria-label="Close call details"
+                  size="icon-sm"
+                  type="button"
+                  variant="ghost"
+                >
+                  <XIcon aria-hidden="true" className="size-4" />
+                </Button>
+              </SheetClose>
+            </div>
+          </div>
+          <SheetDescription className="text-xs">
             {data
-              ? data.direction === "inbound"
-                ? data.fromNumber
-                : data.toNumber
-              : "Call"}
-          </SheetTitle>
-          <SheetDescription>
-            {data
-              ? `${data.agentName ?? "No agent"} · ${formatWhen(data.startedAt)}`
+              ? [
+                  data.direction === "inbound" ? "Inbound" : "Outbound",
+                  data.agentName ?? "No agent",
+                  formatWhen(data.startedAt),
+                  formatDuration(data.call.durationSeconds),
+                ].join(" · ")
               : "Loading…"}
           </SheetDescription>
         </SheetHeader>
-        {data ? (
-          <div className="flex flex-col gap-5 px-4 pb-6">
-            <div className="flex flex-wrap gap-2 text-xs">
-              <span
-                className={cn(
-                  "rounded-full px-2 py-1",
-                  STATUS_TONE[data.call.status]
-                )}
-              >
-                {STATUS_LABEL[data.call.status] ?? data.call.status}
-              </span>
-              <span className="rounded-full bg-muted px-2 py-1 text-muted-foreground">
-                {formatDuration(data.call.durationSeconds)}
-              </span>
-            </div>
 
-            <div className="grid grid-cols-2 gap-2" role="tablist">
+        {data ? (
+          <>
+            <div
+              className="grid shrink-0 grid-cols-2 gap-1 border-border/60 border-b bg-muted/40 p-2"
+              role="tablist"
+            >
               {(["transcript", "outcome"] as const).map((key) => (
-                <Button
+                <button
                   aria-selected={tab === key}
-                  className="min-h-11"
+                  className={cn(
+                    "h-9 rounded-md text-sm transition-colors",
+                    tab === key
+                      ? "bg-background text-foreground shadow-sm"
+                      : "text-muted-foreground hover:text-foreground"
+                  )}
                   key={key}
                   onClick={() => setTab(key)}
                   role="tab"
                   type="button"
-                  variant={tab === key ? "default" : "outline"}
                 >
                   {key === "transcript" ? "Transcript" : "Outcome"}
-                </Button>
+                </button>
               ))}
             </div>
 
-            {tab === "outcome" ? (
-              <section className="flex flex-col gap-2">
-                {data.call.messages.length === 0 ? (
-                  <p className="text-muted-foreground text-sm">
-                    Nothing was recorded for this call yet.
-                  </p>
-                ) : null}
-                {data.call.messages.map((message) => (
-                  <div
-                    className="rounded-xl border border-border/70 p-3 text-sm"
-                    key={`${message.at}-${message.callerName}`}
-                  >
-                    <p className="font-medium">
-                      {message.callerName === "Call outcome"
-                        ? "Outcome"
-                        : message.callerName}
+            <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4 sm:px-6">
+              {tab === "outcome" ? (
+                <section className="flex flex-col gap-3">
+                  {data.call.messages.length === 0 ? (
+                    <p className="text-muted-foreground text-sm">
+                      Nothing was recorded for this call yet.
                     </p>
-                    <p className="mt-1 whitespace-pre-wrap text-muted-foreground">
-                      {message.reason}
-                    </p>
-                    {message.callbackNumber ? (
-                      <p className="mt-2 text-xs">
-                        Call back: {message.callbackNumber}
-                      </p>
-                    ) : null}
-                  </div>
-                ))}
-              </section>
-            ) : (
-              <section className="flex flex-col gap-2">
-                {data.call.transcript.length === 0 ? (
-                  <p className="text-muted-foreground text-sm">
-                    No words were recorded for this call.
-                  </p>
-                ) : null}
-                {data.call.transcript.map((turn) => (
-                  <div
-                    className={cn(
-                      "flex",
-                      turn.role === "user" ? "justify-start" : "justify-end"
-                    )}
-                    key={`${turn.at}-${turn.text.slice(0, 12)}`}
-                  >
-                    <p
-                      className={cn(
-                        "max-w-[85%] rounded-2xl px-3 py-2 text-sm",
-                        turn.role === "user"
-                          ? "bg-muted"
-                          : "bg-primary text-primary-foreground"
-                      )}
+                  ) : null}
+                  {data.call.messages.map((message) => (
+                    <article
+                      className="flex flex-col gap-2 rounded-2xl border border-border/70 bg-card p-4"
+                      key={`${message.at}-${message.callerName}`}
                     >
-                      {turn.text}
+                      <h3 className="font-medium text-sm">
+                        {message.callerName === "Call outcome"
+                          ? "Outcome"
+                          : message.callerName}
+                      </h3>
+                      <p className="whitespace-pre-wrap text-muted-foreground text-sm leading-relaxed">
+                        {message.reason}
+                      </p>
+                      {message.callbackNumber ? (
+                        <p className="mt-1 inline-flex w-fit items-center gap-1.5 rounded-full bg-muted px-2.5 py-1 text-xs tabular-nums">
+                          <PhoneCall aria-hidden="true" className="size-3.5" />
+                          Call back {message.callbackNumber}
+                        </p>
+                      ) : null}
+                    </article>
+                  ))}
+                </section>
+              ) : (
+                <section className="flex flex-col gap-3">
+                  {data.call.transcript.length === 0 ? (
+                    <p className="text-muted-foreground text-sm">
+                      No words were recorded for this call.
                     </p>
-                  </div>
-                ))}
-              </section>
-            )}
-          </div>
-        ) : null}
+                  ) : null}
+                  {data.call.transcript.map((turn) => {
+                    const fromCaller = turn.role === "user";
+                    return (
+                      <div
+                        className={cn(
+                          "flex flex-col gap-1",
+                          fromCaller ? "items-start" : "items-end"
+                        )}
+                        key={`${turn.at}-${turn.text.slice(0, 12)}`}
+                      >
+                        <span className="px-1 text-[11px] text-muted-foreground">
+                          {fromCaller ? "Caller" : "Agent"}
+                        </span>
+                        <p
+                          className={cn(
+                            "max-w-[82%] rounded-2xl px-3.5 py-2 text-sm leading-relaxed sm:max-w-[70%]",
+                            fromCaller
+                              ? "rounded-tl-md bg-muted"
+                              : "rounded-tr-md bg-primary text-primary-foreground"
+                          )}
+                        >
+                          {turn.text}
+                        </p>
+                      </div>
+                    );
+                  })}
+                </section>
+              )}
+            </div>
+          </>
+        ) : (
+          <p className="p-5 text-muted-foreground text-sm">Loading…</p>
+        )}
       </SheetContent>
     </Sheet>
   );
