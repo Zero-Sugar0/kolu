@@ -1,5 +1,6 @@
 import "server-only";
 
+import { getConnectedToolkitSlugs } from "@/lib/apps";
 import { getUserTimeZone } from "@/lib/business/store";
 import { parseBrief } from "@/lib/voice/brief";
 import { encryptSecret } from "@/lib/voice/crypto";
@@ -148,4 +149,24 @@ export async function placeTestCall(
     throw error;
   }
   return { callId: call.id };
+}
+
+// What the test call will be able to reach: whether Composio is configured, and the
+// apps this owner has connected. Shown in the test dialog.
+export async function appStatus(userId: string): Promise<{
+  composioConfigured: boolean;
+  connected: string[];
+}> {
+  const composioConfigured = Boolean(process.env.COMPOSIO_API_KEY);
+  if (!composioConfigured) {
+    return { composioConfigured, connected: [] };
+  }
+  try {
+    return {
+      composioConfigured,
+      connected: [...(await getConnectedToolkitSlugs(userId))],
+    };
+  } catch {
+    return { composioConfigured, connected: [] };
+  }
 }

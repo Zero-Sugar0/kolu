@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { badInput, currentOwner, unauthorized } from "@/lib/voice/api-auth";
 import {
+  appStatus,
   cleanupTestRows,
   placeTestCall,
   testCallEnabled,
@@ -17,7 +18,11 @@ export async function GET() {
   if (!userId) {
     return unauthorized();
   }
-  return Response.json({ enabled: testCallEnabled() });
+  const enabled = testCallEnabled();
+  if (!enabled) {
+    return Response.json({ enabled: false });
+  }
+  return Response.json({ apps: await appStatus(userId), enabled: true });
 }
 
 export async function POST(request: Request) {
