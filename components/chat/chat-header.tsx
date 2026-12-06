@@ -37,7 +37,7 @@ function PureChatHeader({
         <TooltipTrigger asChild>
           <Button
             aria-label="New chat"
-            className="shrink-0"
+            className="ml-auto shrink-0"
             data-testid="new-chat-button"
             onClick={handleNewChat}
             size="icon-sm"
