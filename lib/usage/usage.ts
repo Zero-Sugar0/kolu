@@ -12,6 +12,7 @@ import {
 // Records usage without ever failing the action that caused it. A lost row only
 // understates usage, so it is logged rather than thrown.
 export async function recordUsage(input: {
+  costUsd?: number;
   kind: UsageKind;
   quantity: number;
   userId: string;
@@ -21,6 +22,7 @@ export async function recordUsage(input: {
   }
   try {
     await db.insert(usageEvent).values({
+      costUsd: input.costUsd ?? estimatedCostUsd(input.kind, input.quantity),
       kind: input.kind,
       quantity: input.quantity,
       userId: input.userId,
@@ -46,6 +48,7 @@ export async function monthlyUsage(
   );
   const rows = await db
     .select({
+      cost: sql<number>`coalesce(sum(${usageEvent.costUsd}), 0)::float`,
       kind: usageEvent.kind,
       quantity: sql<number>`coalesce(sum(${usageEvent.quantity}), 0)::float`,
     })
@@ -54,13 +57,54 @@ export async function monthlyUsage(
       and(eq(usageEvent.userId, userId), gte(usageEvent.createdAt, monthStart))
     )
     .groupBy(usageEvent.kind);
-  const byKind = new Map(rows.map((row) => [row.kind, Number(row.quantity)]));
+  return summaryRows(rows);
+}
+
+function summaryRows(
+  rows: { cost: number; kind: string; quantity: number }[]
+): UsageSummaryRow[] {
+  const byKind = new Map(rows.map((row) => [row.kind, row]));
   return USAGE_KINDS.map((kind) => {
-    const quantity = byKind.get(kind) ?? 0;
+    const row = byKind.get(kind);
     return {
-      estimatedCostUsd: estimatedCostUsd(kind, quantity),
+      estimatedCostUsd: Number(row?.cost ?? 0),
       kind,
-      quantity,
+      quantity: Number(row?.quantity ?? 0),
+    };
+  });
+}
+
+export const MONTHS_PER_PAGE = 6;
+
+export type MonthlyBill = {
+  month: string;
+  rows: UsageSummaryRow[];
+  totalUsd: number;
+};
+
+// Every month with usage, newest first, one entry per month. The page slices it.
+export async function usageByMonth(userId: string): Promise<MonthlyBill[]> {
+  const rows = await db
+    .select({
+      cost: sql<number>`coalesce(sum(${usageEvent.costUsd}), 0)::float`,
+      kind: usageEvent.kind,
+      month: sql<string>`to_char(date_trunc('month', ${usageEvent.createdAt}), 'YYYY-MM')`,
+      quantity: sql<number>`coalesce(sum(${usageEvent.quantity}), 0)::float`,
+    })
+    .from(usageEvent)
+    .where(eq(usageEvent.userId, userId))
+    .groupBy(sql`1`, usageEvent.kind)
+    .orderBy(sql`1 desc`);
+  const months = new Map<string, typeof rows>();
+  for (const row of rows) {
+    months.set(row.month, [...(months.get(row.month) ?? []), row]);
+  }
+  return [...months.entries()].map(([month, monthRows]) => {
+    const summary = summaryRows(monthRows);
+    return {
+      month,
+      rows: summary,
+      totalUsd: summary.reduce((sum, row) => sum + row.estimatedCostUsd, 0),
     };
   });
 }
