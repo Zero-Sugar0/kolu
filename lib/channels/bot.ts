@@ -33,6 +33,8 @@ import {
   type ChannelProvider,
   photonConfigured,
   providerForThreadId,
+  slackConfigured,
+  telegramConfigured,
 } from "@/lib/channels/providers";
 import { db, saveMessages, setLastChatId } from "@/lib/db/queries";
 import { channelConnection, type DBMessage, message } from "@/lib/db/schema";
@@ -41,11 +43,13 @@ const MAX_INBOUND_CHARS = 6000;
 const MAX_HISTORY_MESSAGES = 24;
 
 export const channelBot = new Chat({
+  // Each adapter throws at construction without its credentials, so it is only
+  // added when they are set. One missing channel must not stop the others.
   adapters: {
-    slack: createSlackAdapter(),
-    telegram: createTelegramAdapter({ persistThreadHistory: false }),
-    // Photon's constructor throws without its credentials, so it is only added
-    // when they are set. Slack and Telegram must keep working without it.
+    ...(slackConfigured() ? { slack: createSlackAdapter() } : {}),
+    ...(telegramConfigured()
+      ? { telegram: createTelegramAdapter({ persistThreadHistory: false }) }
+      : {}),
     ...(photonConfigured() ? { photon: createPhotonAdapter() } : {}),
   },
   state: createRedisState({ keyPrefix: "kolu:channels" }),

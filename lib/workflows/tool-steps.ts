@@ -11,7 +11,6 @@ import { getRun } from "workflow/api";
 import { buildChatTools, type ChatToolContext } from "@/lib/ai/chat-tools";
 import { toPersistedParts } from "@/lib/ai/persisted-parts";
 import { getAppsAgentTools } from "@/lib/ai/tools/apps";
-import { upsertMessage } from "@/lib/db/queries";
 import type { ChatMessage } from "@/lib/types";
 import { createChatChunkTransform } from "@/lib/workflows/chat-chunks";
 import {
@@ -186,6 +185,7 @@ export async function persistDurableReply(
     reply = message;
   }
 
+  const { upsertMessage } = await import("@/lib/db/queries");
   const replyParts = toPersistedParts(reply?.parts ?? []);
   const hasText = replyParts.some(
     (part) => part.type === "text" && part.text.trim().length > 0
