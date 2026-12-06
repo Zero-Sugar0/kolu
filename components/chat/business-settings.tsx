@@ -4,12 +4,17 @@
 import { useState } from "react";
 import { toast } from "sonner";
 import useSWR from "swr";
+import { HoursEditor } from "@/components/chat/hours-editor";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { fetcher } from "@/lib/utils";
-import type { BusinessFacts } from "@/lib/voice/business";
+import {
+  type BusinessFacts,
+  parseWeekHours,
+  serializeWeekHours,
+} from "@/lib/voice/business";
 
 // The business the phone agents speak for. Every agent and every call reads
 // these details, so they are entered once, here.
@@ -104,29 +109,27 @@ function BusinessForm({
           />
         </div>
 
-        <div className="grid gap-5 md:grid-cols-2">
-          <div className="flex flex-col gap-2">
-            <Label htmlFor="business-hours">Opening hours</Label>
-            <Textarea
-              id="business-hours"
-              maxLength={500}
-              onChange={(event) => set("hours", event.target.value)}
-              placeholder="Mon to Fri 9 to 5. Sat 10 to 2."
-              rows={3}
-              value={draft.hours}
-            />
-          </div>
-          <div className="flex flex-col gap-2">
-            <Label htmlFor="business-address">Address</Label>
-            <Textarea
-              id="business-address"
-              maxLength={300}
-              onChange={(event) => set("address", event.target.value)}
-              placeholder="Street, city, and anything that helps find you."
-              rows={3}
-              value={draft.address}
-            />
-          </div>
+        <div className="flex flex-col gap-2">
+          <Label>Opening hours</Label>
+          <HoursEditor
+            onChange={(week) => set("hours", serializeWeekHours(week))}
+            value={parseWeekHours(draft.hours)}
+          />
+          <p className="text-muted-foreground text-xs">
+            Leave a day closed to say it is not open.
+          </p>
+        </div>
+
+        <div className="flex flex-col gap-2">
+          <Label htmlFor="business-address">Address</Label>
+          <Textarea
+            id="business-address"
+            maxLength={300}
+            onChange={(event) => set("address", event.target.value)}
+            placeholder="Street, city, and anything that helps find you."
+            rows={3}
+            value={draft.address}
+          />
         </div>
 
         <div className="flex flex-col gap-2">
