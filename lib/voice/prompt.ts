@@ -2,6 +2,7 @@
 // Pure, so it can be tested without a database.
 import type { VoiceBrief } from "@/lib/db/schema";
 import { outboundDisclosure, renderBriefSection } from "@/lib/voice/brief";
+import type { CallToolDefinition } from "@/lib/voice/call-tool-schema";
 import {
   DEFAULT_VOICE,
   THINK_OPTIONS,
@@ -28,9 +29,17 @@ export type CallConfig = {
   think: { provider: Record<string, unknown>; prompt: string };
   // Think Live: backchannels, presence checks and frustration. Runs next to the
   // reasoning model, so it works with any brain.
+  functions: CallToolDefinition[];
   thinkLive: Record<string, unknown>;
   transferNumber: string | null;
 };
+
+// How the agent should use its tools on a call. Added only when it has some.
+export const TOOLS_GUIDE = [
+  "You can look things up and act in the owner's connected apps and business records. When you need an app or a record, search for the right tool first, then run it.",
+  'Before a lookup that may take a moment, say one short line such as "let me check that for you". Then give the caller the answer in plain words.',
+  "Never say tool names, IDs, or raw data. If a tool fails, say you could not finish that and offer to take a message.",
+].join(" ");
 
 // Think Live settings for a live call. restricted_terms keeps "human" out of its
 // own lines; "transfer" is not restricted because our agents offer transfers.
@@ -123,6 +132,7 @@ export function buildCallConfig(
         }
       : { model: brain.model, type: brain.provider };
   return {
+    functions: [],
     greeting: call.brief
       ? outboundDisclosure(agent.name)
       : clip(agent.greeting) ||
