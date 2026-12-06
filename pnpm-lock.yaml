@@ -187,6 +187,9 @@ importers:
       '@chat-adapter/telegram':
         specifier: ^4.45.0
         version: 4.45.0(ai@7.0.188(zod@4.4.3))(supports-color@8.1.1)(workflow@5.8.2(@aws-sdk/credential-provider-web-identity@3.972.92)(@opentelemetry/api@1.9.1)(bufferutil@4.0.9)(confbox@0.1.8)(dotenv@17.4.2)(jiti@2.7.0)(magic-string@0.30.21)(mlly@1.8.0)(next@16.2.10(@opentelemetry/api@1.9.1)(@playwright/test@1.61.1)(babel-plugin-macros@3.1.0)(babel-plugin-react-compiler@1.0.0)(react-dom@19.2.7(react@19.2.7))(react@19.2.7))(typescript@5.8.2)(ws@8.23.1(bufferutil@4.0.9)))(zod@4.4.3)
+      '@chat-adapter/whatsapp':
+        specifier: 4.45.0
+        version: 4.45.0(ai@7.0.188(zod@4.4.3))(supports-color@8.1.1)(workflow@5.8.2(@aws-sdk/credential-provider-web-identity@3.972.92)(@opentelemetry/api@1.9.1)(bufferutil@4.0.9)(confbox@0.1.8)(dotenv@17.4.2)(jiti@2.7.0)(magic-string@0.30.21)(mlly@1.8.0)(next@16.2.10(@opentelemetry/api@1.9.1)(@playwright/test@1.61.1)(babel-plugin-macros@3.1.0)(babel-plugin-react-compiler@1.0.0)(react-dom@19.2.7(react@19.2.7))(react@19.2.7))(typescript@5.8.2)(ws@8.23.1(bufferutil@4.0.9)))(zod@4.4.3)
       '@codemirror/lang-python':
         specifier: ^6.2.1
         version: 6.2.1
@@ -755,6 +758,10 @@ packages:
 
   '@chat-adapter/telegram@4.45.0':
     resolution: {integrity: sha512-4tRBVxwG6xdoDtC+rdDfU5e+ZXs0MHVk/URu2lP49JLk3rtGgSMFfhWQH9HcTNwIdCmuDy2R64kHzoigDa1MDA==}
+    engines: {node: '>=20'}
+
+  '@chat-adapter/whatsapp@4.45.0':
+    resolution: {integrity: sha512-LUO31Rjgssf0pE03GUx4zmk9keeRlV6AcXzEwvIoUmDlpqnwjvJiKfhVXaQRi1ma4CxD/o5lIJCBIcPOXB2DAw==}
     engines: {node: '>=20'}
 
   '@chevrotain/cst-dts-gen@11.1.1':
@@ -7206,6 +7213,16 @@ snapshots:
       - zod
 
   '@chat-adapter/telegram@4.45.0(ai@7.0.188(zod@4.4.3))(supports-color@8.1.1)(workflow@5.8.2(@aws-sdk/credential-provider-web-identity@3.972.92)(@opentelemetry/api@1.9.1)(bufferutil@4.0.9)(confbox@0.1.8)(dotenv@17.4.2)(jiti@2.7.0)(magic-string@0.30.21)(mlly@1.8.0)(next@16.2.10(@opentelemetry/api@1.9.1)(@playwright/test@1.61.1)(babel-plugin-macros@3.1.0)(babel-plugin-react-compiler@1.0.0)(react-dom@19.2.7(react@19.2.7))(react@19.2.7))(typescript@5.8.2)(ws@8.23.1(bufferutil@4.0.9)))(zod@4.4.3)':
+    dependencies:
+      '@chat-adapter/shared': 4.45.0(ai@7.0.188(zod@4.4.3))(supports-color@8.1.1)(workflow@5.8.2(@aws-sdk/credential-provider-web-identity@3.972.92)(@opentelemetry/api@1.9.1)(bufferutil@4.0.9)(confbox@0.1.8)(dotenv@17.4.2)(jiti@2.7.0)(magic-string@0.30.21)(mlly@1.8.0)(next@16.2.10(@opentelemetry/api@1.9.1)(@playwright/test@1.61.1)(babel-plugin-macros@3.1.0)(babel-plugin-react-compiler@1.0.0)(react-dom@19.2.7(react@19.2.7))(react@19.2.7))(typescript@5.8.2)(ws@8.23.1(bufferutil@4.0.9)))(zod@4.4.3)
+      chat: 4.45.0(ai@7.0.188(zod@4.4.3))(supports-color@8.1.1)(workflow@5.8.2(@aws-sdk/credential-provider-web-identity@3.972.92)(@opentelemetry/api@1.9.1)(bufferutil@4.0.9)(confbox@0.1.8)(dotenv@17.4.2)(jiti@2.7.0)(magic-string@0.30.21)(mlly@1.8.0)(next@16.2.10(@opentelemetry/api@1.9.1)(@playwright/test@1.61.1)(babel-plugin-macros@3.1.0)(babel-plugin-react-compiler@1.0.0)(react-dom@19.2.7(react@19.2.7))(react@19.2.7))(typescript@5.8.2)(ws@8.23.1(bufferutil@4.0.9)))(zod@4.4.3)
+    transitivePeerDependencies:
+      - ai
+      - supports-color
+      - workflow
+      - zod
+
+  '@chat-adapter/whatsapp@4.45.0(ai@7.0.188(zod@4.4.3))(supports-color@8.1.1)(workflow@5.8.2(@aws-sdk/credential-provider-web-identity@3.972.92)(@opentelemetry/api@1.9.1)(bufferutil@4.0.9)(confbox@0.1.8)(dotenv@17.4.2)(jiti@2.7.0)(magic-string@0.30.21)(mlly@1.8.0)(next@16.2.10(@opentelemetry/api@1.9.1)(@playwright/test@1.61.1)(babel-plugin-macros@3.1.0)(babel-plugin-react-compiler@1.0.0)(react-dom@19.2.7(react@19.2.7))(react@19.2.7))(typescript@5.8.2)(ws@8.23.1(bufferutil@4.0.9)))(zod@4.4.3)':
     dependencies:
       '@chat-adapter/shared': 4.45.0(ai@7.0.188(zod@4.4.3))(supports-color@8.1.1)(workflow@5.8.2(@aws-sdk/credential-provider-web-identity@3.972.92)(@opentelemetry/api@1.9.1)(bufferutil@4.0.9)(confbox@0.1.8)(dotenv@17.4.2)(jiti@2.7.0)(magic-string@0.30.21)(mlly@1.8.0)(next@16.2.10(@opentelemetry/api@1.9.1)(@playwright/test@1.61.1)(babel-plugin-macros@3.1.0)(babel-plugin-react-compiler@1.0.0)(react-dom@19.2.7(react@19.2.7))(react@19.2.7))(typescript@5.8.2)(ws@8.23.1(bufferutil@4.0.9)))(zod@4.4.3)
       chat: 4.45.0(ai@7.0.188(zod@4.4.3))(supports-color@8.1.1)(workflow@5.8.2(@aws-sdk/credential-provider-web-identity@3.972.92)(@opentelemetry/api@1.9.1)(bufferutil@4.0.9)(confbox@0.1.8)(dotenv@17.4.2)(jiti@2.7.0)(magic-string@0.30.21)(mlly@1.8.0)(next@16.2.10(@opentelemetry/api@1.9.1)(@playwright/test@1.61.1)(babel-plugin-macros@3.1.0)(babel-plugin-react-compiler@1.0.0)(react-dom@19.2.7(react@19.2.7))(react@19.2.7))(typescript@5.8.2)(ws@8.23.1(bufferutil@4.0.9)))(zod@4.4.3)

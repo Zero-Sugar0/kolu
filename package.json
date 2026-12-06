@@ -31,6 +31,7 @@
     "@chat-adapter/slack": "^4.45.0",
     "@chat-adapter/state-redis": "^4.45.0",
     "@chat-adapter/telegram": "^4.45.0",
+    "@chat-adapter/whatsapp": "4.45.0",
     "@codemirror/lang-python": "^6.2.1",
     "@codemirror/state": "^6.7.0",
     "@codemirror/theme-one-dark": "^6.1.3",

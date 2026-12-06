@@ -23,6 +23,7 @@ export async function proxy(request: NextRequest) {
     "/api/webhooks/recall",
     "/api/webhooks/recall/worker",
     "/api/webhooks/photon",
+    "/api/webhooks/whatsapp",
     "/api/webhooks/slack",
     "/api/webhooks/telegram",
     "/api/workflows/missions",

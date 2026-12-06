@@ -3,6 +3,10 @@ import "server-only";
 import { createSlackAdapter } from "@chat-adapter/slack";
 import { createRedisState } from "@chat-adapter/state-redis";
 import { createTelegramAdapter } from "@chat-adapter/telegram";
+import {
+  createWhatsAppAdapter,
+  WhatsAppApiError,
+} from "@chat-adapter/whatsapp";
 import { createPhotonAdapter } from "@photon-ai/chat-adapter";
 import { generateText, type ModelMessage, stepCountIs } from "ai";
 import {
@@ -43,6 +47,7 @@ import {
   providerForThreadId,
   slackConfigured,
   telegramConfigured,
+  whatsappConfigured,
 } from "@/lib/channels/providers";
 import { db, saveMessages, setLastChatId } from "@/lib/db/queries";
 import { channelConnection, type DBMessage, message } from "@/lib/db/schema";
@@ -59,6 +64,7 @@ export const channelBot = new Chat({
       ? { telegram: createTelegramAdapter({ persistThreadHistory: false }) }
       : {}),
     ...(photonConfigured() ? { photon: createPhotonAdapter() } : {}),
+    ...(whatsappConfigured() ? { whatsapp: createWhatsAppAdapter() } : {}),
   },
   state: createRedisState({ keyPrefix: "kolu:channels" }),
   userName: process.env.CHANNEL_BOT_NAME ?? "Kolu",
@@ -382,7 +388,7 @@ type InboundMessage = Partial<
 // The adapter's name for a provider. Photon serves the iMessage provider.
 function adapterNameFor(
   provider: ChannelProvider
-): "slack" | "telegram" | "photon" {
+): "slack" | "telegram" | "photon" | "whatsapp" {
   return provider === "imessage" ? "photon" : provider;
 }
 
@@ -594,7 +600,46 @@ export async function postChannelUpdate({
   threadId: string;
   text: string;
 }) {
-  await channelBot.thread(threadId).post(text);
+  try {
+    await channelBot.thread(threadId).post(text);
+  } catch (error) {
+    // WhatsApp accepts free-form messages only within 24 hours of the person's last
+    // message. Outside that window an approved template is the only way to reach them.
+    if (
+      providerForThreadId(threadId) === "whatsapp" &&
+      isWhatsAppWindowClosed(error) &&
+      process.env.WHATSAPP_UPDATE_TEMPLATE
+    ) {
+      await sendWhatsAppTemplateUpdate(threadId, text);
+      return;
+    }
+    throw error;
+  }
+}
+
+// Meta's error 131047 is the re-engagement error: the 24-hour window has closed.
+function isWhatsAppWindowClosed(error: unknown): boolean {
+  return error instanceof WhatsAppApiError && error.errorCode === 131_047;
+}
+
+// Sends the update through an approved template. The template has one body
+// variable, which carries the update text. Its name and language come from the
+// environment, so the operator sets them to the template they approved in Meta.
+async function sendWhatsAppTemplateUpdate(threadId: string, text: string) {
+  const adapter = channelBot.getAdapter("whatsapp");
+  if (!adapter) {
+    throw new Error("WhatsApp is not running");
+  }
+  await adapter.sendTemplate(threadId, {
+    components: [
+      {
+        parameters: [{ text: text.slice(0, 1000), type: "text" }],
+        type: "body",
+      },
+    ],
+    language: process.env.WHATSAPP_UPDATE_TEMPLATE_LANGUAGE ?? "en",
+    name: process.env.WHATSAPP_UPDATE_TEMPLATE ?? "",
+  });
 }
 
 export async function getPreferredChannelForUser(userId: string) {
