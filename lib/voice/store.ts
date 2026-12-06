@@ -12,10 +12,45 @@ import {
   type VoiceTurn,
   voiceAccount,
   voiceAgent,
+  voiceBusiness,
   voiceCall,
   voiceDoNotCall,
   voicePhoneNumber,
 } from "@/lib/db/schema";
+import { type BusinessFacts, EMPTY_BUSINESS } from "@/lib/voice/business";
+
+export async function getBusinessFacts(userId: string): Promise<BusinessFacts> {
+  const [row] = await db
+    .select()
+    .from(voiceBusiness)
+    .where(eq(voiceBusiness.userId, userId))
+    .limit(1);
+  if (!row) {
+    return EMPTY_BUSINESS;
+  }
+  return {
+    address: row.address,
+    description: row.description,
+    hours: row.hours,
+    name: row.name,
+    policies: row.policies,
+  };
+}
+
+export async function saveBusinessFacts(
+  userId: string,
+  facts: BusinessFacts
+): Promise<BusinessFacts> {
+  const updatedAt = new Date();
+  await db
+    .insert(voiceBusiness)
+    .values({ ...facts, updatedAt, userId })
+    .onConflictDoUpdate({
+      set: { ...facts, updatedAt },
+      target: voiceBusiness.userId,
+    });
+  return facts;
+}
 
 export async function getVoiceAccount(
   userId: string
@@ -67,8 +102,13 @@ export async function getAgentById(
   return row;
 }
 
+// The business details live on the owner's profile now, so the old per-agent
+// columns are left to their defaults.
 export async function insertAgent(
-  input: Omit<VoiceAgent, "createdAt" | "id" | "updatedAt">
+  input: Omit<
+    VoiceAgent,
+    "businessDescription" | "businessName" | "createdAt" | "id" | "updatedAt"
+  >
 ): Promise<VoiceAgent> {
   const [row] = await db.insert(voiceAgent).values(input).returning();
   if (!row) {

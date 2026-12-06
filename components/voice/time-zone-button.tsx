@@ -1,11 +1,20 @@
 // biome-ignore-all lint/performance/noJsxPropsBind: handlers are inline on purpose in this small control.
 "use client";
 
-import { useState } from "react";
+import { Check, Globe } from "lucide-react";
+import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import useSWR from "swr";
 import { Button } from "@/components/ui/button";
-import { fetcher } from "@/lib/utils";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { cn, fetcher } from "@/lib/utils";
 
 // Every time zone the browser knows. The owner picks their own; nothing is set for them.
 const ZONES: string[] = (() => {
@@ -16,26 +25,31 @@ const ZONES: string[] = (() => {
   }
 })();
 
-const selectClass =
-  "h-11 w-full rounded-lg border border-input bg-background px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring";
-
-// Small control on the Calls page. Calls only go out in the owner's own hours,
-// so the owner sets their time zone here, from a list.
+// One icon on the Calls page header. It opens the full list, with search, so
+// the owner can pick their zone on any screen size.
 export function TimeZoneButton() {
   const { data, mutate } = useSWR<{ timeZone: string | null }>(
     "/api/voice/time-zone",
     fetcher
   );
   const [open, setOpen] = useState(false);
-  const [draft, setDraft] = useState("");
+  const [query, setQuery] = useState("");
   const [busy, setBusy] = useState(false);
   const current = data?.timeZone ?? null;
 
-  async function save() {
+  // "new york" and "New_York" both find America/New_York.
+  const zones = useMemo(() => {
+    const needle = query.trim().toLowerCase().replace(/\s+/g, "_");
+    return needle
+      ? ZONES.filter((zone) => zone.toLowerCase().includes(needle))
+      : ZONES;
+  }, [query]);
+
+  async function choose(zone: string) {
     setBusy(true);
     try {
       const response = await fetch("/api/voice/time-zone", {
-        body: JSON.stringify({ timeZone: draft }),
+        body: JSON.stringify({ timeZone: zone }),
         headers: { "Content-Type": "application/json" },
         method: "PUT",
       });
@@ -44,7 +58,7 @@ export function TimeZoneButton() {
         return;
       }
       await mutate();
-      toast.success(`Time zone set to ${draft}.`);
+      toast.success(`Time zone set to ${zone}.`);
       setOpen(false);
     } finally {
       setBusy(false);
@@ -52,51 +66,68 @@ export function TimeZoneButton() {
   }
 
   return (
-    <div className="relative min-w-0">
+    <>
       <Button
-        className="min-h-11 w-full min-w-0 justify-start sm:w-auto"
+        aria-label={current ? `Time zone: ${current}` : "Set time zone"}
+        className="size-11 shrink-0 rounded-full"
         onClick={() => {
-          setDraft(current ?? "");
-          setOpen((value) => !value);
+          setQuery("");
+          setOpen(true);
         }}
+        size="icon"
+        title={current ? `Time zone: ${current}` : "Set time zone"}
         type="button"
         variant="outline"
       >
-        <span className="truncate">
-          {current ? `Zone: ${current}` : "Set time zone"}
-        </span>
+        <Globe aria-hidden="true" className="size-5" />
       </Button>
-      {open ? (
-        <div className="absolute right-0 z-20 mt-2 flex w-72 max-w-[90vw] flex-col gap-2 rounded-xl border border-border bg-popover p-3 text-popover-foreground shadow-lg">
-          <label className="font-medium text-sm" htmlFor="voice-time-zone">
-            Your time zone
-          </label>
-          <select
-            className={selectClass}
-            id="voice-time-zone"
-            onChange={(event) => setDraft(event.target.value)}
-            value={draft}
-          >
-            <option value="">Choose a time zone</option>
-            {ZONES.map((zone) => (
-              <option key={zone} value={zone}>
-                {zone}
-              </option>
-            ))}
-          </select>
-          <p className="text-muted-foreground text-xs">
-            Calls only go out between 8:00 and 21:00 in this time zone.
-          </p>
-          <Button
-            className="min-h-11"
-            disabled={!draft || busy}
-            onClick={save}
-            type="button"
-          >
-            Save time zone
-          </Button>
-        </div>
-      ) : null}
-    </div>
+      <Dialog onOpenChange={setOpen} open={open}>
+        <DialogContent className="flex max-h-[85dvh] flex-col gap-3 sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Time zone</DialogTitle>
+            <DialogDescription>
+              {current ? `Currently ${current}. ` : "Choose yours to start. "}
+              Calls only go out between 8:00 and 21:00 in this zone.
+            </DialogDescription>
+          </DialogHeader>
+          <Input
+            aria-label="Search time zones"
+            autoFocus
+            onChange={(event) => setQuery(event.target.value)}
+            placeholder="Search, e.g. Accra or New York"
+            value={query}
+          />
+          <ul className="min-h-0 flex-1 overflow-y-auto rounded-lg border border-border/70">
+            {zones.map((zone) => {
+              const selected = zone === current;
+              return (
+                <li key={zone}>
+                  <button
+                    aria-pressed={selected}
+                    className={cn(
+                      "flex min-h-10 w-full items-center justify-between gap-3 px-3 py-2 text-left text-sm transition-colors hover:bg-accent",
+                      selected && "font-medium text-foreground"
+                    )}
+                    disabled={busy}
+                    onClick={() => choose(zone)}
+                    type="button"
+                  >
+                    <span className="truncate">{zone}</span>
+                    {selected ? (
+                      <Check aria-hidden="true" className="size-4 shrink-0" />
+                    ) : null}
+                  </button>
+                </li>
+              );
+            })}
+            {zones.length === 0 ? (
+              <li className="p-3 text-muted-foreground text-sm">
+                No time zone matches that search.
+              </li>
+            ) : null}
+          </ul>
+        </DialogContent>
+      </Dialog>
+    </>
   );
 }

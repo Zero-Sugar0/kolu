@@ -33,9 +33,13 @@ export function parseBrief(input: unknown): VoiceBrief {
 
 // The disclosure every outbound call opens with. The owner cannot remove it.
 // It says the call is automated and who it is for.
-export function outboundDisclosure(agentName: string): string {
+export function outboundDisclosure(
+  agentName: string,
+  businessName = ""
+): string {
   const name = agentName.trim() || "an assistant";
-  return `Hi, this is ${name}, an automated assistant calling for the business. Is now a good time to talk?`;
+  const business = businessName.trim() || "the business";
+  return `Hi, this is ${name}, an automated assistant calling for ${business}. Is now a good time to talk?`;
 }
 
 // The brief as a fixed block in the agent's prompt. Callee words are never

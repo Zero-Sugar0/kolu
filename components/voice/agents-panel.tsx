@@ -1,6 +1,8 @@
 // biome-ignore-all lint/performance/noJsxPropsBind: handlers are inline on purpose in these short lists; each row re-renders cheaply.
 "use client";
 
+import { Check } from "lucide-react";
+import Image from "next/image";
 import { useState } from "react";
 import { toast } from "sonner";
 import useSWR from "swr";
@@ -24,8 +26,10 @@ import {
   templateDraft,
 } from "@/lib/voice/templates";
 
+type AppChoice = { name: string; slug: string };
+
 type AgentRow = {
-  businessDescription: string;
+  apps: AppChoice[];
   greeting: string;
   id: string;
   mayDo: string;
@@ -38,7 +42,7 @@ type AgentRow = {
 };
 
 type Draft = {
-  businessDescription: string;
+  apps: AppChoice[];
   greeting: string;
   mayDo: string;
   mayNotDo: string;
@@ -49,7 +53,7 @@ type Draft = {
 };
 
 const EMPTY_DRAFT: Draft = {
-  businessDescription: "",
+  apps: [],
   greeting: "",
   mayDo: "",
   mayNotDo: "",
@@ -76,7 +80,7 @@ function startingDraft(
 
 function draftFrom(agent: AgentRow): Draft {
   return {
-    businessDescription: agent.businessDescription,
+    apps: agent.apps ?? [],
     greeting: agent.greeting,
     mayDo: agent.mayDo,
     mayNotDo: agent.mayNotDo,
@@ -206,7 +210,7 @@ export function AgentsPanel() {
                   </span>
                 </span>
                 <span className="line-clamp-2 text-muted-foreground text-sm">
-                  {agent.businessDescription || "No business description yet."}
+                  {agent.mayDo || "No instructions yet."}
                 </span>
               </button>
             </li>
@@ -290,43 +294,24 @@ function AgentEditor({
         />
       </div>
 
-      <fieldset className="flex flex-col gap-2">
-        <legend className="mb-2 font-medium text-sm">Voice</legend>
-        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-          {VOICE_OPTIONS.map((voice) => {
-            const selected = draft.voice === voice.id;
-            return (
-              <label
-                className={cn(
-                  "flex min-h-14 cursor-pointer flex-col justify-center gap-0.5 rounded-xl border p-3 transition-colors",
-                  selected
-                    ? "border-foreground bg-accent"
-                    : "border-border/70 hover:bg-accent/50"
-                )}
-                key={voice.id}
-              >
-                <span className="flex items-center justify-between gap-2">
-                  <span className="font-medium text-sm">{voice.label}</span>
-                  <span className="text-muted-foreground text-xs">
-                    {voice.tone}
-                  </span>
-                </span>
-                <span className="text-muted-foreground text-xs">
-                  {voice.description}
-                </span>
-                <input
-                  checked={selected}
-                  className="sr-only"
-                  name="voice"
-                  onChange={() => set("voice", voice.id)}
-                  type="radio"
-                  value={voice.id}
-                />
-              </label>
-            );
-          })}
-        </div>
-      </fieldset>
+      <div className="flex flex-col gap-1.5">
+        <Label htmlFor="agent-voice">Voice</Label>
+        <select
+          className={selectClass}
+          id="agent-voice"
+          onChange={(event) => set("voice", event.target.value)}
+          value={draft.voice}
+        >
+          {VOICE_OPTIONS.map((voice) => (
+            <option key={voice.id} value={voice.id}>
+              {voice.label}: {voice.tone}
+            </option>
+          ))}
+        </select>
+        <p className="text-muted-foreground text-xs">
+          {VOICE_OPTIONS.find((voice) => voice.id === draft.voice)?.description}
+        </p>
+      </div>
 
       <div className="flex flex-col gap-1.5">
         <Label htmlFor="agent-brain">Brain</Label>
@@ -356,17 +341,10 @@ function AgentEditor({
         />
       </div>
 
-      <div className="flex flex-col gap-1.5">
-        <Label htmlFor="agent-business">About the business</Label>
-        <Textarea
-          id="agent-business"
-          maxLength={2000}
-          onChange={(event) => set("businessDescription", event.target.value)}
-          placeholder="What you sell, where you are, opening hours, anything a caller may ask."
-          rows={4}
-          value={draft.businessDescription}
-        />
-      </div>
+      <p className="text-muted-foreground text-xs">
+        The business name, hours, address and policies come from Settings, then
+        Business. Every agent uses them.
+      </p>
 
       <div className="grid gap-4 md:grid-cols-2">
         <div className="flex flex-col gap-1.5">
@@ -392,6 +370,8 @@ function AgentEditor({
           />
         </div>
       </div>
+
+      <AppPicker onChange={(apps) => set("apps", apps)} selected={draft.apps} />
 
       <div className="flex flex-col gap-1.5">
         <Label htmlFor="agent-transfer">Transfer calls to (optional)</Label>
@@ -426,5 +406,92 @@ function AgentEditor({
         </Button>
       </div>
     </form>
+  );
+}
+
+type ConnectedApp = {
+  connected: boolean;
+  logoUrl: string | null;
+  name: string;
+  slug: string;
+};
+
+// Pick which of the owner's connected apps this agent may use. Only connected
+// apps are listed, so the agent is never given an app it cannot reach.
+function AppPicker({
+  onChange,
+  selected,
+}: {
+  onChange: (apps: AppChoice[]) => void;
+  selected: AppChoice[];
+}) {
+  const { data } = useSWR<{ items: ConnectedApp[] }>(
+    "/api/apps?connected=1",
+    fetcher
+  );
+  const apps = (data?.items ?? []).filter((app) => app.connected);
+  const chosen = new Set(selected.map((app) => app.slug));
+
+  function toggle(app: ConnectedApp) {
+    if (chosen.has(app.slug)) {
+      onChange(selected.filter((item) => item.slug !== app.slug));
+      return;
+    }
+    onChange([...selected, { name: app.name, slug: app.slug }]);
+  }
+
+  return (
+    <div className="flex flex-col gap-1.5">
+      <Label>Apps this agent can use</Label>
+      {apps.length === 0 ? (
+        <p className="text-muted-foreground text-xs">
+          Connect apps on the Apps page to let this agent use them.
+        </p>
+      ) : (
+        <div className="flex flex-wrap gap-1.5">
+          {apps.map((app) => {
+            const on = chosen.has(app.slug);
+            return (
+              <button
+                aria-pressed={on}
+                className={cn(
+                  "flex h-8 items-center gap-1.5 rounded-full border py-0.5 pr-3 pl-1 text-xs transition-colors",
+                  on
+                    ? "border-primary/60 bg-primary/10 text-foreground"
+                    : "border-border/70 text-muted-foreground hover:text-foreground"
+                )}
+                key={app.slug}
+                onClick={() => toggle(app)}
+                type="button"
+              >
+                <span className="flex size-6 shrink-0 items-center justify-center overflow-hidden rounded-full bg-muted/60">
+                  {app.logoUrl ? (
+                    <Image
+                      alt=""
+                      className="size-full object-contain p-1"
+                      height={24}
+                      src={app.logoUrl}
+                      unoptimized
+                      width={24}
+                    />
+                  ) : (
+                    <span
+                      aria-hidden="true"
+                      className="font-semibold text-[10px]"
+                    >
+                      {app.name.slice(0, 1).toUpperCase()}
+                    </span>
+                  )}
+                </span>
+                {app.name}
+                {on ? (
+                  <Check aria-hidden="true" className="size-3.5 text-primary" />
+                ) : null}
+              </button>
+            );
+          })}
+        </div>
+      )}
+    </div>
   );
 }
