@@ -42,6 +42,7 @@ export const {
       if (user) {
         token.id = user.id as string;
         token.type = user.type;
+        token.name = user.name ?? token.name;
       }
 
       return token;

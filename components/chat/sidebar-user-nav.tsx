@@ -1,6 +1,12 @@
 "use client";
 
-import { ChevronUp } from "lucide-react";
+import {
+  ChevronUp,
+  LogOutIcon,
+  MoonIcon,
+  SettingsIcon,
+  SunIcon,
+} from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { User } from "next-auth";
@@ -37,6 +43,8 @@ export function SidebarUserNav({ user }: { user: User }) {
   const { setTheme, resolvedTheme } = useTheme();
 
   const isGuest = guestRegex.test(data?.user?.email ?? "");
+  // Signup stores "First Last"; show the name, and fall back to the email.
+  const displayName = isGuest ? "Guest" : user.name?.trim() || user.email || "";
   const handleThemeSelect = useCallback(() => {
     setTheme(resolvedTheme === "dark" ? "light" : "dark");
   }, [resolvedTheme, setTheme]);
@@ -89,7 +97,7 @@ export function SidebarUserNav({ user }: { user: User }) {
                   }}
                 />
                 <span className="truncate text-[13px]" data-testid="user-email">
-                  {isGuest ? "Guest" : user?.email}
+                  {displayName}
                 </span>
                 <ChevronUp className="ml-auto size-3.5 text-sidebar-foreground/50" />
               </SidebarMenuButton>
@@ -100,30 +108,56 @@ export function SidebarUserNav({ user }: { user: User }) {
             data-testid="user-nav-menu"
             side="top"
           >
+            {user.email && !isGuest ? (
+              <>
+                <div
+                  className="truncate px-2 py-1.5 text-[12px] text-muted-foreground"
+                  data-testid="user-nav-email"
+                >
+                  {user.email}
+                </div>
+                <DropdownMenuSeparator />
+              </>
+            ) : null}
             <DropdownMenuItem
-              className="cursor-pointer text-[13px]"
+              className="cursor-pointer gap-2 text-[13px]"
               data-testid="user-nav-item-theme"
               onSelect={handleThemeSelect}
             >
+              {resolvedTheme === "light" ? (
+                <MoonIcon className="size-4" />
+              ) : (
+                <SunIcon className="size-4" />
+              )}
               {`Toggle ${resolvedTheme === "light" ? "dark" : "light"} mode`}
             </DropdownMenuItem>
             {isGuest ? null : (
-              <DropdownMenuItem asChild data-testid="user-nav-item-settings">
+              <DropdownMenuItem
+                asChild
+                className="gap-2"
+                data-testid="user-nav-item-settings"
+              >
                 <Link
                   className="w-full cursor-pointer text-[13px]"
                   href="/settings"
                 >
+                  <SettingsIcon className="size-4" />
                   Settings
                 </Link>
               </DropdownMenuItem>
             )}
             <DropdownMenuSeparator />
-            <DropdownMenuItem asChild data-testid="user-nav-item-auth">
+            <DropdownMenuItem
+              asChild
+              className="gap-2"
+              data-testid="user-nav-item-auth"
+            >
               <button
                 className="w-full cursor-pointer text-[13px]"
                 onClick={handleAuthClick}
                 type="button"
               >
+                <LogOutIcon className="size-4" />
                 {isGuest ? "Login to your account" : "Sign out"}
               </button>
             </DropdownMenuItem>

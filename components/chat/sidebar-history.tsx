@@ -267,8 +267,8 @@ export function SidebarHistory({ user }: { user: User | undefined }) {
           </CollapsibleTrigger>
           <CollapsibleContent>
             <SidebarGroupContent>
-              {/* The history scrolls on its own, so the navigation above stays in view. */}
-              <SidebarMenu className="max-h-[55dvh] overflow-y-auto pr-1 [scrollbar-width:thin] [scrollbar-color:var(--sidebar-border)_transparent]">
+              {/* About five rows show at once; the rest scroll, so the history can be collapsed easily. */}
+              <SidebarMenu className="max-h-52 overflow-y-auto pr-1 [scrollbar-width:thin] [scrollbar-color:var(--sidebar-border)_transparent]">
                 {paginatedChatHistories
                   ? (() => {
                       const chatsFromHistory = paginatedChatHistories.flatMap(
