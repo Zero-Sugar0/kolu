@@ -978,6 +978,7 @@ export type VoiceDoNotCall = InferSelectModel<typeof voiceDoNotCall>;
 export const usageEvent = pgTable(
   "UsageEvent",
   {
+    costUsd: real("costUsd").notNull().default(0),
     createdAt: timestamp("createdAt").notNull().defaultNow(),
     id: uuid("id").primaryKey().notNull().defaultRandom(),
     kind: varchar("kind", { length: 40 }).notNull(),

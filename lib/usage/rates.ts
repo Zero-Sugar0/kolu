@@ -20,3 +20,12 @@ export const UNIT_COST_USD: Record<UsageKind, number> = {
 export function estimatedCostUsd(kind: UsageKind, quantity: number) {
   return UNIT_COST_USD[kind] * quantity;
 }
+
+// What a Forge call costs the customer: twice what the provider charges us, with a
+// 1 cent minimum so tiny lookups still cover their share of the platform.
+export const FORGE_MARKUP = 2;
+export const FORGE_MIN_CHARGE_USD = 0.01;
+
+export function forgeCustomerPriceUsd(providerCostUsd: number) {
+  return Math.max(FORGE_MIN_CHARGE_USD, FORGE_MARKUP * providerCostUsd);
+}
