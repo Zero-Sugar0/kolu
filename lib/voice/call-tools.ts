@@ -20,7 +20,6 @@ import {
 // Everything the call agent can do, for one call: the owner's connected apps
 // (Composio finds and runs the right one for each job) plus the business tools
 // a call needs. Built once per call and reused for a short time.
-const MAX_RESULT_CHARS = 4000;
 const CACHE_MS = 15 * 60 * 1000;
 const cache = new Map<string, { expires: number; tools: ToolSet }>();
 
@@ -140,6 +139,8 @@ async function callTools(call: VoiceCall): Promise<ToolSet> {
   return tools;
 }
 
+import { runTool } from "@/lib/voice/call-tool-run";
+
 // The functions to advertise to the voice agent for this call.
 export async function callFunctions(
   call: VoiceCall
@@ -147,47 +148,11 @@ export async function callFunctions(
   return callToolDefinitions(await callTools(call));
 }
 
-// Runs one function the agent asked for and returns text it can read aloud.
+// Runs one function the agent asked for, using this call's tool set.
 export async function runCallTool(
   call: VoiceCall,
   name: string,
   rawArguments: string
 ): Promise<string> {
-  const tools = await callTools(call);
-  const target = tools[name];
-  if (!target?.execute) {
-    return "There is no such function.";
-  }
-  let parsed: unknown = {};
-  try {
-    parsed = rawArguments.trim() ? JSON.parse(rawArguments) : {};
-  } catch {
-    return "The details were not in the right form. Ask the caller again.";
-  }
-  const schema = (target as { inputSchema?: unknown }).inputSchema;
-  if (schema && typeof schema === "object" && "safeParse" in schema) {
-    const checked = (schema as z.ZodType).safeParse(parsed);
-    if (!checked.success) {
-      return "Some details are missing or wrong. Ask the caller for them.";
-    }
-    parsed = checked.data;
-  }
-  try {
-    const options = {
-      context: {},
-      messages: [],
-      toolCallId: `voice-${call.id}`,
-    };
-    const result = await target.execute(parsed as never, options as never);
-    const text =
-      typeof result === "string" ? result : JSON.stringify(result ?? {});
-    return text.slice(0, MAX_RESULT_CHARS);
-  } catch (error) {
-    console.error(
-      "[voice] call tool failed",
-      name,
-      error instanceof Error ? error.name : "UnknownError"
-    );
-    return "That did not work. Tell the caller you will pass it on.";
-  }
+  return runTool(await callTools(call), call.id, name, rawArguments);
 }
