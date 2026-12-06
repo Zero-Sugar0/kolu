@@ -14,8 +14,7 @@ export const DUMMY_PASSWORD = generateDummyPassword();
 
 // Starting points that show what the agent can do with the owner's connected apps.
 export const suggestions = [
-  "Read my unread emails and draft replies to the ones that need an answer",
-  "Check my calendar for tomorrow and point out anything that clashes",
-  "Summarize my Notion page for this week's priorities",
+  "Go through my unread emails, check tomorrow's calendar for clashes, and summarize my Notion priorities for this week. Tell me what needs my attention.",
   "Start a mission to follow up with clients who have not replied this week",
+  "Turn my unread emails into a to-do list in Notion",
 ];
