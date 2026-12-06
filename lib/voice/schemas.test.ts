@@ -4,8 +4,6 @@ import { agentColumns, agentInputSchema } from "./schemas";
 
 const valid = {
   apps: [],
-  businessDescription: "Bicycle repairs",
-  businessName: "Pedal Works",
   greeting: "Hello",
   mayDo: "Book repairs",
   mayNotDo: "Quote prices",
@@ -31,13 +29,6 @@ describe("agentInputSchema", () => {
     );
     assert.equal(
       agentInputSchema.safeParse({ ...valid, think: "x:y" }).success,
-      false
-    );
-  });
-
-  it("requires the business name the caller hears", () => {
-    assert.equal(
-      agentInputSchema.safeParse({ ...valid, businessName: "  " }).success,
       false
     );
   });

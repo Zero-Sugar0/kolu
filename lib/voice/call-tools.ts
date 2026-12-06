@@ -14,6 +14,7 @@ import {
   addDoNotCall,
   appendMessage,
   getAgentById,
+  getBusinessFacts,
   isDoNotCall,
 } from "@/lib/voice/store";
 
@@ -55,7 +56,7 @@ function nativeTools(call: VoiceCall): ToolSet {
           ? await getAgentById(call.agentId)
           : undefined;
         return {
-          businessDescription: agent?.businessDescription ?? "",
+          business: await getBusinessFacts(userId),
           mayDo: agent?.mayDo ?? "",
           mayNotDo: agent?.mayNotDo ?? "",
           purpose: call.purpose ?? "",

@@ -1,5 +1,6 @@
 import "server-only";
-import type { VoiceCall } from "@/lib/db/schema";
+import type { VoiceAgent, VoiceCall } from "@/lib/db/schema";
+import type { BusinessFacts } from "@/lib/voice/business";
 import { callFunctions, runCallTool } from "@/lib/voice/call-tools";
 import { decryptSecret } from "@/lib/voice/crypto";
 import { notifyOwner } from "@/lib/voice/notify";
@@ -12,6 +13,7 @@ import {
   findNumberByE164,
   finishCall,
   getAgentById,
+  getBusinessFacts,
   getCallById,
   getVoiceAccount,
   insertCall,
@@ -63,6 +65,14 @@ async function withTools(
   };
 }
 
+// The agent with the owner's business profile, which every prompt reads from.
+async function withBusiness(
+  agent: VoiceAgent,
+  userId: string
+): Promise<VoiceAgent & { business: BusinessFacts }> {
+  return { ...agent, business: await getBusinessFacts(userId) };
+}
+
 export async function resolveCall(input: {
   callId?: string;
   callSid?: string;
@@ -86,7 +96,7 @@ export async function resolveCall(input: {
       ...account,
       callId: call.id,
       config: await withTools(
-        buildCallConfig(agent, {
+        buildCallConfig(await withBusiness(agent, call.userId), {
           brief: call.brief,
           callerNumber: call.toNumber,
           direction: "outbound",
@@ -126,7 +136,7 @@ export async function resolveCall(input: {
     ...account,
     callId: call.id,
     config: await withTools(
-      buildCallConfig(agent, {
+      buildCallConfig(await withBusiness(agent, number.userId), {
         callerNumber: input.from ?? "",
         direction: "inbound",
         now,

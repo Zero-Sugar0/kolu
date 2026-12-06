@@ -2,6 +2,7 @@
 // Pure, so it can be tested without a database.
 import type { VoiceBrief } from "@/lib/db/schema";
 import { outboundDisclosure, renderBriefSection } from "@/lib/voice/brief";
+import type { BusinessFacts } from "@/lib/voice/business";
 import type { CallToolDefinition } from "@/lib/voice/call-tool-schema";
 import {
   DEFAULT_VOICE,
@@ -12,8 +13,7 @@ import {
 
 export type AgentFields = {
   apps: { name: string; slug: string }[];
-  businessDescription: string;
-  businessName: string;
+  business: BusinessFacts;
   greeting: string;
   mayDo: string;
   mayNotDo: string;
@@ -85,7 +85,7 @@ export function buildPrompt(
   agent: AgentFields,
   call: { callerNumber: string; direction?: "inbound" | "outbound"; now: Date }
 ): string {
-  const business = clip(agent.businessName) || "the business";
+  const business = clip(agent.business.name) || "the business";
   const apps = agent.apps.map((app) => app.name.trim()).filter(Boolean);
   return [
     `You are ${clip(agent.name) || "the assistant"}, the phone assistant for ${business}.`,
@@ -95,7 +95,19 @@ export function buildPrompt(
       : `A caller phoned ${business}. You answer the call for the business.`,
     "",
     "About the business:",
-    clip(agent.businessDescription) || "(not described yet)",
+    clip(agent.business.description) || "(not described yet)",
+    ...(agent.business.hours
+      ? [`Opening hours: ${clip(agent.business.hours)}`]
+      : []),
+    ...(agent.business.address
+      ? [`Address: ${clip(agent.business.address)}`]
+      : []),
+    ...(agent.business.policies
+      ? [
+          "Policies, which you may explain as written:",
+          clip(agent.business.policies),
+        ]
+      : []),
     "",
     apps.length
       ? `Apps you can use for ${business}: ${apps.join(", ")}. Search for the action you need in one of them, then run it. You have no access to any other app.`
@@ -156,7 +168,7 @@ export function buildCallConfig(
   return {
     functions: [],
     greeting: call.brief
-      ? outboundDisclosure(agent.name, agent.businessName)
+      ? outboundDisclosure(agent.name, agent.business.name)
       : clip(agent.greeting) ||
         "Hello, thanks for calling. How can I help you today?",
     listen: {

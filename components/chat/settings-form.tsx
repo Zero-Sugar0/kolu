@@ -8,6 +8,7 @@ import {
   type SettingsActionState,
   updateProfileName,
 } from "@/app/(chat)/settings/actions";
+import { BusinessSettings } from "@/components/chat/business-settings";
 import { ChannelsSettings } from "@/components/chat/channels-settings";
 import { PasswordInput } from "@/components/chat/password-input";
 import { SidebarToggle } from "@/components/chat/sidebar-toggle";
@@ -71,7 +72,7 @@ export function SettingsForm({
   canChangePassword,
   channelStatus,
 }: {
-  activeTab: "account" | "channels";
+  activeTab: "account" | "business" | "channels";
   channelConnections: {
     createdAt: string;
     id: string;
@@ -103,7 +104,9 @@ export function SettingsForm({
           <p className="mt-1 text-sm text-muted-foreground">
             {activeTab === "channels"
               ? "Continue your Kolu conversations across messaging channels."
-              : "Manage your profile and sign-in details."}
+              : activeTab === "business"
+                ? "Tell your phone agents about the business they speak for."
+                : "Manage your profile and sign-in details."}
           </p>
         </div>
       </header>
@@ -134,9 +137,22 @@ export function SettingsForm({
         >
           Channels
         </Link>
+        <Link
+          aria-current={activeTab === "business" ? "page" : undefined}
+          className={`rounded-lg px-4 py-2 text-sm font-medium transition-colors ${
+            activeTab === "business"
+              ? "bg-background text-foreground shadow-sm"
+              : "text-muted-foreground hover:text-foreground"
+          }`}
+          href="/settings?tab=business"
+        >
+          Business
+        </Link>
       </nav>
 
-      {activeTab === "channels" ? (
+      {activeTab === "business" ? (
+        <BusinessSettings />
+      ) : activeTab === "channels" ? (
         <ChannelsSettings
           connections={channelConnections}
           status={channelStatus}

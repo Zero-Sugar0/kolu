@@ -832,6 +832,22 @@ export const voiceAgent = pgTable("VoiceAgent", {
   voice: varchar("voice", { length: 60 }).notNull(),
 });
 
+// One business profile per owner: name, what it does, hours, address and policies.
+export const voiceBusiness = pgTable("VoiceBusiness", {
+  address: text("address").notNull().default(""),
+  description: text("description").notNull().default(""),
+  hours: text("hours").notNull().default(""),
+  name: varchar("name", { length: 120 }).notNull().default(""),
+  policies: text("policies").notNull().default(""),
+  updatedAt: timestamp("updatedAt", { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+  userId: uuid("userId")
+    .primaryKey()
+    .notNull()
+    .references(() => user.id, { onDelete: "cascade" }),
+});
+
 export const voicePhoneNumber = pgTable(
   "VoicePhoneNumber",
   {
@@ -950,6 +966,7 @@ export const voiceDoNotCall = pgTable(
 
 export type VoiceAccount = InferSelectModel<typeof voiceAccount>;
 export type VoiceAgent = InferSelectModel<typeof voiceAgent>;
+export type VoiceBusiness = InferSelectModel<typeof voiceBusiness>;
 export type VoicePhoneNumber = InferSelectModel<typeof voicePhoneNumber>;
 export type VoiceCall = InferSelectModel<typeof voiceCall>;
 export type VoiceDoNotCall = InferSelectModel<typeof voiceDoNotCall>;

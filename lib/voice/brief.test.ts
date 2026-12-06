@@ -14,8 +14,13 @@ import { buildCallConfig } from "@/lib/voice/prompt";
 
 const agent = {
   apps: [],
-  businessDescription: "Clinic",
-  businessName: "Pedal Works",
+  business: {
+    address: "",
+    description: "We repair bicycles in Accra.",
+    hours: "",
+    name: "Pedal Works",
+    policies: "",
+  },
   greeting: "Hello",
   mayDo: "",
   mayNotDo: "",
