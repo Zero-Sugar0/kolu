@@ -302,43 +302,24 @@ function AgentEditor({
         />
       </div>
 
-      <fieldset className="flex flex-col gap-2">
-        <legend className="mb-2 font-medium text-sm">Voice</legend>
-        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-          {VOICE_OPTIONS.map((voice) => {
-            const selected = draft.voice === voice.id;
-            return (
-              <label
-                className={cn(
-                  "flex min-h-14 cursor-pointer flex-col justify-center gap-0.5 rounded-xl border p-3 transition-colors",
-                  selected
-                    ? "border-foreground bg-accent"
-                    : "border-border/70 hover:bg-accent/50"
-                )}
-                key={voice.id}
-              >
-                <span className="flex items-center justify-between gap-2">
-                  <span className="font-medium text-sm">{voice.label}</span>
-                  <span className="text-muted-foreground text-xs">
-                    {voice.tone}
-                  </span>
-                </span>
-                <span className="text-muted-foreground text-xs">
-                  {voice.description}
-                </span>
-                <input
-                  checked={selected}
-                  className="sr-only"
-                  name="voice"
-                  onChange={() => set("voice", voice.id)}
-                  type="radio"
-                  value={voice.id}
-                />
-              </label>
-            );
-          })}
-        </div>
-      </fieldset>
+      <div className="flex flex-col gap-1.5">
+        <Label htmlFor="agent-voice">Voice</Label>
+        <select
+          className={selectClass}
+          id="agent-voice"
+          onChange={(event) => set("voice", event.target.value)}
+          value={draft.voice}
+        >
+          {VOICE_OPTIONS.map((voice) => (
+            <option key={voice.id} value={voice.id}>
+              {voice.label}: {voice.tone}
+            </option>
+          ))}
+        </select>
+        <p className="text-muted-foreground text-xs">
+          {VOICE_OPTIONS.find((voice) => voice.id === draft.voice)?.description}
+        </p>
+      </div>
 
       <div className="flex flex-col gap-1.5">
         <Label htmlFor="agent-brain">Brain</Label>
