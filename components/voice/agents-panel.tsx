@@ -1,6 +1,8 @@
 // biome-ignore-all lint/performance/noJsxPropsBind: handlers are inline on purpose in these short lists; each row re-renders cheaply.
 "use client";
 
+import { Check } from "lucide-react";
+import Image from "next/image";
 import { useState } from "react";
 import { toast } from "sonner";
 import useSWR from "swr";
@@ -488,38 +490,49 @@ function AppPicker({
     <div className="flex flex-col gap-1.5">
       <Label>Apps this agent can use</Label>
       {apps.length === 0 ? (
-        <p className="text-muted-foreground text-sm">
-          No apps are connected yet. Connect them on the Apps page, then come
-          back to pick the ones this agent can use.
+        <p className="text-muted-foreground text-xs">
+          Connect apps on the Apps page to let this agent use them.
         </p>
       ) : (
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap gap-1.5">
           {apps.map((app) => {
             const on = chosen.has(app.slug);
             return (
               <button
                 aria-pressed={on}
                 className={cn(
-                  "flex items-center gap-2 rounded-lg border px-3 py-1.5 text-sm",
+                  "flex h-8 items-center gap-1.5 rounded-full border py-0.5 pr-3 pl-1 text-xs transition-colors",
                   on
-                    ? "border-primary bg-primary/10 text-foreground"
-                    : "border-border text-muted-foreground hover:text-foreground"
+                    ? "border-primary/60 bg-primary/10 text-foreground"
+                    : "border-border/70 text-muted-foreground hover:text-foreground"
                 )}
                 key={app.slug}
                 onClick={() => toggle(app)}
                 type="button"
               >
-                {app.logoUrl ? (
-                  // biome-ignore lint/performance/noImgElement: logos come from Composio's CDN.
-                  <img
-                    alt=""
-                    className="size-5 object-contain"
-                    height={20}
-                    src={app.logoUrl}
-                    width={20}
-                  />
-                ) : null}
+                <span className="flex size-6 shrink-0 items-center justify-center overflow-hidden rounded-full bg-muted/60">
+                  {app.logoUrl ? (
+                    <Image
+                      alt=""
+                      className="size-full object-contain p-1"
+                      height={24}
+                      src={app.logoUrl}
+                      unoptimized
+                      width={24}
+                    />
+                  ) : (
+                    <span
+                      aria-hidden="true"
+                      className="font-semibold text-[10px]"
+                    >
+                      {app.name.slice(0, 1).toUpperCase()}
+                    </span>
+                  )}
+                </span>
                 {app.name}
+                {on ? (
+                  <Check aria-hidden="true" className="size-3.5 text-primary" />
+                ) : null}
               </button>
             );
           })}
