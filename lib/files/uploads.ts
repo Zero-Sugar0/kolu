@@ -3,86 +3,164 @@ import "server-only";
 import { get } from "@vercel/blob";
 import type { ChatMessage } from "@/lib/types";
 
-// Uploads live in a private blob store. Each owner's files sit under their own
-// folder, and are served only to that owner through /api/files.
+// Every file the app keeps lives in one private blob store, under its owner's
+// folder. Files are served only to that owner through /api/files, never by a
+// public link.
 const BASE_PATH = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
 const FILES_ROUTE = `${BASE_PATH}/api/files/`;
-const MAX_BYTES = 5 * 1024 * 1024;
 
-export function uploadFolder(userId: string) {
-  return `uploads/${userId}/`;
+export const OWNED_FOLDERS = ["uploads", "agent-files", "channels"] as const;
+export type OwnedFolder = (typeof OWNED_FOLDERS)[number];
+
+// The largest file the app stores or reads back.
+export const MAX_FILE_BYTES = 10 * 1024 * 1024;
+
+// The model receives at most this many files, and this many bytes, per request.
+// Each file is sent as base64, so the request grows by about a third more than
+// the bytes. Older files are described in text rather than sent again.
+export const MAX_INLINE_FILES = 6;
+export const MAX_INLINE_BYTES = 12 * 1024 * 1024;
+
+export function ownedFolder(folder: OwnedFolder, userId: string) {
+  return `${folder}/${userId}/`;
 }
 
-// The URL a chat message keeps for an upload. Only the owner's session can open it.
-export function uploadUrl(pathname: string) {
+export function uploadFolder(userId: string) {
+  return ownedFolder("uploads", userId);
+}
+
+// The URL a chat message keeps for a stored file. Only the owner's session can open it.
+export function ownedFileUrl(pathname: string) {
   return `${FILES_ROUTE}${pathname}`;
 }
 
-// The blob pathname for a route path, when it is safely inside this owner's folder.
+export function isOwnedFileUrl(url: string) {
+  return url.startsWith(FILES_ROUTE);
+}
+
+// The blob pathname for a route path, when it is safely inside this owner's folders.
 export function ownedPathname(routePath: string, userId: string) {
-  const pathname = routePath
-    .split("/")
-    .map((part) => decodeURIComponent(part))
-    .join("/");
-  if (
-    !pathname.startsWith(uploadFolder(userId)) ||
-    pathname.split("/").some((part) => part === "" || part === "..")
-  ) {
+  try {
+    const pathname = routePath
+      .split("/")
+      .map((part) => decodeURIComponent(part))
+      .join("/");
+    const inOwnFolder = OWNED_FOLDERS.some((folder) =>
+      pathname.startsWith(ownedFolder(folder, userId))
+    );
+    if (
+      !inOwnFolder ||
+      pathname.split("/").some((part) => part === "" || part === "..")
+    ) {
+      return null;
+    }
+    return pathname;
+  } catch {
     return null;
   }
-  return pathname;
 }
 
-// The model cannot fetch a private URL, so the server reads each upload the
-// owner attached and sends the bytes instead. The stored message is unchanged.
-export function inlineUploadedFiles(
-  messages: ChatMessage[],
-  userId: string
-): Promise<ChatMessage[]> {
-  return Promise.all(
-    messages.map(async (message) => ({
-      ...message,
-      parts: await Promise.all(
-        message.parts.map(async (part) => {
-          if (part.type !== "file" || !part.url.startsWith(FILES_ROUTE)) {
-            return part;
-          }
-          const pathname = ownedPathname(
-            part.url.slice(FILES_ROUTE.length),
-            userId
-          );
-          const bytes = pathname ? await readUpload(pathname) : null;
-          if (!bytes) {
-            return {
-              text: "[An attachment could not be read.]",
-              type: "text" as const,
-            };
-          }
-          return {
-            ...part,
-            url: `data:${bytes.contentType};base64,${bytes.base64}`,
-          };
-        })
-      ),
-    }))
-  );
-}
-
-async function readUpload(pathname: string) {
+// Reads a stored file as bytes. Returns null when it is missing, unreadable or too large.
+export async function readOwnedFile(pathname: string) {
   try {
     const result = await get(pathname, { access: "private" });
     if (result?.statusCode !== 200) {
       return null;
     }
-    const buffer = Buffer.from(await new Response(result.stream).arrayBuffer());
-    if (buffer.byteLength > MAX_BYTES) {
+    const data = Buffer.from(await new Response(result.stream).arrayBuffer());
+    if (data.byteLength > MAX_FILE_BYTES) {
       return null;
     }
-    return {
-      base64: buffer.toString("base64"),
-      contentType: result.blob.contentType,
-    };
+    return { contentType: result.blob.contentType, data };
   } catch {
     return null;
   }
+}
+
+// Decides which files fit the per-request limits. Input is sizes, newest first, and
+// the result marks each file as included. Pure, so the budget is tested directly.
+export function withinInlineBudget(
+  sizes: number[],
+  maxFiles = MAX_INLINE_FILES,
+  maxBytes = MAX_INLINE_BYTES
+): boolean[] {
+  let total = 0;
+  return sizes.map((size, index) => {
+    if (index >= maxFiles || total + size > maxBytes) {
+      return false;
+    }
+    total += size;
+    return true;
+  });
+}
+
+// Reads the owner's files named by URL and returns a data URL for each one the model
+// can see. Newest files come first in `urls`, so they win the budget. A null value
+// means the file could not be read; a missing key means it was left out for size.
+export async function inlineFileUrls(
+  urls: string[],
+  userId: string
+): Promise<Map<string, string | null>> {
+  const candidates = [...new Set(urls)]
+    .filter((url) => isOwnedFileUrl(url))
+    .slice(0, MAX_INLINE_FILES);
+  const loaded = await Promise.all(
+    candidates.map(async (url) => {
+      const pathname = ownedPathname(url.slice(FILES_ROUTE.length), userId);
+      return { file: pathname ? await readOwnedFile(pathname) : null, url };
+    })
+  );
+  const included = withinInlineBudget(
+    loaded.map(({ file }) => file?.data.byteLength ?? 0)
+  );
+  const result = new Map<string, string | null>();
+  loaded.forEach(({ file, url }, index) => {
+    if (!file) {
+      result.set(url, null);
+    } else if (included[index]) {
+      result.set(
+        url,
+        `data:${file.contentType};base64,${file.data.toString("base64")}`
+      );
+    }
+  });
+  return result;
+}
+
+const OMITTED_TEXT =
+  "[An earlier attachment is not included, to keep this chat within the model's limits. Ask the person to send it again if it is needed.]";
+const UNREADABLE_TEXT = "[An attachment could not be read.]";
+
+// Replaces the owner's file links with bytes for the model. The stored message is
+// unchanged. Only the newest messages reach this point, because the caller trims
+// the history first.
+export async function inlineUploadedFiles(
+  messages: ChatMessage[],
+  userId: string
+): Promise<ChatMessage[]> {
+  const urls: string[] = [];
+  for (let index = messages.length - 1; index >= 0; index -= 1) {
+    for (const part of messages[index].parts) {
+      if (part.type === "file") {
+        urls.push(part.url);
+      }
+    }
+  }
+  const inlined = await inlineFileUrls(urls, userId);
+  return messages.map((message) => ({
+    ...message,
+    parts: message.parts.map((part) => {
+      if (part.type !== "file" || !isOwnedFileUrl(part.url)) {
+        return part;
+      }
+      const data = inlined.get(part.url);
+      if (data === null) {
+        return { text: UNREADABLE_TEXT, type: "text" as const };
+      }
+      if (data === undefined) {
+        return { text: OMITTED_TEXT, type: "text" as const };
+      }
+      return { ...part, url: data };
+    }),
+  }));
 }

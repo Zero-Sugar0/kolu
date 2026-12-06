@@ -1,5 +1,6 @@
 import "server-only";
 
+import { randomUUID } from "node:crypto";
 import { put } from "@vercel/blob";
 import { gateway, transcribe } from "ai";
 import type { Attachment } from "chat";
@@ -12,6 +13,7 @@ import {
   isWithinAttachmentLimit,
   type TranscriptOutcome,
 } from "@/lib/channels/attachment-rules";
+import { ownedFileUrl, ownedFolder } from "@/lib/files/uploads";
 
 // Files sent through a channel are stored like files uploaded on the web: in
 // Vercel Blob, referenced from the message's parts. Voice notes are transcribed
@@ -98,7 +100,8 @@ async function transcribeVoice(data: Buffer): Promise<TranscriptOutcome> {
 // Returns null when the file cannot be saved (too large, or the download failed).
 // The caller records that, so the conversation stays honest about what arrived.
 export async function storeInboundAttachment(
-  file: Attachment
+  file: Attachment,
+  userId: string
 ): Promise<StoredAttachment | null> {
   const data = await downloadAttachment(file);
   if (!(data && isWithinAttachmentLimit(data.byteLength))) {
@@ -121,14 +124,11 @@ export async function storeInboundAttachment(
   const safeName = stored.name.replace(/[^a-zA-Z0-9._-]/g, "_");
 
   try {
-    const blob = await put(
-      `channels/${safeName}`,
-      new Blob([stored.data], { type: mediaType }),
-      {
-        access: "public",
-        contentType: mediaType,
-      }
-    );
+    const pathname = `${ownedFolder("channels", userId)}${randomUUID()}-${safeName}`;
+    await put(pathname, new Blob([stored.data], { type: mediaType }), {
+      access: "private",
+      contentType: mediaType,
+    });
     const transcript = kind === "audio" ? await transcribeVoice(data) : null;
     const readable =
       kind !== "image" || (prepared !== null && isModelImageType(mediaType));
@@ -138,7 +138,7 @@ export async function storeInboundAttachment(
       name: stored.name,
       readable,
       transcript,
-      url: blob.url,
+      url: ownedFileUrl(pathname),
     };
   } catch (error) {
     console.error("[channels] attachment store failed", {

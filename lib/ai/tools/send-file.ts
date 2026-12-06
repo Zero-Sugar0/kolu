@@ -13,9 +13,11 @@ import type { ChatMessage } from "@/lib/types";
 export function createSendFileTool({
   dataStream,
   onFile,
+  userId,
 }: {
   dataStream?: UIMessageStreamWriter<ChatMessage>;
   onFile?: (file: StoredAgentFile) => void;
+  userId: string;
 }) {
   return tool({
     description:
@@ -26,6 +28,7 @@ export function createSendFileTool({
         encoding,
         mediaType: mediaType as AgentFileMediaType,
         name,
+        userId,
       });
       dataStream?.write({
         mediaType: file.mediaType,
@@ -33,7 +36,7 @@ export function createSendFileTool({
         url: file.url,
       });
       onFile?.(file);
-      return { name: file.name, ok: true, size: file.size, url: file.url };
+      return { name: file.name, ok: true, size: file.size };
     },
     inputSchema: z.object({
       content: z.string().min(1).describe("The file's content."),

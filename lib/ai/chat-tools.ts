@@ -61,7 +61,7 @@ export function buildChatTools({
   return {
     createDocument: createDocument({ dataStream, modelId, session }),
     editDocument: editDocument({ dataStream, session }),
-    sendFile: createSendFileTool({ dataStream }),
+    sendFile: createSendFileTool({ dataStream, userId }),
     ...createBusinessTools(userId, timeZone),
     ...createMemoryFileTools(userId),
     ...createReportTools(userId),

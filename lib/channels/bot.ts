@@ -57,6 +57,11 @@ import {
 import { db, saveMessages, setLastChatId } from "@/lib/db/queries";
 import { channelConnection, type DBMessage, message } from "@/lib/db/schema";
 import type { StoredAgentFile } from "@/lib/files/agent-files";
+import {
+  inlineFileUrls,
+  isOwnedFileUrl,
+  readOwnedFile,
+} from "@/lib/files/uploads";
 
 const MAX_INBOUND_CHARS = 6000;
 const MAX_HISTORY_MESSAGES = 24;
@@ -80,7 +85,31 @@ function getProvider(threadId: string): ChannelProvider | null {
   return providerForThreadId(threadId);
 }
 
-function imagePartsFrom(parts: DBMessage["parts"]) {
+// The owner's files the model may see for this turn, keyed by URL. Missing or null
+// entries are left out, so the reply never sends a link the model cannot open.
+function imageUrlsFrom(parts: DBMessage["parts"]): string[] {
+  if (!Array.isArray(parts)) {
+    return [];
+  }
+  return parts.flatMap((part) =>
+    part &&
+    typeof part === "object" &&
+    "type" in part &&
+    part.type === "file" &&
+    "mediaType" in part &&
+    typeof part.mediaType === "string" &&
+    isModelImageType(part.mediaType) &&
+    "url" in part &&
+    typeof part.url === "string"
+      ? [part.url]
+      : []
+  );
+}
+
+function imagePartsFrom(
+  parts: DBMessage["parts"],
+  inlined: Map<string, string | null>
+) {
   if (!Array.isArray(parts)) {
     return [];
   }
@@ -96,7 +125,8 @@ function imagePartsFrom(parts: DBMessage["parts"]) {
       "url" in part &&
       typeof part.url === "string"
     ) {
-      return [{ image: part.url, type: "image" as const }];
+      const image = isOwnedFileUrl(part.url) ? inlined.get(part.url) : part.url;
+      return image ? [{ image, type: "image" as const }] : [];
     }
     return [];
   });
@@ -237,7 +267,9 @@ async function handleChannelMessage(
   });
   await setLastChatId({ chatId, userId: existing.userId });
   const received = incoming.attachments ?? [];
-  const stored = await Promise.all(received.map(storeInboundAttachment));
+  const stored = await Promise.all(
+    received.map((file) => storeInboundAttachment(file, existing.userId))
+  );
   const fileParts: {
     mediaType: string;
     name: string;
@@ -300,11 +332,19 @@ async function handleChannelMessage(
       .where(eq(message.chatId, chatId))
       .orderBy(desc(message.createdAt))
       .limit(MAX_HISTORY_MESSAGES);
+    // Newest first, so the newest images win the per-request budget.
+    const inlined = await inlineFileUrls(
+      history.flatMap((entry) =>
+        entry.role === "user" ? imageUrlsFrom(entry.parts) : []
+      ),
+      existing.userId
+    );
     const prompt = history
       .reverse()
       .map((entry): ModelMessage => {
         const text = textFromParts(entry.parts);
-        const images = entry.role === "user" ? imagePartsFrom(entry.parts) : [];
+        const images =
+          entry.role === "user" ? imagePartsFrom(entry.parts, inlined) : [];
         if (entry.role === "assistant") {
           return { content: text, role: "assistant" };
         }
@@ -335,6 +375,7 @@ async function handleChannelMessage(
           onFile: (file) => {
             producedFiles.push(file);
           },
+          userId: existing.userId,
         }),
       },
     });
@@ -450,12 +491,15 @@ async function deliverFiles(
   const uploads = await Promise.all(
     files.map(async (file) => {
       try {
-        const response = await fetch(file.url);
-        if (!response.ok) {
-          throw new Error(`file fetch ${response.status}`);
+        const stored = await readOwnedFile(file.pathname);
+        if (!stored) {
+          throw new Error("file read failed");
         }
-        const data = Buffer.from(await response.arrayBuffer());
-        return { data, filename: file.name, mimeType: file.mediaType };
+        return {
+          data: stored.data,
+          filename: file.name,
+          mimeType: file.mediaType,
+        };
       } catch (error) {
         console.error("[channels] file fetch failed", {
           errorName: error instanceof Error ? error.name : "UnknownError",
@@ -465,9 +509,9 @@ async function deliverFiles(
     })
   );
   const delivered = uploads.flatMap((upload) => (upload ? [upload] : []));
-  const links = files
+  const failed = files
     .filter((_, index) => uploads[index] === null)
-    .map((file) => `${file.name}: ${file.url}`);
+    .map((file) => `${file.name} could not be attached.`);
   const caption =
     files.length === 1
       ? `Here is ${files[0].name}.`
@@ -476,10 +520,12 @@ async function deliverFiles(
     if (delivered.length > 0) {
       await thread.post({
         files: delivered,
-        markdown: links.length ? `${caption}\n\n${links.join("\n")}` : caption,
+        markdown: failed.length
+          ? `${caption}\n\n${failed.join("\n")}`
+          : caption,
       });
     } else {
-      await thread.post(`${caption}\n\n${links.join("\n")}`);
+      await thread.post(`${caption}\n\n${failed.join("\n")}`);
     }
   } catch (error) {
     console.error("[channels] file delivery failed", {
@@ -487,7 +533,7 @@ async function deliverFiles(
     });
     await thread
       .post(
-        `${caption}\n\n${files.map((f) => `${f.name}: ${f.url}`).join("\n")}`
+        `${caption}\n\n${files.map((f) => `${f.name} could not be attached.`).join("\n")}`
       )
       .catch(() => undefined);
   }
