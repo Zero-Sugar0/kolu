@@ -1,18 +1,19 @@
 // biome-ignore-all lint/performance/noJsxPropsBind: handlers are inline on purpose in these short lists; each row re-renders cheaply.
 "use client";
 
-import { PhoneCall, XIcon } from "lucide-react";
+import { PhoneCall } from "lucide-react";
 import { useState } from "react";
 import useSWR from "swr";
 import { Button } from "@/components/ui/button";
 import {
-  Sheet,
-  SheetClose,
-  SheetContent,
-  SheetDescription,
-  SheetHeader,
-  SheetTitle,
-} from "@/components/ui/sheet";
+  Drawer,
+  DrawerClose,
+  DrawerContent,
+  DrawerDescription,
+  DrawerFooter,
+  DrawerHeader,
+  DrawerTitle,
+} from "@/components/ui/drawer";
 import { SidebarTrigger } from "@/components/ui/sidebar";
 import { AgentsPanel } from "@/components/voice/agents-panel";
 import { NumbersPanel } from "@/components/voice/numbers-panel";
@@ -257,45 +258,11 @@ function CallSheet({
     : "Call";
 
   return (
-    <Sheet onOpenChange={(open) => !open && onClose()} open={Boolean(callId)}>
-      <SheetContent
-        className="flex h-[70dvh] flex-col gap-0 rounded-t-2xl p-0 sm:mx-auto sm:max-w-2xl"
-        showCloseButton={false}
-        side="bottom"
-      >
-        <div
-          aria-hidden="true"
-          className="mx-auto mt-2 h-1 w-10 shrink-0 rounded-full bg-muted-foreground/30"
-        />
-        <SheetHeader className="gap-1 border-border/60 border-b px-5 pt-3 pb-4 text-left">
-          <div className="flex items-center justify-between gap-3">
-            <SheetTitle className="truncate font-semibold text-lg tabular-nums">
-              {title}
-            </SheetTitle>
-            <div className="flex shrink-0 items-center gap-2">
-              {data ? (
-                <span
-                  className={cn(
-                    "rounded-full px-2.5 py-1 text-xs",
-                    STATUS_TONE[data.call.status]
-                  )}
-                >
-                  {STATUS_LABEL[data.call.status] ?? data.call.status}
-                </span>
-              ) : null}
-              <SheetClose asChild>
-                <Button
-                  aria-label="Close call details"
-                  size="icon-sm"
-                  type="button"
-                  variant="ghost"
-                >
-                  <XIcon aria-hidden="true" className="size-4" />
-                </Button>
-              </SheetClose>
-            </div>
-          </div>
-          <SheetDescription className="text-xs">
+    <Drawer onOpenChange={(open) => !open && onClose()} open={Boolean(callId)}>
+      <DrawerContent className="h-[70dvh] sm:mx-auto sm:max-w-2xl">
+        <DrawerHeader>
+          <DrawerTitle className="truncate tabular-nums">{title}</DrawerTitle>
+          <DrawerDescription>
             {data
               ? [
                   data.direction === "inbound" ? "Inbound" : "Outbound",
@@ -304,8 +271,18 @@ function CallSheet({
                   formatDuration(data.call.durationSeconds),
                 ].join(" · ")
               : "Loading…"}
-          </SheetDescription>
-        </SheetHeader>
+          </DrawerDescription>
+          {data ? (
+            <span
+              className={cn(
+                "mx-auto mt-1 w-fit rounded-full px-2.5 py-1 text-xs",
+                STATUS_TONE[data.call.status]
+              )}
+            >
+              {STATUS_LABEL[data.call.status] ?? data.call.status}
+            </span>
+          ) : null}
+        </DrawerHeader>
 
         {data ? (
           <>
@@ -402,7 +379,14 @@ function CallSheet({
         ) : (
           <p className="p-5 text-muted-foreground text-sm">Loading…</p>
         )}
-      </SheetContent>
-    </Sheet>
+        <DrawerFooter>
+          <DrawerClose asChild>
+            <Button className="w-full" type="button" variant="outline">
+              Close
+            </Button>
+          </DrawerClose>
+        </DrawerFooter>
+      </DrawerContent>
+    </Drawer>
   );
 }
