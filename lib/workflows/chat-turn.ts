@@ -2,8 +2,8 @@ import { type ModelCallStreamPart, WorkflowAgent } from "@ai-sdk/workflow";
 import { isStepCount, type ModelMessage } from "ai";
 import { getWorkflowMetadata, getWritable } from "workflow";
 import type { ChatToolContext } from "@/lib/ai/chat-tools";
+import { withToolFinderFor } from "@/lib/ai/guest-tools";
 import { formatModelError } from "@/lib/ai/model-errors";
-import { withToolFinder } from "@/lib/ai/tool-pool";
 import { chuskyApprovalRules } from "@/lib/ai/tools/chuskybrowser/approval-rules";
 import {
   bridgeToolManifest,
@@ -32,10 +32,11 @@ export async function durableChatTurn(input: DurableChatInput) {
   "use workflow";
 
   const { workflowRunId } = getWorkflowMetadata();
-  const tools = withToolFinder(
+  const tools = withToolFinderFor(
     bridgeToolManifest(input.manifest, (args) =>
       runChatToolStep({ context: input.context, ...args })
-    )
+    ),
+    input.context.userType
   );
 
   const agent = new WorkflowAgent({

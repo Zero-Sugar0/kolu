@@ -3,6 +3,7 @@ import "server-only";
 import type { ToolSet, UIMessageStreamWriter } from "ai";
 import type { Session } from "next-auth";
 import type { UserType } from "@/app/(auth)/auth";
+import { toolsForUserType } from "@/lib/ai/guest-tools";
 import type { SubagentProviderOptions } from "@/lib/ai/subagents/agents";
 import { createBusinessTools } from "@/lib/ai/tools/business";
 import {
@@ -58,7 +59,7 @@ export function buildChatTools({
   const { chatId, modelId, providerOptions, supportsTools, timeZone, userId } =
     context;
 
-  return {
+  const tools: ToolSet = {
     createDocument: createDocument({ dataStream, modelId, session }),
     editDocument: editDocument({ dataStream, session }),
     sendFile: createSendFileTool({ dataStream, userId }),
@@ -89,4 +90,5 @@ export function buildChatTools({
     requestSuggestions: requestSuggestions({ dataStream, modelId, session }),
     updateDocument: updateDocument({ dataStream, modelId, session }),
   };
+  return toolsForUserType(tools, context.userType);
 }

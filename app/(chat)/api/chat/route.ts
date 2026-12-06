@@ -16,6 +16,7 @@ import { auth, type UserType } from "@/app/(auth)/auth";
 import { buildChatTools, type ChatToolContext } from "@/lib/ai/chat-tools";
 import { entitlementsByUserType } from "@/lib/ai/entitlements";
 import { generateTitleFromUserMessage } from "@/lib/ai/generate-title";
+import { withToolFinderFor } from "@/lib/ai/guest-tools";
 import { trimHistory } from "@/lib/ai/history";
 import { formatModelError } from "@/lib/ai/model-errors";
 import {
@@ -29,11 +30,7 @@ import {
 import { toPersistedParts } from "@/lib/ai/persisted-parts";
 import { type RequestHints, systemPrompt } from "@/lib/ai/prompts";
 import { getLanguageModel } from "@/lib/ai/providers";
-import {
-  poolPrepareStep,
-  toolHintsPrompt,
-  withToolFinder,
-} from "@/lib/ai/tool-pool";
+import { poolPrepareStep, toolHintsPrompt } from "@/lib/ai/tool-pool";
 import { getAppsAgentTools } from "@/lib/ai/tools/apps";
 import {
   CHUSKY_ENABLED,
@@ -326,7 +323,9 @@ export async function POST(request: Request) {
         userId: session.user.id,
         userType,
       };
-      const appsForPrompt = await getAppsAgentTools(session.user.id);
+      // Guests never get the Apps tools, so the agent does not see them at all.
+      const appsForPrompt =
+        userType === "guest" ? {} : await getAppsAgentTools(session.user.id);
       await ensureDefaultMemoryFiles(session.user.id);
       const memoryFiles = await listMemoryFiles(session.user.id);
       const manifest = await resolveToolManifestStep(durableContext);
@@ -336,6 +335,7 @@ export async function POST(request: Request) {
       });
       const instructions = systemPrompt({
         hasAppsTools: Object.keys(appsForPrompt).length > 0,
+        isGuest: userType === "guest",
         memoryFiles,
         requestHints,
         supportsTools,
@@ -493,9 +493,11 @@ export async function POST(request: Request) {
           clearHealthCheckTimer();
         };
 
-        const appsTools = supportsTools
-          ? await getAppsAgentTools(session.user.id)
-          : {};
+        // Guests never get the Apps tools, so the agent does not see them at all.
+        const appsTools =
+          supportsTools && userType !== "guest"
+            ? await getAppsAgentTools(session.user.id)
+            : {};
         let memoryFiles: Awaited<ReturnType<typeof listMemoryFiles>> = [];
         if (supportsTools) {
           await ensureDefaultMemoryFiles(session.user.id);
@@ -524,7 +526,7 @@ export async function POST(request: Request) {
           dataStream,
           session,
         });
-        const tools = withToolFinder(registeredTools);
+        const tools = withToolFinderFor(registeredTools, userType);
 
         const result = streamText({
           // The client's Stop aborts this request, which stops the model call.
@@ -534,6 +536,7 @@ export async function POST(request: Request) {
           // makes the provider reject the whole request.
           instructions: systemPrompt({
             hasAppsTools: Object.keys(appsTools).length > 0,
+            isGuest: userType === "guest",
             memoryFiles,
             requestHints,
             supportsTools,

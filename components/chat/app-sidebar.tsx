@@ -87,6 +87,8 @@ export function AppSidebar({ user }: { user: User | undefined }) {
   const pathname = usePathname();
   const { setOpen, setOpenMobile, toggleSidebar } = useSidebar();
   const { mutate } = useSWRConfig();
+  // Guests have a session, but only new chat, history and delete are for them.
+  const member = Boolean(user) && user?.type !== "guest";
   const onWorkbookPage = pathname.replace(/\/$/, "").startsWith("/workbook");
   const [showDeleteAllDialog, setShowDeleteAllDialog] = useState(false);
   const [workbookOpen, setWorkbookOpen] = useState(onWorkbookPage);
@@ -183,7 +185,7 @@ export function AppSidebar({ user }: { user: User | undefined }) {
                     <span className="font-medium">New chat</span>
                   </SidebarMenuButton>
                 </SidebarMenuItem>
-                {user ? (
+                {member ? (
                   <SidebarMenuItem>
                     <SidebarMenuButton
                       asChild
@@ -198,7 +200,7 @@ export function AppSidebar({ user }: { user: User | undefined }) {
                     </SidebarMenuButton>
                   </SidebarMenuItem>
                 ) : null}
-                {user ? (
+                {member ? (
                   <SidebarMenuItem>
                     <SidebarMenuButton
                       asChild
@@ -215,7 +217,7 @@ export function AppSidebar({ user }: { user: User | undefined }) {
                     </SidebarMenuButton>
                   </SidebarMenuItem>
                 ) : null}
-                {user ? (
+                {member ? (
                   <SidebarMenuItem>
                     <SidebarMenuButton
                       asChild
@@ -232,7 +234,7 @@ export function AppSidebar({ user }: { user: User | undefined }) {
                     </SidebarMenuButton>
                   </SidebarMenuItem>
                 ) : null}
-                {user ? (
+                {member ? (
                   <SidebarMenuItem>
                     <SidebarMenuButton
                       asChild
@@ -247,7 +249,7 @@ export function AppSidebar({ user }: { user: User | undefined }) {
                     </SidebarMenuButton>
                   </SidebarMenuItem>
                 ) : null}
-                {user ? (
+                {member ? (
                   <SidebarMenuItem>
                     <SidebarMenuButton
                       aria-expanded={workbookOpen}

@@ -27,9 +27,11 @@ async function buildToolsForStep(
   context: ChatToolContext,
   dataStream: UIMessageStreamWriter<ChatMessage> | null
 ) {
-  const apps = context.supportsTools
-    ? await getAppsAgentTools(context.userId)
-    : {};
+  // Guests never get the Apps tools.
+  const apps =
+    context.supportsTools && context.userType !== "guest"
+      ? await getAppsAgentTools(context.userId)
+      : {};
   // Tools only read session.user, so a minimal session stands in for the
   // request's session inside a step.
   const session = {
