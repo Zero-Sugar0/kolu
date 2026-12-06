@@ -1,6 +1,11 @@
 // The messaging channels Kolu can link. Pure, so the database schema, the bot,
 // and the Settings page all read the same list.
-export const CHANNEL_PROVIDERS = ["slack", "telegram", "imessage"] as const;
+export const CHANNEL_PROVIDERS = [
+  "slack",
+  "telegram",
+  "imessage",
+  "whatsapp",
+] as const;
 
 export type ChannelProvider = (typeof CHANNEL_PROVIDERS)[number];
 
@@ -10,6 +15,7 @@ const THREAD_PREFIX_PROVIDERS: Record<string, ChannelProvider> = {
   photon: "imessage",
   slack: "slack",
   telegram: "telegram",
+  whatsapp: "whatsapp",
 };
 
 export function providerForThreadId(threadId: string): ChannelProvider | null {
@@ -44,4 +50,17 @@ export function normalizeIMessageNumber(
   }
   const compact = raw.trim().replace(/[\s\-().]/g, "");
   return /^\+[1-9]\d{6,14}$/.test(compact) ? compact : null;
+}
+
+// WhatsApp Business Cloud needs its access token, app secret, phone number ID and
+// verify token. The adapter reads them from the environment itself.
+export function whatsappConfigured(
+  env: Record<string, string | undefined> = process.env
+): boolean {
+  return Boolean(
+    env.WHATSAPP_ACCESS_TOKEN &&
+      env.WHATSAPP_APP_SECRET &&
+      env.WHATSAPP_PHONE_NUMBER_ID &&
+      env.WHATSAPP_VERIFY_TOKEN
+  );
 }
