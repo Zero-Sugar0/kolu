@@ -52,6 +52,10 @@ type Flow = {
   ) => Promise<{ eventData: unknown; timeout: boolean }>;
 };
 
+// A paused mission looks at its status this often. If a resume signal is lost,
+// the run wakes here and sees the change, so it never waits longer than this.
+const PAUSED_POLL: Duration = "15m";
+
 function minutesDuration(count: number): Duration {
   return `${Math.max(1, Math.floor(count))}m` as Duration;
 }
@@ -205,7 +209,9 @@ async function waitForSignal(
   const result = await flow.wait(
     "signal",
     missionSignalToken(missionId),
-    cycleEveryMinutes === null ? "7d" : minutesDuration(cycleEveryMinutes)
+    cycleEveryMinutes === null
+      ? PAUSED_POLL
+      : minutesDuration(cycleEveryMinutes)
   );
   // A timeout means the cycle is due, or a paused mission should look again.
   if (result.timeout) {

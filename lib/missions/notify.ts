@@ -1,6 +1,7 @@
 import "server-only";
 
 import { randomUUID } from "node:crypto";
+import { postToOwnerChannel } from "@/lib/channels/owner-notify";
 import { saveMessages } from "@/lib/db/queries";
 import { getMission, recordMissionEvent } from "@/lib/missions/store";
 
@@ -40,17 +41,5 @@ export async function notifyOwner({
     }
   }
 
-  try {
-    const { getPreferredChannelForUser, postChannelUpdate } = await import(
-      "@/lib/channels/bot"
-    );
-    const preferred = await getPreferredChannelForUser(userId);
-    if (preferred?.threadId) {
-      await postChannelUpdate({ text, threadId: preferred.threadId });
-    }
-  } catch (error) {
-    console.error("[missions] Unable to post the owner notice", {
-      errorName: error instanceof Error ? error.name : "UnknownError",
-    });
-  }
+  await postToOwnerChannel({ scope: "missions", text, userId });
 }
