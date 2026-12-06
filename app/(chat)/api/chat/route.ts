@@ -61,6 +61,7 @@ import { KoluError } from "@/lib/errors";
 import { inlineUploadedFiles } from "@/lib/files/uploads";
 import { checkIpRateLimit } from "@/lib/ratelimit";
 import type { ChatMessage, WaitingStatusData } from "@/lib/types";
+import { recordUsage } from "@/lib/usage/usage";
 import { convertToUIMessages, generateUUID } from "@/lib/utils";
 import { createChatChunkTransform } from "@/lib/workflows/chat-chunks";
 import { durableChatTurn } from "@/lib/workflows/chat-turn";
@@ -235,6 +236,11 @@ export async function POST(request: Request) {
     };
 
     if (message?.role === "user") {
+      await recordUsage({
+        kind: "chat_message",
+        quantity: 1,
+        userId: session.user.id,
+      });
       await saveMessages({
         messages: [
           {

@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  ChartColumnIcon,
   ChevronUp,
   LogOutIcon,
   MoonIcon,
@@ -131,6 +132,21 @@ export function SidebarUserNav({ user }: { user: User }) {
               )}
               {`Toggle ${resolvedTheme === "light" ? "dark" : "light"} mode`}
             </DropdownMenuItem>
+            {isGuest ? null : (
+              <DropdownMenuItem
+                asChild
+                className="gap-2"
+                data-testid="user-nav-item-usage"
+              >
+                <Link
+                  className="w-full cursor-pointer text-[13px]"
+                  href="/usage"
+                >
+                  <ChartColumnIcon className="size-4" />
+                  Usage
+                </Link>
+              </DropdownMenuItem>
+            )}
             {isGuest ? null : (
               <DropdownMenuItem
                 asChild

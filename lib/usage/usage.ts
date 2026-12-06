@@ -1,0 +1,125 @@
+import "server-only";
+
+import { and, eq, gte, sql } from "drizzle-orm";
+import { db } from "@/lib/db/queries";
+import { usageEvent } from "@/lib/db/schema";
+import {
+  estimatedCostUsd,
+  USAGE_KINDS,
+  type UsageKind,
+} from "@/lib/usage/rates";
+
+// Records usage without ever failing the action that caused it. A lost row only
+// understates usage, so it is logged rather than thrown.
+export async function recordUsage(input: {
+  costUsd?: number;
+  kind: UsageKind;
+  quantity: number;
+  userId: string;
+}) {
+  if (!(Number.isFinite(input.quantity) && input.quantity > 0)) {
+    return;
+  }
+  try {
+    await db.insert(usageEvent).values({
+      costUsd: input.costUsd ?? estimatedCostUsd(input.kind, input.quantity),
+      kind: input.kind,
+      quantity: input.quantity,
+      userId: input.userId,
+    });
+  } catch (error) {
+    console.warn("[usage] could not record usage", input.kind, error);
+  }
+}
+
+export type UsageSummaryRow = {
+  estimatedCostUsd: number;
+  kind: UsageKind;
+  quantity: number;
+};
+
+// Usage since the start of the current month (UTC), one row per kind.
+export async function monthlyUsage(
+  userId: string,
+  now: Date = new Date()
+): Promise<UsageSummaryRow[]> {
+  const monthStart = new Date(
+    Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1)
+  );
+  const rows = await db
+    .select({
+      cost: sql<number>`coalesce(sum(${usageEvent.costUsd}), 0)::float`,
+      kind: usageEvent.kind,
+      quantity: sql<number>`coalesce(sum(${usageEvent.quantity}), 0)::float`,
+    })
+    .from(usageEvent)
+    .where(
+      and(eq(usageEvent.userId, userId), gte(usageEvent.createdAt, monthStart))
+    )
+    .groupBy(usageEvent.kind);
+  return summaryRows(rows);
+}
+
+function summaryRows(
+  rows: { cost: number; kind: string; quantity: number }[]
+): UsageSummaryRow[] {
+  const byKind = new Map(rows.map((row) => [row.kind, row]));
+  return USAGE_KINDS.map((kind) => {
+    const row = byKind.get(kind);
+    return {
+      estimatedCostUsd: Number(row?.cost ?? 0),
+      kind,
+      quantity: Number(row?.quantity ?? 0),
+    };
+  });
+}
+
+export const MONTHS_PER_PAGE = 6;
+
+export type MonthlyBill = {
+  month: string;
+  rows: UsageSummaryRow[];
+  totalUsd: number;
+};
+
+// Every month with usage, newest first, one entry per month. The page slices it.
+export async function usageByMonth(userId: string): Promise<MonthlyBill[]> {
+  const rows = await db
+    .select({
+      cost: sql<number>`coalesce(sum(${usageEvent.costUsd}), 0)::float`,
+      kind: usageEvent.kind,
+      month: sql<string>`to_char(date_trunc('month', ${usageEvent.createdAt}), 'YYYY-MM')`,
+      quantity: sql<number>`coalesce(sum(${usageEvent.quantity}), 0)::float`,
+    })
+    .from(usageEvent)
+    .where(eq(usageEvent.userId, userId))
+    .groupBy(sql`1`, usageEvent.kind)
+    .orderBy(sql`1 desc`);
+  const months = new Map<string, typeof rows>();
+  for (const row of rows) {
+    months.set(row.month, [...(months.get(row.month) ?? []), row]);
+  }
+  return [...months.entries()].map(([month, monthRows]) => {
+    const summary = summaryRows(monthRows);
+    return {
+      month,
+      rows: summary,
+      totalUsd: summary.reduce((sum, row) => sum + row.estimatedCostUsd, 0),
+    };
+  });
+}
+
+// Meeting time is billed from when the meeting was requested to when it ended.
+export async function recordMeetingUsage(input: {
+  endedAt: Date;
+  startedAt: Date;
+  userId: string;
+}) {
+  const hours =
+    (input.endedAt.getTime() - input.startedAt.getTime()) / (60 * 60 * 1000);
+  await recordUsage({
+    kind: "meeting_hour",
+    quantity: Math.max(0, hours),
+    userId: input.userId,
+  });
+}
