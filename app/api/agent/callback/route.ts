@@ -12,6 +12,7 @@ import {
 import { createBusinessTools } from "@/lib/ai/tools/business";
 import { createMemoryFileTools } from "@/lib/ai/tools/memory-files";
 import { createSandboxTools } from "@/lib/ai/tools/sandbox";
+import { postToOwnerChannel } from "@/lib/channels/owner-notify";
 import { saveMessages } from "@/lib/db/queries";
 import type { AgentTimer } from "@/lib/db/schema";
 import {
@@ -50,6 +51,13 @@ async function runCheck(timer: AgentTimer): Promise<string> {
 }
 
 async function postToChat(timer: AgentTimer, text: string) {
+  // The check-in also reaches the owner's linked Slack, Telegram or iMessage, so it
+  // is not only in the web chat.
+  await postToOwnerChannel({
+    scope: "timers",
+    text: `${timer.label}\n\n${text}`.slice(0, 3000),
+    userId: timer.userId,
+  });
   if (!timer.chatId) {
     return;
   }

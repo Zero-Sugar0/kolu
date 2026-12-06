@@ -4,13 +4,21 @@ import { createSlackAdapter } from "@chat-adapter/slack";
 import { createRedisState } from "@chat-adapter/state-redis";
 import { createTelegramAdapter } from "@chat-adapter/telegram";
 import { createPhotonAdapter } from "@photon-ai/chat-adapter";
-import { generateText, stepCountIs } from "ai";
-import { type Channel, Chat, type Message, type Thread } from "chat";
+import { generateText, type ModelMessage, stepCountIs } from "ai";
+import {
+  type Attachment,
+  type Channel,
+  Chat,
+  type Message,
+  type Thread,
+} from "chat";
 import { and, desc, eq } from "drizzle-orm";
 import { resolveProactiveChatId } from "@/lib/agent-events/target";
 import { buildEventTools } from "@/lib/agent-events/tools";
 import { DEFAULT_CHAT_MODEL } from "@/lib/ai/models";
 import { getLanguageModel } from "@/lib/ai/providers";
+import { attachmentName, voiceNote } from "@/lib/channels/attachment-rules";
+import { storeInboundAttachment } from "@/lib/channels/attachments";
 import {
   consumeChannelLinkCode,
   findChannelConnection,
@@ -58,6 +66,31 @@ export const channelBot = new Chat({
 
 function getProvider(threadId: string): ChannelProvider | null {
   return providerForThreadId(threadId);
+}
+
+// Set CHANNEL_MODEL_SUPPORTS_IMAGES=true only for a model that accepts image input.
+const MODEL_SEES_IMAGES = process.env.CHANNEL_MODEL_SUPPORTS_IMAGES === "true";
+
+function imagePartsFrom(parts: DBMessage["parts"]) {
+  if (!Array.isArray(parts)) {
+    return [];
+  }
+  return parts.flatMap((part) => {
+    if (
+      part &&
+      typeof part === "object" &&
+      "type" in part &&
+      part.type === "file" &&
+      "mediaType" in part &&
+      typeof part.mediaType === "string" &&
+      part.mediaType.startsWith("image/") &&
+      "url" in part &&
+      typeof part.url === "string"
+    ) {
+      return [{ image: part.url, type: "image" as const }];
+    }
+    return [];
+  });
 }
 
 function textFromParts(parts: DBMessage["parts"]) {
@@ -179,7 +212,8 @@ async function handleChannelMessage(
     return;
   }
 
-  if (!inboundText) {
+  const hasAttachments = (incoming.attachments?.length ?? 0) > 0;
+  if (!(inboundText || hasAttachments)) {
     await thread.post(
       "I can work with text messages here. Send me a message to continue."
     );
@@ -193,12 +227,36 @@ async function handleChannelMessage(
     threadId: thread.id,
   });
   await setLastChatId({ chatId, userId: existing.userId });
-  // Attachments are not downloaded into the chat yet. Naming them keeps the agent
-  // and the history honest about what was sent.
-  const attachmentNotes = (incoming.attachments ?? []).map(
-    (file) => `[attachment: ${file.name ?? file.mimeType ?? file.type}]`
-  );
-  const contentText = [inboundText, ...attachmentNotes]
+  const received = incoming.attachments ?? [];
+  const stored = await Promise.all(received.map(storeInboundAttachment));
+  const fileParts: {
+    mediaType: string;
+    name: string;
+    type: "file";
+    url: string;
+  }[] = [];
+  const attachmentLines: string[] = [];
+  received.forEach((file: Attachment, index) => {
+    const saved = stored[index];
+    if (!saved) {
+      attachmentLines.push(
+        `[attachment could not be saved: ${attachmentName(file)}]`
+      );
+      return;
+    }
+    fileParts.push({
+      mediaType: saved.mediaType,
+      name: saved.name,
+      type: "file",
+      url: saved.url,
+    });
+    attachmentLines.push(
+      saved.kind === "audio"
+        ? voiceNote(saved.transcript ?? { status: "unavailable" })
+        : `[attachment: ${saved.name}]`
+    );
+  });
+  const contentText = [inboundText, ...attachmentLines]
     .filter(Boolean)
     .join("\n");
   const inboundMessageId = crypto.randomUUID();
@@ -209,7 +267,7 @@ async function handleChannelMessage(
         chatId,
         createdAt: new Date(),
         id: inboundMessageId,
-        parts: [{ text: contentText, type: "text" }],
+        parts: [{ text: contentText, type: "text" }, ...fileParts],
         role: "user",
       },
     ],
@@ -233,13 +291,23 @@ async function handleChannelMessage(
       .limit(MAX_HISTORY_MESSAGES);
     const prompt = history
       .reverse()
-      .map((entry) => ({
-        content: textFromParts(entry.parts),
-        role:
-          entry.role === "assistant"
-            ? ("assistant" as const)
-            : ("user" as const),
-      }))
+      .map((entry): ModelMessage => {
+        const text = textFromParts(entry.parts);
+        const images =
+          entry.role === "user" && MODEL_SEES_IMAGES
+            ? imagePartsFrom(entry.parts)
+            : [];
+        if (entry.role === "assistant") {
+          return { content: text, role: "assistant" };
+        }
+        if (images.length === 0) {
+          return { content: text, role: "user" };
+        }
+        return {
+          content: [{ text, type: "text" as const }, ...images],
+          role: "user",
+        };
+      })
       .filter((entry) => entry.content.length > 0);
 
     const stopTyping = keepTyping(thread);
