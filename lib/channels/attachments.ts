@@ -1,0 +1,96 @@
+import "server-only";
+
+import { put } from "@vercel/blob";
+import { gateway, transcribe } from "ai";
+import type { Attachment } from "chat";
+import {
+  attachmentKind,
+  attachmentName,
+  isWithinAttachmentLimit,
+  type TranscriptOutcome,
+} from "@/lib/channels/attachment-rules";
+
+// Files sent through a channel are stored like files uploaded on the web: in
+// Vercel Blob, referenced from the message's parts. Voice notes are transcribed
+// through the AI Gateway when CHANNEL_TRANSCRIPTION_MODEL names a model.
+
+export type StoredAttachment = {
+  kind: "image" | "audio" | "file";
+  mediaType: string;
+  name: string;
+  transcript: TranscriptOutcome | null;
+  url: string;
+};
+
+async function downloadAttachment(file: Attachment): Promise<Buffer | null> {
+  try {
+    const data = file.fetchData ? await file.fetchData() : file.data;
+    if (!data) {
+      return null;
+    }
+    return Buffer.isBuffer(data) ? data : Buffer.from(data as ArrayBuffer);
+  } catch (error) {
+    console.error("[channels] attachment download failed", {
+      errorName: error instanceof Error ? error.name : "UnknownError",
+    });
+    return null;
+  }
+}
+
+async function transcribeVoice(data: Buffer): Promise<TranscriptOutcome> {
+  const modelId = process.env.CHANNEL_TRANSCRIPTION_MODEL?.trim();
+  if (!modelId) {
+    return { status: "unavailable" };
+  }
+  try {
+    const result = await transcribe({
+      audio: new Uint8Array(data),
+      model: gateway.transcriptionModel(modelId),
+    });
+    const text = result.text?.trim() ?? "";
+    return text ? { status: "done", text } : { status: "failed" };
+  } catch (error) {
+    console.error("[channels] transcription failed", {
+      errorName: error instanceof Error ? error.name : "UnknownError",
+    });
+    return { status: "failed" };
+  }
+}
+
+// Returns null when the file cannot be saved (too large, or the download failed).
+// The caller records that, so the conversation stays honest about what arrived.
+export async function storeInboundAttachment(
+  file: Attachment
+): Promise<StoredAttachment | null> {
+  const data = await downloadAttachment(file);
+  if (!(data && isWithinAttachmentLimit(data.byteLength))) {
+    return null;
+  }
+
+  const kind = attachmentKind({ mimeType: file.mimeType, type: file.type });
+  const name = attachmentName({
+    mimeType: file.mimeType,
+    name: file.name,
+    type: file.type,
+  });
+  const mediaType = file.mimeType ?? "application/octet-stream";
+  const safeName = name.replace(/[^a-zA-Z0-9._-]/g, "_");
+
+  try {
+    const blob = await put(
+      `channels/${safeName}`,
+      new Blob([data], { type: mediaType }),
+      {
+        access: "public",
+        contentType: mediaType,
+      }
+    );
+    const transcript = kind === "audio" ? await transcribeVoice(data) : null;
+    return { kind, mediaType, name, transcript, url: blob.url };
+  } catch (error) {
+    console.error("[channels] attachment store failed", {
+      errorName: error instanceof Error ? error.name : "UnknownError",
+    });
+    return null;
+  }
+}

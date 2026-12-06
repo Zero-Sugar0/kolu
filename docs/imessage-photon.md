@@ -41,8 +41,12 @@ So on iMessage Kolu does not get reaction feedback or the 👀 acknowledgement,
 because they are tapbacks. Kolu skips them without an error. Edits and deletions
 from the person are not supported on iMessage Beta either.
 
-Kolu names incoming attachments in the chat but does not download them, and it
-does not send attachments yet.
+Incoming files are saved to Vercel Blob and shown in the chat, the same as files
+sent on the web. Voice notes are transcribed when `CHANNEL_TRANSCRIPTION_MODEL`
+names a transcription model on the AI Gateway; without it, the audio is saved and
+the agent is told it was not read. The agent reads images only when
+`CHANNEL_MODEL_SUPPORTS_IMAGES=true`, which must be set only for a model that
+accepts images. Kolu does not send files from the agent yet.
 
 ## Events
 
