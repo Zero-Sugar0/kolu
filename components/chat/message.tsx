@@ -544,8 +544,16 @@ const PurePreviewMessage = ({
     <>
       {attachments}
       {parts}
-      {actions}
-      <MessageTimestamp value={timestamp} />
+      {/* The actions are hidden until hover, so they share a row with the time. */}
+      <div
+        className={cn(
+          "flex items-center gap-2",
+          isUser ? "justify-end" : "justify-start"
+        )}
+      >
+        {actions}
+        <MessageTimestamp value={timestamp} />
+      </div>
     </>
   );
 
