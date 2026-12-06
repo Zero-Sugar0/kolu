@@ -28,6 +28,13 @@ export async function POST(request: Request): Promise<Response> {
   }
 
   const { channelBot } = await import("@/lib/channels/bot");
+  if (!channelBot.webhooks.telegram) {
+    console.error("[telegram-webhook] Telegram adapter is not registered");
+    return Response.json(
+      { error: "Telegram bot credentials are not configured." },
+      { status: 503 }
+    );
+  }
   console.info("[telegram-webhook] update received");
   return await channelBot.webhooks.telegram(request, {
     waitUntil: (task) => after(() => task),
