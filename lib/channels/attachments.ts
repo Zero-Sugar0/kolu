@@ -3,9 +3,12 @@ import "server-only";
 import { put } from "@vercel/blob";
 import { gateway, transcribe } from "ai";
 import type { Attachment } from "chat";
+import convertHeic from "heic-convert";
 import {
   attachmentKind,
   attachmentName,
+  isHeicLike,
+  isModelImageType,
   isWithinAttachmentLimit,
   type TranscriptOutcome,
 } from "@/lib/channels/attachment-rules";
@@ -20,9 +23,40 @@ export type StoredAttachment = {
   kind: "image" | "audio" | "file";
   mediaType: string;
   name: string;
+  // False for an image no model can read (for example HEIC that failed to convert).
+  // The agent is told, rather than sent a file it cannot use.
+  readable: boolean;
   transcript: TranscriptOutcome | null;
   url: string;
 };
+
+// HEIC is the iPhone default. Convert it to JPEG so the file can be shown in the
+// chat and read by a vision model. Returns null when the file cannot be converted.
+async function toModelFormat(
+  data: Buffer,
+  input: { mediaType: string; name: string }
+): Promise<{ data: Buffer; mediaType: string; name: string } | null> {
+  if (!isHeicLike(input)) {
+    return { data, mediaType: input.mediaType, name: input.name };
+  }
+  try {
+    const converted = await convertHeic({
+      buffer: data,
+      format: "JPEG",
+      quality: 0.9,
+    });
+    return {
+      data: Buffer.from(converted),
+      mediaType: "image/jpeg",
+      name: `${input.name.replace(/\.(heic|heif)$/i, "")}.jpg`,
+    };
+  } catch (error) {
+    console.error("[channels] HEIC conversion failed", {
+      errorName: error instanceof Error ? error.name : "UnknownError",
+    });
+    return null;
+  }
+}
 
 async function downloadAttachment(file: Attachment): Promise<Buffer | null> {
   try {
@@ -77,20 +111,35 @@ export async function storeInboundAttachment(
     name: file.name,
     type: file.type,
   });
-  const mediaType = file.mimeType ?? "application/octet-stream";
-  const safeName = name.replace(/[^a-zA-Z0-9._-]/g, "_");
+  const original = {
+    mediaType: file.mimeType ?? "application/octet-stream",
+    name,
+  };
+  const prepared = await toModelFormat(data, original);
+  const stored = prepared ?? { ...original, data };
+  const { mediaType } = stored;
+  const safeName = stored.name.replace(/[^a-zA-Z0-9._-]/g, "_");
 
   try {
     const blob = await put(
       `channels/${safeName}`,
-      new Blob([data], { type: mediaType }),
+      new Blob([stored.data], { type: mediaType }),
       {
         access: "public",
         contentType: mediaType,
       }
     );
     const transcript = kind === "audio" ? await transcribeVoice(data) : null;
-    return { kind, mediaType, name, transcript, url: blob.url };
+    const readable =
+      kind !== "image" || (prepared !== null && isModelImageType(mediaType));
+    return {
+      kind,
+      mediaType,
+      name: stored.name,
+      readable,
+      transcript,
+      url: blob.url,
+    };
   } catch (error) {
     console.error("[channels] attachment store failed", {
       errorName: error instanceof Error ? error.name : "UnknownError",

@@ -1,6 +1,7 @@
 const freeChatModelId = "nvidia/nemotron-3.5-lightning-free";
 
-export const DEFAULT_CHAT_MODEL = freeChatModelId;
+// GPT-6 Luna is the default. Most chat models accept images; the free model is for tests only.
+export const DEFAULT_CHAT_MODEL = "openai/gpt-6-luna";
 
 export const titleModel = {
   description: "Free-tier model for title generation",

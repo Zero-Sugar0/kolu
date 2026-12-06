@@ -8,7 +8,11 @@ import {
   setPreferredChannelConnection,
 } from "@/lib/channels/connections";
 import type { ChannelProvider } from "@/lib/channels/providers";
-import { CHANNEL_PROVIDERS, photonConfigured } from "@/lib/channels/providers";
+import {
+  CHANNEL_PROVIDERS,
+  photonConfigured,
+  whatsappConfigured,
+} from "@/lib/channels/providers";
 import { registerTelegramWebhook } from "@/lib/channels/telegram-webhook";
 
 const idSchema = z.string().uuid();
@@ -36,6 +40,12 @@ export async function createChannelLinkCode(provider: ChannelProvider) {
       if (!webhook.ok) {
         return { error: webhook.error };
       }
+    }
+    if (provider === "whatsapp" && !whatsappConfigured()) {
+      return {
+        error:
+          "WhatsApp is not set up on this deployment. Add the WhatsApp Business credentials first.",
+      };
     }
     if (provider === "imessage" && !photonConfigured()) {
       return {

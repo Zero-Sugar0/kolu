@@ -32,6 +32,35 @@ export function attachmentName(input: {
   return input.type === "audio" ? "voice message" : `${input.type ?? "file"}`;
 }
 
+// Formats the vision models accept as image input. Anything else is either converted
+// first (HEIC/HEIF, the iPhone default) or kept in storage and not sent to a model.
+export const MODEL_IMAGE_TYPES = [
+  "image/gif",
+  "image/jpeg",
+  "image/png",
+  "image/webp",
+] as const;
+
+export function isHeicLike(input: {
+  mimeType?: string;
+  name?: string;
+}): boolean {
+  const mime = input.mimeType?.toLowerCase() ?? "";
+  return (
+    mime === "image/heic" ||
+    mime === "image/heif" ||
+    mime === "image/heic-sequence" ||
+    mime === "image/heif-sequence" ||
+    /\.(heic|heif)$/i.test(input.name ?? "")
+  );
+}
+
+export function isModelImageType(mediaType: string): boolean {
+  return (MODEL_IMAGE_TYPES as readonly string[]).includes(
+    mediaType.toLowerCase()
+  );
+}
+
 export function isWithinAttachmentLimit(bytes: number): boolean {
   return bytes > 0 && bytes <= MAX_ATTACHMENT_BYTES;
 }

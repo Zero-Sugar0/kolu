@@ -4,6 +4,7 @@ import {
   CHANNEL_PROVIDERS,
   photonConfigured,
   providerForThreadId,
+  whatsappConfigured,
 } from "@/lib/channels/providers";
 
 describe("providerForThreadId", () => {
@@ -13,6 +14,10 @@ describe("providerForThreadId", () => {
     assert.equal(
       providerForThreadId("photon:sp_1:pho_usr_agent:direct"),
       "imessage"
+    );
+    assert.equal(
+      providerForThreadId("whatsapp:1234567890:15551234567"),
+      "whatsapp"
     );
   });
 
@@ -36,6 +41,24 @@ describe("photonConfigured", () => {
 
 describe("CHANNEL_PROVIDERS", () => {
   it("lists the three linkable channels", () => {
-    assert.deepEqual([...CHANNEL_PROVIDERS], ["slack", "telegram", "imessage"]);
+    assert.deepEqual(
+      [...CHANNEL_PROVIDERS],
+      ["slack", "telegram", "imessage", "whatsapp"]
+    );
+  });
+});
+
+describe("whatsappConfigured", () => {
+  const full = {
+    WHATSAPP_ACCESS_TOKEN: "t",
+    WHATSAPP_APP_SECRET: "s",
+    WHATSAPP_PHONE_NUMBER_ID: "1",
+    WHATSAPP_VERIFY_TOKEN: "v",
+  };
+  it("needs all four Meta credentials", () => {
+    assert.equal(whatsappConfigured(full), true);
+    const { WHATSAPP_VERIFY_TOKEN: _omitted, ...partial } = full;
+    assert.equal(whatsappConfigured(partial), false);
+    assert.equal(whatsappConfigured({}), false);
   });
 });
