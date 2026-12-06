@@ -89,6 +89,7 @@ export async function resolveCall(input: {
         buildCallConfig(agent, {
           brief: call.brief,
           callerNumber: call.toNumber,
+          direction: "outbound",
           now,
         }),
         call
@@ -125,7 +126,11 @@ export async function resolveCall(input: {
     ...account,
     callId: call.id,
     config: await withTools(
-      buildCallConfig(agent, { callerNumber: input.from ?? "", now }),
+      buildCallConfig(agent, {
+        callerNumber: input.from ?? "",
+        direction: "inbound",
+        now,
+      }),
       call
     ),
   };

@@ -133,7 +133,11 @@ async function callTools(call: VoiceCall): Promise<ToolSet> {
   if (cached && cached.expires > Date.now()) {
     return cached.tools;
   }
-  const apps = await getAppsAgentTools(call.userId);
+  const agent = call.agentId ? await getAgentById(call.agentId) : undefined;
+  const apps = await getAppsAgentTools(
+    call.userId,
+    (agent?.apps ?? []).map((app) => app.slug)
+  );
   const tools: ToolSet = { ...apps, ...nativeTools(call) };
   console.info("[voice] call tools ready", {
     appTools: Object.keys(apps).length,

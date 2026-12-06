@@ -805,8 +805,13 @@ export const voiceAccount = pgTable("VoiceAccount", {
     .references(() => user.id, { onDelete: "cascade" }),
 });
 
+// An app the agent may use, as the owner picked it from their connected apps.
+export type VoiceAgentApp = { name: string; slug: string };
+
 export const voiceAgent = pgTable("VoiceAgent", {
+  apps: json("apps").$type<VoiceAgentApp[]>().notNull().default([]),
   businessDescription: text("businessDescription").notNull().default(""),
+  businessName: varchar("businessName", { length: 120 }).notNull().default(""),
   createdAt: timestamp("createdAt", { withTimezone: true })
     .notNull()
     .defaultNow(),
