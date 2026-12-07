@@ -7,6 +7,8 @@ import {
   classifyToolName,
   DEFAULT_MISSION_RULES,
   isQuietHour,
+  missionApprovalToken,
+  missionSignalToken,
   parseMissionRules,
   quietMinutesRemaining,
 } from "./rules";
@@ -185,5 +187,15 @@ describe("default auto-approval", () => {
     const rules = parseMissionRules({ autoApprove: [] });
     assert.equal(autonomyFor("send_followup", rules), "ask");
     assert.equal(autonomyFor("pay", rules), "confirm");
+  });
+});
+
+describe("workflow event ids", () => {
+  // QStash only accepts letters, digits, hyphens, underscores and periods.
+  const valid = /^[A-Za-z0-9_.-]+$/;
+  it("builds signal and approval ids QStash accepts", () => {
+    const id = "cfc1f302-d829-46dc-9aa5-10c8df939c23";
+    assert.match(missionSignalToken(id), valid);
+    assert.match(missionApprovalToken(id), valid);
   });
 });
