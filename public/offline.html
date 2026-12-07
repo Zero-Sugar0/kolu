@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta content="width=device-width, initial-scale=1" name="viewport">
+    <meta content="#ffffff" name="theme-color">
+    <title>You&apos;re offline — Kolu</title>
+    <style>
+    :root {
+      font-family: system-ui, sans-serif;
+      color-scheme: light dark;
+    }
+    body {
+      display: grid;
+      place-items: center;
+      min-height: 100vh;
+      margin: 0;
+      color: CanvasText;
+      background: Canvas;
+    }
+    main {
+      max-width: 28rem;
+      padding: 2rem;
+      text-align: center;
+    }
+    h1 {
+      margin-bottom: 0.75rem;
+      font-size: 1.5rem;
+    }
+    p {
+      line-height: 1.6;
+    }
+    button {
+      min-height: 2.75rem;
+      padding: 0.6rem 1rem;
+      margin-top: 0.75rem;
+      font: inherit;
+      color: white;
+      cursor: pointer;
+      background: #3b087f;
+      border: 0;
+      border-radius: 0.5rem;
+    }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>You&apos;re offline</h1>
+      <p>
+        Kolu couldn&apos;t reach the network. Reconnect and try again to
+        continue your conversations.
+      </p>
+      <button onclick="location.reload()" type="button">Try again</button>
+    </main>
+  </body>
+</html>
