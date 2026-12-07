@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, desc, eq, gte, inArray, ne, sql } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, isNull, ne, or, sql } from "drizzle-orm";
 import { db } from "@/lib/db/queries";
 import {
   type VoiceAccount,
@@ -318,6 +318,46 @@ export async function finishCall(
       status: "completed",
     })
     .where(eq(voiceCall.id, callId));
+}
+
+// Ends a call that is still open without touching a duration already stored.
+export async function markCallEnded(callId: string, endedReason: string) {
+  await db
+    .update(voiceCall)
+    .set({
+      endedAt: new Date(),
+      endedReason: endedReason.slice(0, 60),
+      status: "completed",
+    })
+    .where(
+      and(
+        eq(voiceCall.id, callId),
+        inArray(voiceCall.status, ["queued", "in_progress"])
+      )
+    );
+}
+
+// Stores a connected duration once. A repeated end, from the bridge or from
+// Twilio, does not overwrite it and must not be billed again. Status is left
+// to the caller, so a busy or unanswered call is not marked completed.
+export async function claimCallDuration(
+  callId: string,
+  durationSeconds: number
+): Promise<boolean> {
+  if (!(durationSeconds > 0)) {
+    return false;
+  }
+  const updated = await db
+    .update(voiceCall)
+    .set({ durationSeconds })
+    .where(
+      and(
+        eq(voiceCall.id, callId),
+        or(isNull(voiceCall.durationSeconds), eq(voiceCall.durationSeconds, 0))
+      )
+    )
+    .returning({ id: voiceCall.id });
+  return updated.length > 0;
 }
 
 // Counts this business's outbound calls. Refused attempts (status "failed" with a

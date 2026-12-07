@@ -32,5 +32,7 @@ describe("classifyNativeTool", () => {
   it("keeps the name-based rules for tools it has not listed", () => {
     assert.equal(classifyNativeTool("forgeRequest"), "commit_terms");
     assert.equal(classifyNativeTool("forgeBalance"), "research");
+    assert.equal(classifyNativeTool("reachDiscover"), "research");
+    assert.equal(classifyNativeTool("reachRun"), "commit_terms");
   });
 });

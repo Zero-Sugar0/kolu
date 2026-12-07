@@ -1,13 +1,14 @@
 import "server-only";
 
 import { createHmac, randomUUID, timingSafeEqual } from "node:crypto";
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, isNull } from "drizzle-orm";
 import { db } from "@/lib/db/queries";
 import {
   type MeetingActivity,
   type MeetingUtterance,
   meeting,
 } from "@/lib/db/schema";
+import { meetingHours } from "@/lib/meetings/duration";
 import {
   isMeetingModel,
   isMeetingVoice,
@@ -364,6 +365,15 @@ export function listMeetings(userId: string) {
     .limit(50);
 }
 
+async function claimMeetingEnd(id: string, endedAt: Date): Promise<boolean> {
+  const updated = await db
+    .update(meeting)
+    .set({ endedAt })
+    .where(and(eq(meeting.id, id), isNull(meeting.endedAt)))
+    .returning({ id: meeting.id });
+  return updated.length > 0;
+}
+
 export async function leaveMeeting(userId: string, id: string) {
   const [item] = await db
     .select()
@@ -379,10 +389,9 @@ export async function leaveMeeting(userId: string, id: string) {
       method: "POST",
     });
     const leftAt = new Date();
-    if (!item.endedAt) {
+    if (await claimMeetingEnd(item.id, leftAt)) {
       await recordMeetingUsage({
-        endedAt: leftAt,
-        startedAt: item.createdAt,
+        hours: meetingHours({ activity: item.activity, endedAt: leftAt }),
         userId,
       });
     }
@@ -551,10 +560,9 @@ export async function processRecallEvent(
     return;
   }
   const terminal = ["done", "fatal", "call_ended"].includes(status);
-  if (terminal && !item.endedAt) {
+  if (terminal && (await claimMeetingEnd(item.id, now))) {
     await recordMeetingUsage({
-      endedAt: now,
-      startedAt: item.createdAt,
+      hours: meetingHours({ activity: item.activity, endedAt: now }),
       userId: item.userId,
     });
   }
