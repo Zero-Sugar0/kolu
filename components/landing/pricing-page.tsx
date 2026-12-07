@@ -52,6 +52,9 @@ export function PricingPage() {
             <Link className="landing-nav-link" href="/#capabilities">
               Capabilities
             </Link>
+            <Link className="landing-nav-link" href="/product">
+              Product
+            </Link>
             <Link
               aria-current="page"
               className="landing-nav-link"
@@ -160,6 +163,7 @@ export function PricingPage() {
               Your business teammate, ready for the work ahead.
             </p>
             <nav aria-label="Footer navigation" className="landing-footer-nav">
+              <Link href="/product">Product</Link>
               <Link href="/#capabilities">Capabilities</Link>
               <Link href="/login">Sign in</Link>
               <Link href="/register">Get started</Link>

@@ -1338,9 +1338,10 @@ textarea:focus-visible {
   }
 }
 
-/* Kolu marketing system: ink, violet, and turquoise from the brand mark. */
+/* Kolu marketing system: neutral surfaces and the existing brand accent. */
 .kolu-landing,
-.kolu-pricing {
+.kolu-pricing,
+.kolu-product {
   --marketing-background: oklch(0.99 0.003 250);
   --marketing-foreground: oklch(0.19 0.015 250);
   --marketing-muted: oklch(0.52 0.018 250);
@@ -1358,7 +1359,9 @@ textarea:focus-visible {
   background: var(--marketing-background);
 }
 
-.kolu-landing {
+.kolu-landing,
+.kolu-pricing,
+.kolu-product {
   --marketing-background: oklch(0.985 0 0);
   --marketing-foreground: oklch(0.12 0 0);
   --marketing-muted: oklch(0.58 0 0);
@@ -1367,7 +1370,9 @@ textarea:focus-visible {
   --marketing-secondary: oklch(0.38 0 0);
 }
 
-.dark .kolu-landing {
+.dark .kolu-landing,
+.dark .kolu-pricing,
+.dark .kolu-product {
   --marketing-background: oklch(0.185 0.008 250);
   --marketing-foreground: oklch(0.94 0.004 250);
   --marketing-muted: oklch(0.62 0.008 250);
@@ -1377,21 +1382,25 @@ textarea:focus-visible {
 }
 
 .kolu-landing .landing-header,
-.kolu-pricing .landing-header {
+.kolu-pricing .landing-header,
+.kolu-product .landing-header {
   padding-block: 0.85rem;
 }
 .kolu-landing .landing-brand,
-.kolu-pricing .landing-brand {
+.kolu-pricing .landing-brand,
+.kolu-product .landing-brand {
   gap: 0.5rem;
   font-size: 1.1rem;
 }
 .kolu-landing .landing-brand img,
-.kolu-pricing .landing-brand img {
+.kolu-pricing .landing-brand img,
+.kolu-product .landing-brand img {
   width: 2.1rem;
   height: 2.1rem;
 }
 .kolu-landing .landing-nav,
-.kolu-pricing .landing-nav {
+.kolu-pricing .landing-nav,
+.kolu-product .landing-nav {
   gap: clamp(0.55rem, 1.7vw, 1.25rem);
   font-size: 0.84rem;
 }
@@ -1422,19 +1431,23 @@ textarea:focus-visible {
 }
 .kolu-landing .landing-hero {
   display: grid;
-  grid-template-columns: minmax(0, 1.15fr) minmax(18rem, 0.75fr);
-  gap: clamp(2rem, 6vw, 5rem);
+  grid-template-columns: minmax(0, 1fr);
+  gap: clamp(1.75rem, 4vw, 3rem);
   align-items: center;
+  justify-items: center;
   padding-block: clamp(3.5rem, 7vw, 6rem) clamp(3rem, 6vw, 5rem);
-  text-align: start;
+  text-align: center;
 }
 .landing-hero-copy {
-  max-width: 47rem;
+  width: 100%;
+  max-width: 54rem;
+  margin-inline: auto;
+  text-align: center;
 }
 .kolu-landing .landing-title {
-  max-width: 12ch;
-  margin-top: 1rem;
-  font-size: clamp(3.4rem, 6.3vw, 6.2rem);
+  max-width: 16ch;
+  margin: 1rem auto 0;
+  font-size: clamp(2.72rem, 5.04vw, 4.96rem);
   font-weight: 590;
   line-height: 0.99;
   letter-spacing: -0.078em;
@@ -1444,13 +1457,18 @@ textarea:focus-visible {
 }
 .kolu-landing .landing-lede {
   max-width: 39rem;
-  margin-top: 1.1rem;
+  margin: 1.1rem auto 0;
   color: var(--marketing-muted);
+  text-align: center;
 }
 .kolu-landing .landing-actions {
   gap: 0.55rem;
-  justify-content: flex-start;
+  justify-content: center;
   margin-top: 1.3rem;
+}
+.kolu-landing .landing-agent-card {
+  width: min(100%, 34rem);
+  margin-inline: auto;
 }
 .kolu-landing .landing-note {
   margin-top: 0.75rem;
@@ -1461,8 +1479,8 @@ textarea:focus-visible {
   background: var(--marketing-accent);
 }
 
-.landing-agent-card {
-  justify-self: end;
+.kolu-landing .landing-agent-card {
+  justify-self: center;
   width: 100%;
   max-width: 26rem;
   overflow: hidden;
@@ -1823,15 +1841,18 @@ textarea:focus-visible {
   border-radius: 0.55rem;
 }
 .kolu-landing .landing-footer,
-.kolu-pricing .landing-footer {
+.kolu-pricing .landing-footer,
+.kolu-product .landing-footer {
   border-color: var(--marketing-border);
 }
 .kolu-landing .landing-footer-meta,
-.kolu-pricing .landing-footer-meta {
+.kolu-pricing .landing-footer-meta,
+.kolu-product .landing-footer-meta {
   margin-top: 1.75rem;
 }
 .kolu-landing :is(a, summary):focus-visible,
-.kolu-pricing :is(a, summary):focus-visible {
+.kolu-pricing :is(a, summary):focus-visible,
+.kolu-product :is(a, summary):focus-visible {
   outline: 2px solid var(--marketing-accent);
   outline-offset: 3px;
 }
@@ -2033,11 +2054,11 @@ textarea:focus-visible {
 
 @media (max-width: 820px) {
   .kolu-landing .landing-hero {
-    grid-template-columns: minmax(0, 1.1fr) minmax(15rem, 0.8fr);
+    grid-template-columns: minmax(0, 1fr);
     gap: 1.5rem;
   }
   .kolu-landing .landing-title {
-    font-size: clamp(3rem, 7vw, 4.8rem);
+    font-size: clamp(2.4rem, 5.6vw, 3.84rem);
   }
   .landing-capability-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -2050,11 +2071,13 @@ textarea:focus-visible {
 
 @media (max-width: 640px) {
   .kolu-landing .landing-header,
-  .kolu-pricing .landing-header {
+  .kolu-pricing .landing-header,
+  .kolu-product .landing-header {
     gap: 0.45rem;
   }
   .kolu-landing .landing-nav,
-  .kolu-pricing .landing-nav {
+  .kolu-pricing .landing-nav,
+  .kolu-product .landing-nav {
     gap: 0.5rem;
     font-size: 0.76rem;
   }
@@ -2062,6 +2085,7 @@ textarea:focus-visible {
   .kolu-landing .landing-primary-action,
   .kolu-landing .landing-secondary-action,
   .kolu-pricing .landing-nav-cta,
+  .kolu-product .landing-nav-cta,
   .kolu-pricing .pricing-plan-cta {
     gap: 0.3rem;
     min-height: 2.55rem;
@@ -2078,8 +2102,9 @@ textarea:focus-visible {
     max-width: 38rem;
   }
   .kolu-landing .landing-title {
-    max-width: 11ch;
-    font-size: clamp(3rem, 11.5vw, 4.6rem);
+    max-width: 16ch;
+    margin-inline: auto;
+    font-size: clamp(2.4rem, 9.2vw, 3.68rem);
   }
   .kolu-landing .landing-lede {
     max-width: 35rem;
@@ -2087,9 +2112,9 @@ textarea:focus-visible {
   }
   .kolu-landing .landing-actions {
     gap: 0.45rem;
-    justify-content: flex-start;
+    justify-content: center;
   }
-  .landing-agent-card {
+  .kolu-landing .landing-agent-card {
     max-width: none;
   }
   .landing-capability-grid {
@@ -2147,15 +2172,18 @@ textarea:focus-visible {
 
 @media (max-width: 420px) {
   .kolu-landing .landing-nav-link:first-child,
-  .kolu-pricing .landing-nav-link:first-child {
+  .kolu-pricing .landing-nav-link:first-child,
+  .kolu-product .landing-nav-link:first-child {
     display: none;
   }
   .kolu-landing .landing-nav,
-  .kolu-pricing .landing-nav {
+  .kolu-pricing .landing-nav,
+  .kolu-product .landing-nav {
     gap: 0.4rem;
   }
   .kolu-landing .landing-nav-cta,
-  .kolu-pricing .landing-nav-cta {
+  .kolu-pricing .landing-nav-cta,
+  .kolu-product .landing-nav-cta {
     padding-inline: 0.52rem;
   }
   .kolu-landing .landing-actions {
@@ -2173,5 +2201,427 @@ textarea:focus-visible {
     transition-duration: 0.01ms !important;
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
+  }
+}
+
+/* Product route */
+.kolu-product {
+  min-height: 100vh;
+  color: var(--marketing-foreground);
+  background: var(--marketing-background);
+}
+.kolu-product .landing-header {
+  padding-block: 0.85rem;
+}
+.kolu-product .landing-nav-cta {
+  display: inline-flex;
+  gap: 0.4rem;
+  align-items: center;
+  min-height: 2.7rem;
+  padding: 0.5rem 0.85rem;
+  font-size: 0.84rem;
+  font-weight: 560;
+  color: var(--marketing-background);
+  text-decoration: none;
+  background: var(--marketing-accent);
+  border: 1px solid var(--marketing-accent);
+  border-radius: 0.65rem;
+}
+.kolu-product .landing-nav-link,
+.kolu-product .product-text-link {
+  display: inline-flex;
+  gap: 0.4rem;
+  align-items: center;
+  font-size: 0.88rem;
+  font-weight: 560;
+  color: var(--marketing-muted);
+  text-decoration: none;
+  transition: color 160ms ease;
+}
+.kolu-product .landing-nav-link:hover,
+.kolu-product .product-text-link:hover {
+  color: var(--marketing-foreground);
+}
+.kolu-product .product-hero {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  max-width: 60rem;
+  padding-block: clamp(4rem, 9vw, 7.5rem) clamp(3rem, 6vw, 4.5rem);
+  margin-inline: auto;
+  text-align: center;
+}
+.kolu-product .product-hero h1 {
+  max-width: 13ch;
+  margin: 1rem 0 0;
+  font-size: clamp(3.1rem, 7.4vw, 6.3rem);
+  font-weight: 590;
+  line-height: 0.98;
+  letter-spacing: -0.08em;
+}
+.kolu-product .product-hero > p:not(.landing-eyebrow) {
+  max-width: 42rem;
+  margin: 1.25rem 0 0;
+  font-size: clamp(1rem, 1.6vw, 1.15rem);
+  color: var(--marketing-muted);
+}
+.kolu-product .product-hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1.25rem;
+  align-items: center;
+  justify-content: center;
+  margin-top: 1.6rem;
+}
+.kolu-product .product-proof {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  width: min(100%, 42rem);
+  padding-top: 1.5rem;
+  margin-top: 3.2rem;
+  border-top: 1px solid var(--marketing-border);
+}
+.kolu-product .product-proof div {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+.kolu-product .product-proof strong {
+  font-size: clamp(1.55rem, 3vw, 2.1rem);
+  font-weight: 590;
+  letter-spacing: -0.06em;
+}
+.kolu-product .product-proof span {
+  font-size: 0.75rem;
+  color: var(--marketing-muted);
+}
+.kolu-product .product-area-list {
+  border-top: 1px solid var(--marketing-border);
+}
+.kolu-product .product-area {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(18rem, 0.85fr);
+  gap: clamp(2rem, 7vw, 6rem);
+  align-items: center;
+  padding-block: clamp(3rem, 6vw, 5.2rem);
+  border-bottom: 1px solid var(--marketing-border);
+}
+.kolu-product .product-area-reverse .product-area-copy {
+  order: 2;
+}
+.kolu-product .product-area-reverse .product-area-visual {
+  order: 1;
+}
+.kolu-product .product-area-copy h2 {
+  max-width: 15ch;
+  margin: 0.85rem 0 0;
+  font-size: clamp(2rem, 4vw, 3.35rem);
+  font-weight: 580;
+  line-height: 1.03;
+  letter-spacing: -0.065em;
+}
+.kolu-product .product-area-description {
+  max-width: 39rem;
+  margin: 1rem 0 0;
+  font-size: 0.94rem;
+  line-height: 1.7;
+  color: var(--marketing-muted);
+}
+.kolu-product .product-area-copy ul {
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+  padding: 0;
+  margin: 1.25rem 0 0;
+  list-style: none;
+}
+.kolu-product .product-area-copy li {
+  display: flex;
+  gap: 0.6rem;
+  align-items: flex-start;
+  font-size: 0.84rem;
+  color: var(--marketing-muted);
+}
+.kolu-product .product-area-copy li svg {
+  flex: none;
+  margin-top: 0.18rem;
+  color: var(--marketing-accent);
+}
+.kolu-product .product-area-list .product-area-visual {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 21rem;
+  padding: 1.15rem;
+  overflow: hidden;
+  background:
+    radial-gradient(
+      ellipse at 50% 56%,
+      color-mix(in oklab, var(--marketing-accent) 8%, transparent),
+      transparent 64%
+    ),
+    color-mix(
+      in oklab,
+      var(--marketing-foreground) 2.5%,
+      var(--marketing-background)
+    );
+  border: 1px solid var(--marketing-border);
+  border-radius: 1rem;
+}
+.kolu-product .product-visual-topline {
+  display: flex;
+  gap: 0.7rem;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  font-size: 0.61rem;
+  color: var(--marketing-muted);
+  letter-spacing: 0.045em;
+}
+.kolu-product .product-visual-icon {
+  display: grid;
+  place-items: center;
+  width: 2.6rem;
+  height: 2.6rem;
+  color: var(--marketing-accent);
+  border: 1px solid var(--marketing-border);
+  border-radius: 0.75rem;
+}
+.kolu-product .product-visual-orbit {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: min(100%, 17rem);
+  aspect-ratio: 1;
+}
+.kolu-product .product-orbit-ring {
+  position: absolute;
+  border: 1px solid
+    color-mix(in oklab, var(--marketing-accent) 18%, var(--marketing-border));
+  border-radius: 50%;
+}
+.kolu-product .product-orbit-ring-outer {
+  width: 100%;
+  height: 100%;
+}
+.kolu-product .product-orbit-ring-inner {
+  width: 68%;
+  height: 68%;
+  border-style: dashed;
+  opacity: 0.75;
+}
+.kolu-product .product-orbit-core {
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 5.2rem;
+  height: 5.2rem;
+  background: var(--marketing-background);
+  border: 1px solid var(--marketing-border);
+  border-radius: 1.4rem;
+  box-shadow: 0 12px 38px -25px var(--marketing-foreground);
+}
+.kolu-product .product-orbit-core img {
+  width: 3.8rem;
+  height: 3.8rem;
+  object-fit: contain;
+}
+.kolu-product .product-orbit-node {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: 2.65rem;
+  height: 2.65rem;
+  color: var(--marketing-accent);
+  background: var(--marketing-background);
+  border: 1px solid var(--marketing-border);
+  border-radius: 50%;
+  box-shadow: 0 8px 24px -18px var(--marketing-foreground);
+}
+.kolu-product .product-orbit-node-one {
+  top: 8%;
+  left: 14%;
+}
+.kolu-product .product-orbit-node-two {
+  right: 8%;
+  bottom: 23%;
+}
+.kolu-product .product-orbit-node-three {
+  bottom: 8%;
+  left: 22%;
+}
+.kolu-product .product-visual-caption {
+  margin: 0;
+  font-size: 0.72rem;
+  color: var(--marketing-muted);
+}
+.kolu-product .product-control-band {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 1.1rem;
+  align-items: start;
+  padding: clamp(1.3rem, 3vw, 2rem);
+  margin-block: clamp(3rem, 6vw, 5rem);
+  background: color-mix(
+    in oklab,
+    var(--marketing-foreground) 2.5%,
+    var(--marketing-background)
+  );
+  border: 1px solid var(--marketing-border);
+  border-radius: 1rem;
+}
+.kolu-product .product-control-icon {
+  display: grid;
+  place-items: center;
+  width: 3rem;
+  height: 3rem;
+  color: var(--marketing-accent);
+  border: 1px solid var(--marketing-border);
+  border-radius: 0.8rem;
+}
+.kolu-product .product-control-band h2,
+.kolu-product .product-final-cta h2 {
+  max-width: 18ch;
+  margin: 0.7rem 0 0;
+  font-size: clamp(1.8rem, 3.5vw, 2.7rem);
+  font-weight: 580;
+  line-height: 1.05;
+  letter-spacing: -0.06em;
+}
+.kolu-product .product-control-band p:last-child {
+  max-width: 46rem;
+  margin: 0.8rem 0 0;
+  font-size: 0.9rem;
+  color: var(--marketing-muted);
+}
+.kolu-product .product-final-cta {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding-block: 1rem clamp(4rem, 8vw, 7rem);
+  text-align: center;
+}
+.kolu-product .product-final-cta h2 {
+  max-width: 17ch;
+  font-size: clamp(2.4rem, 5vw, 4rem);
+}
+.kolu-product .landing-footer {
+  border-color: var(--marketing-border);
+}
+.kolu-product .landing-footer-meta {
+  margin-top: 1.75rem;
+}
+.kolu-product :is(a, summary):focus-visible {
+  outline: 2px solid var(--marketing-accent);
+  outline-offset: 3px;
+}
+@media (max-width: 820px) {
+  .kolu-product .product-area {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1.5rem;
+  }
+  .kolu-product .product-area-reverse .product-area-copy,
+  .kolu-product .product-area-reverse .product-area-visual {
+    order: initial;
+  }
+  .kolu-product .product-area-list .product-area-visual {
+    min-height: 18rem;
+  }
+}
+@media (max-width: 640px) {
+  .kolu-product .landing-header {
+    gap: 0.45rem;
+  }
+  .kolu-product .landing-nav {
+    gap: 0.5rem;
+    font-size: 0.76rem;
+  }
+  .kolu-product .landing-nav-cta {
+    min-height: 2.55rem;
+    padding: 0.42rem 0.68rem;
+    font-size: 0.78rem;
+  }
+  .kolu-product .product-hero {
+    padding-block: 3rem 2.5rem;
+  }
+  .kolu-product .product-hero h1 {
+    font-size: clamp(2.7rem, 11vw, 4.3rem);
+  }
+  .kolu-product .product-proof {
+    gap: 0.6rem;
+    margin-top: 2.3rem;
+  }
+  .kolu-product .product-proof strong {
+    font-size: 1.5rem;
+  }
+  .kolu-product .product-proof span {
+    font-size: 0.68rem;
+  }
+  .kolu-product .product-area-list .product-area-visual {
+    min-height: 16rem;
+  }
+  .kolu-product .product-control-band {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .kolu-product * {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+  }
+}
+
+/* Homepage capability scale strip */
+.kolu-landing .landing-scale-strip {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) auto;
+  gap: 1.2rem;
+  align-items: center;
+  padding-block: 1.25rem;
+  border-block: 1px solid var(--marketing-border);
+}
+.kolu-landing .landing-scale-strip > div {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+}
+.kolu-landing .landing-scale-strip strong {
+  font-size: clamp(1.35rem, 2.4vw, 1.9rem);
+  font-weight: 590;
+  letter-spacing: -0.06em;
+}
+.kolu-landing .landing-scale-strip span {
+  font-size: 0.72rem;
+  color: var(--marketing-muted);
+}
+.kolu-landing .landing-scale-strip > a {
+  display: inline-flex;
+  gap: 0.35rem;
+  align-items: center;
+  font-size: 0.78rem;
+  font-weight: 560;
+  color: var(--marketing-accent);
+  text-decoration: none;
+}
+@media (max-width: 760px) {
+  .kolu-landing .landing-scale-strip {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .kolu-landing .landing-scale-strip > a {
+    grid-column: 1 / -1;
+  }
+}
+@media (max-width: 440px) {
+  .kolu-landing .landing-scale-strip {
+    gap: 0.6rem;
+  }
+  .kolu-landing .landing-scale-strip strong {
+    font-size: 1.25rem;
+  }
+  .kolu-landing .landing-scale-strip span {
+    font-size: 0.64rem;
   }
 }
