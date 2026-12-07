@@ -18,7 +18,7 @@ export function KoluLandingPage() {
       <div className="landing-container">
         <header className="landing-header">
           <Link aria-label="Kolu home" className="landing-brand" href="/">
-            <Image alt="" height={34} src="/kolu-agent-mark.png" width={34} />
+            <Image alt="" height={34} src="/kolu-logo.png" width={34} />
             <span>Kolu</span>
           </Link>
           <nav aria-label="Main navigation" className="landing-nav">
@@ -78,7 +78,7 @@ export function KoluLandingPage() {
                 <Image
                   alt="Kolu agent mark"
                   height={54}
-                  src="/kolu-agent-mark.png"
+                  src="/kolu-logo.png"
                   width={54}
                 />
                 <span>
@@ -199,7 +199,7 @@ export function KoluLandingPage() {
         <footer className="landing-footer">
           <div className="landing-footer-main">
             <Link aria-label="Kolu home" className="landing-brand" href="/">
-              <Image alt="" height={32} src="/kolu-agent-mark.png" width={32} />
+              <Image alt="" height={32} src="/kolu-logo.png" width={32} />
               <span>Kolu</span>
             </Link>
             <p className="landing-footer-tagline">
