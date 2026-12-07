@@ -10,7 +10,7 @@ const LABELS: Record<
   chat_message: { digits: 0, label: "Chat messages", unit: "messages" },
   meeting_hour: { digits: 1, label: "Meeting hours", unit: "hours" },
   mission_cycle: { digits: 0, label: "Mission cycles", unit: "cycles" },
-  voice_minute: { digits: 1, label: "Call minutes", unit: "minutes" },
+  voice_minute: { digits: 0, label: "Call minutes", unit: "minutes" },
 };
 
 const usd = (value: number) =>
