@@ -118,6 +118,8 @@ const guestPrompt =
   "This person is not signed in. You can only create and edit documents and check the weather. For anything else, such as email, calendar, apps, calls, meetings or files, say that you can do it once they sign in to their account. Do not call any other tool or claim that a tool is missing.";
 
 export const systemPrompt = ({
+  agentContext = "",
+  currentTime = "",
   requestHints,
   supportsTools,
   hasAppsTools,
@@ -125,6 +127,10 @@ export const systemPrompt = ({
   memoryFiles = [],
   isGuest = false,
 }: {
+  // The stable shared block from lib/ai/agent-context.ts: business facts and rules.
+  agentContext?: string;
+  // The current time. Last in the prompt, because it changes on every turn.
+  currentTime?: string;
   requestHints: RequestHints;
   supportsTools: boolean;
   hasAppsTools: boolean;
@@ -140,6 +146,7 @@ export const systemPrompt = ({
 
   const sections = [
     regularPrompt,
+    agentContext,
     requestPrompt,
     isGuest ? guestPrompt : null,
     businessPrompt,
@@ -148,6 +155,7 @@ export const systemPrompt = ({
     sendFilePrompt,
     hasAppsTools ? appsPrompt : null,
     artifactsPrompt,
+    currentTime || null,
   ].filter((section): section is string => Boolean(section));
 
   return sections.join("\n\n");

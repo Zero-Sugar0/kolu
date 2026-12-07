@@ -2,6 +2,7 @@ import "server-only";
 
 import { generateText, stepCountIs, type ToolSet, tool } from "ai";
 import { z } from "zod";
+import { loadAgentContext } from "@/lib/ai/agent-context";
 import { getLanguageModel } from "@/lib/ai/providers";
 import { getAppsAgentTools } from "@/lib/ai/tools/apps";
 import { getMemoryFile } from "@/lib/business/memory-files";
@@ -186,6 +187,7 @@ export async function planCycle({
       ? getPlan({ planId: mission.planId, userId: mission.userId })
       : Promise.resolve(null),
   ]);
+  const agentContext = await loadAgentContext(mission.userId);
   const openSteps = planState
     ? planState.steps.filter((step) => step.status !== "done").length
     : 0;
@@ -204,7 +206,7 @@ export async function planCycle({
     system: [
       "You are Kolu, running a mission for the owner of a business.",
       `Goal: ${mission.goal}`,
-      currentTimeNote(rules.quietHours?.timeZone ?? "UTC"),
+      agentContext,
       "Operating guide. This is the index of your references. Read a reference with readMissionReference before doing that kind of work.",
       index,
       "Owner's context:",
@@ -302,20 +304,4 @@ export async function planCycle({
 
   const finalSummary = done ? doneSummary : result.text.trim().slice(0, 1500);
   return { approvalIds, done, summary: finalSummary };
-}
-
-// The model has no clock of its own. Without this it guesses the date.
-function currentTimeNote(timeZone: string): string {
-  const now = new Date();
-  let local = now.toISOString();
-  try {
-    local = now.toLocaleString("en-US", {
-      dateStyle: "full",
-      timeStyle: "short",
-      timeZone,
-    });
-  } catch {
-    // An unknown zone falls back to UTC, which is already shown.
-  }
-  return `Now: ${now.toISOString()} (UTC). Local time for the owner (${timeZone}): ${local}. Use this for every date, time and "today".`;
 }

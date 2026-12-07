@@ -71,7 +71,7 @@ const TABS: { id: WorkbookTab; label: string; icon: typeof ListChecksIcon }[] =
     { icon: ListChecksIcon, id: "tasks", label: "Tasks" },
     { icon: TargetIcon, id: "plans", label: "Plans" },
     { icon: NotebookIcon, id: "memory", label: "Memory" },
-    { icon: BookOpenIcon, id: "knowledge", label: "Knowledge" },
+    { icon: BookOpenIcon, id: "knowledge", label: "Answers" },
     { icon: ActivityIcon, id: "activity", label: "Activity" },
   ];
 
@@ -500,7 +500,7 @@ export function WorkbookView({
           <>
             <Heading
               text="The answers Kolu gives about your business. Kolu can propose changes, and they wait here for your approval."
-              title="Knowledge"
+              title="Answers"
             />
             <KnowledgePanel entries={knowledge} proposals={proposals} />
           </>

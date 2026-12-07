@@ -1,0 +1,102 @@
+import "server-only";
+
+import { eq } from "drizzle-orm";
+import { db } from "@/lib/db/queries";
+import { user } from "@/lib/db/schema";
+import { getBusinessFacts } from "@/lib/voice/store";
+
+// The context every agent surface shares: the owner's business facts, the current
+// time, and how to use the knowledge base, approvals and owner notices. One module,
+// so the web, channels, events and missions tell the agent the same things.
+
+type Facts = {
+  address: string;
+  description: string;
+  hours: string;
+  name: string;
+};
+
+const FIELD_LIMITS = {
+  address: 120,
+  description: 160,
+  hours: 160,
+  name: 120,
+} as const;
+
+// Short on purpose: the policies are not injected (they can be long). The agent
+// searches the knowledge base for them instead.
+export function renderBusinessFacts(facts: Facts): string {
+  const lines = (Object.keys(FIELD_LIMITS) as (keyof typeof FIELD_LIMITS)[])
+    .map((key) => [key, facts[key].trim().slice(0, FIELD_LIMITS[key])] as const)
+    .filter(([, value]) => value.length > 0)
+    .map(([key, value]) => `- ${key}: ${value}`);
+  if (lines.length === 0) {
+    return "";
+  }
+  return `Business facts:\n${lines.join("\n")}\nPolicies, prices and FAQ answers are in the knowledge base: search it, do not guess.`;
+}
+
+export function renderCurrentTime(now: Date, timeZone: string): string {
+  let local = now.toISOString();
+  try {
+    local = now.toLocaleString("en-US", {
+      dateStyle: "full",
+      timeStyle: "short",
+      timeZone,
+    });
+  } catch {
+    // An unknown zone keeps the UTC form.
+  }
+  return `Now: ${local} (owner's time zone ${timeZone}; UTC ${now.toISOString()}).`;
+}
+
+export const AGENT_CORE_RULES = `Knowledge base: prices, policies, hours and FAQ answers come from it. Search it (knowledgeSearch) before answering a question about the business, and never state a policy from memory. To add or change an entry, call knowledgeProposeEntry; it takes effect only when the owner approves it. Do not save policies to memory.
+Approvals: before an action only the owner can decide, call approvalRequest. Check on it with approvalStatus or approvalList. You cannot approve anything yourself.
+Owner notices: call notifyOwner only for a problem or a decision the owner must make. It is limited, so do not use it for routine updates.`;
+
+// The part that does not change between turns: facts and rules. It sits early in a
+// prompt so the provider can cache it.
+export function renderStableContext(facts: Facts): string {
+  return [renderBusinessFacts(facts), AGENT_CORE_RULES]
+    .filter((part) => part.length > 0)
+    .join("\n\n");
+}
+
+// Both parts in order, for callers that already have the facts.
+export function renderAgentContext(input: {
+  facts: Facts;
+  now: Date;
+  timeZone: string;
+}): string {
+  return `${renderStableContext(input.facts)}\n\n${renderCurrentTime(input.now, input.timeZone)}`;
+}
+
+// Loads the block for one owner, in two parts. The time changes on every turn, so
+// callers that build a prompt put it at the very end.
+export async function loadAgentContextParts(
+  userId: string,
+  now = new Date()
+): Promise<{ currentTime: string; stable: string }> {
+  const [facts, [row]] = await Promise.all([
+    getBusinessFacts(userId),
+    db
+      .select({ timeZone: user.timeZone })
+      .from(user)
+      .where(eq(user.id, userId))
+      .limit(1),
+  ]);
+  const timeZone = row?.timeZone || "UTC";
+  return {
+    currentTime: renderCurrentTime(now, timeZone),
+    stable: renderStableContext(facts),
+  };
+}
+
+// For surfaces that build one prompt string: the stable part, then the time.
+export async function loadAgentContext(
+  userId: string,
+  now = new Date()
+): Promise<string> {
+  const parts = await loadAgentContextParts(userId, now);
+  return `${parts.stable}\n\n${parts.currentTime}`;
+}
