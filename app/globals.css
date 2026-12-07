@@ -1967,6 +1967,20 @@ textarea:focus-visible {
   font-size: 0.8rem;
   color: var(--marketing-muted);
 }
+.pricing-allowance-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  padding: 0;
+  margin: 0 0 0.55rem;
+  list-style: none;
+}
+.pricing-overage {
+  margin: 0 0 1rem;
+  font-size: 0.72rem;
+  line-height: 1.4;
+  color: var(--marketing-muted);
+}
 .pricing-credit {
   display: flex;
   gap: 0.5rem;
@@ -1994,6 +2008,10 @@ textarea:focus-visible {
 .pricing-credit small {
   font-size: 0.67rem;
   font-weight: 450;
+}
+.pricing-allowance-list .pricing-credit {
+  min-height: 2.15rem;
+  margin-bottom: 0;
 }
 .kolu-pricing .pricing-plan-cta {
   display: flex;

@@ -9,6 +9,7 @@ const LABELS: Record<
   { label: string; unit: string; digits: number }
 > = {
   browser_minute: { digits: 0, label: "Browser time", unit: "minutes" },
+  call_overage: { digits: 0, label: "Extra call minutes", unit: "minutes" },
   catalog_call: { digits: 0, label: "Catalog credit", unit: "calls" },
   chat_message: { digits: 0, label: "Chat messages", unit: "messages" },
   meeting_hour: { digits: 1, label: "Meeting hours", unit: "hours" },
@@ -122,9 +123,11 @@ export function UsageSummary({
                 )}
               </span>
               <span className="text-muted-foreground text-xs tabular-nums">
-                {row.kind === "browser_minute"
-                  ? "Debited from the plan's included hours."
-                  : usd(row.estimatedCostUsd)}
+                {row.kind === "call_overage"
+                  ? "Charged at $0.10 a minute after the included calls."
+                  : row.kind === "browser_minute"
+                    ? "Debited from the plan's included hours."
+                    : usd(row.estimatedCostUsd)}
               </span>
             </div>
           );
