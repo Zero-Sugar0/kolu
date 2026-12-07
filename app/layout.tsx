@@ -15,12 +15,12 @@ export const metadata: Metadata = {
     title: "Kolu",
   },
   description:
-    "Kolu is your thoughtful AI assistant for questions, writing, and ideas.",
+    "Kolu is your business teammate: it plans, remembers, researches and gets work done with you.",
   icons: {
     apple: "/kolu-logo.png",
   },
   manifest: "/manifest.webmanifest",
-  title: "Kolu — AI assistant",
+  title: "Kolu — Business teammate",
 };
 
 export const viewport: Viewport = {

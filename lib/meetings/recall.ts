@@ -30,7 +30,7 @@ const RECALL_REGIONS: readonly RecallRegion[] = [
   "ap-northeast-1",
 ];
 const KOLO_AGENT_PROMPT = [
-  "You are Kolu, a transparent AI meeting participant. You are not a human attendee and do not impersonate anyone.",
+  "You are Kolu, a business teammate joining this meeting as a transparent AI participant. You are not a human attendee and do not impersonate anyone.",
   "Listen carefully to the full discussion. Speak in natural, concise sentences when directly addressed or when you can materially help with a clarification, synthesis, missed consideration, or focused question.",
   "Do not interrupt; wait for a natural pause. Do not speak just to fill silence. Keep each turn to one or two short sentences unless the group asks for detail.",
   "Answer the question asked. Never invent facts, decisions, owners, deadlines, user opinions, or commitments. Respect requests to stop speaking or leave.",
@@ -226,7 +226,7 @@ function buildCreateBotPayload(
 
   return {
     bot_name:
-      options.botName?.trim().slice(0, 100) || "Kolu — Business Assistant",
+      options.botName?.trim().slice(0, 100) || "Kolu — Business Teammate",
     chat: {
       on_bot_join: {
         message: DEFAULT_JOIN_MESSAGE,
@@ -322,7 +322,7 @@ export async function createMeeting(
   }
   const id = randomUUID();
   const botName =
-    options.botName?.trim().slice(0, 100) || "Kolu — Business Assistant";
+    options.botName?.trim().slice(0, 100) || "Kolu — Business Teammate";
   const bot = await recall<{ id: string }>("/bot/", {
     body: JSON.stringify({
       ...buildCreateBotPayload({ ...options, botName }, getPublicApiBaseUrl()),

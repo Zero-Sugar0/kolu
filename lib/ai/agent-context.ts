@@ -33,7 +33,11 @@ export function renderBusinessFacts(facts: Facts): string {
   if (lines.length === 0) {
     return "";
   }
-  return `Business facts:\n${lines.join("\n")}\nPolicies, prices and FAQ answers are in the knowledge base: search it, do not guess.`;
+  const name = facts.name.trim().slice(0, FIELD_LIMITS.name);
+  const identity = name
+    ? `You are the business teammate for ${name}. Call the business "${name}" in every reply, never "the business".\n`
+    : "";
+  return `${identity}Business facts:\n${lines.join("\n")}\nPolicies, prices and FAQ answers are in the knowledge base: search it, do not guess.`;
 }
 
 export function renderCurrentTime(now: Date, timeZone: string): string {

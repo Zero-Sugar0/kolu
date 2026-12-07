@@ -4,7 +4,7 @@ export default function manifest(): MetadataRoute.Manifest {
   return {
     background_color: "#ffffff",
     description:
-      "Kolu is your thoughtful AI assistant for questions, writing, and ideas.",
+      "Kolu is your business teammate: it plans, remembers, researches and gets work done with you.",
     display: "standalone",
     icons: [
       {
@@ -14,7 +14,7 @@ export default function manifest(): MetadataRoute.Manifest {
         type: "image/png",
       },
     ],
-    name: "Kolu — AI assistant",
+    name: "Kolu — Business teammate",
     short_name: "Kolu",
     start_url: "/",
     theme_color: "#ffffff",

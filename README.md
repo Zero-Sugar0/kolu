@@ -15,13 +15,13 @@
 </p>
 <br/>
 
-Kolu is being built to help businesses think, plan, remember, research, and get work done—not just answer questions. It brings an AI assistant together with persistent business context and practical tools, so conversations can turn into organised work and follow-through.
+Kolu is being built to help businesses think, plan, remember, research, and get work done—not just answer questions. It brings a business teammate together with persistent business context and practical tools, so conversations can turn into organised work and follow-through.
 
 Kolu's goal is to become an efficient, highly proactive, customised agent for each business: one that understands the organisation's context, helps people decide what to do next, and can carry approved work through reliably.
 
 ## Product vision
 
-Most AI assistants are useful in a single conversation but lose momentum when the conversation ends. Kolu is designed around continuity.
+Most AI tools are useful in a single conversation but lose momentum when the conversation ends. Kolu is designed around continuity.
 
 This template uses the [Vercel AI Gateway](https://vercel.com/docs/ai-gateway) to access multiple AI models through a unified interface. Models are configured in `lib/ai/models.ts` with per-model provider routing. The default is a free-tier NVIDIA Nemotron model; paid options include Moonshot, DeepSeek, OpenAI, Google, Anthropic, and xAI.
 

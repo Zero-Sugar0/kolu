@@ -101,7 +101,7 @@ export function MeetingsPage() {
     }
   );
   const [meetingUrl, setMeetingUrl] = useState("");
-  const [botName, setBotName] = useState("Kolu — Business Assistant");
+  const [botName, setBotName] = useState("Kolu — Business Teammate");
   const [aiModel, setAiModel] = useState<string>(MEETING_MODELS[0].id);
   const [voiceModel, setVoiceModel] = useState<string>(MEETING_VOICES[0].id);
   const [busy, setBusy] = useState(false);
