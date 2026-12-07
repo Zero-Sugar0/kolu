@@ -4,8 +4,10 @@ import { Suspense } from "react";
 import { Toaster } from "sonner";
 import { AppSidebar } from "@/components/chat/app-sidebar";
 import { DataStreamProvider } from "@/components/chat/data-stream-provider";
+import { OnboardingDialog } from "@/components/chat/onboarding-dialog";
 import { ChatRouteContent } from "@/components/chat/route-content";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
+import { loadOnboardingState } from "@/lib/onboarding/state";
 import { auth } from "../(auth)/auth";
 
 export default function Layout({ children }: { children: React.ReactNode }) {
@@ -26,6 +28,10 @@ export default function Layout({ children }: { children: React.ReactNode }) {
 
 async function SidebarShell({ children }: { children: React.ReactNode }) {
   const [session, cookieStore] = await Promise.all([auth(), cookies()]);
+  const onboarding =
+    session?.user?.id && session.user.type !== "guest"
+      ? await loadOnboardingState(session.user.id)
+      : null;
   const isCollapsed = cookieStore.get("sidebar_state")?.value !== "true";
 
   return (
@@ -43,6 +49,7 @@ async function SidebarShell({ children }: { children: React.ReactNode }) {
         <Suspense fallback={<div className="flex h-dvh" />}>
           <ChatRouteContent>{children}</ChatRouteContent>
         </Suspense>
+        {onboarding ? <OnboardingDialog initial={onboarding} /> : null}
       </SidebarInset>
     </SidebarProvider>
   );

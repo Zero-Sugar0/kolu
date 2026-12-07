@@ -27,7 +27,11 @@ export default async function Page({
 
   return (
     <SettingsForm
-      activeTab={tab === "channels" || tab === "business" ? tab : "account"}
+      activeTab={
+        tab === "channels" || tab === "business" || tab === "proactive"
+          ? tab
+          : "account"
+      }
       canChangePassword={Boolean(account.password)}
       channelConnections={connections.map((connection) => ({
         ...connection,

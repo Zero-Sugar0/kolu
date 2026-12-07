@@ -60,8 +60,12 @@ Owner notices: call notifyOwner only for a problem or a decision the owner must 
 
 // The part that does not change between turns: facts and rules. It sits early in a
 // prompt so the provider can cache it.
-export function renderStableContext(facts: Facts): string {
-  return [renderBusinessFacts(facts), AGENT_CORE_RULES]
+export function renderStableContext(facts: Facts, ownerName = ""): string {
+  const owner = ownerName.trim().slice(0, FIELD_LIMITS.name);
+  const ownerLine = owner
+    ? `You work for the owner, ${owner}. Address them by name when it fits.`
+    : "";
+  return [ownerLine, renderBusinessFacts(facts), AGENT_CORE_RULES]
     .filter((part) => part.length > 0)
     .join("\n\n");
 }
@@ -84,7 +88,7 @@ export async function loadAgentContextParts(
   const [facts, [row]] = await Promise.all([
     getBusinessFacts(userId),
     db
-      .select({ timeZone: user.timeZone })
+      .select({ name: user.name, timeZone: user.timeZone })
       .from(user)
       .where(eq(user.id, userId))
       .limit(1),
@@ -92,7 +96,7 @@ export async function loadAgentContextParts(
   const timeZone = row?.timeZone || "UTC";
   return {
     currentTime: renderCurrentTime(now, timeZone),
-    stable: renderStableContext(facts),
+    stable: renderStableContext(facts, row?.name ?? ""),
   };
 }
 
