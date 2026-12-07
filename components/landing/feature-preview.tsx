@@ -1,16 +1,16 @@
 import {
-  BrainCircuitIcon,
-  SearchIcon,
-  SparklesIcon,
-  WorkflowIcon,
+  AudioLinesIcon,
+  CalendarClockIcon,
+  Globe2Icon,
+  ListChecksIcon,
 } from "lucide-react";
 import Image from "next/image";
 
 const capabilities = [
-  { icon: BrainCircuitIcon, label: "Keeps useful context" },
-  { icon: WorkflowIcon, label: "Plans the next step" },
-  { icon: SearchIcon, label: "Researches with you" },
-  { icon: SparklesIcon, label: "Helps get work done" },
+  { icon: Globe2Icon, label: "Browses and researches" },
+  { icon: AudioLinesIcon, label: "Talks things through" },
+  { icon: CalendarClockIcon, label: "Joins live meetings" },
+  { icon: ListChecksIcon, label: "Keeps missions moving" },
 ];
 
 export function FeaturePreview() {
