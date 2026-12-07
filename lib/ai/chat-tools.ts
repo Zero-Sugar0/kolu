@@ -21,6 +21,7 @@ import { createMeetingTools } from "@/lib/ai/tools/meetings";
 import { createMemoryFileTools } from "@/lib/ai/tools/memory-files";
 import { createMissionTools } from "@/lib/ai/tools/missions";
 import { createOwnerNotifyTools } from "@/lib/ai/tools/owner-notify";
+import { createReachTools } from "@/lib/ai/tools/reach";
 import { createReportTools } from "@/lib/ai/tools/report";
 import { requestSuggestions } from "@/lib/ai/tools/request-suggestions";
 import { createSandboxTools } from "@/lib/ai/tools/sandbox";
@@ -31,6 +32,7 @@ import { updateDocument } from "@/lib/ai/tools/update-document";
 import { renderChart, renderDiagram } from "@/lib/ai/tools/visualizations";
 import { createVoiceCallTools } from "@/lib/ai/tools/voice-calls";
 import { forgeEnabled } from "@/lib/forge/sdk";
+import { reachEnabled } from "@/lib/reach/sdk";
 import type { ChatMessage } from "@/lib/types";
 
 // Everything a tool needs to be rebuilt from scratch. It must stay
@@ -87,6 +89,7 @@ export function buildChatTools({
           ...createRoutedForgeTools(),
         }
       : {}),
+    ...(reachEnabled() ? createReachTools() : {}),
     ...(supportsTools
       ? createSubagentTools({ apps, modelId, providerOptions, userId })
       : {}),
