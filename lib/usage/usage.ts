@@ -84,17 +84,20 @@ export type MonthlyBill = {
 
 // Every month with usage, newest first, one entry per month. The page slices it.
 export async function usageByMonth(userId: string): Promise<MonthlyBill[]> {
+  // Group by the month expression itself. Grouping by a column position fails
+  // because that column is an aggregate.
+  const monthExpr = sql<string>`to_char(date_trunc('month', ${usageEvent.createdAt}), 'YYYY-MM')`;
   const rows = await db
     .select({
       cost: sql<number>`coalesce(sum(${usageEvent.costUsd}), 0)::float`,
       kind: usageEvent.kind,
-      month: sql<string>`to_char(date_trunc('month', ${usageEvent.createdAt}), 'YYYY-MM')`,
+      month: monthExpr,
       quantity: sql<number>`coalesce(sum(${usageEvent.quantity}), 0)::float`,
     })
     .from(usageEvent)
     .where(eq(usageEvent.userId, userId))
-    .groupBy(sql`1`, usageEvent.kind)
-    .orderBy(sql`1 desc`);
+    .groupBy(monthExpr, usageEvent.kind)
+    .orderBy(sql`${monthExpr} desc`);
   const months = new Map<string, typeof rows>();
   for (const row of rows) {
     months.set(row.month, [...(months.get(row.month) ?? []), row]);
