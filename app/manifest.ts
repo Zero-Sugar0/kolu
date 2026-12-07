@@ -16,7 +16,7 @@ export default function manifest(): MetadataRoute.Manifest {
     ],
     name: "Kolu — Business teammate",
     short_name: "Kolu",
-    start_url: "/",
+    start_url: "/chat",
     theme_color: "#ffffff",
   };
 }

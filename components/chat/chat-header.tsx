@@ -27,7 +27,7 @@ function PureChatHeader({
 
   const handleNewChat = useCallback(() => {
     setOpenMobile(false);
-    router.push("/");
+    router.push("/chat");
   }, [router, setOpenMobile]);
 
   return (
