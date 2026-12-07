@@ -6,26 +6,37 @@ import {
 } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
+import {
+  BROWSER_CREDIT_USD,
+  CALL_MINUTES,
+  MEETING_HOURS,
+} from "@/lib/billing/allowances";
 
 const plans = [
   {
-    browserCredit: "$5",
+    browserCredit: BROWSER_CREDIT_USD.starter,
+    calls: CALL_MINUTES.starter,
     description: "For a focused start and a capable everyday teammate.",
     featured: false,
+    meetings: MEETING_HOURS.starter,
     name: "Starter",
     price: "$59",
   },
   {
-    browserCredit: "$15",
+    browserCredit: BROWSER_CREDIT_USD.growth,
+    calls: CALL_MINUTES.growth,
     description: "For a busy business ready to hand off more of the work.",
     featured: true,
+    meetings: MEETING_HOURS.growth,
     name: "Growth",
     price: "$199",
   },
   {
-    browserCredit: "$30",
+    browserCredit: BROWSER_CREDIT_USD.business,
+    calls: CALL_MINUTES.business,
     description: "For teams with bigger goals and more work in motion.",
     featured: false,
+    meetings: MEETING_HOURS.business,
     name: "Business",
     price: "$449",
   },
@@ -51,6 +62,9 @@ export function PricingPage() {
           <nav aria-label="Main navigation" className="landing-nav">
             <Link className="landing-nav-link" href="/#capabilities">
               Capabilities
+            </Link>
+            <Link className="landing-nav-link" href="/product">
+              Product
             </Link>
             <Link
               aria-current="page"
@@ -101,13 +115,21 @@ export function PricingPage() {
                 <strong>{plan.price}</strong>
                 <span>/ month</span>
               </p>
-              <div className="pricing-credit">
-                <span>Browser credit</span>
-                <strong>
-                  {plan.browserCredit}
-                  <small> / month</small>
-                </strong>
-              </div>
+              <ul className="pricing-allowance-list">
+                <li className="pricing-credit">
+                  <span>Browser credit</span>
+                  <strong>${plan.browserCredit} included</strong>
+                </li>
+                <li className="pricing-credit">
+                  <span>Calls</span>
+                  <strong>{plan.calls} min included</strong>
+                </li>
+                <li className="pricing-credit">
+                  <span>Meetings</span>
+                  <strong>{plan.meetings} hours included</strong>
+                </li>
+              </ul>
+              <p className="pricing-overage">Then $0.10 a minute for calls.</p>
               <Link className="pricing-plan-cta" href="/register">
                 Get started <MoveUpRightIcon aria-hidden="true" size={15} />
               </Link>
@@ -141,9 +163,9 @@ export function PricingPage() {
             K
           </span>
           <p>
-            Browser credit is shown above. Lead enrichment, lead finding, and
-            SEO credit details can be added here as those allowances are
-            finalized.
+            Each plan includes browser credit, call minutes, and meeting time.
+            Calls after the included minutes are $0.10 a minute. Meeting time is
+            2 hours on Starter, 6 on Growth, and 12 on Business.
           </p>
           <Link href="/register">
             Meet Kolu <ArrowUpRightIcon aria-hidden="true" size={14} />
@@ -160,6 +182,7 @@ export function PricingPage() {
               Your business teammate, ready for the work ahead.
             </p>
             <nav aria-label="Footer navigation" className="landing-footer-nav">
+              <Link href="/product">Product</Link>
               <Link href="/#capabilities">Capabilities</Link>
               <Link href="/login">Sign in</Link>
               <Link href="/register">Get started</Link>

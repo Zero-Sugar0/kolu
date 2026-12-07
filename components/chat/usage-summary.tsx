@@ -1,15 +1,20 @@
 import { SidebarToggle } from "@/components/chat/sidebar-toggle";
-import type { UsageKind } from "@/lib/usage/rates";
+import { formatBrowserTime } from "@/lib/browser/allowance";
+import { formatMeetingTime } from "@/lib/meetings/duration";
+import { CATALOG_CREDIT_USD, type UsageKind } from "@/lib/usage/rates";
 import type { UsageSummaryRow } from "@/lib/usage/usage";
 
 const LABELS: Record<
   UsageKind,
   { label: string; unit: string; digits: number }
 > = {
+  browser_minute: { digits: 0, label: "Browser time", unit: "minutes" },
+  call_overage: { digits: 0, label: "Extra call minutes", unit: "minutes" },
+  catalog_call: { digits: 0, label: "Catalog credit", unit: "calls" },
   chat_message: { digits: 0, label: "Chat messages", unit: "messages" },
   meeting_hour: { digits: 1, label: "Meeting hours", unit: "hours" },
   mission_cycle: { digits: 0, label: "Mission cycles", unit: "cycles" },
-  voice_minute: { digits: 1, label: "Call minutes", unit: "minutes" },
+  voice_minute: { digits: 0, label: "Call minutes", unit: "minutes" },
 };
 
 const usd = (value: number) =>
@@ -19,6 +24,16 @@ const usd = (value: number) =>
     minimumFractionDigits: 2,
     style: "currency",
   }).format(value);
+
+function shownQuantity(kind: UsageKind, quantity: number, digits: number) {
+  if (kind === "browser_minute") {
+    return formatBrowserTime(quantity);
+  }
+  if (kind === "meeting_hour") {
+    return formatMeetingTime(quantity);
+  }
+  return quantity.toFixed(digits);
+}
 
 // "2026-12" becomes "December 2026".
 export function monthLabel(month: string) {
@@ -39,7 +54,8 @@ export function UsageHeader() {
           Usage
         </h1>
         <p className="mt-0.5 text-muted-foreground text-xs sm:text-sm">
-          Estimated cost to us, not billed yet.
+          Catalog credit is included. Other lines are estimates and are not
+          billed yet.
         </p>
       </div>
     </header>
@@ -53,7 +69,9 @@ export function UsageSummary({
   rows: UsageSummaryRow[];
   now?: Date;
 }) {
-  const total = rows.reduce((sum, row) => sum + row.estimatedCostUsd, 0);
+  const credit = rows.find((row) => row.kind === "catalog_call");
+  const rest = rows.filter((row) => row.kind !== "catalog_call");
+  const total = rest.reduce((sum, row) => sum + row.estimatedCostUsd, 0);
   const monthName = now.toLocaleString("en-US", {
     month: "long",
     timeZone: "UTC",
@@ -63,8 +81,30 @@ export function UsageSummary({
     <section className="flex flex-col gap-3">
       <p className="text-muted-foreground text-xs">{monthName} (UTC)</p>
       <div className="grid grid-cols-2 gap-2 sm:gap-3">
-        {rows.map((row) => {
+        {credit ? (
+          <div
+            className="col-span-2 flex min-w-0 flex-col gap-1 rounded-lg border border-border/60 p-3"
+            data-testid="usage-catalog_call"
+          >
+            <span className="truncate text-muted-foreground text-xs">
+              Catalog credit
+            </span>
+            <span className="font-semibold text-xl tabular-nums">
+              {usd(credit.estimatedCostUsd)}
+              <span className="ml-1 font-normal text-muted-foreground text-xs">
+                of {usd(CATALOG_CREDIT_USD)}
+              </span>
+            </span>
+            <span className="text-muted-foreground text-xs">
+              {credit.quantity.toFixed(0)} calls. Included this month. Not a
+              card charge. Forge and Reach share it.
+            </span>
+          </div>
+        ) : null}
+        {rest.map((row) => {
           const meta = LABELS[row.kind];
+          const timed =
+            row.kind === "browser_minute" || row.kind === "meeting_hour";
           return (
             <div
               className="flex min-w-0 flex-col gap-1 rounded-lg border border-border/60 p-3"
@@ -75,13 +115,19 @@ export function UsageSummary({
                 {meta.label}
               </span>
               <span className="font-semibold text-xl tabular-nums">
-                {row.quantity.toFixed(meta.digits)}
-                <span className="ml-1 font-normal text-muted-foreground text-xs">
-                  {meta.unit}
-                </span>
+                {shownQuantity(row.kind, row.quantity, meta.digits)}
+                {timed ? null : (
+                  <span className="ml-1 font-normal text-muted-foreground text-xs">
+                    {meta.unit}
+                  </span>
+                )}
               </span>
               <span className="text-muted-foreground text-xs tabular-nums">
-                {usd(row.estimatedCostUsd)}
+                {row.kind === "call_overage"
+                  ? "Charged at $0.10 a minute after the included calls."
+                  : row.kind === "browser_minute"
+                    ? "Debited from the plan's included hours."
+                    : usd(row.estimatedCostUsd)}
               </span>
             </div>
           );

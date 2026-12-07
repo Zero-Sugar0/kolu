@@ -25,6 +25,9 @@ export function KoluLandingPage() {
             <Link className="landing-nav-link" href="#capabilities">
               Capabilities
             </Link>
+            <Link className="landing-nav-link" href="/product">
+              Product
+            </Link>
             <Link className="landing-nav-link" href="/pricing">
               Pricing
             </Link>
@@ -118,6 +121,24 @@ export function KoluLandingPage() {
         </section>
 
         <FeaturePreview />
+        <section aria-label="Kolu at a glance" className="landing-scale-strip">
+          <div>
+            <strong>2,100+</strong>
+            <span>tools to get work done</span>
+          </div>
+          <div>
+            <strong>4,300+</strong>
+            <span>action endpoints</span>
+          </div>
+          <div>
+            <strong>24/7</strong>
+            <span>work that keeps moving</span>
+          </div>
+          <Link href="/product">
+            Explore what Kolu can do{" "}
+            <ArrowUpRightIcon aria-hidden="true" size={15} />
+          </Link>
+        </section>
         <CapabilitiesSection />
 
         <section
@@ -133,9 +154,8 @@ export function KoluLandingPage() {
               A mission can stay active for hours or days—working through steps,
               keeping context close, and continuing until the goal is reached.
             </p>
-            <Link className="landing-text-link" href="/register">
-              Put a goal in motion{" "}
-              <ArrowUpRightIcon aria-hidden="true" size={15} />
+            <Link className="landing-text-link" href="/product">
+              Explore missions <ArrowUpRightIcon aria-hidden="true" size={15} />
             </Link>
           </div>
           <div className="landing-mission-board">
@@ -204,6 +224,7 @@ export function KoluLandingPage() {
             </p>
             <nav aria-label="Footer navigation" className="landing-footer-nav">
               <Link href="#capabilities">Capabilities</Link>
+              <Link href="/product">Product</Link>
               <Link href="/pricing">Pricing</Link>
               <Link href="#faq">FAQ</Link>
               <Link href="/login">Sign in</Link>

@@ -1,5 +1,5 @@
 {
-  "id": "ffbba37e-926a-46b0-a0fc-65f207d2c332",
+  "id": "5495d6d0-7ec7-4f12-abdc-28db4ac3f7a5",
   "prevId": "81a0b9ff-6611-4295-a5f7-ccc0b3ba2189",
   "version": "7",
   "dialect": "postgresql",
@@ -2982,6 +2982,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "lastDailyCheckAt": {
+          "name": "lastDailyCheckAt",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
         "name": {
           "name": "name",
           "type": "text",
@@ -3006,26 +3012,6 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
-        },
-        "onboardedAt": {
-          "name": "onboardedAt",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "checkInFrequency": {
-          "name": "checkInFrequency",
-          "type": "varchar(20)",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'every-4-hours'"
-        },
-        "digestFrequency": {
-          "name": "digestFrequency",
-          "type": "varchar(20)",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'daily'"
         }
       },
       "indexes": {},

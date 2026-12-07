@@ -4,13 +4,16 @@ import {
   CompassIcon,
   Globe2Icon,
   ListChecksIcon,
+  MessageSquareTextIcon,
   ScanSearchIcon,
+  ShieldCheckIcon,
+  WorkflowIcon,
 } from "lucide-react";
 
 const capabilities = [
   {
     description:
-      "Kolu can browse the web, gather useful context, and bring the findings back into the work you are doing.",
+      "Search the live web, inspect sites, compare competitors and research markets. When an account is connected, Kolu can sign in through its secure vault and work inside the site on your behalf.",
     icon: Globe2Icon,
     label: "Built-in browser",
     mark: "WEB / 01",
@@ -18,7 +21,7 @@ const capabilities = [
   },
   {
     description:
-      "Set up voice conversations to follow up, ask questions, and keep business moving beyond the chat window.",
+      "Handle inbound calls and place approved outbound calls, follow a business brief, capture outcomes and keep the owner informed.",
     icon: AudioLinesIcon,
     label: "Voice calls",
     mark: "VOICE / 02",
@@ -26,7 +29,7 @@ const capabilities = [
   },
   {
     description:
-      "Kolu can join live meetings, follow the discussion, and help carry decisions into the next steps.",
+      "Bring Kolu into Google Meet, Zoom, Webex and other supported meetings to follow the conversation, contribute and turn decisions into follow-through.",
     icon: CalendarClockIcon,
     label: "Live meetings",
     mark: "MEET / 03",
@@ -42,7 +45,7 @@ const capabilities = [
   },
   {
     description:
-      "Search for promising leads, enrich the details, and turn scattered research into a clearer path to outreach.",
+      "Reach more than 2,100 connected tools and 4,300+ action endpoints to update business systems, coordinate workflows and get work done across your apps.",
     icon: ScanSearchIcon,
     label: "Leads & enrichment",
     mark: "SIGNALS / 05",
@@ -50,11 +53,35 @@ const capabilities = [
   },
   {
     description:
-      "Explore search opportunities and useful competitive context, then bring the findings into a practical plan.",
+      "Research keyword demand, search results, backlinks and competitor signals to uncover opportunities and turn them into a practical growth plan.",
     icon: CompassIcon,
     label: "SEO research",
     mark: "SEARCH / 06",
     title: "See where your business can grow.",
+  },
+  {
+    description:
+      "Message Kolu from iMessage, Slack, Telegram and WhatsApp. Keep work moving from the conversations your team already uses.",
+    icon: MessageSquareTextIcon,
+    label: "Work from your channels",
+    mark: "CHANNELS / 07",
+    title: "Your teammate is where you are.",
+  },
+  {
+    description:
+      "Keep account credentials in a user-scoped vault. Kolu can use saved access to complete work without asking you to paste passwords into chat.",
+    icon: ShieldCheckIcon,
+    label: "Secure account access",
+    mark: "VAULT / 08",
+    title: "Access without exposing credentials.",
+  },
+  {
+    description:
+      "Turn an outcome into a mission that can plan, act, check progress and continue for hours or days, with controls to pause, resume or stop.",
+    icon: WorkflowIcon,
+    label: "Persistent execution",
+    mark: "MISSIONS / 09",
+    title: "Work that carries on after the chat.",
   },
 ];
 
@@ -71,8 +98,8 @@ export function CapabilitiesSection() {
           One teammate. A wider field of work.
         </h2>
         <p>
-          Kolu brings research, conversations, and follow-through together, so
-          the work does not stop at a good answer.
+          From live web research and connected business apps to meetings, calls
+          and persistent missions, Kolu helps move real work forward.
         </p>
       </div>
       <div className="landing-capability-grid">

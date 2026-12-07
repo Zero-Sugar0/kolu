@@ -1,10 +1,13 @@
 import "server-only";
 
 import { mapTwilioStatus } from "@/lib/voice/call-status";
+import { recordCallMinutes } from "@/lib/voice/charge";
 import { decryptSecret } from "@/lib/voice/crypto";
+import { voiceMinutes, voiceSeconds } from "@/lib/voice/minutes";
 import { notifyOwner } from "@/lib/voice/notify";
 import {
   applyCallStatus,
+  claimCallDuration,
   findCallByTwilioSid,
   getVoiceAccountBySid,
 } from "@/lib/voice/store";
@@ -42,6 +45,11 @@ export async function handleStatusCallback(input: {
   const call = await findCallByTwilioSid(callSid);
   if (!call || call.userId !== account.userId) {
     return { ok: true };
+  }
+  const seconds = voiceSeconds(input.params.CallDuration);
+  const claimed = seconds > 0 && (await claimCallDuration(call.id, seconds));
+  if (claimed) {
+    await recordCallMinutes(call.userId, voiceMinutes(seconds));
   }
   const changed = await applyCallStatus(call.id, mapped);
   if (call.purpose === TEST_CALL_PURPOSE) {

@@ -1,15 +1,17 @@
-import { recordUsage } from "@/lib/usage/usage";
 import "server-only";
 import type { VoiceAgent, VoiceCall } from "@/lib/db/schema";
 import type { BusinessFacts } from "@/lib/voice/business";
 import { callFunctions, runCallTool } from "@/lib/voice/call-tools";
+import { recordCallMinutes } from "@/lib/voice/charge";
 import { decryptSecret } from "@/lib/voice/crypto";
+import { voiceMinutes, voiceSeconds } from "@/lib/voice/minutes";
 import { notifyOwner } from "@/lib/voice/notify";
 import type { CallConfig } from "@/lib/voice/prompt";
 import { buildCallConfig, TOOLS_GUIDE } from "@/lib/voice/prompt";
 import {
   appendMessage,
   appendTurns,
+  claimCallDuration,
   findCallByTwilioSid,
   findNumberByE164,
   finishCall,
@@ -18,6 +20,7 @@ import {
   getCallById,
   getVoiceAccount,
   insertCall,
+  markCallEnded,
   markCallInProgress,
 } from "@/lib/voice/store";
 
@@ -226,23 +229,26 @@ export async function endCall(input: {
   if (!call) {
     return;
   }
-  const duration = Number(input.durationSeconds);
-  await finishCall(call.id, {
-    durationSeconds:
-      Number.isFinite(duration) && duration >= 0 ? Math.round(duration) : 0,
-    endedReason: clip(input.endedReason, 60) || "ended",
-  });
-  const minutes = Math.max(
-    1,
-    Math.round((Number.isFinite(duration) ? duration : 0) / 60)
-  );
-  await recordUsage({
-    kind: "voice_minute",
-    quantity: Number.isFinite(duration) && duration > 0 ? duration / 60 : 0,
-    userId: call.userId,
-  });
-  await notifyOwner(
-    call.userId,
-    `**Call ${call.direction === "inbound" ? "from" : "to"} ${call.direction === "inbound" ? call.fromNumber : call.toNumber}** ended after about ${minutes} min.`
-  );
+  const duration = voiceSeconds(input.durationSeconds);
+  const endedReason = clip(input.endedReason, 60) || "ended";
+  const wasOpen = call.status === "queued" || call.status === "in_progress";
+  const claimed = duration > 0 && (await claimCallDuration(call.id, duration));
+  if (wasOpen) {
+    if (claimed || duration === 0) {
+      await finishCall(call.id, { durationSeconds: duration, endedReason });
+    } else {
+      await markCallEnded(call.id, endedReason);
+    }
+    const minutes = voiceMinutes(duration);
+    await notifyOwner(
+      call.userId,
+      minutes > 0
+        ? `**Call ${call.direction === "inbound" ? "from" : "to"} ${call.direction === "inbound" ? call.fromNumber : call.toNumber}** ended after ${minutes} min.`
+        : `**Call ${call.direction === "inbound" ? "from" : "to"} ${call.direction === "inbound" ? call.fromNumber : call.toNumber}** ended.`
+    );
+  }
+  if (!claimed) {
+    return;
+  }
+  await recordCallMinutes(call.userId, voiceMinutes(duration));
 }
