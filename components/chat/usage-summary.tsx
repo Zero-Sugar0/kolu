@@ -1,4 +1,5 @@
 import { SidebarToggle } from "@/components/chat/sidebar-toggle";
+import { formatMeetingTime } from "@/lib/meetings/duration";
 import type { UsageKind } from "@/lib/usage/rates";
 import type { UsageSummaryRow } from "@/lib/usage/usage";
 
@@ -75,10 +76,14 @@ export function UsageSummary({
                 {meta.label}
               </span>
               <span className="font-semibold text-xl tabular-nums">
-                {row.quantity.toFixed(meta.digits)}
-                <span className="ml-1 font-normal text-muted-foreground text-xs">
-                  {meta.unit}
-                </span>
+                {row.kind === "meeting_hour"
+                  ? formatMeetingTime(row.quantity)
+                  : row.quantity.toFixed(meta.digits)}
+                {row.kind === "meeting_hour" ? null : (
+                  <span className="ml-1 font-normal text-muted-foreground text-xs">
+                    {meta.unit}
+                  </span>
+                )}
               </span>
               <span className="text-muted-foreground text-xs tabular-nums">
                 {usd(row.estimatedCostUsd)}
