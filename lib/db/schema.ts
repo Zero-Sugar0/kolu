@@ -26,6 +26,8 @@ export const user = pgTable("User", {
   image: text("image"),
   isAnonymous: boolean("isAnonymous").notNull().default(false),
   lastChatId: uuid("lastChatId"),
+  // When the daily check last ran for this owner. Keeps the check to once a day.
+  lastDailyCheckAt: timestamp("lastDailyCheckAt", { withTimezone: true }),
   name: text("name"),
   password: varchar("password", { length: 64 }),
   timeZone: varchar("timeZone", { length: 100 }),
