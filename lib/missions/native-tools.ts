@@ -41,8 +41,8 @@ export function nativeMissionTools(userId: string, timeZone: string): ToolSet {
     ...createOwnerNotifyTools(userId),
     ...(CHUSKY_ENABLED() ? createChuskyTools(userId) : {}),
     ...(forgeEnabled()
-      ? { ...createForgeTools({ userId }), ...createRoutedForgeTools() }
+      ? { ...createForgeTools({ userId }), ...createRoutedForgeTools(userId) }
       : {}),
-    ...(reachEnabled() ? createReachTools() : {}),
+    ...(reachEnabled() ? createReachTools(userId) : {}),
   } as ToolSet;
 }

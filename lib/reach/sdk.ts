@@ -74,6 +74,25 @@ export function unitPriceUsd(body: unknown): number | null {
   return typeof value === "number" && Number.isFinite(value) ? value : null;
 }
 
+// Settled provider cost when the catalog reports it, otherwise the listed unit price.
+export function providerCostFromRun(body: unknown): number | null {
+  if (!body || typeof body !== "object") {
+    return null;
+  }
+  const { billing } = body as {
+    billing?: { reportedCost?: { unit?: unknown; value?: unknown } };
+  };
+  const reported = billing?.reportedCost;
+  if (
+    reported?.unit === "MICRO_DOLLAR" &&
+    typeof reported.value === "number" &&
+    Number.isFinite(reported.value)
+  ) {
+    return reported.value / 1_000_000;
+  }
+  return unitPriceUsd(body);
+}
+
 export function clip(value: unknown, maxChars = 12_000): unknown {
   const text = typeof value === "string" ? value : JSON.stringify(value);
   if (text === undefined || text.length <= maxChars) {

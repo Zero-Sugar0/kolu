@@ -86,10 +86,10 @@ export function buildChatTools({
     ...(forgeEnabled()
       ? {
           ...createForgeTools({ chatId, userId }),
-          ...createRoutedForgeTools(),
+          ...createRoutedForgeTools(userId),
         }
       : {}),
-    ...(reachEnabled() ? createReachTools() : {}),
+    ...(reachEnabled() ? createReachTools(userId) : {}),
     ...(supportsTools
       ? createSubagentTools({ apps, modelId, providerOptions, userId })
       : {}),

@@ -33,6 +33,6 @@ describe("classifyNativeTool", () => {
     assert.equal(classifyNativeTool("forgeRequest"), "commit_terms");
     assert.equal(classifyNativeTool("forgeBalance"), "research");
     assert.equal(classifyNativeTool("reachDiscover"), "research");
-    assert.equal(classifyNativeTool("reachRun"), "pay");
+    assert.equal(classifyNativeTool("reachRun"), "commit_terms");
   });
 });

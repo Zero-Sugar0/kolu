@@ -18,8 +18,9 @@ Search, read the schema and price, then run. An empty result from one endpoint i
 1. **reachDiscover** — say what you need in a few words. Keep every match that could answer it.
 2. **reachInspect** — read `input`, price, and notes for the provider and endpoint you picked. Do not guess parameters.
 3. **reachRun** — send only the input the schema asks for. The listed unit price has to be at or under `maxCostUsd` (default $0.50). A run that is still going returns a `runId`.
-4. **reachRunStatus** — read that run. Use the output only when status is completed, the provider response is 2xx, and the fields you need are present.
-5. **reachBalance** — check the wallet before a batch.
+4. **reachRunStatus** — read that run. Do not run it again to check. Use the output only when status is completed, the provider response is 2xx, and the fields you need are present.
+
+There is no balance tool. `costUsd` on a run is twice the provider price and spends included catalog credit. It is not a card charge. If the credit is used up, the call is refused. Tell the owner to look at the usage page. Do not guess how much credit is left.
 
 ## Do not spend it twice
 

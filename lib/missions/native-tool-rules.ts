@@ -17,10 +17,8 @@ const EXPLICIT: Record<string, MissionAction> = {
   meetingLeave: "draft",
   meetingList: "research",
   meetingSendChat: "send_outreach",
-  reachBalance: "research",
   reachDiscover: "research",
   reachInspect: "research",
-  reachRun: "pay",
   reachRunStatus: "research",
 };
 

@@ -2,7 +2,13 @@ import assert from "node:assert/strict";
 import { createServer, type IncomingMessage, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { after, before, describe, it } from "node:test";
-import { checkEndpoint, discover, run, unitPriceUsd } from "./sdk";
+import {
+  checkEndpoint,
+  discover,
+  providerCostFromRun,
+  run,
+  unitPriceUsd,
+} from "./sdk";
 
 type Seen = {
   body: string;
@@ -47,6 +53,21 @@ describe("reach catalog client", () => {
   it("rejects an endpoint path that could leave the catalog", () => {
     assert.throws(() => checkEndpoint("../secret"), /not a catalog endpoint/);
     assert.equal(checkEndpoint("/person/enrich"), "/person/enrich");
+  });
+
+  it("reads a settled provider cost in micro dollars", () => {
+    assert.equal(
+      providerCostFromRun({
+        billing: {
+          reportedCost: { currency: "USD", unit: "MICRO_DOLLAR", value: 3000 },
+        },
+      }),
+      0.003
+    );
+    assert.equal(
+      providerCostFromRun({ price: { amount: { value: 0.02 } } }),
+      0.02
+    );
   });
 
   it("reads a listed unit price", () => {

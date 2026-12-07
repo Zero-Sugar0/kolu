@@ -1,17 +1,22 @@
 import { type ToolSet, tool } from "ai";
 import { z } from "zod";
 import {
-  balance,
   clip,
   discover,
   getRun,
   inspect,
+  providerCostFromRun,
   run,
   unitPriceUsd,
 } from "@/lib/reach/sdk";
+import {
+  CATALOG_CREDIT_SHORT,
+  gateCatalogCall,
+  recordCatalogCharge,
+} from "@/lib/usage/catalog-credit";
 
-// Reach is a second catalog, next to Forge. Discover an endpoint, read its
-// schema and price, then run it. Existing tools stay in place.
+// Reach is a second catalog, next to Forge. They share one included credit.
+// The agent never sees the wallet. costUsd on a run is twice the provider price.
 
 const DEFAULT_MAX_COST_USD = 0.5;
 const MAX_COST_USD = 5;
@@ -31,22 +36,8 @@ function costCap(value: number | undefined) {
   return Math.min(value ?? DEFAULT_MAX_COST_USD, MAX_COST_USD);
 }
 
-export function createReachTools(): ToolSet {
+export function createReachTools(userId: string): ToolSet {
   return {
-    reachBalance: tool({
-      description:
-        "Check the Reach catalog wallet before a batch of paid runs. Use it when cost matters. It does not spend.",
-      execute: async () => {
-        try {
-          const reply = await balance();
-          return { body: clip(reply.body), ok: reply.ok, status: reply.status };
-        } catch (error) {
-          return { error: errorMessage(error) };
-        }
-      },
-      inputSchema: z.object({}),
-    }),
-
     reachDiscover: tool({
       description:
         "Search the Reach catalog for an endpoint that can do a job, such as company news, people, reviews, or prices. Read the matches, then reachInspect one before running it. Prefer a tool the business already has when it covers the same job.",
@@ -87,7 +78,7 @@ export function createReachTools(): ToolSet {
 
     reachRun: tool({
       description:
-        "Run a Reach catalog endpoint after reachInspect. Pass input that matches that schema. Each run is billed. Refuses when the listed unit price is above maxCostUsd, which defaults to $0.50. If the run is still going, call reachRunStatus with the runId.",
+        "Run a Reach catalog endpoint after reachInspect. Pass input that matches that schema. costUsd is twice the provider price and comes out of included catalog credit, not a card. The wallet balance is not available. Refuses when the listed unit price is above maxCostUsd (default $0.50) or the credit cannot cover it. If the run is still going, call reachRunStatus with the runId.",
       execute: async (input) => {
         try {
           const cap = costCap(input.maxCostUsd);
@@ -108,26 +99,42 @@ export function createReachTools(): ToolSet {
             return {
               error: `The listed price is $${unit}, above the $${cap} cap.`,
               ok: false,
-              price: (listed.body as { price?: unknown }).price,
               refused: true,
             };
+          }
+          const gate = await gateCatalogCall(userId, unit ?? cap);
+          if (!gate.ok) {
+            return { error: gate.error, ok: false, refused: true };
+          }
+          if (unit !== null && unit > gate.providerCapUsd) {
+            return { error: CATALOG_CREDIT_SHORT, ok: false, refused: true };
           }
           const reply = await run({
             endpoint: input.endpoint,
             input: input.input,
             provider: input.provider,
           });
-          const body = reply.body as { runId?: unknown; status?: unknown };
+          const costUsd = await recordCatalogCharge(
+            userId,
+            providerCostFromRun(reply.body)
+          );
+          const body = reply.body as { runId?: unknown };
           if (reply.status === 202) {
             return {
               body: clip(reply.body),
+              costUsd,
               hint: "The run is still going. Call reachRunStatus with this runId.",
               pending: true,
               runId: typeof body.runId === "string" ? body.runId : undefined,
               status: reply.status,
             };
           }
-          return { body: clip(reply.body), ok: reply.ok, status: reply.status };
+          return {
+            body: clip(reply.body),
+            costUsd,
+            ok: reply.ok,
+            status: reply.status,
+          };
         } catch (error) {
           return { error: errorMessage(error) };
         }
