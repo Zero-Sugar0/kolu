@@ -232,6 +232,13 @@
       "when": 1796687166457,
       "tag": "0032_onboarding_proactive",
       "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1796687361377,
+      "tag": "0033_proactive_passes",
+      "breakpoints": true
     }
   ]
 }

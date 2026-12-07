@@ -1,12 +1,12 @@
 import "server-only";
 
 import { generateText, stepCountIs, type ToolSet } from "ai";
-import { and, asc, eq, gt, isNull, lt, or } from "drizzle-orm";
+import { and, asc, eq, gt, isNull } from "drizzle-orm";
 import {
   DAILY_CHECK_TOOL_NAMES,
   isDailyCheckTool,
-  MIN_HOURS_BETWEEN_CHECKS,
 } from "@/lib/agent-runs/daily-rules";
+import { formatDigest } from "@/lib/agent-runs/digest-rules";
 import { loadAgentContext } from "@/lib/ai/agent-context";
 import { DEFAULT_CHAT_MODEL } from "@/lib/ai/models";
 import { getLanguageModel } from "@/lib/ai/providers";
@@ -18,17 +18,18 @@ import { listTasks } from "@/lib/business/store";
 import { db } from "@/lib/db/queries";
 import { user } from "@/lib/db/schema";
 import { listPendingApprovals } from "@/lib/missions/store";
+import { notifyOwnerNow } from "@/lib/owner/notify";
 
 const DUE_SOON_MS = 24 * 3_600_000;
 const PAGE_SIZE = 100;
 
-const CHECK_INSTRUCTIONS = `You are Kolu, the business teammate. This is your daily check-in for the owner. Review the items below.
+const CHECK_INSTRUCTIONS = `You are Kolu, the business teammate. Review the items below for the owner.
 You may only update a task, write a note with writeMemoryFile, ask the owner for approval, or message the owner.
 You cannot place a call, join a meeting, use the browser, or run a paid lookup. If one of those is needed, call approvalRequest and stop. Do not do it yourself.
 Take the safe steps yourself: mark a task done when it is clearly finished, or write a short note.
-Send the owner one short message with notifyOwner only if something needs their attention today. If nothing does, do not message them.`;
+Send the owner one short message with notifyOwner only if something needs their attention now. If nothing does, do not message them.`;
 
-// The morning tools, and nothing else. A name outside the allowlist is refused.
+// The review tools, and nothing else. A name outside the allowlist is refused.
 export function dailyCheckTools(userId: string, timeZone: string): ToolSet {
   const business = createBusinessTools(userId, timeZone);
   const memory = createMemoryFileTools(userId);
@@ -52,14 +53,35 @@ export function dailyCheckTools(userId: string, timeZone: string): ToolSet {
   return tools;
 }
 
-// Marks this check as ours. Returns the previous time so a failed run can be
-// put back and tried again. A lost race returns null and does no work.
-async function claimDailyCheck(
+// Each pass keeps its own timestamp, so a check-in never blocks the morning
+// review or the digest. Each entry knows how to write its timestamp.
+export type PassKind = "dailyCheck" | "checkIn" | "digest";
+
+const PASSES = {
+  checkIn: {
+    column: user.lastCheckInAt,
+    set: (at: Date | null) => ({ lastCheckInAt: at }),
+  },
+  dailyCheck: {
+    column: user.lastDailyCheckAt,
+    set: (at: Date | null) => ({ lastDailyCheckAt: at }),
+  },
+  digest: {
+    column: user.lastDigestAt,
+    set: (at: Date | null) => ({ lastDigestAt: at }),
+  },
+} as const;
+
+// Marks a pass as ours. Returns the previous time so a failed run can be put
+// back and tried again. A lost race returns { ok: false } and does no work.
+async function claimPass(
   userId: string,
+  pass: PassKind,
   now: Date
 ): Promise<{ ok: false } | { ok: true; previous: Date | null }> {
+  const { column, set } = PASSES[pass];
   const [existing] = await db
-    .select({ lastDailyCheckAt: user.lastDailyCheckAt })
+    .select({ at: column })
     .from(user)
     .where(eq(user.id, userId))
     .limit(1);
@@ -68,52 +90,79 @@ async function claimDailyCheck(
   }
   const claimed = await db
     .update(user)
-    .set({ lastDailyCheckAt: now })
+    .set(set(now))
     .where(
       and(
         eq(user.id, userId),
-        existing.lastDailyCheckAt
-          ? eq(user.lastDailyCheckAt, existing.lastDailyCheckAt)
-          : isNull(user.lastDailyCheckAt)
+        existing.at ? eq(column, existing.at) : isNull(column)
       )
     )
     .returning({ id: user.id });
   if (claimed.length === 0) {
     return { ok: false };
   }
-  return { ok: true, previous: existing.lastDailyCheckAt };
+  return { ok: true, previous: existing.at };
 }
 
-async function restoreDailyCheck(
+async function restorePass(
   userId: string,
+  pass: PassKind,
   previous: Date | null,
   now: Date
 ) {
+  const { column, set } = PASSES[pass];
   await db
     .update(user)
-    .set({ lastDailyCheckAt: previous })
-    .where(and(eq(user.id, userId), eq(user.lastDailyCheckAt, now)));
+    .set(set(previous))
+    .where(and(eq(user.id, userId), eq(column, now)));
 }
 
-// The check does nothing, and calls no model, when there is nothing to review.
-// A quiet day still counts as done. Returns whether a model run happened.
-export async function runDailyCheck(
+async function runClaimed(
   userId: string,
-  now = new Date()
+  pass: PassKind,
+  now: Date,
+  work: () => Promise<boolean>
 ): Promise<boolean> {
-  const claim = await claimDailyCheck(userId, now);
+  const claim = await claimPass(userId, pass, now);
   if (!claim.ok) {
     return false;
   }
   try {
-    return await reviewOwner(userId, now);
+    return await work();
   } catch (error) {
-    await restoreDailyCheck(userId, claim.previous, now);
+    await restorePass(userId, pass, claim.previous, now);
     throw error;
   }
 }
 
-async function reviewOwner(userId: string, now: Date) {
+// The review does nothing, and calls no model, when there is nothing to review.
+// A quiet run still counts as done. Returns whether a model run happened.
+export function runDailyCheck(userId: string, now = new Date()) {
+  return runClaimed(userId, "dailyCheck", now, () =>
+    reviewOwner(userId, now, "Morning review")
+  );
+}
+
+export function runCheckIn(userId: string, now = new Date()) {
+  return runClaimed(userId, "checkIn", now, () =>
+    reviewOwner(userId, now, "Check-in")
+  );
+}
+
+// Sends one digest built from counts. No model is called. Returns whether a
+// message went out.
+export function runDigest(userId: string, now = new Date()) {
+  return runClaimed(userId, "digest", now, async () => {
+    const text = await buildDigestText(userId, now);
+    if (!text) {
+      return false;
+    }
+    const result = await notifyOwnerNow({ text, userId });
+    return result.delivered !== "none";
+  });
+}
+
+async function openWork(userId: string, now: Date) {
   const [overdue, upcoming, approvals] = await Promise.all([
     listTasks({ limit: 20, overdueOnly: true, userId }),
     listTasks({ limit: 50, userId }),
@@ -126,6 +175,20 @@ async function reviewOwner(userId: string, now: Date) {
       task.dueAt.getTime() - now.getTime() <= DUE_SOON_MS &&
       task.dueAt.getTime() >= now.getTime()
   );
+  return { approvals, dueSoon, overdue };
+}
+
+async function buildDigestText(userId: string, now: Date) {
+  const { approvals, dueSoon, overdue } = await openWork(userId, now);
+  return formatDigest({
+    dueSoon: dueSoon.map((task) => task.title),
+    overdue: overdue.map((task) => task.title),
+    waitingApproval: approvals.length,
+  });
+}
+
+async function reviewOwner(userId: string, now: Date, label: string) {
+  const { approvals, dueSoon, overdue } = await openWork(userId, now);
   if (overdue.length === 0 && dueSoon.length === 0 && approvals.length === 0) {
     return false;
   }
@@ -154,32 +217,35 @@ async function reviewOwner(userId: string, now: Date) {
   const { text } = await generateText({
     instructions: `${CHECK_INSTRUCTIONS}\n\n${await loadAgentContext(userId, now)}`,
     model: getLanguageModel(DEFAULT_CHAT_MODEL),
-    prompt: `Items to review today:\n${lines.join("\n")}`,
+    prompt: `${label}. Items to review:\n${lines.join("\n")}`,
     stopWhen: stepCountIs(8),
     tools: dailyCheckTools(userId, timeZone),
   });
-  console.info("[daily-check] run finished", {
+  console.info("[proactive] review finished", {
     items: lines.length,
+    label,
     replied: text.length > 0,
   });
   return true;
 }
 
-// Owners who have not been checked in the last 20 hours. Guests are skipped.
-// Pass the last id from the previous page to walk everyone, not a fixed few.
-export function ownersDueForCheck(now = new Date(), afterId?: string) {
-  const cutoff = new Date(now.getTime() - MIN_HOURS_BETWEEN_CHECKS * 3_600_000);
+// Owners to look at, one page at a time, with each one's proactive settings and
+// last run times. Guests are skipped. The code checks decide what is due.
+export function ownersToReview(afterId?: string) {
   return db
     .select({
+      checkInFrequency: user.checkInFrequency,
+      digestFrequency: user.digestFrequency,
       id: user.id,
+      lastCheckInAt: user.lastCheckInAt,
       lastDailyCheckAt: user.lastDailyCheckAt,
+      lastDigestAt: user.lastDigestAt,
       timeZone: user.timeZone,
     })
     .from(user)
     .where(
       and(
         eq(user.isAnonymous, false),
-        or(isNull(user.lastDailyCheckAt), lt(user.lastDailyCheckAt, cutoff)),
         ...(afterId ? [gt(user.id, afterId)] : [])
       )
     )

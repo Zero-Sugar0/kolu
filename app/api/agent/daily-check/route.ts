@@ -1,6 +1,15 @@
 import { verifySignatureAppRouter } from "@upstash/qstash/nextjs";
-import { ownersDueForCheck, runDailyCheck } from "@/lib/agent-runs/daily-check";
-import { isDueForDailyCheck } from "@/lib/agent-runs/daily-rules";
+import {
+  ownersToReview,
+  runCheckIn,
+  runDailyCheck,
+  runDigest,
+} from "@/lib/agent-runs/daily-check";
+import {
+  isDueForCheckIn,
+  isDueForDailyCheck,
+  isDueForDigest,
+} from "@/lib/agent-runs/daily-rules";
 import {
   continueDailyCheck,
   dailyCheckOrigin,
@@ -9,6 +18,9 @@ import {
 
 // Called hourly by QStash, and again immediately while owners are still due.
 // QStash signs each request; verifySignatureAppRouter rejects anything else.
+// Each owner gets up to three passes, chosen by code checks before any model
+// call: the morning review, a check-in, and a digest. "Off" turns off the
+// reviews and the digest by the owner's choice.
 export const maxDuration = 300;
 const BUDGET_MS = 240_000;
 
@@ -23,7 +35,7 @@ async function handler(): Promise<Response> {
 
   while (!paused) {
     // biome-ignore lint/performance/noAwaitInLoops: pages are walked in order
-    const page = await ownersDueForCheck(now, afterId);
+    const page = await ownersToReview(afterId);
     if (page.length === 0) {
       break;
     }
@@ -33,26 +45,50 @@ async function handler(): Promise<Response> {
         paused = true;
         break;
       }
-      if (
-        !isDueForDailyCheck({
+      const timeZone = owner.timeZone || "UTC";
+      const reviewsOn = owner.checkInFrequency !== "off";
+      const morning =
+        reviewsOn &&
+        isDueForDailyCheck({
           lastRunAt: owner.lastDailyCheckAt,
           now,
-          timeZone: owner.timeZone || "UTC",
-        })
-      ) {
+          timeZone,
+        });
+      const checkIn = isDueForCheckIn({
+        checkInFrequency: owner.checkInFrequency,
+        lastCheckInAt: owner.lastCheckInAt,
+        now,
+        timeZone,
+      });
+      const digest = isDueForDigest({
+        digestFrequency: owner.digestFrequency,
+        lastDigestAt: owner.lastDigestAt,
+        now,
+        timeZone,
+      });
+      if (!(morning || checkIn || digest)) {
         continue;
       }
       checked += 1;
-      try {
-        // One owner after another, so a failure does not start the next run early.
-        // biome-ignore lint/performance/noAwaitInLoops: owners are checked in turn
-        if (await runDailyCheck(owner.id, now)) {
-          ran += 1;
+      // One pass after another, so a failure does not start the next run early.
+      for (const [due, pass] of [
+        [morning, runDailyCheck],
+        [checkIn, runCheckIn],
+        [digest, runDigest],
+      ] as const) {
+        if (!due) {
+          continue;
         }
-      } catch (error) {
-        console.error("[daily-check] owner check failed", {
-          errorName: error instanceof Error ? error.name : "UnknownError",
-        });
+        try {
+          // biome-ignore lint/performance/noAwaitInLoops: owners are checked in turn
+          if (await pass(owner.id, now)) {
+            ran += 1;
+          }
+        } catch (error) {
+          console.error("[proactive] pass failed", {
+            errorName: error instanceof Error ? error.name : "UnknownError",
+          });
+        }
       }
     }
   }

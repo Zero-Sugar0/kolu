@@ -33,8 +33,10 @@ export const user = pgTable("User", {
   image: text("image"),
   isAnonymous: boolean("isAnonymous").notNull().default(false),
   lastChatId: uuid("lastChatId"),
+  lastCheckInAt: timestamp("lastCheckInAt", { withTimezone: true }),
   // When the daily check last ran for this owner. Keeps the check to once a day.
   lastDailyCheckAt: timestamp("lastDailyCheckAt", { withTimezone: true }),
+  lastDigestAt: timestamp("lastDigestAt", { withTimezone: true }),
   name: text("name"),
   // Set when the owner finishes or skips onboarding; the setup dialog shows until then.
   onboardedAt: timestamp("onboardedAt", { withTimezone: true }),
