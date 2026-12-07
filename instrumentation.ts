@@ -1,6 +1,12 @@
-// Turns the daily check on when the server starts, so a deploy does not wait
-// for someone to create the QStash schedule by hand.
+import { OpenTelemetry } from "@ai-sdk/otel";
+import { registerOTel } from "@vercel/otel";
+import { registerTelemetry } from "ai";
+
+// Tracing stays on, and the daily check schedule is created on startup so a
+// deploy does not wait for someone to create it by hand.
 export async function register() {
+  registerOTel({ serviceName: "kolu" });
+  registerTelemetry(new OpenTelemetry());
   if (process.env.NEXT_RUNTIME !== "nodejs") {
     return;
   }

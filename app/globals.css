@@ -2385,113 +2385,35 @@ textarea:focus-visible {
 }
 .kolu-product .product-area-list .product-area-visual {
   position: relative;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: space-between;
-  min-height: 21rem;
-  padding: 1.15rem;
+  display: block;
+  min-height: 0;
+  padding: 0;
   overflow: hidden;
-  background:
-    radial-gradient(
-      ellipse at 50% 56%,
-      color-mix(in oklab, var(--marketing-accent) 8%, transparent),
-      transparent 64%
-    ),
-    color-mix(
-      in oklab,
-      var(--marketing-foreground) 2.5%,
-      var(--marketing-background)
-    );
+  background: oklch(0.96 0.005 80);
   border: 1px solid var(--marketing-border);
   border-radius: 1rem;
 }
-.kolu-product .product-visual-topline {
-  display: flex;
-  gap: 0.7rem;
-  align-items: center;
-  justify-content: space-between;
+.kolu-product .product-area-photo {
+  display: block;
   width: 100%;
-  font-size: 0.61rem;
-  color: var(--marketing-muted);
-  letter-spacing: 0.045em;
-}
-.kolu-product .product-visual-icon {
-  display: grid;
-  place-items: center;
-  width: 2.6rem;
-  height: 2.6rem;
-  color: var(--marketing-accent);
-  border: 1px solid var(--marketing-border);
-  border-radius: 0.75rem;
-}
-.kolu-product .product-visual-orbit {
-  position: relative;
-  display: grid;
-  place-items: center;
-  width: min(100%, 17rem);
-  aspect-ratio: 1;
-}
-.kolu-product .product-orbit-ring {
-  position: absolute;
-  border: 1px solid
-    color-mix(in oklab, var(--marketing-accent) 18%, var(--marketing-border));
-  border-radius: 50%;
-}
-.kolu-product .product-orbit-ring-outer {
-  width: 100%;
-  height: 100%;
-}
-.kolu-product .product-orbit-ring-inner {
-  width: 68%;
-  height: 68%;
-  border-style: dashed;
-  opacity: 0.75;
-}
-.kolu-product .product-orbit-core {
-  z-index: 1;
-  display: grid;
-  place-items: center;
-  width: 5.2rem;
-  height: 5.2rem;
-  background: var(--marketing-background);
-  border: 1px solid var(--marketing-border);
-  border-radius: 1.4rem;
-  box-shadow: 0 12px 38px -25px var(--marketing-foreground);
-}
-.kolu-product .product-orbit-core img {
-  width: 3.8rem;
-  height: 3.8rem;
-  object-fit: contain;
-}
-.kolu-product .product-orbit-node {
-  position: absolute;
-  display: grid;
-  place-items: center;
-  width: 2.65rem;
-  height: 2.65rem;
-  color: var(--marketing-accent);
-  background: var(--marketing-background);
-  border: 1px solid var(--marketing-border);
-  border-radius: 50%;
-  box-shadow: 0 8px 24px -18px var(--marketing-foreground);
-}
-.kolu-product .product-orbit-node-one {
-  top: 8%;
-  left: 14%;
-}
-.kolu-product .product-orbit-node-two {
-  right: 8%;
-  bottom: 23%;
-}
-.kolu-product .product-orbit-node-three {
-  bottom: 8%;
-  left: 22%;
+  height: auto;
+  aspect-ratio: 3 / 2;
+  object-fit: cover;
 }
 .kolu-product .product-visual-caption {
+  position: absolute;
+  right: 0.7rem;
+  bottom: 0.7rem;
+  left: 0.7rem;
+  width: auto;
+  padding: 0.35rem 0.55rem;
   margin: 0;
-  font-size: 0.72rem;
-  color: var(--marketing-muted);
+  font-size: 0.62rem;
+  color: oklch(0.98 0 0);
+  text-align: left;
+  letter-spacing: 0.06em;
+  background: oklch(0.16 0 0 / 72%);
+  border-radius: 0.4rem;
 }
 .kolu-product .product-control-band {
   display: grid;

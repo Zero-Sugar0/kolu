@@ -1,17 +1,8 @@
 import {
   ArrowRightIcon,
   ArrowUpRightIcon,
-  AudioLinesIcon,
-  BotIcon,
-  BriefcaseBusinessIcon,
-  CalendarDaysIcon,
   CheckIcon,
-  Globe2Icon,
   KeyRoundIcon,
-  MessageSquareTextIcon,
-  SearchIcon,
-  ShieldCheckIcon,
-  WorkflowIcon,
 } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
@@ -22,7 +13,8 @@ const productAreas = [
       "Kolu can search the live web, inspect pages, compare competitors, research products and pricing, and gather evidence from multiple sources. It can move through real websites, not just return a list of links.",
     detail: "LIVE WEB ACCESS",
     eyebrow: "01 / RESEARCH",
-    icon: Globe2Icon,
+    image: "/product/research.jpg",
+    imageAlt: "A laptop on a quiet desk, open to a page of research.",
     points: [
       "Research markets, competitors and pricing",
       "Navigate pages, forms and multi-step web flows",
@@ -35,7 +27,8 @@ const productAreas = [
       "Connect the accounts Kolu needs. Credentials stay in a user-scoped vault, and the agent can use saved access to sign in and complete work without asking you to paste passwords into a conversation.",
     detail: "PRIVATE BY ACCOUNT",
     eyebrow: "02 / ACCOUNT ACCESS",
-    icon: ShieldCheckIcon,
+    image: "/product/accounts.jpg",
+    imageAlt: "A key, a black card, and a sealed envelope on a desk.",
     points: [
       "Keep saved logins separate for each account",
       "Use secure handoff when a person needs to take control",
@@ -48,7 +41,8 @@ const productAreas = [
       "Kolu can work across more than 2,100 tools and 4,300+ endpoints. That means it can move beyond recommendations to update systems, coordinate workflows, retrieve information and carry out tasks in the services your business already uses.",
     detail: "2,100+ TOOLS · 4,300+ ENDPOINTS",
     eyebrow: "03 / BUSINESS ACTIONS",
-    icon: BriefcaseBusinessIcon,
+    image: "/product/actions.jpg",
+    imageAlt: "Black folders and cream cards laid out as a sequence of work.",
     points: [
       "Work across sales, marketing, operations and support",
       "Create, update and retrieve records in connected tools",
@@ -61,7 +55,8 @@ const productAreas = [
       "Kolu can research search demand, keyword opportunities, backlinks, search results and competitor signals. It can gather information from the wider web and turn it into a clearer view of where your business can improve its visibility.",
     detail: "SEO & MARKET INTELLIGENCE",
     eyebrow: "04 / SEARCH & GROWTH",
-    icon: SearchIcon,
+    image: "/product/search.jpg",
+    imageAlt: "A rising ink chart on paper, with a magnifying glass beside it.",
     points: [
       "Explore keyword demand and search opportunities",
       "Research competitors and their search presence",
@@ -74,7 +69,9 @@ const productAreas = [
       "You do not have to keep the Kolu app open. Continue the conversation from iMessage, Slack, Telegram and WhatsApp, and bring tasks to your teammate wherever business conversations happen.",
     detail: "MESSAGING, CONNECTED",
     eyebrow: "05 / EVERYDAY CHANNELS",
-    icon: MessageSquareTextIcon,
+    image: "/product/channels.jpg",
+    imageAlt:
+      "A phone and a laptop on a cream table, with a folded note between them.",
     points: [
       "Start or continue work from supported messaging channels",
       "Send instructions and receive useful updates",
@@ -87,7 +84,8 @@ const productAreas = [
       "Kolu can join live meetings on Google Meet, Zoom, Webex and more. It can follow the discussion, participate as an AI attendee, share relevant input and help turn what was discussed into clear next steps.",
     detail: "MEETINGS THAT MOVE WORK FORWARD",
     eyebrow: "06 / LIVE MEETINGS",
-    icon: CalendarDaysIcon,
+    image: "/product/meetings.jpg",
+    imageAlt: "An open laptop at the end of a long, empty meeting table.",
     points: [
       "Join a meeting from its link",
       "Follow the live conversation and transcript",
@@ -100,7 +98,8 @@ const productAreas = [
       "Set up a voice agent for your business to answer inbound calls, or have Kolu place outbound calls for an approved purpose. Calls can follow your business brief, capture what matters and make the outcome available to you.",
     detail: "A VOICE FOR YOUR BUSINESS",
     eyebrow: "07 / VOICE",
-    icon: AudioLinesIcon,
+    image: "/product/voice.jpg",
+    imageAlt: "A black desk phone and headphones on a linen cloth.",
     points: [
       "Answer inbound calls through your business number",
       "Place outbound calls after explicit confirmation",
@@ -113,7 +112,9 @@ const productAreas = [
       "A mission turns a broad outcome into work that can continue beyond one chat session. Kolu can plan steps, take action, check progress and resume on a schedule—running for hours or days while you focus elsewhere.",
     detail: "PERSISTENT WORK, WITH YOU IN CONTROL",
     eyebrow: "08 / MISSIONS",
-    icon: WorkflowIcon,
+    image: "/product/missions.jpg",
+    imageAlt:
+      "A row of cream cards stretching into the distance on a dark desk.",
     points: [
       "Break goals into actionable steps",
       "Continue through scheduled cycles and check-ins",
@@ -193,7 +194,7 @@ export function ProductPage() {
         >
           {productAreas.map(
             (
-              { eyebrow, icon: Icon, title, description, points, detail },
+              { eyebrow, image, imageAlt, title, description, points, detail },
               index
             ) => (
               <article
@@ -214,36 +215,14 @@ export function ProductPage() {
                   </ul>
                 </div>
                 <div className="product-area-visual">
-                  <div className="product-visual-topline">
-                    <span className="product-visual-icon">
-                      <Icon aria-hidden="true" size={22} strokeWidth={1.6} />
-                    </span>
-                    <span className="font-mono">{detail}</span>
-                  </div>
-                  <div aria-hidden="true" className="product-visual-orbit">
-                    <span className="product-orbit-ring product-orbit-ring-outer" />
-                    <span className="product-orbit-ring product-orbit-ring-inner" />
-                    <span className="product-orbit-core">
-                      <Image
-                        alt=""
-                        height={62}
-                        src="/kolu-logo.png"
-                        width={62}
-                      />
-                    </span>
-                    <span className="product-orbit-node product-orbit-node-one">
-                      <Icon size={17} />
-                    </span>
-                    <span className="product-orbit-node product-orbit-node-two">
-                      <CheckIcon size={15} />
-                    </span>
-                    <span className="product-orbit-node product-orbit-node-three">
-                      <BotIcon size={16} />
-                    </span>
-                  </div>
-                  <p className="product-visual-caption">
-                    One connected teammate. Work that moves forward.
-                  </p>
+                  <Image
+                    alt={imageAlt}
+                    className="product-area-photo"
+                    height={934}
+                    src={image}
+                    width={1400}
+                  />
+                  <p className="product-visual-caption font-mono">{detail}</p>
                 </div>
               </article>
             )
