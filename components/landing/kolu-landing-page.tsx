@@ -42,18 +42,15 @@ export function KoluLandingPage() {
 
         <section aria-labelledby="landing-title" className="landing-hero">
           <div className="landing-hero-copy">
-            <p className="landing-eyebrow font-mono">
-              Your AI business teammate
-            </p>
             <h1 className="landing-title text-balance" id="landing-title">
-              <span>Make room for</span>
+              <span>Your business teammate,</span>
               <span className="landing-title-second">
-                the work that matters.
+                working toward the goal.
               </span>
             </h1>
             <p className="landing-lede">
-              Kolu researches, joins conversations, and keeps working toward the
-              goal—not just the next reply.
+              Kolu researches, takes calls, joins meetings and keeps going until
+              the work is done.
             </p>
             <div className="landing-actions">
               <Link className="landing-primary-action" href="/register">
