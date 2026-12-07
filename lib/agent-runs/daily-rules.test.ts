@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
   DAILY_CHECK_LOCAL_HOUR,
+  DAILY_CHECK_TOOL_NAMES,
+  isDailyCheckTool,
   isDueForDailyCheck,
   localHour,
 } from "@/lib/agent-runs/daily-rules";
@@ -28,14 +30,25 @@ describe("isDueForDailyCheck", () => {
     );
   });
 
-  it("is not due at any other hour", () => {
+  it("is not due before the check hour", () => {
+    assert.equal(
+      isDueForDailyCheck({
+        lastRunAt: null,
+        now: new Date("2026-12-06T07:00:00Z"),
+        timeZone: "UTC",
+      }),
+      false
+    );
+  });
+
+  it("stays due after 08:00 until it has run", () => {
     assert.equal(
       isDueForDailyCheck({
         lastRunAt: null,
         now: new Date("2026-12-06T10:00:00Z"),
         timeZone: "UTC",
       }),
-      false
+      true
     );
   });
 
@@ -62,5 +75,21 @@ describe("isDueForDailyCheck", () => {
 
   it("uses the check hour constant", () => {
     assert.equal(DAILY_CHECK_LOCAL_HOUR, 8);
+  });
+});
+
+describe("daily check tools", () => {
+  it("allows only the safe morning actions", () => {
+    assert.deepEqual(DAILY_CHECK_TOOL_NAMES, [
+      "approvalRequest",
+      "listTasks",
+      "notifyOwner",
+      "updateTask",
+      "writeMemoryFile",
+    ]);
+    assert.equal(isDailyCheckTool("callPlace"), false);
+    assert.equal(isDailyCheckTool("meetingJoin"), false);
+    assert.equal(isDailyCheckTool("reachRun"), false);
+    assert.equal(isDailyCheckTool("updateTask"), true);
   });
 });
