@@ -1,8 +1,8 @@
-import { recordUsage } from "@/lib/usage/usage";
 import "server-only";
 import type { VoiceAgent, VoiceCall } from "@/lib/db/schema";
 import type { BusinessFacts } from "@/lib/voice/business";
 import { callFunctions, runCallTool } from "@/lib/voice/call-tools";
+import { recordCallMinutes } from "@/lib/voice/charge";
 import { decryptSecret } from "@/lib/voice/crypto";
 import { voiceMinutes, voiceSeconds } from "@/lib/voice/minutes";
 import { notifyOwner } from "@/lib/voice/notify";
@@ -250,9 +250,5 @@ export async function endCall(input: {
   if (!claimed) {
     return;
   }
-  await recordUsage({
-    kind: "voice_minute",
-    quantity: voiceMinutes(duration),
-    userId: call.userId,
-  });
+  await recordCallMinutes(call.userId, voiceMinutes(duration));
 }

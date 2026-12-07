@@ -1,4 +1,5 @@
 import { SidebarToggle } from "@/components/chat/sidebar-toggle";
+import { formatBrowserTime } from "@/lib/browser/allowance";
 import { formatMeetingTime } from "@/lib/meetings/duration";
 import { CATALOG_CREDIT_USD, type UsageKind } from "@/lib/usage/rates";
 import type { UsageSummaryRow } from "@/lib/usage/usage";
@@ -7,6 +8,8 @@ const LABELS: Record<
   UsageKind,
   { label: string; unit: string; digits: number }
 > = {
+  browser_minute: { digits: 0, label: "Browser time", unit: "minutes" },
+  call_overage: { digits: 0, label: "Extra call minutes", unit: "minutes" },
   catalog_call: { digits: 0, label: "Catalog credit", unit: "calls" },
   chat_message: { digits: 0, label: "Chat messages", unit: "messages" },
   meeting_hour: { digits: 1, label: "Meeting hours", unit: "hours" },
@@ -21,6 +24,16 @@ const usd = (value: number) =>
     minimumFractionDigits: 2,
     style: "currency",
   }).format(value);
+
+function shownQuantity(kind: UsageKind, quantity: number, digits: number) {
+  if (kind === "browser_minute") {
+    return formatBrowserTime(quantity);
+  }
+  if (kind === "meeting_hour") {
+    return formatMeetingTime(quantity);
+  }
+  return quantity.toFixed(digits);
+}
 
 // "2026-12" becomes "December 2026".
 export function monthLabel(month: string) {
@@ -90,6 +103,8 @@ export function UsageSummary({
         ) : null}
         {rest.map((row) => {
           const meta = LABELS[row.kind];
+          const timed =
+            row.kind === "browser_minute" || row.kind === "meeting_hour";
           return (
             <div
               className="flex min-w-0 flex-col gap-1 rounded-lg border border-border/60 p-3"
@@ -100,17 +115,19 @@ export function UsageSummary({
                 {meta.label}
               </span>
               <span className="font-semibold text-xl tabular-nums">
-                {row.kind === "meeting_hour"
-                  ? formatMeetingTime(row.quantity)
-                  : row.quantity.toFixed(meta.digits)}
-                {row.kind === "meeting_hour" ? null : (
+                {shownQuantity(row.kind, row.quantity, meta.digits)}
+                {timed ? null : (
                   <span className="ml-1 font-normal text-muted-foreground text-xs">
                     {meta.unit}
                   </span>
                 )}
               </span>
               <span className="text-muted-foreground text-xs tabular-nums">
-                {usd(row.estimatedCostUsd)}
+                {row.kind === "call_overage"
+                  ? "Charged at $0.10 a minute after the included calls."
+                  : row.kind === "browser_minute"
+                    ? "Debited from the plan's included hours."
+                    : usd(row.estimatedCostUsd)}
               </span>
             </div>
           );
