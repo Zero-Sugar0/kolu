@@ -87,7 +87,9 @@ export function UsageSummary({
                 )}
               </span>
               <span className="text-muted-foreground text-xs tabular-nums">
-                {usd(row.estimatedCostUsd)}
+                {row.kind === "browser_minute"
+                  ? "Debited from the plan's included hours."
+                  : usd(row.estimatedCostUsd)}
               </span>
             </div>
           );

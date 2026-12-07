@@ -1,5 +1,9 @@
 import { AsyncLocalStorage } from "node:async_hooks";
-import { recordBrowserMinute } from "@/lib/browser/usage";
+import { BROWSER_TIME_USED } from "@/lib/browser/allowance";
+import {
+  browserCreditOpen,
+  recordBrowserMinute,
+} from "@/lib/browser/usage";
 
 // Shared runtime for the chuskybrowser tools.
 //
@@ -429,6 +433,9 @@ export function buildRequest(
 // Single entry point for every tool's execute().
 export async function callChusky(name: string, input: Args): Promise<unknown> {
   const userId = resolveUserId();
+  if (!(await browserCreditOpen(userId))) {
+    return { error: BROWSER_TIME_USED, ok: false };
+  }
   const sessionKey = (process.env.CHUSKY_SESSION_KEY || "default").trim();
   const spec = buildRequest(name, input, userId, sessionKey);
 

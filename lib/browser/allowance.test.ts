@@ -3,19 +3,26 @@ import { describe, it } from "node:test";
 import {
   BROWSER_HOURS,
   browserMinutesFor,
+  canDebitBrowserMinute,
   formatBrowserTime,
   shouldCountBrowserMinute,
 } from "./allowance";
 
 describe("browser allowance", () => {
-  it("keeps each plan inside its published browser credit at $0.06 an hour", () => {
-    assert.equal(BROWSER_HOURS.starter, 80);
-    assert.equal(BROWSER_HOURS.growth, 250);
-    assert.equal(BROWSER_HOURS.business, 500);
-    assert.ok(80 * 0.06 <= 5);
-    assert.ok(250 * 0.06 <= 15);
-    assert.ok(500 * 0.06 <= 30);
-    assert.equal(browserMinutesFor("starter"), 4800);
+  it("credits a slice of the plan, not a browser-only hour pool", () => {
+    assert.equal(BROWSER_HOURS.starter, 10);
+    assert.equal(BROWSER_HOURS.growth, 30);
+    assert.equal(BROWSER_HOURS.business, 60);
+    assert.ok(BROWSER_HOURS.starter < 100);
+    assert.ok(BROWSER_HOURS.business < 500);
+    assert.equal(browserMinutesFor("starter"), 600);
+    assert.equal(browserMinutesFor(null), 600);
+  });
+
+  it("debits a new minute only while credit remains", () => {
+    assert.equal(canDebitBrowserMinute(599, "starter"), true);
+    assert.equal(canDebitBrowserMinute(600, "starter"), false);
+    assert.equal(canDebitBrowserMinute(600, "growth"), true);
   });
 
   it("counts a new minute only after sixty seconds", () => {
@@ -27,6 +34,6 @@ describe("browser allowance", () => {
   it("reads minutes back as hours and minutes", () => {
     assert.equal(formatBrowserTime(1), "1m");
     assert.equal(formatBrowserTime(80), "1h 20m");
-    assert.equal(formatBrowserTime(4800), "80h");
+    assert.equal(formatBrowserTime(600), "10h");
   });
 });

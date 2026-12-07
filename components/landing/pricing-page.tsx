@@ -142,9 +142,11 @@ export function PricingPage() {
             K
           </span>
           <p>
-            Browser time is included with the plan and counted by the minute.
-            Starter includes 80 hours, Growth 250, and Business 500. A browser
-            minute is not a separate card charge.
+            The browser is one part of the subscription, not a browser-only
+            plan. Each month the plan is credited with browser time, and each
+            minute of use is debited. Starter includes 10 hours, Growth 30, and
+            Business 60. When that credit is used, the browser stops until the
+            next month. It is not a separate card charge.
           </p>
           <Link href="/register">
             Meet Kolu <ArrowUpRightIcon aria-hidden="true" size={14} />
