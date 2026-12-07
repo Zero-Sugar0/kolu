@@ -1,11 +1,6 @@
-import Link from "next/link";
 import { SidebarToggle } from "@/components/chat/sidebar-toggle";
 import type { UsageKind } from "@/lib/usage/rates";
-import {
-  MONTHS_PER_PAGE,
-  type MonthlyBill,
-  type UsageSummaryRow,
-} from "@/lib/usage/usage";
+import type { UsageSummaryRow } from "@/lib/usage/usage";
 
 const LABELS: Record<
   UsageKind,
@@ -96,93 +91,6 @@ export function UsageSummary({
         <span className="text-sm">Estimated total this month</span>
         <span className="font-semibold tabular-nums">{usd(total)}</span>
       </div>
-    </section>
-  );
-}
-
-export function BillingHistory({
-  bills,
-  page,
-}: {
-  bills: MonthlyBill[];
-  page: number;
-}) {
-  const pages = Math.max(1, Math.ceil(bills.length / MONTHS_PER_PAGE));
-  const current = Math.min(Math.max(1, page), pages);
-  const visible = bills.slice(
-    (current - 1) * MONTHS_PER_PAGE,
-    current * MONTHS_PER_PAGE
-  );
-
-  if (bills.length === 0) {
-    return (
-      <p className="rounded-lg border border-border/60 p-4 text-muted-foreground text-sm">
-        No usage yet. Each month appears here once there is activity.
-      </p>
-    );
-  }
-
-  return (
-    <section className="flex flex-col gap-3">
-      {visible.map((bill) => (
-        <article
-          className="flex flex-col gap-2 rounded-lg border border-border/60 p-3"
-          data-testid={`bill-${bill.month}`}
-          key={bill.month}
-        >
-          <div className="flex items-center justify-between gap-2">
-            <h2 className="font-medium text-sm">{monthLabel(bill.month)}</h2>
-            <span className="font-semibold text-sm tabular-nums">
-              {usd(bill.totalUsd)}
-            </span>
-          </div>
-          <dl className="grid grid-cols-2 gap-x-3 gap-y-1 text-xs sm:grid-cols-4">
-            {bill.rows.map((row) => {
-              const meta = LABELS[row.kind];
-              return (
-                <div className="flex min-w-0 flex-col" key={row.kind}>
-                  <dt className="truncate text-muted-foreground">
-                    {meta.label}
-                  </dt>
-                  <dd className="tabular-nums">
-                    {row.quantity.toFixed(meta.digits)} ·{" "}
-                    {usd(row.estimatedCostUsd)}
-                  </dd>
-                </div>
-              );
-            })}
-          </dl>
-        </article>
-      ))}
-
-      <nav
-        aria-label="Billing pages"
-        className="flex items-center justify-between gap-2 pt-1 text-sm"
-      >
-        {current > 1 ? (
-          <Link
-            className="rounded-md border border-border/60 px-3 py-1.5 hover:bg-muted"
-            href={`?page=${current - 1}`}
-          >
-            Newer
-          </Link>
-        ) : (
-          <span className="px-3 py-1.5 text-muted-foreground">Newer</span>
-        )}
-        <span className="text-muted-foreground text-xs tabular-nums">
-          Page {current} of {pages}
-        </span>
-        {current < pages ? (
-          <Link
-            className="rounded-md border border-border/60 px-3 py-1.5 hover:bg-muted"
-            href={`?page=${current + 1}`}
-          >
-            Older
-          </Link>
-        ) : (
-          <span className="px-3 py-1.5 text-muted-foreground">Older</span>
-        )}
-      </nav>
     </section>
   );
 }
