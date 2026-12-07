@@ -151,6 +151,21 @@ export function SidebarUserNav({ user }: { user: User }) {
               <DropdownMenuItem
                 asChild
                 className="gap-2"
+                data-testid="user-nav-item-billing"
+              >
+                <Link
+                  className="w-full cursor-pointer text-[13px]"
+                  href="/billing"
+                >
+                  <ChartColumnIcon className="size-4" />
+                  Billing
+                </Link>
+              </DropdownMenuItem>
+            )}
+            {isGuest ? null : (
+              <DropdownMenuItem
+                asChild
+                className="gap-2"
                 data-testid="user-nav-item-settings"
               >
                 <Link
