@@ -112,17 +112,15 @@ export async function usageByMonth(userId: string): Promise<MonthlyBill[]> {
   });
 }
 
-// Meeting time is billed from when the meeting was requested to when it ended.
+// Records hours Kolu spent in a meeting. The caller has already turned the
+// joined-to-ended time into hours, rounded up to the next minute.
 export async function recordMeetingUsage(input: {
-  endedAt: Date;
-  startedAt: Date;
+  hours: number;
   userId: string;
 }) {
-  const hours =
-    (input.endedAt.getTime() - input.startedAt.getTime()) / (60 * 60 * 1000);
   await recordUsage({
     kind: "meeting_hour",
-    quantity: Math.max(0, hours),
+    quantity: input.hours,
     userId: input.userId,
   });
 }
