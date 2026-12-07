@@ -233,11 +233,11 @@ export function isQuietHour(hour: number, quiet: QuietHours | null): boolean {
 }
 
 export function missionSignalToken(missionId: string): string {
-  return `mission:${missionId}:signal`;
+  return `mission-${missionId}-signal`;
 }
 
 export function missionApprovalToken(approvalId: string): string {
-  return `mission-approval:${approvalId}`;
+  return `mission-approval-${approvalId}`;
 }
 
 export type MissionSignal =
