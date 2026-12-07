@@ -2,6 +2,7 @@
 // weather; everything else needs an account.
 const MEMBER_PAGES = [
   "/apps",
+  "/billing",
   "/calls",
   "/meetings",
   "/missions",

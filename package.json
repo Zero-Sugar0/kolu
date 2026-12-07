@@ -42,6 +42,7 @@
     "@opentelemetry/api": "^1.9.1",
     "@opentelemetry/api-logs": "^0.200.0",
     "@photon-ai/chat-adapter": "^0.3.0",
+    "@polar-sh/sdk": "^1.5.0",
     "@radix-ui/react-use-controllable-state": "^1.2.3",
     "@shadcn/react": "^0.3.1",
     "@streamdown/cjk": "^1.0.3",
