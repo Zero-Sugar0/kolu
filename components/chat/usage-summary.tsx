@@ -7,8 +7,6 @@ import {
   type UsageSummaryRow,
 } from "@/lib/usage/usage";
 
-export type UsageTab = "usage" | "billing";
-
 const LABELS: Record<
   UsageKind,
   { label: string; unit: string; digits: number }
@@ -37,48 +35,19 @@ export function monthLabel(month: string) {
   });
 }
 
-export function UsageHeader({ tab }: { tab: UsageTab }) {
+export function UsageHeader() {
   return (
     <header className="flex items-start gap-3">
       <SidebarToggle className="mt-0.5 shrink-0" />
       <div className="min-w-0 flex-1">
         <h1 className="font-semibold text-xl tracking-[-0.03em] sm:text-2xl">
-          {tab === "usage" ? "Usage" : "Billing"}
+          Usage
         </h1>
         <p className="mt-0.5 text-muted-foreground text-xs sm:text-sm">
           Estimated cost to us, not billed yet.
         </p>
       </div>
     </header>
-  );
-}
-
-export function UsageTabs({ active }: { active: UsageTab }) {
-  const tabs: { id: UsageTab; label: string }[] = [
-    { id: "usage", label: "Usage" },
-    { id: "billing", label: "Billing" },
-  ];
-  return (
-    <nav
-      aria-label="Usage and billing"
-      className="grid grid-cols-2 gap-1 rounded-lg bg-muted/60 p-1"
-    >
-      {tabs.map((tab) => (
-        <Link
-          aria-current={tab.id === active ? "page" : undefined}
-          className={`rounded-md px-3 py-1.5 text-center text-sm transition-colors ${
-            tab.id === active
-              ? "bg-background font-medium text-foreground shadow-sm"
-              : "text-muted-foreground hover:text-foreground"
-          }`}
-          data-testid={`usage-tab-${tab.id}`}
-          href={`/usage?tab=${tab.id}`}
-          key={tab.id}
-        >
-          {tab.label}
-        </Link>
-      ))}
-    </nav>
   );
 }
 
@@ -193,7 +162,7 @@ export function BillingHistory({
         {current > 1 ? (
           <Link
             className="rounded-md border border-border/60 px-3 py-1.5 hover:bg-muted"
-            href={`/usage?tab=billing&page=${current - 1}`}
+            href={`?page=${current - 1}`}
           >
             Newer
           </Link>
@@ -206,7 +175,7 @@ export function BillingHistory({
         {current < pages ? (
           <Link
             className="rounded-md border border-border/60 px-3 py-1.5 hover:bg-muted"
-            href={`/usage?tab=billing&page=${current + 1}`}
+            href={`?page=${current + 1}`}
           >
             Older
           </Link>

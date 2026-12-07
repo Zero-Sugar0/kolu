@@ -1,25 +1,25 @@
 import { eq } from "drizzle-orm";
-import Link from "next/link";
 import { redirect } from "next/navigation";
 import { auth } from "@/app/(auth)/auth";
 import { PlanChoices } from "@/components/chat/plan-choices";
 import { SidebarToggle } from "@/components/chat/sidebar-toggle";
-import { UsageSummary } from "@/components/chat/usage-summary";
+import { BillingHistory, UsageSummary } from "@/components/chat/usage-summary";
 import { TRIAL_DAYS, trialDaysLeft } from "@/lib/billing/plans";
 import { db } from "@/lib/db/queries";
 import { user } from "@/lib/db/schema";
-import { monthlyUsage } from "@/lib/usage/usage";
+import { monthlyUsage, usageByMonth } from "@/lib/usage/usage";
 
 export default async function Page({
   searchParams,
 }: {
-  searchParams: Promise<{ checkout?: string }>;
+  searchParams: Promise<{ checkout?: string; page?: string }>;
 }) {
   const session = await auth();
   if (!session?.user?.id) {
     redirect("/login");
   }
-  const { checkout } = await searchParams;
+  const { checkout, page } = await searchParams;
+  const pageNumber = Math.max(1, Number.parseInt(page ?? "1", 10) || 1);
   const [account] = await db
     .select({ createdAt: user.createdAt })
     .from(user)
@@ -61,16 +61,16 @@ export default async function Page({
       <PlanChoices />
 
       <section className="flex flex-col gap-3">
-        <div className="flex items-center justify-between gap-2">
-          <h2 className="font-medium text-sm">This month</h2>
-          <Link
-            className="text-muted-foreground text-xs underline-offset-4 hover:underline"
-            href="/usage?tab=billing"
-          >
-            Billing history
-          </Link>
-        </div>
+        <h2 className="font-medium text-sm">This month</h2>
         <UsageSummary rows={await monthlyUsage(session.user.id)} />
+      </section>
+
+      <section className="flex flex-col gap-3">
+        <h2 className="font-medium text-sm">Billing history</h2>
+        <BillingHistory
+          bills={await usageByMonth(session.user.id)}
+          page={pageNumber}
+        />
       </section>
     </div>
   );

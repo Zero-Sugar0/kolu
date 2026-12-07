@@ -5,6 +5,7 @@ import {
   createPlanCheckout,
 } from "@/lib/billing/checkout";
 import { findPlan } from "@/lib/billing/plans";
+import { guestRegex } from "@/lib/constants";
 
 export async function POST(request: Request) {
   const session = await auth();
@@ -12,6 +13,13 @@ export async function POST(request: Request) {
     return NextResponse.json(
       { error: "Sign in to choose a plan." },
       { status: 401 }
+    );
+  }
+  // Guests have no account to bill, and the proxy does not block /api routes.
+  if (guestRegex.test(session.user.email)) {
+    return NextResponse.json(
+      { error: "Sign in to choose a plan." },
+      { status: 403 }
     );
   }
 
