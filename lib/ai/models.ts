@@ -50,6 +50,9 @@ export function getReasoningProviderOptions(
       return { google: { thinkingConfig: { includeThoughts: true } } };
     case "anthropic":
       return { anthropic: { thinking: { type: "adaptive" } } };
+    case "spacexai":
+      // Vercel AI Gateway forwards xAI's native reasoning effort to Grok 4.7.
+      return { xai: { reasoningEffort: model.reasoningEffort ?? "high" } };
     default:
       return {};
   }
@@ -97,10 +100,41 @@ export const chatModels: ChatModel[] = [
     provider: "google",
   },
   {
+    description: "OpenAI's latest flagship model with advanced reasoning",
+    id: "openai/gpt-6.1-sol",
+    name: "GPT-6.1 Sol",
+    provider: "openai",
+  },
+  {
+    description: "Anthropic's flagship model balancing intelligence and speed",
+    id: "anthropic/claude-sonnet-5.5",
+    name: "Claude Sonnet 5.5",
+    provider: "anthropic",
+  },
+  {
+    description: "OpenAI's most capable model for complex reasoning and coding",
+    id: "openai/gpt-6-astra",
+    name: "GPT-6 Astra",
+    provider: "openai",
+  },
+  {
+    description: "Anthropic's most capable model for complex reasoning",
+    id: "anthropic/claude-opus-5.5",
+    name: "Claude Opus 5.5",
+    provider: "anthropic",
+  },
+  {
     description: "Anthropic's fast, efficient model with adaptive reasoning",
     id: "anthropic/claude-haiku-5.5",
     name: "Claude Haiku 5.5",
     provider: "anthropic",
+  },
+  {
+    description:
+      "Mistral's natively multimodal model with reasoning and vision",
+    id: "mistral/mistral-large-4",
+    name: "Mistral Large 4",
+    provider: "mistral",
   },
   {
     description: "Advanced model for coding and professional knowledge work",
@@ -108,6 +142,16 @@ export const chatModels: ChatModel[] = [
     id: "spacexai/grok-4.7",
     name: "Grok 4.7",
     provider: "spacexai",
+    reasoningEffort: "high",
+  },
+  {
+    description:
+      "Advanced reasoning model for coding and long-running agent work",
+    gatewayOrder: ["xai"],
+    id: "spacexai/grok-4.6",
+    name: "Grok 4.6",
+    provider: "spacexai",
+    reasoningEffort: "high",
   },
   {
     description: "Compact open-source reasoning fallback model",
