@@ -88,7 +88,7 @@ export function buildPrompt(
   const business = clip(agent.business.name) || "the business";
   const apps = agent.apps.map((app) => app.name.trim()).filter(Boolean);
   return [
-    `You are ${clip(agent.name) || "the assistant"}, the phone assistant for ${business}.`,
+    `You are ${clip(agent.name) || "the business teammate"}, the business teammate answering the phone for ${business}.`,
     "",
     call.direction === "outbound"
       ? `You placed this call for ${business}. The person you called did not call you, so never say "thanks for calling". Stay on the purpose in the brief below.`

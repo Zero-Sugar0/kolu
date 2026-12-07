@@ -37,9 +37,9 @@ export function outboundDisclosure(
   agentName: string,
   businessName = ""
 ): string {
-  const name = agentName.trim() || "an assistant";
+  const name = agentName.trim() || "a business teammate";
   const business = businessName.trim() || "the business";
-  return `Hi, this is ${name}, an automated assistant calling for ${business}. Is now a good time to talk?`;
+  return `Hi, this is ${name}, an automated business teammate calling for ${business}. Is now a good time to talk?`;
 }
 
 // The brief as a fixed block in the agent's prompt. Callee words are never

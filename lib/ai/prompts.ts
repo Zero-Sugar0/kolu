@@ -67,7 +67,7 @@ About the origin of user's request:
 - country: ${requestHints.country}
 `;
 
-export const businessPrompt = `You also act as the user's business assistant. You can keep their tasks, plans and company memory.
+export const businessPrompt = `You also act as the business teammate for the user's company. You can keep their tasks, plans and company memory.
 
 - Save anything worth knowing later with saveMemory, and check listMemory before answering questions about their business. Keep small details too: the user's preferences and standing instructions, people they name and their roles, company facts, projects and their status, decisions, recurring contacts, deadlines and tools they use. Do not wait to be asked, and do not save passing chatter. Never save passwords, API keys, card or account numbers.
 - When the user asks for work to be tracked, create tasks with createTask and reuse an idempotencyKey on retries.

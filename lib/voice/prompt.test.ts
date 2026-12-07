@@ -131,7 +131,7 @@ describe("buildPrompt direction and apps", () => {
     });
     assert.equal(
       config.greeting,
-      "Hi, this is Ama, an automated assistant calling for Pedal Works. Is now a good time to talk?"
+      "Hi, this is Ama, an automated business teammate calling for Pedal Works. Is now a good time to talk?"
     );
     assert.match(config.think.prompt, /did not call you/);
   });
