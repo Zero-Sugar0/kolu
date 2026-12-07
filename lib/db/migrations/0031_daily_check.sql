@@ -1,0 +1,1 @@
+ALTER TABLE "User" ADD COLUMN "lastDailyCheckAt" timestamp with time zone;
