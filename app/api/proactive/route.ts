@@ -1,0 +1,29 @@
+import { proactiveInputSchema } from "@/lib/proactive/preferences";
+import {
+  getProactivePreferences,
+  saveProactivePreferences,
+} from "@/lib/proactive/store";
+import { badInput, currentOwner, unauthorized } from "@/lib/voice/api-auth";
+
+export async function GET() {
+  const userId = await currentOwner();
+  if (!userId) {
+    return unauthorized();
+  }
+  return Response.json(await getProactivePreferences(userId));
+}
+
+export async function PUT(request: Request) {
+  const userId = await currentOwner();
+  if (!userId) {
+    return unauthorized();
+  }
+  const parsed = proactiveInputSchema.safeParse(
+    await request.json().catch(() => null)
+  );
+  if (!parsed.success) {
+    return badInput("Choose one of the listed options.");
+  }
+  await saveProactivePreferences(userId, parsed.data);
+  return Response.json(parsed.data);
+}

@@ -218,6 +218,13 @@
       "when": 1796595817257,
       "tag": "0030_mission_plan",
       "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "7",
+      "when": 1796669051102,
+      "tag": "0031_onboarding_proactive",
+      "breakpoints": true
     }
   ]
 }

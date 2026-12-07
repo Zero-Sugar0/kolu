@@ -17,7 +17,14 @@ import {
 import { CHANNEL_PROVIDERS } from "@/lib/channels/providers";
 
 export const user = pgTable("User", {
+  // How often the agent checks on pending work, and how often the owner gets a digest.
+  checkInFrequency: varchar("checkInFrequency", { length: 20 })
+    .notNull()
+    .default("every-4-hours"),
   createdAt: timestamp("createdAt").notNull().defaultNow(),
+  digestFrequency: varchar("digestFrequency", { length: 20 })
+    .notNull()
+    .default("daily"),
   email: varchar("email", { length: 64 }).notNull(),
   emailVerified: boolean("emailVerified").notNull().default(false),
   id: uuid("id").primaryKey().notNull().defaultRandom(),
@@ -27,6 +34,8 @@ export const user = pgTable("User", {
   isAnonymous: boolean("isAnonymous").notNull().default(false),
   lastChatId: uuid("lastChatId"),
   name: text("name"),
+  // Set when the owner finishes or skips onboarding; the setup dialog shows until then.
+  onboardedAt: timestamp("onboardedAt", { withTimezone: true }),
   password: varchar("password", { length: 64 }),
   timeZone: varchar("timeZone", { length: 100 }),
   updatedAt: timestamp("updatedAt").notNull().defaultNow(),

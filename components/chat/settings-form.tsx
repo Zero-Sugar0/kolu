@@ -11,6 +11,7 @@ import {
 import { BusinessSettings } from "@/components/chat/business-settings";
 import { ChannelsSettings } from "@/components/chat/channels-settings";
 import { PasswordInput } from "@/components/chat/password-input";
+import { ProactiveSettings } from "@/components/chat/proactive-settings";
 import { SidebarToggle } from "@/components/chat/sidebar-toggle";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -72,7 +73,7 @@ export function SettingsForm({
   canChangePassword,
   channelStatus,
 }: {
-  activeTab: "account" | "business" | "channels";
+  activeTab: "account" | "business" | "channels" | "proactive";
   channelConnections: {
     createdAt: string;
     id: string;
@@ -106,7 +107,9 @@ export function SettingsForm({
               ? "Continue your Kolu conversations across messaging channels."
               : activeTab === "business"
                 ? "Tell your phone agents about the business they speak for."
-                : "Manage your profile and sign-in details."}
+                : activeTab === "proactive"
+                  ? "Choose how actively your business teammate works for you."
+                  : "Manage your profile and sign-in details."}
           </p>
         </div>
       </header>
@@ -148,10 +151,28 @@ export function SettingsForm({
         >
           Business
         </Link>
+        <Link
+          aria-current={activeTab === "proactive" ? "page" : undefined}
+          className={`rounded-lg px-4 py-2 text-sm font-medium transition-colors ${
+            activeTab === "proactive"
+              ? "bg-background text-foreground shadow-sm"
+              : "text-muted-foreground hover:text-foreground"
+          }`}
+          href="/settings?tab=proactive"
+        >
+          Proactive
+        </Link>
       </nav>
 
       {activeTab === "business" ? (
         <BusinessSettings />
+      ) : activeTab === "proactive" ? (
+        <Section
+          description="Set how often your teammate checks on open work and how often you get a digest."
+          title="Proactive"
+        >
+          <ProactiveSettings />
+        </Section>
       ) : activeTab === "channels" ? (
         <ChannelsSettings
           connections={channelConnections}
