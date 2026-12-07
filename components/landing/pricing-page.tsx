@@ -6,24 +6,25 @@ import {
 } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
+import { BROWSER_HOURS } from "@/lib/browser/allowance";
 
 const plans = [
   {
-    browserCredit: "$5",
+    browserHours: BROWSER_HOURS.starter,
     description: "For a focused start and a capable everyday teammate.",
     featured: false,
     name: "Starter",
     price: "$59",
   },
   {
-    browserCredit: "$15",
+    browserHours: BROWSER_HOURS.growth,
     description: "For a busy business ready to hand off more of the work.",
     featured: true,
     name: "Growth",
     price: "$199",
   },
   {
-    browserCredit: "$30",
+    browserHours: BROWSER_HOURS.business,
     description: "For teams with bigger goals and more work in motion.",
     featured: false,
     name: "Business",
@@ -102,9 +103,9 @@ export function PricingPage() {
                 <span>/ month</span>
               </p>
               <div className="pricing-credit">
-                <span>Browser credit</span>
+                <span>Browser time</span>
                 <strong>
-                  {plan.browserCredit}
+                  {plan.browserHours} hours
                   <small> / month</small>
                 </strong>
               </div>
@@ -141,9 +142,9 @@ export function PricingPage() {
             K
           </span>
           <p>
-            Browser credit is shown above. Lead enrichment, lead finding, and
-            SEO credit details can be added here as those allowances are
-            finalized.
+            Browser time is included with the plan and counted by the minute.
+            Starter includes 80 hours, Growth 250, and Business 500. A browser
+            minute is not a separate card charge.
           </p>
           <Link href="/register">
             Meet Kolu <ArrowUpRightIcon aria-hidden="true" size={14} />

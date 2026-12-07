@@ -6,11 +6,13 @@ export const USAGE_KINDS = [
   "mission_cycle",
   "voice_minute",
   "meeting_hour",
+  "browser_minute",
 ] as const;
 
 export type UsageKind = (typeof USAGE_KINDS)[number];
 
 export const UNIT_COST_USD: Record<UsageKind, number> = {
+  browser_minute: 0.001,
   chat_message: 0.003,
   meeting_hour: 1.11,
   mission_cycle: 0.015,

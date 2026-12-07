@@ -1,4 +1,5 @@
 import { SidebarToggle } from "@/components/chat/sidebar-toggle";
+import { formatBrowserTime } from "@/lib/browser/allowance";
 import type { UsageKind } from "@/lib/usage/rates";
 import type { UsageSummaryRow } from "@/lib/usage/usage";
 
@@ -6,6 +7,7 @@ const LABELS: Record<
   UsageKind,
   { label: string; unit: string; digits: number }
 > = {
+  browser_minute: { digits: 0, label: "Browser time", unit: "minutes" },
   chat_message: { digits: 0, label: "Chat messages", unit: "messages" },
   meeting_hour: { digits: 1, label: "Meeting hours", unit: "hours" },
   mission_cycle: { digits: 0, label: "Mission cycles", unit: "cycles" },
@@ -75,10 +77,14 @@ export function UsageSummary({
                 {meta.label}
               </span>
               <span className="font-semibold text-xl tabular-nums">
-                {row.quantity.toFixed(meta.digits)}
-                <span className="ml-1 font-normal text-muted-foreground text-xs">
-                  {meta.unit}
-                </span>
+                {row.kind === "browser_minute"
+                  ? formatBrowserTime(row.quantity)
+                  : row.quantity.toFixed(meta.digits)}
+                {row.kind === "browser_minute" ? null : (
+                  <span className="ml-1 font-normal text-muted-foreground text-xs">
+                    {meta.unit}
+                  </span>
+                )}
               </span>
               <span className="text-muted-foreground text-xs tabular-nums">
                 {usd(row.estimatedCostUsd)}

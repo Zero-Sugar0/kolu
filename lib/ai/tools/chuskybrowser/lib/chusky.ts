@@ -1,4 +1,5 @@
 import { AsyncLocalStorage } from "node:async_hooks";
+import { recordBrowserMinute } from "@/lib/browser/usage";
 
 // Shared runtime for the chuskybrowser tools.
 //
@@ -450,7 +451,10 @@ export async function callChusky(name: string, input: Args): Promise<unknown> {
       throw new Error(`Screenshot failed: ${await res.text()}`);
     }
     const data = Buffer.from(await res.arrayBuffer()).toString("base64");
+    await recordBrowserMinute(userId);
     return { data, mimeType };
   }
-  return res.json();
+  const body = await res.json();
+  await recordBrowserMinute(userId);
+  return body;
 }
