@@ -6,11 +6,13 @@ export const USAGE_KINDS = [
   "mission_cycle",
   "voice_minute",
   "meeting_hour",
+  "catalog_call",
 ] as const;
 
 export type UsageKind = (typeof USAGE_KINDS)[number];
 
 export const UNIT_COST_USD: Record<UsageKind, number> = {
+  catalog_call: 0.01,
   chat_message: 0.003,
   meeting_hour: 1.11,
   mission_cycle: 0.015,
@@ -21,11 +23,31 @@ export function estimatedCostUsd(kind: UsageKind, quantity: number) {
   return UNIT_COST_USD[kind] * quantity;
 }
 
-// What a Forge call costs the customer: twice what the provider charges us, with a
+// What a catalog call costs the customer: twice what the provider charges us, with a
 // 1 cent minimum so tiny lookups still cover their share of the platform.
+// Forge and Reach both use this. The agent is shown this price, never our wallet.
 export const FORGE_MARKUP = 2;
 export const FORGE_MIN_CHARGE_USD = 0.01;
+export const CATALOG_CREDIT_USD = 5;
 
 export function forgeCustomerPriceUsd(providerCostUsd: number) {
   return Math.max(FORGE_MIN_CHARGE_USD, FORGE_MARKUP * providerCostUsd);
+}
+
+// Customer charge for one catalog call. A free or failed call that cost us nothing
+// does not spend the included credit.
+export function catalogCustomerChargeUsd(providerCostUsd: number | null) {
+  if (providerCostUsd === null || !(providerCostUsd > 0)) {
+    return 0;
+  }
+  return forgeCustomerPriceUsd(providerCostUsd);
+}
+
+// Largest provider cost this call may incur without passing the credit still left.
+// Null means the included credit is already used up.
+export function catalogProviderCap(remainingUsd: number, askedUsd: number) {
+  if (!(remainingUsd >= FORGE_MIN_CHARGE_USD)) {
+    return null;
+  }
+  return Math.min(askedUsd, remainingUsd / FORGE_MARKUP);
 }

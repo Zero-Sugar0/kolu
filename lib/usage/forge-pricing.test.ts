@@ -1,6 +1,10 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { forgeCustomerPriceUsd } from "@/lib/usage/rates";
+import {
+  catalogCustomerChargeUsd,
+  catalogProviderCap,
+  forgeCustomerPriceUsd,
+} from "@/lib/usage/rates";
 
 describe("forgeCustomerPriceUsd", () => {
   it("charges twice the provider cost", () => {
@@ -9,5 +13,22 @@ describe("forgeCustomerPriceUsd", () => {
 
   it("never charges less than one cent", () => {
     assert.equal(forgeCustomerPriceUsd(0.0002), 0.01);
+  });
+});
+
+describe("catalog credit", () => {
+  it("does not spend credit when the provider charged nothing", () => {
+    assert.equal(catalogCustomerChargeUsd(0), 0);
+    assert.equal(catalogCustomerChargeUsd(null), 0);
+  });
+
+  it("stops calls once the included five dollars are gone", () => {
+    assert.equal(catalogProviderCap(0, 0.5), null);
+    assert.equal(catalogProviderCap(0.009, 0.5), null);
+  });
+
+  it("caps the provider price so the doubled charge still fits", () => {
+    assert.equal(catalogProviderCap(0.2, 0.5), 0.1);
+    assert.equal(catalogProviderCap(5, 0.5), 0.5);
   });
 });

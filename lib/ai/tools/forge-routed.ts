@@ -1,6 +1,10 @@
 import { type ToolSet, tool } from "ai";
 import { z } from "zod";
 import { call, clip, type Reply } from "@/lib/forge/sdk";
+import {
+  gateCatalogCall,
+  recordCatalogCharge,
+} from "@/lib/usage/catalog-credit";
 
 // Typed tools for the gateway's routed capabilities. Each one mirrors a contract
 // in the gateway's catalog: its identity groups (which fields name the subject),
@@ -589,13 +593,13 @@ function describeFailure(body: unknown): string {
   return typeof body === "string" ? body.slice(0, 500) : "The call failed.";
 }
 
-function answerOf(reply: Reply) {
+function answerOf(reply: Reply, costUsd: number) {
   const body = reply.body as
     | { output?: unknown; raw?: unknown; _treg?: unknown }
     | undefined;
   if (!reply.ok) {
     return {
-      costUsd: reply.costUsd,
+      costUsd,
       error: describeFailure(reply.body),
       refusedBy: reply.refusedBy,
       status: reply.status,
@@ -604,7 +608,7 @@ function answerOf(reply: Reply) {
   if (reply.asyncDescriptor) {
     return {
       callId: reply.callId,
-      costUsd: reply.costUsd,
+      costUsd,
       hint: "This is a running task. Use forgeWatchTask with the callId to get the result when it finishes.",
       pending: true,
       retryAfterSeconds: reply.asyncDescriptor.interval,
@@ -613,7 +617,7 @@ function answerOf(reply: Reply) {
   return {
     _treg: body?._treg,
     callId: reply.callId,
-    costUsd: reply.costUsd,
+    costUsd,
     output: body?.output ?? null,
     raw: clip(body?.raw ?? null, 8000),
     servedBy: reply.servedBy,
@@ -621,7 +625,7 @@ function answerOf(reply: Reply) {
   };
 }
 
-function buildTool(spec: RoutedSpec) {
+function buildTool(spec: RoutedSpec, userId: string) {
   const shape: Record<string, z.ZodType> = {};
   for (const [key, field] of Object.entries(spec.fields)) {
     shape[key] = fieldSchema(field);
@@ -665,18 +669,24 @@ function buildTool(spec: RoutedSpec) {
         }
       }
       try {
+        const asked =
+          typeof input.maxCostUsd === "number"
+            ? input.maxCostUsd
+            : DEFAULT_MAX_COST_USD;
+        const gate = await gateCatalogCall(userId, asked);
+        if (!gate.ok) {
+          return { error: gate.error, ok: false, refused: true };
+        }
         const reply = await call(`treg.${spec.contract}`, {
           body,
           headers:
             spec.verify && input.verify === true
               ? { "X-Treg-Route-Verify": "true" }
               : undefined,
-          maxCostUsd:
-            typeof input.maxCostUsd === "number"
-              ? input.maxCostUsd
-              : DEFAULT_MAX_COST_USD,
+          maxCostUsd: gate.providerCapUsd,
         });
-        return answerOf(reply);
+        const costUsd = await recordCatalogCharge(userId, reply.costUsd);
+        return answerOf(reply, costUsd);
       } catch (error) {
         return {
           error: error instanceof Error ? error.message : "The call failed.",
@@ -687,8 +697,8 @@ function buildTool(spec: RoutedSpec) {
   });
 }
 
-export function createRoutedForgeTools(): ToolSet {
+export function createRoutedForgeTools(userId: string): ToolSet {
   return Object.fromEntries(
-    ROUTED.map((spec) => [spec.name, buildTool(spec)])
+    ROUTED.map((spec) => [spec.name, buildTool(spec, userId)])
   ) as ToolSet;
 }

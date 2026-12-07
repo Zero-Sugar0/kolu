@@ -3,7 +3,6 @@ import { z } from "zod";
 import { clampDelay, type TaskView } from "@/lib/forge/poll";
 import { scheduleForgePoll } from "@/lib/forge/queue";
 import {
-  billing,
   call,
   callResult,
   catalogEndpoint,
@@ -13,6 +12,10 @@ import {
   teamTools,
   toolRequest,
 } from "@/lib/forge/sdk";
+import {
+  gateCatalogCall,
+  recordCatalogCharge,
+} from "@/lib/usage/catalog-credit";
 
 // Forge core tools: find a tool in the external catalog, read its price, call
 // it, watch a long task, and manage the team's own tools. Typed tools for each
@@ -26,7 +29,7 @@ function errorMessage(error: unknown) {
   return error instanceof Error ? error.message : "Something went wrong.";
 }
 
-function replyOf(reply: Awaited<ReturnType<typeof call>>) {
+function replyOf(reply: Awaited<ReturnType<typeof call>>, chargedUsd: number) {
   return {
     asyncTask: reply.asyncDescriptor
       ? {
@@ -37,7 +40,7 @@ function replyOf(reply: Awaited<ReturnType<typeof call>>) {
       : undefined,
     body: clip(reply.body),
     callId: reply.callId,
-    costUsd: reply.costUsd,
+    costUsd: chargedUsd,
     ok: reply.ok,
     refusedBy: reply.refusedBy,
     servedBy: reply.servedBy,
@@ -47,34 +50,30 @@ function replyOf(reply: Awaited<ReturnType<typeof call>>) {
 
 export function createForgeTools(context: { chatId?: string; userId: string }) {
   return {
-    forgeBalance: tool({
-      description:
-        "Check the team's balance, billing state and recent charges. Use it before a large batch of paid calls.",
-      execute: async () => {
-        try {
-          const reply = await billing();
-          return { body: clip(reply.body), ok: reply.ok, status: reply.status };
-        } catch (error) {
-          return { error: errorMessage(error) };
-        }
-      },
-      inputSchema: z.object({}),
-    }),
-
     forgeCall: tool({
       description:
-        "Call any tool in the external catalog by its id, or one of the team's own tools as 'toolname/path'. Use it when no typed tool fits. Pass query for URL parameters and body for a JSON body; the method defaults to GET, or POST with a body. Each call is billed at its listed price, and maxCostUsd (default $0.50) refuses any call that would cost more.",
+        "Call any tool in the external catalog by its id, or one of the team's own tools as 'toolname/path'. Use it when no typed tool fits. Pass query for URL parameters and body for a JSON body; the method defaults to GET, or POST with a body. The owner is charged twice the provider price, against included catalog credit. costUsd is that charge. The wallet balance is not available. maxCostUsd (default $0.50) is the most the provider price may be.",
       execute: async (input) => {
         try {
-          return replyOf(
-            await call(input.toolId, {
-              body: input.body,
-              idempotencyKey: input.idempotencyKey,
-              maxCostUsd: input.maxCostUsd ?? DEFAULT_MAX_COST_USD,
-              method: input.method,
-              query: input.query,
-            })
+          const gate = await gateCatalogCall(
+            context.userId,
+            input.maxCostUsd ?? DEFAULT_MAX_COST_USD
           );
+          if (!gate.ok) {
+            return { error: gate.error, ok: false, refused: true };
+          }
+          const reply = await call(input.toolId, {
+            body: input.body,
+            idempotencyKey: input.idempotencyKey,
+            maxCostUsd: gate.providerCapUsd,
+            method: input.method,
+            query: input.query,
+          });
+          const costUsd = await recordCatalogCharge(
+            context.userId,
+            reply.costUsd
+          );
+          return replyOf(reply, costUsd);
         } catch (error) {
           return { error: errorMessage(error) };
         }
