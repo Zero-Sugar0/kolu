@@ -13,6 +13,7 @@ import { after } from "next/server";
 import { createResumableStreamContext } from "resumable-stream";
 import { start } from "workflow/api";
 import { auth, type UserType } from "@/app/(auth)/auth";
+import { loadAgentContextParts } from "@/lib/ai/agent-context";
 import { buildChatTools, type ChatToolContext } from "@/lib/ai/chat-tools";
 import { entitlementsByUserType } from "@/lib/ai/entitlements";
 import { generateTitleFromUserMessage } from "@/lib/ai/generate-title";
@@ -339,7 +340,10 @@ export async function POST(request: Request) {
       const hintTools = bridgeToolManifest(manifest, () => {
         throw new Error("Hint-only tools cannot run.");
       });
+      const contextParts = await loadAgentContextParts(session.user.id);
       const instructions = systemPrompt({
+        agentContext: contextParts.stable,
+        currentTime: contextParts.currentTime,
         hasAppsTools: Object.keys(appsForPrompt).length > 0,
         isGuest: userType === "guest",
         memoryFiles,
@@ -541,6 +545,9 @@ export async function POST(request: Request) {
           // (see prepareStep). Sending them to a model without tool support
           // makes the provider reject the whole request.
           instructions: systemPrompt({
+            agentContext: (await loadAgentContextParts(session.user.id)).stable,
+            currentTime: (await loadAgentContextParts(session.user.id))
+              .currentTime,
             hasAppsTools: Object.keys(appsTools).length > 0,
             isGuest: userType === "guest",
             memoryFiles,
