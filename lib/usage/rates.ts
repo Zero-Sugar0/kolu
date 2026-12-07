@@ -7,12 +7,14 @@ export const USAGE_KINDS = [
   "voice_minute",
   "call_overage",
   "meeting_hour",
+  "browser_minute",
   "catalog_call",
 ] as const;
 
 export type UsageKind = (typeof USAGE_KINDS)[number];
 
 export const UNIT_COST_USD: Record<UsageKind, number> = {
+  browser_minute: 0.001,
   call_overage: 0.1,
   catalog_call: 0.01,
   chat_message: 0.003,
