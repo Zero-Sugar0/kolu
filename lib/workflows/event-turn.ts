@@ -2,6 +2,7 @@ import { WorkflowAgent } from "@ai-sdk/workflow";
 import { isStepCount } from "ai";
 import { EVENT_INSTRUCTIONS } from "@/lib/agent-events/instructions";
 import { DEFAULT_CHAT_MODEL } from "@/lib/ai/models";
+import { loadAgentContextStep } from "@/lib/workflows/agent-context-step";
 import {
   finishEventStep,
   resolveEventToolManifestStep,
@@ -35,6 +36,8 @@ export async function durableEventTurn(input: EventTurnInput) {
     userId: input.userId,
   });
 
+  const agentContext = await loadAgentContextStep(input.userId);
+
   let reply: string;
   try {
     const manifest = await resolveEventToolManifestStep({
@@ -51,7 +54,7 @@ export async function durableEventTurn(input: EventTurnInput) {
 
     const agent = new WorkflowAgent({
       includeMessagesInToolExecution: false,
-      instructions: `${EVENT_INSTRUCTIONS}\n\nTrigger: ${input.source} (${input.triggerSlug})\nEvent data:\n${input.eventJson}`,
+      instructions: `${EVENT_INSTRUCTIONS}\n\n${agentContext}\n\nTrigger: ${input.source} (${input.triggerSlug})\nEvent data:\n${input.eventJson}`,
       model: DEFAULT_CHAT_MODEL,
       prepareStep: () => ({ activeTools: Object.keys(tools) }),
       stopWhen: isStepCount(MAX_STEPS),
