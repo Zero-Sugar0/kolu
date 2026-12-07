@@ -751,10 +751,28 @@ textarea:focus-visible {
 }
 
 /* Phones: scale the whole UI down, like a zoomed-out view. Tailwind sizes text
-   and spacing in rem, so a smaller root size shrinks the layout together. */
+   and spacing in rem, so a smaller root size shrinks the layout together.
+   Form text stays at 16px. Below that, iOS zooms the page in on the first
+   keystroke and the user has to pinch back out. */
 @media (max-width: 640px) {
   html {
     font-size: 13px;
+  }
+
+  input:not(
+    [type="button"],
+    [type="checkbox"],
+    [type="file"],
+    [type="hidden"],
+    [type="image"],
+    [type="radio"],
+    [type="range"],
+    [type="reset"],
+    [type="submit"]
+  ),
+  textarea,
+  select {
+    font-size: 16px;
   }
 }
 
