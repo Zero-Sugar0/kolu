@@ -18,15 +18,26 @@ function client(): Client {
 
 export const MISSION_WORKFLOW_PATH = "/api/workflows/missions";
 
-export async function startMissionRun(missionId: string): Promise<string> {
+// Starts a run with a fixed id, so a retried start cannot create a second run. A start
+// time in the future becomes notBefore: QStash holds the run until then.
+export async function startMissionRun(
+  missionId: string,
+  options: { runId: string; startAt?: Date | null }
+): Promise<string> {
   const base = process.env.PUBLIC_API_BASE_URL?.replace(/\/$/, "");
   if (!base) {
     throw new Error("PUBLIC_API_BASE_URL is required to run missions.");
   }
+  const notBefore =
+    options.startAt && options.startAt.getTime() > Date.now()
+      ? Math.floor(options.startAt.getTime() / 1000)
+      : undefined;
   const { workflowRunId } = await client().trigger({
     body: { missionId },
+    notBefore,
     retries: 3,
     url: `${base}${MISSION_WORKFLOW_PATH}`,
+    workflowRunId: options.runId,
   });
   return workflowRunId;
 }
