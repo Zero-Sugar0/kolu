@@ -36,6 +36,8 @@ export default function Page() {
       toast({ description: "Account created!", type: "success" });
       setIsSuccessful(true);
       updateSession();
+      // Go straight to the chat, where the setup dialog opens for new owners.
+      router.replace("/");
       router.refresh();
     }
   }, [state.status]);
