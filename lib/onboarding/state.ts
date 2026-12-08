@@ -24,6 +24,14 @@ const ONBOARDING_APP_SLUGS = [
   "trello",
   "clickup",
   "googlesheets",
+  "stripe",
+  "quickbooks",
+  "xero",
+  "ramp",
+  "deel",
+  "hubspot",
+  "salesforce",
+  "zendesk",
 ];
 
 // What the setup dialog needs, or null once the owner has finished or skipped it.
