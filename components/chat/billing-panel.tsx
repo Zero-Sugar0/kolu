@@ -1,7 +1,9 @@
 import { eq } from "drizzle-orm";
 import { PlanChoices } from "@/components/chat/plan-choices";
 import { type PaymentHistory, paymentHistory } from "@/lib/billing/payments";
-import { TRIAL_DAYS, trialDaysLeft } from "@/lib/billing/plans";
+import { findPlan, TRIAL_DAYS, trialDaysLeft } from "@/lib/billing/plans";
+import { entitledPlan } from "@/lib/billing/subscription-events";
+import { getSubscription } from "@/lib/billing/subscriptions";
 import { db } from "@/lib/db/queries";
 import { user } from "@/lib/db/schema";
 
@@ -20,10 +22,25 @@ export async function BillingPanel({
     .limit(1);
   const daysLeft = account ? trialDaysLeft(account.createdAt, new Date()) : 0;
   const payments = await paymentHistory(userId);
+  const subscription = await getSubscription(userId);
+  const activePlan = findPlan(
+    entitledPlan(subscription.plan, subscription.status) ?? ""
+  );
 
   return (
     <div className="flex flex-col gap-5">
-      {checkout === "success" ? (
+      {activePlan ? (
+        <section className="flex items-center justify-between gap-3 rounded-lg border border-border/60 px-3 py-2.5">
+          <div className="flex min-w-0 flex-col">
+            <span className="font-medium text-sm">{activePlan.name} plan</span>
+            <span className="text-muted-foreground text-xs">
+              ${activePlan.priceUsd}/month · {subscription.status}
+            </span>
+          </div>
+        </section>
+      ) : null}
+
+      {checkout === "success" && !activePlan ? (
         <p className="rounded-lg border border-border/60 bg-muted/40 px-3 py-2.5 text-sm">
           Thanks. Your plan will show here once payment is confirmed.
         </p>

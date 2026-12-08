@@ -1,0 +1,53 @@
+import { webhooks } from "@polar-sh/sdk/2026-10";
+import {
+  isSubscriptionEvent,
+  subscriptionEventSchema,
+} from "@/lib/billing/subscription-events";
+import { applySubscriptionEvent } from "@/lib/billing/subscriptions";
+
+// Polar sends subscription changes here. The body is verified against the
+// webhook secret before anything is written.
+export async function POST(request: Request) {
+  const secret = process.env.POLAR_WEBHOOK_SECRET;
+  if (!secret) {
+    return Response.json(
+      { error: "Polar webhook verification is not configured." },
+      { status: 503 }
+    );
+  }
+
+  const body = await request.text();
+  const headers = Object.fromEntries(request.headers.entries());
+
+  let payload: unknown;
+  try {
+    payload = await webhooks.validateEvent(body, headers, secret);
+  } catch (error) {
+    if (error instanceof webhooks.PolarWebhookVerificationError) {
+      return Response.json({ error: "Invalid signature." }, { status: 403 });
+    }
+    if (error instanceof webhooks.PolarWebhookUnknownTypeError) {
+      return new Response(null, { status: 202 });
+    }
+    return Response.json({ error: "Invalid webhook body." }, { status: 400 });
+  }
+
+  const type =
+    typeof payload === "object" && payload !== null && "type" in payload
+      ? String(payload.type)
+      : "";
+  if (!isSubscriptionEvent(type)) {
+    return new Response(null, { status: 202 });
+  }
+
+  const event = subscriptionEventSchema.safeParse(payload);
+  if (!event.success) {
+    return Response.json(
+      { error: "Malformed subscription event." },
+      { status: 400 }
+    );
+  }
+
+  await applySubscriptionEvent(event.data);
+  return new Response(null, { status: 202 });
+}
