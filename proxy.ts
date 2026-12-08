@@ -63,8 +63,9 @@ export async function proxy(request: NextRequest) {
 
   const isGuest = guestRegex.test(token?.email ?? "");
 
-  if (token && !isGuest && ["/login", "/register"].includes(pathname)) {
-    return NextResponse.redirect(new URL(`${base}/`, request.url));
+  // Signed-in members belong in the chat, not on the landing page.
+  if (token && !isGuest && ["/", "/login", "/register"].includes(pathname)) {
+    return NextResponse.redirect(new URL(`${base}/chat`, request.url));
   }
 
   // Guests can chat, see documents and check the weather. Other pages need an

@@ -37,7 +37,7 @@ export default function Page() {
       setIsSuccessful(true);
       updateSession();
       // Go straight to the chat, where the setup dialog opens for new owners.
-      router.replace("/");
+      router.replace("/chat");
       router.refresh();
     }
   }, [state.status]);
