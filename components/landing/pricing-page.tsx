@@ -128,6 +128,10 @@ export function PricingPage() {
                   <span>Meetings</span>
                   <strong>{plan.meetings} hours included</strong>
                 </li>
+                <li className="pricing-credit">
+                  <span>Missions</span>
+                  <strong>Run until the goal is met</strong>
+                </li>
               </ul>
               <p className="pricing-overage">Then $0.10 a minute for calls.</p>
               <Link className="pricing-plan-cta" href="/register">
@@ -165,7 +169,9 @@ export function PricingPage() {
           <p>
             Each plan includes browser credit, call minutes, and meeting time.
             Calls after the included minutes are $0.10 a minute. Meeting time is
-            2 hours on Starter, 6 on Growth, and 12 on Business.
+            2 hours on Starter, 6 on Growth, and 12 on Business. Missions run in
+            cycles toward a goal you set, and each cycle is metered in your
+            usage.
           </p>
           <Link href="/register">
             Meet Kolu <ArrowUpRightIcon aria-hidden="true" size={14} />

@@ -239,6 +239,13 @@
       "when": 1796687361377,
       "tag": "0033_proactive_passes",
       "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1796688987432,
+      "tag": "0034_proactive_default_off",
+      "breakpoints": true
     }
   ]
 }

@@ -20,11 +20,11 @@ export const user = pgTable("User", {
   // How often the agent checks on pending work, and how often the owner gets a digest.
   checkInFrequency: varchar("checkInFrequency", { length: 20 })
     .notNull()
-    .default("every-4-hours"),
+    .default("off"),
   createdAt: timestamp("createdAt").notNull().defaultNow(),
   digestFrequency: varchar("digestFrequency", { length: 20 })
     .notNull()
-    .default("daily"),
+    .default("off"),
   email: varchar("email", { length: 64 }).notNull(),
   emailVerified: boolean("emailVerified").notNull().default(false),
   id: uuid("id").primaryKey().notNull().defaultRandom(),

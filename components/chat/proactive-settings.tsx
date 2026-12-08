@@ -96,6 +96,11 @@ function ProactiveForm({
         save();
       }}
     >
+      <p className="text-muted-foreground text-sm">
+        {checkIn === "off" && digest === "off"
+          ? "Proactive work is off. Choose an option below to turn it on, or ask your teammate to."
+          : "Proactive work is on for the options you chose."}
+      </p>
       <div className="grid gap-4 sm:grid-cols-2">
         <div className="flex flex-col gap-2">
           <Label htmlFor="proactive-check-in">Check on my work</Label>

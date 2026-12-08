@@ -1,17 +1,17 @@
 import { z } from "zod";
 
-// How often the agent checks on pending work, and how often the owner gets a
-// digest. Plan limits will narrow these later; every option is open for now.
+// How often the agent checks on open work, and how often the owner gets a
+// digest. Both start off: the owner turns them on, or asks the agent to.
 export const CHECK_IN_OPTIONS = [
   { label: "Off", value: "off" },
   { label: "Every 4 hours", value: "every-4-hours" },
-  { label: "Every hour", value: "hourly" },
+  { label: "Once a day", value: "daily" },
 ] as const;
 
 export const DIGEST_OPTIONS = [
   { label: "Off", value: "off" },
+  { label: "Every 4 hours", value: "every-4-hours" },
   { label: "Once a day", value: "daily" },
-  { label: "Every hour", value: "hourly" },
 ] as const;
 
 export type CheckInFrequency = (typeof CHECK_IN_OPTIONS)[number]["value"];
@@ -23,8 +23,8 @@ export type ProactivePreferences = {
 };
 
 export const DEFAULT_PREFERENCES: ProactivePreferences = {
-  checkInFrequency: "every-4-hours",
-  digestFrequency: "daily",
+  checkInFrequency: "off",
+  digestFrequency: "off",
 };
 
 export const proactiveInputSchema = z.object({
