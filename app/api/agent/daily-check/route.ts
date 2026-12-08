@@ -19,8 +19,8 @@ import {
 // Called hourly by QStash, and again immediately while owners are still due.
 // QStash signs each request; verifySignatureAppRouter rejects anything else.
 // Each owner gets up to three passes, chosen by code checks before any model
-// call: the morning review, a check-in, and a digest. "Off" turns off the
-// reviews and the digest by the owner's choice.
+// call: the daily review, a timed check-in, and a digest. Everything starts
+// off, and an owner turns on what they want.
 export const maxDuration = 300;
 const BUDGET_MS = 240_000;
 
@@ -46,9 +46,9 @@ async function handler(): Promise<Response> {
         break;
       }
       const timeZone = owner.timeZone || "UTC";
-      const reviewsOn = owner.checkInFrequency !== "off";
+      // "Once a day" is the morning review; "every 4 hours" is a timed check-in.
       const morning =
-        reviewsOn &&
+        owner.checkInFrequency === "daily" &&
         isDueForDailyCheck({
           lastRunAt: owner.lastDailyCheckAt,
           now,

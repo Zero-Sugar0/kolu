@@ -70,7 +70,7 @@ describe("isDueForCheckIn", () => {
   it("does not run outside the working window", () => {
     assert.equal(
       isDueForCheckIn({
-        checkInFrequency: "hourly",
+        checkInFrequency: "every-4-hours",
         lastCheckInAt: null,
         now: new Date("2026-12-06T23:30:00Z"),
         timeZone: "UTC",

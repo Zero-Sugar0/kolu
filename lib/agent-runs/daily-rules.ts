@@ -48,16 +48,10 @@ export function isDueForDailyCheck(input: {
 }
 
 // Check-ins run inside the owner's working day, from 08:00 to 22:00 local time.
+// "Once a day" uses the morning review, so only "every-4-hours" is timed here.
 export const CHECK_IN_START_HOUR = 8;
 export const CHECK_IN_END_HOUR = 22;
-const CHECK_IN_HOURS: Record<string, number> = {
-  "every-4-hours": 4,
-  hourly: 1,
-};
-const DIGEST_HOURS: Record<string, number> = {
-  daily: MIN_HOURS_BETWEEN_CHECKS,
-  hourly: 1,
-};
+const EVERY_4_HOURS = "every-4-hours";
 
 function hoursSince(at: Date | null, now: Date): number {
   return at
@@ -70,44 +64,42 @@ function inWorkingWindow(now: Date, timeZone: string): boolean {
   return hour >= CHECK_IN_START_HOUR && hour < CHECK_IN_END_HOUR;
 }
 
-// "off" and unknown values never run. Otherwise a check-in runs once per
-// interval, only inside the working window.
+// Off, and anything unknown, never runs. Every 4 hours runs once per 4 hours
+// inside the working window.
 export function isDueForCheckIn(input: {
   checkInFrequency: string;
   lastCheckInAt: Date | null;
   now: Date;
   timeZone: string;
 }): boolean {
-  const interval = CHECK_IN_HOURS[input.checkInFrequency];
-  if (!interval) {
+  if (input.checkInFrequency !== EVERY_4_HOURS) {
     return false;
   }
   if (!inWorkingWindow(input.now, input.timeZone)) {
     return false;
   }
-  return hoursSince(input.lastCheckInAt, input.now) >= interval;
+  return hoursSince(input.lastCheckInAt, input.now) >= 4;
 }
 
-// A daily digest goes out once a day, after 08:00. An hourly digest follows the
-// working window. "off" never sends.
+// A daily digest goes out once a day, after 08:00. An every-4-hours digest
+// follows the working window. Off never sends.
 export function isDueForDigest(input: {
   digestFrequency: string;
   lastDigestAt: Date | null;
   now: Date;
   timeZone: string;
 }): boolean {
-  const interval = DIGEST_HOURS[input.digestFrequency];
-  if (!interval) {
-    return false;
-  }
   if (input.digestFrequency === "daily") {
     return (
       localHour(input.now, input.timeZone) >= DAILY_CHECK_LOCAL_HOUR &&
-      hoursSince(input.lastDigestAt, input.now) >= interval
+      hoursSince(input.lastDigestAt, input.now) >= MIN_HOURS_BETWEEN_CHECKS
     );
   }
-  return (
-    inWorkingWindow(input.now, input.timeZone) &&
-    hoursSince(input.lastDigestAt, input.now) >= interval
-  );
+  if (input.digestFrequency === EVERY_4_HOURS) {
+    return (
+      inWorkingWindow(input.now, input.timeZone) &&
+      hoursSince(input.lastDigestAt, input.now) >= 4
+    );
+  }
+  return false;
 }

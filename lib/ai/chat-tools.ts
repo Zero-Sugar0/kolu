@@ -32,6 +32,7 @@ import { updateDocument } from "@/lib/ai/tools/update-document";
 import { renderChart, renderDiagram } from "@/lib/ai/tools/visualizations";
 import { createVoiceCallTools } from "@/lib/ai/tools/voice-calls";
 import { forgeEnabled } from "@/lib/forge/sdk";
+import { createProactiveTools } from "@/lib/proactive/tools";
 import { reachEnabled } from "@/lib/reach/sdk";
 import type { ChatMessage } from "@/lib/types";
 
@@ -72,6 +73,7 @@ export function buildChatTools({
     ...createApprovalTools(userId),
     ...createOwnerNotifyTools(userId),
     ...createBusinessTools(userId, timeZone),
+    ...createProactiveTools(userId),
     ...createMemoryFileTools(userId),
     ...createReportTools(userId),
     ...createMeetingTools(userId),
