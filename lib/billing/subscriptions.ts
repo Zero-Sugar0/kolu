@@ -1,6 +1,8 @@
 import "server-only";
 import { and, eq, isNull, lt, or } from "drizzle-orm";
+import type { PlanId } from "@/lib/billing/plans";
 import {
+  entitledPlan,
   isSubscriptionEvent,
   planForProductId,
   type SubscriptionEvent,
@@ -59,4 +61,10 @@ export async function getSubscription(userId: string) {
     .where(eq(user.id, userId))
     .limit(1);
   return row ?? { plan: null, status: null };
+}
+
+// The plan the owner is entitled to right now, or null during a trial or without an active subscription.
+export async function entitledPlanFor(userId: string): Promise<PlanId | null> {
+  const row = await getSubscription(userId);
+  return entitledPlan(row.plan, row.status);
 }

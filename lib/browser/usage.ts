@@ -1,9 +1,11 @@
 import "server-only";
 
-import { and, desc, eq, gte, sql } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, sql } from "drizzle-orm";
+import { BROWSER_OVERAGE_USD_PER_MINUTE } from "@/lib/billing/allowances";
+import { reportOverageMinutes } from "@/lib/billing/overage";
+import { entitledPlanFor } from "@/lib/billing/subscriptions";
 import {
   BROWSER_MINUTE_USD,
-  type BrowserPlan,
   canDebitBrowserMinute,
   shouldCountBrowserMinute,
 } from "@/lib/browser/allowance";
@@ -28,11 +30,16 @@ async function browserMinuteState(userId: string, now: Date) {
         gte(usageEvent.createdAt, monthStart(now))
       )
     );
+  // Included and overage minutes both count as the active minute, so a burst
+  // of tool calls is billed once per minute whichever kind it is.
   const [latest] = await db
     .select({ createdAt: usageEvent.createdAt })
     .from(usageEvent)
     .where(
-      and(eq(usageEvent.userId, userId), eq(usageEvent.kind, "browser_minute"))
+      and(
+        eq(usageEvent.userId, userId),
+        inArray(usageEvent.kind, ["browser_minute", "browser_overage"])
+      )
     )
     .orderBy(desc(usageEvent.createdAt))
     .limit(1);
@@ -42,46 +49,35 @@ async function browserMinuteState(userId: string, now: Date) {
   };
 }
 
-// True when this action may use the browser. A new minute is refused once the
-// plan's credit is spent. An action inside a minute already debited is allowed.
-// A usage-store failure allows the action, so a ledger problem does not take
-// the browser down.
-export async function browserCreditOpen(
-  userId: string,
-  plan: BrowserPlan | null = null,
-  now = new Date()
-) {
+// Counts one active browser minute. Minutes inside the plan's browser hours
+// are included. Minutes past them are charged at $0.07 and sent to Polar. A
+// burst of tool calls inside the same minute counts once. Never throws.
+export async function recordBrowserMinute(userId: string, now = new Date()) {
   try {
-    const state = await browserMinuteState(userId, now);
-    if (!shouldCountBrowserMinute(state.lastAt, now.getTime())) {
-      return true;
-    }
-    return canDebitBrowserMinute(state.used, plan);
-  } catch (error) {
-    console.warn("[usage] could not read browser credit", error);
-    return true;
-  }
-}
-
-// Debits one browser minute. A burst of tool calls inside the same minute
-// counts once. Never throws.
-export async function recordBrowserMinute(
-  userId: string,
-  plan: BrowserPlan | null = null,
-  now = new Date()
-) {
-  try {
+    const plan = await entitledPlanFor(userId);
     const state = await browserMinuteState(userId, now);
     if (!shouldCountBrowserMinute(state.lastAt, now.getTime())) {
       return;
     }
-    if (!canDebitBrowserMinute(state.used, plan)) {
+    if (canDebitBrowserMinute(state.used, plan)) {
+      await recordUsage({
+        costUsd: BROWSER_MINUTE_USD,
+        kind: "browser_minute",
+        quantity: 1,
+        userId,
+      });
       return;
     }
     await recordUsage({
-      costUsd: BROWSER_MINUTE_USD,
-      kind: "browser_minute",
+      costUsd: BROWSER_OVERAGE_USD_PER_MINUTE,
+      kind: "browser_overage",
       quantity: 1,
+      userId,
+    });
+    await reportOverageMinutes({
+      meter: "browser",
+      minutes: 1,
+      plan,
       userId,
     });
   } catch (error) {

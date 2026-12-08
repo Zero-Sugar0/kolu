@@ -1,6 +1,10 @@
 import "server-only";
 
 import { and, eq, gte, sql } from "drizzle-orm";
+import { includedMeetingHours, splitIncluded } from "@/lib/billing/allowances";
+import { reportOverageMinutes } from "@/lib/billing/overage";
+import type { PlanId } from "@/lib/billing/plans";
+import { entitledPlanFor } from "@/lib/billing/subscriptions";
 import { db } from "@/lib/db/queries";
 import { usageEvent } from "@/lib/db/schema";
 import {
@@ -113,14 +117,39 @@ export async function usageByMonth(userId: string): Promise<MonthlyBill[]> {
 }
 
 // Records hours Kolu spent in a meeting. The caller has already turned the
-// joined-to-ended time into hours, rounded up to the next minute.
+// joined-to-ended time into hours, rounded up to the next minute. Hours past
+// the plan's included meeting hours are also sent to Polar as minutes.
 export async function recordMeetingUsage(input: {
   hours: number;
   userId: string;
 }) {
+  let plan: PlanId | null = null;
+  let overageHours = 0;
+  try {
+    plan = await entitledPlanFor(input.userId);
+    const usedHours =
+      (await monthlyUsage(input.userId)).find(
+        (row) => row.kind === "meeting_hour"
+      )?.quantity ?? 0;
+    overageHours = splitIncluded(
+      usedHours,
+      input.hours,
+      includedMeetingHours(plan)
+    ).overage;
+  } catch (error) {
+    console.warn("[usage] could not split meeting hours", error);
+  }
+
   await recordUsage({
     kind: "meeting_hour",
     quantity: input.hours,
+    userId: input.userId,
+  });
+
+  await reportOverageMinutes({
+    meter: "meeting",
+    minutes: Math.round(overageHours * 60),
+    plan,
     userId: input.userId,
   });
 }

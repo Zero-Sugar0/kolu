@@ -58,6 +58,21 @@ export function includedCallMinutes(plan: PlanId | null) {
   return CALL_MINUTES[plan ?? "starter"];
 }
 
+export function includedMeetingHours(plan: PlanId | null) {
+  return MEETING_HOURS[plan ?? "starter"];
+}
+
+// Splits this usage into the part inside the included amount and the part past it.
+export function splitIncluded(
+  usedAmount: number,
+  addingAmount: number,
+  includedAmount: number
+) {
+  const room = Math.max(0, includedAmount - Math.max(0, usedAmount));
+  const included = Math.min(Math.max(0, addingAmount), room);
+  return { included, overage: Math.max(0, addingAmount) - included };
+}
+
 // Minutes already counted this month, plus the minutes on the call that just
 // ended. Included minutes stop at the plan. The rest is the $0.10 charge.
 export function splitCallMinutes(
