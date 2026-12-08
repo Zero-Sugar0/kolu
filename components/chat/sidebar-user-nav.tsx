@@ -1,12 +1,12 @@
 "use client";
 
 import {
-  ChartColumnIcon,
   ChevronUp,
   LogOutIcon,
   MoonIcon,
   SettingsIcon,
   SunIcon,
+  WalletCardsIcon,
 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -142,23 +142,8 @@ export function SidebarUserNav({ user }: { user: User }) {
                   className="w-full cursor-pointer text-[13px]"
                   href="/usage"
                 >
-                  <ChartColumnIcon className="size-4" />
-                  Usage
-                </Link>
-              </DropdownMenuItem>
-            )}
-            {isGuest ? null : (
-              <DropdownMenuItem
-                asChild
-                className="gap-2"
-                data-testid="user-nav-item-billing"
-              >
-                <Link
-                  className="w-full cursor-pointer text-[13px]"
-                  href="/billing"
-                >
-                  <ChartColumnIcon className="size-4" />
-                  Billing
+                  <WalletCardsIcon className="size-4" />
+                  Usage &amp; billing
                 </Link>
               </DropdownMenuItem>
             )}

@@ -24,7 +24,7 @@ export async function createPlanCheckout(input: {
     customer_email: input.email,
     external_customer_id: input.userId,
     products: [productId],
-    success_url: `${input.origin}/billing?checkout=success`,
+    success_url: `${input.origin}/usage?tab=billing&checkout=success`,
   });
   if (!checkout.url) {
     throw new Error("Polar did not return a checkout URL");
