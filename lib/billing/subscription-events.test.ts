@@ -46,9 +46,9 @@ describe("entitledPlan", () => {
 describe("subscriptionEventSchema", () => {
   const base = {
     data: {
-      customer: { externalId: "11111111-1111-4111-8111-111111111111" },
+      customer: { external_id: "11111111-1111-4111-8111-111111111111" },
       id: "sub_1",
-      productId: "prod_growth",
+      product_id: "prod_growth",
       status: "active",
     },
     timestamp: "2026-12-08T08:00:00Z",
@@ -58,14 +58,14 @@ describe("subscriptionEventSchema", () => {
   it("reads the fields the app uses and ignores the rest", () => {
     const parsed = subscriptionEventSchema.parse({ ...base, extra: 1 });
     assert.equal(
-      parsed.data.customer?.externalId,
-      base.data.customer.externalId
+      parsed.data.customer?.external_id,
+      base.data.customer.external_id
     );
     assert.ok(parsed.timestamp instanceof Date);
   });
 
   it("rejects an event without a product", () => {
-    const { productId: _, ...data } = base.data;
+    const { product_id: _, ...data } = base.data;
     assert.equal(
       subscriptionEventSchema.safeParse({ ...base, data }).success,
       false

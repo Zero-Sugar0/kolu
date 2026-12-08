@@ -1,16 +1,16 @@
 import { z } from "zod";
 import { PLANS, type PlanId } from "@/lib/billing/plans";
 
-// The parts of a Polar webhook event this app reads. Polar sends more; zod
-// keeps only these and drops the rest.
+// The parts of a Polar webhook event this app reads. Polar sends snake_case
+// JSON; zod keeps only these fields and drops the rest.
 export const subscriptionEventSchema = z.object({
   data: z.object({
     customer: z
-      .object({ externalId: z.string().nullable().optional() })
+      .object({ external_id: z.string().nullable().optional() })
       .nullable()
       .optional(),
     id: z.string(),
-    productId: z.string(),
+    product_id: z.string(),
     status: z.string(),
   }),
   timestamp: z.coerce.date(),

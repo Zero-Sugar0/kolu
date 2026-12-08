@@ -19,8 +19,8 @@ export async function applySubscriptionEvent(
     return "ignored";
   }
 
-  const ownerId = event.data.customer?.externalId;
-  const plan = planForProductId(event.data.productId, env);
+  const ownerId = event.data.customer?.external_id;
+  const plan = planForProductId(event.data.product_id, env);
   if (!(ownerId && plan)) {
     return "ignored";
   }
