@@ -1,8 +1,10 @@
 // biome-ignore-all lint/performance/noJsxPropsBind: handlers are inline on purpose in this short multi-step form; it re-renders only while open.
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
+import { createChannelLinkCode } from "@/app/(chat)/settings/channel-actions";
+import { ProactiveSettings } from "@/components/chat/proactive-settings";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -22,6 +24,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
+import type { ChannelProvider } from "@/lib/channels/providers";
 import {
   parseWeekHours,
   serializeWeekHours,
@@ -33,13 +36,88 @@ import {
 export type OnboardingInitial = {
   businessDescription: string;
   businessName: string;
+  connectedApps: string[];
   hours: string;
   name: string;
   timeZone: string;
 };
 
-const STEPS = ["about", "business", "hours", "done"] as const;
+// The setup steps, in order. App steps come back here after an app signs in.
+const STEPS = [
+  "about",
+  "business",
+  "hours",
+  "apps-social",
+  "apps-communication",
+  "apps-work",
+  "channels",
+  "proactive",
+  "done",
+] as const;
 type Step = (typeof STEPS)[number];
+
+type AppChoice = { name: string; slug: string };
+type AppSection = {
+  apps: AppChoice[];
+  description: string;
+  step: Step;
+  title: string;
+};
+
+// Five apps per section, each skippable. Apps connect through the same flow as
+// the Apps page, and the owner comes straight back to this step.
+const APP_SECTIONS: AppSection[] = [
+  {
+    apps: [
+      { name: "LinkedIn", slug: "linkedin" },
+      { name: "Instagram", slug: "instagram" },
+      { name: "X", slug: "twitter" },
+      { name: "Facebook", slug: "facebook" },
+      { name: "TikTok", slug: "tiktok" },
+    ],
+    description:
+      "Let Kolu manage your social accounts for you. Connect three to five to start.",
+    step: "apps-social",
+    title: "Social accounts",
+  },
+  {
+    apps: [
+      { name: "Gmail", slug: "gmail" },
+      { name: "Slack", slug: "slack" },
+      { name: "Google Calendar", slug: "googlecalendar" },
+      { name: "Outlook", slug: "outlook" },
+      { name: "Microsoft Teams", slug: "microsoft_teams" },
+    ],
+    description: "Let Kolu read and reply to your email, chat and calendar.",
+    step: "apps-communication",
+    title: "Email, chat and calendar",
+  },
+  {
+    apps: [
+      { name: "Notion", slug: "notion" },
+      { name: "Asana", slug: "asana" },
+      { name: "Trello", slug: "trello" },
+      { name: "ClickUp", slug: "clickup" },
+      { name: "Google Sheets", slug: "googlesheets" },
+    ],
+    description: "Keep tasks, notes and sheets in step with the work.",
+    step: "apps-work",
+    title: "Work tools",
+  },
+];
+
+const APP_NAMES = new Map(
+  APP_SECTIONS.flatMap((section) =>
+    section.apps.map((app) => [app.slug, app.name] as const)
+  )
+);
+
+// Channels the agent can reach the owner on, or the owner can reach it from.
+const CHANNELS: { name: string; provider: ChannelProvider }[] = [
+  { name: "iMessage", provider: "imessage" },
+  { name: "Slack", provider: "slack" },
+  { name: "Telegram", provider: "telegram" },
+];
 
 // Half-hour slots, so every opening and closing time is a dropdown choice.
 const TIME_SLOTS = Array.from({ length: 48 }, (_, index) => {
@@ -102,9 +180,37 @@ export function OnboardingDialog({ initial }: { initial: OnboardingInitial }) {
   const [week, setWeek] = useState<WeekHours>(() =>
     parseWeekHours(initial.hours)
   );
+  // Connecting an app leaves for the app's sign-in page, and the owner comes back
+  // to a fresh load, so the list only needs the server's copy.
+  const connected = new Set(initial.connectedApps);
+  const [connecting, setConnecting] = useState<string | null>(null);
+  const [codes, setCodes] = useState<
+    Partial<Record<ChannelProvider, { code: string; expiresAt: string }>>
+  >({});
+  const [codePending, setCodePending] = useState<ChannelProvider | null>(null);
 
   const zones = useMemo(() => timeZoneOptions(timeZone), [timeZone]);
   const step: Step = STEPS[stepIndex] ?? "done";
+
+  // Returning from an app sign-in lands here with ?onboarding=<step>. Show that
+  // step and say which app connected, then clear the address.
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const target = params.get("onboarding");
+    const connectedSlug = params.get("connected");
+    const index = STEPS.indexOf(target as Step);
+    if (index > 0) {
+      setStepIndex(index);
+    }
+    if (connectedSlug) {
+      toast.success(
+        `${APP_NAMES.get(connectedSlug) ?? connectedSlug} is connected.`
+      );
+    }
+    if (target || connectedSlug) {
+      window.history.replaceState({}, "", window.location.pathname);
+    }
+  }, []);
 
   function next() {
     setStepIndex((index) => Math.min(index + 1, STEPS.length - 1));
@@ -139,6 +245,46 @@ export function OnboardingDialog({ initial }: { initial: OnboardingInitial }) {
     }
   }
 
+  async function connectApp(slug: string) {
+    setConnecting(slug);
+    try {
+      const response = await fetch("/api/apps", {
+        body: JSON.stringify({ returnTo: `/chat?onboarding=${step}`, slug }),
+        headers: { "content-type": "application/json" },
+        method: "POST",
+      });
+      const result = (await response.json().catch(() => ({}))) as {
+        error?: string;
+        redirectUrl?: string;
+      };
+      if (!(response.ok && result.redirectUrl)) {
+        throw new Error(result.error ?? "Could not start the connection.");
+      }
+      window.location.assign(result.redirectUrl);
+    } catch (error) {
+      toast.error(
+        error instanceof Error
+          ? error.message
+          : "Could not start the connection."
+      );
+      setConnecting(null);
+    }
+  }
+
+  async function getChannelCode(provider: ChannelProvider) {
+    setCodePending(provider);
+    const result = await createChannelLinkCode(provider);
+    setCodePending(null);
+    if ("error" in result) {
+      toast.error(result.error);
+      return;
+    }
+    setCodes((current) => ({
+      ...current,
+      [provider]: { code: result.code, expiresAt: result.expiresAt },
+    }));
+  }
+
   function stepBody(current: Step): Record<string, unknown> | null {
     if (current === "about") {
       return name.trim() ? { name: name.trim() } : null;
@@ -164,6 +310,8 @@ export function OnboardingDialog({ initial }: { initial: OnboardingInitial }) {
     setWeek((prev) => ({ ...prev, [day]: value }));
   }
 
+  const appSection = APP_SECTIONS.find((section) => section.step === step);
+
   return (
     <Dialog
       onOpenChange={(isOpen) => {
@@ -174,13 +322,14 @@ export function OnboardingDialog({ initial }: { initial: OnboardingInitial }) {
       }}
       open={open}
     >
-      <DialogContent className="flex max-h-[92dvh] w-[calc(100vw-2rem)] flex-col gap-4 overflow-hidden p-0 sm:max-w-md">
+      {/* A fixed height keeps the card still while the owner types. */}
+      <DialogContent className="flex h-[min(46rem,calc(100dvh-2rem))] w-[calc(100vw-2rem)] flex-col gap-0 overflow-hidden p-0 sm:max-w-lg">
         <div className="flex flex-col gap-1 border-border/60 border-b px-5 pt-5 pb-4">
           <div className="flex items-center justify-between gap-3">
-            <div aria-hidden="true" className="flex gap-1.5">
+            <div aria-hidden="true" className="flex gap-1">
               {STEPS.map((item, index) => (
                 <span
-                  className={`h-1 w-6 rounded-full ${index <= stepIndex ? "bg-foreground" : "bg-border"}`}
+                  className={`h-1 w-4 rounded-full sm:w-5 ${index <= stepIndex ? "bg-foreground" : "bg-border"}`}
                   key={item}
                 />
               ))}
@@ -197,11 +346,14 @@ export function OnboardingDialog({ initial }: { initial: OnboardingInitial }) {
               </Button>
             )}
           </div>
-          <DialogHeader className="gap-1 text-left">
+          <DialogHeader className="gap-1 pt-2 text-left">
             <DialogTitle className="text-lg">
               {step === "about" && "Welcome. What should we call you?"}
               {step === "business" && "Tell us about your business"}
               {step === "hours" && "When does your business work?"}
+              {appSection?.title}
+              {step === "channels" && "Where should Kolu reach you?"}
+              {step === "proactive" && "How proactive should Kolu be?"}
               {step === "done" && "You're all set"}
             </DialogTitle>
             <DialogDescription className="text-muted-foreground text-sm">
@@ -210,13 +362,18 @@ export function OnboardingDialog({ initial }: { initial: OnboardingInitial }) {
                 "Kolu uses this when it answers calls and works for you."}
               {step === "hours" &&
                 "Kolu follows these hours for calls and follow-ups."}
+              {appSection?.description}
+              {step === "channels" &&
+                "Pick a channel to message Kolu from, or to hear from it on. You can link more later."}
+              {step === "proactive" &&
+                "Both start off. Turn on check-ins and digests only if you want Kolu to work on its own."}
               {step === "done" &&
                 "You can change any of this later in Settings."}
             </DialogDescription>
           </DialogHeader>
         </div>
 
-        <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-5">
+        <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-5 py-4">
           {step === "about" ? (
             <div className="flex flex-col gap-2">
               <Label htmlFor="onboarding-name">Your name</Label>
@@ -258,14 +415,15 @@ export function OnboardingDialog({ initial }: { initial: OnboardingInitial }) {
                   What does the business do?
                 </Label>
                 <Textarea
-                  className="min-h-24 text-base sm:text-sm"
+                  className="h-44 resize-none text-base sm:text-sm"
                   id="onboarding-description"
                   maxLength={2000}
                   onChange={(event) =>
                     setBusinessDescription(event.target.value)
                   }
-                  placeholder="e.g. We repair and sell bicycles, and offer weekend workshops."
-                  rows={3}
+                  placeholder="e.g. We repair and sell bicycles, and offer weekend workshops. Tell Kolu about your products, customers and what a good day looks like."
+                  rows={8}
+                  style={{ fieldSizing: "fixed" }}
                   value={businessDescription}
                 />
                 <p className="text-right text-muted-foreground text-xs tabular-nums">
@@ -332,7 +490,7 @@ export function OnboardingDialog({ initial }: { initial: OnboardingInitial }) {
                           >
                             <SelectTrigger
                               aria-label={`${label} opens`}
-                              className="h-9 w-[7.25rem] text-base sm:text-sm"
+                              className="h-8 w-[6.5rem] text-xs sm:text-sm"
                             >
                               <SelectValue />
                             </SelectTrigger>
@@ -355,7 +513,7 @@ export function OnboardingDialog({ initial }: { initial: OnboardingInitial }) {
                           >
                             <SelectTrigger
                               aria-label={`${label} closes`}
-                              className="h-9 w-[7.25rem] text-base sm:text-sm"
+                              className="h-8 w-[6.5rem] text-xs sm:text-sm"
                             >
                               <SelectValue />
                             </SelectTrigger>
@@ -380,6 +538,93 @@ export function OnboardingDialog({ initial }: { initial: OnboardingInitial }) {
             </div>
           ) : null}
 
+          {appSection ? (
+            <ul className="grid gap-2 sm:grid-cols-2">
+              {appSection.apps.map((app) => {
+                const isConnected = connected.has(app.slug);
+                return (
+                  <li
+                    className="flex items-center justify-between gap-3 rounded-lg border border-border/60 px-3 py-2.5"
+                    key={app.slug}
+                  >
+                    <span className="min-w-0 truncate font-medium text-sm">
+                      {app.name}
+                    </span>
+                    {isConnected ? (
+                      <span className="shrink-0 text-muted-foreground text-xs">
+                        Connected
+                      </span>
+                    ) : (
+                      <Button
+                        className="h-8 shrink-0 px-3 text-xs"
+                        disabled={connecting !== null}
+                        onClick={() => connectApp(app.slug)}
+                        size="sm"
+                        type="button"
+                        variant="outline"
+                      >
+                        {connecting === app.slug ? "Opening…" : "Connect"}
+                      </Button>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          ) : null}
+
+          {step === "channels" ? (
+            <ul className="flex flex-col gap-2">
+              {CHANNELS.map((channel) => {
+                const issued = codes[channel.provider];
+                return (
+                  <li
+                    className="flex flex-col gap-2 rounded-lg border border-border/60 px-3 py-2.5"
+                    key={channel.provider}
+                  >
+                    <div className="flex items-center justify-between gap-3">
+                      <span className="font-medium text-sm">
+                        {channel.name}
+                      </span>
+                      {issued ? null : (
+                        <Button
+                          className="h-8 px-3 text-xs"
+                          disabled={codePending !== null}
+                          onClick={() => getChannelCode(channel.provider)}
+                          size="sm"
+                          type="button"
+                          variant="outline"
+                        >
+                          {codePending === channel.provider
+                            ? "Getting code…"
+                            : "Get a code"}
+                        </Button>
+                      )}
+                    </div>
+                    {issued ? (
+                      <p className="text-muted-foreground text-xs">
+                        Send{" "}
+                        <span className="font-mono font-semibold text-foreground">
+                          {issued.code}
+                        </span>{" "}
+                        to Kolu on {channel.name}. It expires{" "}
+                        {new Date(issued.expiresAt).toLocaleTimeString(
+                          "en-US",
+                          {
+                            hour: "numeric",
+                            minute: "2-digit",
+                          }
+                        )}
+                        .
+                      </p>
+                    ) : null}
+                  </li>
+                );
+              })}
+            </ul>
+          ) : null}
+
+          {step === "proactive" ? <ProactiveSettings /> : null}
+
           {step === "done" ? (
             <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 rounded-lg border border-border/60 px-4 py-3 text-sm">
               <dt className="text-muted-foreground">Name</dt>
@@ -388,6 +633,8 @@ export function OnboardingDialog({ initial }: { initial: OnboardingInitial }) {
               <dd className="truncate">{businessName.trim() || "Not set"}</dd>
               <dt className="text-muted-foreground">Time zone</dt>
               <dd className="truncate">{timeZone.replaceAll("_", " ")}</dd>
+              <dt className="text-muted-foreground">Apps connected</dt>
+              <dd>{connected.size}</dd>
             </dl>
           ) : null}
         </div>

@@ -51,6 +51,12 @@ export async function GET(request: Request) {
 }
 
 const connectRequestSchema = z.object({
+  // Where to return after the app signs in. Only the setup dialog may ask for
+  // a return, so the callback cannot send people anywhere else.
+  returnTo: z
+    .string()
+    .regex(/^\/chat(\?onboarding=[a-z-]+)?$/)
+    .optional(),
   slug: z
     .string()
     .min(1)
@@ -79,7 +85,7 @@ export async function POST(request: Request) {
 
   try {
     const callbackUrl = new URL(
-      `${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/apps`,
+      `${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}${body.returnTo ?? "/apps"}`,
       request.url
     );
     callbackUrl.searchParams.set("connected", body.slug);
