@@ -415,3 +415,29 @@ export async function createAppConnection({
 
   return { redirectUrl: parsedUrl.toString() };
 }
+
+// Logos for the setup dialog. Composio returns each toolkit's logo; results are
+// kept for an hour so opening setup does not call the catalog every time.
+const LOGO_TTL_MS = 60 * 60 * 1000;
+const logoCache = new Map<string, { at: number; logo: string | null }>();
+
+export async function getToolkitLogos(
+  slugs: string[]
+): Promise<Record<string, string>> {
+  const now = Date.now();
+  const entries = await Promise.all(
+    slugs.map(async (slug) => {
+      const cached = logoCache.get(slug);
+      if (cached && now - cached.at < LOGO_TTL_MS) {
+        return [slug, cached.logo] as const;
+      }
+      const details = await getToolkitDetails(slug);
+      const logo = details ? toolkitLogo(details as ToolkitRecord) : null;
+      logoCache.set(slug, { at: now, logo });
+      return [slug, logo] as const;
+    })
+  );
+  return Object.fromEntries(
+    entries.filter((entry): entry is readonly [string, string] => !!entry[1])
+  );
+}

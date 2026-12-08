@@ -4,6 +4,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { createChannelLinkCode } from "@/app/(chat)/settings/channel-actions";
+import { ChannelIcon } from "@/components/chat/channel-icons";
 import { ProactiveSettings } from "@/components/chat/proactive-settings";
 import { Button } from "@/components/ui/button";
 import {
@@ -34,6 +35,7 @@ import {
 } from "@/lib/voice/business";
 
 export type OnboardingInitial = {
+  appLogos: Record<string, string>;
   businessDescription: string;
   businessName: string;
   connectedApps: string[];
@@ -140,6 +142,31 @@ function timeZoneOptions(current: string): string[] {
 
 function detectedTimeZone(): string {
   return Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+}
+
+// The app's own logo, from Composio. A letter stands in if there is none.
+function AppLogo({ logo, name }: { logo?: string; name: string }) {
+  if (logo) {
+    return (
+      // biome-ignore lint/performance/noImgElement: logos are remote and small
+      <img
+        alt=""
+        className="size-6 shrink-0 rounded-md bg-muted object-contain"
+        height={24}
+        loading="lazy"
+        src={logo}
+        width={24}
+      />
+    );
+  }
+  return (
+    <span
+      aria-hidden="true"
+      className="flex size-6 shrink-0 items-center justify-center rounded-md bg-muted font-semibold text-muted-foreground text-xs"
+    >
+      {name.charAt(0)}
+    </span>
+  );
 }
 
 // Saves one step. The dialog never blocks on a failed save: it shows the error
@@ -547,8 +574,14 @@ export function OnboardingDialog({ initial }: { initial: OnboardingInitial }) {
                     className="flex items-center justify-between gap-3 rounded-lg border border-border/60 px-3 py-2.5"
                     key={app.slug}
                   >
-                    <span className="min-w-0 truncate font-medium text-sm">
-                      {app.name}
+                    <span className="flex min-w-0 items-center gap-2.5">
+                      <AppLogo
+                        logo={initial.appLogos[app.slug]}
+                        name={app.name}
+                      />
+                      <span className="truncate font-medium text-sm">
+                        {app.name}
+                      </span>
                     </span>
                     {isConnected ? (
                       <span className="shrink-0 text-muted-foreground text-xs">
@@ -582,8 +615,14 @@ export function OnboardingDialog({ initial }: { initial: OnboardingInitial }) {
                     key={channel.provider}
                   >
                     <div className="flex items-center justify-between gap-3">
-                      <span className="font-medium text-sm">
-                        {channel.name}
+                      <span className="flex items-center gap-2.5">
+                        <ChannelIcon
+                          className="size-5 shrink-0"
+                          provider={channel.provider}
+                        />
+                        <span className="font-medium text-sm">
+                          {channel.name}
+                        </span>
                       </span>
                       {issued ? null : (
                         <Button

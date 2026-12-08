@@ -5,7 +5,6 @@ import {
   CircleAlertIcon,
   CopyIcon,
   Link2Icon,
-  MessageCircleIcon,
   RefreshCwIcon,
   UnlinkIcon,
 } from "lucide-react";
@@ -17,7 +16,7 @@ import {
   revokeChannelConnectionAction,
   setPreferredChannelAction,
 } from "@/app/(chat)/settings/channel-actions";
-import { SlackIcon, TelegramIcon } from "@/components/chat/channel-icons";
+import { ChannelIcon } from "@/components/chat/channel-icons";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -65,22 +64,6 @@ const channelDetails = {
     label: "WhatsApp",
   },
 } as const;
-
-function ChannelIcon({
-  className,
-  provider,
-}: {
-  className?: string;
-  provider: ChannelProvider;
-}) {
-  if (provider === "telegram") {
-    return <TelegramIcon className={className} />;
-  }
-  if (provider === "imessage" || provider === "whatsapp") {
-    return <MessageCircleIcon className={className} />;
-  }
-  return <SlackIcon className={className} />;
-}
 
 function ConnectionCard({
   connection,
