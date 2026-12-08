@@ -54,6 +54,7 @@ import {
 } from "../ai-elements/prompt-input";
 import { Button } from "../ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip";
+import { DictationBar, MicButton, useDictation } from "./dictation";
 import { PaperclipIcon, StopIcon } from "./icons";
 import { PreviewAttachment } from "./preview-attachment";
 import {
@@ -112,6 +113,10 @@ function PureMultimodalInput({
   const router = useRouter();
   const { setTheme, resolvedTheme } = useTheme();
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const dictation = useDictation({
+    onError: (message) => toast.error(message),
+    setValue: setInput,
+  });
   const { width } = useWindowSize();
   const hasAutoFocused = useRef(false);
   useEffect(() => {
@@ -391,7 +396,14 @@ function PureMultimodalInput({
     setSlashOpen(false);
   }, []);
 
+  const startDictation = useCallback(() => {
+    dictation.start(input);
+  }, [dictation.start, input]);
+
   const handlePromptSubmit = useCallback(() => {
+    if (dictation.active) {
+      return;
+    }
     if (input.startsWith("/")) {
       const query = input.slice(1).trim();
       const cmd = slashCommands.find((c) => c.name === query);
@@ -408,7 +420,14 @@ function PureMultimodalInput({
     } else {
       toast.error("Please wait for the model to finish its response!");
     }
-  }, [attachments.length, handleSlashSelect, input, status, submitForm]);
+  }, [
+    attachments.length,
+    dictation.active,
+    handleSlashSelect,
+    input,
+    status,
+    submitForm,
+  ]);
 
   const handleTextareaKeyDown = useCallback(
     (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
@@ -540,39 +559,58 @@ function PureMultimodalInput({
           placeholder={
             editingMessage ? "Edit your message..." : "Ask anything..."
           }
+          readOnly={dictation.active}
           ref={textareaRef}
           value={input}
         />
         <PromptInputFooter className="px-3 pb-3">
-          <PromptInputTools>
-            <AttachmentsButton
-              fileInputRef={fileInputRef}
-              selectedModelId={selectedModelId}
-              status={status}
+          {dictation.active ? (
+            <DictationBar
+              onCancel={dictation.cancel}
+              onConfirm={dictation.confirm}
+              phase={dictation.phase}
+              stream={dictation.stream}
             />
-            <ModelSelectorCompact
-              onModelChange={onModelChange}
-              selectedModelId={selectedModelId}
-            />
-          </PromptInputTools>
-
-          {status === "submitted" || status === "streaming" ? (
-            <StopButton setMessages={setMessages} stop={stop} />
           ) : (
-            <PromptInputSubmit
-              className={cn(
-                "h-7 w-7 rounded-xl transition-all duration-200",
-                input.trim()
-                  ? "bg-foreground text-background hover:opacity-85 active:scale-95"
-                  : "bg-muted text-muted-foreground/25 cursor-not-allowed"
-              )}
-              data-testid="send-button"
-              disabled={!input.trim() || uploadQueue.length > 0}
-              status={status}
-              variant="secondary"
-            >
-              <ArrowUpIcon className="size-4" />
-            </PromptInputSubmit>
+            <>
+              <PromptInputTools>
+                <AttachmentsButton
+                  fileInputRef={fileInputRef}
+                  selectedModelId={selectedModelId}
+                  status={status}
+                />
+                <ModelSelectorCompact
+                  onModelChange={onModelChange}
+                  selectedModelId={selectedModelId}
+                />
+              </PromptInputTools>
+
+              <div className="flex items-center gap-1.5">
+                <MicButton
+                  busy={dictation.phase === "connecting"}
+                  disabled={status !== "ready" && status !== "error"}
+                  onClick={startDictation}
+                />
+                {status === "submitted" || status === "streaming" ? (
+                  <StopButton setMessages={setMessages} stop={stop} />
+                ) : (
+                  <PromptInputSubmit
+                    className={cn(
+                      "h-7 w-7 rounded-xl transition-all duration-200",
+                      input.trim()
+                        ? "bg-foreground text-background hover:opacity-85 active:scale-95"
+                        : "bg-muted text-muted-foreground/25 cursor-not-allowed"
+                    )}
+                    data-testid="send-button"
+                    disabled={!input.trim() || uploadQueue.length > 0}
+                    status={status}
+                    variant="secondary"
+                  >
+                    <ArrowUpIcon className="size-4" />
+                  </PromptInputSubmit>
+                )}
+              </div>
+            </>
           )}
         </PromptInputFooter>
       </PromptInput>
