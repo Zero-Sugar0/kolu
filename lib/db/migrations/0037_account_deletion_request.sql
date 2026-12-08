@@ -1,0 +1,1 @@
+ALTER TABLE "User" ADD COLUMN "deletionRequestedAt" timestamp with time zone;
