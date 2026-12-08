@@ -1,6 +1,6 @@
 {
-  "id": "320dfe99-6afc-4adb-876a-1286e275d358",
-  "prevId": "40c07bef-10f1-411e-a55a-0e9eb579b482",
+  "id": "530b7f18-3ff0-46c8-959e-6b8378a66fd1",
+  "prevId": "76be1bff-c0c9-4358-a4e7-218c47dc0e8f",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -3157,6 +3157,19 @@
           "type": "varchar(64)",
           "primaryKey": false,
           "notNull": false
+        },
+        "proactiveFailedAt": {
+          "name": "proactiveFailedAt",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "proactiveFailures": {
+          "name": "proactiveFailures",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
         },
         "subscriptionCancelAtPeriodEnd": {
           "name": "subscriptionCancelAtPeriodEnd",

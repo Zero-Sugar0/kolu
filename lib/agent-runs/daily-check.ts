@@ -240,6 +240,8 @@ export function ownersToReview(afterId?: string) {
       lastCheckInAt: user.lastCheckInAt,
       lastDailyCheckAt: user.lastDailyCheckAt,
       lastDigestAt: user.lastDigestAt,
+      proactiveFailedAt: user.proactiveFailedAt,
+      proactiveFailures: user.proactiveFailures,
       timeZone: user.timeZone,
     })
     .from(user)
