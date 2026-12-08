@@ -45,17 +45,16 @@ export function monthLabel(month: string) {
   });
 }
 
-export function UsageHeader() {
+export function UsageHeader({ description }: { description: string }) {
   return (
     <header className="flex items-start gap-3">
       <SidebarToggle className="mt-0.5 shrink-0" />
       <div className="min-w-0 flex-1">
         <h1 className="font-semibold text-xl tracking-[-0.03em] sm:text-2xl">
-          Usage
+          Usage &amp; billing
         </h1>
         <p className="mt-0.5 text-muted-foreground text-xs sm:text-sm">
-          Catalog credit is included. Other lines are estimates and are not
-          billed yet.
+          {description}
         </p>
       </div>
     </header>
@@ -123,11 +122,9 @@ export function UsageSummary({
                 )}
               </span>
               <span className="text-muted-foreground text-xs tabular-nums">
-                {row.kind === "call_overage"
-                  ? "Charged at $0.10 a minute after the included calls."
-                  : row.kind === "browser_minute"
-                    ? "Debited from the plan's included hours."
-                    : usd(row.estimatedCostUsd)}
+                {row.kind === "browser_minute"
+                  ? "Debited from the plan's included hours."
+                  : usd(row.estimatedCostUsd)}
               </span>
             </div>
           );
