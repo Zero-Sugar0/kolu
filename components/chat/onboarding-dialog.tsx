@@ -53,6 +53,7 @@ const STEPS = [
   "apps-social",
   "apps-communication",
   "apps-work",
+  "apps-services",
   "channels",
   "proactive",
   "done",
@@ -67,8 +68,8 @@ type AppSection = {
   title: string;
 };
 
-// Five apps per section, each skippable. Apps connect through the same flow as
-// the Apps page, and the owner comes straight back to this step.
+// Up to eight apps per section, each skippable. Apps connect through the same
+// flow as the Apps page, and the owner comes straight back to this step.
 const APP_SECTIONS: AppSection[] = [
   {
     apps: [
@@ -106,6 +107,22 @@ const APP_SECTIONS: AppSection[] = [
     description: "Keep tasks, notes and sheets in step with the work.",
     step: "apps-work",
     title: "Work tools",
+  },
+  {
+    apps: [
+      { name: "Stripe", slug: "stripe" },
+      { name: "QuickBooks", slug: "quickbooks" },
+      { name: "Xero", slug: "xero" },
+      { name: "Ramp", slug: "ramp" },
+      { name: "Deel", slug: "deel" },
+      { name: "HubSpot", slug: "hubspot" },
+      { name: "Salesforce", slug: "salesforce" },
+      { name: "Zendesk", slug: "zendesk" },
+    ],
+    description:
+      "Connect the money, people and customer tools your business runs on.",
+    step: "apps-services",
+    title: "Business services",
   },
 ];
 
