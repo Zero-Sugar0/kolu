@@ -1,6 +1,15 @@
 import "server-only";
 
-import { and, desc, eq, inArray, lt } from "drizzle-orm";
+import {
+  and,
+  desc,
+  eq,
+  inArray,
+  isNotNull,
+  isNull,
+  lt,
+  sql,
+} from "drizzle-orm";
 import { db } from "@/lib/db/queries";
 import {
   type Mission,
@@ -25,6 +34,7 @@ export async function createMission(input: {
   goal: string;
   modelId?: string;
   rules?: unknown;
+  startAt?: Date | null;
   title: string;
   userId: string;
 }): Promise<Mission> {
@@ -39,6 +49,7 @@ export async function createMission(input: {
       goal: input.goal,
       modelId: input.modelId ?? DEFAULT_MODEL_ID,
       rules,
+      startAt: input.startAt ?? null,
       title: input.title.slice(0, 200),
       userId: input.userId,
     })
@@ -351,4 +362,44 @@ export async function setMissionPlanId(
     .update(mission)
     .set({ planId, updatedAt: new Date() })
     .where(eq(mission.id, missionId));
+}
+
+// Claims the run id for a mission that has none yet. Returns false when another start
+// already claimed it, so a retried start does nothing.
+export async function claimRunId(id: string, runId: string): Promise<boolean> {
+  const rows = await db
+    .update(mission)
+    .set({ runId, updatedAt: new Date() })
+    .where(and(eq(mission.id, id), isNull(mission.runId)))
+    .returning({ id: mission.id });
+  return rows.length > 0;
+}
+
+// Active missions with a run, and the time of their last recorded progress. The
+// watchdog reads this to find missions that have stopped moving.
+export function listMissionsForWatchdog(limit = 500) {
+  const lastEventAt = sql<Date | null>`(select max(${missionEvent.createdAt}) from ${missionEvent} where ${missionEvent.missionId} = ${mission.id})`;
+  return db
+    .select({
+      createdAt: mission.createdAt,
+      id: mission.id,
+      lastEventAt,
+      rules: mission.rules,
+      stallNotifiedAt: mission.stallNotifiedAt,
+      startAt: mission.startAt,
+      status: mission.status,
+      title: mission.title,
+      userId: mission.userId,
+      waitKey: mission.waitKey,
+    })
+    .from(mission)
+    .where(and(eq(mission.status, "active"), isNotNull(mission.runId)))
+    .limit(limit);
+}
+
+export async function markStallNotified(id: string, at: Date): Promise<void> {
+  await db
+    .update(mission)
+    .set({ stallNotifiedAt: at })
+    .where(eq(mission.id, id));
 }

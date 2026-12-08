@@ -1,5 +1,7 @@
-import { applyKnowledgeProposal } from "@/lib/knowledge/store";
 import "server-only";
+
+import { randomUUID } from "node:crypto";
+import { applyKnowledgeProposal } from "@/lib/knowledge/store";
 
 import { notifyOwner } from "@/lib/missions/notify";
 import { isTerminal, parseMissionRules } from "@/lib/missions/rules";
@@ -10,11 +12,11 @@ import {
   startMissionRun,
 } from "@/lib/missions/signals";
 import {
+  claimRunId,
   createMission,
   decideApproval,
   getMission,
   setMissionStatus,
-  setRunId,
   updateMissionRules,
 } from "@/lib/missions/store";
 
@@ -27,6 +29,7 @@ export async function startMission(input: {
   goal: string;
   modelId?: string;
   rules?: unknown;
+  startAt?: Date | null;
   title: string;
   userId: string;
 }) {
@@ -36,16 +39,23 @@ export async function startMission(input: {
     text: `Started "${row.title}". It checks in every ${row.rules.cycleEveryMinutes} min, for up to ${row.rules.maxCycles} cycles. Model: ${row.modelId}.`,
     userId: row.userId,
   });
+  const candidate = `mission-${row.id}-${randomUUID()}`;
+  const claimed = await claimRunId(row.id, candidate);
+  if (!claimed) {
+    // Another start already claimed the run, so this one is a repeat.
+    const current = await getMission(row.id);
+    return { ...row, runId: current?.runId ?? null };
+  }
   try {
-    const runId = await startMissionRun(row.id);
-    await setRunId(row.id, runId);
+    const runId = await startMissionRun(row.id, {
+      runId: candidate,
+      startAt: row.startAt,
+    });
     return { ...row, runId };
   } catch (error) {
     // Without a run the mission can never start, so it is marked failed now.
     const message = error instanceof Error ? error.message : "Unknown error";
-    await setMissionStatus(row.id, "failed", {
-      lastError: message.slice(0, 500),
-    });
+    await setMissionStatus(row.id, "failed", { lastError: message });
     throw error;
   }
 }

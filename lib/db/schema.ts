@@ -45,6 +45,10 @@ export const user = pgTable("User", {
   password: varchar("password", { length: 64 }),
   // Polar's subscription for this owner, kept in step by the Polar webhook.
   polarSubscriptionId: varchar("polarSubscriptionId", { length: 64 }),
+  // Passes that failed in a row, and when the last one failed. A few failures pause the
+  // owner's passes for a day.
+  proactiveFailedAt: timestamp("proactiveFailedAt", { withTimezone: true }),
+  proactiveFailures: integer("proactiveFailures").notNull().default(0),
   // When the paid period ends, and whether the owner has cancelled to end it then.
   subscriptionCancelAtPeriodEnd: boolean("subscriptionCancelAtPeriodEnd")
     .notNull()
@@ -750,6 +754,12 @@ export const mission = pgTable(
     planId: uuid("planId").references(() => plan.id, { onDelete: "set null" }),
     rules: json("rules").$type<MissionRulesJson>().notNull(),
     runId: text("runId"),
+    // When the owner was last told the mission has stalled, so they are told once a day.
+    stallNotifiedAt: timestamp("stallNotifiedAt", { withTimezone: true }),
+    // What the mission is waiting for outside the business (a thread, an order,
+    // a ticket). A matching event wakes the mission early.
+    // When a scheduled mission may start. Null means it starts as soon as it is created.
+    startAt: timestamp("startAt", { withTimezone: true }),
     status: varchar("status", {
       enum: ["active", "waiting", "paused", "stopped", "completed", "failed"],
       length: 16,
@@ -764,11 +774,37 @@ export const mission = pgTable(
     userId: uuid("userId")
       .notNull()
       .references(() => user.id),
-    // What the mission is waiting for outside the business (a thread, an order,
-    // a ticket). A matching event wakes the mission early.
     waitKey: text("waitKey"),
   },
   (table) => [index("Mission_userId_status_idx").on(table.userId, table.status)]
+);
+
+// One row per side-effecting action a mission cycle takes. The key is derived from what
+// the action is, so a retried cycle finds the record of what already happened instead of
+// doing it again.
+export const missionActionLog = pgTable(
+  "MissionActionLog",
+  {
+    createdAt: timestamp("createdAt", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    error: text("error"),
+    id: uuid("id").primaryKey().notNull().defaultRandom(),
+    key: varchar("key", { length: 64 }).notNull().unique(),
+    missionId: uuid("missionId")
+      .notNull()
+      .references(() => mission.id, { onDelete: "cascade" }),
+    output: json("output").$type<unknown>(),
+    status: varchar("status", {
+      enum: ["started", "succeeded", "failed"],
+      length: 16,
+    }).notNull(),
+    toolName: varchar("toolName", { length: 120 }).notNull(),
+    updatedAt: timestamp("updatedAt", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [index("MissionActionLog_missionId_idx").on(table.missionId)]
 );
 
 export const missionEvent = pgTable(
