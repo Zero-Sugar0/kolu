@@ -1,6 +1,6 @@
 import "server-only";
-import { createPolar } from "@polar-sh/sdk/2026-10";
 import type { PlanId } from "@/lib/billing/plans";
+import { createAppPolar } from "@/lib/billing/polar-client";
 
 // Polar meters these events. Each meter sums the `minutes` property.
 const OVERAGE_EVENT = {
@@ -30,7 +30,7 @@ export async function reportOverageMinutes(input: {
     return;
   }
   try {
-    const polar = createPolar({ accessToken });
+    const polar = createAppPolar(accessToken);
     await polar.events.ingest({
       events: [
         {

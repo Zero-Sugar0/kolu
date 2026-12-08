@@ -1,4 +1,4 @@
-import { createPolar } from "@polar-sh/sdk/2026-10";
+import { createAppPolar } from "@/lib/billing/polar-client";
 import { findPlan, type PlanId } from "./plans";
 
 // Creates a Polar checkout for one plan and returns the hosted payment URL.
@@ -19,7 +19,7 @@ export async function createPlanCheckout(input: {
     throw new BillingNotConfiguredError();
   }
 
-  const polar = createPolar({ accessToken });
+  const polar = createAppPolar(accessToken);
   const checkout = await polar.checkouts.create({
     customer_email: input.email,
     external_customer_id: input.userId,
