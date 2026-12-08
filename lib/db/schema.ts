@@ -41,6 +41,12 @@ export const user = pgTable("User", {
   // Set when the owner finishes or skips onboarding; the setup dialog shows until then.
   onboardedAt: timestamp("onboardedAt", { withTimezone: true }),
   password: varchar("password", { length: 64 }),
+  // Polar's subscription for this owner, kept in step by the Polar webhook.
+  polarSubscriptionId: varchar("polarSubscriptionId", { length: 64 }),
+  // Polar's timestamp of the last subscription event applied. Older events are ignored.
+  subscriptionEventAt: timestamp("subscriptionEventAt", { withTimezone: true }),
+  subscriptionPlan: varchar("subscriptionPlan", { length: 20 }),
+  subscriptionStatus: varchar("subscriptionStatus", { length: 30 }),
   timeZone: varchar("timeZone", { length: 100 }),
   updatedAt: timestamp("updatedAt").notNull().defaultNow(),
 });
