@@ -53,7 +53,11 @@ const included = [
   "Lead finding, enrichment, and SEO research capabilities",
 ];
 
-export function PricingPage() {
+export function PricingPage({
+  showTestPlan = false,
+}: {
+  showTestPlan?: boolean;
+}) {
   return (
     <main className="kolu-pricing" id="top">
       <div className="landing-container">
@@ -143,6 +147,24 @@ export function PricingPage() {
             </article>
           ))}
         </section>
+
+        {showTestPlan ? (
+          <section aria-label="Test plan" className="pricing-plans">
+            <article className="pricing-plan">
+              <div className="pricing-plan-topline">
+                <p className="pricing-plan-name">Test plan</p>
+              </div>
+              <p className="pricing-plan-description">
+                Temporary. Confirms that payments and subscriptions work live.
+              </p>
+              <p className="pricing-price">
+                <strong>$1</strong>
+                <span>/ month</span>
+              </p>
+              <PlanCta plan="test" />
+            </article>
+          </section>
+        ) : null}
 
         <section aria-labelledby="included-title" className="pricing-included">
           <div>

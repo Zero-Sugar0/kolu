@@ -6,7 +6,7 @@ import type { PlanId } from "@/lib/billing/plans";
 
 // Starts checkout for a plan. Signed-in owners go straight to the payment page.
 // Everyone else is sent to sign up first.
-export function PlanCta({ plan }: { plan: PlanId }) {
+export function PlanCta({ plan }: { plan: PlanId | "test" }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
