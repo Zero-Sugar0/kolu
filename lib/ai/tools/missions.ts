@@ -29,8 +29,21 @@ export function createMissionTools(
     missionCreate: tool({
       description:
         "Start a mission: a goal that takes time, such as work that needs waiting between steps, a check later, or pausing and resuming. Do NOT use it for one-off tasks you can finish in this chat (listing or summarising emails, answering a question, drafting something). Those you just do. Missions report progress back into this chat. Routine actions run without asking. Payments and deletions always wait for the owner.",
-      execute: async ({ cycleEveryMinutes, goal, maxCycles, title }) => {
+      execute: async ({
+        cycleEveryMinutes,
+        goal,
+        maxCycles,
+        startAt,
+        title,
+      }) => {
         try {
+          const startsAt = startAt ? new Date(startAt) : null;
+          if (startsAt && Number.isNaN(startsAt.getTime())) {
+            return {
+              error:
+                "startAt must be a date and time, for example 2026-12-07T09:00:00+00:00.",
+            };
+          }
           const mission = await startMission({
             chatId,
             goal,
@@ -39,6 +52,7 @@ export function createMissionTools(
               cycleEveryMinutes,
               maxCycles,
             },
+            startAt: startsAt,
             title,
             userId,
           });
@@ -65,6 +79,12 @@ export function createMissionTools(
           .describe("Minutes to wait between cycles. Use 3 for a short test."),
         goal: z.string().min(1).max(4000),
         maxCycles: z.number().int().min(1).max(200).optional(),
+        startAt: z
+          .string()
+          .optional()
+          .describe(
+            "When the mission should start, as an ISO date and time with its offset. Leave it out to start now."
+          ),
         title: z.string().min(1).max(200),
       }),
     }),

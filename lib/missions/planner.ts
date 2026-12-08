@@ -8,6 +8,12 @@ import { getAppsAgentTools } from "@/lib/ai/tools/apps";
 import { getMemoryFile } from "@/lib/business/memory-files";
 import { createPlan, getPlan } from "@/lib/business/store";
 import type { Mission, MissionEvent } from "@/lib/db/schema";
+import { actionKey } from "@/lib/missions/action-key";
+import {
+  beginAction,
+  failAction,
+  finishAction,
+} from "@/lib/missions/action-log";
 import { classifyNativeTool } from "@/lib/missions/native-tool-rules";
 import { nativeMissionTools } from "@/lib/missions/native-tools";
 import { describePlan } from "@/lib/missions/plan-view";
@@ -112,7 +118,61 @@ export async function planCycle({
       };
     }
 
-    const autonomy = autonomyFor(action, rules);
+    // Every action is recorded before it runs. A retry of this cycle finds the outcome
+    // here and does not repeat the action; an action that was interrupted is reported as
+    // unknown rather than run again.
+    const key = actionKey({
+      cycle,
+      input,
+      missionId: mission.id,
+      toolName: name,
+    });
+    const begun = await beginAction({
+      key,
+      missionId: mission.id,
+      toolName: name,
+    });
+    if (begun.state === "done") {
+      return remember(begun.output);
+    }
+    if (begun.state === "unknown") {
+      return {
+        error:
+          "An earlier attempt at this action was interrupted, so its outcome is unknown. It was not repeated. Check the owner's records before doing it again.",
+      };
+    }
+
+    let output: unknown;
+    try {
+      output = await runAction(action, name, input, run);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Unknown error";
+      await failAction(key, message);
+      throw error;
+    }
+    await finishAction(key, output);
+    return remember(output);
+  };
+
+  // Keeps the approvals a cycle queued, whether the action ran now or was replayed.
+  const remember = (output: unknown): unknown => {
+    if (output && typeof output === "object" && "approvalId" in output) {
+      const { approvalId } = output as { approvalId: unknown };
+      if (typeof approvalId === "string") {
+        approvalIds.push(approvalId);
+      }
+    }
+    return output;
+  };
+
+  // The action itself: run it when the rules allow, or queue it for the owner.
+  const runAction = async (
+    action: MissionAction,
+    name: string,
+    input: unknown,
+    run: () => Promise<unknown>
+  ): Promise<unknown> => {
+    const autonomy = autonomyFor(action, parseMissionRules(mission.rules));
     if (autonomy === "auto") {
       const output = await run();
       if (action !== "research") {
@@ -134,7 +194,6 @@ export async function planCycle({
       summary: `${name}${contact ? ` to ${contact}` : ""}`,
       userId: mission.userId,
     });
-    approvalIds.push(approval.id);
     return {
       approvalId: approval.id,
       note: "Queued for the owner's approval. Do not retry this action.",
