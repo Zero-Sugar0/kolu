@@ -2,6 +2,7 @@ import { eq } from "drizzle-orm";
 import Link from "next/link";
 import { type PaymentHistory, paymentHistory } from "@/lib/billing/payments";
 import { findPlan, TRIAL_DAYS, trialDaysLeft } from "@/lib/billing/plans";
+import { customerPortalUrl } from "@/lib/billing/portal";
 import { entitledPlan } from "@/lib/billing/subscription-events";
 import { getSubscription } from "@/lib/billing/subscriptions";
 import { db } from "@/lib/db/queries";
@@ -41,6 +42,7 @@ export async function BillingPanel({
     .limit(1);
   const subscription = await getSubscription(userId);
   const payments = await paymentHistory(userId);
+  const manageUrl = subscription.plan ? await customerPortalUrl(userId) : null;
 
   const now = new Date();
   const activePlan = findPlan(
@@ -81,11 +83,23 @@ export async function BillingPanel({
                       ? `Renews ${formatDate(subscription.periodEndsAt)}.`
                       : ""}
             </p>
-            {activePlan ? null : (
-              <Link className="text-xs underline" href="/pricing">
-                Choose a plan
-              </Link>
-            )}
+            <div className="flex flex-wrap gap-4">
+              {manageUrl ? (
+                <a
+                  className="text-xs underline underline-offset-4"
+                  href={manageUrl}
+                  rel="noopener noreferrer"
+                  target="_blank"
+                >
+                  Manage subscription
+                </a>
+              ) : null}
+              {activePlan ? null : (
+                <Link className="text-xs underline" href="/pricing">
+                  Choose a plan
+                </Link>
+              )}
+            </div>
           </div>
         ) : daysLeft > 0 ? (
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border/60 px-4 py-3">
