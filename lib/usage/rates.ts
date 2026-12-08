@@ -8,6 +8,7 @@ export const USAGE_KINDS = [
   "call_overage",
   "meeting_hour",
   "browser_minute",
+  "browser_overage",
   "catalog_call",
 ] as const;
 
@@ -15,6 +16,7 @@ export type UsageKind = (typeof USAGE_KINDS)[number];
 
 export const UNIT_COST_USD: Record<UsageKind, number> = {
   browser_minute: 0.001,
+  browser_overage: 0.001,
   call_overage: 0.1,
   catalog_call: 0.01,
   // Provisional. Assumes a capable model at about $25 per million tokens and a

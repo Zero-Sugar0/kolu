@@ -22,6 +22,8 @@ export const user = pgTable("User", {
     .notNull()
     .default("off"),
   createdAt: timestamp("createdAt").notNull().defaultNow(),
+  // Set when the owner asks to delete the account. The account is closed and its data is removed by a follow-up purge.
+  deletionRequestedAt: timestamp("deletionRequestedAt", { withTimezone: true }),
   digestFrequency: varchar("digestFrequency", { length: 20 })
     .notNull()
     .default("off"),
@@ -47,10 +49,20 @@ export const user = pgTable("User", {
   // owner's passes for a day.
   proactiveFailedAt: timestamp("proactiveFailedAt", { withTimezone: true }),
   proactiveFailures: integer("proactiveFailures").notNull().default(0),
+  // When the paid period ends, and whether the owner has cancelled to end it then.
+  subscriptionCancelAtPeriodEnd: boolean("subscriptionCancelAtPeriodEnd")
+    .notNull()
+    .default(false),
   // Polar's timestamp of the last subscription event applied. Older events are ignored.
   subscriptionEventAt: timestamp("subscriptionEventAt", { withTimezone: true }),
+  subscriptionPeriodEndsAt: timestamp("subscriptionPeriodEndsAt", {
+    withTimezone: true,
+  }),
   subscriptionPlan: varchar("subscriptionPlan", { length: 20 }),
   subscriptionStatus: varchar("subscriptionStatus", { length: 30 }),
+  subscriptionTrialEndsAt: timestamp("subscriptionTrialEndsAt", {
+    withTimezone: true,
+  }),
   timeZone: varchar("timeZone", { length: 100 }),
   updatedAt: timestamp("updatedAt").notNull().defaultNow(),
 });

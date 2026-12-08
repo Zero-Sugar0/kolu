@@ -25,6 +25,16 @@ describe("planForProductId", () => {
   });
 });
 
+describe("planForProductId test product", () => {
+  it("gives the test product Starter access while it is configured", () => {
+    assert.equal(
+      planForProductId("prod_test", { POLAR_PRODUCT_TEST_ID: "prod_test" }),
+      "starter"
+    );
+    assert.equal(planForProductId("prod_test", {}), null);
+  });
+});
+
 describe("entitledPlan", () => {
   it("grants the plan while active or trialing", () => {
     assert.equal(entitledPlan("growth", "active"), "growth");
@@ -70,5 +80,25 @@ describe("subscriptionEventSchema", () => {
       subscriptionEventSchema.safeParse({ ...base, data }).success,
       false
     );
+  });
+});
+
+describe("subscription period fields", () => {
+  it("reads period end, cancellation and trial end, and accepts nulls", () => {
+    const parsed = subscriptionEventSchema.parse({
+      data: {
+        cancel_at_period_end: true,
+        current_period_end: "2027-01-08T00:00:00Z",
+        id: "sub_2",
+        product_id: "prod_growth",
+        status: "active",
+        trial_end: null,
+      },
+      timestamp: "2026-12-08T08:00:00Z",
+      type: "subscription.updated",
+    });
+    assert.equal(parsed.data.cancel_at_period_end, true);
+    assert.equal(parsed.data.current_period_end, "2027-01-08T00:00:00Z");
+    assert.equal(parsed.data.trial_end, null);
   });
 });

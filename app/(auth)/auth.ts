@@ -70,6 +70,12 @@ export const {
 
         const [user] = users;
 
+        // An account whose owner asked for deletion cannot sign in again.
+        if (user.deletionRequestedAt) {
+          await compare(password, DUMMY_PASSWORD);
+          return null;
+        }
+
         if (!user.password) {
           await compare(password, DUMMY_PASSWORD);
           return null;

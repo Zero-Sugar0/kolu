@@ -1,6 +1,8 @@
 import "server-only";
 import { and, eq, isNull, lt, or } from "drizzle-orm";
+import type { PlanId } from "@/lib/billing/plans";
 import {
+  entitledPlan,
   isSubscriptionEvent,
   planForProductId,
   type SubscriptionEvent,
@@ -29,9 +31,14 @@ export async function applySubscriptionEvent(
     .update(user)
     .set({
       polarSubscriptionId: event.data.id,
+      subscriptionCancelAtPeriodEnd: event.data.cancel_at_period_end ?? false,
       subscriptionEventAt: event.timestamp,
+      subscriptionPeriodEndsAt: parseOptionalDate(
+        event.data.current_period_end
+      ),
       subscriptionPlan: plan,
       subscriptionStatus: event.data.status,
+      subscriptionTrialEndsAt: parseOptionalDate(event.data.trial_end),
       updatedAt: new Date(),
     })
     .where(
@@ -48,15 +55,40 @@ export async function applySubscriptionEvent(
   return result.length > 0 ? "applied" : "ignored";
 }
 
+function parseOptionalDate(value: string | null | undefined): Date | null {
+  if (!value) {
+    return null;
+  }
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? null : date;
+}
+
 // The owner's stored subscription, for the billing tab.
 export async function getSubscription(userId: string) {
   const [row] = await db
     .select({
+      cancelAtPeriodEnd: user.subscriptionCancelAtPeriodEnd,
+      periodEndsAt: user.subscriptionPeriodEndsAt,
       plan: user.subscriptionPlan,
       status: user.subscriptionStatus,
+      trialEndsAt: user.subscriptionTrialEndsAt,
     })
     .from(user)
     .where(eq(user.id, userId))
     .limit(1);
-  return row ?? { plan: null, status: null };
+  return (
+    row ?? {
+      cancelAtPeriodEnd: false,
+      periodEndsAt: null,
+      plan: null,
+      status: null,
+      trialEndsAt: null,
+    }
+  );
+}
+
+// The plan the owner is entitled to right now, or null during a trial or without an active subscription.
+export async function entitledPlanFor(userId: string): Promise<PlanId | null> {
+  const row = await getSubscription(userId);
+  return entitledPlan(row.plan, row.status);
 }

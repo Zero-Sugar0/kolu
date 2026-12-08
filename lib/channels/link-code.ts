@@ -5,7 +5,9 @@ export const CHANNEL_LINK_CODE_COOLDOWN_MS = 30_000;
 export const CHANNEL_LINK_ATTEMPT_WINDOW_MS = 10 * 60_000;
 export const CHANNEL_LINK_MAX_ATTEMPTS = 5;
 
-const LINK_CODE_PATTERN = /^(?:\/)?link(?:@[A-Za-z0-9_]+)?\s+([A-F0-9]{12})$/i;
+// "/start CODE" is what Telegram sends when a t.me/<bot>?start=CODE link opens.
+const LINK_CODE_PATTERN =
+  /^(?:\/)?(?:link|start)(?:@[A-Za-z0-9_]+)?\s+([A-F0-9]{12})$/i;
 
 export function generateChannelLinkCode() {
   return randomBytes(6).toString("hex").toUpperCase();

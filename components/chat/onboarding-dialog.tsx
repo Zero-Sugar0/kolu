@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { createChannelLinkCode } from "@/app/(chat)/settings/channel-actions";
 import { ChannelIcon } from "@/components/chat/channel-icons";
+import { OpenChannelButton } from "@/components/chat/open-channel-button";
 import { ProactiveSettings } from "@/components/chat/proactive-settings";
 import { Button } from "@/components/ui/button";
 import {
@@ -192,6 +193,58 @@ async function postStep(body: unknown): Promise<boolean> {
   }
 }
 
+const WEEK_ORDER = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"] as const;
+const DAY_LABEL: Record<(typeof WEEK_ORDER)[number], string> = {
+  fri: "Fri",
+  mon: "Mon",
+  sat: "Sat",
+  sun: "Sun",
+  thu: "Thu",
+  tue: "Tue",
+  wed: "Wed",
+};
+
+// "Mon–Fri, 09:00–17:00" when every open day has the same hours, otherwise the days.
+function hoursSummary(week: WeekHours): string {
+  const open = WEEK_ORDER.filter((day) => week[day]);
+  if (open.length === 0) {
+    return "Closed all week";
+  }
+  const first = week[open[0]];
+  const uniform = open.every(
+    (day) =>
+      week[day]?.open === first?.open && week[day]?.close === first?.close
+  );
+  const days = open.map((day) => DAY_LABEL[day]);
+  const contiguous =
+    open.length > 2 &&
+    open.every(
+      (day, i) =>
+        i === 0 ||
+        WEEK_ORDER.indexOf(day) === WEEK_ORDER.indexOf(open[i - 1]) + 1
+    );
+  const daysText = contiguous ? `${days[0]}–${days.at(-1)}` : days.join(", ");
+  return uniform && first
+    ? `${daysText}, ${first.open}–${first.close}`
+    : daysText;
+}
+
+function appsSummary(connected: Set<string>): string {
+  if (connected.size === 0) {
+    return "None yet";
+  }
+  return [...connected].map((slug) => APP_NAMES.get(slug) ?? slug).join(", ");
+}
+
+function channelsSummary(
+  codes: Partial<Record<ChannelProvider, unknown>>
+): string {
+  const names = CHANNELS.filter((channel) => codes[channel.provider]).map(
+    (channel) => channel.name
+  );
+  return names.length > 0 ? names.join(", ") : "None yet";
+}
+
 export function OnboardingDialog({ initial }: { initial: OnboardingInitial }) {
   const [open, setOpen] = useState(true);
   const [stepIndex, setStepIndex] = useState(0);
@@ -212,7 +265,17 @@ export function OnboardingDialog({ initial }: { initial: OnboardingInitial }) {
   const connected = new Set(initial.connectedApps);
   const [connecting, setConnecting] = useState<string | null>(null);
   const [codes, setCodes] = useState<
-    Partial<Record<ChannelProvider, { code: string; expiresAt: string }>>
+    Partial<
+      Record<
+        ChannelProvider,
+        {
+          code: string;
+          expiresAt: string;
+          imessageNumber: string | null;
+          telegramBot: string | null;
+        }
+      >
+    >
   >({});
   const [codePending, setCodePending] = useState<ChannelProvider | null>(null);
 
@@ -313,7 +376,12 @@ export function OnboardingDialog({ initial }: { initial: OnboardingInitial }) {
     }
     setCodes((current) => ({
       ...current,
-      [provider]: { code: result.code, expiresAt: result.expiresAt },
+      [provider]: {
+        code: result.code,
+        expiresAt: result.expiresAt,
+        imessageNumber: result.imessageNumber,
+        telegramBot: result.telegramBot,
+      },
     }));
   }
 
@@ -644,7 +712,26 @@ export function OnboardingDialog({ initial }: { initial: OnboardingInitial }) {
                         </Button>
                       )}
                     </div>
-                    {issued ? (
+                    {issued &&
+                    (channel.provider === "telegram" ||
+                      channel.provider === "imessage") ? (
+                      <div className="flex flex-col gap-2">
+                        <p className="text-muted-foreground text-xs">
+                          {channel.provider === "telegram"
+                            ? "Open the bot and tap Start. The link is already in."
+                            : "Open Messages. The Kolu number and the link are filled in, so just send."}
+                        </p>
+                        <div>
+                          <OpenChannelButton
+                            code={issued.code}
+                            imessageNumber={issued.imessageNumber}
+                            provider={channel.provider}
+                            telegramBot={issued.telegramBot}
+                          />
+                        </div>
+                      </div>
+                    ) : null}
+                    {issued && channel.provider === "slack" ? (
                       <p className="text-muted-foreground text-xs">
                         Send{" "}
                         <span className="font-mono font-semibold text-foreground">
@@ -675,10 +762,20 @@ export function OnboardingDialog({ initial }: { initial: OnboardingInitial }) {
               <dd className="truncate">{name.trim() || "Not set"}</dd>
               <dt className="text-muted-foreground">Business</dt>
               <dd className="truncate">{businessName.trim() || "Not set"}</dd>
+              {businessDescription.trim() ? (
+                <>
+                  <dt className="text-muted-foreground">About</dt>
+                  <dd className="line-clamp-2">{businessDescription.trim()}</dd>
+                </>
+              ) : null}
               <dt className="text-muted-foreground">Time zone</dt>
               <dd className="truncate">{timeZone.replaceAll("_", " ")}</dd>
-              <dt className="text-muted-foreground">Apps connected</dt>
-              <dd>{connected.size}</dd>
+              <dt className="text-muted-foreground">Working hours</dt>
+              <dd>{hoursSummary(week)}</dd>
+              <dt className="text-muted-foreground">Apps</dt>
+              <dd>{appsSummary(connected)}</dd>
+              <dt className="text-muted-foreground">Channels</dt>
+              <dd>{channelsSummary(codes)}</dd>
             </dl>
           ) : null}
         </div>
@@ -698,7 +795,7 @@ export function OnboardingDialog({ initial }: { initial: OnboardingInitial }) {
           )}
           {step === "done" ? (
             <Button
-              className="w-full sm:w-auto"
+              className="min-w-28"
               disabled={saving}
               onClick={finish}
               type="button"

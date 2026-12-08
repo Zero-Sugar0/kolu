@@ -1,5 +1,5 @@
 import "server-only";
-import { createPolar } from "@polar-sh/sdk/2026-10";
+import { createAppPolar } from "@/lib/billing/polar-client";
 
 export type PaymentRow = {
   amountUsd: number;
@@ -22,7 +22,7 @@ export async function paymentHistory(userId: string): Promise<PaymentHistory> {
     return { state: "not-configured" };
   }
   try {
-    const polar = createPolar({ accessToken });
+    const polar = createAppPolar(accessToken);
     const page = await polar.orders.list({
       external_customer_id: userId,
       limit: 50,

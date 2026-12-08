@@ -17,9 +17,6 @@ export const BROWSER_HOURS = {
 
 export type BrowserPlan = keyof typeof BROWSER_HOURS;
 
-export const BROWSER_TIME_USED =
-  "The included browser time for this month is used up, so the browser was not opened. It is part of the plan, not a separate charge. It refills next month.";
-
 export function browserMinutesFor(plan: BrowserPlan | null) {
   return BROWSER_HOURS[plan ?? "starter"] * 60;
 }

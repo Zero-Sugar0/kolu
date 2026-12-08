@@ -5,6 +5,8 @@ import { PLANS, type PlanId } from "@/lib/billing/plans";
 // JSON; zod keeps only these fields and drops the rest.
 export const subscriptionEventSchema = z.object({
   data: z.object({
+    cancel_at_period_end: z.boolean().optional(),
+    current_period_end: z.string().nullable().optional(),
     customer: z
       .object({ external_id: z.string().nullable().optional() })
       .nullable()
@@ -12,6 +14,7 @@ export const subscriptionEventSchema = z.object({
     id: z.string(),
     product_id: z.string(),
     status: z.string(),
+    trial_end: z.string().nullable().optional(),
   }),
   timestamp: z.coerce.date(),
   type: z.string(),
@@ -27,6 +30,10 @@ export function planForProductId(
   productId: string,
   env: Record<string, string | undefined>
 ): PlanId | null {
+  // The temporary test product gives Starter access while it exists.
+  if (env.POLAR_PRODUCT_TEST_ID && env.POLAR_PRODUCT_TEST_ID === productId) {
+    return "starter";
+  }
   const plan = PLANS.find(
     (candidate) => env[candidate.productEnv] === productId
   );

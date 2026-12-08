@@ -5,6 +5,7 @@ import {
   CALL_OVERAGE_USD,
   MEETING_HOURS,
   splitCallMinutes,
+  splitIncluded,
 } from "./allowances";
 
 describe("plan allowances", () => {
@@ -26,5 +27,19 @@ describe("plan allowances", () => {
     assert.deepEqual(splitCallMinutes(40, 8, 50), { included: 8, overage: 0 });
     assert.deepEqual(splitCallMinutes(48, 5, 50), { included: 2, overage: 3 });
     assert.deepEqual(splitCallMinutes(50, 4, 50), { included: 0, overage: 4 });
+  });
+});
+
+describe("splitIncluded", () => {
+  it("keeps usage inside the allowance", () => {
+    assert.deepEqual(splitIncluded(1, 2, 6), { included: 2, overage: 0 });
+  });
+
+  it("sends only the part past the allowance as overage", () => {
+    assert.deepEqual(splitIncluded(5, 3, 6), { included: 1, overage: 2 });
+  });
+
+  it("treats everything as overage once the allowance is used up", () => {
+    assert.deepEqual(splitIncluded(6, 1.5, 6), { included: 0, overage: 1.5 });
   });
 });

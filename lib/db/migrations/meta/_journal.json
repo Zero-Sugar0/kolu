@@ -257,8 +257,22 @@
     {
       "idx": 36,
       "version": "7",
-      "when": 1796718918099,
-      "tag": "0036_proactive_failures",
+      "when": 1796720106265,
+      "tag": "0036_subscription_details",
+      "breakpoints": true
+    },
+    {
+      "idx": 37,
+      "version": "7",
+      "when": 1796723666495,
+      "tag": "0037_account_deletion_request",
+      "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "7",
+      "when": 1796742835620,
+      "tag": "0038_proactive_failures",
       "breakpoints": true
     }
   ]
