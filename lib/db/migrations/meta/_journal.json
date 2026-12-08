@@ -253,6 +253,13 @@
       "when": 1796717594542,
       "tag": "0035_polar_subscription",
       "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1796720106265,
+      "tag": "0036_subscription_details",
+      "breakpoints": true
     }
   ]
 }
