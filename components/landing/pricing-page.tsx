@@ -9,7 +9,6 @@ import Link from "next/link";
 import {
   BROWSER_CREDIT_USD,
   CALL_MINUTES,
-  CHAT_MESSAGES,
   MEETING_HOURS,
   MISSION_CYCLES,
 } from "@/lib/billing/allowances";
@@ -18,7 +17,6 @@ const plans = [
   {
     browserCredit: BROWSER_CREDIT_USD.starter,
     calls: CALL_MINUTES.starter,
-    chat: CHAT_MESSAGES.starter,
     description: "For a focused start and a capable everyday teammate.",
     featured: false,
     meetings: MEETING_HOURS.starter,
@@ -29,7 +27,6 @@ const plans = [
   {
     browserCredit: BROWSER_CREDIT_USD.growth,
     calls: CALL_MINUTES.growth,
-    chat: CHAT_MESSAGES.growth,
     description: "For a busy business ready to hand off more of the work.",
     featured: true,
     meetings: MEETING_HOURS.growth,
@@ -40,7 +37,6 @@ const plans = [
   {
     browserCredit: BROWSER_CREDIT_USD.business,
     calls: CALL_MINUTES.business,
-    chat: CHAT_MESSAGES.business,
     description: "For teams with bigger goals and more work in motion.",
     featured: false,
     meetings: MEETING_HOURS.business,
@@ -142,10 +138,6 @@ export function PricingPage() {
                     {plan.missions.toLocaleString("en-US")} a month
                   </strong>
                 </li>
-                <li className="pricing-credit">
-                  <span>Chat messages</span>
-                  <strong>{plan.chat.toLocaleString("en-US")} a month</strong>
-                </li>
               </ul>
               <p className="pricing-overage">Then $0.10 a minute for calls.</p>
               <Link className="pricing-plan-cta" href="/register">
@@ -184,8 +176,8 @@ export function PricingPage() {
             Each plan includes browser credit, call minutes, and meeting time.
             Calls after the included minutes are $0.10 a minute. Meeting time is
             2 hours on Starter, 6 on Growth, and 12 on Business. Missions run in
-            cycles toward a goal you set. Each plan includes the mission cycles
-            and chat messages shown above.
+            cycles toward a goal you set, and each plan includes the mission
+            cycles shown above.
           </p>
           <Link href="/register">
             Meet Kolu <ArrowUpRightIcon aria-hidden="true" size={14} />
