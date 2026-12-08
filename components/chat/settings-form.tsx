@@ -8,6 +8,7 @@ import {
   type SettingsActionState,
   updateProfileName,
 } from "@/app/(chat)/settings/actions";
+import { AccountDataSection } from "@/components/chat/account-data-section";
 import { BusinessSettings } from "@/components/chat/business-settings";
 import { ChannelsSettings } from "@/components/chat/channels-settings";
 import { PasswordInput } from "@/components/chat/password-input";
@@ -288,6 +289,7 @@ export function SettingsForm({
               </form>
             ) : null}
           </Section>
+          <AccountDataSection email={email} />
         </>
       )}
     </div>

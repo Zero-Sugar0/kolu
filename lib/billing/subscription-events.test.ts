@@ -25,6 +25,16 @@ describe("planForProductId", () => {
   });
 });
 
+describe("planForProductId test product", () => {
+  it("gives the test product Starter access while it is configured", () => {
+    assert.equal(
+      planForProductId("prod_test", { POLAR_PRODUCT_TEST_ID: "prod_test" }),
+      "starter"
+    );
+    assert.equal(planForProductId("prod_test", {}), null);
+  });
+});
+
 describe("entitledPlan", () => {
   it("grants the plan while active or trialing", () => {
     assert.equal(entitledPlan("growth", "active"), "growth");

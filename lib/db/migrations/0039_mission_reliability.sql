@@ -11,7 +11,7 @@ CREATE TABLE "MissionActionLog" (
 	CONSTRAINT "MissionActionLog_key_unique" UNIQUE("key")
 );
 --> statement-breakpoint
-ALTER TABLE "Mission" ADD COLUMN "startAt" timestamp with time zone;--> statement-breakpoint
 ALTER TABLE "Mission" ADD COLUMN "stallNotifiedAt" timestamp with time zone;--> statement-breakpoint
+ALTER TABLE "Mission" ADD COLUMN "startAt" timestamp with time zone;--> statement-breakpoint
 ALTER TABLE "MissionActionLog" ADD CONSTRAINT "MissionActionLog_missionId_Mission_id_fk" FOREIGN KEY ("missionId") REFERENCES "public"."Mission"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 CREATE INDEX "MissionActionLog_missionId_idx" ON "MissionActionLog" USING btree ("missionId");

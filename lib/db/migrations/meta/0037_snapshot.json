@@ -1,5 +1,5 @@
 {
-  "id": "433d203d-1b4d-4c6b-a927-aa545cc73404",
+  "id": "40c07bef-10f1-411e-a55a-0e9eb579b482",
   "prevId": "60a9ddbd-7417-4729-bdc5-9d876a912a2c",
   "version": "7",
   "dialect": "postgresql",
@@ -1927,18 +1927,6 @@
           "primaryKey": false,
           "notNull": true
         },
-        "startAt": {
-          "name": "startAt",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "stallNotifiedAt": {
-          "name": "stallNotifiedAt",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
         "waitKey": {
           "name": "waitKey",
           "type": "text",
@@ -2000,108 +1988,6 @@
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.MissionActionLog": {
-      "name": "MissionActionLog",
-      "schema": "",
-      "columns": {
-        "createdAt": {
-          "name": "createdAt",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "error": {
-          "name": "error",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "key": {
-          "name": "key",
-          "type": "varchar(64)",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "missionId": {
-          "name": "missionId",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "output": {
-          "name": "output",
-          "type": "json",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "status": {
-          "name": "status",
-          "type": "varchar(16)",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "toolName": {
-          "name": "toolName",
-          "type": "varchar(120)",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "updatedAt": {
-          "name": "updatedAt",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "MissionActionLog_missionId_idx": {
-          "name": "MissionActionLog_missionId_idx",
-          "columns": [
-            {
-              "expression": "missionId",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "MissionActionLog_missionId_Mission_id_fk": {
-          "name": "MissionActionLog_missionId_Mission_id_fk",
-          "tableFrom": "MissionActionLog",
-          "tableTo": "Mission",
-          "columnsFrom": ["missionId"],
-          "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "MissionActionLog_key_unique": {
-          "name": "MissionActionLog_key_unique",
-          "nullsNotDistinct": false,
-          "columns": ["key"]
-        }
-      },
       "policies": {},
       "checkConstraints": {},
       "isRLSEnabled": false
@@ -3143,6 +3029,12 @@
         "password": {
           "name": "password",
           "type": "varchar(64)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "deletionRequestedAt": {
+          "name": "deletionRequestedAt",
+          "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
         },
