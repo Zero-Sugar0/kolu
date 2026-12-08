@@ -17,6 +17,7 @@ import {
   setPreferredChannelAction,
 } from "@/app/(chat)/settings/channel-actions";
 import { ChannelIcon } from "@/components/chat/channel-icons";
+import { OpenChannelButton } from "@/components/chat/open-channel-button";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -130,7 +131,12 @@ function ConnectionCard({
   );
 }
 
-type IssuedCode = { code: string; expiresAt: string };
+type IssuedCode = {
+  code: string;
+  expiresAt: string;
+  imessageNumber: string | null;
+  telegramBot: string | null;
+};
 
 function LinkPanel({
   issued,
@@ -143,21 +149,50 @@ function LinkPanel({
 }) {
   const details = channelDetails[provider];
   const command = details.command(issued.code);
+  const opensApp = provider === "telegram" || provider === "imessage";
   return (
     <div className="mt-4 flex flex-col gap-3 rounded-xl border border-border bg-muted/50 p-4">
       <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
         Expires in 10 minutes · single use · {details.label} only
       </p>
-      <p className="text-sm">Send this exactly in your {details.label} bot:</p>
-      <code className="block break-all rounded-lg bg-background px-3 py-2 font-mono text-base font-semibold tracking-[0.06em]">
-        {command}
-      </code>
-      <div>
-        <Button onClick={onCopy} size="sm" variant="outline">
-          <CopyIcon data-icon="inline-start" />
-          Copy command
-        </Button>
-      </div>
+      {opensApp ? (
+        <>
+          <p className="text-sm">
+            {provider === "telegram"
+              ? "Open the bot. It opens with the link ready, so tap Start."
+              : "Open Messages. The Kolu number and the link are filled in, so just send."}
+          </p>
+          <div>
+            <OpenChannelButton
+              code={issued.code}
+              imessageNumber={issued.imessageNumber}
+              provider={provider}
+              telegramBot={issued.telegramBot}
+            />
+          </div>
+          <div>
+            <Button onClick={onCopy} size="sm" variant="ghost">
+              <CopyIcon data-icon="inline-start" />
+              Copy the command instead
+            </Button>
+          </div>
+        </>
+      ) : (
+        <>
+          <p className="text-sm">
+            Send this exactly in your {details.label} bot:
+          </p>
+          <code className="block break-all rounded-lg bg-background px-3 py-2 font-mono text-base font-semibold tracking-[0.06em]">
+            {command}
+          </code>
+          <div>
+            <Button onClick={onCopy} size="sm" variant="outline">
+              <CopyIcon data-icon="inline-start" />
+              Copy command
+            </Button>
+          </div>
+        </>
+      )}
     </div>
   );
 }
@@ -380,11 +415,16 @@ export function ChannelsSettings({
       }
       setIssued((current) => ({
         ...current,
-        [provider]: { code: result.code, expiresAt: result.expiresAt },
+        [provider]: {
+          code: result.code,
+          expiresAt: result.expiresAt,
+          imessageNumber: result.imessageNumber,
+          telegramBot: result.telegramBot,
+        },
       }));
       toast.success(
         provider === "telegram"
-          ? "Telegram webhook is active. Send the command to your bot to finish linking."
+          ? "Telegram is ready. Open the bot to finish linking."
           : "Slack code ready. Send the command to your bot to finish linking."
       );
     });
