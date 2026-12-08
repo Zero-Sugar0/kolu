@@ -6,6 +6,8 @@ import {
   includedCallMinutes,
   splitCallMinutes,
 } from "@/lib/billing/allowances";
+import { reportOverageMinutes } from "@/lib/billing/overage";
+import { entitledPlanFor } from "@/lib/billing/subscriptions";
 import { db } from "@/lib/db/queries";
 import { usageEvent } from "@/lib/db/schema";
 import { recordUsage } from "@/lib/usage/usage";
@@ -38,8 +40,9 @@ export async function recordCallMinutes(userId: string, minutes: number) {
     return;
   }
   try {
+    const plan = await entitledPlanFor(userId);
     const used = await includedMinutesUsed(userId, new Date());
-    const split = splitCallMinutes(used, minutes, includedCallMinutes(null));
+    const split = splitCallMinutes(used, minutes, includedCallMinutes(plan));
     if (split.included > 0) {
       await recordUsage({
         kind: "voice_minute",
@@ -52,6 +55,12 @@ export async function recordCallMinutes(userId: string, minutes: number) {
         costUsd: split.overage * CALL_OVERAGE_USD,
         kind: "call_overage",
         quantity: split.overage,
+        userId,
+      });
+      await reportOverageMinutes({
+        meter: "call",
+        minutes: split.overage,
+        plan,
         userId,
       });
     }
