@@ -2,10 +2,29 @@ import "server-only";
 
 import { eq } from "drizzle-orm";
 import type { OnboardingInitial } from "@/components/chat/onboarding-dialog";
-import { getConnectedToolkitSlugs } from "@/lib/apps";
+import { getConnectedToolkitSlugs, getToolkitLogos } from "@/lib/apps";
 import { db } from "@/lib/db/queries";
 import { user } from "@/lib/db/schema";
 import { getBusinessFacts } from "@/lib/voice/store";
+
+// The apps the setup dialog offers. Keep in step with APP_SECTIONS there.
+const ONBOARDING_APP_SLUGS = [
+  "linkedin",
+  "instagram",
+  "twitter",
+  "facebook",
+  "tiktok",
+  "gmail",
+  "slack",
+  "googlecalendar",
+  "outlook",
+  "microsoft_teams",
+  "notion",
+  "asana",
+  "trello",
+  "clickup",
+  "googlesheets",
+];
 
 // What the setup dialog needs, or null once the owner has finished or skipped it.
 export async function loadOnboardingState(
@@ -24,13 +43,16 @@ export async function loadOnboardingState(
     return null;
   }
   const facts = await getBusinessFacts(userId);
-  // The setup dialog shows which apps are already connected. If the app catalog
-  // is unavailable, the apps simply show as not connected.
+  // If the app catalog is unavailable, apps show as not connected, without logos.
   const connectedApps = await getConnectedToolkitSlugs(userId).then(
     (slugs) => [...slugs],
     () => [] as string[]
   );
+  const appLogos = await getToolkitLogos(ONBOARDING_APP_SLUGS).catch(
+    () => ({}) as Record<string, string>
+  );
   return {
+    appLogos,
     businessDescription: facts.description,
     businessName: facts.name,
     connectedApps,

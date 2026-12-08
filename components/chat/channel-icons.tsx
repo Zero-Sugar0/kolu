@@ -1,4 +1,6 @@
+import { MessageCircleIcon } from "lucide-react";
 import { siTelegram } from "simple-icons";
+import type { ChannelProvider } from "@/lib/channels/providers";
 
 // Telegram's mark, from Simple Icons, in Telegram's brand colour.
 export function TelegramIcon({ className }: { className?: string }) {
@@ -43,4 +45,22 @@ export function SlackIcon({ className }: { className?: string }) {
       />
     </svg>
   );
+}
+
+// The mark for a messaging channel. iMessage uses the message icon; Slack and
+// Telegram use their own logos.
+export function ChannelIcon({
+  className,
+  provider,
+}: {
+  className?: string;
+  provider: ChannelProvider;
+}) {
+  if (provider === "telegram") {
+    return <TelegramIcon className={className} />;
+  }
+  if (provider === "imessage" || provider === "whatsapp") {
+    return <MessageCircleIcon className={className} />;
+  }
+  return <SlackIcon className={className} />;
 }
