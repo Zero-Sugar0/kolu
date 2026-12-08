@@ -4,6 +4,7 @@ import type { PlanId } from "@/lib/billing/plans";
 
 // Polar meters these events. Each meter sums the `minutes` property.
 const OVERAGE_EVENT = {
+  browser: "kolu.browser_minutes",
   call: "kolu.call_minutes",
   meeting: "kolu.meeting_minutes",
 } as const;

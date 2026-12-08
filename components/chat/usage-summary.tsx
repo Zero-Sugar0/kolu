@@ -13,6 +13,11 @@ const LABELS: Record<
   { label: string; unit: string; digits: number }
 > = {
   browser_minute: { digits: 0, label: "Browser time", unit: "minutes" },
+  browser_overage: {
+    digits: 0,
+    label: "Extra browser minutes",
+    unit: "minutes",
+  },
   call_overage: { digits: 0, label: "Extra call minutes", unit: "minutes" },
   catalog_call: { digits: 0, label: "Catalog credit", unit: "calls" },
   chat_message: { digits: 0, label: "Chat messages", unit: "messages" },
