@@ -43,10 +43,20 @@ export const user = pgTable("User", {
   password: varchar("password", { length: 64 }),
   // Polar's subscription for this owner, kept in step by the Polar webhook.
   polarSubscriptionId: varchar("polarSubscriptionId", { length: 64 }),
+  // When the paid period ends, and whether the owner has cancelled to end it then.
+  subscriptionCancelAtPeriodEnd: boolean("subscriptionCancelAtPeriodEnd")
+    .notNull()
+    .default(false),
   // Polar's timestamp of the last subscription event applied. Older events are ignored.
   subscriptionEventAt: timestamp("subscriptionEventAt", { withTimezone: true }),
+  subscriptionPeriodEndsAt: timestamp("subscriptionPeriodEndsAt", {
+    withTimezone: true,
+  }),
   subscriptionPlan: varchar("subscriptionPlan", { length: 20 }),
   subscriptionStatus: varchar("subscriptionStatus", { length: 30 }),
+  subscriptionTrialEndsAt: timestamp("subscriptionTrialEndsAt", {
+    withTimezone: true,
+  }),
   timeZone: varchar("timeZone", { length: 100 }),
   updatedAt: timestamp("updatedAt").notNull().defaultNow(),
 });

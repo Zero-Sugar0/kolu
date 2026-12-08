@@ -72,3 +72,23 @@ describe("subscriptionEventSchema", () => {
     );
   });
 });
+
+describe("subscription period fields", () => {
+  it("reads period end, cancellation and trial end, and accepts nulls", () => {
+    const parsed = subscriptionEventSchema.parse({
+      data: {
+        cancel_at_period_end: true,
+        current_period_end: "2027-01-08T00:00:00Z",
+        id: "sub_2",
+        product_id: "prod_growth",
+        status: "active",
+        trial_end: null,
+      },
+      timestamp: "2026-12-08T08:00:00Z",
+      type: "subscription.updated",
+    });
+    assert.equal(parsed.data.cancel_at_period_end, true);
+    assert.equal(parsed.data.current_period_end, "2027-01-08T00:00:00Z");
+    assert.equal(parsed.data.trial_end, null);
+  });
+});
