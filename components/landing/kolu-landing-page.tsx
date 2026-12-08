@@ -22,17 +22,14 @@ export function KoluLandingPage() {
             <span>Kolu</span>
           </Link>
           <nav aria-label="Main navigation" className="landing-nav">
-            <Link className="landing-nav-link" href="#capabilities">
-              Capabilities
-            </Link>
-            <Link className="landing-nav-link" href="/product">
+            <Link
+              className="landing-nav-link landing-nav-optional"
+              href="/product"
+            >
               Product
             </Link>
             <Link className="landing-nav-link" href="/pricing">
               Pricing
-            </Link>
-            <Link className="landing-nav-link" href="#faq">
-              FAQ
             </Link>
             <Link className="landing-nav-link" href="/login">
               Sign in
