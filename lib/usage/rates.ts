@@ -17,9 +17,13 @@ export const UNIT_COST_USD: Record<UsageKind, number> = {
   browser_minute: 0.001,
   call_overage: 0.1,
   catalog_call: 0.01,
-  chat_message: 0.003,
+  // Provisional. Assumes a capable model at about $25 per million tokens and a
+  // chat turn of about 6,600 tokens with its context ($0.165). Replace with the
+  // real model price and measured token counts.
+  chat_message: 0.165,
   meeting_hour: 1.11,
-  mission_cycle: 0.015,
+  // Provisional. Assumes about 12,000 tokens per cycle at $25 per million ($0.30).
+  mission_cycle: 0.3,
   voice_minute: 0.089,
 };
 

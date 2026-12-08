@@ -20,18 +20,19 @@ export const CALL_MINUTES: Record<PlanId, number> = {
 
 export const CALL_OVERAGE_USD = 0.1;
 
-// Chat messages and mission cycles each month. Each message costs about $0.003
-// and each mission cycle about $0.015, so these stay well inside the price.
+// Chat messages and mission cycles each month. PROVISIONAL: sized from the
+// unit costs in lib/usage/rates.ts, so that model spend stays well under each
+// plan's price. Replace with real model prices and measured usage.
 export const CHAT_MESSAGES: Record<PlanId, number> = {
-  business: 10_000,
-  growth: 3000,
-  starter: 1000,
+  business: 1000,
+  growth: 300,
+  starter: 100,
 };
 
 export const MISSION_CYCLES: Record<PlanId, number> = {
-  business: 3000,
-  growth: 1000,
-  starter: 300,
+  business: 200,
+  growth: 60,
+  starter: 20,
 };
 
 // Until a subscription is stored, the included amounts are Starter's.
