@@ -847,6 +847,27 @@ export const PromptInputTextarea = ({
   const controller = useOptionalPromptInputController();
   const attachments = usePromptInputAttachments();
   const [isComposing, setIsComposing] = useState(false);
+  // iOS inserts a newline even after keydown preventDefault. This blocks a second send.
+  const enterSent = useRef(false);
+  // Shift+Enter is a newline. Cleared after the matching beforeinput, or the next tick.
+  const shiftNewline = useRef(false);
+
+  const submitOnEnter = useCallback((form: HTMLFormElement | null) => {
+    if (!form || enterSent.current) {
+      return;
+    }
+    const submitButton = form.querySelector(
+      'button[type="submit"]'
+    ) as HTMLButtonElement | null;
+    if (submitButton?.disabled) {
+      return;
+    }
+    enterSent.current = true;
+    form.requestSubmit();
+    queueMicrotask(() => {
+      enterSent.current = false;
+    });
+  }, []);
 
   const handleKeyDown: KeyboardEventHandler<HTMLTextAreaElement> = useCallback(
     (e) => {
@@ -863,20 +884,14 @@ export const PromptInputTextarea = ({
           return;
         }
         if (e.shiftKey) {
+          shiftNewline.current = true;
+          queueMicrotask(() => {
+            shiftNewline.current = false;
+          });
           return;
         }
         e.preventDefault();
-
-        // Check if the submit button is disabled before submitting
-        const { form } = e.currentTarget;
-        const submitButton = form?.querySelector(
-          'button[type="submit"]'
-        ) as HTMLButtonElement | null;
-        if (submitButton?.disabled) {
-          return;
-        }
-
-        form?.requestSubmit();
+        submitOnEnter(e.currentTarget.form);
       }
 
       // Remove last attachment when Backspace is pressed and textarea is empty
@@ -892,7 +907,24 @@ export const PromptInputTextarea = ({
         }
       }
     },
-    [onKeyDown, isComposing, attachments]
+    [onKeyDown, isComposing, attachments, submitOnEnter]
+  );
+
+  // Phones insert the line break through beforeinput, and ignore preventDefault on keydown.
+  const handleBeforeInput: FormEventHandler<HTMLTextAreaElement> = useCallback(
+    (event) => {
+      const inputType = (event.nativeEvent as InputEvent).inputType;
+      if (inputType !== "insertLineBreak") {
+        return;
+      }
+      if (shiftNewline.current) {
+        shiftNewline.current = false;
+        return;
+      }
+      event.preventDefault();
+      submitOnEnter(event.currentTarget.form);
+    },
+    [submitOnEnter]
   );
 
   const handlePaste: ClipboardEventHandler<HTMLTextAreaElement> = useCallback(
@@ -940,7 +972,9 @@ export const PromptInputTextarea = ({
   return (
     <InputGroupTextarea
       className={cn("field-sizing-content max-h-48 min-h-16", className)}
+      enterKeyHint="send"
       name="message"
+      onBeforeInput={handleBeforeInput}
       onCompositionEnd={handleCompositionEnd}
       onCompositionStart={handleCompositionStart}
       onKeyDown={handleKeyDown}
