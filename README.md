@@ -44,16 +44,16 @@ The following describes the product direction. Items marked **In progress** or *
 | AI workspace | Conversational interface for working with AI models and tools | Available |
 | Persistent conversations | Save and resume chat history | Available |
 | Generated documents | Create and work with documents from a conversation | Available |
-| Business memory | Save, retrieve, update, and forget business context | In progress |
-| Planning | Turn goals into structured plans and actionable steps | In progress |
+| Business memory | Save, retrieve, update, and forget business context | Available |
+| Planning | Turn goals into structured plans and actionable steps | Available |
 | Task management | Create, prioritise, update, and track tasks | In progress |
-| Time intelligence | Current time, time-zone conversion, and date calculations | In progress |
-| Reminders | One-time and recurring timers that wake the agent and post the result to the chat. Needs QStash | In progress |
-| Proactive agent | Scheduled check-ins, follow-ups, and approved multi-step workflows | Planned |
-| Research | A research department: a manager plans the work and specialists look up business data and memory | In progress |
-| Reporting | Business status report (open, overdue and finished tasks, active plans) | In progress |
-| Sub-agents | Department agents that work on a task and return a summary to the main chat | In progress |
-| Purchases | Shopping through the browser, with your approval before any payment | In progress |
+| Time intelligence | Current time, time-zone conversion, and date calculations | Available |
+| Reminders | One-time and recurring timers that wake the agent and post the result to the chat. Needs QStash | Built; needs `QSTASH_TOKEN` configured |
+| Proactive agent | Scheduled check-ins, follow-ups, and approved multi-step workflows | Partly built; needs `QSTASH_TOKEN` configured. Multi-step workflows are planned |
+| Research | A research department: a manager plans the work and specialists look up business data and memory | Available |
+| Reporting | Business status report (open, overdue and finished tasks, active plans) | Available |
+| Sub-agents | Department agents that work on a task and return a summary to the main chat | Available |
+| Purchases | Shopping through the browser, with your approval before any payment | Built; approval flow needs a live test |
 | Durable chat | Chat turns that keep running across restarts, and reconnect after a dropped connection | Preview only (`DURABLE_CHAT=1`) |
 
 <!--
