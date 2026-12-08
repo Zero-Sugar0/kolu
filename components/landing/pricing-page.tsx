@@ -174,10 +174,12 @@ export function PricingPage() {
           </span>
           <p>
             Each plan includes browser credit, call minutes, and meeting time.
-            Calls after the included minutes are $0.10 a minute. Meeting time is
-            2 hours on Starter, 6 on Growth, and 12 on Business. Missions run in
-            cycles toward a goal you set, and each plan includes the mission
-            cycles shown above.
+            Calls after the included minutes are $0.10 a minute, browser time
+            after the included credit is $0.07 a minute, and meeting time after
+            the included hours is $1.80 an hour. Meeting time is 2 hours on
+            Starter, 6 on Growth, and 12 on Business. Missions run in cycles
+            toward a goal you set, and each plan includes the mission cycles
+            shown above.
           </p>
           <Link href="/register">
             Meet Kolu <ArrowUpRightIcon aria-hidden="true" size={14} />

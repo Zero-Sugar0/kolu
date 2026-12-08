@@ -20,6 +20,10 @@ export const CALL_MINUTES: Record<PlanId, number> = {
 
 export const CALL_OVERAGE_USD = 0.1;
 
+// Charged per unit once a plan's included amount is used up.
+export const BROWSER_OVERAGE_USD_PER_MINUTE = 0.07;
+export const MEETING_OVERAGE_USD_PER_HOUR = 1.8;
+
 // Chat messages and mission cycles each month. PROVISIONAL: sized from the
 // unit costs in lib/usage/rates.ts, so that model spend stays well under each
 // plan's price. Replace with real model prices and measured usage.
