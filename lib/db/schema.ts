@@ -22,6 +22,8 @@ export const user = pgTable("User", {
     .notNull()
     .default("off"),
   createdAt: timestamp("createdAt").notNull().defaultNow(),
+  // Set when the owner asks to delete the account. The account is closed and its data is removed by a follow-up purge.
+  deletionRequestedAt: timestamp("deletionRequestedAt", { withTimezone: true }),
   digestFrequency: varchar("digestFrequency", { length: 20 })
     .notNull()
     .default("off"),
