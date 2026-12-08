@@ -7,6 +7,10 @@ import {
   revokeChannelConnection,
   setPreferredChannelConnection,
 } from "@/lib/channels/connections";
+import {
+  imessageNumberForLinks,
+  telegramBotUsername,
+} from "@/lib/channels/deep-links";
 import type { ChannelProvider } from "@/lib/channels/providers";
 import {
   CHANNEL_PROVIDERS,
@@ -55,7 +59,12 @@ export async function createChannelLinkCode(provider: ChannelProvider) {
     }
 
     const result = await issueChannelLinkCode(userId, provider);
-    return { code: result.code, expiresAt: result.expiresAt.toISOString() };
+    return {
+      code: result.code,
+      expiresAt: result.expiresAt.toISOString(),
+      imessageNumber: provider === "imessage" ? imessageNumberForLinks() : null,
+      telegramBot: provider === "telegram" ? await telegramBotUsername() : null,
+    };
   } catch (error) {
     return {
       error:
