@@ -1,7 +1,11 @@
 import "server-only";
 
 import { parseMissionRules } from "@/lib/missions/rules";
-import { isStalled, shouldNotifyStall } from "@/lib/missions/stall-rules";
+import {
+  isStalled,
+  progressBaseline,
+  shouldNotifyStall,
+} from "@/lib/missions/stall-rules";
 import {
   listMissionsForWatchdog,
   markStallNotified,
@@ -17,12 +21,17 @@ export async function runMissionWatchdog(now = new Date()) {
   let notified = 0;
   for (const row of rows) {
     const rules = parseMissionRules(row.rules);
-    const lastProgressAt = row.lastEventAt ?? row.createdAt;
+    const lastProgressAt = progressBaseline({
+      createdAt: row.createdAt,
+      lastEventAt: row.lastEventAt,
+      startAt: row.startAt,
+    });
     if (
       !isStalled({
         cycleEveryMinutes: rules.cycleEveryMinutes,
         lastProgressAt,
         now,
+        startAt: row.startAt,
         status: row.status,
         waitKey: row.waitKey,
       })
@@ -39,7 +48,6 @@ export async function runMissionWatchdog(now = new Date()) {
       missionId: row.id,
       summary: `No progress since ${lastProgressAt.toISOString()}. The owner has been told.`,
     });
-    // biome-ignore lint/performance/noAwaitInLoops: each owner is told in turn
     const result = await notifyOwnerNow({
       text: `The mission "${row.title}" has not made progress since ${lastProgressAt.toISOString().slice(0, 16).replace("T", " ")} UTC. It may need attention: you can ask me to check it, pause it or restart it.`,
       userId: row.userId,

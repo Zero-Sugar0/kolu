@@ -386,6 +386,7 @@ export function listMissionsForWatchdog(limit = 500) {
       lastEventAt,
       rules: mission.rules,
       stallNotifiedAt: mission.stallNotifiedAt,
+      startAt: mission.startAt,
       status: mission.status,
       title: mission.title,
       userId: mission.userId,

@@ -9,14 +9,35 @@ export function stallThresholdMinutes(cycleEveryMinutes: number): number {
   return Math.max(MIN_STALL_MINUTES, cycleEveryMinutes * CYCLES_BEFORE_STALL);
 }
 
+// Progress is measured from the later of creation and the scheduled start, so a mission
+// that has not started yet is not counted as idle.
+export function progressBaseline(input: {
+  createdAt: Date;
+  lastEventAt: Date | null;
+  startAt: Date | null;
+}): Date {
+  if (input.lastEventAt) {
+    return input.lastEventAt;
+  }
+  const started = input.startAt ?? input.createdAt;
+  return started.getTime() > input.createdAt.getTime()
+    ? started
+    : input.createdAt;
+}
+
 export function isStalled(input: {
   cycleEveryMinutes: number;
   lastProgressAt: Date;
   now: Date;
+  startAt?: Date | null;
   status: string;
   waitKey: string | null;
 }): boolean {
   if (input.status !== "active" || input.waitKey) {
+    return false;
+  }
+  // A mission scheduled for later has not had a chance to make progress yet.
+  if (input.startAt && input.startAt.getTime() > input.now.getTime()) {
     return false;
   }
   const idleMinutes =
