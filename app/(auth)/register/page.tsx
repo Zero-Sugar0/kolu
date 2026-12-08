@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useSession } from "next-auth/react";
 import { useActionState, useEffect, useState } from "react";
 import { AuthForm } from "@/components/chat/auth-form";
@@ -10,7 +9,6 @@ import { toast } from "@/components/chat/toast";
 import { type RegisterActionState, register } from "../actions";
 
 export default function Page() {
-  const router = useRouter();
   const [email, setEmail] = useState("");
   const [isSuccessful, setIsSuccessful] = useState(false);
 
@@ -21,7 +19,7 @@ export default function Page() {
 
   const { update: updateSession } = useSession();
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: router and updateSession are stable refs
+  // biome-ignore lint/correctness/useExhaustiveDependencies: updateSession is a stable ref
   useEffect(() => {
     if (state.status === "user_exists") {
       toast({ description: "Account already exists!", type: "error" });
@@ -36,9 +34,8 @@ export default function Page() {
       toast({ description: "Account created!", type: "success" });
       setIsSuccessful(true);
       updateSession();
-      // Go straight to the chat, where the setup dialog opens for new owners.
-      router.replace("/chat");
-      router.refresh();
+      // Full load, so the chat opens with the new session and the setup dialog.
+      window.location.assign("/chat");
     }
   }, [state.status]);
 

@@ -2,6 +2,7 @@ import "server-only";
 
 import { eq } from "drizzle-orm";
 import type { OnboardingInitial } from "@/components/chat/onboarding-dialog";
+import { getConnectedToolkitSlugs } from "@/lib/apps";
 import { db } from "@/lib/db/queries";
 import { user } from "@/lib/db/schema";
 import { getBusinessFacts } from "@/lib/voice/store";
@@ -23,9 +24,16 @@ export async function loadOnboardingState(
     return null;
   }
   const facts = await getBusinessFacts(userId);
+  // The setup dialog shows which apps are already connected. If the app catalog
+  // is unavailable, the apps simply show as not connected.
+  const connectedApps = await getConnectedToolkitSlugs(userId).then(
+    (slugs) => [...slugs],
+    () => [] as string[]
+  );
   return {
     businessDescription: facts.description,
     businessName: facts.name,
+    connectedApps,
     hours: facts.hours,
     name: row.name ?? "",
     timeZone: row.timeZone ?? "",

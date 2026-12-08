@@ -17,7 +17,7 @@ const TIMES = Array.from({ length: 48 }, (_, index) => {
 });
 
 const selectClass =
-  "h-10 min-w-0 rounded-lg border border-input bg-background px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring/50";
+  "h-8 min-w-0 rounded-md border border-input bg-background px-2.5 text-xs outline-none focus-visible:ring-2 focus-visible:ring-ring/50";
 
 // Pick each day's opening and closing time from menus. Nothing is typed.
 export function HoursEditor({
@@ -46,7 +46,7 @@ export function HoursEditor({
                 aria-checked={Boolean(day)}
                 aria-label={`Open on ${label}`}
                 className={cn(
-                  "relative h-6 w-11 shrink-0 rounded-full transition-colors sm:order-last",
+                  "relative h-5 w-9 shrink-0 rounded-full transition-colors sm:order-last",
                   day ? "bg-primary" : "bg-muted"
                 )}
                 onClick={() =>
@@ -57,8 +57,8 @@ export function HoursEditor({
               >
                 <span
                   className={cn(
-                    "absolute top-0.5 left-0.5 size-5 rounded-full bg-background shadow transition-transform",
-                    day && "translate-x-5"
+                    "absolute top-0.5 left-0.5 size-4 rounded-full bg-background shadow transition-transform",
+                    day && "translate-x-4"
                   )}
                 />
               </button>

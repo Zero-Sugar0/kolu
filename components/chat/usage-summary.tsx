@@ -1,4 +1,8 @@
 import { SidebarToggle } from "@/components/chat/sidebar-toggle";
+import {
+  includedChatMessages,
+  includedMissionCycles,
+} from "@/lib/billing/allowances";
 import { formatBrowserTime } from "@/lib/browser/allowance";
 import { formatMeetingTime } from "@/lib/meetings/duration";
 import { CATALOG_CREDIT_USD, type UsageKind } from "@/lib/usage/rates";
@@ -33,6 +37,17 @@ function shownQuantity(kind: UsageKind, quantity: number, digits: number) {
     return formatMeetingTime(quantity);
   }
   return quantity.toFixed(digits);
+}
+
+// The monthly allowance for a line, when the plan has one.
+function allowanceFor(kind: UsageKind): number | null {
+  if (kind === "chat_message") {
+    return includedChatMessages(null);
+  }
+  if (kind === "mission_cycle") {
+    return includedMissionCycles(null);
+  }
+  return null;
 }
 
 // "2026-12" becomes "December 2026".
@@ -118,6 +133,9 @@ export function UsageSummary({
                 {timed ? null : (
                   <span className="ml-1 font-normal text-muted-foreground text-xs">
                     {meta.unit}
+                    {allowanceFor(row.kind)
+                      ? ` of ${allowanceFor(row.kind)?.toLocaleString("en-US")}`
+                      : ""}
                   </span>
                 )}
               </span>

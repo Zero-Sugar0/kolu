@@ -20,6 +20,29 @@ export const CALL_MINUTES: Record<PlanId, number> = {
 
 export const CALL_OVERAGE_USD = 0.1;
 
+// Chat messages and mission cycles each month. Each message costs about $0.003
+// and each mission cycle about $0.015, so these stay well inside the price.
+export const CHAT_MESSAGES: Record<PlanId, number> = {
+  business: 10_000,
+  growth: 3000,
+  starter: 1000,
+};
+
+export const MISSION_CYCLES: Record<PlanId, number> = {
+  business: 3000,
+  growth: 1000,
+  starter: 300,
+};
+
+// Until a subscription is stored, the included amounts are Starter's.
+export function includedChatMessages(plan: PlanId | null) {
+  return CHAT_MESSAGES[plan ?? "starter"];
+}
+
+export function includedMissionCycles(plan: PlanId | null) {
+  return MISSION_CYCLES[plan ?? "starter"];
+}
+
 export const MEETING_HOURS: Record<PlanId, number> = {
   business: 12,
   growth: 6,
