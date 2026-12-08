@@ -1,0 +1,205 @@
+import type { Metadata } from "next";
+import { LegalPage, type LegalSection } from "@/components/legal/legal-page";
+
+export const metadata: Metadata = {
+  description: "The terms that apply when you use Kolu.",
+  title: "Terms of Service | Kolu",
+};
+
+const sections: LegalSection[] = [
+  {
+    body: [
+      <p key="a">
+        By creating an account or using Kolu, you agree to these Terms and to
+        our Privacy Policy. If you use Kolu for a business, you confirm you can
+        bind that business to these Terms.
+      </p>,
+    ],
+    id: "agreement",
+    title: "Agreement",
+  },
+  {
+    body: [
+      <p key="a">
+        Kolu is a business teammate. It can research, follow up, join
+        conversations, place calls, join meetings, use a browser, and act inside
+        the apps you connect to it. Features depend on your plan and on the
+        connections you choose.
+      </p>,
+    ],
+    id: "service",
+    title: "The service",
+  },
+  {
+    body: [
+      <p key="a">
+        You must give accurate information when you sign up, keep your sign-in
+        details private, and tell us if you think your account is being used
+        without permission. You are responsible for activity under your account.
+        You must be old enough to enter a contract where you live.
+      </p>,
+    ],
+    id: "accounts",
+    title: "Accounts",
+  },
+  {
+    body: [
+      <p key="a">
+        When you connect an app or channel, you authorize Kolu to read and act
+        in it on your behalf, within the permissions you grant. You are
+        responsible for the instructions you give and for what Kolu does with
+        them.
+      </p>,
+      <p key="b">
+        Kolu uses AI and can make mistakes. Review anything important before you
+        act on it, especially messages to customers, payments, legal or
+        financial matters, and anything that cannot be undone.
+      </p>,
+    ],
+    id: "connected-apps",
+    title: "Connected apps and AI output",
+  },
+  {
+    body: [
+      <p key="a">You must not use Kolu to:</p>,
+      <ul className="list-disc space-y-1 pl-5" key="b">
+        <li>break the law or infringe anyone's rights;</li>
+        <li>
+          send spam, or messages that harass, defraud or impersonate someone;
+        </li>
+        <li>
+          record or monitor people where the law requires their consent and you
+          have not obtained it;
+        </li>
+        <li>
+          gain unauthorized access to systems or data, or distribute malware;
+        </li>
+        <li>avoid usage limits or billing, or interfere with the service.</li>
+      </ul>,
+    ],
+    id: "acceptable-use",
+    title: "Acceptable use",
+  },
+  {
+    body: [
+      <p key="a">
+        New accounts start with a free trial of [trial length]. After the trial,
+        you need a paid plan to keep using Kolu. Plans are billed monthly in
+        advance through Polar, our merchant of record, which handles payment and
+        taxes. Each plan includes an allowance of calls, browser time, meeting
+        hours and mission cycles, as listed on the pricing page.
+      </p>,
+      <p key="b">
+        Usage above your allowance is billed at the rates on the pricing page:
+        currently $0.10 a minute for calls, $0.07 a minute for browser time and
+        $0.03 a minute for meetings.
+      </p>,
+      <p key="c">
+        You can cancel at any time in your billing settings. Cancellation takes
+        effect at the end of the current billing period. Refunds are handled
+        under [refund policy].
+      </p>,
+    ],
+    id: "plans-and-billing",
+    title: "Plans, trials and billing",
+  },
+  {
+    body: [
+      <p key="a">
+        Kolu, its software, design and brand belong to [company name] and its
+        licensors. You keep the rights to the content you give Kolu. You allow
+        us to process that content only to provide, secure and support the
+        service.
+      </p>,
+    ],
+    id: "ownership",
+    title: "Ownership",
+  },
+  {
+    body: [
+      <p key="a">
+        Kolu relies on third-party services, such as app connectors, messaging
+        providers, telephony, meeting providers, AI model providers and payment
+        processing. We are not responsible for their availability or for changes
+        they make.
+      </p>,
+    ],
+    id: "third-parties",
+    title: "Third-party services",
+  },
+  {
+    body: [
+      <p key="a">
+        We work to keep Kolu available, but we do not promise it will be
+        uninterrupted or error-free. We may change or add features. If we make a
+        material change that affects you, we will tell you before it applies.
+      </p>,
+    ],
+    id: "changes",
+    title: "Availability and changes",
+  },
+  {
+    body: [
+      <p key="a">
+        You can close your account at any time from the profile settings. We may
+        suspend or end access if you break these Terms. When an account is
+        closed, its data is handled as described in the Privacy Policy.
+      </p>,
+    ],
+    id: "termination",
+    title: "Ending your account",
+  },
+  {
+    body: [
+      <p key="a">
+        Kolu is provided as is, to the extent the law allows. To the extent the
+        law allows, [company name] is not liable for indirect or consequential
+        losses, and its total liability is limited to the fees you paid in the
+        12 months before the claim.
+      </p>,
+      <p key="b">
+        You agree to cover losses caused by your misuse of Kolu or your breach
+        of these Terms.
+      </p>,
+    ],
+    id: "liability",
+    title: "Warranties and liability",
+  },
+  {
+    body: [
+      <p key="a">
+        These Terms are governed by the laws of [jurisdiction]. Disputes go to
+        the courts of [jurisdiction], unless the law where you live requires
+        otherwise.
+      </p>,
+    ],
+    id: "law",
+    title: "Governing law",
+  },
+  {
+    body: [
+      <p key="a">
+        Questions about these Terms: [contact email]. Postal address: [company
+        address].
+      </p>,
+    ],
+    id: "contact",
+    title: "Contact",
+  },
+];
+
+export default function Page() {
+  return (
+    <LegalPage
+      intro={
+        <p>
+          These terms explain how Kolu works and what we expect from you when
+          you use it.
+        </p>
+      }
+      sections={sections}
+      title="Terms of Service"
+      updated="December 8, 2026"
+    />
+  );
+}
