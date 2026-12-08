@@ -122,7 +122,7 @@ async function provisionWorkspace(row: AgentSandbox) {
   let sandbox: Awaited<ReturnType<typeof createRuntime>> | undefined;
   try {
     sandbox = await createRuntime({
-      name: row.name ?? "Kolu Computer",
+      name: row.name ?? "Yed Computer",
       userId: row.userId,
       volumeId: volumeId ?? undefined,
       workspaceId: row.id,
@@ -189,7 +189,7 @@ async function activateRuntime(row: AgentSandbox) {
       throw error;
     }
     sandbox = await createRuntime({
-      name: row.name ?? "Kolu Computer",
+      name: row.name ?? "Yed Computer",
       userId: row.userId,
       volumeId,
       workspaceId: row.id,
@@ -215,7 +215,7 @@ async function activateRuntime(row: AgentSandbox) {
       await sandbox.delete({ timeoutSeconds: 600 });
     }
     sandbox = await createRuntime({
-      name: row.name ?? "Kolu Computer",
+      name: row.name ?? "Yed Computer",
       userId: row.userId,
       volumeId,
       workspaceId: row.id,
@@ -334,7 +334,7 @@ export async function createOwnedSandbox({
       });
     }
     sandbox = await createRuntime({
-      name: name ?? "Kolu Computer",
+      name: name ?? "Yed Computer",
       userId,
       volumeId: volume?.id,
       workspaceId,
@@ -435,10 +435,10 @@ export async function createOwnedSnapshot(
   const { row, sandbox } = await getOwnedSandbox(userId, rowId);
   const snapshotId = generateUUID();
   const snapshotName = `Restore point ${new Date().toISOString()}`;
-  const archivePath = `${WORKSPACE_MOUNT}/.kolu/snapshots/${snapshotId}.tar.gz`;
+  const archivePath = `${WORKSPACE_MOUNT}/.yed/snapshots/${snapshotId}.tar.gz`;
   const quote = (value: string) => `'${value.replace(/'/g, "'\\''")}'`;
   await sandbox.process.run(
-    `mkdir -p -- ${quote(`${WORKSPACE_MOUNT}/.kolu/snapshots`)} && tar --exclude='./.kolu' -czf ${quote(archivePath)} -C ${quote(WORKSPACE_MOUNT)} .`,
+    `mkdir -p -- ${quote(`${WORKSPACE_MOUNT}/.yed/snapshots`)} && tar --exclude='./.yed' -czf ${quote(archivePath)} -C ${quote(WORKSPACE_MOUNT)} .`,
     { timeoutSeconds: 300 }
   );
   const [snapshot] = await db
@@ -499,7 +499,7 @@ export async function restoreOwnedSnapshot(
     // Without the optional volume feature, restore in place on Daytona's
     // persistent sandbox filesystem rather than attempting a data-losing swap.
     await oldSandbox.process.run(
-      `tar -tzf ${quote(snapshot.snapshotRef)} >/dev/null && find /workspace -mindepth 1 -maxdepth 1 ! -name .kolu -exec rm -rf -- {} + && tar -xzf ${quote(snapshot.snapshotRef)} -C /workspace`,
+      `tar -tzf ${quote(snapshot.snapshotRef)} >/dev/null && find /workspace -mindepth 1 -maxdepth 1 ! -name .yed -exec rm -rf -- {} + && tar -xzf ${quote(snapshot.snapshotRef)} -C /workspace`,
       { timeoutSeconds: 300 }
     );
     await db.transaction(async (tx) => {
@@ -537,14 +537,14 @@ export async function restoreOwnedSnapshot(
   let replacement: Awaited<ReturnType<typeof createRuntime>> | undefined;
   try {
     const restoredRuntime = await createRuntime({
-      name: row.name ?? "Kolu Computer",
+      name: row.name ?? "Yed Computer",
       userId,
       volumeId,
       workspaceId: row.id,
     });
     replacement = restoredRuntime;
     await restoredRuntime.process.run(
-      `tar -tzf ${quote(snapshot.snapshotRef)} >/dev/null && find /workspace -mindepth 1 -maxdepth 1 ! -name .kolu -exec rm -rf -- {} + && tar -xzf ${quote(snapshot.snapshotRef)} -C /workspace`,
+      `tar -tzf ${quote(snapshot.snapshotRef)} >/dev/null && find /workspace -mindepth 1 -maxdepth 1 ! -name .yed -exec rm -rf -- {} + && tar -xzf ${quote(snapshot.snapshotRef)} -C /workspace`,
       { timeoutSeconds: 300 }
     );
     await db.transaction(async (tx) => {
@@ -614,7 +614,7 @@ export async function startOwnedProcess({
     );
   }
   const id = generateUUID();
-  const base = `${WORKSPACE_MOUNT}/.kolu/processes/${id}`;
+  const base = `${WORKSPACE_MOUNT}/.yed/processes/${id}`;
   const scriptPath = `${base}.sh`;
   const logPath = `${base}.log`;
   const pidPath = `${base}.pid`;
@@ -628,7 +628,7 @@ export async function startOwnedProcess({
   ].join("\n");
 
   await sandbox.process.run(
-    `mkdir -p ${quote(`${WORKSPACE_MOUNT}/.kolu/processes`)}`
+    `mkdir -p ${quote(`${WORKSPACE_MOUNT}/.yed/processes`)}`
   );
   await sandbox.fs.writeText(scriptPath, script);
   const result = await sandbox.process.run(
@@ -765,7 +765,7 @@ export async function restartOwnedProcess(
   if (!process) {
     throw new Error("Process not found");
   }
-  if (!process.scriptPath.startsWith(`${WORKSPACE_MOUNT}/.kolu/processes/`)) {
+  if (!process.scriptPath.startsWith(`${WORKSPACE_MOUNT}/.yed/processes/`)) {
     throw new Error("Invalid managed process path");
   }
   if (process.pid) {

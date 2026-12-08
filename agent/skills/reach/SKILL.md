@@ -1,7 +1,7 @@
 ---
 name: reach
 description: >-
-  Reach is a catalog of data tools beside the tools Kolu already has. Use it
+  Reach is a catalog of data tools beside the tools Yed already has. Use it
   to discover, inspect, and run an endpoint for research the current tools do
   not cover: web data, companies, people, reviews, prices, and social posts.
   Do not use Reach when an existing tool already does the job.
@@ -24,7 +24,7 @@ There is no balance tool. `costUsd` on a run is twice the provider price and spe
 
 ## Do not spend it twice
 
-If Kolu already has a tool for the job, use that tool. Reach is for the gap. Tell the owner the cost when a run bills.
+If Yed already has a tool for the job, use that tool. Reach is for the gap. Tell the owner the cost when a run bills.
 
 ## A research pass
 

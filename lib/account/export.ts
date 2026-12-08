@@ -9,7 +9,7 @@ import {
   user,
 } from "@/lib/db/schema";
 
-// Everything Kolu holds about one owner, as plain data. Passwords, tokens and
+// Everything Yed holds about one owner, as plain data. Passwords, tokens and
 // connection secrets are never included.
 export async function buildAccountExport(userId: string) {
   const [profile] = await db

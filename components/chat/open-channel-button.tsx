@@ -22,7 +22,7 @@ const LABEL: Record<OpenableProvider, string> = {
   telegram: "Open Telegram",
 };
 
-// Opens the messaging app already addressed to Kolu, with the link code filled
+// Opens the messaging app already addressed to Yed, with the link code filled
 // in. The person only has to send it (Telegram: tap Start).
 export function OpenChannelButton({
   code,

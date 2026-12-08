@@ -289,7 +289,7 @@ export function MissionDetail({ id }: { id: string }) {
       ) : null}
 
       <Card title="Goal">
-        <MessageResponse className="kolu-markdown text-sm leading-relaxed">
+        <MessageResponse className="yed-markdown text-sm leading-relaxed">
           {mission.goal}
         </MessageResponse>
       </Card>
@@ -336,7 +336,7 @@ export function MissionDetail({ id }: { id: string }) {
                       {new Date(event.createdAt).toLocaleString()}
                     </span>
                   </div>
-                  <MessageResponse className="kolu-markdown mt-2 text-sm leading-relaxed">
+                  <MessageResponse className="yed-markdown mt-2 text-sm leading-relaxed">
                     {event.summary}
                   </MessageResponse>
                 </div>
@@ -600,7 +600,7 @@ function ApprovalRow({ approval }: { approval: Approval }) {
       if (response.ok) {
         toast.success(
           decision === "approved"
-            ? "Approved. Kolu will send it now."
+            ? "Approved. Yed will send it now."
             : "Rejected."
         );
       } else {

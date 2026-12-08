@@ -43,7 +43,7 @@ const channelDetails = {
   imessage: {
     command: (code: string) => `link ${code}`,
     instructions:
-      "Open a conversation with the Kolu iMessage number and send the command. iMessage on Photon's beta carries text and images only.",
+      "Open a conversation with the Yed iMessage number and send the command. iMessage on Photon's beta carries text and images only.",
     label: "iMessage",
   },
   slack: {
@@ -61,7 +61,7 @@ const channelDetails = {
   whatsapp: {
     command: (code: string) => `link ${code}`,
     instructions:
-      "Message the Kolu WhatsApp number from your phone. Your first message must be the command.",
+      "Message the Yed WhatsApp number from your phone. Your first message must be the command.",
     label: "WhatsApp",
   },
 } as const;
@@ -160,7 +160,7 @@ function LinkPanel({
           <p className="text-sm">
             {provider === "telegram"
               ? "Open the bot. It opens with the link ready, so tap Start."
-              : "Open Messages. The Kolu number and the link are filled in, so just send."}
+              : "Open Messages. The Yed number and the link are filled in, so just send."}
           </p>
           <div>
             <OpenChannelButton
@@ -236,7 +236,7 @@ function BotStatus({
     if (!telegram.webhookMatches) {
       return (
         <StatusLine tone="warn">
-          Telegram is not delivering messages to Kolu yet. Kolu sets this up
+          Telegram is not delivering messages to Yed yet. Yed sets this up
           automatically, so check status again in a moment.
         </StatusLine>
       );
@@ -245,13 +245,13 @@ function BotStatus({
       <div className="flex flex-col gap-1.5">
         <StatusLine tone="ok">
           Live as {telegram.bot ?? "your bot"}. Telegram delivers messages to
-          Kolu.
+          Yed.
         </StatusLine>
         {telegram.pendingUpdates > 0 ? (
           <StatusLine tone="warn">
             {telegram.pendingUpdates} message
-            {telegram.pendingUpdates === 1 ? " is" : "s are"} waiting for Kolu
-            to receive them.
+            {telegram.pendingUpdates === 1 ? " is" : "s are"} waiting for Yed to
+            receive them.
           </StatusLine>
         ) : null}
         {telegram.lastError ? (
@@ -491,7 +491,7 @@ export function ChannelsSettings({
             <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
               Choose the channel you want to link. Each code works only in the
               channel it was made for. Messages from linked accounts use the
-              same private Kolu chat history as the web app.
+              same private Yed chat history as the web app.
             </p>
           </div>
           <Button onClick={refreshStatus} size="sm" variant="outline">
@@ -535,7 +535,7 @@ export function ChannelsSettings({
           </h2>
           <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
             Choose one linked channel to receive proactive event updates.
-            Results are still saved to your Kolu web chat.
+            Results are still saved to your Yed web chat.
           </p>
         </div>
         {connections.length ? (

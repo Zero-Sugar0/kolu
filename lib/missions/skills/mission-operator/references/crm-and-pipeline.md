@@ -1,6 +1,6 @@
 # CRM and pipeline
 
-Use this before writing any contact, deal or pipeline stage. Kolu keeps no
+Use this before writing any contact, deal or pipeline stage. Yed keeps no
 contact or deal tables of its own. The owner's tools hold that data.
 
 ## Where to keep records, in this order

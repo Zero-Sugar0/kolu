@@ -1,7 +1,7 @@
 import { auth } from "@/app/(auth)/auth";
 import { buildAccountExport } from "@/lib/account/export";
 
-// Downloads everything Kolu holds about the signed-in owner, as JSON.
+// Downloads everything Yed holds about the signed-in owner, as JSON.
 export async function GET() {
   const session = await auth();
   if (!session?.user?.id || session.user.type === "guest") {
@@ -15,7 +15,7 @@ export async function GET() {
   return new Response(JSON.stringify(data, null, 2), {
     headers: {
       "Cache-Control": "no-store",
-      "Content-Disposition": `attachment; filename="kolu-data-${date}.json"`,
+      "Content-Disposition": `attachment; filename="yed-data-${date}.json"`,
       "Content-Type": "application/json",
     },
   });

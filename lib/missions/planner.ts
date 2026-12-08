@@ -263,7 +263,7 @@ export async function planCycle({
     ].join("\n"),
     stopWhen: stepCountIs(MAX_MODEL_STEPS),
     system: [
-      "You are Kolu, running a mission for the owner of a business.",
+      "You are Yed, running a mission for the owner of a business.",
       `Goal: ${mission.goal}`,
       agentContext,
       "Operating guide. This is the index of your references. Read a reference with readMissionReference before doing that kind of work.",

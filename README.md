@@ -1,6 +1,6 @@
 <div align="center">
-  <img alt="Kolu logo" src="public/kolu-logo.png" width="96">
-  <h1>Kolu</h1>
+  <img alt="Yed logo" src="public/yed-logo.png" width="96">
+  <h1>Yed</h1>
 </div>
 
 <p align="center">
@@ -15,17 +15,17 @@
 </p>
 <br/>
 
-Kolu is being built to help businesses think, plan, remember, research, and get work done—not just answer questions. It brings a business teammate together with persistent business context and practical tools, so conversations can turn into organised work and follow-through.
+Yed is being built to help businesses think, plan, remember, research, and get work done—not just answer questions. It brings a business teammate together with persistent business context and practical tools, so conversations can turn into organised work and follow-through.
 
-Kolu's goal is to become an efficient, highly proactive, customised agent for each business: one that understands the organisation's context, helps people decide what to do next, and can carry approved work through reliably.
+Yed's goal is to become an efficient, highly proactive, customised agent for each business: one that understands the organisation's context, helps people decide what to do next, and can carry approved work through reliably.
 
 ## Product vision
 
-Most AI tools are useful in a single conversation but lose momentum when the conversation ends. Kolu is designed around continuity.
+Most AI tools are useful in a single conversation but lose momentum when the conversation ends. Yed is designed around continuity.
 
 This template uses the [Vercel AI Gateway](https://vercel.com/docs/ai-gateway) to access multiple AI models through a unified interface. Models are configured in `lib/ai/models.ts` with per-model provider routing. The default is a free-tier NVIDIA Nemotron model; paid options include Moonshot, DeepSeek, OpenAI, Google, Anthropic, and xAI.
 
-Kolu's intended capabilities include:
+Yed's intended capabilities include:
 
 - **Understand the business.** Keep useful company facts, preferences, goals, and project context available across conversations.
 - **Turn intent into action.** Break goals into plans, create actionable tasks, prioritise work, and track progress.
@@ -33,7 +33,7 @@ Kolu's intended capabilities include:
 - **Research and report.** Gather and synthesise information, then turn findings and progress into clear reports and documents.
 - **Work reliably.** Treat persistent data as the source of truth, make scheduled work durable, and keep an execution history that makes agent actions traceable.
 
-Kolu should be proactive without being unpredictable. It must distinguish between recommending an action and executing it, respect user permissions and autonomy settings, and make important actions understandable and auditable.
+Yed should be proactive without being unpredictable. It must distinguish between recommending an action and executing it, respect user permissions and autonomy settings, and make important actions understandable and auditable.
 
 ## Core capabilities
 
@@ -59,7 +59,7 @@ The following describes the product direction. Items marked **In progress** or *
 <!--
 ## Deploy Your Own
 
-You can deploy your own version of Kolu to Vercel with one click:
+You can deploy your own version of Yed to Vercel with one click:
 
 [![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/templates)
 -->
@@ -68,7 +68,7 @@ Email and calendar tools are not part of the current business-agent tool scope.
 
 ### Computer and persistent workspaces
 
-Kolu provides a user-owned Computer for terminal, file, process, browser and graphical-desktop work. A workspace is separate from its runtime: project files are stored in a durable shared volume under a per-user, per-workspace subpath, while the Linux runtime can be stopped, archived, recovered or replaced. Reusing the same workspace key reconnects the agent to the same project files.
+Yed provides a user-owned Computer for terminal, file, process, browser and graphical-desktop work. A workspace is separate from its runtime: project files are stored in a durable shared volume under a per-user, per-workspace subpath, while the Linux runtime can be stopped, archived, recovered or replaced. Reusing the same workspace key reconnects the agent to the same project files.
 
 - **Persistent workspaces:** one reusable Computer per workspace key; files survive runtime replacement.
 - **Restore points:** workspace archives are stored inside the durable workspace volume and can be restored without reverting unrelated users' data.
@@ -80,7 +80,7 @@ Set `COMPUTER_PROVIDER_API_KEY` (or `DAYTONA_API_KEY`, which is used when the fi
 
 ## Reliability and architecture
 
-Kolu is intended to combine responsive conversational interaction with durable execution:
+Yed is intended to combine responsive conversational interaction with durable execution:
 
 - **AI orchestration:** the AI SDK coordinates model responses and tool calls.
 - **Model access:** Vercel AI Gateway provides a unified interface to supported models. The configured model catalogue and provider routing live in `lib/ai/models.ts`.
@@ -110,13 +110,13 @@ The reliability design includes per-user data ownership, idempotent handling of 
 
 ## Model providers
 
-Kolu uses Vercel AI Gateway to access the models configured in `lib/ai/models.ts`. The available model list can change as the catalogue and provider availability evolve. Provider routing and model-specific options are configured in code; a model appearing in the picker does not by itself guarantee that the upstream provider is currently available or correctly configured.
+Yed uses Vercel AI Gateway to access the models configured in `lib/ai/models.ts`. The available model list can change as the catalogue and provider availability evolve. Provider routing and model-specific options are configured in code; a model appearing in the picker does not by itself guarantee that the upstream provider is currently available or correctly configured.
 
 For non-Vercel deployments, configure `AI_GATEWAY_API_KEY` as required by your AI Gateway setup. On Vercel, the application may use the platform's supported authentication flow.
 
 ## Running locally
 
-You will need to use the environment variables [defined in `.env.example`](.env.example) to run Kolu. It's recommended you use [Vercel Environment Variables](https://vercel.com/docs/projects/environment-variables) for this, but a `.env` file is all that is necessary.
+You will need to use the environment variables [defined in `.env.example`](.env.example) to run Yed. It's recommended you use [Vercel Environment Variables](https://vercel.com/docs/projects/environment-variables) for this, but a `.env` file is all that is necessary.
 
 ### Requirements
 
@@ -161,6 +161,6 @@ See `.env.example` for the environment variables currently documented by the rep
 
 ## Project direction
 
-Kolu is evolving from an AI chat application into a persistent business agent. The priorities are useful business context, practical planning and task execution, dependable reminders, and proactive assistance that stays within clearly defined permissions.
+Yed is evolving from an AI chat application into a persistent business agent. The priorities are useful business context, practical planning and task execution, dependable reminders, and proactive assistance that stays within clearly defined permissions.
 
-The guiding principle is simple: **Kolu should not only tell a business what could be done; it should help organise the work, follow through when authorised, and keep the business informed.**
+The guiding principle is simple: **Yed should not only tell a business what could be done; it should help organise the work, follow through when authorised, and keep the business informed.**

@@ -1,6 +1,6 @@
 # Polar billing setup
 
-Kolu uses [Polar](https://polar.sh) as merchant of record. Polar takes payment, handles tax and sends invoices. Kolu stores each owner's plan and status from Polar's webhooks, and reports minutes past the plan's allowance as usage.
+Yed uses [Polar](https://polar.sh) as merchant of record. Polar takes payment, handles tax and sends invoices. Yed stores each owner's plan and status from Polar's webhooks, and reports minutes past the plan's allowance as usage.
 
 This page is the working reference for setup, testing and what is still open. Secrets are never written here. Keep them in Vercel environment variables. Product, meter and organization IDs are not copied here; read them from the Polar dashboard for the environment you need.
 
@@ -8,7 +8,7 @@ This page is the working reference for setup, testing and what is still open. Se
 
 | | Production | Sandbox (testing) |
 | --- | --- | --- |
-| Polar organization | Kolu Business Agent (ID starts `7f58f522`) | Kolu Business Agent, sandbox (`6731e1ab-447e-434d-839c-e5e16b6bad97`) |
+| Polar organization | Yed Business Agent (ID starts `7f58f522`) | Yed Business Agent, sandbox (`6731e1ab-447e-434d-839c-e5e16b6bad97`) |
 | Used by | Vercel Production | Vercel Preview only, with `POLAR_ENVIRONMENT=sandbox` |
 | Payments | Real cards, real charges | Polar test cards only, nothing is charged |
 

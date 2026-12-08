@@ -87,7 +87,7 @@ export async function placeTestCall(
   const existing = await getVoiceAccount(userId);
   if (existing && existing.twilioAccountSid !== master.accountSid) {
     throw new Error(
-      "This owner already has a Kolu account, so the test cannot run for them."
+      "This owner already has a Yed account, so the test cannot run for them."
     );
   }
   if (!existing) {

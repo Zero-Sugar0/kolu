@@ -1,11 +1,11 @@
-// Maps Twilio's call statuses to Kolu's. Pure, so it can be tested directly.
+// Maps Twilio's call statuses to Yed's. Pure, so it can be tested directly.
 import type { VoiceCall } from "@/lib/db/schema";
 
-export type KoluCallStatus = VoiceCall["status"];
+export type YedCallStatus = VoiceCall["status"];
 
 // The statuses after which a call is over. Nothing changes a call once it is
 // in one of these.
-export const TERMINAL_STATUSES: KoluCallStatus[] = [
+export const TERMINAL_STATUSES: YedCallStatus[] = [
   "completed",
   "failed",
   "no_answer",
@@ -20,7 +20,7 @@ export function isTerminal(status: string): boolean {
 // unknown. Those do not end the call, so they change nothing.
 export function mapTwilioStatus(
   twilioStatus: string
-): { endedReason: string; status: KoluCallStatus } | null {
+): { endedReason: string; status: YedCallStatus } | null {
   switch (twilioStatus) {
     case "completed":
       return { endedReason: "completed", status: "completed" };

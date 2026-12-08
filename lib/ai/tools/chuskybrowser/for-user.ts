@@ -5,7 +5,7 @@ import { CHUSKY_PURCHASE_TOOLS } from "./approval-rules";
 import { chuskyTools } from "./index";
 import { runAsChuskyUser } from "./lib/chusky";
 
-// chuskybrowser tools for one signed-in Kolu user. Each call runs with that
+// chuskybrowser tools for one signed-in Yed user. Each call runs with that
 // user's ID bound, so one user's tabs, cookies and cards are never reachable
 // from another user's chat.
 export function createChuskyTools(userId: string): ToolSet {

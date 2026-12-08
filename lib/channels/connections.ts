@@ -240,7 +240,7 @@ export function consumeChannelLinkCode({
       await tx.insert(chat).values({
         createdAt: now,
         id: chatId,
-        title: "Kolu updates",
+        title: "Yed updates",
         userId: account.id,
         visibility: "private",
       });

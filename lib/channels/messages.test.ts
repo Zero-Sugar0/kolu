@@ -12,7 +12,7 @@ import { db, deleteChatById } from "@/lib/db/queries";
 import { message, vote } from "@/lib/db/schema";
 
 // Runs only against a real database (POSTGRES_URL). Covers reactions, edits and
-// deletions on the platform acting on the matching Kolu message.
+// deletions on the platform acting on the matching Yed message.
 const hasDatabase = Boolean(process.env.POSTGRES_URL);
 
 describe("channel message links", { skip: !hasDatabase }, () => {
@@ -58,7 +58,7 @@ describe("channel message links", { skip: !hasDatabase }, () => {
     await db.execute(sql`DELETE FROM "User" WHERE id = ${userId}`);
   });
 
-  it("links a platform message to its Kolu message, once", async () => {
+  it("links a platform message to its Yed message, once", async () => {
     await linkChannelMessage({
       externalMessageId: `${tag}-in`,
       externalThreadId: "photon:sp:ag:direct",

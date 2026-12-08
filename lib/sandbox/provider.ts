@@ -97,13 +97,13 @@ export async function createRuntime({
 
   const sandbox = await provider.v2.create(undefined, {
     // Attached volumes cannot pause; stop/start preserves the volume. Idle
-    // stop releases compute; Kolu explicitly starts stopped runtimes before use.
+    // stop releases compute; Yed explicitly starts stopped runtimes before use.
     lifecyclePolicy: {
       idleExpirySeconds: 60 * 60,
       onIdleTimeout: "stop",
       onTimeout: "stop",
       // Daytona enforces a maximum of 24 hours per organization plan.
-      // Kolu can restart the persistent runtime when the lease expires.
+      // Yed can restart the persistent runtime when the lease expires.
       timeoutSeconds: 86_400,
     },
     name: providerName,

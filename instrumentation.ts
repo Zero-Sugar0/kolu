@@ -5,7 +5,7 @@ import { registerTelemetry } from "ai";
 // Tracing stays on, and the daily check schedule is created on startup so a
 // deploy does not wait for someone to create it by hand.
 export async function register() {
-  registerOTel({ serviceName: "kolu" });
+  registerOTel({ serviceName: "yed" });
   registerTelemetry(new OpenTelemetry());
   if (process.env.NEXT_RUNTIME !== "nodejs") {
     return;

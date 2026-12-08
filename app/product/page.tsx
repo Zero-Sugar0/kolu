@@ -3,8 +3,8 @@ import { ProductPage } from "@/components/landing/product-page";
 
 export const metadata: Metadata = {
   description:
-    "Explore how Kolu researches the web, acts across business tools, joins meetings, handles calls and runs persistent missions.",
-  title: "Product | Kolu",
+    "Explore how Yed researches the web, acts across business tools, joins meetings, handles calls and runs persistent missions.",
+  title: "Product | Yed",
 };
 
 export default function Page() {
