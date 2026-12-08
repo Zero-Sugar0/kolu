@@ -43,6 +43,10 @@ export const user = pgTable("User", {
   password: varchar("password", { length: 64 }),
   // Polar's subscription for this owner, kept in step by the Polar webhook.
   polarSubscriptionId: varchar("polarSubscriptionId", { length: 64 }),
+  // Passes that failed in a row, and when the last one failed. A few failures pause the
+  // owner's passes for a day.
+  proactiveFailedAt: timestamp("proactiveFailedAt", { withTimezone: true }),
+  proactiveFailures: integer("proactiveFailures").notNull().default(0),
   // Polar's timestamp of the last subscription event applied. Older events are ignored.
   subscriptionEventAt: timestamp("subscriptionEventAt", { withTimezone: true }),
   subscriptionPlan: varchar("subscriptionPlan", { length: 20 }),
