@@ -243,6 +243,11 @@ export function OnboardingDialog({ initial }: { initial: OnboardingInitial }) {
     setStepIndex((index) => Math.min(index + 1, STEPS.length - 1));
   }
 
+  // Goes back one step. What the owner already entered stays as it is.
+  function back() {
+    setStepIndex((index) => Math.max(index - 1, 0));
+  }
+
   async function saveAndNext() {
     setSaving(true);
     const body = stepBody(step);
@@ -679,9 +684,21 @@ export function OnboardingDialog({ initial }: { initial: OnboardingInitial }) {
         </div>
 
         <DialogFooter className="flex-row items-center justify-between gap-2 border-border/60 border-t px-5 py-4">
+          {stepIndex > 0 ? (
+            <Button
+              disabled={saving}
+              onClick={back}
+              type="button"
+              variant="ghost"
+            >
+              Back
+            </Button>
+          ) : (
+            <span aria-hidden="true" />
+          )}
           {step === "done" ? (
             <Button
-              className="ml-auto w-full sm:w-auto"
+              className="w-full sm:w-auto"
               disabled={saving}
               onClick={finish}
               type="button"
@@ -689,7 +706,7 @@ export function OnboardingDialog({ initial }: { initial: OnboardingInitial }) {
               Start using Kolu
             </Button>
           ) : (
-            <>
+            <div className="flex items-center gap-2">
               <Button
                 disabled={saving}
                 onClick={next}
@@ -706,7 +723,7 @@ export function OnboardingDialog({ initial }: { initial: OnboardingInitial }) {
               >
                 {saving ? "Saving…" : "Continue"}
               </Button>
-            </>
+            </div>
           )}
         </DialogFooter>
       </DialogContent>
