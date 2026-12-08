@@ -51,6 +51,11 @@ export function OpenChannelButton({
       );
       return;
     }
+    // Telegram does not pre-fill the chat box. If the Start tap does not send
+    // the code, the copied command is one paste away.
+    if (provider === "telegram") {
+      navigator.clipboard?.writeText(`/link ${code}`).catch(() => undefined);
+    }
     window.location.assign(url);
   }, [code, imessageNumber, provider, telegramBot]);
 
