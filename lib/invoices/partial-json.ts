@@ -4,8 +4,17 @@
 // A key that is cut off mid-way is dropped, because a half-written key cannot be closed
 // into valid JSON. A value cut off mid-way keeps what has been written so far, so the
 // owner sees it fill in. Returns null when there is no object to show yet.
+// Models often wrap JSON in a code fence. The fence is removed before parsing.
+export function stripCodeFence(text: string): string {
+  return text
+    .trim()
+    .replace(/^```(?:json)?\s*/i, "")
+    .replace(/\s*```$/, "")
+    .trim();
+}
+
 export function parsePartialJson(text: string): unknown | null {
-  const trimmed = text.trim();
+  const trimmed = stripCodeFence(text);
   if (!trimmed.startsWith("{")) {
     return null;
   }

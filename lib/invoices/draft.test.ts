@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { invoiceErrorContent, readDraft } from "@/lib/invoices/draft";
+import { parsePartialJson } from "@/lib/invoices/partial-json";
 
 describe("readDraft", () => {
   it("accepts a finished draft", () => {
@@ -42,5 +43,33 @@ describe("readDraft", () => {
     const content = JSON.parse(invoiceErrorContent("bad", "draft text"));
     assert.equal(content.kind, "invoice-error");
     assert.equal(content.draftText, "draft text");
+  });
+
+  it("reads a draft wrapped in a code fence, numbers sent as JSON numbers, and empty optional fields", () => {
+    const fenced =
+      "```json\n" +
+      JSON.stringify({
+        customerEmail: "",
+        customerName: "Ama",
+        dueDate: "2026-12-30",
+        lines: [{ description: "x", quantity: 2, taxRate: 15, unitPrice: 50 }],
+        notes: "",
+      }) +
+      "\n```";
+    const result = readDraft(fenced);
+    assert.equal(result.ok, true);
+    if (result.ok) {
+      assert.equal(result.draft.lines[0].quantity, "2");
+      assert.equal(result.draft.lines[0].unitPrice, "50");
+      assert.equal(result.draft.customerEmail, null);
+      assert.equal(result.draft.notes, null);
+    }
+  });
+
+  it("lets the panel follow a draft that is wrapped in a code fence while it streams", () => {
+    const parsed = parsePartialJson(
+      '```json\n{"customerName":"Ama","lines":[{"description":"Con'
+    ) as { customerName: string } | null;
+    assert.equal(parsed?.customerName, "Ama");
   });
 });

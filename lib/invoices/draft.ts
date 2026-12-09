@@ -1,18 +1,37 @@
 import { z } from "zod";
+import { stripCodeFence } from "@/lib/invoices/partial-json";
 
 // The invoice draft the model writes, and the document the panel shows. Pure, so it is
 // tested. Figures in the stored document always come from the database, not the draft.
 
+// A number may arrive as text or as a JSON number; both are read as the same decimal text.
 const decimalText = z
-  .string()
-  .regex(/^\d+(\.\d+)?$/, "Use a plain decimal number, such as 120 or 12.50.");
+  .union([z.string(), z.number()])
+  .transform((value) => String(value).trim())
+  .pipe(
+    z
+      .string()
+      .regex(
+        /^\d+(\.\d+)?$/,
+        "Use a plain decimal number, such as 120 or 12.50."
+      )
+  );
+
+// An empty optional field from the model means "no value".
+function emptyAsNull<T extends z.ZodTypeAny>(schema: T): T {
+  return z.preprocess(
+    (value) =>
+      typeof value === "string" && value.trim() === "" ? null : value,
+    schema
+  ) as unknown as T;
+}
 
 export const invoiceDraftSchema = z.object({
   currency: z
     .string()
     .regex(/^[A-Za-z]{3}$/)
     .optional(),
-  customerEmail: z.string().email().nullable().optional(),
+  customerEmail: emptyAsNull(z.string().email().nullable().optional()),
   customerName: z.string().trim().min(1).max(200),
   dueDate: z.string(),
   issueDate: z.string().optional(),
@@ -27,7 +46,7 @@ export const invoiceDraftSchema = z.object({
     )
     .min(1)
     .max(100),
-  notes: z.string().max(1000).nullable().optional(),
+  notes: emptyAsNull(z.string().max(1000).nullable().optional()),
 });
 
 export type InvoiceDraft = z.infer<typeof invoiceDraftSchema>;
@@ -38,7 +57,7 @@ export function readDraft(
 ): { draft: InvoiceDraft; ok: true } | { error: string; ok: false } {
   let raw: unknown;
   try {
-    raw = JSON.parse(text.trim());
+    raw = JSON.parse(stripCodeFence(text));
   } catch {
     return {
       error: "The draft was not valid JSON, so no invoice was created.",
