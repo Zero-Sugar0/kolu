@@ -21,7 +21,7 @@ export const createDocument = ({
 }: CreateDocumentProps) =>
   tool({
     description:
-      "Create an artifact. You MUST specify kind: use 'code' for any programming/algorithm request (creates a script), 'text' for essays/writing (creates a document), 'sheet' for spreadsheets/data.",
+      "Create an artifact. You MUST specify kind: use 'code' for any programming/algorithm request (creates a script), 'text' for essays/writing (creates a document), 'sheet' for spreadsheets/data, 'invoice' for an invoice a customer will pay (the figures are computed and checked for you, and the invoice can be sent after the owner approves it).",
     execute: async ({ title, kind }) => {
       const id = generateUUID();
 
@@ -72,7 +72,9 @@ export const createDocument = ({
         content:
           kind === "code"
             ? "A script was created and is now visible to the user."
-            : "A document was created and is now visible to the user.",
+            : kind === "invoice"
+              ? "The invoice was drafted and is visible to the user. Check the figures against what the owner asked for. Then render the PDF with invoicePdf and request the send with invoiceSendRequest, and report what is waiting for the owner's approval. Do not send it yourself."
+              : "A document was created and is now visible to the user.",
         id,
         kind,
         title,
@@ -82,7 +84,7 @@ export const createDocument = ({
       kind: z
         .enum(artifactKinds)
         .describe(
-          "REQUIRED. 'code' for programming/algorithms, 'text' for essays/writing, 'sheet' for spreadsheets"
+          "REQUIRED. 'code' for programming/algorithms, 'text' for essays/writing, 'sheet' for spreadsheets, 'invoice' for invoices"
         ),
       title: z.string().describe("The title of the artifact"),
     }),
