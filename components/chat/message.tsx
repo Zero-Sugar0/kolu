@@ -27,6 +27,7 @@ import { DocumentPreview } from "./document-preview";
 // import { SparklesIcon } from "./icons";
 import { MessageActions } from "./message-actions";
 import { MessageReasoning } from "./message-reasoning";
+import { OwnerApprovalCard } from "./owner-approval";
 import { PreviewAttachment } from "./preview-attachment";
 import { type SubagentPart, SubagentRun } from "./subagent-run";
 import { ChartResult, DiagramResult } from "./visualization-results";
@@ -153,6 +154,7 @@ function ToolApprovalActions({
 // Messages loaded from the database keep their stored time.
 const PurePreviewMessage = ({
   addToolApprovalResponse,
+  sendMessage,
   chatId,
   message,
   vote,
@@ -164,6 +166,7 @@ const PurePreviewMessage = ({
   onEdit,
 }: {
   addToolApprovalResponse: UseChatHelpers<ChatMessage>["addToolApprovalResponse"];
+  sendMessage?: UseChatHelpers<ChatMessage>["sendMessage"];
   chatId: string;
   message: ChatMessage;
   vote: Vote | undefined;
@@ -491,6 +494,29 @@ const PurePreviewMessage = ({
           : [];
       });
 
+      // Owner approvals the agent asked for (approvalRequest). They are stored
+      // in the same queue as the Missions page, so either place can decide them.
+      const ownerApprovals = activityParts.flatMap((item) => {
+        if (item.type !== "tool-approvalRequest") {
+          return [];
+        }
+        const { output, input } = item as {
+          input?: { summary?: unknown };
+          output?: { approvalId?: unknown };
+        };
+        const approvalId = output?.approvalId;
+        return typeof approvalId === "string"
+          ? [
+              {
+                approvalId,
+                key: item.toolCallId,
+                summary:
+                  typeof input?.summary === "string" ? input.summary : "",
+              },
+            ]
+          : [];
+      });
+
       return (
         <div className="flex w-full flex-col gap-2" key={key}>
           <ActivityTrace parts={activityParts} streaming={isLoading} />
@@ -508,6 +534,14 @@ const PurePreviewMessage = ({
                 approvalId={approvalId}
               />
             </div>
+          ))}
+          {ownerApprovals.map((approval) => (
+            <OwnerApprovalCard
+              approvalId={approval.approvalId}
+              fallbackSummary={approval.summary}
+              key={approval.key}
+              sendMessage={sendMessage}
+            />
           ))}
           {connectionUrls.map((url) => (
             <a
