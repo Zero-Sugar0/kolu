@@ -3,6 +3,7 @@ import { eq } from "drizzle-orm";
 import { getLanguageModel } from "@/lib/ai/providers";
 import { db } from "@/lib/db/queries";
 import { meeting } from "@/lib/db/schema";
+import { actionsSummary } from "@/lib/meetings/think-actions";
 import { verifyMeetingThinkToken } from "@/lib/meetings/think-auth";
 import {
   chatChunk,
@@ -23,6 +24,7 @@ const MEETING_GUIDE = [
   "You can use tools: the owner's connected apps, create_task, get_business_facts, send_meeting_chat and leave_meeting.",
   "Use a tool when it is needed to answer or to do what was asked. Before a slow tool, say one short line such as 'Let me check.'",
   "Leave the meeting only when asked. Put links and long lists in the meeting chat instead of speaking them.",
+  "Say that something was done only when a tool result or an action record shows it. If a tool failed, say so.",
 ].join(" ");
 
 export async function POST(
@@ -53,7 +55,11 @@ export async function POST(
     stream?: boolean;
   };
   const messages: ModelMessage[] = toModelMessages(body.messages);
-  const system = [MEETING_GUIDE, systemPromptOf(body.messages)]
+  const system = [
+    MEETING_GUIDE,
+    systemPromptOf(body.messages),
+    actionsSummary(row.actions),
+  ]
     .filter(Boolean)
     .join("\n\n");
   const tools = await meetingThinkTools(row.userId, row.id);
