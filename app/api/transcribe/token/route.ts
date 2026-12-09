@@ -33,20 +33,31 @@ export async function POST() {
     });
     const data = (await response.json().catch(() => null)) as {
       access_token?: string;
+      err_code?: string;
+      err_msg?: string;
     } | null;
     if (!(response.ok && data?.access_token)) {
-      return NextResponse.json(
-        { error: "Could not start transcription." },
-        { status: 502 }
-      );
+      // Log what Deepgram said, never the key. The owner sees a clear message.
+      console.error("[transcribe] Deepgram grant failed", {
+        errCode: data?.err_code ?? null,
+        status: response.status,
+      });
+      const error =
+        response.status === 401 || data?.err_code === "FORBIDDEN"
+          ? "The Deepgram key needs Member permission to start transcription."
+          : "Could not start transcription. Try again in a moment.";
+      return NextResponse.json({ error }, { status: 502 });
     }
     return NextResponse.json(
       { token: data.access_token },
       { headers: { "Cache-Control": "no-store" } }
     );
-  } catch {
+  } catch (error) {
+    console.error("[transcribe] Deepgram grant request threw", {
+      errorName: error instanceof Error ? error.name : "UnknownError",
+    });
     return NextResponse.json(
-      { error: "Could not start transcription." },
+      { error: "Could not start transcription. Try again in a moment." },
       { status: 502 }
     );
   }
