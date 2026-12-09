@@ -20,6 +20,7 @@ import {
   type SetStateAction,
   useCallback,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
 } from "react";
@@ -396,6 +397,21 @@ function PureMultimodalInput({
     setSlashOpen(false);
   }, []);
 
+  // Where the textarea sits inside the input row, so the overlay lines up with it.
+  const [overlayBox, setOverlayBox] = useState({ left: 0, top: 0, width: 0 });
+  // biome-ignore lint/correctness/useExhaustiveDependencies: re-measure whenever the text changes, since the box can move.
+  useLayoutEffect(() => {
+    const el = textareaRef.current;
+    if (!(dictation.active && el)) {
+      return;
+    }
+    setOverlayBox({
+      left: el.offsetLeft,
+      top: el.offsetTop,
+      width: el.offsetWidth,
+    });
+  }, [dictation.active, dictation.interim, input]);
+
   const startDictation = useCallback(() => {
     dictation.start(input);
   }, [dictation.start, input]);
@@ -551,40 +567,43 @@ function PureMultimodalInput({
             ))}
           </div>
         )}
-        <div className="relative">
-          {dictation.active ? (
-            // While dictating, this layer draws the text so the still-changing
-            // words can look faint and italic. The textarea keeps the caret.
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute inset-0 overflow-hidden whitespace-pre-wrap break-words text-[13px] leading-relaxed px-4 pt-3.5 pb-1.5"
-              data-testid="dictation-preview"
-            >
-              {input}
-              {dictation.interim ? (
-                <span className="text-muted-foreground/60 italic">
-                  {input && !/\s$/.test(input) ? " " : ""}
-                  {dictation.interim}
-                </span>
-              ) : null}
-            </div>
-          ) : null}
-          <PromptInputTextarea
-            className={cn(
-              "min-h-24 text-[13px] leading-relaxed px-4 pt-3.5 pb-1.5 placeholder:text-muted-foreground/35",
-              dictation.active && "text-transparent caret-foreground"
-            )}
-            data-testid="multimodal-input"
-            onChange={handleInput}
-            onKeyDown={handleTextareaKeyDown}
-            placeholder={
-              editingMessage ? "Edit your message..." : "Ask anything..."
-            }
-            readOnly={dictation.active}
-            ref={textareaRef}
-            value={input}
-          />
-        </div>
+        {dictation.active ? (
+          // Draws the still-changing words faintly, over the textarea, which keeps
+          // the caret and the layout. It is placed on the textarea's box.
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute whitespace-pre-wrap break-words px-4 pt-3.5 pb-1.5 text-left text-[13px] leading-relaxed text-foreground"
+            data-testid="dictation-preview"
+            style={{
+              left: overlayBox.left,
+              top: overlayBox.top,
+              width: overlayBox.width,
+            }}
+          >
+            {input}
+            {dictation.interim ? (
+              <span className="text-muted-foreground/60 italic">
+                {input && !/\s$/.test(input) ? " " : ""}
+                {dictation.interim}
+              </span>
+            ) : null}
+          </div>
+        ) : null}
+        <PromptInputTextarea
+          className={cn(
+            "min-h-24 text-left text-[13px] leading-relaxed px-4 pt-3.5 pb-1.5 placeholder:text-muted-foreground/35",
+            dictation.active && "text-transparent caret-foreground"
+          )}
+          data-testid="multimodal-input"
+          onChange={handleInput}
+          onKeyDown={handleTextareaKeyDown}
+          placeholder={
+            editingMessage ? "Edit your message..." : "Ask anything..."
+          }
+          readOnly={dictation.active}
+          ref={textareaRef}
+          value={input}
+        />
         <PromptInputFooter className="px-3 pb-3">
           {dictation.active ? (
             <DictationBar
