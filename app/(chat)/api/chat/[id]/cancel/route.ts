@@ -51,7 +51,7 @@ export async function POST(
   if (latest?.runId) {
     // A run that already finished cannot be cancelled. That is not an error.
     const cancelled = await getRun(latest.runId)
-      .cancel()
+      .cancel({ cancelReason: "Stopped by the owner from the chat." })
       .then(
         () => true,
         () => false

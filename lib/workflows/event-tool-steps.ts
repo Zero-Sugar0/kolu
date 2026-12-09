@@ -5,14 +5,17 @@ import {
   getPreferredChannelForUser,
   postChannelUpdate,
 } from "@/lib/channels/bot";
-import { db, saveMessages } from "@/lib/db/queries";
+import { db, upsertMessage } from "@/lib/db/queries";
 import { composioTriggerEvent } from "@/lib/db/schema";
 import { wakeMissionsForEvent } from "@/lib/missions/wake";
+import { deterministicUuid } from "@/lib/workflows/ids";
+import { withStepErrors } from "@/lib/workflows/step-errors";
 import {
   settleToolOutput,
   type ToolManifestEntry,
   type ToolStepResult,
 } from "@/lib/workflows/tool-bridge";
+import { runToolOnce } from "@/lib/workflows/tool-ledger";
 
 // Steps for a durable event run. Each step rebuilds the event tools from plain
 // values, so no closure or client object crosses the workflow boundary. This
@@ -31,22 +34,24 @@ export async function resolveEventToolManifestStep({
 }): Promise<ToolManifestEntry[]> {
   "use step";
 
-  const tools = await eventTools(userId, chatId);
-  return Promise.all(
-    Object.entries(tools).map(async ([name, tool]) => {
-      const description =
-        typeof tool.description === "function"
-          ? tool.description({ context: undefined })
-          : tool.description;
-      const rawSchema = asSchema(tool.inputSchema).jsonSchema as unknown;
-      const inputSchema = (
-        typeof rawSchema === "function"
-          ? await (rawSchema as () => unknown)()
-          : await rawSchema
-      ) as Record<string, unknown>;
-      return { description: description ?? "", inputSchema, name };
-    })
-  );
+  return await withStepErrors("resolveEventToolManifest", async () => {
+    const tools = await eventTools(userId, chatId);
+    return Promise.all(
+      Object.entries(tools).map(async ([name, tool]) => {
+        const description =
+          typeof tool.description === "function"
+            ? tool.description({ context: undefined })
+            : tool.description;
+        const rawSchema = asSchema(tool.inputSchema).jsonSchema as unknown;
+        const inputSchema = (
+          typeof rawSchema === "function"
+            ? await (rawSchema as () => unknown)()
+            : await rawSchema
+        ) as Record<string, unknown>;
+        return { description: description ?? "", inputSchema, name };
+      })
+    );
+  });
 }
 
 export async function runEventToolStep(args: {
@@ -84,14 +89,19 @@ export async function runEventToolStep(args: {
   // escaped the step would retry the whole step, and a tool with side effects
   // would run again.
   try {
-    const raw = await tool.execute(
-      input as never,
-      {
-        messages: [],
-        toolCallId: args.toolCallId,
-      } as never
-    );
-    return { modelOutput: null, output: await settleToolOutput(raw) };
+    // The ledger makes a mutating tool run once even if its step is replayed.
+    const { execute } = tool;
+    const output = await runToolOnce(args.toolName, async () => {
+      const raw = await execute(
+        input as never,
+        {
+          messages: [],
+          toolCallId: args.toolCallId,
+        } as never
+      );
+      return await settleToolOutput(raw);
+    });
+    return { modelOutput: null, output };
   } catch (error) {
     return {
       modelOutput: null,
@@ -101,6 +111,9 @@ export async function runEventToolStep(args: {
     };
   }
 }
+
+// Like the chat tool step, an event tool step is never retried by the workflow.
+runEventToolStep.maxRetries = 0;
 
 // Wakes the owner's missions that are waiting for something this event carries.
 // A failure here never fails the event run, so it returns no wakes instead.
@@ -144,20 +157,30 @@ export async function finishEventStep({
 }) {
   "use step";
 
+  // A replayed step must not write a second message or post to the channel
+  // again. The row is "processed" or "failed" once an earlier attempt finished.
+  const [previous] = await db
+    .select({ status: composioTriggerEvent.status })
+    .from(composioTriggerEvent)
+    .where(eq(composioTriggerEvent.id, eventId))
+    .limit(1);
+  const alreadyFinished =
+    previous?.status === "processed" || previous?.status === "failed";
+
   if (reply !== undefined) {
-    await saveMessages({
-      messages: [
-        {
-          attachments: [],
-          chatId,
-          createdAt: new Date(),
-          id: crypto.randomUUID(),
-          parts: [{ text: `**${triggerSlug}**\n\n${reply}`, type: "text" }],
-          role: "assistant",
-        },
-      ],
+    await upsertMessage({
+      message: {
+        attachments: [],
+        chatId,
+        createdAt: new Date(),
+        id: deterministicUuid(`event-message:${eventId}`),
+        parts: [{ text: `**${triggerSlug}**\n\n${reply}`, type: "text" }],
+        role: "assistant",
+      },
     });
-    const preferredChannel = await getPreferredChannelForUser(userId);
+    const preferredChannel = alreadyFinished
+      ? null
+      : await getPreferredChannelForUser(userId);
     if (preferredChannel) {
       try {
         await postChannelUpdate({
