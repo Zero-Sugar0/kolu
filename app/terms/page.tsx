@@ -2,16 +2,16 @@ import type { Metadata } from "next";
 import { LegalPage, type LegalSection } from "@/components/legal/legal-page";
 
 export const metadata: Metadata = {
-  description: "The terms that apply when you use Kolu.",
-  title: "Terms of Service | Kolu",
+  description: "The terms that apply when you use Yed.",
+  title: "Terms of Service | Yed",
 };
 
 const sections: LegalSection[] = [
   {
     body: [
       <p key="a">
-        By creating an account or using Kolu, you agree to these Terms and to
-        our Privacy Policy. If you use Kolu for a business, you confirm you can
+        By creating an account or using Yed, you agree to these Terms and to
+        our Privacy Policy. If you use Yed for a business, you confirm you can
         bind that business to these Terms.
       </p>,
     ],
@@ -21,7 +21,7 @@ const sections: LegalSection[] = [
   {
     body: [
       <p key="a">
-        Kolu is a business teammate. It can research, follow up, join
+        Yed is a business teammate. It can research, follow up, join
         conversations, place calls, join meetings, use a browser, and act inside
         the apps you connect to it. Features depend on your plan and on the
         connections you choose.
@@ -45,13 +45,13 @@ const sections: LegalSection[] = [
   {
     body: [
       <p key="a">
-        When you connect an app or channel, you authorize Kolu to read and act
+        When you connect an app or channel, you authorize Yed to read and act
         in it on your behalf, within the permissions you grant. You are
-        responsible for the instructions you give and for what Kolu does with
+        responsible for the instructions you give and for what Yed does with
         them.
       </p>,
       <p key="b">
-        Kolu uses AI and can make mistakes. Review anything important before you
+        Yed uses AI and can make mistakes. Review anything important before you
         act on it, especially messages to customers, payments, legal or
         financial matters, and anything that cannot be undone.
       </p>,
@@ -61,7 +61,7 @@ const sections: LegalSection[] = [
   },
   {
     body: [
-      <p key="a">You must not use Kolu to:</p>,
+      <p key="a">You must not use Yed to:</p>,
       <ul className="list-disc space-y-1 pl-5" key="b">
         <li>break the law or infringe anyone's rights;</li>
         <li>
@@ -84,7 +84,7 @@ const sections: LegalSection[] = [
     body: [
       <p key="a">
         New accounts start with a free trial of [trial length]. After the trial,
-        you need a paid plan to keep using Kolu. Plans are billed monthly in
+        you need a paid plan to keep using Yed. Plans are billed monthly in
         advance through Polar, our merchant of record, which handles payment and
         taxes. Each plan includes an allowance of calls, browser time, meeting
         hours and mission cycles, as listed on the pricing page.
@@ -106,8 +106,8 @@ const sections: LegalSection[] = [
   {
     body: [
       <p key="a">
-        Kolu, its software, design and brand belong to [company name] and its
-        licensors. You keep the rights to the content you give Kolu. You allow
+        Yed, including its software, design and brand, belongs to Yed and its
+        licensors. You keep the rights to the content you give Yed. You allow
         us to process that content only to provide, secure and support the
         service.
       </p>,
@@ -118,7 +118,7 @@ const sections: LegalSection[] = [
   {
     body: [
       <p key="a">
-        Kolu relies on third-party services, such as app connectors, messaging
+        Yed relies on third-party services, such as app connectors, messaging
         providers, telephony, meeting providers, AI model providers and payment
         processing. We are not responsible for their availability or for changes
         they make.
@@ -130,7 +130,7 @@ const sections: LegalSection[] = [
   {
     body: [
       <p key="a">
-        We work to keep Kolu available, but we do not promise it will be
+        We work to keep Yed available, but we do not promise it will be
         uninterrupted or error-free. We may change or add features. If we make a
         material change that affects you, we will tell you before it applies.
       </p>,
@@ -152,13 +152,13 @@ const sections: LegalSection[] = [
   {
     body: [
       <p key="a">
-        Kolu is provided as is, to the extent the law allows. To the extent the
-        law allows, [company name] is not liable for indirect or consequential
+        Yed is provided as is, to the extent the law allows. To the extent the
+        law allows, Yed is not liable for indirect or consequential
         losses, and its total liability is limited to the fees you paid in the
         12 months before the claim.
       </p>,
       <p key="b">
-        You agree to cover losses caused by your misuse of Kolu or your breach
+        You agree to cover losses caused by your misuse of Yed or your breach
         of these Terms.
       </p>,
     ],
@@ -193,7 +193,7 @@ export default function Page() {
     <LegalPage
       intro={
         <p>
-          These terms explain how Kolu works and what we expect from you when
+          These terms explain how Yed works and what we expect from you when
           you use it.
         </p>
       }

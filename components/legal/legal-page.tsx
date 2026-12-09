@@ -20,7 +20,7 @@ export function LegalPage({
       <header className="border-border/60 border-b">
         <div className="mx-auto flex max-w-3xl items-center justify-between gap-4 px-4 py-4 sm:px-6">
           <Link className="font-semibold tracking-tight" href="/">
-            Kolu
+            Yed
           </Link>
           <nav className="flex items-center gap-4 text-sm">
             <Link className="underline-offset-4 hover:underline" href="/terms">

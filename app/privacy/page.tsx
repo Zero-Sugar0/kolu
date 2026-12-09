@@ -2,16 +2,16 @@ import type { Metadata } from "next";
 import { LegalPage, type LegalSection } from "@/components/legal/legal-page";
 
 export const metadata: Metadata = {
-  description: "How Kolu collects, uses, shares and protects your information.",
-  title: "Privacy Policy | Kolu",
+  description: "How Yed collects, uses, shares and protects your information.",
+  title: "Privacy Policy | Yed",
 };
 
 const sections: LegalSection[] = [
   {
     body: [
       <p key="a">
-        [company name] runs Kolu. This policy explains what personal information
-        we handle, why, and what choices you have. It applies to the Kolu
+        Yed runs this service. This policy explains what personal information
+        we handle, why, and what choices you have. It applies to the Yed
         website and app.
       </p>,
     ],
@@ -31,11 +31,11 @@ const sections: LegalSection[] = [
           add, and the working hours and proactive settings you choose.
         </li>
         <li>
-          <strong>Connected apps:</strong> data Kolu reads or sends in the apps
+          <strong>Connected apps:</strong> data Yed reads or sends in the apps
           you connect. Connection tokens are held by the connector provider.
         </li>
         <li>
-          <strong>Channels:</strong> messages you send to Kolu over iMessage,
+          <strong>Channels:</strong> messages you send to Yed over iMessage,
           Telegram, Slack or WhatsApp.
         </li>
         <li>
@@ -60,7 +60,7 @@ const sections: LegalSection[] = [
     body: [
       <ul className="list-disc space-y-1 pl-5" key="a">
         <li>
-          to provide Kolu, including running the agent, connected apps,
+          to provide Yed, including running the agent, connected apps,
           channels, calls and meetings;
         </li>
         <li>
@@ -81,7 +81,7 @@ const sections: LegalSection[] = [
   {
     body: [
       <p key="a">
-        We share information only with service providers that help us run Kolu,
+        We share information only with service providers that help us run Yed,
         and only as far as they need it:
       </p>,
       <ul className="list-disc space-y-1 pl-5" key="b">
@@ -104,7 +104,7 @@ const sections: LegalSection[] = [
   {
     body: [
       <p key="a">
-        While your account is open, we keep its data so Kolu can work for you.
+        While your account is open, we keep its data so Yed can work for you.
         When you close your account, we stop using it and remove it in a purge
         that runs within [retention period] of the request. Some records, such
         as invoices and tax records, are kept for as long as the law requires.
@@ -159,7 +159,7 @@ const sections: LegalSection[] = [
   {
     body: [
       <p key="a">
-        Kolu sets the session cookies needed to keep you signed in. We do not
+        Yed sets the session cookies needed to keep you signed in. We do not
         use advertising trackers. [Confirm before publishing: any analytics
         tools.]
       </p>,
@@ -170,7 +170,7 @@ const sections: LegalSection[] = [
   {
     body: [
       <p key="a">
-        Kolu is for adults. Do not create an account if you are under the age of
+        Yed is for adults. Do not create an account if you are under the age of
         majority where you live.
       </p>,
     ],
@@ -204,7 +204,7 @@ export default function Page() {
     <LegalPage
       intro={
         <p>
-          We collect only what Kolu needs to work for you, and we tell you what
+          We collect only what Yed needs to work for you, and we tell you what
           we do with it.
         </p>
       }
