@@ -216,6 +216,12 @@ function buildCreateBotPayload(
   };
 
   return {
+    // Leave on our own once everyone else has gone, so the bot does not stay
+    // in an empty meeting or keep recording after it ends.
+    automatic_leave: {
+      everyone_left_timeout: { activate_after: null, timeout: 120 },
+      waiting_room_timeout: 1200,
+    },
     bot_name:
       options.botName?.trim().slice(0, 100) || "Yed — Business Teammate",
     chat: {
@@ -372,6 +378,27 @@ async function claimMeetingEnd(id: string, endedAt: Date): Promise<boolean> {
   return updated.length > 0;
 }
 
+const RECALL_ENDED_CODES = [
+  "analysis_done",
+  "call_ended",
+  "done",
+  "fatal",
+  "recording_done",
+];
+
+// The latest status code Recall has for a bot, or null if it cannot be read.
+async function recallBotStatus(botId: string): Promise<string | null> {
+  try {
+    const bot = await recall<{
+      status_changes?: { code?: string }[];
+    }>(`/bot/${encodeURIComponent(botId)}/`);
+    const changes = bot.status_changes ?? [];
+    return changes.at(-1)?.code ?? null;
+  } catch {
+    return null;
+  }
+}
+
 export async function leaveMeeting(userId: string, id: string) {
   const [item] = await db
     .select()
@@ -382,10 +409,23 @@ export async function leaveMeeting(userId: string, id: string) {
     return null;
   }
   if (!["done", "fatal", "call_ended", "left"].includes(item.status)) {
-    await recall(`/bot/${encodeURIComponent(item.botId)}/leave_call/`, {
-      body: "{}",
-      method: "POST",
-    });
+    try {
+      await recall(`/bot/${encodeURIComponent(item.botId)}/leave_call/`, {
+        body: "{}",
+        method: "POST",
+      });
+    } catch (error) {
+      // Recall refuses the command when the bot is not in the call. If its own
+      // status says it has already ended, record that. Otherwise report the real
+      // status so the problem can be seen.
+      const current = await recallBotStatus(item.botId);
+      if (!current || !RECALL_ENDED_CODES.includes(current)) {
+        throw new Error(
+          `Yed could not leave: Recall reports the bot as "${current ?? "unknown"}".`,
+          { cause: error }
+        );
+      }
+    }
     const leftAt = new Date();
     if (await claimMeetingEnd(item.id, leftAt)) {
       await recordMeetingUsage({
