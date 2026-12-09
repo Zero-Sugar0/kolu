@@ -1,6 +1,10 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { chatChunk, toModelMessages } from "@/lib/meetings/think-stream";
+import {
+  chatChunk,
+  systemPromptOf,
+  toModelMessages,
+} from "@/lib/meetings/think-stream";
 
 describe("chatChunk", () => {
   it("frames text as an OpenAI-style server-sent event", () => {
@@ -21,7 +25,7 @@ describe("chatChunk", () => {
 });
 
 describe("toModelMessages", () => {
-  it("keeps plain user, assistant and system turns and joins text parts", () => {
+  it("keeps user and assistant turns and joins text parts", () => {
     const out = toModelMessages([
       { content: "Be brief.", role: "system" },
       { content: "What is overdue?", role: "user" },
@@ -36,10 +40,28 @@ describe("toModelMessages", () => {
       { content: "ignored", role: "tool" },
     ]);
     assert.deepEqual(out, [
-      { content: "Be brief.", role: "system" },
       { content: "What is overdue?", role: "user" },
       { content: "Two tasks are late.", role: "assistant" },
     ]);
+  });
+
+  it("never passes system text inside the messages", () => {
+    const out = toModelMessages([
+      { content: "Be brief.", role: "system" },
+      { content: "Hi", role: "user" },
+    ]);
+    assert.ok(out.every((message) => message.role !== "system"));
+  });
+
+  it("collects system text for the system option", () => {
+    assert.equal(
+      systemPromptOf([
+        { content: "Be brief.", role: "system" },
+        { content: "Hi", role: "user" },
+        { content: "Use plain words.", role: "system" },
+      ]),
+      "Be brief.\n\nUse plain words."
+    );
   });
 
   it("returns nothing for a body without messages", () => {

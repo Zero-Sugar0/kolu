@@ -54,28 +54,42 @@ function textOf(content: unknown): string {
   return "";
 }
 
-// Keeps only the plain conversation turns; anything else is dropped.
-export function toModelMessages(messages: unknown): ModelMessage[] {
+function entries(messages: unknown): { role: unknown; text: string }[] {
   if (!Array.isArray(messages)) {
     return [];
   }
-  const out: ModelMessage[] = [];
+  const out: { role: unknown; text: string }[] = [];
   for (const item of messages) {
     if (!item || typeof item !== "object") {
       continue;
     }
     const { content, role } = item as { content: unknown; role: unknown };
     const text = textOf(content).trim();
-    if (!text) {
-      continue;
+    if (text) {
+      out.push({ role, text });
     }
-    if (role === "system") {
-      out.push({ content: text, role: "system" });
-    } else if (role === "user") {
+  }
+  return out;
+}
+
+// The conversation turns only. System text is not allowed in `messages` by the
+// AI SDK, so it goes through systemPromptOf instead.
+export function toModelMessages(messages: unknown): ModelMessage[] {
+  const out: ModelMessage[] = [];
+  for (const { role, text } of entries(messages)) {
+    if (role === "user") {
       out.push({ content: text, role: "user" });
     } else if (role === "assistant") {
       out.push({ content: text, role: "assistant" });
     }
   }
   return out;
+}
+
+// The system text Deepgram sent, joined for the AI SDK's `system` option.
+export function systemPromptOf(messages: unknown): string {
+  return entries(messages)
+    .filter(({ role }) => role === "system")
+    .map(({ text }) => text)
+    .join("\n\n");
 }
