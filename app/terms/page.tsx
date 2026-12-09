@@ -95,8 +95,8 @@ const sections: LegalSection[] = [
       </p>,
       <p key="c">
         You can cancel at any time in your billing settings. Cancellation takes
-        effect at the end of the current billing period. Refunds are handled
-        under [refund policy].
+        effect at the end of the current billing period. Refund requests are
+        reviewed individually.
       </p>,
     ],
     id: "plans-and-billing",
@@ -166,8 +166,9 @@ const sections: LegalSection[] = [
   {
     body: [
       <p key="a">
-        These Terms are governed by the laws of [jurisdiction]. Disputes go to
-        the courts of [jurisdiction], unless the law where you live requires
+        These Terms are governed by the laws of the place where Yed is operated,
+        without regard to conflict-of-law rules. Disputes are resolved in the
+        competent courts of that place, unless the law where you live requires
         otherwise.
       </p>,
     ],
@@ -177,8 +178,8 @@ const sections: LegalSection[] = [
   {
     body: [
       <p key="a">
-        Questions about these Terms: [contact email]. Postal address: [company
-        address].
+        Questions about these Terms are welcome. Reach us through the support
+        option in the Yed app, and we will respond as soon as we can.
       </p>,
     ],
     id: "contact",

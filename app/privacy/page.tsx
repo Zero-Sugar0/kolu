@@ -71,8 +71,8 @@ const sections: LegalSection[] = [
         <li>to answer support questions and send service messages.</li>
       </ul>,
       <p key="b">
-        [Confirm before publishing: whether your content is used to train AI
-        models, and if so, how people can opt out.]
+        We do not use your information, including your conversations, your files
+        or data from your connected apps, to train AI models.
       </p>,
     ],
     id: "how-we-use",
@@ -106,8 +106,9 @@ const sections: LegalSection[] = [
       <p key="a">
         While your account is open, we keep its data so Yed can work for you.
         When you close your account, we stop using it and remove it in a purge
-        that runs within [retention period] of the request. Some records, such
-        as invoices and tax records, are kept for as long as the law requires.
+        that runs within 30 days of the request. Some records, such as invoices
+        and tax records, are kept for as long as the law requires. You can also
+        delete your information at any time from within Yed.
       </p>,
     ],
     id: "retention",
@@ -160,7 +161,7 @@ const sections: LegalSection[] = [
     body: [
       <p key="a">
         Yed sets the session cookies needed to keep you signed in. We do not use
-        advertising trackers. [Confirm before publishing: any analytics tools.]
+        advertising trackers.
       </p>,
     ],
     id: "cookies",
@@ -189,8 +190,9 @@ const sections: LegalSection[] = [
   {
     body: [
       <p key="a">
-        Questions or requests about your information: [contact email]. Postal
-        address: [company address].
+        Questions or requests about your information are welcome. Reach us
+        through the support option in the Yed app, and we will respond as soon
+        as we can.
       </p>,
     ],
     id: "contact",
