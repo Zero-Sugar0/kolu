@@ -4,12 +4,30 @@ import { toast } from "sonner";
 import { useSWRConfig } from "swr";
 import { useCopyToClipboard } from "usehooks-ts";
 import type { Vote } from "@/lib/db/schema";
+import { type AgentFile, agentFileName } from "@/lib/files/agent-file-view";
 import type { ChatMessage } from "@/lib/types";
 import {
   MessageAction as Action,
   MessageActions as Actions,
 } from "../ai-elements/message";
-import { CopyIcon, PencilEditIcon, ThumbDownIcon, ThumbUpIcon } from "./icons";
+import { downloadAgentFiles } from "./agent-file-card";
+import {
+  CopyIcon,
+  DownloadIcon,
+  PencilEditIcon,
+  ThumbDownIcon,
+  ThumbUpIcon,
+} from "./icons";
+
+function agentFilesOf(message: ChatMessage): AgentFile[] {
+  return message.parts
+    .filter((part) => part.type === "file")
+    .map((part) => ({
+      mediaType: part.mediaType,
+      name: agentFileName(part.url, part.filename),
+      url: part.url,
+    }));
+}
 
 export function PureMessageActions({
   chatId,
@@ -42,6 +60,12 @@ export function PureMessageActions({
     await copyToClipboard(textFromParts);
     toast.success("Copied to clipboard!");
   }, [copyToClipboard, textFromParts]);
+
+  const files = message.role === "user" ? [] : agentFilesOf(message);
+
+  const handleDownload = useCallback(() => {
+    downloadAgentFiles(files);
+  }, [files]);
 
   const handleUpvote = useCallback(() => {
     const upvote = fetch(
@@ -173,6 +197,17 @@ export function PureMessageActions({
         <CopyIcon />
       </Action>
 
+      {files.length > 0 && (
+        <Action
+          className="text-muted-foreground/50 hover:text-foreground"
+          data-testid="message-download"
+          onClick={handleDownload}
+          tooltip={files.length === 1 ? "Download file" : "Download files"}
+        >
+          <DownloadIcon />
+        </Action>
+      )}
+
       <Action
         className="text-muted-foreground/50 hover:text-foreground"
         data-testid="message-upvote"
@@ -203,6 +238,13 @@ export const MessageActions = memo(
       return false;
     }
     if (prevProps.isLoading !== nextProps.isLoading) {
+      return false;
+    }
+    // A file can arrive after the actions first rendered, so compare them too.
+    if (
+      agentFilesOf(prevProps.message).length !==
+      agentFilesOf(nextProps.message).length
+    ) {
       return false;
     }
 
