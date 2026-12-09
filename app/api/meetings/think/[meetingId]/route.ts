@@ -8,6 +8,7 @@ import {
   chatChunk,
   chatCompletion,
   SSE_DONE,
+  systemPromptOf,
   toModelMessages,
 } from "@/lib/meetings/think-stream";
 import { meetingThinkTools } from "@/lib/meetings/think-tools";
@@ -52,6 +53,9 @@ export async function POST(
     stream?: boolean;
   };
   const messages: ModelMessage[] = toModelMessages(body.messages);
+  const system = [MEETING_GUIDE, systemPromptOf(body.messages)]
+    .filter(Boolean)
+    .join("\n\n");
   const tools = await meetingThinkTools(row.userId, row.id);
   const model = getLanguageModel(row.aiModel);
   const id = `chatcmpl-${meetingId}-${Date.now()}`;
@@ -61,7 +65,7 @@ export async function POST(
       messages,
       model,
       stopWhen: stepCountIs(6),
-      system: MEETING_GUIDE,
+      system,
       tools,
     });
     return Response.json(chatCompletion(id, row.aiModel, text));
@@ -71,7 +75,7 @@ export async function POST(
     messages,
     model,
     stopWhen: stepCountIs(6),
-    system: MEETING_GUIDE,
+    system,
     tools,
   });
   const encoder = new TextEncoder();
