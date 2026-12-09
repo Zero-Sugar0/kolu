@@ -67,6 +67,10 @@ import { convertToUIMessages, generateUUID } from "@/lib/utils";
 import { createChatChunkTransform } from "@/lib/workflows/chat-chunks";
 import { durableChatTurn } from "@/lib/workflows/chat-turn";
 import { createTextCheckpointTransform } from "@/lib/workflows/checkpoint-text";
+import {
+  durableChatMaxSteps,
+  isDurableChatEnabled,
+} from "@/lib/workflows/durable-flag";
 import { DURABLE_RUN_HEADER } from "@/lib/workflows/resumable-stream";
 import { bridgeToolManifest } from "@/lib/workflows/tool-bridge";
 import { resolveToolManifestStep } from "@/lib/workflows/tool-steps";
@@ -91,17 +95,6 @@ function getStreamContext() {
 }
 
 export { getStreamContext };
-
-function isDurableChatEnabled() {
-  return process.env.DURABLE_CHAT === "1";
-}
-
-// Steps per durable turn. The legacy path stops after 5 steps; a durable turn
-// can run longer because each step is saved and retried on its own.
-function durableChatMaxSteps() {
-  const configured = Number(process.env.DURABLE_CHAT_MAX_STEPS);
-  return Number.isInteger(configured) && configured > 0 ? configured : 40;
-}
 
 export async function POST(request: Request) {
   let requestBody: PostRequestBody;
