@@ -16,6 +16,7 @@ import { editDocument } from "@/lib/ai/tools/edit-document";
 import { createForgeTools } from "@/lib/ai/tools/forge";
 import { createRoutedForgeTools } from "@/lib/ai/tools/forge-routed";
 import { getWeather } from "@/lib/ai/tools/get-weather";
+import { createInvoiceTools } from "@/lib/ai/tools/invoices";
 import { createKnowledgeTools } from "@/lib/ai/tools/knowledge";
 import { createMeetingTools } from "@/lib/ai/tools/meetings";
 import { createMemoryFileTools } from "@/lib/ai/tools/memory-files";
@@ -72,6 +73,7 @@ export function buildChatTools({
     ...createKnowledgeTools(userId),
     ...createApprovalTools(userId),
     ...createOwnerNotifyTools(userId),
+    ...createInvoiceTools(userId),
     ...createBusinessTools(userId, timeZone),
     ...createProactiveTools(userId),
     ...createMemoryFileTools(userId),
