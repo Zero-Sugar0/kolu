@@ -24,13 +24,6 @@ export const editDocument = ({ session, dataStream }: EditDocumentProps) =>
         return { error: "Forbidden" };
       }
 
-      if (document.kind === "invoice") {
-        return {
-          error:
-            "Invoices are changed through the invoice tools, so the figures always match the record.",
-        };
-      }
-
       if (!document.content) {
         return { error: "Document has no content" };
       }

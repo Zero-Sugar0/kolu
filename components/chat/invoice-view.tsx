@@ -1,7 +1,6 @@
 "use client";
 
 import { parsePartialJson } from "@/lib/invoices/partial-json";
-import { DocumentSkeleton } from "./document-skeleton";
 
 type Line = {
   amount?: string;
@@ -86,7 +85,13 @@ export function InvoiceView({
   const parsed = parsePartialJson(content) as Record<string, unknown> | null;
 
   if (!parsed) {
-    return <DocumentSkeleton artifactKind="invoice" />;
+    return (
+      <div className="flex w-full flex-col gap-4 px-4 py-8 md:px-20 md:py-12">
+        <div className="h-8 w-2/5 animate-pulse rounded-md bg-muted-foreground/10" />
+        <div className="h-4 w-full animate-pulse rounded-md bg-muted-foreground/10" />
+        <div className="h-4 w-3/4 animate-pulse rounded-md bg-muted-foreground/10" />
+      </div>
+    );
   }
 
   if (parsed.kind === "invoice-error") {
