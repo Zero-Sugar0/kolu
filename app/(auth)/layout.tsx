@@ -21,7 +21,7 @@ export default function AuthLayout({
         <div className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center gap-10">
           <div className="flex flex-col gap-2">
             <div className="mb-2 flex size-9 items-center justify-center rounded-full bg-white p-1 ring-1 ring-border/50">
-              <Image alt="" height={22} src="/kolu-logo.png" width={22} />
+              <Image alt="" height={22} src="/yed-logo.png" width={22} />
             </div>
             {children}
           </div>
@@ -30,8 +30,8 @@ export default function AuthLayout({
 
       <div className="hidden flex-1 flex-col overflow-hidden pl-12 xl:flex">
         <div className="flex items-center gap-2 pt-8 text-[13px] text-muted-foreground/70">
-          <Image alt="" height={20} src="/kolu-logo.png" width={20} />
-          <span className="font-medium text-muted-foreground">Kolu</span>
+          <Image alt="" height={20} src="/yed-logo.png" width={20} />
+          <span className="font-medium text-muted-foreground">Yed</span>
         </div>
         <div className="flex-1 pt-4">
           <Preview />

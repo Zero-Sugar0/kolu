@@ -12,7 +12,7 @@ import { recordBrowserMinute } from "@/lib/browser/usage";
 //
 // userId: the chuskybrowser session owner. It is NOT a tool input. If the model could
 // choose it, the agent could reach any user's tabs, cookies and cards with the key.
-// Kolu is multi-user, so the owner is bound per request from the signed-in session
+// Yed is multi-user, so the owner is bound per request from the signed-in session
 // with runAsChuskyUser (see for-user.ts). CHUSKY_AGENT_USER_ID is not used.
 
 const GATEWAY_URL = "https://chuskybrowser.up.railway.app/v1";

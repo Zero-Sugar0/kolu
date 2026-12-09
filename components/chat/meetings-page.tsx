@@ -101,7 +101,7 @@ export function MeetingsPage() {
     }
   );
   const [meetingUrl, setMeetingUrl] = useState("");
-  const [botName, setBotName] = useState("Kolu — Business Teammate");
+  const [botName, setBotName] = useState("Yed — Business Teammate");
   const [aiModel, setAiModel] = useState<string>(MEETING_MODELS[0].id);
   const [voiceModel, setVoiceModel] = useState<string>(MEETING_VOICES[0].id);
   const [busy, setBusy] = useState(false);
@@ -154,7 +154,7 @@ export function MeetingsPage() {
         }
         setMeetingUrl("");
         await mutate();
-        toast.success("Kolu is preparing to join.");
+        toast.success("Yed is preparing to join.");
       } catch (requestError) {
         toast.error(
           requestError instanceof Error
@@ -182,7 +182,7 @@ export function MeetingsPage() {
           throw new Error(body.error ?? "Could not leave meeting.");
         }
         await mutate();
-        toast.success("Kolu left the meeting.");
+        toast.success("Yed left the meeting.");
       } catch (requestError) {
         toast.error(
           requestError instanceof Error
@@ -234,7 +234,7 @@ export function MeetingsPage() {
               </Badge>
             </div>
             <p className="mt-1 max-w-2xl text-xs leading-5 text-muted-foreground sm:text-sm">
-              Bring Kolu into your meetings to listen, participate, capture
+              Bring Yed into your meetings to listen, participate, capture
               decisions, and organize follow-up.
             </p>
           </div>
@@ -248,7 +248,7 @@ export function MeetingsPage() {
             <div className="min-w-0">
               <h2 className="text-sm font-semibold">Join a meeting</h2>
               <p className="text-xs text-muted-foreground">
-                Choose how Kolu listens and responds.
+                Choose how Yed listens and responds.
               </p>
             </div>
           </div>
@@ -287,7 +287,7 @@ export function MeetingsPage() {
                   ))}
                 </select>
                 <p className="text-[11px] text-muted-foreground">
-                  Powers Kolu’s reasoning and spoken responses.
+                  Powers Yed’s reasoning and spoken responses.
                 </p>
               </div>
               <div className="grid min-w-0 gap-1.5">
@@ -325,8 +325,8 @@ export function MeetingsPage() {
             </div>
             <div className="flex flex-col gap-2 border-t border-border/60 pt-3 sm:flex-row sm:items-center sm:justify-between">
               <p className="max-w-xl text-[11px] leading-4 text-muted-foreground">
-                Kolu identifies itself as an AI participant. The host may need
-                to admit it. Notify attendees and follow applicable
+                Yed identifies itself as an AI participant. The host may need to
+                admit it. Notify attendees and follow applicable
                 recording-consent rules.
               </p>
               <Button
@@ -543,7 +543,7 @@ export function MeetingsPage() {
         </section>
 
         <p className="pb-2 text-[10px] leading-4 text-muted-foreground">
-          Meetings and transcripts are private to your account. Kolu is an AI
+          Meetings and transcripts are private to your account. Yed is an AI
           participant and does not impersonate a human attendee.
         </p>
       </div>

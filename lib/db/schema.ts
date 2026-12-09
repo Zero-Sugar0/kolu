@@ -642,7 +642,7 @@ export const channelConnection = pgTable(
 
 export type ChannelConnection = InferSelectModel<typeof channelConnection>;
 
-// Ties a message on a messaging platform to the Kolu message it became, so a
+// Ties a message on a messaging platform to the Yed message it became, so a
 // reaction, edit or deletion on the platform can find the right message.
 export const channelMessageLink = pgTable(
   "ChannelMessageLink",
@@ -727,7 +727,7 @@ export const channelLinkAttempt = pgTable(
   ]
 );
 
-// Missions: goals Kolu runs end to end. A mission is one durable workflow run.
+// Missions: goals Yed runs end to end. A mission is one durable workflow run.
 // Its rules decide what it may do alone; anything else waits in the approval queue.
 export type MissionRulesJson = {
   autoApprove: string[];

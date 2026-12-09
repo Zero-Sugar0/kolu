@@ -5,7 +5,7 @@ import type { ChannelProvider } from "@/lib/channels/providers";
 import { db, voteMessage } from "@/lib/db/queries";
 import { channelMessageLink, message, vote } from "@/lib/db/schema";
 
-// Keeps the link between a platform message and the Kolu message it became.
+// Keeps the link between a platform message and the Yed message it became.
 // Reactions, edits and deletions on the platform act on the linked message.
 
 export async function linkChannelMessage(input: {
@@ -72,7 +72,7 @@ export async function clearReactionFeedback(input: {
     );
 }
 
-// An edit on the platform replaces the text of the user's message in Kolu.
+// An edit on the platform replaces the text of the user's message in Yed.
 // The agent does not answer again: an edit is a correction, not a new request.
 export async function replaceLinkedUserText(input: {
   messageId: string;
@@ -84,7 +84,7 @@ export async function replaceLinkedUserText(input: {
     .where(eq(message.id, input.messageId));
 }
 
-// A deletion on the platform removes the user's message from Kolu. Votes refer
+// A deletion on the platform removes the user's message from Yed. Votes refer
 // to the message without cascading, so they go first. The link cascades.
 export async function deleteLinkedMessage(messageId: string): Promise<void> {
   await db.delete(vote).where(eq(vote.messageId, messageId));

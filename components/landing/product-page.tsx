@@ -10,7 +10,7 @@ import Link from "next/link";
 const productAreas = [
   {
     description:
-      "Kolu can search the live web, inspect pages, compare competitors, research products and pricing, and gather evidence from multiple sources. It can move through real websites, not just return a list of links.",
+      "Yed can search the live web, inspect pages, compare competitors, research products and pricing, and gather evidence from multiple sources. It can move through real websites, not just return a list of links.",
     detail: "LIVE WEB ACCESS",
     eyebrow: "01 / RESEARCH",
     image: "/product/research.jpg",
@@ -24,7 +24,7 @@ const productAreas = [
   },
   {
     description:
-      "Connect the accounts Kolu needs. Credentials stay in a user-scoped vault, and the agent can use saved access to sign in and complete work without asking you to paste passwords into a conversation.",
+      "Connect the accounts Yed needs. Credentials stay in a user-scoped vault, and the agent can use saved access to sign in and complete work without asking you to paste passwords into a conversation.",
     detail: "PRIVATE BY ACCOUNT",
     eyebrow: "02 / ACCOUNT ACCESS",
     image: "/product/accounts.jpg",
@@ -38,7 +38,7 @@ const productAreas = [
   },
   {
     description:
-      "Kolu can work across more than 2,100 tools and 4,300+ endpoints. That means it can move beyond recommendations to update systems, coordinate workflows, retrieve information and carry out tasks in the services your business already uses.",
+      "Yed can work across more than 2,100 tools and 4,300+ endpoints. That means it can move beyond recommendations to update systems, coordinate workflows, retrieve information and carry out tasks in the services your business already uses.",
     detail: "2,100+ TOOLS · 4,300+ ENDPOINTS",
     eyebrow: "03 / BUSINESS ACTIONS",
     image: "/product/actions.jpg",
@@ -52,7 +52,7 @@ const productAreas = [
   },
   {
     description:
-      "Kolu can research search demand, keyword opportunities, backlinks, search results and competitor signals. It can gather information from the wider web and turn it into a clearer view of where your business can improve its visibility.",
+      "Yed can research search demand, keyword opportunities, backlinks, search results and competitor signals. It can gather information from the wider web and turn it into a clearer view of where your business can improve its visibility.",
     detail: "SEO & MARKET INTELLIGENCE",
     eyebrow: "04 / SEARCH & GROWTH",
     image: "/product/search.jpg",
@@ -66,7 +66,7 @@ const productAreas = [
   },
   {
     description:
-      "You do not have to keep the Kolu app open. Continue the conversation from iMessage, Slack, Telegram and WhatsApp, and bring tasks to your teammate wherever business conversations happen.",
+      "You do not have to keep the Yed app open. Continue the conversation from iMessage, Slack, Telegram and WhatsApp, and bring tasks to your teammate wherever business conversations happen.",
     detail: "MESSAGING, CONNECTED",
     eyebrow: "05 / EVERYDAY CHANNELS",
     image: "/product/channels.jpg",
@@ -77,11 +77,11 @@ const productAreas = [
       "Send instructions and receive useful updates",
       "Keep the same business context close across conversations",
     ],
-    title: "Talk to Kolu from the channels you already use.",
+    title: "Talk to Yed from the channels you already use.",
   },
   {
     description:
-      "Kolu can join live meetings on Google Meet, Zoom, Webex and more. It can follow the discussion, participate as an AI attendee, share relevant input and help turn what was discussed into clear next steps.",
+      "Yed can join live meetings on Google Meet, Zoom, Webex and more. It can follow the discussion, participate as an AI attendee, share relevant input and help turn what was discussed into clear next steps.",
     detail: "MEETINGS THAT MOVE WORK FORWARD",
     eyebrow: "06 / LIVE MEETINGS",
     image: "/product/meetings.jpg",
@@ -95,7 +95,7 @@ const productAreas = [
   },
   {
     description:
-      "Set up a voice agent for your business to answer inbound calls, or have Kolu place outbound calls for an approved purpose. Calls can follow your business brief, capture what matters and make the outcome available to you.",
+      "Set up a voice agent for your business to answer inbound calls, or have Yed place outbound calls for an approved purpose. Calls can follow your business brief, capture what matters and make the outcome available to you.",
     detail: "A VOICE FOR YOUR BUSINESS",
     eyebrow: "07 / VOICE",
     image: "/product/voice.jpg",
@@ -109,7 +109,7 @@ const productAreas = [
   },
   {
     description:
-      "A mission turns a broad outcome into work that can continue beyond one chat session. Kolu can plan steps, take action, check progress and resume on a schedule—running for hours or days while you focus elsewhere.",
+      "A mission turns a broad outcome into work that can continue beyond one chat session. Yed can plan steps, take action, check progress and resume on a schedule—running for hours or days while you focus elsewhere.",
     detail: "PERSISTENT WORK, WITH YOU IN CONTROL",
     eyebrow: "08 / MISSIONS",
     image: "/product/missions.jpg",
@@ -120,18 +120,18 @@ const productAreas = [
       "Continue through scheduled cycles and check-ins",
       "Pause, resume, adjust or stop a mission when needed",
     ],
-    title: "Give Kolu a goal. Let the work keep moving.",
+    title: "Give Yed a goal. Let the work keep moving.",
   },
 ];
 
 export function ProductPage() {
   return (
-    <main className="kolu-product" id="top">
+    <main className="yed-product" id="top">
       <div className="landing-container">
         <header className="landing-header">
-          <Link aria-label="Kolu home" className="landing-brand" href="/">
-            <Image alt="" height={34} src="/kolu-logo.png" width={34} />
-            <span>Kolu</span>
+          <Link aria-label="Yed home" className="landing-brand" href="/">
+            <Image alt="" height={34} src="/yed-logo.png" width={34} />
+            <span>Yed</span>
           </Link>
           <nav aria-label="Main navigation" className="landing-nav">
             <Link
@@ -154,25 +154,25 @@ export function ProductPage() {
         </header>
 
         <section aria-labelledby="product-title" className="product-hero">
-          <p className="landing-eyebrow font-mono">THE KOLU BUSINESS AGENT</p>
+          <p className="landing-eyebrow font-mono">THE YED BUSINESS AGENT</p>
           <h1 className="text-balance" id="product-title">
             Not another assistant. A teammate that gets things moving.
           </h1>
           <p>
-            Kolu brings research, business tools, conversations and long-running
+            Yed brings research, business tools, conversations and long-running
             execution together—so you can delegate the work, not just ask about
             it. Built for business owners, founders, managers and solo
             entrepreneurs.
           </p>
           <div className="product-hero-actions">
             <Link className="landing-nav-cta" href="/register">
-              Put Kolu to work <ArrowUpRightIcon aria-hidden="true" size={15} />
+              Put Yed to work <ArrowUpRightIcon aria-hidden="true" size={15} />
             </Link>
             <Link className="product-text-link" href="/pricing">
               Explore plans <ArrowRightIcon aria-hidden="true" size={15} />
             </Link>
           </div>
-          <section aria-label="Kolu platform scale" className="product-proof">
+          <section aria-label="Yed platform scale" className="product-proof">
             <div>
               <strong>2,100+</strong>
               <span>business tools</span>
@@ -189,7 +189,7 @@ export function ProductPage() {
         </section>
 
         <section
-          aria-label="Kolu product capabilities"
+          aria-label="Yed product capabilities"
           className="product-area-list"
         >
           {productAreas.map(
@@ -237,7 +237,7 @@ export function ProductPage() {
             <p className="landing-eyebrow font-mono">CAPABILITY WITH CONTROL</p>
             <h2>Powerful actions. Your accounts. Your decisions.</h2>
             <p>
-              Kolu works within the access you provide. Sensitive actions can
+              Yed works within the access you provide. Sensitive actions can
               require your approval, and you stay in control of connected
               accounts, calls and ongoing missions.
             </p>
@@ -260,9 +260,9 @@ export function ProductPage() {
 
         <footer className="landing-footer">
           <div className="landing-footer-main">
-            <Link aria-label="Kolu home" className="landing-brand" href="/">
-              <Image alt="" height={32} src="/kolu-logo.png" width={32} />
-              <span>Kolu</span>
+            <Link aria-label="Yed home" className="landing-brand" href="/">
+              <Image alt="" height={32} src="/yed-logo.png" width={32} />
+              <span>Yed</span>
             </Link>
             <p className="landing-footer-tagline">
               Your business teammate—ready to research, act and follow through.
@@ -275,7 +275,7 @@ export function ProductPage() {
             </nav>
           </div>
           <div className="landing-footer-meta font-mono">
-            <span>© 2026 Kolu</span>
+            <span>© 2026 Yed</span>
             <Link href="#top">Back to top</Link>
           </div>
         </footer>

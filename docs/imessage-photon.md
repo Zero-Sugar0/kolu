@@ -1,7 +1,7 @@
 # iMessage (Photon Beta)
 
-Kolu receives and sends iMessage through Photon's Beta platform. A person links
-their iMessage to their Kolu account by texting Kolu's number, just as Slack and
+Yed receives and sends iMessage through Photon's Beta platform. A person links
+their iMessage to their Yed account by texting Yed's number, just as Slack and
 Telegram linking works.
 
 ## For the operator
@@ -12,24 +12,24 @@ Telegram linking works.
    gives you.
 3. Set these on the deployment:
    - `PHOTON_PROJECT_ID` and `PHOTON_API_KEY`, from the project
-   - `PHOTON_IMESSAGE_NUMBER`, the number from step 2. Kolu shows it to users.
+   - `PHOTON_IMESSAGE_NUMBER`, the number from step 2. Yed shows it to users.
    - `PUBLIC_API_BASE_URL`, this app's public address
 4. In the dashboard, create a webhook destination with the URL
    `<PUBLIC_API_BASE_URL>/api/webhooks/photon`. Subscribe it to
    `message.received`. Photon returns a signing secret (`whsec_...`).
 5. Set `PHOTON_WEBHOOK_SECRET` to that secret, then redeploy.
 
-Kolu's Channels page shows iMessage as "not set up yet" until all of these are
+Yed's Channels page shows iMessage as "not set up yet" until all of these are
 in place. It does not show these steps to users.
 
 ## For users
 
-Open Kolu → Settings → Channels, generate an iMessage code, then text the
-number Kolu shows, and make the first message `link CODE`. Codes expire after
+Open Yed → Settings → Channels, generate an iMessage code, then text the
+number Yed shows, and make the first message `link CODE`. Codes expire after
 10 minutes and work once.
 
 Photon's shared iMessage lines reply only in a conversation that the person
-started, so the first message must come from the person, not from Kolu.
+started, so the first message must come from the person, not from Yed.
 
 ## What iMessage supports on Photon's Beta
 
@@ -37,8 +37,8 @@ Photon's Beta platform supports, on iMessage: text, attachments, voice messages,
 replies, read receipts, and typing indicators. Tapbacks, polls, and message
 effects are only on Photon's Stable platform.
 
-So on iMessage Kolu does not get reaction feedback or the 👀 acknowledgement,
-because they are tapbacks. Kolu skips them without an error. Edits and deletions
+So on iMessage Yed does not get reaction feedback or the 👀 acknowledgement,
+because they are tapbacks. Yed skips them without an error. Edits and deletions
 from the person are not supported on iMessage Beta either.
 
 Incoming files are saved to Vercel Blob and shown in the chat, the same as files
@@ -57,7 +57,7 @@ the link instead.
 
 Photon's webhook is subscribed to `message.received` only. Photon delivers
 reactions, edits, and deletions inside that event where the channel supports
-them, and Kolu handles each one. On Telegram and Slack, feedback, edits and
+them, and Yed handles each one. On Telegram and Slack, feedback, edits and
 deletions work as described for those platforms.
 
 ## Checking it works

@@ -55,7 +55,7 @@ export async function ensureVoiceAccount(
   // Check the encryption key before anything is created at Twilio. A failure
   // after creation would leave a subaccount that nothing here refers to.
   encryptSecret("setup-check");
-  const created = await createSubaccount(`Kolu ${userId.slice(0, 8)}`);
+  const created = await createSubaccount(`Yed ${userId.slice(0, 8)}`);
   const undo = () => closeSubaccount(created.accountSid).catch(() => undefined);
   try {
     await insertVoiceAccount({

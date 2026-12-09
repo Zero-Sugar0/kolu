@@ -37,7 +37,7 @@ export const visibilityBySurface: Record<Surface, ErrorVisibility> = {
   vote: "response",
 };
 
-export class KoluError extends Error {
+export class YedError extends Error {
   type: ErrorType;
   surface: Surface;
   statusCode: number;

@@ -12,14 +12,14 @@ import { CapabilitiesSection } from "./capabilities-section";
 import { FaqSection } from "./faq-section";
 import { FeaturePreview } from "./feature-preview";
 
-export function KoluLandingPage() {
+export function YedLandingPage() {
   return (
-    <main className="kolu-landing bg-background text-foreground" id="top">
+    <main className="yed-landing bg-background text-foreground" id="top">
       <div className="landing-container">
         <header className="landing-header">
-          <Link aria-label="Kolu home" className="landing-brand" href="/">
-            <Image alt="" height={34} src="/kolu-logo.png" width={34} />
-            <span>Kolu</span>
+          <Link aria-label="Yed home" className="landing-brand" href="/">
+            <Image alt="" height={34} src="/yed-logo.png" width={34} />
+            <span>Yed</span>
           </Link>
           <nav aria-label="Main navigation" className="landing-nav">
             <Link
@@ -49,7 +49,7 @@ export function KoluLandingPage() {
               </span>
             </h1>
             <p className="landing-lede">
-              Kolu researches, takes calls, joins meetings and keeps going until
+              Yed researches, takes calls, joins meetings and keeps going until
               the work is done.
             </p>
             <div className="landing-actions">
@@ -62,24 +62,24 @@ export function KoluLandingPage() {
               </Link>
             </div>
             <p className="landing-note">
-              Start with a conversation. Give Kolu a goal to carry forward.
+              Start with a conversation. Give Yed a goal to carry forward.
             </p>
           </div>
 
           <aside
-            aria-label="Kolu agent capabilities"
+            aria-label="Yed agent capabilities"
             className="landing-agent-card"
           >
             <div className="landing-agent-card-head">
               <div className="landing-agent-identity">
                 <Image
-                  alt="Kolu agent mark"
+                  alt="Yed agent mark"
                   height={54}
-                  src="/kolu-logo.png"
+                  src="/yed-logo.png"
                   width={54}
                 />
                 <span>
-                  <strong>Kolu</strong>
+                  <strong>Yed</strong>
                   <small>Business teammate</small>
                 </span>
               </div>
@@ -118,7 +118,7 @@ export function KoluLandingPage() {
         </section>
 
         <FeaturePreview />
-        <section aria-label="Kolu at a glance" className="landing-scale-strip">
+        <section aria-label="Yed at a glance" className="landing-scale-strip">
           <div>
             <strong>2,100+</strong>
             <span>tools to get work done</span>
@@ -132,7 +132,7 @@ export function KoluLandingPage() {
             <span>work that keeps moving</span>
           </div>
           <Link href="/product">
-            Explore what Kolu can do{" "}
+            Explore what Yed can do{" "}
             <ArrowUpRightIcon aria-hidden="true" size={15} />
           </Link>
         </section>
@@ -145,7 +145,7 @@ export function KoluLandingPage() {
           <div className="landing-mission-copy">
             <p className="landing-eyebrow font-mono">Work with a destination</p>
             <h2 className="text-balance" id="mission-title">
-              Give Kolu the outcome. Keep your hands on the bigger picture.
+              Give Yed the outcome. Keep your hands on the bigger picture.
             </h2>
             <p>
               A mission can stay active for hours or days—working through steps,
@@ -212,9 +212,9 @@ export function KoluLandingPage() {
 
         <footer className="landing-footer">
           <div className="landing-footer-main">
-            <Link aria-label="Kolu home" className="landing-brand" href="/">
-              <Image alt="" height={32} src="/kolu-logo.png" width={32} />
-              <span>Kolu</span>
+            <Link aria-label="Yed home" className="landing-brand" href="/">
+              <Image alt="" height={32} src="/yed-logo.png" width={32} />
+              <span>Yed</span>
             </Link>
             <p className="landing-footer-tagline">
               Your business teammate—ready to help work move forward.
@@ -228,7 +228,7 @@ export function KoluLandingPage() {
             </nav>
           </div>
           <div className="landing-footer-meta font-mono">
-            <span>© 2026 Kolu</span>
+            <span>© 2026 Yed</span>
             <Link href="#top">Back to top</Link>
           </div>
         </footer>

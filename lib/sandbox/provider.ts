@@ -29,7 +29,7 @@ export function getRuntime(runtimeId: string): Promise<ComputerRuntime> {
 
 export async function getWorkspaceVolume() {
   const provider = getComputerProvider();
-  const volumeName = process.env.COMPUTER_VOLUME_NAME ?? "kolu-workspaces";
+  const volumeName = process.env.COMPUTER_VOLUME_NAME ?? "yed-workspaces";
   let initial: Awaited<ReturnType<typeof provider.v2.volumes.get>>;
   try {
     initial = await provider.v2.volumes.get(volumeName, { create: true });
@@ -88,7 +88,7 @@ export async function createRuntime({
 }): Promise<ComputerRuntime> {
   const provider = getComputerProvider();
   const subpath = getWorkspaceSubpath(userId, workspaceId);
-  const providerName = `kolu-${
+  const providerName = `yed-${
     name
       .replace(/[^A-Za-z0-9._-]+/g, "-")
       .replace(/^-+|-+$/g, "")
@@ -97,13 +97,13 @@ export async function createRuntime({
 
   const sandbox = await provider.v2.create(undefined, {
     // Attached volumes cannot pause; stop/start preserves the volume. Idle
-    // stop releases compute; Kolu explicitly starts stopped runtimes before use.
+    // stop releases compute; Yed explicitly starts stopped runtimes before use.
     lifecyclePolicy: {
       idleExpirySeconds: 60 * 60,
       onIdleTimeout: "stop",
       onTimeout: "stop",
       // Daytona enforces a maximum of 24 hours per organization plan.
-      // Kolu can restart the persistent runtime when the lease expires.
+      // Yed can restart the persistent runtime when the lease expires.
       timeoutSeconds: 86_400,
     },
     name: providerName,
