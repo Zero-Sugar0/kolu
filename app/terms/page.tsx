@@ -82,11 +82,11 @@ const sections: LegalSection[] = [
   {
     body: [
       <p key="a">
-        New accounts start with a free trial of [trial length]. After the trial,
-        you need a paid plan to keep using Yed. Plans are billed monthly in
-        advance through Polar, our merchant of record, which handles payment and
-        taxes. Each plan includes an allowance of calls, browser time, meeting
-        hours and mission cycles, as listed on the pricing page.
+        New accounts start with a free trial of 7 days. After the trial, you
+        need a paid plan to keep using Yed. Plans are billed monthly in advance
+        through Polar, our merchant of record, which handles payment and taxes.
+        Each plan includes an allowance of calls, browser time, meeting hours
+        and mission cycles, as listed on the pricing page.
       </p>,
       <p key="b">
         Usage above your allowance is billed at the rates on the pricing page:
