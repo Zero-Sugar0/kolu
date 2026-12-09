@@ -13,11 +13,13 @@ import { toPersistedParts } from "@/lib/ai/persisted-parts";
 import { getAppsAgentTools } from "@/lib/ai/tools/apps";
 import type { ChatMessage } from "@/lib/types";
 import { createChatChunkTransform } from "@/lib/workflows/chat-chunks";
+import { logStepEvent, withStepErrors } from "@/lib/workflows/step-errors";
 import {
   settleToolOutput,
   type ToolManifestEntry,
   type ToolStepResult,
 } from "@/lib/workflows/tool-bridge";
+import { runToolOnce } from "@/lib/workflows/tool-ledger";
 
 // Steps below run with full Node.js access. Each one rebuilds the chat tools
 // from the serializable context, so no closure has to cross the workflow
@@ -51,23 +53,25 @@ export async function resolveToolManifestStep(
 ): Promise<ToolManifestEntry[]> {
   "use step";
 
-  const tools = await buildToolsForStep(context, null);
-  return Promise.all(
-    Object.entries(tools).map(async ([name, tool]) => {
-      const description =
-        typeof tool.description === "function"
-          ? tool.description({ context: undefined })
-          : tool.description;
-      // The schema is a value, a promise, or a function, so resolve it here.
-      const rawSchema = asSchema(tool.inputSchema).jsonSchema as unknown;
-      const inputSchema = (
-        typeof rawSchema === "function"
-          ? await (rawSchema as () => unknown)()
-          : await rawSchema
-      ) as Record<string, unknown>;
-      return { description: description ?? "", inputSchema, name };
-    })
-  );
+  return await withStepErrors("resolveToolManifest", async () => {
+    const tools = await buildToolsForStep(context, null);
+    return Promise.all(
+      Object.entries(tools).map(async ([name, tool]) => {
+        const description =
+          typeof tool.description === "function"
+            ? tool.description({ context: undefined })
+            : tool.description;
+        // The schema is a value, a promise, or a function, so resolve it here.
+        const rawSchema = asSchema(tool.inputSchema).jsonSchema as unknown;
+        const inputSchema = (
+          typeof rawSchema === "function"
+            ? await (rawSchema as () => unknown)()
+            : await rawSchema
+        ) as Record<string, unknown>;
+        return { description: description ?? "", inputSchema, name };
+      })
+    );
+  });
 }
 
 export async function runChatToolStep(args: {
@@ -115,24 +119,28 @@ export async function runChatToolStep(args: {
     // with side effects (a saved document, a sent message) would run again.
     let output: unknown;
     try {
-      const raw = await tool.execute(
-        input as never,
-        {
-          messages: [],
-          toolCallId: args.toolCallId,
-        } as never
-      );
-      // A tool that yields progress (the sub-agents do) shows each value as it
-      // comes. The last value is the result the model sees.
-      output = await settleToolOutput(raw, (item) => {
-        pendingWrites.push(
-          writer.write({
-            output: item,
-            preliminary: true,
+      // The ledger makes a mutating tool run once even if its step is replayed.
+      const { execute } = tool;
+      output = await runToolOnce(args.toolName, async () => {
+        const raw = await execute(
+          input as never,
+          {
+            messages: [],
             toolCallId: args.toolCallId,
-            type: "tool-output-available",
-          } as UIMessageChunk)
+          } as never
         );
+        // A tool that yields progress (the sub-agents do) shows each value as
+        // it comes. The last value is the result the model sees.
+        return await settleToolOutput(raw, (item) => {
+          pendingWrites.push(
+            writer.write({
+              output: item,
+              preliminary: true,
+              toolCallId: args.toolCallId,
+              type: "tool-output-available",
+            } as UIMessageChunk)
+          );
+        });
       });
     } catch (error) {
       return {
@@ -155,6 +163,10 @@ export async function runChatToolStep(args: {
     writer.releaseLock();
   }
 }
+
+// A tool step is never retried by the workflow. A retry would run the tool a
+// second time, and a tool that failed already returns its error to the model.
+runChatToolStep.maxRetries = 0;
 
 // Saves the finished assistant reply. It reads the run's own stream, which
 // holds every chunk the model and tools wrote, and turns it into one UI message.
@@ -202,6 +214,12 @@ export async function persistDurableReply(
       type: "text" as const,
     },
   ];
+
+  logStepEvent("info", "chat.reply.saved", {
+    chatId: args.chatId,
+    runId: args.runId,
+    status: args.status,
+  });
 
   await upsertMessage({
     message: {

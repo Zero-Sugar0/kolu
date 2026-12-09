@@ -667,6 +667,23 @@ export type ComposioTriggerEvent = InferSelectModel<
   typeof composioTriggerEvent
 >;
 
+// One row per mutating tool call in a durable run, keyed by the step ID. A
+// replayed step reads its row instead of running the tool again. A row still
+// "started" means the process stopped mid-call, so the outcome is unknown.
+export const workflowToolCall = pgTable("WorkflowToolCall", {
+  createdAt: timestamp("createdAt").notNull().defaultNow(),
+  id: text("id").primaryKey().notNull(),
+  output: jsonb("output").$type<unknown>(),
+  status: varchar("status", {
+    enum: ["started", "done", "failed"],
+    length: 16,
+  })
+    .notNull()
+    .default("started"),
+  toolName: text("toolName").notNull(),
+  updatedAt: timestamp("updatedAt").notNull().defaultNow(),
+});
+
 export const channelConnection = pgTable(
   "ChannelConnection",
   {
