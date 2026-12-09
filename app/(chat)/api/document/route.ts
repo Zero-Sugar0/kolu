@@ -12,7 +12,7 @@ import { YedError } from "@/lib/errors";
 const documentSchema = z.object({
   content: z.string(),
   isManualEdit: z.boolean().optional(),
-  kind: z.enum(["text", "code", "image", "sheet", "invoice"]),
+  kind: z.enum(["text", "code", "image", "sheet"]),
   title: z.string(),
 });
 
@@ -88,14 +88,6 @@ export async function POST(request: Request) {
 
     if (doc.userId !== session.user.id) {
       return new YedError("forbidden:document").toResponse();
-    }
-
-    // An invoice's figures live in the invoice record. A saved copy must never change them.
-    if (doc.kind === "invoice") {
-      return new YedError(
-        "bad_request:api",
-        "Invoices are changed through the invoice tools, so the figures always match the record."
-      ).toResponse();
     }
   }
 
