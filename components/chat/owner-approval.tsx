@@ -53,11 +53,21 @@ export function OwnerApprovalCard({
         return;
       }
       toast.success(decision === "approved" ? "Approved." : "Rejected.");
+      // Some approvals (from event runs) are carried out by the server on approval.
+      // Tell the agent so it reports the result instead of doing it again.
+      const body = (await response.json().catch(() => null)) as {
+        approval?: { carriedOut?: boolean };
+      } | null;
+      const carriedOut = body?.approval?.carriedOut;
       sendMessage?.({
         text:
-          decision === "approved"
-            ? `Approved: ${summary} Go ahead.`
-            : `Rejected: ${summary} Do not send or do it.`,
+          decision === "rejected"
+            ? `Rejected: ${summary} Do not send or do it.`
+            : carriedOut === true
+              ? `The owner approved this, and it was carried out: ${summary} Do not repeat it. Report the result in one line.`
+              : carriedOut === false
+                ? `The owner approved this, but it could not be carried out: ${summary} Tell the owner what to do next.`
+                : `Approved: ${summary} Go ahead.`,
       });
     },
     [key, mutate, sendMessage, summary]

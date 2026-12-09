@@ -23,7 +23,7 @@ export async function buildEventTools({
   const appTools = await getAppsAgentTools(userId);
   const gatedAppTools: ToolSet = {};
   for (const [name, definition] of Object.entries(appTools)) {
-    gatedAppTools[name] = gateEventTool(userId, name, definition);
+    gatedAppTools[name] = gateEventTool(userId, chatId, name, definition);
   }
   return {
     ...nativeMissionTools(userId, "UTC"),
@@ -38,6 +38,7 @@ export async function buildEventTools({
 // the owner's approval carries it out once (see decideMissionApproval).
 function gateEventTool(
   userId: string,
+  chatId: string,
   name: string,
   definition: unknown
 ): ToolSet[string] {
@@ -54,7 +55,7 @@ function gateEventTool(
       const approval = await createApproval({
         action,
         missionId: null,
-        payload: { input, toolName: name },
+        payload: { chatId, input, toolName: name },
         summary: `${name}: ${JSON.stringify(input).slice(0, 400)}`,
         userId,
       });
