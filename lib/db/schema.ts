@@ -5,6 +5,7 @@ import {
   index,
   integer,
   json,
+  jsonb,
   pgTable,
   primaryKey,
   real,
@@ -497,9 +498,20 @@ export type MeetingActivity = {
   createdAt: string;
 };
 
+// A tool the meeting agent ran, and what came back. The agent is shown these
+// on every reply so it knows what really happened.
+export type MeetingAction = {
+  at: string;
+  args: string;
+  name: string;
+  ok: boolean;
+  result: string;
+};
+
 export const meeting = pgTable(
   "Meeting",
   {
+    actions: jsonb("actions").$type<MeetingAction[]>().notNull().default([]),
     activity: json("activity").$type<MeetingActivity[]>().notNull().default([]),
     aiModel: varchar("aiModel", { length: 100 })
       .notNull()
