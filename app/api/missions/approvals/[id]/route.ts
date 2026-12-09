@@ -8,6 +8,29 @@ const decisionSchema = z.object({
   note: z.string().max(1000).optional(),
 });
 
+export async function GET(
+  _request: Request,
+  { params }: { params: Promise<{ id: string }> }
+) {
+  const session = await auth();
+  if (!session?.user?.id) {
+    return Response.json({ error: "unauthorized" }, { status: 401 });
+  }
+  const { id } = await params;
+  const approval = await getApproval(id);
+  if (!approval || approval.userId !== session.user.id) {
+    return Response.json({ error: "not found" }, { status: 404 });
+  }
+  return Response.json({
+    approval: {
+      action: approval.action,
+      id: approval.id,
+      status: approval.status,
+      summary: approval.summary,
+    },
+  });
+}
+
 export async function POST(
   request: Request,
   { params }: { params: Promise<{ id: string }> }
