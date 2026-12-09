@@ -5,6 +5,7 @@ import {
   index,
   integer,
   json,
+  jsonb,
   pgTable,
   primaryKey,
   real,
@@ -497,10 +498,61 @@ export type MeetingActivity = {
   createdAt: string;
 };
 
+// A tool the meeting agent ran, and what came back. The agent is shown these
+// on every reply so it knows what really happened.
+export type MeetingAction = {
+  at: string;
+  args: string;
+  name: string;
+  ok: boolean;
+  result: string;
+};
+
+// A meeting agent: what Yed is for in a meeting, which brain and voice it uses,
+// the rules it follows, and the apps it may use. Its apps are the only app
+// tools a meeting with this agent gets.
+export const meetingAgent = pgTable(
+  "MeetingAgent",
+  {
+    aiModel: varchar("aiModel", { length: 100 }).notNull(),
+    apps: json("apps").$type<VoiceAgentApp[]>().notNull().default([]),
+    createdAt: timestamp("createdAt", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    greeting: text("greeting").notNull().default(""),
+    id: uuid("id").primaryKey().notNull().defaultRandom(),
+    mayDo: text("mayDo").notNull().default(""),
+    mayNotDo: text("mayNotDo").notNull().default(""),
+    name: varchar("name", { length: 120 }).notNull(),
+    role: text("role").notNull().default(""),
+    updatedAt: timestamp("updatedAt", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    userId: uuid("userId")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    voiceModel: varchar("voiceModel", { length: 80 }).notNull(),
+  },
+  (table) => [index("MeetingAgent_userId_idx").on(table.userId)]
+);
+export type MeetingAgent = InferSelectModel<typeof meetingAgent>;
+
+// Who is in the meeting, from Recall's participant events. The bot itself is
+// never listed.
+export type MeetingParticipant = {
+  id: number;
+  name: string;
+  present: boolean;
+};
+
 export const meeting = pgTable(
   "Meeting",
   {
+    actions: jsonb("actions").$type<MeetingAction[]>().notNull().default([]),
     activity: json("activity").$type<MeetingActivity[]>().notNull().default([]),
+    agentId: uuid("agentId").references(() => meetingAgent.id, {
+      onDelete: "set null",
+    }),
     aiModel: varchar("aiModel", { length: 100 })
       .notNull()
       .default("openai/gpt-6-luna"),
@@ -511,6 +563,10 @@ export const meeting = pgTable(
     error: text("error"),
     id: uuid("id").primaryKey().notNull().defaultRandom(),
     meetingUrl: text("meetingUrl").notNull(),
+    participants: jsonb("participants")
+      .$type<MeetingParticipant[]>()
+      .notNull()
+      .default([]),
     status: varchar("status", { length: 40 }).notNull().default("joining"),
     transcript: json("transcript")
       .$type<MeetingUtterance[]>()

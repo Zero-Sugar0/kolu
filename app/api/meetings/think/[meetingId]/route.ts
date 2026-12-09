@@ -3,6 +3,10 @@ import { eq } from "drizzle-orm";
 import { getLanguageModel } from "@/lib/ai/providers";
 import { db } from "@/lib/db/queries";
 import { meeting } from "@/lib/db/schema";
+import { agentBrief } from "@/lib/meetings/agent-brief";
+import { getMeetingAgent } from "@/lib/meetings/agents";
+import { rosterSummary } from "@/lib/meetings/roster";
+import { actionsSummary } from "@/lib/meetings/think-actions";
 import { verifyMeetingThinkToken } from "@/lib/meetings/think-auth";
 import {
   chatChunk,
@@ -20,9 +24,11 @@ const ENDED = ["done", "fatal", "call_ended", "left"];
 
 const MEETING_GUIDE = [
   "You are speaking in a live meeting, so keep spoken replies to one or two short sentences.",
-  "You can use tools: the owner's connected apps, create_task, get_business_facts, send_meeting_chat and leave_meeting.",
+  "You can use tools: the apps you are given, create_task, get_business_facts, send_meeting_chat and leave_meeting.",
   "Use a tool when it is needed to answer or to do what was asked. Before a slow tool, say one short line such as 'Let me check.'",
   "Leave the meeting only when asked. Put links and long lists in the meeting chat instead of speaking them.",
+  "Say that something was done only when a tool result or an action record shows it. If a tool failed, say so.",
+  "When someone first speaks to you, greet them warmly by first name, for example 'Thanks, Seyyid. Glad to be here.' Keep it short and natural.",
 ].join(" ");
 
 export async function POST(
@@ -52,11 +58,24 @@ export async function POST(
     messages?: unknown;
     stream?: boolean;
   };
+  const agent = row.agentId
+    ? await getMeetingAgent(row.userId, row.agentId)
+    : undefined;
   const messages: ModelMessage[] = toModelMessages(body.messages);
-  const system = [MEETING_GUIDE, systemPromptOf(body.messages)]
+  const system = [
+    MEETING_GUIDE,
+    agentBrief(agent ?? null),
+    systemPromptOf(body.messages),
+    actionsSummary(row.actions),
+    rosterSummary(row.participants, row.transcript.at(-1)?.speaker),
+  ]
     .filter(Boolean)
     .join("\n\n");
-  const tools = await meetingThinkTools(row.userId, row.id);
+  const tools = await meetingThinkTools(
+    row.userId,
+    row.id,
+    agent ? agent.apps.map((app) => app.slug) : undefined
+  );
   const model = getLanguageModel(row.aiModel);
   const id = `chatcmpl-${meetingId}-${Date.now()}`;
 

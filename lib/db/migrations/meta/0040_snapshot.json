@@ -1,5 +1,5 @@
 {
-  "id": "af1a0358-f757-4e03-9f22-13c7e5fb49aa",
+  "id": "e82f650e-b361-449a-8a5e-38888d0dd919",
   "prevId": "530b7f18-3ff0-46c8-959e-6b8378a66fd1",
   "version": "7",
   "dialect": "postgresql",
@@ -1597,6 +1597,13 @@
       "name": "Meeting",
       "schema": "",
       "columns": {
+        "actions": {
+          "name": "actions",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'[]'::jsonb"
+        },
         "activity": {
           "name": "activity",
           "type": "json",
@@ -1900,13 +1907,6 @@
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
-        },
-        "planStallCount": {
-          "name": "planStallCount",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
         },
         "startAt": {
           "name": "startAt",
