@@ -23,6 +23,7 @@ const EXPLICIT: Record<string, MissionAction> = {
 };
 
 const RESEARCH = new Set([
+  "invoiceList",
   "businessReport",
   "computerAccessibilityTree",
   "computerList",
@@ -35,6 +36,7 @@ const RESEARCH = new Set([
   "knowledgeSearch",
   "listMemory",
   "listTasks",
+  "invoiceList",
   "listMemoryFiles",
   "readMemoryFile",
   "sandboxFileLink",
@@ -51,6 +53,11 @@ const RESEARCH = new Set([
 // The agent\'s own bookkeeping, and writes to the owner\'s plan, tasks and memory.
 // Reversible, so they run.
 const DRAFT = new Set([
+  "invoiceCreate",
+  "invoiceMarkSent",
+  "invoicePdf",
+  "invoiceRecordPayment",
+  "invoiceSendRequest",
   "createPlan",
   "createTask",
   "replanSteps",
@@ -60,7 +67,7 @@ const DRAFT = new Set([
 ]);
 
 // Removing the owner's own records always waits for the owner.
-const DELETE = new Set(["deleteMemoryFile", "forgetMemory"]);
+const DELETE = new Set(["deleteMemoryFile", "forgetMemory", "invoiceVoid"]);
 
 // The agent's own machine: running code, driving the desktop, and its files.
 const AGENT_MACHINE = /^(sandbox|computer)/;

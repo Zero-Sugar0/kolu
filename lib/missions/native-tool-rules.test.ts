@@ -36,3 +36,12 @@ describe("classifyNativeTool", () => {
     assert.equal(classifyNativeTool("reachRun"), "commit_terms");
   });
 });
+
+describe("invoice tools", () => {
+  it("runs reads and drafts, and makes voiding wait for the owner", () => {
+    assert.equal(classifyNativeTool("invoiceList"), "research");
+    assert.equal(classifyNativeTool("invoiceCreate"), "draft");
+    assert.equal(classifyNativeTool("invoiceRecordPayment"), "draft");
+    assert.equal(classifyNativeTool("invoiceVoid"), "delete");
+  });
+});
