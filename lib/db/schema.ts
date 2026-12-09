@@ -752,12 +752,14 @@ export const mission = pgTable(
       .notNull()
       .default("nvidia/nemotron-3.5-lightning-free"),
     planId: uuid("planId").references(() => plan.id, { onDelete: "set null" }),
+    // What the mission is waiting for outside the business (a thread, an order,
+    // a ticket). A matching event wakes the mission early.
+    // Cycles in a row that did not move the plan forward. Reaching the limit ends the mission.
+    planStallCount: integer("planStallCount").notNull().default(0),
     rules: json("rules").$type<MissionRulesJson>().notNull(),
     runId: text("runId"),
     // When the owner was last told the mission has stalled, so they are told once a day.
     stallNotifiedAt: timestamp("stallNotifiedAt", { withTimezone: true }),
-    // What the mission is waiting for outside the business (a thread, an order,
-    // a ticket). A matching event wakes the mission early.
     // When a scheduled mission may start. Null means it starts as soon as it is created.
     startAt: timestamp("startAt", { withTimezone: true }),
     status: varchar("status", {
