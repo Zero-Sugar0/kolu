@@ -96,6 +96,8 @@ export function useDictation({
 }) {
   const [phase, setPhase] = useState<Phase>("idle");
   const [stream, setStream] = useState<MediaStream | null>(null);
+  // The words Deepgram is still refining. They are shown faintly, not saved.
+  const [interim, setInterim] = useState("");
   const session = useRef<Session>(emptySession());
   const phaseRef = useRef<Phase>("idle");
   const confirmRef = useRef<() => void>(() => undefined);
@@ -104,9 +106,12 @@ export function useDictation({
   setValueRef.current = setValue;
   onErrorRef.current = onError;
 
+  // The input holds only the confirmed words. The interim words are drawn
+  // separately, so they can look different until the owner confirms.
   const render = useCallback(() => {
     const s = session.current;
-    setValueRef.current(composeText(s.base, s.committed, s.interim));
+    setValueRef.current(composeText(s.base, s.committed, ""));
+    setInterim(s.interim);
   }, []);
 
   const updatePhase = useCallback((next: Phase) => {
@@ -136,6 +141,7 @@ export function useDictation({
     session.current = emptySession();
     session.current.generation = s.generation;
     setStream(null);
+    setInterim("");
     updatePhase("idle");
   }, [updatePhase]);
 
@@ -335,6 +341,7 @@ export function useDictation({
     active: phase !== "idle",
     cancel,
     confirm,
+    interim,
     phase,
     start,
     stream,

@@ -551,18 +551,40 @@ function PureMultimodalInput({
             ))}
           </div>
         )}
-        <PromptInputTextarea
-          className="min-h-24 text-[13px] leading-relaxed px-4 pt-3.5 pb-1.5 placeholder:text-muted-foreground/35"
-          data-testid="multimodal-input"
-          onChange={handleInput}
-          onKeyDown={handleTextareaKeyDown}
-          placeholder={
-            editingMessage ? "Edit your message..." : "Ask anything..."
-          }
-          readOnly={dictation.active}
-          ref={textareaRef}
-          value={input}
-        />
+        <div className="relative">
+          {dictation.active ? (
+            // While dictating, this layer draws the text so the still-changing
+            // words can look faint and italic. The textarea keeps the caret.
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 overflow-hidden whitespace-pre-wrap break-words text-[13px] leading-relaxed px-4 pt-3.5 pb-1.5"
+              data-testid="dictation-preview"
+            >
+              {input}
+              {dictation.interim ? (
+                <span className="text-muted-foreground/60 italic">
+                  {input && !/\s$/.test(input) ? " " : ""}
+                  {dictation.interim}
+                </span>
+              ) : null}
+            </div>
+          ) : null}
+          <PromptInputTextarea
+            className={cn(
+              "min-h-24 text-[13px] leading-relaxed px-4 pt-3.5 pb-1.5 placeholder:text-muted-foreground/35",
+              dictation.active && "text-transparent caret-foreground"
+            )}
+            data-testid="multimodal-input"
+            onChange={handleInput}
+            onKeyDown={handleTextareaKeyDown}
+            placeholder={
+              editingMessage ? "Edit your message..." : "Ask anything..."
+            }
+            readOnly={dictation.active}
+            ref={textareaRef}
+            value={input}
+          />
+        </div>
         <PromptInputFooter className="px-3 pb-3">
           {dictation.active ? (
             <DictationBar
