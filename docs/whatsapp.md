@@ -1,7 +1,7 @@
 # WhatsApp (Meta Business Cloud)
 
-Kolu receives and sends WhatsApp messages through Meta's WhatsApp Business Cloud
-API. A person links their WhatsApp to their Kolu account by messaging Kolu's
+Yed receives and sends WhatsApp messages through Meta's WhatsApp Business Cloud
+API. A person links their WhatsApp to their Yed account by messaging Yed's
 business number, just as on iMessage, Slack and Telegram.
 
 ## For the operator
@@ -15,7 +15,7 @@ business number, just as on iMessage, Slack and Telegram.
    - `WHATSAPP_PHONE_NUMBER_ID` from WhatsApp → API Setup
 3. Choose a random string for `WHATSAPP_VERIFY_TOKEN`.
 4. Set `WHATSAPP_BUSINESS_NUMBER` to the business number people will message.
-   Kolu shows it on the Channels page.
+   Yed shows it on the Channels page.
 5. Deploy, then in Meta under WhatsApp → Configuration set the callback URL to
    `<PUBLIC_API_BASE_URL>/api/webhooks/whatsapp`, set the verify token to
    `WHATSAPP_VERIFY_TOKEN`, and subscribe to the `messages` and `user_id_update`
@@ -31,7 +31,7 @@ the business number are in place. It does not show these steps to users.
 
 ## For users
 
-Open Kolu → Settings → Channels, generate a WhatsApp code, then message the
+Open Yed → Settings → Channels, generate a WhatsApp code, then message the
 business number from your phone and send `link CODE` as the first message. Codes
 expire after 10 minutes and work once.
 
@@ -39,18 +39,18 @@ expire after 10 minutes and work once.
 
 - **Text, Markdown and replies.** Markdown is converted to WhatsApp formatting.
   Messages longer than 4096 characters are split automatically.
-- **Typing and read receipts.** Kolu shows typing while the agent works and marks
+- **Typing and read receipts.** Yed shows typing while the agent works and marks
   the person's message as read. Typing only works after an inbound message, which
   is always the case for a reply.
-- **Reactions.** A thumbs up or down on an agent reply is recorded as feedback. Kolu
+- **Reactions.** A thumbs up or down on an agent reply is recorded as feedback. Yed
   adds 👀 while it works and removes it when the reply is sent.
 - **Photos, documents and voice notes.** Incoming media is downloaded (up to 25 MB
-  on Meta's side, 20 MB on Kolu's) and stored. HEIC photos are converted to JPEG.
+  on Meta's side, 20 MB on Yed's) and stored. HEIC photos are converted to JPEG.
   Voice notes are transcribed with `CHANNEL_TRANSCRIPTION_MODEL`.
 - **Files from the agent.** PDFs, CSVs and text files are sent as documents. WhatsApp
   allows one media item per message, so several files arrive as separate messages.
 - **Edits and deletions.** WhatsApp does not allow editing or deleting messages, so
-  Kolu does not receive those events.
+  Yed does not receive those events.
 
 ## Limits
 

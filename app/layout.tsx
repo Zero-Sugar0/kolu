@@ -12,15 +12,15 @@ export const metadata: Metadata = {
   appleWebApp: {
     capable: true,
     statusBarStyle: "default",
-    title: "Kolu",
+    title: "Yed",
   },
   description:
-    "Kolu is your business teammate: it plans, remembers, researches and gets work done with you.",
+    "Yed is your business teammate: it plans, remembers, researches and gets work done with you.",
   icons: {
-    apple: "/kolu-logo.png",
+    apple: "/yed-logo.png",
   },
   manifest: "/manifest.webmanifest",
-  title: "Kolu — Business teammate",
+  title: "Yed — Business teammate",
 };
 
 export const viewport: Viewport = {

@@ -1,5 +1,5 @@
-import { KoluLandingPage } from "@/components/landing/kolu-landing-page";
+import { YedLandingPage } from "@/components/landing/yed-landing-page";
 
 export default function HomePage() {
-  return <KoluLandingPage />;
+  return <YedLandingPage />;
 }

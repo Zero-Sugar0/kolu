@@ -374,7 +374,7 @@ export const MessageResponse = memo(
   ({ className, children, ...props }: MessageResponseProps) => (
     <Streamdown
       className={cn(
-        "kolu-markdown size-full [&>*:first-child]:mt-0 [&>*:last-child]:mb-0",
+        "yed-markdown size-full [&>*:first-child]:mt-0 [&>*:last-child]:mb-0",
         className
       )}
       components={markdownComponents}

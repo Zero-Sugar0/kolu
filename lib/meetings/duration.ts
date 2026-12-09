@@ -1,4 +1,4 @@
-// Time Kolu was actually in the meeting, not the time since the bot was created.
+// Time Yed was actually in the meeting, not the time since the bot was created.
 // Waiting to be admitted does not count. A connected stretch rounds up to the
 // next minute, then becomes hours so the existing hourly rate still applies.
 

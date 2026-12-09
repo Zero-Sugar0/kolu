@@ -25,7 +25,7 @@ import type { VisibilityType } from "@/components/chat/visibility-selector";
 import { useAutoResume } from "@/hooks/use-auto-resume";
 import { DEFAULT_CHAT_MODEL } from "@/lib/ai/models";
 import type { Vote } from "@/lib/db/schema";
-import { KoluError } from "@/lib/errors";
+import { YedError } from "@/lib/errors";
 import type { ChatMessage, WaitingStatusData } from "@/lib/types";
 import { fetcher, fetchWithErrorHandlers, generateUUID } from "@/lib/utils";
 import { createResumingFetch } from "@/lib/workflows/resumable-stream";
@@ -147,12 +147,12 @@ export function ActiveChatProvider({ children }: { children: ReactNode }) {
         /^[A-Za-z0-9][A-Za-z0-9 .-]{0,79} requires AI Gateway credits\. Switch to a free-tier model or add credits\.$/.test(
           message
         );
-      // Errors Kolu raises itself (a message limit, a signed-out session) carry
+      // Errors Yed raises itself (a message limit, a signed-out session) carry
       // their own friendly text. Anything else is hidden behind the generic line.
       const responseMessage =
-        isCreditCardError || isSafeModelError || error instanceof KoluError
+        isCreditCardError || isSafeModelError || error instanceof YedError
           ? message
-          : "Kolu couldn't get a response from this model. Please try again or choose another model.";
+          : "Yed couldn't get a response from this model. Please try again or choose another model.";
 
       setResponseErrorMessage(responseMessage);
       if (isCreditCardError) {

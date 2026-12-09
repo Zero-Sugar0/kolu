@@ -58,7 +58,7 @@ import {
   upsertMessage,
 } from "@/lib/db/queries";
 import type { DBMessage } from "@/lib/db/schema";
-import { KoluError } from "@/lib/errors";
+import { YedError } from "@/lib/errors";
 import { inlineUploadedFiles } from "@/lib/files/uploads";
 import { checkIpRateLimit } from "@/lib/ratelimit";
 import type { ChatMessage, WaitingStatusData } from "@/lib/types";
@@ -110,7 +110,7 @@ export async function POST(request: Request) {
     const json = await request.json();
     requestBody = postRequestBodySchema.parse(json);
   } catch {
-    return new KoluError("bad_request:api").toResponse();
+    return new YedError("bad_request:api").toResponse();
   }
 
   try {
@@ -123,11 +123,11 @@ export async function POST(request: Request) {
     ]);
 
     if (botIdResult?.isBot) {
-      return new KoluError("forbidden:api").toResponse();
+      return new YedError("forbidden:api").toResponse();
     }
 
     if (!session?.user) {
-      return new KoluError("unauthorized:chat").toResponse();
+      return new YedError("unauthorized:chat").toResponse();
     }
 
     const chatModel = allowedModelIds.has(selectedChatModel)
@@ -144,7 +144,7 @@ export async function POST(request: Request) {
     });
 
     if (messageCount > entitlementsByUserType[userType].maxMessagesPerHour) {
-      return new KoluError(
+      return new YedError(
         userType === "guest" ? "rate_limit:guest" : "rate_limit:chat"
       ).toResponse();
     }
@@ -157,7 +157,7 @@ export async function POST(request: Request) {
 
     if (chat) {
       if (chat.userId !== session.user.id) {
-        return new KoluError("forbidden:chat").toResponse();
+        return new YedError("forbidden:chat").toResponse();
       }
       messagesFromDb = await getMessagesByChatId({ id });
     } else if (message?.role === "user") {
@@ -781,7 +781,7 @@ export async function POST(request: Request) {
   } catch (error) {
     const vercelId = request.headers.get("x-vercel-id");
 
-    if (error instanceof KoluError) {
+    if (error instanceof YedError) {
       return error.toResponse();
     }
 
@@ -791,11 +791,11 @@ export async function POST(request: Request) {
         "AI Gateway requires a valid credit card on file to service requests"
       )
     ) {
-      return new KoluError("bad_request:activate_gateway").toResponse();
+      return new YedError("bad_request:activate_gateway").toResponse();
     }
 
     console.error("Unhandled error in chat API:", error, { vercelId });
-    return new KoluError("offline:chat").toResponse();
+    return new YedError("offline:chat").toResponse();
   }
 }
 
@@ -804,19 +804,19 @@ export async function DELETE(request: Request) {
   const id = searchParams.get("id");
 
   if (!id) {
-    return new KoluError("bad_request:api").toResponse();
+    return new YedError("bad_request:api").toResponse();
   }
 
   const session = await auth();
 
   if (!session?.user) {
-    return new KoluError("unauthorized:chat").toResponse();
+    return new YedError("unauthorized:chat").toResponse();
   }
 
   const chat = await getChatById({ id });
 
   if (chat?.userId !== session.user.id) {
-    return new KoluError("forbidden:chat").toResponse();
+    return new YedError("forbidden:chat").toResponse();
   }
 
   const deletedChat = await deleteChatById({ id });

@@ -1,4 +1,4 @@
-const CACHE_NAME = "kolu-offline-v1";
+const CACHE_NAME = "yed-offline-v1";
 const OFFLINE_URL = "/offline.html";
 
 self.addEventListener("install", (event) => {
@@ -18,7 +18,7 @@ self.addEventListener("activate", (event) => {
         Promise.all(
           keys
             .filter(
-              (key) => key.startsWith("kolu-offline-") && key !== CACHE_NAME
+              (key) => key.startsWith("yed-offline-") && key !== CACHE_NAME
             )
             .map((key) => caches.delete(key))
         )

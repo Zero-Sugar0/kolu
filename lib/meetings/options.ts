@@ -86,7 +86,7 @@ export function isMeetingVoice(value: unknown): value is MeetingVoiceId {
 }
 
 /**
- * Conservative defaults for Kolu's meeting-specific conversational behavior.
+ * Conservative defaults for Yed's meeting-specific conversational behavior.
  * Recall forwards this provider block to Deepgram's Voice Agent Settings.
  */
 export const MEETING_THINK_LIVE_PROVIDER = {

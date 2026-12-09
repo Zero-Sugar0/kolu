@@ -1,4 +1,4 @@
-// The messaging channels Kolu can link. Pure, so the database schema, the bot,
+// The messaging channels Yed can link. Pure, so the database schema, the bot,
 // and the Settings page all read the same list.
 export const CHANNEL_PROVIDERS = [
   "slack",
@@ -10,7 +10,7 @@ export const CHANNEL_PROVIDERS = [
 export type ChannelProvider = (typeof CHANNEL_PROVIDERS)[number];
 
 // Chat SDK thread IDs start with the adapter's name. Photon is the adapter for
-// iMessage, SMS, WhatsApp, and email, but Kolu links only the iMessage channel.
+// iMessage, SMS, WhatsApp, and email, but Yed links only the iMessage channel.
 const THREAD_PREFIX_PROVIDERS: Record<string, ChannelProvider> = {
   photon: "imessage",
   slack: "slack",

@@ -1,6 +1,6 @@
-// Browser time is a slice of the Kolu subscription, not a browser-only plan.
+// Browser time is a slice of the Yed subscription, not a browser-only plan.
 // Browserbase sells 100 hours for $20 and 500 hours for $99 because that price
-// pays for browsers and nothing else. Kolu's price pays for the teammate, so
+// pays for browsers and nothing else. Yed's price pays for the teammate, so
 // the browser credit is about a tenth of those pools: 10, 30, and 60 hours.
 // The month starts with that credit. Each new minute of use debits one minute.
 // Our cost for those hours, at Browser Use's $0.06 an hour, is about $0.60,

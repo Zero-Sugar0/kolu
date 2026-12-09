@@ -1,4 +1,4 @@
-# Kolu Mission Agent: Operating Plan
+# Yed Mission Agent: Operating Plan
 
 Status: planning only. No code in this document is built yet.
 Owner: product and engineering.
@@ -23,7 +23,7 @@ Not yet. Today, a meeting produces transcript chunks (`lib/meetings/recall-webho
 
 ## 2. Goal
 
-Kolu takes a business goal, such as "find ten buyers", "resolve this ticket", or "email me the summary when the call ends", and runs it to the end. It:
+Yed takes a business goal, such as "find ten buyers", "resolve this ticket", or "email me the summary when the call ends", and runs it to the end. It:
 
 1. finds people or accounts that fit,
 2. enriches and saves them,
@@ -54,7 +54,7 @@ Success means the owner sees a short, accurate report on each mission, and no ac
 | Enrichment and people lookup | Built when Forge key is set | `lib/ai/tools/forge-routed.ts` |
 | Workbook (tasks, plans, memory, activity) | Built | `app/(chat)/workbook` |
 | Missions that wait for events over days | **Not built** | this plan |
-| Contact and deal records (CRM in Kolu) | **Not built** (CRM lives in the connected app) | this plan |
+| Contact and deal records (CRM in Yed) | **Not built** (CRM lives in the connected app) | this plan |
 | Approval queue with rules per action | **Not built** | this plan |
 | Escalation to a named human | **Not built** | this plan |
 | Stop that halts a running mission at once | **Partial**: stop is cooperative, between steps | chat route |
@@ -119,7 +119,7 @@ Routing uses a table `MissionLink` with keys: thread ID, meeting ID, ticket ID, 
 | `MissionLink` | routing keys | `missionId, kind, value` |
 | `MissionEvent` | audit log | `id, missionId, type, detail, createdAt` |
 
-Contacts and deals are stored in Kolu so the mission works even without a CRM. When a CRM is connected (HubSpot, Salesforce, Pipedrive, Zoho), the same rows are also written there through Composio. Kolu's copy remains the record for the mission.
+Contacts and deals are stored in Yed so the mission works even without a CRM. When a CRM is connected (HubSpot, Salesforce, Pipedrive, Zoho), the same rows are also written there through Composio. Yed's copy remains the record for the mission.
 
 ### 4.4 Tools the mission uses
 

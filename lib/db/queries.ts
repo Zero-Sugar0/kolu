@@ -16,7 +16,7 @@ import { drizzle } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
 import type { ArtifactKind } from "@/components/chat/artifact";
 import type { VisibilityType } from "@/components/chat/visibility-selector";
-import { KoluError } from "../errors";
+import { YedError } from "../errors";
 import { generateUUID } from "../utils";
 import {
   type Chat,
@@ -40,7 +40,7 @@ export async function getUser(email: string): Promise<User[]> {
   try {
     return await db.select().from(user).where(eq(user.email, email));
   } catch (error) {
-    throw new KoluError("bad_request:database", { cause: error });
+    throw new YedError("bad_request:database", { cause: error });
   }
 }
 
@@ -49,7 +49,7 @@ export async function getUserById(id: string): Promise<User | undefined> {
     const [found] = await db.select().from(user).where(eq(user.id, id));
     return found;
   } catch (error) {
-    throw new KoluError("bad_request:database", { cause: error });
+    throw new YedError("bad_request:database", { cause: error });
   }
 }
 
@@ -60,7 +60,7 @@ export async function updateUserName(id: string, name: string) {
       .set({ name, updatedAt: new Date() })
       .where(eq(user.id, id));
   } catch (error) {
-    throw new KoluError("bad_request:database", { cause: error });
+    throw new YedError("bad_request:database", { cause: error });
   }
 }
 
@@ -71,7 +71,7 @@ export async function updateUserPassword(id: string, hashedPassword: string) {
       .set({ password: hashedPassword, updatedAt: new Date() })
       .where(eq(user.id, id));
   } catch (error) {
-    throw new KoluError("bad_request:database", { cause: error });
+    throw new YedError("bad_request:database", { cause: error });
   }
 }
 
@@ -87,7 +87,7 @@ export async function createUser(
       .insert(user)
       .values({ email, name: name ?? null, password: hashedPassword });
   } catch (error) {
-    throw new KoluError("bad_request:database", {
+    throw new YedError("bad_request:database", {
       cause: error,
     });
   }
@@ -103,7 +103,7 @@ export async function createGuestUser() {
       id: user.id,
     });
   } catch (error) {
-    throw new KoluError("bad_request:database", { cause: error });
+    throw new YedError("bad_request:database", { cause: error });
   }
 }
 
@@ -127,7 +127,7 @@ export async function saveChat({
       visibility,
     });
   } catch (error) {
-    throw new KoluError("bad_request:database", {
+    throw new YedError("bad_request:database", {
       cause: error,
     });
   }
@@ -145,7 +145,7 @@ export async function deleteChatById({ id }: { id: string }) {
       .returning();
     return chatsDeleted;
   } catch (error) {
-    throw new KoluError("bad_request:database", { cause: error });
+    throw new YedError("bad_request:database", { cause: error });
   }
 }
 
@@ -173,7 +173,7 @@ export async function deleteAllChatsByUserId({ userId }: { userId: string }) {
 
     return { deletedCount: deletedChats.length };
   } catch (error) {
-    throw new KoluError("bad_request:database", { cause: error });
+    throw new YedError("bad_request:database", { cause: error });
   }
 }
 
@@ -213,7 +213,7 @@ export async function getChatsByUserId({
         .limit(1);
 
       if (!selectedChat) {
-        throw new KoluError(
+        throw new YedError(
           "not_found:database",
           `Chat with id ${startingAfter} not found`
         );
@@ -228,7 +228,7 @@ export async function getChatsByUserId({
         .limit(1);
 
       if (!selectedChat) {
-        throw new KoluError(
+        throw new YedError(
           "not_found:database",
           `Chat with id ${endingBefore} not found`
         );
@@ -246,7 +246,7 @@ export async function getChatsByUserId({
       hasMore,
     };
   } catch (error) {
-    throw new KoluError("bad_request:database", { cause: error });
+    throw new YedError("bad_request:database", { cause: error });
   }
 }
 
@@ -259,7 +259,7 @@ export async function getChatById({ id }: { id: string }) {
 
     return selectedChat;
   } catch (error) {
-    throw new KoluError("bad_request:database", {
+    throw new YedError("bad_request:database", {
       cause: error,
     });
   }
@@ -269,7 +269,7 @@ export async function saveMessages({ messages }: { messages: DBMessage[] }) {
   try {
     return await db.insert(message).values(messages);
   } catch (error) {
-    throw new KoluError("bad_request:database", {
+    throw new YedError("bad_request:database", {
       cause: error,
     });
   }
@@ -285,7 +285,7 @@ export async function updateMessage({
   try {
     return await db.update(message).set({ parts }).where(eq(message.id, id));
   } catch (error) {
-    throw new KoluError("bad_request:database", {
+    throw new YedError("bad_request:database", {
       cause: error,
     });
   }
@@ -310,7 +310,7 @@ export async function upsertMessage({
         target: message.id,
       });
   } catch (error) {
-    throw new KoluError("bad_request:database", { cause: error });
+    throw new YedError("bad_request:database", { cause: error });
   }
 }
 
@@ -322,7 +322,7 @@ export async function getMessagesByChatId({ id }: { id: string }) {
       .where(eq(message.chatId, id))
       .orderBy(asc(message.createdAt));
   } catch (error) {
-    throw new KoluError("bad_request:database", { cause: error });
+    throw new YedError("bad_request:database", { cause: error });
   }
 }
 
@@ -353,7 +353,7 @@ export async function voteMessage({
       messageId,
     });
   } catch (error) {
-    throw new KoluError("bad_request:database", {
+    throw new YedError("bad_request:database", {
       cause: error,
     });
   }
@@ -363,7 +363,7 @@ export async function getVotesByChatId({ id }: { id: string }) {
   try {
     return await db.select().from(vote).where(eq(vote.chatId, id));
   } catch (error) {
-    throw new KoluError("bad_request:database", { cause: error });
+    throw new YedError("bad_request:database", { cause: error });
   }
 }
 
@@ -393,7 +393,7 @@ export async function saveDocument({
       })
       .returning();
   } catch (error) {
-    throw new KoluError("bad_request:database", {
+    throw new YedError("bad_request:database", {
       cause: error,
     });
   }
@@ -416,7 +416,7 @@ export async function updateDocumentContent({
 
     const [latest] = docs;
     if (!latest) {
-      throw new KoluError("not_found:database", "Document not found");
+      throw new YedError("not_found:database", "Document not found");
     }
 
     return await db
@@ -425,10 +425,10 @@ export async function updateDocumentContent({
       .where(and(eq(document.id, id), eq(document.createdAt, latest.createdAt)))
       .returning();
   } catch (error) {
-    if (error instanceof KoluError) {
+    if (error instanceof YedError) {
       throw error;
     }
-    throw new KoluError("bad_request:database", {
+    throw new YedError("bad_request:database", {
       cause: error,
     });
   }
@@ -444,7 +444,7 @@ export async function getDocumentsById({ id }: { id: string }) {
 
     return documents;
   } catch (error) {
-    throw new KoluError("bad_request:database", { cause: error });
+    throw new YedError("bad_request:database", { cause: error });
   }
 }
 
@@ -458,7 +458,7 @@ export async function getDocumentById({ id }: { id: string }) {
 
     return selectedDocument;
   } catch (error) {
-    throw new KoluError("bad_request:database", { cause: error });
+    throw new YedError("bad_request:database", { cause: error });
   }
 }
 
@@ -484,7 +484,7 @@ export async function deleteDocumentsByIdAfterTimestamp({
       .where(and(eq(document.id, id), gt(document.createdAt, timestamp)))
       .returning();
   } catch (error) {
-    throw new KoluError("bad_request:database", { cause: error });
+    throw new YedError("bad_request:database", { cause: error });
   }
 }
 
@@ -496,7 +496,7 @@ export async function saveSuggestions({
   try {
     return await db.insert(suggestion).values(suggestions);
   } catch (error) {
-    throw new KoluError("bad_request:database", { cause: error });
+    throw new YedError("bad_request:database", { cause: error });
   }
 }
 
@@ -511,7 +511,7 @@ export async function getSuggestionsByDocumentId({
       .from(suggestion)
       .where(eq(suggestion.documentId, documentId));
   } catch (error) {
-    throw new KoluError("bad_request:database", { cause: error });
+    throw new YedError("bad_request:database", { cause: error });
   }
 }
 
@@ -519,7 +519,7 @@ export async function getMessageById({ id }: { id: string }) {
   try {
     return await db.select().from(message).where(eq(message.id, id));
   } catch (error) {
-    throw new KoluError("bad_request:database", { cause: error });
+    throw new YedError("bad_request:database", { cause: error });
   }
 }
 
@@ -556,7 +556,7 @@ export async function deleteMessagesByChatIdAfterTimestamp({
         );
     }
   } catch (error) {
-    throw new KoluError("bad_request:database", { cause: error });
+    throw new YedError("bad_request:database", { cause: error });
   }
 }
 
@@ -570,7 +570,7 @@ export async function updateChatVisibilityById({
   try {
     return await db.update(chat).set({ visibility }).where(eq(chat.id, chatId));
   } catch (error) {
-    throw new KoluError("bad_request:database", { cause: error });
+    throw new YedError("bad_request:database", { cause: error });
   }
 }
 
@@ -615,7 +615,7 @@ export async function getMessageCountByUserId({
 
     return stats?.count ?? 0;
   } catch (error) {
-    throw new KoluError("bad_request:database", { cause: error });
+    throw new YedError("bad_request:database", { cause: error });
   }
 }
 
@@ -636,7 +636,7 @@ export async function createStreamId({
       runId: runId ?? null,
     });
   } catch (error) {
-    throw new KoluError("bad_request:database", { cause: error });
+    throw new YedError("bad_request:database", { cause: error });
   }
 }
 
@@ -652,7 +652,7 @@ export async function getLatestStream({ chatId }: { chatId: string }) {
       .execute();
     return latest;
   } catch (error) {
-    throw new KoluError("bad_request:database", { cause: error });
+    throw new YedError("bad_request:database", { cause: error });
   }
 }
 
@@ -667,7 +667,7 @@ export async function getStreamIdsByChatId({ chatId }: { chatId: string }) {
 
     return streamIds.map(({ id }) => id);
   } catch (error) {
-    throw new KoluError("bad_request:database", { cause: error });
+    throw new YedError("bad_request:database", { cause: error });
   }
 }
 

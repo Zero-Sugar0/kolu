@@ -150,7 +150,7 @@ export function KnowledgePanel({
     <div className="flex min-w-0 flex-col gap-5 sm:gap-6">
       {proposals.length > 0 ? (
         <section className="flex flex-col gap-3">
-          <h3 className="font-medium text-sm">Proposed by Kolu</h3>
+          <h3 className="font-medium text-sm">Proposed by Yed</h3>
           {proposals.map((proposal) => (
             <div
               className="flex min-w-0 flex-col gap-2 rounded-xl border border-border/70 p-3 sm:p-4"
@@ -204,7 +204,7 @@ export function KnowledgePanel({
         />
         <Textarea
           onChange={onContentChange}
-          placeholder="The answer, policy or price Kolu should use"
+          placeholder="The answer, policy or price Yed should use"
           rows={4}
           value={content}
         />
@@ -228,8 +228,7 @@ export function KnowledgePanel({
       <section className="flex flex-col gap-3">
         {entries.length === 0 ? (
           <p className="text-muted-foreground text-sm">
-            No entries yet. Add the answers Kolu should give about your
-            business.
+            No entries yet. Add the answers Yed should give about your business.
           </p>
         ) : null}
         {entries.map((entry) => (

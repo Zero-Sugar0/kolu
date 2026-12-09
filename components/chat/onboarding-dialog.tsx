@@ -80,7 +80,7 @@ const APP_SECTIONS: AppSection[] = [
       { name: "TikTok", slug: "tiktok" },
     ],
     description:
-      "Let Kolu manage your social accounts for you. Connect three to five to start.",
+      "Let Yed manage your social accounts for you. Connect three to five to start.",
     step: "apps-social",
     title: "Social accounts",
   },
@@ -92,7 +92,7 @@ const APP_SECTIONS: AppSection[] = [
       { name: "Outlook", slug: "outlook" },
       { name: "Microsoft Teams", slug: "microsoft_teams" },
     ],
-    description: "Let Kolu read and reply to your email, chat and calendar.",
+    description: "Let Yed read and reply to your email, chat and calendar.",
     step: "apps-communication",
     title: "Email, chat and calendar",
   },
@@ -469,21 +469,21 @@ export function OnboardingDialog({ initial }: { initial: OnboardingInitial }) {
               {step === "business" && "Tell us about your business"}
               {step === "hours" && "When does your business work?"}
               {appSection?.title}
-              {step === "channels" && "Where should Kolu reach you?"}
-              {step === "proactive" && "How proactive should Kolu be?"}
+              {step === "channels" && "Where should Yed reach you?"}
+              {step === "proactive" && "How proactive should Yed be?"}
               {step === "done" && "You're all set"}
             </DialogTitle>
             <DialogDescription className="text-muted-foreground text-sm">
-              {step === "about" && "Kolu uses your name when it talks to you."}
+              {step === "about" && "Yed uses your name when it talks to you."}
               {step === "business" &&
-                "Kolu uses this when it answers calls and works for you."}
+                "Yed uses this when it answers calls and works for you."}
               {step === "hours" &&
-                "Kolu follows these hours for calls and follow-ups."}
+                "Yed follows these hours for calls and follow-ups."}
               {appSection?.description}
               {step === "channels" &&
-                "Pick a channel to message Kolu from, or to hear from it on. You can link more later."}
+                "Pick a channel to message Yed from, or to hear from it on. You can link more later."}
               {step === "proactive" &&
-                "Both start off. Turn on check-ins and digests only if you want Kolu to work on its own."}
+                "Both start off. Turn on check-ins and digests only if you want Yed to work on its own."}
               {step === "done" &&
                 "You can change any of this later in Settings."}
             </DialogDescription>
@@ -538,7 +538,7 @@ export function OnboardingDialog({ initial }: { initial: OnboardingInitial }) {
                   onChange={(event) =>
                     setBusinessDescription(event.target.value)
                   }
-                  placeholder="e.g. We repair and sell bicycles, and offer weekend workshops. Tell Kolu about your products, customers and what a good day looks like."
+                  placeholder="e.g. We repair and sell bicycles, and offer weekend workshops. Tell Yed about your products, customers and what a good day looks like."
                   rows={8}
                   style={{ fieldSizing: "fixed" }}
                   value={businessDescription}
@@ -736,7 +736,7 @@ export function OnboardingDialog({ initial }: { initial: OnboardingInitial }) {
                         <p className="text-muted-foreground text-xs">
                           {channel.provider === "telegram"
                             ? "Open the bot and tap Start. The link is already in."
-                            : "Open Messages. The Kolu number and the link are filled in, so just send."}
+                            : "Open Messages. The Yed number and the link are filled in, so just send."}
                         </p>
                         <div>
                           <OpenChannelButton
@@ -754,7 +754,7 @@ export function OnboardingDialog({ initial }: { initial: OnboardingInitial }) {
                         <span className="font-mono font-semibold text-foreground">
                           {issued.code}
                         </span>{" "}
-                        to Kolu on {channel.name}. It expires{" "}
+                        to Yed on {channel.name}. It expires{" "}
                         {new Date(issued.expiresAt).toLocaleTimeString(
                           "en-US",
                           {
@@ -817,7 +817,7 @@ export function OnboardingDialog({ initial }: { initial: OnboardingInitial }) {
               onClick={finish}
               type="button"
             >
-              Start using Kolu
+              Start using Yed
             </Button>
           ) : (
             <div className="flex items-center gap-2">

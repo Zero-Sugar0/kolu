@@ -281,6 +281,41 @@
       "when": 1796758518817,
       "tag": "0039_mission_reliability",
       "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "7",
+      "when": 1796780096824,
+      "tag": "0040_meeting_actions",
+      "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "7",
+      "when": 1796780549084,
+      "tag": "0041_meeting_participants",
+      "breakpoints": true
+    },
+    {
+      "idx": 42,
+      "version": "7",
+      "when": 1796781657365,
+      "tag": "0042_meeting_agents",
+      "breakpoints": true
+    },
+    {
+      "idx": 43,
+      "version": "7",
+      "when": 1796800437207,
+      "tag": "0043_plan_enforcement",
+      "breakpoints": true
+    },
+    {
+      "idx": 44,
+      "version": "7",
+      "when": 1796801062762,
+      "tag": "0044_meeting_agent_profile",
+      "breakpoints": true
     }
   ]
 }

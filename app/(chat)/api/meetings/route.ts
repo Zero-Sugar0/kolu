@@ -1,4 +1,5 @@
 import { auth } from "@/app/(auth)/auth";
+import { getMeetingAgent } from "@/lib/meetings/agents";
 import { isMeetingModel, isMeetingVoice } from "@/lib/meetings/options";
 import {
   createMeeting,
@@ -26,6 +27,7 @@ export async function POST(request: Request) {
     voiceModel?: unknown;
     action?: unknown;
     meetingId?: unknown;
+    agentId?: unknown;
   } | null;
   if (!body) {
     return Response.json({ error: "Invalid request." }, { status: 400 });
@@ -38,11 +40,27 @@ export async function POST(request: Request) {
         ? Response.json({ meeting: item })
         : Response.json({ error: "Meeting not found." }, { status: 404 });
     }
+    if (typeof body.meetingUrl !== "string") {
+      return Response.json(
+        { error: "Provide a meeting link." },
+        { status: 400 }
+      );
+    }
+    // With an agent, its brain, voice and greeting are used. Without one, the
+    // meeting uses the brain and voice it was sent with.
+    let agent: Awaited<ReturnType<typeof getMeetingAgent>>;
+    if (typeof body.agentId === "string") {
+      agent = await getMeetingAgent(session.user.id, body.agentId);
+      if (!agent) {
+        return Response.json({ error: "Agent not found." }, { status: 404 });
+      }
+    }
+    const aiModel = agent?.aiModel ?? body.aiModel;
+    const voiceModel = agent?.voiceModel ?? body.voiceModel;
     if (
-      typeof body.meetingUrl !== "string" ||
       (body.botName !== undefined && typeof body.botName !== "string") ||
-      !isMeetingModel(body.aiModel) ||
-      !isMeetingVoice(body.voiceModel)
+      !isMeetingModel(aiModel) ||
+      !isMeetingVoice(voiceModel)
     ) {
       return Response.json(
         { error: "Provide a meeting URL, AI model, and Deepgram voice." },
@@ -50,10 +68,12 @@ export async function POST(request: Request) {
       );
     }
     const item = await createMeeting(session.user.id, {
-      aiModel: body.aiModel,
+      agentId: agent?.id ?? null,
+      aiModel,
       botName: body.botName,
+      greeting: agent?.greeting,
       meetingUrl: body.meetingUrl,
-      voiceModel: body.voiceModel,
+      voiceModel,
     });
     return Response.json({ meeting: item }, { status: 201 });
   } catch (error) {

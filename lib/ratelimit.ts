@@ -1,7 +1,7 @@
 import { createClient } from "redis";
 
 import { isProductionEnvironment } from "@/lib/constants";
-import { KoluError } from "@/lib/errors";
+import { YedError } from "@/lib/errors";
 
 const MAX_MESSAGES = 10;
 const TTL_SECONDS = 60 * 60;
@@ -38,10 +38,10 @@ export async function checkIpRateLimit(ip: string | undefined) {
       .exec();
 
     if (typeof count === "number" && count > MAX_MESSAGES) {
-      throw new KoluError("rate_limit:chat");
+      throw new YedError("rate_limit:chat");
     }
   } catch (error) {
-    if (error instanceof KoluError) {
+    if (error instanceof YedError) {
       throw error;
     }
   }
