@@ -29,7 +29,7 @@ export function getRuntime(runtimeId: string): Promise<ComputerRuntime> {
 
 export async function getWorkspaceVolume() {
   const provider = getComputerProvider();
-  const volumeName = process.env.COMPUTER_VOLUME_NAME ?? "kolu-workspaces";
+  const volumeName = process.env.COMPUTER_VOLUME_NAME ?? "yed-workspaces";
   let initial: Awaited<ReturnType<typeof provider.v2.volumes.get>>;
   try {
     initial = await provider.v2.volumes.get(volumeName, { create: true });
@@ -88,7 +88,7 @@ export async function createRuntime({
 }): Promise<ComputerRuntime> {
   const provider = getComputerProvider();
   const subpath = getWorkspaceSubpath(userId, workspaceId);
-  const providerName = `kolu-${
+  const providerName = `yed-${
     name
       .replace(/[^A-Za-z0-9._-]+/g, "-")
       .replace(/^-+|-+$/g, "")

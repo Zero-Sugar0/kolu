@@ -327,7 +327,7 @@ export async function createMeeting(
   const bot = await recall<{ id: string }>("/bot/", {
     body: JSON.stringify({
       ...buildCreateBotPayload({ ...options, botName }, getPublicApiBaseUrl()),
-      metadata: { kolu_meeting_id: id, kolu_user_id: userId },
+      metadata: { yed_meeting_id: id, yed_user_id: userId },
     }),
     method: "POST",
   });
