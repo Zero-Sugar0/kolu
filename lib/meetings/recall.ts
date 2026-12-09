@@ -175,6 +175,8 @@ export type CreateMeetingOptions = {
   aiModel: MeetingModelId;
   voiceModel: MeetingVoiceId;
   meetingContext?: string;
+  agentId?: string | null;
+  greeting?: string;
 };
 
 // English meetings transcribe best with a fixed English hint. "multi" mixed in
@@ -244,7 +246,7 @@ function buildCreateBotPayload(
       audio: {
         config: {
           agent: {
-            greeting: DEFAULT_GREETING,
+            greeting: options.greeting?.trim() || DEFAULT_GREETING,
             language: "en",
             listen: {
               provider: {
@@ -353,6 +355,7 @@ export async function createMeeting(
           type: "created",
         },
       ],
+      agentId: options.agentId ?? null,
       aiModel: options.aiModel,
       botId: bot.id,
       botName,
