@@ -1,57 +1,38 @@
 import { tool } from "ai";
-import { eq } from "drizzle-orm";
 import { z } from "zod";
-import { db } from "@/lib/db/queries";
-import { user } from "@/lib/db/schema";
 import { storeAgentFile } from "@/lib/files/agent-files";
-import { renderInvoicePdf } from "@/lib/invoices/pdf";
+import { renderOwnersInvoice } from "@/lib/invoices/render";
 import { INVOICE_STATUSES } from "@/lib/invoices/rules";
+import { requestInvoiceSend } from "@/lib/invoices/send";
 import {
   createInvoice,
-  getInvoice,
   listInvoices,
   markInvoiceSent,
   recordPayment,
+  todayForUser,
   voidInvoice,
 } from "@/lib/invoices/store";
-import { createApproval } from "@/lib/missions/store";
-import { getBusinessFacts } from "@/lib/voice/store";
 
 // Invoices the agent can create and manage. Every figure is computed in code. Sending to a
 // customer is never done here: it is requested as an approval, and the owner decides.
 
+const decimal = z.string().regex(/^\d+(\.\d+)?$/);
+
 const lineSchema = z.object({
   description: z.string().min(1).max(200),
-  quantity: z
-    .string()
-    .regex(/^\d+(\.\d+)?$/)
-    .describe('A decimal number as text, for example "2" or "1.5".'),
-  taxRate: z
-    .string()
-    .regex(/^\d+(\.\d+)?$/)
+  quantity: decimal.describe(
+    'A decimal number as text, for example "2" or "1.5".'
+  ),
+  taxRate: decimal
     .optional()
     .describe('Tax as a percent, for example "15". Leave out for no tax.'),
-  unitPrice: z
-    .string()
-    .regex(/^\d+(\.\d+)?$/)
-    .describe('The price per unit as decimal text, for example "120.00".'),
+  unitPrice: decimal.describe(
+    'The price per unit as decimal text, for example "120.00".'
+  ),
 });
 
-async function todayFor(userId: string): Promise<string> {
-  const [row] = await db
-    .select({ timeZone: user.timeZone })
-    .from(user)
-    .where(eq(user.id, userId))
-    .limit(1);
-  return new Intl.DateTimeFormat("en-CA", {
-    day: "2-digit",
-    month: "2-digit",
-    timeZone: row?.timeZone || "UTC",
-    year: "numeric",
-  }).format(new Date());
-}
-
 function summary(row: {
+  amountPaid: string;
   currency: string;
   customerName: string;
   dueDate: string;
@@ -59,7 +40,6 @@ function summary(row: {
   number: string;
   status: string;
   total: string;
-  amountPaid: string;
 }) {
   return {
     amountPaid: row.amountPaid,
@@ -77,7 +57,7 @@ export function createInvoiceTools(userId: string) {
   return {
     invoiceCreate: tool({
       description:
-        "Create a draft invoice. Put every amount in as decimal text. Totals and tax are computed for you. The invoice is not sent: use invoiceSendRequest for that.",
+        "Create a draft invoice without the live panel. Put every amount in as decimal text. Totals and tax are computed for you. The invoice is not sent: use invoiceSendRequest for that.",
       execute: async (input) => {
         try {
           const row = await createInvoice({
@@ -85,7 +65,7 @@ export function createInvoiceTools(userId: string) {
             customerEmail: input.customerEmail ?? null,
             customerName: input.customerName,
             dueDate: input.dueDate,
-            issueDate: input.issueDate ?? (await todayFor(userId)),
+            issueDate: input.issueDate ?? (await todayForUser(userId)),
             lines: input.lines,
             notes: input.notes ?? null,
             userId,
@@ -151,42 +131,20 @@ export function createInvoiceTools(userId: string) {
       description:
         "Render an invoice as a PDF file. The PDF uses the stored figures, so it always matches the invoice.",
       execute: async ({ invoiceId }) => {
-        const row = await getInvoice(userId, invoiceId);
-        if (!row) {
+        const rendered = await renderOwnersInvoice(userId, invoiceId);
+        if (!rendered) {
           return { error: "No invoice has that id." };
         }
-        const business = await getBusinessFacts(userId);
-        const bytes = await renderInvoicePdf({
-          business: {
-            address: business.address,
-            name: business.name || "Your business",
-          },
-          invoice: {
-            amountPaid: row.amountPaid,
-            currency: row.currency,
-            customerEmail: row.customerEmail,
-            customerName: row.customerName,
-            dueDate: row.dueDate,
-            issueDate: row.issueDate,
-            lines: row.lines as never,
-            notes: row.notes,
-            number: row.number,
-            status: row.status,
-            subtotal: row.subtotal,
-            taxTotal: row.taxTotal,
-            total: row.total,
-          },
-        });
         const file = await storeAgentFile({
-          content: Buffer.from(bytes).toString("base64"),
+          content: Buffer.from(rendered.bytes).toString("base64"),
           encoding: "base64",
           mediaType: "application/pdf",
-          name: `${row.number}.pdf`,
+          name: `${rendered.number}.pdf`,
           userId,
         });
         return {
           file: { name: file.name, size: file.size, url: file.url },
-          number: row.number,
+          number: rendered.number,
         };
       },
       inputSchema: z.object({ invoiceId: z.string().uuid() }),
@@ -208,7 +166,7 @@ export function createInvoiceTools(userId: string) {
         }
       },
       inputSchema: z.object({
-        amount: z.string().regex(/^\d+(\.\d+)?$/),
+        amount: decimal,
         invoiceId: z.string().uuid(),
       }),
     }),
@@ -216,31 +174,8 @@ export function createInvoiceTools(userId: string) {
       description:
         "Ask the owner to approve sending an invoice to the customer. Nothing is sent until the owner approves. After it is sent by the owner or by you, call invoiceMarkSent.",
       execute: async ({ invoiceId }) => {
-        const row = await getInvoice(userId, invoiceId);
-        if (!row) {
-          return { error: "No invoice has that id." };
-        }
-        if (row.status !== "draft") {
-          return { error: "Only a draft invoice can be sent." };
-        }
-        if (!row.customerEmail) {
-          return {
-            error:
-              "This invoice has no customer email. Add one first, then request the send.",
-          };
-        }
-        const approval = await createApproval({
-          action: "send_outreach",
-          missionId: null,
-          payload: {
-            invoiceId: row.id,
-            toEmail: row.customerEmail,
-            toolName: "invoiceSend",
-          },
-          summary: `Send invoice ${row.number} (${row.currency} ${row.total}, due ${row.dueDate}) to ${row.customerEmail}`,
-          userId,
-        });
-        return { approvalId: approval.id, status: "pending" };
+        const result = await requestInvoiceSend(userId, invoiceId);
+        return "error" in result ? result : { ...result, status: "pending" };
       },
       inputSchema: z.object({ invoiceId: z.string().uuid() }),
     }),

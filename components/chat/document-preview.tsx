@@ -10,6 +10,7 @@ import {
   useRef,
 } from "react";
 import useSWR from "swr";
+import { InvoiceView } from "@/components/chat/invoice-view";
 import { useArtifact } from "@/hooks/use-artifact";
 import type { Document } from "@/lib/db/schema";
 import { cn, fetcher } from "@/lib/utils";
@@ -287,6 +288,15 @@ const DocumentContent = ({ document }: { document: Document }) => {
         <div className="relative flex size-full flex-1 p-4">
           <div className="absolute inset-0">
             <SpreadsheetEditor {...commonProps} />
+          </div>
+        </div>
+      ) : document.kind === "invoice" ? (
+        <div className="relative flex w-full flex-1">
+          <div className="absolute inset-0 overflow-y-auto">
+            <InvoiceView
+              content={document.content ?? ""}
+              status={artifact.status}
+            />
           </div>
         </div>
       ) : document.kind === "image" ? (

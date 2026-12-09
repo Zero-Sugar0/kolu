@@ -2,7 +2,7 @@ import "server-only";
 
 import { and, desc, eq, inArray, lt, sql } from "drizzle-orm";
 import { db } from "@/lib/db/queries";
-import { invoice, invoiceCounter } from "@/lib/db/schema";
+import { invoice, invoiceCounter, user } from "@/lib/db/schema";
 import { computeInvoice, type LineInput } from "@/lib/invoices/money";
 import {
   applyPayment,
@@ -210,4 +210,22 @@ export async function markOverdueInvoices(
     )
     .returning({ id: invoice.id });
   return rows.length;
+}
+
+// Today's date for the owner, in their own time zone, as YYYY-MM-DD.
+export async function todayForUser(
+  userId: string,
+  now = new Date()
+): Promise<string> {
+  const [row] = await db
+    .select({ timeZone: user.timeZone })
+    .from(user)
+    .where(eq(user.id, userId))
+    .limit(1);
+  return new Intl.DateTimeFormat("en-CA", {
+    day: "2-digit",
+    month: "2-digit",
+    timeZone: row?.timeZone || "UTC",
+    year: "numeric",
+  }).format(now);
 }
