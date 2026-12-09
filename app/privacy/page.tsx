@@ -10,9 +10,9 @@ const sections: LegalSection[] = [
   {
     body: [
       <p key="a">
-        Yed runs this service. This policy explains what personal information
-        we handle, why, and what choices you have. It applies to the Yed
-        website and app.
+        Yed runs this service. This policy explains what personal information we
+        handle, why, and what choices you have. It applies to the Yed website
+        and app.
       </p>,
     ],
     id: "who-we-are",
@@ -60,8 +60,8 @@ const sections: LegalSection[] = [
     body: [
       <ul className="list-disc space-y-1 pl-5" key="a">
         <li>
-          to provide Yed, including running the agent, connected apps,
-          channels, calls and meetings;
+          to provide Yed, including running the agent, connected apps, channels,
+          calls and meetings;
         </li>
         <li>
           to run proactive check-ins and daily digests, if you turn them on;
@@ -159,9 +159,8 @@ const sections: LegalSection[] = [
   {
     body: [
       <p key="a">
-        Yed sets the session cookies needed to keep you signed in. We do not
-        use advertising trackers. [Confirm before publishing: any analytics
-        tools.]
+        Yed sets the session cookies needed to keep you signed in. We do not use
+        advertising trackers. [Confirm before publishing: any analytics tools.]
       </p>,
     ],
     id: "cookies",

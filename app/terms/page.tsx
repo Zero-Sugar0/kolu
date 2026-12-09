@@ -10,9 +10,9 @@ const sections: LegalSection[] = [
   {
     body: [
       <p key="a">
-        By creating an account or using Yed, you agree to these Terms and to
-        our Privacy Policy. If you use Yed for a business, you confirm you can
-        bind that business to these Terms.
+        By creating an account or using Yed, you agree to these Terms and to our
+        Privacy Policy. If you use Yed for a business, you confirm you can bind
+        that business to these Terms.
       </p>,
     ],
     id: "agreement",
@@ -45,10 +45,9 @@ const sections: LegalSection[] = [
   {
     body: [
       <p key="a">
-        When you connect an app or channel, you authorize Yed to read and act
-        in it on your behalf, within the permissions you grant. You are
-        responsible for the instructions you give and for what Yed does with
-        them.
+        When you connect an app or channel, you authorize Yed to read and act in
+        it on your behalf, within the permissions you grant. You are responsible
+        for the instructions you give and for what Yed does with them.
       </p>,
       <p key="b">
         Yed uses AI and can make mistakes. Review anything important before you
@@ -107,9 +106,8 @@ const sections: LegalSection[] = [
     body: [
       <p key="a">
         Yed, including its software, design and brand, belongs to Yed and its
-        licensors. You keep the rights to the content you give Yed. You allow
-        us to process that content only to provide, secure and support the
-        service.
+        licensors. You keep the rights to the content you give Yed. You allow us
+        to process that content only to provide, secure and support the service.
       </p>,
     ],
     id: "ownership",
@@ -153,13 +151,13 @@ const sections: LegalSection[] = [
     body: [
       <p key="a">
         Yed is provided as is, to the extent the law allows. To the extent the
-        law allows, Yed is not liable for indirect or consequential
-        losses, and its total liability is limited to the fees you paid in the
-        12 months before the claim.
+        law allows, Yed is not liable for indirect or consequential losses, and
+        its total liability is limited to the fees you paid in the 12 months
+        before the claim.
       </p>,
       <p key="b">
-        You agree to cover losses caused by your misuse of Yed or your breach
-        of these Terms.
+        You agree to cover losses caused by your misuse of Yed or your breach of
+        these Terms.
       </p>,
     ],
     id: "liability",
@@ -193,8 +191,8 @@ export default function Page() {
     <LegalPage
       intro={
         <p>
-          These terms explain how Yed works and what we expect from you when
-          you use it.
+          These terms explain how Yed works and what we expect from you when you
+          use it.
         </p>
       }
       sections={sections}
