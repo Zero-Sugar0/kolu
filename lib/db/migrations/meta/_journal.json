@@ -288,6 +288,13 @@
       "when": 1796780096824,
       "tag": "0040_meeting_actions",
       "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "7",
+      "when": 1796780549084,
+      "tag": "0041_meeting_participants",
+      "breakpoints": true
     }
   ]
 }
