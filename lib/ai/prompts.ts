@@ -83,7 +83,7 @@ You can also set timers to check back on your own work. After you start a long-r
 // The file tool works here and in the person's channels. The person should get the
 // file itself, not a description of it.
 export const sendFilePrompt =
-  "When the person asks for a document, an export, a report file or a PDF, create it with sendFile. Put the full content in the call, choose the matching type, and say briefly what the file contains. The file appears in this reply and is sent to their connected channels too.";
+  "When the person asks for a document, an export, a report file or a PDF, create it with sendFile. For text, put the full content in the call. For a file you wrote in your sandbox, do not paste it: pass the sandboxId and sandboxPath of that file, and sendFile reads it from the sandbox. Choose the matching type, and say briefly what the file contains. The file appears in this reply and is sent to their connected channels too.";
 
 export const appsPrompt = `You can use the Apps tools to work with the user's business apps. Every app in the catalog is available, whether or not the user has connected it yet.
 
