@@ -1,0 +1,1 @@
+ALTER TABLE "Mission" ADD COLUMN "planStallCount" integer DEFAULT 0 NOT NULL;

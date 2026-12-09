@@ -16,6 +16,12 @@ import {
 } from "@/lib/missions/action-log";
 import { classifyNativeTool } from "@/lib/missions/native-tool-rules";
 import { nativeMissionTools } from "@/lib/missions/native-tools";
+import {
+  isStalled,
+  needsNudge,
+  nextStallCount,
+  validatePlanSteps,
+} from "@/lib/missions/plan-rules";
 import { describePlan } from "@/lib/missions/plan-view";
 import {
   autonomyFor,
@@ -30,12 +36,17 @@ import {
   getMission,
   recordMissionEvent,
   setMissionPlanId,
+  setMissionStatus,
   setMissionWaitKey,
+  setPlanStallCount,
 } from "@/lib/missions/store";
+import { notifyOwnerNow } from "@/lib/owner/notify";
 
 export type CycleResult = {
   approvalIds: string[];
   done: boolean;
+  // True when the cycle ended the mission because its plan stopped moving.
+  stalled?: boolean;
   summary: string;
 };
 
@@ -100,6 +111,7 @@ export async function planCycle({
   let done = false;
   let doneSummary = "";
 
+  let stepAdvanced = false;
   const gate = async (
     name: string,
     action: MissionAction,
@@ -133,7 +145,7 @@ export async function planCycle({
       toolName: name,
     });
     if (begun.state === "done") {
-      return remember(begun.output);
+      return remember(name, begun.output);
     }
     if (begun.state === "unknown") {
       return {
@@ -151,11 +163,19 @@ export async function planCycle({
       throw error;
     }
     await finishAction(key, output);
-    return remember(output);
+    return remember(name, output);
   };
 
   // Keeps the approvals a cycle queued, whether the action ran now or was replayed.
-  const remember = (output: unknown): unknown => {
+  const remember = (name: string, output: unknown): unknown => {
+    if (
+      name === "updatePlanStep" &&
+      output &&
+      typeof output === "object" &&
+      !("error" in output)
+    ) {
+      stepAdvanced = true;
+    }
     if (output && typeof output === "object" && "approvalId" in output) {
       const { approvalId } = output as { approvalId: unknown };
       if (typeof approvalId === "string") {
@@ -251,6 +271,110 @@ export async function planCycle({
     ? planState.steps.filter((step) => step.status !== "done").length
     : 0;
 
+  const systemPrompt = [
+    "You are Yed, running a mission for the owner of a business.",
+    `Goal: ${mission.goal}`,
+    agentContext,
+    "Operating guide. This is the index of your references. Read a reference with readMissionReference before doing that kind of work.",
+    index,
+    "Owner's context:",
+    owner,
+    describePlan(planState),
+    `This is cycle ${cycle} of ${rules.maxCycles}. Do only the steps for this cycle. A goal that lists steps by cycle number is split across cycles, and the waits between cycles are real: do not do a later cycle's work now, and do not write its notes early.`,
+    "Call missionDone only when the whole goal is complete and every plan step is done. If this cycle is not the last one and the goal still has steps left, end the cycle without it.",
+    "Read-only tools run now. Actions that send or commit anything run at once unless the owner asked to approve them. Payments and deletions always wait for the owner. Tell the owner what you did or queued, and do not retry a queued action.",
+    "Call missionNote for progress worth keeping. Call missionDone only when the goal is fully achieved, with a short summary.",
+    "Never invent facts about people, prices or commitments.",
+  ].join("\n\n");
+
+  const cycleTools = {
+    ...gatedTools,
+    missionDone: tool({
+      description:
+        "Call once the goal is fully achieved and every plan step is done. Ends the mission with the summary.",
+      execute: ({ summary }) => {
+        if (openSteps > 0) {
+          return {
+            error: `${openSteps} plan step(s) are still open. Finish them first, or end the cycle without missionDone.`,
+          };
+        }
+        done = true;
+        doneSummary = summary;
+        return { ok: true };
+      },
+      inputSchema: z.object({ summary: z.string().min(1).max(2000) }),
+    }),
+    missionNote: tool({
+      description: "Record a progress note on the mission timeline.",
+      execute: async ({ note }) => {
+        await recordMissionEvent({
+          kind: "note",
+          missionId: mission.id,
+          summary: note,
+        });
+        return { ok: true };
+      },
+      inputSchema: z.object({ note: z.string().min(1).max(1000) }),
+    }),
+    missionPlan: tool({
+      description:
+        "Set the ordered steps that achieve the goal. Call it once, at the start, when the mission has no plan yet. Each step should be a concrete action the agent can finish.",
+      execute: async ({ steps }) => {
+        if (mission.planId) {
+          return {
+            error: "This mission already has a plan. Work its open steps.",
+          };
+        }
+        const cyclesLeft = rules.maxCycles - cycle + 1;
+        const problem = validatePlanSteps(steps, cyclesLeft);
+        if (problem) {
+          return { error: problem };
+        }
+        const created = await createPlan({
+          objective: mission.goal.slice(0, 500),
+          steps,
+          userId: mission.userId,
+        });
+        await setMissionPlanId(mission.id, created.plan.id);
+        return { ok: true, steps: created.steps.length };
+      },
+      inputSchema: z.object({
+        steps: z.array(z.string().min(3).max(300)).min(1).max(30),
+      }),
+    }),
+    missionWaitFor: tool({
+      description:
+        "Wait for something outside the business to arrive, such as a reply in a thread, an order update or a ticket change. Give the identifier exactly as it appears in that event (a thread id, order number, ticket id or email address). When an event carrying it arrives, the mission wakes early and its next cycle runs. Call this at the end of a cycle that must wait.",
+      execute: async ({ key, reason }) => {
+        await setMissionWaitKey(mission.id, key);
+        await recordMissionEvent({
+          kind: "note",
+          missionId: mission.id,
+          summary: `Waiting for ${key}: ${reason}`,
+        });
+        return { ok: true, waitingFor: key };
+      },
+      inputSchema: z.object({
+        key: z.string().min(3).max(200),
+        reason: z.string().min(1).max(300),
+      }),
+    }),
+    readMissionReference: tool({
+      description:
+        "Read one reference from the operating guide, by its name (for example outreach or crm-and-pipeline). Read it before doing that kind of work.",
+      execute: async ({ name }) => {
+        try {
+          return { content: await readMissionReference(name) };
+        } catch (error) {
+          return {
+            error: error instanceof Error ? error.message : "Not found.",
+          };
+        }
+      },
+      inputSchema: z.object({ name: z.string().min(1).max(64) }),
+    }),
+  };
+
   const result = await generateText({
     abortSignal: AbortSignal.timeout(CYCLE_TIME_BUDGET_MS),
     // The model the owner had selected in chat when the mission started.
@@ -262,105 +386,67 @@ export async function planCycle({
       "Decide the next useful steps and take them with the tools.",
     ].join("\n"),
     stopWhen: stepCountIs(MAX_MODEL_STEPS),
-    system: [
-      "You are Yed, running a mission for the owner of a business.",
-      `Goal: ${mission.goal}`,
-      agentContext,
-      "Operating guide. This is the index of your references. Read a reference with readMissionReference before doing that kind of work.",
-      index,
-      "Owner's context:",
-      owner,
-      describePlan(planState),
-      `This is cycle ${cycle} of ${rules.maxCycles}. Do only the steps for this cycle. A goal that lists steps by cycle number is split across cycles, and the waits between cycles are real: do not do a later cycle's work now, and do not write its notes early.`,
-      "Call missionDone only when the whole goal is complete and every plan step is done. If this cycle is not the last one and the goal still has steps left, end the cycle without it.",
-      "Read-only tools run now. Actions that send or commit anything run at once unless the owner asked to approve them. Payments and deletions always wait for the owner. Tell the owner what you did or queued, and do not retry a queued action.",
-      "Call missionNote for progress worth keeping. Call missionDone only when the goal is fully achieved, with a short summary.",
-      "Never invent facts about people, prices or commitments.",
-    ].join("\n\n"),
-    tools: {
-      ...gatedTools,
-      missionDone: tool({
-        description:
-          "Call once the goal is fully achieved and every plan step is done. Ends the mission with the summary.",
-        execute: ({ summary }) => {
-          if (openSteps > 0) {
-            return {
-              error: `${openSteps} plan step(s) are still open. Finish them first, or end the cycle without missionDone.`,
-            };
-          }
-          done = true;
-          doneSummary = summary;
-          return { ok: true };
-        },
-        inputSchema: z.object({ summary: z.string().min(1).max(2000) }),
-      }),
-      missionNote: tool({
-        description: "Record a progress note on the mission timeline.",
-        execute: async ({ note }) => {
-          await recordMissionEvent({
-            kind: "note",
-            missionId: mission.id,
-            summary: note,
-          });
-          return { ok: true };
-        },
-        inputSchema: z.object({ note: z.string().min(1).max(1000) }),
-      }),
-      missionPlan: tool({
-        description:
-          "Set the ordered steps that achieve the goal. Call it once, at the start, when the mission has no plan yet. Each step should be a concrete action the agent can finish.",
-        execute: async ({ steps }) => {
-          if (mission.planId) {
-            return {
-              error: "This mission already has a plan. Work its open steps.",
-            };
-          }
-          const created = await createPlan({
-            objective: mission.goal.slice(0, 500),
-            steps,
-            userId: mission.userId,
-          });
-          await setMissionPlanId(mission.id, created.plan.id);
-          return { ok: true, steps: created.steps.length };
-        },
-        inputSchema: z.object({
-          steps: z.array(z.string().min(3).max(300)).min(1).max(30),
-        }),
-      }),
-      missionWaitFor: tool({
-        description:
-          "Wait for something outside the business to arrive, such as a reply in a thread, an order update or a ticket change. Give the identifier exactly as it appears in that event (a thread id, order number, ticket id or email address). When an event carrying it arrives, the mission wakes early and its next cycle runs. Call this at the end of a cycle that must wait.",
-        execute: async ({ key, reason }) => {
-          await setMissionWaitKey(mission.id, key);
-          await recordMissionEvent({
-            kind: "note",
-            missionId: mission.id,
-            summary: `Waiting for ${key}: ${reason}`,
-          });
-          return { ok: true, waitingFor: key };
-        },
-        inputSchema: z.object({
-          key: z.string().min(3).max(200),
-          reason: z.string().min(1).max(300),
-        }),
-      }),
-      readMissionReference: tool({
-        description:
-          "Read one reference from the operating guide, by its name (for example outreach or crm-and-pipeline). Read it before doing that kind of work.",
-        execute: async ({ name }) => {
-          try {
-            return { content: await readMissionReference(name) };
-          } catch (error) {
-            return {
-              error: error instanceof Error ? error.message : "Not found.",
-            };
-          }
-        },
-        inputSchema: z.object({ name: z.string().min(1).max(64) }),
-      }),
-    },
+    system: systemPrompt,
+    tools: cycleTools,
   });
 
-  const finalSummary = done ? doneSummary : result.text.trim().slice(0, 1500);
+  let { text } = result;
+  let plan = await openPlanSteps(mission.id);
+  if (
+    needsNudge({ advanced: stepAdvanced, done, openSteps: plan.open }) &&
+    plan.exists
+  ) {
+    // One more turn in this cycle: finish the step, or say what blocks it. The plan must
+    // move, or it is counted as a stall.
+    const nudge = await generateText({
+      abortSignal: AbortSignal.timeout(CYCLE_TIME_BUDGET_MS),
+      model: getLanguageModel(mission.modelId),
+      prompt: [
+        `Cycle ${cycle}. Your plan still has ${plan.open} open step(s), and no step was marked done this cycle.`,
+        "If you finished a step, mark it done with updatePlanStep and say what you did.",
+        "If it is not finished, say in one sentence what is blocking it. Do not start later steps.",
+      ].join("\n"),
+      stopWhen: stepCountIs(4),
+      system: systemPrompt,
+      tools: cycleTools,
+    });
+    text = `${text}\n${nudge.text}`;
+    plan = await openPlanSteps(mission.id);
+  }
+
+  const stalled = plan.exists && plan.open > 0 && !stepAdvanced && !done;
+  const stallCount = plan.exists
+    ? nextStallCount(mission.planStallCount, !stalled)
+    : 0;
+  await setPlanStallCount(mission.id, stallCount);
+  if (!done && isStalled(stallCount)) {
+    const reason = `The plan made no progress for ${stallCount} cycles, with ${plan.open} step(s) still open.`;
+    await setMissionStatus(mission.id, "failed", { lastError: reason });
+    await notifyOwnerNow({
+      text: `The mission "${mission.title}" has stopped: ${reason} Tell me whether to restart it, change the plan, or stop it.`,
+      userId: mission.userId,
+    }).catch(() => undefined);
+    return { approvalIds, done: false, stalled: true, summary: reason };
+  }
+
+  const finalSummary = done ? doneSummary : text.trim().slice(0, 1500);
   return { approvalIds, done, summary: finalSummary };
+}
+
+// The mission's plan as it is now, not as it was when the cycle began.
+async function openPlanSteps(
+  missionId: string
+): Promise<{ exists: boolean; open: number }> {
+  const fresh = await getMission(missionId);
+  if (!fresh?.planId) {
+    return { exists: false, open: 0 };
+  }
+  const state = await getPlan({ planId: fresh.planId, userId: fresh.userId });
+  if (!state) {
+    return { exists: false, open: 0 };
+  }
+  return {
+    exists: true,
+    open: state.steps.filter((step) => step.status !== "done").length,
+  };
 }
