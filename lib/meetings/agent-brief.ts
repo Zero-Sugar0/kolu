@@ -1,31 +1,43 @@
-// The role and rules of a meeting agent, as the model is told them.
-export function agentBrief(
-  agent: {
-    apps: { name: string }[];
-    mayDo: string;
-    mayNotDo: string;
-    name: string;
-    role: string;
-  } | null
-): string {
+// The role and rules of a meeting agent, as the model is told them. Without an
+// agent (the General assistant), the model is told it is the owner's general
+// teammate and may use every app the owner has connected.
+export const GENERAL_BRIEF =
+  "You are Yed, the owner's general business teammate. You can use any app the owner has connected in this meeting. Keep to what the owner would want, and ask before anything that changes something outside the meeting.";
+
+type AgentBriefInput = {
+  apps: { name: string }[];
+  audience: string;
+  background: string;
+  escalation: string;
+  mayDo: string;
+  mayNotDo: string;
+  name: string;
+  role: string;
+  tone: string;
+};
+
+function section(label: string, text: string): string[] {
+  const trimmed = text.trim();
+  return trimmed ? [`${label}: ${trimmed}`] : [];
+}
+
+export function agentBrief(agent: AgentBriefInput | null): string {
   if (!agent) {
-    return "";
+    return GENERAL_BRIEF;
   }
   const lines = [
     `You are ${agent.name}.${agent.role.trim() ? ` ${agent.role.trim()}` : ""}`,
+    ...section("Who you talk to", agent.audience),
+    ...section("How you sound", agent.tone),
+    ...section("You may", agent.mayDo),
+    ...section("You must not", agent.mayNotDo),
+    ...section("Stop and ask the owner when", agent.escalation),
+    ...section("Background you should know", agent.background),
   ];
-  if (agent.mayDo.trim()) {
-    lines.push(`You may: ${agent.mayDo.trim()}`);
-  }
-  if (agent.mayNotDo.trim()) {
-    lines.push(`You must not: ${agent.mayNotDo.trim()}`);
-  }
-  if (agent.apps.length > 0) {
-    lines.push(
-      `The apps you can use: ${agent.apps.map((app) => app.name).join(", ")}.`
-    );
-  } else {
-    lines.push("You have no connected apps in this meeting.");
-  }
+  lines.push(
+    agent.apps.length > 0
+      ? `The apps you can use: ${agent.apps.map((app) => app.name).join(", ")}.`
+      : "You have no connected apps in this meeting."
+  );
   return lines.join("\n");
 }

@@ -18,6 +18,7 @@ import { useCallback, useMemo, useState } from "react";
 import { toast } from "sonner";
 import useSWR from "swr";
 import {
+  GENERAL_AGENT_ID,
   type MeetingAgentRow,
   MeetingAgentsPanel,
 } from "@/components/meetings/agents-panel";
@@ -121,8 +122,9 @@ export function MeetingsPage() {
     fetcher
   );
   const agents = agentsData?.agents ?? [];
-  const selectedAgent =
-    agents.find((agent) => agent.id === chosenAgentId) ?? agents[0];
+  // The General assistant is always there, so the join form never waits on
+  // agents to load. A custom agent is picked from the same list.
+  const selectedAgent = agents.find((agent) => agent.id === chosenAgentId);
   const [busy, setBusy] = useState(false);
   const [leavingId, setLeavingId] = useState<string | null>(null);
   const [tabs, setTabs] = useState<Record<string, MeetingTab>>({});
@@ -158,9 +160,13 @@ export function MeetingsPage() {
       try {
         const response = await fetch(`${base}/api/meetings`, {
           body: JSON.stringify({
-            agentId: selectedAgent?.id,
+            // Without a custom agent, the General assistant joins with the
+            // default brain and voice.
+            agentId: selectedAgent?.id ?? null,
+            aiModel: MEETING_MODELS[0].id,
             botName,
             meetingUrl,
+            voiceModel: MEETING_VOICES[0].id,
           }),
           headers: { "Content-Type": "application/json" },
           method: "POST",
@@ -291,24 +297,6 @@ export function MeetingsPage() {
 
         {section === "agents" ? <MeetingAgentsPanel base={base} /> : null}
 
-        {section === "meetings" && data && agents.length === 0 ? (
-          <div className="flex flex-col items-start gap-3 rounded-xl border border-dashed border-border/70 p-5">
-            <p className="font-medium text-sm">Create an agent first</p>
-            <p className="text-muted-foreground text-xs">
-              Yed joins meetings as one of your agents. Each agent has its own
-              role, brain, voice and apps.
-            </p>
-            <Button
-              className="h-8 px-3 text-xs"
-              onClick={() => setSection("agents")}
-              type="button"
-              variant="outline"
-            >
-              Go to Agents
-            </Button>
-          </div>
-        ) : null}
-
         {section === "meetings" ? (
           <>
             <section className="rounded-xl border border-border/70 bg-card p-3.5 shadow-[var(--shadow-card)] sm:p-4">
@@ -347,30 +335,24 @@ export function MeetingsPage() {
                     </Label>
                     <select
                       className="h-9 min-w-0 max-w-full rounded-md border border-input bg-background px-2.5 text-sm text-foreground outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring sm:max-w-md"
-                      disabled={agents.length === 0}
                       id="meeting-agent"
                       onChange={handleAgentChange}
-                      value={selectedAgent?.id ?? ""}
+                      value={selectedAgent?.id ?? GENERAL_AGENT_ID}
                     >
+                      <option value={GENERAL_AGENT_ID}>
+                        General assistant (any meeting)
+                      </option>
                       {agents.map((agent) => (
                         <option key={agent.id} value={agent.id}>
                           {agent.name}
                         </option>
                       ))}
                     </select>
-                    {selectedAgent ? (
-                      <p className="text-[11px] text-muted-foreground">
-                        Brain:{" "}
-                        {modelLabels[selectedAgent.aiModel] ??
-                          selectedAgent.aiModel}{" "}
-                        · Voice:{" "}
-                        {voiceLabels[selectedAgent.voiceModel] ??
-                          selectedAgent.voiceModel}
-                        {selectedAgent.apps.length > 0
-                          ? ` · ${selectedAgent.apps.length} app${selectedAgent.apps.length === 1 ? "" : "s"}`
-                          : ""}
-                      </p>
-                    ) : null}
+                    <p className="text-[11px] text-muted-foreground">
+                      {selectedAgent
+                        ? `Brain: ${modelLabels[selectedAgent.aiModel] ?? selectedAgent.aiModel} · Voice: ${voiceLabels[selectedAgent.voiceModel] ?? selectedAgent.voiceModel} · ${selectedAgent.apps.length} app${selectedAgent.apps.length === 1 ? "" : "s"}`
+                        : "Brain and voice by default · every app you have connected"}
+                    </p>
                   </div>
                   <div className="grid min-w-0 gap-1.5 sm:col-span-2">
                     <Label className="text-xs" htmlFor="meeting-name">
@@ -393,7 +375,7 @@ export function MeetingsPage() {
                   </p>
                   <Button
                     className="h-8 w-full px-3 text-xs sm:w-auto"
-                    disabled={busy || !meetingUrl.trim() || !selectedAgent}
+                    disabled={busy || !meetingUrl.trim()}
                     type="submit"
                   >
                     {busy ? (
@@ -550,10 +532,10 @@ export function MeetingsPage() {
                           ) : null}
                         </div>
 
-                        <div className="min-w-0 p-3">
+                        <div className="min-h-28 min-w-0 p-3">
                           {currentTab === "activity" ? (
                             item.activity.length ? (
-                              <ol className="space-y-2">
+                              <ol className="max-h-72 space-y-2 overflow-y-auto overscroll-contain pr-1">
                                 {item.activity
                                   .slice()
                                   .reverse()
