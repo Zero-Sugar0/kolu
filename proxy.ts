@@ -48,6 +48,10 @@ export async function proxy(request: NextRequest) {
   if (routePath.startsWith("/api/voice/bridge/")) {
     return NextResponse.next();
   }
+  // The meeting voice agent calls its own think endpoint with a per-meeting token.
+  if (routePath.startsWith("/api/meetings/think/")) {
+    return NextResponse.next();
+  }
 
   const token = await getToken({
     req: request,

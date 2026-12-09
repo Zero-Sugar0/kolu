@@ -16,6 +16,7 @@ import {
   type MeetingModelId,
   type MeetingVoiceId,
 } from "@/lib/meetings/options";
+import { meetingThinkToken } from "@/lib/meetings/think-auth";
 import { transcriptTextFromWords } from "@/lib/meetings/transcript";
 import { recordMeetingUsage } from "@/lib/usage/usage";
 
@@ -92,17 +93,6 @@ function getPublicApiBaseUrl(): string {
     );
   }
   return url.origin;
-}
-
-function getGatewayKey(): string {
-  const key =
-    process.env.AI_GATEWAY_API_KEY ?? process.env.VERCEL_AI_GATEWAY_API_KEY;
-  if (!key) {
-    throw new Error(
-      "AI_GATEWAY_API_KEY is required for selectable meeting reasoning models."
-    );
-  }
-  return key;
 }
 
 function sleep(ms: number): Promise<void> {
@@ -201,9 +191,9 @@ function buildYedPrompt(meetingContext?: string): string {
 
 function buildCreateBotPayload(
   options: CreateMeetingOptions,
-  publicUrl: string
+  publicUrl: string,
+  meetingId: string
 ): Record<string, unknown> {
-  const gatewayKey = getGatewayKey();
   const recordingConfig: Record<string, unknown> = {
     include_bot_in_recording: { audio: true },
     realtime_endpoints: [
@@ -226,6 +216,12 @@ function buildCreateBotPayload(
   };
 
   return {
+    // Leave on our own once everyone else has gone, so the bot does not stay
+    // in an empty meeting or keep recording after it ends.
+    automatic_leave: {
+      everyone_left_timeout: { activate_after: null, timeout: 120 },
+      waiting_room_timeout: 1200,
+    },
     bot_name:
       options.botName?.trim().slice(0, 100) || "Yed — Business Teammate",
     chat: {
@@ -264,9 +260,13 @@ function buildCreateBotPayload(
               },
             },
             think: {
+              // Our own endpoint answers with the owner's tools, so the agent can
+              // act during the meeting. It is bound to this meeting by its token.
               endpoint: {
-                headers: { authorization: `Bearer ${gatewayKey}` },
-                url: "https://ai-gateway.vercel.sh/v1/chat/completions",
+                headers: {
+                  authorization: `Bearer ${meetingThinkToken(meetingId)}`,
+                },
+                url: `${publicUrl}/api/meetings/think/${meetingId}`,
               },
               prompt: buildYedPrompt(options.meetingContext),
               provider: { model: options.aiModel, type: "open_ai" },
@@ -326,7 +326,11 @@ export async function createMeeting(
     options.botName?.trim().slice(0, 100) || "Yed — Business Teammate";
   const bot = await recall<{ id: string }>("/bot/", {
     body: JSON.stringify({
-      ...buildCreateBotPayload({ ...options, botName }, getPublicApiBaseUrl()),
+      ...buildCreateBotPayload(
+        { ...options, botName },
+        getPublicApiBaseUrl(),
+        id
+      ),
       metadata: { yed_meeting_id: id, yed_user_id: userId },
     }),
     method: "POST",
@@ -374,6 +378,27 @@ async function claimMeetingEnd(id: string, endedAt: Date): Promise<boolean> {
   return updated.length > 0;
 }
 
+const RECALL_ENDED_CODES = [
+  "analysis_done",
+  "call_ended",
+  "done",
+  "fatal",
+  "recording_done",
+];
+
+// The latest status code Recall has for a bot, or null if it cannot be read.
+async function recallBotStatus(botId: string): Promise<string | null> {
+  try {
+    const bot = await recall<{
+      status_changes?: { code?: string }[];
+    }>(`/bot/${encodeURIComponent(botId)}/`);
+    const changes = bot.status_changes ?? [];
+    return changes.at(-1)?.code ?? null;
+  } catch {
+    return null;
+  }
+}
+
 export async function leaveMeeting(userId: string, id: string) {
   const [item] = await db
     .select()
@@ -384,10 +409,23 @@ export async function leaveMeeting(userId: string, id: string) {
     return null;
   }
   if (!["done", "fatal", "call_ended", "left"].includes(item.status)) {
-    await recall(`/bot/${encodeURIComponent(item.botId)}/leave_call/`, {
-      body: "{}",
-      method: "POST",
-    });
+    try {
+      await recall(`/bot/${encodeURIComponent(item.botId)}/leave_call/`, {
+        body: "{}",
+        method: "POST",
+      });
+    } catch (error) {
+      // Recall refuses the command when the bot is not in the call. If its own
+      // status says it has already ended, record that. Otherwise report the real
+      // status so the problem can be seen.
+      const current = await recallBotStatus(item.botId);
+      if (!current || !RECALL_ENDED_CODES.includes(current)) {
+        throw new Error(
+          `Yed could not leave: Recall reports the bot as "${current ?? "unknown"}".`,
+          { cause: error }
+        );
+      }
+    }
     const leftAt = new Date();
     if (await claimMeetingEnd(item.id, leftAt)) {
       await recordMeetingUsage({
