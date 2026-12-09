@@ -16,11 +16,15 @@ export const meetingAgentInputSchema = z.object({
     )
     .max(50)
     .default([]),
+  audience: z.string().trim().max(1000).default(""),
+  background: z.string().trim().max(6000).default(""),
+  escalation: z.string().trim().max(1000).default(""),
   greeting: z.string().trim().max(500).default(""),
   mayDo: z.string().trim().max(2000).default(""),
   mayNotDo: z.string().trim().max(2000).default(""),
   name: z.string().trim().min(1, "Give the agent a name").max(120),
   role: z.string().trim().max(500).default(""),
+  tone: z.string().trim().max(500).default(""),
   voiceModel: z
     .string()
     .refine(isMeetingVoice, "Choose a supported voice for this agent"),
@@ -30,6 +34,10 @@ export type MeetingAgentInput = z.infer<typeof meetingAgentInputSchema>;
 
 export const MEETING_AGENT_TEMPLATES = [
   {
+    audience: "Customers and the staff who support them.",
+    background: "",
+    escalation:
+      "Stop and ask the owner before any refund, credit, or change to a customer's account.",
     greeting: "",
     id: "support",
     mayDo:
@@ -40,8 +48,13 @@ export const MEETING_AGENT_TEMPLATES = [
     role: "Helps customers and the team work through support issues in meetings.",
     summary:
       "Checks accounts and tickets, explains issues, creates follow-ups.",
+    tone: "Calm, clear and reassuring. Plain words, no jargon.",
   },
   {
+    audience: "New team members and contractors getting set up.",
+    background: "",
+    escalation:
+      "Stop and ask the owner before granting access to any system or changing a setting.",
     greeting: "",
     id: "onboarding",
     mayDo:
@@ -51,8 +64,13 @@ export const MEETING_AGENT_TEMPLATES = [
     name: "Onboarding guide",
     role: "Helps new people get set up and understand how the business works.",
     summary: "Explains the business and turns setup steps into tasks.",
+    tone: "Friendly and patient. Explain one step at a time.",
   },
   {
+    audience: "The people in the meeting, and the owner afterwards.",
+    background: "",
+    escalation:
+      "Ask the owner when a decision, owner or deadline is unclear instead of guessing.",
     greeting: "",
     id: "follow-up",
     mayDo:
@@ -62,6 +80,7 @@ export const MEETING_AGENT_TEMPLATES = [
     name: "Follow-up assistant",
     role: "Keeps the meeting's decisions and next steps organised.",
     summary: "Captures decisions, owners and next steps for the owner.",
+    tone: "Brief and organised. Bullet points in the chat, short spoken summaries.",
   },
 ] as const;
 

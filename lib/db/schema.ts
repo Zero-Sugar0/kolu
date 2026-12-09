@@ -516,15 +516,19 @@ export const meetingAgent = pgTable(
   {
     aiModel: varchar("aiModel", { length: 100 }).notNull(),
     apps: json("apps").$type<VoiceAgentApp[]>().notNull().default([]),
+    audience: text("audience").notNull().default(""),
+    background: text("background").notNull().default(""),
     createdAt: timestamp("createdAt", { withTimezone: true })
       .notNull()
       .defaultNow(),
+    escalation: text("escalation").notNull().default(""),
     greeting: text("greeting").notNull().default(""),
     id: uuid("id").primaryKey().notNull().defaultRandom(),
     mayDo: text("mayDo").notNull().default(""),
     mayNotDo: text("mayNotDo").notNull().default(""),
     name: varchar("name", { length: 120 }).notNull(),
     role: text("role").notNull().default(""),
+    tone: text("tone").notNull().default(""),
     updatedAt: timestamp("updatedAt", { withTimezone: true })
       .notNull()
       .defaultNow(),
