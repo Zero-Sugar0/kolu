@@ -3,6 +3,7 @@ import type { UseChatHelpers } from "@ai-sdk/react";
 import { format, isToday } from "date-fns";
 import { useCallback, useState } from "react";
 import type { Vote } from "@/lib/db/schema";
+import { agentFileName } from "@/lib/files/agent-file-view";
 import type { ChatMessage } from "@/lib/types";
 import { cn, sanitizeText } from "@/lib/utils";
 import { MessageContent, MessageResponse } from "../ai-elements/message";
@@ -20,6 +21,7 @@ import {
   approvalLabel,
   isActivityPart,
 } from "./activity";
+import { AgentFileCard } from "./agent-file-card";
 import { BrowserPreviews } from "./browser-view";
 import { useDataStream } from "./data-stream-provider";
 import { DocumentToolResult } from "./document";
@@ -203,7 +205,17 @@ const PurePreviewMessage = ({
   );
   const isThinking = isAssistant && isLoading && !hasAnyContent;
 
-  const attachments = attachmentsFromMessage.length > 0 && (
+  // A user's own attachments sit above their message. Files the agent sent sit
+  // below its reply text, as cards you can open or download.
+  const agentFiles = isUser
+    ? []
+    : attachmentsFromMessage.map((part) => ({
+        mediaType: part.mediaType,
+        name: agentFileName(part.url, part.filename),
+        url: part.url,
+      }));
+
+  const attachments = isUser && attachmentsFromMessage.length > 0 && (
     <div
       className="flex flex-row justify-end gap-2"
       data-testid={"message-attachments"}
@@ -578,6 +590,13 @@ const PurePreviewMessage = ({
     <>
       {attachments}
       {parts}
+      {agentFiles.length > 0 && (
+        <div className="flex flex-col items-start gap-2 pt-2">
+          {agentFiles.map((file) => (
+            <AgentFileCard file={file} key={file.url} />
+          ))}
+        </div>
+      )}
       {/* The actions are hidden until hover, so they share a row with the time. */}
       <div
         className={cn(
