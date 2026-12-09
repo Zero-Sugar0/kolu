@@ -16,6 +16,7 @@ import {
   type MeetingModelId,
   type MeetingVoiceId,
 } from "@/lib/meetings/options";
+import { meetingThinkToken } from "@/lib/meetings/think-auth";
 import { transcriptTextFromWords } from "@/lib/meetings/transcript";
 import { recordMeetingUsage } from "@/lib/usage/usage";
 
@@ -92,17 +93,6 @@ function getPublicApiBaseUrl(): string {
     );
   }
   return url.origin;
-}
-
-function getGatewayKey(): string {
-  const key =
-    process.env.AI_GATEWAY_API_KEY ?? process.env.VERCEL_AI_GATEWAY_API_KEY;
-  if (!key) {
-    throw new Error(
-      "AI_GATEWAY_API_KEY is required for selectable meeting reasoning models."
-    );
-  }
-  return key;
 }
 
 function sleep(ms: number): Promise<void> {
@@ -201,9 +191,9 @@ function buildYedPrompt(meetingContext?: string): string {
 
 function buildCreateBotPayload(
   options: CreateMeetingOptions,
-  publicUrl: string
+  publicUrl: string,
+  meetingId: string
 ): Record<string, unknown> {
-  const gatewayKey = getGatewayKey();
   const recordingConfig: Record<string, unknown> = {
     include_bot_in_recording: { audio: true },
     realtime_endpoints: [
@@ -264,9 +254,13 @@ function buildCreateBotPayload(
               },
             },
             think: {
+              // Our own endpoint answers with the owner's tools, so the agent can
+              // act during the meeting. It is bound to this meeting by its token.
               endpoint: {
-                headers: { authorization: `Bearer ${gatewayKey}` },
-                url: "https://ai-gateway.vercel.sh/v1/chat/completions",
+                headers: {
+                  authorization: `Bearer ${meetingThinkToken(meetingId)}`,
+                },
+                url: `${publicUrl}/api/meetings/think/${meetingId}`,
               },
               prompt: buildYedPrompt(options.meetingContext),
               provider: { model: options.aiModel, type: "open_ai" },
@@ -326,7 +320,11 @@ export async function createMeeting(
     options.botName?.trim().slice(0, 100) || "Yed — Business Teammate";
   const bot = await recall<{ id: string }>("/bot/", {
     body: JSON.stringify({
-      ...buildCreateBotPayload({ ...options, botName }, getPublicApiBaseUrl()),
+      ...buildCreateBotPayload(
+        { ...options, botName },
+        getPublicApiBaseUrl(),
+        id
+      ),
       metadata: { yed_meeting_id: id, yed_user_id: userId },
     }),
     method: "POST",
