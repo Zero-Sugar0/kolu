@@ -20,6 +20,7 @@ import {
   type SetStateAction,
   useCallback,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
 } from "react";
@@ -54,6 +55,7 @@ import {
 } from "../ai-elements/prompt-input";
 import { Button } from "../ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip";
+import { DictationBar, MicButton, useDictation } from "./dictation";
 import { PaperclipIcon, StopIcon } from "./icons";
 import { PreviewAttachment } from "./preview-attachment";
 import {
@@ -112,6 +114,10 @@ function PureMultimodalInput({
   const router = useRouter();
   const { setTheme, resolvedTheme } = useTheme();
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const dictation = useDictation({
+    onError: (message) => toast.error(message),
+    setValue: setInput,
+  });
   const { width } = useWindowSize();
   const hasAutoFocused = useRef(false);
   useEffect(() => {
@@ -391,7 +397,29 @@ function PureMultimodalInput({
     setSlashOpen(false);
   }, []);
 
+  // Where the textarea sits inside the input row, so the overlay lines up with it.
+  const [overlayBox, setOverlayBox] = useState({ left: 0, top: 0, width: 0 });
+  // biome-ignore lint/correctness/useExhaustiveDependencies: re-measure whenever the text changes, since the box can move.
+  useLayoutEffect(() => {
+    const el = textareaRef.current;
+    if (!(dictation.active && el)) {
+      return;
+    }
+    setOverlayBox({
+      left: el.offsetLeft,
+      top: el.offsetTop,
+      width: el.offsetWidth,
+    });
+  }, [dictation.active, dictation.interim, input]);
+
+  const startDictation = useCallback(() => {
+    dictation.start(input);
+  }, [dictation.start, input]);
+
   const handlePromptSubmit = useCallback(() => {
+    if (dictation.active) {
+      return;
+    }
     if (input.startsWith("/")) {
       const query = input.slice(1).trim();
       const cmd = slashCommands.find((c) => c.name === query);
@@ -408,7 +436,14 @@ function PureMultimodalInput({
     } else {
       toast.error("Please wait for the model to finish its response!");
     }
-  }, [attachments.length, handleSlashSelect, input, status, submitForm]);
+  }, [
+    attachments.length,
+    dictation.active,
+    handleSlashSelect,
+    input,
+    status,
+    submitForm,
+  ]);
 
   const handleTextareaKeyDown = useCallback(
     (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
@@ -532,47 +567,91 @@ function PureMultimodalInput({
             ))}
           </div>
         )}
+        {dictation.active ? (
+          // Draws the still-changing words faintly, over the textarea, which keeps
+          // the caret and the layout. It is placed on the textarea's box.
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute whitespace-pre-wrap break-words px-4 pt-3.5 pb-1.5 text-left text-[13px] leading-relaxed text-foreground"
+            data-testid="dictation-preview"
+            style={{
+              left: overlayBox.left,
+              top: overlayBox.top,
+              width: overlayBox.width,
+            }}
+          >
+            {input}
+            {dictation.interim ? (
+              <span className="text-muted-foreground/60 italic">
+                {input && !/\s$/.test(input) ? " " : ""}
+                {dictation.interim}
+              </span>
+            ) : null}
+          </div>
+        ) : null}
         <PromptInputTextarea
-          className="min-h-24 text-[13px] leading-relaxed px-4 pt-3.5 pb-1.5 placeholder:text-muted-foreground/35"
+          className={cn(
+            "min-h-24 text-left text-[13px] leading-relaxed px-4 pt-3.5 pb-1.5 placeholder:text-muted-foreground/35",
+            dictation.active && "text-transparent caret-foreground"
+          )}
           data-testid="multimodal-input"
           onChange={handleInput}
           onKeyDown={handleTextareaKeyDown}
           placeholder={
             editingMessage ? "Edit your message..." : "Ask anything..."
           }
+          readOnly={dictation.active}
           ref={textareaRef}
           value={input}
         />
         <PromptInputFooter className="px-3 pb-3">
-          <PromptInputTools>
-            <AttachmentsButton
-              fileInputRef={fileInputRef}
-              selectedModelId={selectedModelId}
-              status={status}
+          {dictation.active ? (
+            <DictationBar
+              onCancel={dictation.cancel}
+              onConfirm={dictation.confirm}
+              phase={dictation.phase}
+              stream={dictation.stream}
             />
-            <ModelSelectorCompact
-              onModelChange={onModelChange}
-              selectedModelId={selectedModelId}
-            />
-          </PromptInputTools>
-
-          {status === "submitted" || status === "streaming" ? (
-            <StopButton setMessages={setMessages} stop={stop} />
           ) : (
-            <PromptInputSubmit
-              className={cn(
-                "h-7 w-7 rounded-xl transition-all duration-200",
-                input.trim()
-                  ? "bg-foreground text-background hover:opacity-85 active:scale-95"
-                  : "bg-muted text-muted-foreground/25 cursor-not-allowed"
-              )}
-              data-testid="send-button"
-              disabled={!input.trim() || uploadQueue.length > 0}
-              status={status}
-              variant="secondary"
-            >
-              <ArrowUpIcon className="size-4" />
-            </PromptInputSubmit>
+            <>
+              <PromptInputTools>
+                <AttachmentsButton
+                  fileInputRef={fileInputRef}
+                  selectedModelId={selectedModelId}
+                  status={status}
+                />
+                <ModelSelectorCompact
+                  onModelChange={onModelChange}
+                  selectedModelId={selectedModelId}
+                />
+              </PromptInputTools>
+
+              <div className="flex items-center gap-1.5">
+                <MicButton
+                  busy={dictation.phase === "connecting"}
+                  disabled={status !== "ready" && status !== "error"}
+                  onClick={startDictation}
+                />
+                {status === "submitted" || status === "streaming" ? (
+                  <StopButton setMessages={setMessages} stop={stop} />
+                ) : (
+                  <PromptInputSubmit
+                    className={cn(
+                      "h-7 w-7 rounded-xl transition-all duration-200",
+                      input.trim()
+                        ? "bg-foreground text-background hover:opacity-85 active:scale-95"
+                        : "bg-muted text-muted-foreground/25 cursor-not-allowed"
+                    )}
+                    data-testid="send-button"
+                    disabled={!input.trim() || uploadQueue.length > 0}
+                    status={status}
+                    variant="secondary"
+                  >
+                    <ArrowUpIcon className="size-4" />
+                  </PromptInputSubmit>
+                )}
+              </div>
+            </>
           )}
         </PromptInputFooter>
       </PromptInput>
