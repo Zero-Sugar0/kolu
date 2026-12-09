@@ -31,7 +31,7 @@ export const MISSION_ACTIONS = [
 ] as const;
 export type MissionAction = (typeof MISSION_ACTIONS)[number];
 
-// auto: Kolu does it and logs it. ask: runs unless the owner turns asking on.
+// auto: Yed does it and logs it. ask: runs unless the owner turns asking on.
 // confirm: always waits for the owner, even if the owner allowed everything else
 // (payments and deletions).
 export type AutonomyClass = "auto" | "ask" | "confirm";

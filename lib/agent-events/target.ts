@@ -23,7 +23,7 @@ export async function resolveProactiveChatId(userId: string): Promise<string> {
   const chatId = generateUUID();
   await saveChat({
     id: chatId,
-    title: "Kolu updates",
+    title: "Yed updates",
     userId,
     visibility: "private",
   });

@@ -5,6 +5,7 @@ import {
   index,
   integer,
   json,
+  jsonb,
   pgTable,
   primaryKey,
   real,
@@ -45,6 +46,10 @@ export const user = pgTable("User", {
   password: varchar("password", { length: 64 }),
   // Polar's subscription for this owner, kept in step by the Polar webhook.
   polarSubscriptionId: varchar("polarSubscriptionId", { length: 64 }),
+  // Passes that failed in a row, and when the last one failed. A few failures pause the
+  // owner's passes for a day.
+  proactiveFailedAt: timestamp("proactiveFailedAt", { withTimezone: true }),
+  proactiveFailures: integer("proactiveFailures").notNull().default(0),
   // When the paid period ends, and whether the owner has cancelled to end it then.
   subscriptionCancelAtPeriodEnd: boolean("subscriptionCancelAtPeriodEnd")
     .notNull()
@@ -493,10 +498,65 @@ export type MeetingActivity = {
   createdAt: string;
 };
 
+// A tool the meeting agent ran, and what came back. The agent is shown these
+// on every reply so it knows what really happened.
+export type MeetingAction = {
+  at: string;
+  args: string;
+  name: string;
+  ok: boolean;
+  result: string;
+};
+
+// A meeting agent: what Yed is for in a meeting, which brain and voice it uses,
+// the rules it follows, and the apps it may use. Its apps are the only app
+// tools a meeting with this agent gets.
+export const meetingAgent = pgTable(
+  "MeetingAgent",
+  {
+    aiModel: varchar("aiModel", { length: 100 }).notNull(),
+    apps: json("apps").$type<VoiceAgentApp[]>().notNull().default([]),
+    audience: text("audience").notNull().default(""),
+    background: text("background").notNull().default(""),
+    createdAt: timestamp("createdAt", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    escalation: text("escalation").notNull().default(""),
+    greeting: text("greeting").notNull().default(""),
+    id: uuid("id").primaryKey().notNull().defaultRandom(),
+    mayDo: text("mayDo").notNull().default(""),
+    mayNotDo: text("mayNotDo").notNull().default(""),
+    name: varchar("name", { length: 120 }).notNull(),
+    role: text("role").notNull().default(""),
+    tone: text("tone").notNull().default(""),
+    updatedAt: timestamp("updatedAt", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    userId: uuid("userId")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    voiceModel: varchar("voiceModel", { length: 80 }).notNull(),
+  },
+  (table) => [index("MeetingAgent_userId_idx").on(table.userId)]
+);
+export type MeetingAgent = InferSelectModel<typeof meetingAgent>;
+
+// Who is in the meeting, from Recall's participant events. The bot itself is
+// never listed.
+export type MeetingParticipant = {
+  id: number;
+  name: string;
+  present: boolean;
+};
+
 export const meeting = pgTable(
   "Meeting",
   {
+    actions: jsonb("actions").$type<MeetingAction[]>().notNull().default([]),
     activity: json("activity").$type<MeetingActivity[]>().notNull().default([]),
+    agentId: uuid("agentId").references(() => meetingAgent.id, {
+      onDelete: "set null",
+    }),
     aiModel: varchar("aiModel", { length: 100 })
       .notNull()
       .default("openai/gpt-6-luna"),
@@ -507,6 +567,10 @@ export const meeting = pgTable(
     error: text("error"),
     id: uuid("id").primaryKey().notNull().defaultRandom(),
     meetingUrl: text("meetingUrl").notNull(),
+    participants: jsonb("participants")
+      .$type<MeetingParticipant[]>()
+      .notNull()
+      .default([]),
     status: varchar("status", { length: 40 }).notNull().default("joining"),
     transcript: json("transcript")
       .$type<MeetingUtterance[]>()
@@ -638,7 +702,7 @@ export const channelConnection = pgTable(
 
 export type ChannelConnection = InferSelectModel<typeof channelConnection>;
 
-// Ties a message on a messaging platform to the Kolu message it became, so a
+// Ties a message on a messaging platform to the Yed message it became, so a
 // reaction, edit or deletion on the platform can find the right message.
 export const channelMessageLink = pgTable(
   "ChannelMessageLink",
@@ -723,7 +787,7 @@ export const channelLinkAttempt = pgTable(
   ]
 );
 
-// Missions: goals Kolu runs end to end. A mission is one durable workflow run.
+// Missions: goals Yed runs end to end. A mission is one durable workflow run.
 // Its rules decide what it may do alone; anything else waits in the approval queue.
 export type MissionRulesJson = {
   autoApprove: string[];
@@ -748,8 +812,16 @@ export const mission = pgTable(
       .notNull()
       .default("nvidia/nemotron-3.5-lightning-free"),
     planId: uuid("planId").references(() => plan.id, { onDelete: "set null" }),
+    // What the mission is waiting for outside the business (a thread, an order,
+    // a ticket). A matching event wakes the mission early.
+    // Cycles in a row that did not move the plan forward. Reaching the limit ends the mission.
+    planStallCount: integer("planStallCount").notNull().default(0),
     rules: json("rules").$type<MissionRulesJson>().notNull(),
     runId: text("runId"),
+    // When the owner was last told the mission has stalled, so they are told once a day.
+    stallNotifiedAt: timestamp("stallNotifiedAt", { withTimezone: true }),
+    // When a scheduled mission may start. Null means it starts as soon as it is created.
+    startAt: timestamp("startAt", { withTimezone: true }),
     status: varchar("status", {
       enum: ["active", "waiting", "paused", "stopped", "completed", "failed"],
       length: 16,
@@ -764,11 +836,37 @@ export const mission = pgTable(
     userId: uuid("userId")
       .notNull()
       .references(() => user.id),
-    // What the mission is waiting for outside the business (a thread, an order,
-    // a ticket). A matching event wakes the mission early.
     waitKey: text("waitKey"),
   },
   (table) => [index("Mission_userId_status_idx").on(table.userId, table.status)]
+);
+
+// One row per side-effecting action a mission cycle takes. The key is derived from what
+// the action is, so a retried cycle finds the record of what already happened instead of
+// doing it again.
+export const missionActionLog = pgTable(
+  "MissionActionLog",
+  {
+    createdAt: timestamp("createdAt", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    error: text("error"),
+    id: uuid("id").primaryKey().notNull().defaultRandom(),
+    key: varchar("key", { length: 64 }).notNull().unique(),
+    missionId: uuid("missionId")
+      .notNull()
+      .references(() => mission.id, { onDelete: "cascade" }),
+    output: json("output").$type<unknown>(),
+    status: varchar("status", {
+      enum: ["started", "succeeded", "failed"],
+      length: 16,
+    }).notNull(),
+    toolName: varchar("toolName", { length: 120 }).notNull(),
+    updatedAt: timestamp("updatedAt", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [index("MissionActionLog_missionId_idx").on(table.missionId)]
 );
 
 export const missionEvent = pgTable(

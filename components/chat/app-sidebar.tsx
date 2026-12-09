@@ -140,15 +140,15 @@ export function AppSidebar({ user }: { user: User | undefined }) {
                 <SidebarMenuButton
                   asChild
                   className="size-8 !px-0 items-center justify-center group-data-[collapsible=icon]:group-hover/logo:opacity-0"
-                  tooltip="Kolu"
+                  tooltip="Yed"
                 >
                   <Link
-                    aria-label="Kolu home"
+                    aria-label="Yed home"
                     className="rounded-full bg-white"
                     href="/chat"
                     onClick={closeMobile}
                   >
-                    <Image alt="" height={22} src="/kolu-logo.png" width={22} />
+                    <Image alt="" height={22} src="/yed-logo.png" width={22} />
                   </Link>
                 </SidebarMenuButton>
                 <Tooltip>

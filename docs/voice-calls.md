@@ -7,7 +7,7 @@ brain, greeting, rules, transfer number).
 
 ## Parts
 
-- **Kolu (this repo):** the Calls page, the `/api/voice/*` routes and the
+- **Yed (this repo):** the Calls page, the `/api/voice/*` routes and the
   `VoiceAccount`, `VoiceAgent`, `VoicePhoneNumber` and `VoiceCall` tables
   (migration `0021_voice_calls`).
 - **Voice bridge (separate service, Railway):** holds live calls. It relays
@@ -17,12 +17,12 @@ brain, greeting, rules, transfer number).
 ## Setup order
 
 1. Deploy the voice bridge on Railway. Set `PUBLIC_BASE_URL` to its address.
-2. In Kolu's environment, set `VOICE_BRIDGE_URL` to that same address, and
+2. In Yed's environment, set `VOICE_BRIDGE_URL` to that same address, and
    `VOICE_BRIDGE_SECRET` to the same secret the bridge has.
 3. Set `VOICE_ENCRYPTION_KEY` (32 random bytes, base64). Changing it later
    makes stored subaccount tokens unreadable.
 4. Set `TWILIO_ACCOUNT_SID` and `TWILIO_AUTH_TOKEN` for the master account.
-5. Deploy Kolu. The migration applies on deploy.
+5. Deploy Yed. The migration applies on deploy.
 6. Test: buy a number, give it an agent, call it.
 
 ## Numbers and pricing
@@ -33,7 +33,7 @@ brain, greeting, rules, transfer number).
   `VOICE_NUMBER_MARKUP_CENTS` (default 25 cents). If Twilio's price cannot be
   read, $1.15 is used.
 - Buying a number records the price. Charging the business is not built yet.
-- If a number cannot be recorded after it is bought, Kolu releases it.
+- If a number cannot be recorded after it is bought, Yed releases it.
 
 ## Agents
 

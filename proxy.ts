@@ -28,6 +28,8 @@ export async function proxy(request: NextRequest) {
     "/api/webhooks/polar",
     // Run by QStash, which signs each request; the route verifies the signature.
     "/api/agent/daily-check",
+    // Run by QStash, which signs each request; the route verifies the signature.
+    "/api/missions/watchdog",
     "/api/webhooks/whatsapp",
     "/api/webhooks/slack",
     "/api/webhooks/telegram",
@@ -44,6 +46,10 @@ export async function proxy(request: NextRequest) {
   // The voice bridge calls these from Railway with no browser session. Each
   // route checks the bridge's signature before it does anything.
   if (routePath.startsWith("/api/voice/bridge/")) {
+    return NextResponse.next();
+  }
+  // The meeting voice agent calls its own think endpoint with a per-meeting token.
+  if (routePath.startsWith("/api/meetings/think/")) {
     return NextResponse.next();
   }
 

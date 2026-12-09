@@ -14,8 +14,8 @@ export type PaymentHistory =
   | { state: "error" }
   | { payments: PaymentRow[]; state: "ok" };
 
-// Paid orders for one Kolu user, from Polar. The customer is matched by the
-// Kolu user ID that the checkout was created with.
+// Paid orders for one Yed user, from Polar. The customer is matched by the
+// Yed user ID that the checkout was created with.
 export async function paymentHistory(userId: string): Promise<PaymentHistory> {
   const accessToken = process.env.POLAR_ACCESS_TOKEN;
   if (!accessToken) {

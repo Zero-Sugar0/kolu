@@ -16,7 +16,7 @@ outside the business.
 - Keep it short: about 80 to 150 words.
 - State the reason in the first line. Make one clear ask.
 - Write in the owner's voice, from their instructions and profile. Sign with
-  the owner's name, not "Kolu", unless the owner said otherwise.
+  the owner's name, not "Yed", unless the owner said otherwise.
 - No hype, no false urgency, no invented scarcity or social proof.
 
 ## Follow-ups

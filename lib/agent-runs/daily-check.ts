@@ -23,7 +23,7 @@ import { notifyOwnerNow } from "@/lib/owner/notify";
 const DUE_SOON_MS = 24 * 3_600_000;
 const PAGE_SIZE = 100;
 
-const CHECK_INSTRUCTIONS = `You are Kolu, the business teammate. Review the items below for the owner.
+const CHECK_INSTRUCTIONS = `You are Yed, the business teammate. Review the items below for the owner.
 You may only update a task, write a note with writeMemoryFile, ask the owner for approval, or message the owner.
 You cannot place a call, join a meeting, use the browser, or run a paid lookup. If one of those is needed, call approvalRequest and stop. Do not do it yourself.
 Take the safe steps yourself: mark a task done when it is clearly finished, or write a short note.
@@ -240,6 +240,8 @@ export function ownersToReview(afterId?: string) {
       lastCheckInAt: user.lastCheckInAt,
       lastDailyCheckAt: user.lastDailyCheckAt,
       lastDigestAt: user.lastDigestAt,
+      proactiveFailedAt: user.proactiveFailedAt,
+      proactiveFailures: user.proactiveFailures,
       timeZone: user.timeZone,
     })
     .from(user)

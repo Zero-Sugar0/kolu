@@ -30,6 +30,10 @@ export function planForProductId(
   productId: string,
   env: Record<string, string | undefined>
 ): PlanId | null {
+  // The temporary test product gives Starter access while it exists.
+  if (env.POLAR_PRODUCT_TEST_ID && env.POLAR_PRODUCT_TEST_ID === productId) {
+    return "starter";
+  }
   const plan = PLANS.find(
     (candidate) => env[candidate.productEnv] === productId
   );

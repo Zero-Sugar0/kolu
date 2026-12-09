@@ -39,10 +39,10 @@ export function FeaturePreview() {
             <span />
             <span />
             <span />
-            <p>Kolu workspace</p>
+            <p>Yed workspace</p>
           </div>
           <Image
-            alt="Kolu workspace showing conversation history and a prompt area for getting help with work."
+            alt="Yed workspace showing conversation history and a prompt area for getting help with work."
             className="landing-product-image"
             height={900}
             priority
@@ -50,7 +50,7 @@ export function FeaturePreview() {
             width={1400}
           />
           <figcaption className="sr-only">
-            A preview of the Kolu assistant workspace.
+            A preview of the Yed assistant workspace.
           </figcaption>
         </figure>
       </div>

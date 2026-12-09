@@ -3,6 +3,8 @@ import { auth } from "@/app/(auth)/auth";
 import {
   BillingNotConfiguredError,
   createPlanCheckout,
+  createTestCheckout,
+  testPlanEnabled,
 } from "@/lib/billing/checkout";
 import { findPlan } from "@/lib/billing/plans";
 import { guestRegex } from "@/lib/constants";
@@ -26,18 +28,21 @@ export async function POST(request: Request) {
   const body = (await request.json().catch(() => null)) as {
     plan?: unknown;
   } | null;
+  const isTest = body?.plan === "test";
   const plan = typeof body?.plan === "string" ? findPlan(body.plan) : undefined;
-  if (!plan) {
+  if (!(plan || (isTest && testPlanEnabled()))) {
     return NextResponse.json({ error: "Unknown plan." }, { status: 400 });
   }
 
   try {
-    const url = await createPlanCheckout({
+    const input = {
       email: session.user.email,
       origin: new URL(request.url).origin,
-      plan: plan.id,
       userId: session.user.id,
-    });
+    };
+    const url = isTest
+      ? await createTestCheckout(input)
+      : await createPlanCheckout({ ...input, plan: plan?.id ?? "starter" });
     return NextResponse.json({ url });
   } catch (error) {
     if (error instanceof BillingNotConfiguredError) {

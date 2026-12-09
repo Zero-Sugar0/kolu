@@ -32,7 +32,7 @@ If step 2 is missing, the Meetings page stays on "Joining" after the bot is in t
 
 ## Status mapping
 
-| Recall event | Kolu status | Meaning |
+| Recall event | Yed status | Meaning |
 |---|---|---|
 | `bot.joining_call` | `joining` | Bot is connecting |
 | `bot.in_waiting_room` | `waiting_room` | Host must admit the bot |

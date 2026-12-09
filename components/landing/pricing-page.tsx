@@ -53,14 +53,18 @@ const included = [
   "Lead finding, enrichment, and SEO research capabilities",
 ];
 
-export function PricingPage() {
+export function PricingPage({
+  showTestPlan = false,
+}: {
+  showTestPlan?: boolean;
+}) {
   return (
-    <main className="kolu-pricing" id="top">
+    <main className="yed-pricing" id="top">
       <div className="landing-container">
         <header className="landing-header">
-          <Link aria-label="Kolu home" className="landing-brand" href="/">
-            <Image alt="" height={34} src="/kolu-logo.png" width={34} />
-            <span>Kolu</span>
+          <Link aria-label="Yed home" className="landing-brand" href="/">
+            <Image alt="" height={34} src="/yed-logo.png" width={34} />
+            <span>Yed</span>
           </Link>
           <nav aria-label="Main navigation" className="landing-nav">
             <Link
@@ -87,7 +91,7 @@ export function PricingPage() {
 
         <section aria-labelledby="pricing-title" className="pricing-intro">
           <Link className="pricing-back-link" href="/">
-            <ArrowLeftIcon aria-hidden="true" size={14} /> Back to Kolu
+            <ArrowLeftIcon aria-hidden="true" size={14} /> Back to Yed
           </Link>
           <p className="landing-eyebrow font-mono">
             Clear plans. Room to grow.
@@ -144,6 +148,24 @@ export function PricingPage() {
           ))}
         </section>
 
+        {showTestPlan ? (
+          <section aria-label="Test plan" className="pricing-plans">
+            <article className="pricing-plan">
+              <div className="pricing-plan-topline">
+                <p className="pricing-plan-name">Test plan</p>
+              </div>
+              <p className="pricing-plan-description">
+                Temporary. Confirms that payments and subscriptions work live.
+              </p>
+              <p className="pricing-price">
+                <strong>$1</strong>
+                <span>/ month</span>
+              </p>
+              <PlanCta plan="test" />
+            </article>
+          </section>
+        ) : null}
+
         <section aria-labelledby="included-title" className="pricing-included">
           <div>
             <p className="landing-eyebrow font-mono">Every plan</p>
@@ -151,7 +173,7 @@ export function PricingPage() {
               A teammate built to follow through.
             </h2>
             <p className="pricing-included-copy">
-              Kolu works across the places where business happens, from the
+              Yed works across the places where business happens, from the
               browser to live conversations and long-running missions.
             </p>
           </div>
@@ -179,15 +201,15 @@ export function PricingPage() {
             shown above.
           </p>
           <Link href="/register">
-            Meet Kolu <ArrowUpRightIcon aria-hidden="true" size={14} />
+            Meet Yed <ArrowUpRightIcon aria-hidden="true" size={14} />
           </Link>
         </aside>
 
         <footer className="landing-footer">
           <div className="landing-footer-main">
-            <Link aria-label="Kolu home" className="landing-brand" href="/">
-              <Image alt="" height={32} src="/kolu-logo.png" width={32} />
-              <span>Kolu</span>
+            <Link aria-label="Yed home" className="landing-brand" href="/">
+              <Image alt="" height={32} src="/yed-logo.png" width={32} />
+              <span>Yed</span>
             </Link>
             <p className="landing-footer-tagline">
               Your business teammate, ready for the work ahead.
@@ -200,7 +222,7 @@ export function PricingPage() {
             </nav>
           </div>
           <div className="landing-footer-meta font-mono">
-            <span>© 2026 Kolu</span>
+            <span>© 2026 Yed</span>
             <Link href="#top">Back to top</Link>
           </div>
         </footer>
