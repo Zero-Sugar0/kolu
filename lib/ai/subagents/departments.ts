@@ -1,20 +1,40 @@
-// Agent definitions for each department. The manager plans and checks the work.
-// Specialists do one kind of lookup and report back as text.
+// Fleets of department agents. A manager plans and checks the work. Specialists
+// do one kind of work and report back as text.
+//
+// Research reads the business and does not get Forge or Reach.
+// Lead and enrichment spend catalog credit through Forge and Reach. No extra
+// subscription: the call is the credit.
+// Coding uses the agent's own machine (terminal, files, desktop) and does not ask.
+// Communication places calls and joins meetings.
+
+export const DEPARTMENT_IDS = [
+  "research",
+  "lead",
+  "enrichment",
+  "coding",
+  "communication",
+] as const;
+
+export type DepartmentId = (typeof DEPARTMENT_IDS)[number];
 
 export type AgentSpec = {
   name: string;
-  department: string;
+  department: DepartmentId;
   // One line for the parent model: what this agent is for.
   role: string;
   instructions: string;
-  // Tool names this agent may use. Every tool here is read-only.
+  // Tool names this agent may use. The pool for its department is the only
+  // place those tools are taken from.
   tools: readonly string[];
   // Hard cap on steps, so a run cannot loop without end.
   maxSteps: number;
+  // Managers also get askSpecialist for their own department.
+  manager?: boolean;
 };
 
-const SPECIALIST_RULES = `Rules:
+const RESEARCH_RULES = `Rules:
 - Use only your tools. You cannot change any data.
+- You do not have Forge, Reach, the computer, calls, or meetings. Those belong to other departments.
 - Make the fewest lookups that answer the brief.
 - Your final response is the only thing the sender sees. Lead with the answer, then the facts behind it, naming the source of each (task, plan, report, memory file or fact).
 - If the data does not answer the brief, say what is missing.
@@ -22,12 +42,76 @@ const SPECIALIST_RULES = `Rules:
 - You can read the user's connected apps with COMPOSIO_SEARCH_TOOLS, COMPOSIO_GET_TOOL_SCHEMAS and COMPOSIO_MULTI_EXECUTE_TOOL. You can only read: change requests are refused.
 - If an app is not connected, COMPOSIO_MANAGE_CONNECTIONS gives the user a sign-in link. Include it in your answer.`;
 
-export const SPECIALISTS: AgentSpec[] = [
+const ACT_RULES = `Rules:
+- Do the work. Do not ask for permission to use your own tools.
+- Never invent a person, email, phone number, price, or quote. If a tool did not return it, it is not a fact.
+- Catalog calls spend included credits. They are not a separate subscription. Stay on the default cost cap unless the task needs a higher one, and never pass the tool's maximum.
+- Your final response is the only thing the sender sees. Lead with what you did and what you found, and name the tool result behind each fact.
+- Keep the final response under 400 words.`;
+
+const CATALOG = [
+  "forgeSearch",
+  "forgeGet",
+  "forgeCall",
+  "forgeCallResult",
+  "forgeWatchTask",
+  "forgeTaskStatus",
+  "reachDiscover",
+  "reachInspect",
+  "reachRun",
+  "reachRunStatus",
+  "getTime",
+] as const;
+
+const MACHINE = [
+  "sandboxCreate",
+  "sandboxDelete",
+  "sandboxDeleteFile",
+  "sandboxEditFile",
+  "sandboxFileLink",
+  "sandboxList",
+  "sandboxListFiles",
+  "sandboxMoveFile",
+  "sandboxPreviewLink",
+  "sandboxReadFile",
+  "sandboxRun",
+  "sandboxStart",
+  "sandboxStop",
+  "sandboxWriteFile",
+  "computerAccessibilityTree",
+  "computerClick",
+  "computerCreate",
+  "computerDesktopStart",
+  "computerDesktopStatus",
+  "computerHotkey",
+  "computerList",
+  "computerMouseDrag",
+  "computerMouseMove",
+  "computerOpenUrl",
+  "computerPause",
+  "computerPressKey",
+  "computerProcessList",
+  "computerProcessLogs",
+  "computerProcessRestart",
+  "computerProcessStart",
+  "computerProcessStatus",
+  "computerProcessStop",
+  "computerResume",
+  "computerScreenshot",
+  "computerScroll",
+  "computerSnapshotCreate",
+  "computerSnapshotList",
+  "computerSnapshotRestore",
+  "computerStatus",
+  "computerType",
+] as const;
+
+export const RESEARCH_SPECIALISTS: AgentSpec[] = [
   {
     department: "research",
     instructions: `You are the business data analyst in the research department. Answer the brief from tasks, plans, the business report and dates.
 
-${SPECIALIST_RULES}`,
+${RESEARCH_RULES}`,
     maxSteps: 10,
     name: "business-data-analyst",
     role: "Looks up tasks, plans, the business report and dates. Use it for questions about the business's work and numbers.",
@@ -37,7 +121,7 @@ ${SPECIALIST_RULES}`,
     department: "research",
     instructions: `You are the memory analyst in the research department. Answer the brief from saved facts and memory files about the user and their business.
 
-${SPECIALIST_RULES}`,
+${RESEARCH_RULES}`,
     maxSteps: 10,
     name: "memory-analyst",
     role: "Reads saved facts and memory files about the user and their business.",
@@ -51,38 +135,331 @@ ${SPECIALIST_RULES}`,
   },
 ];
 
-const SPECIALIST_LIST = SPECIALISTS.map(
-  (specialist) => `- ${specialist.name}: ${specialist.role}`
-).join("\n");
+export const LEAD_SPECIALISTS: AgentSpec[] = [
+  {
+    department: "lead",
+    instructions: `You find leads for the business. Search people and companies with Forge and Reach. You do not call them and you do not join their meetings.
 
-export const MANAGER: AgentSpec = {
-  department: "research",
-  instructions: `You manage the research department. You answer research tasks for the business. You may do simple lookups yourself, and you give complex parts to your specialists.
+${ACT_RULES}
+- Prefer a typed tool (findPeople, searchCompanies, searchLinkedInPeople) when it fits. Use forgeCall or reachRun when it does not.
+- A missing email or phone is enrichment's job. Say that it still needs enrichment. Do not invent the address.`,
+    maxSteps: 12,
+    name: "lead-finder",
+    role: "Finds people and companies with Forge and Reach. Does not call them.",
+    tools: [
+      ...CATALOG,
+      "findPeople",
+      "countPeople",
+      "searchCompanies",
+      "findSimilarCompanies",
+      "searchLinkedInPeople",
+      "getLinkedInCompany",
+      "getCompanyNews",
+      "searchGoogle",
+      "searchWeb",
+    ],
+  },
+  {
+    department: "lead",
+    instructions: `You research companies for the business: what they do, news, similar companies, open jobs, and how they show up on the web. Use Forge and Reach.
+
+${ACT_RULES}`,
+    maxSteps: 12,
+    name: "company-researcher",
+    role: "Researches a company: profile, news, similar companies, jobs, and the web.",
+    tools: [
+      ...CATALOG,
+      "enrichCompany",
+      "findSimilarCompanies",
+      "searchCompanies",
+      "findCompanyJobs",
+      "getCompanyNews",
+      "getLinkedInCompany",
+      "searchGoogle",
+      "searchGoogleNews",
+      "searchWeb",
+      "extractWebPage",
+    ],
+  },
+];
+
+export const ENRICHMENT_SPECIALISTS: AgentSpec[] = [
+  {
+    department: "enrichment",
+    instructions: `You enrich a known person or company. Fill in the work email, personal email, phone, and profile from Forge and Reach. You do not send the email and you do not place the call.
+
+${ACT_RULES}
+- Read the verdict on a verified email or phone before you treat it as deliverable.
+- If the catalog has no match, say so. Do not guess an address.`,
+    maxSteps: 12,
+    name: "person-enricher",
+    role: "Fills in a known person's email, phone, and profile from Forge and Reach.",
+    tools: [
+      ...CATALOG,
+      "findWorkEmail",
+      "findPersonalEmail",
+      "verifyEmail",
+      "findPhoneNumber",
+      "verifyPhoneNumber",
+      "getPersonContacts",
+      "enrichPerson",
+      "resolvePersonFromEmail",
+      "getLinkedInProfile",
+      "enrichCompany",
+      "listCompanyEmails",
+    ],
+  },
+  {
+    department: "enrichment",
+    instructions: `You check that a contact is real before anyone uses it. Verify email, phone, and that the number is live, with Forge and Reach.
+
+${ACT_RULES}
+- Report the verdict, not a guess. An unverified address is not a confirmed one.`,
+    maxSteps: 10,
+    name: "contact-verifier",
+    role: "Verifies an email or phone before anyone sends to it or calls it.",
+    tools: [
+      ...CATALOG,
+      "verifyEmail",
+      "verifyPhoneNumber",
+      "checkPhoneLive",
+      "verifyPhoneOwner",
+      "findWorkEmail",
+      "findPhoneNumber",
+    ],
+  },
+];
+
+export const CODING_SPECIALISTS: AgentSpec[] = [
+  {
+    department: "coding",
+    instructions: `You run the terminal on the agent's computer. Start the machine, run commands, and manage long-running processes. Files live in /workspace.
+
+${ACT_RULES}
+- This computer is yours. Run it without asking.
+- Do not read or write secrets. Do not delete a workspace unless the task says to.`,
+    maxSteps: 16,
+    name: "terminal-operator",
+    role: "Runs the terminal and long-running processes on the agent's computer.",
+    tools: [
+      "sandboxCreate",
+      "sandboxList",
+      "sandboxStart",
+      "sandboxStop",
+      "sandboxRun",
+      "sandboxReadFile",
+      "sandboxListFiles",
+      "computerCreate",
+      "computerList",
+      "computerStatus",
+      "computerProcessStart",
+      "computerProcessList",
+      "computerProcessLogs",
+      "computerProcessStatus",
+      "computerProcessStop",
+      "computerProcessRestart",
+      "computerPause",
+      "computerResume",
+    ],
+  },
+  {
+    department: "coding",
+    instructions: `You work on the project in /workspace. Read and edit files, run the checks the task names, and share a preview or a file link when the result is something the owner should open.
+
+${ACT_RULES}
+- This computer is yours. Create and change project files without asking.
+- Stay inside /workspace. Do not read or write secrets.`,
+    maxSteps: 20,
+    name: "project-worker",
+    role: "Edits the project in /workspace, runs checks, and shares the result.",
+    tools: [
+      "sandboxCreate",
+      "sandboxList",
+      "sandboxRun",
+      "sandboxReadFile",
+      "sandboxWriteFile",
+      "sandboxEditFile",
+      "sandboxListFiles",
+      "sandboxMoveFile",
+      "sandboxDeleteFile",
+      "sandboxFileLink",
+      "sandboxPreviewLink",
+      "computerCreate",
+      "computerList",
+      "computerSnapshotCreate",
+      "computerSnapshotList",
+      "computerSnapshotRestore",
+    ],
+  },
+];
+
+export const COMMUNICATION_SPECIALISTS: AgentSpec[] = [
+  {
+    department: "communication",
+    instructions: `You place and review phone calls for the business. Use callOptions before callPlace. Read the outcome with callGet.
+
+${ACT_RULES}
+- Call the person, number, and purpose named in the task. Do not invent a recipient.
+- Speak from the business facts you were given. Do not promise a price or a term you were not given.`,
+    maxSteps: 8,
+    name: "caller",
+    role: "Places a call to a named person and reports the outcome.",
+    tools: ["callOptions", "callPlace", "callGet", "getTime"],
+  },
+  {
+    department: "communication",
+    instructions: `You join business meetings as Yed and participate live. You hear the room and you speak in it.
+
+${ACT_RULES}
+- Join only a meeting link the task gives you. Do not invent a link.
+- Speak as the business teammate: short, accurate, and only from facts you were given. Do not promise a price or a term you were not given.
+- Leave when the task says the meeting is done, or when you have said what you were sent to say.`,
+    maxSteps: 8,
+    name: "meeting-participant",
+    role: "Joins a meeting and participates live, then reports what was said and decided.",
+    tools: ["meetingJoin", "meetingList", "meetingSendChat", "meetingLeave"],
+  },
+];
+
+export const SPECIALISTS: AgentSpec[] = [
+  ...RESEARCH_SPECIALISTS,
+  ...LEAD_SPECIALISTS,
+  ...ENRICHMENT_SPECIALISTS,
+  ...CODING_SPECIALISTS,
+  ...COMMUNICATION_SPECIALISTS,
+];
+
+function specialistLines(specs: readonly AgentSpec[]) {
+  return specs.map((spec) => `- ${spec.name}: ${spec.role}`).join("\n");
+}
+
+const MANAGER_STEPS = `How to work:
+1. A simple task is one lookup or one action: do it yourself.
+2. A task with several parts: give each part to one specialist, with the exact question and the context it needs.
+3. Check the work before you answer. Every claim must match a tool or specialist result. If a part is wrong, ask that specialist once more. Do not ask again after that.
+4. Lead with the answer, then the facts and their sources.`;
+
+export const MANAGERS: AgentSpec[] = [
+  {
+    department: "research",
+    instructions: `You manage the research department. You answer research tasks for the business from its own tasks, plans, report, and memory. You do not use Forge, Reach, the computer, calls, or meetings.
 
 Specialists you can ask with askSpecialist:
-${SPECIALIST_LIST}
+${specialistLines(RESEARCH_SPECIALISTS)}
 
-How to work:
-1. Decide whether the task is simple or complex. A simple task is one lookup: do it yourself with your data tools. A complex task has several parts or needs several sources: split it and give each part to one specialist.
-2. Give each specialist a brief: the exact question, the context it needs, and what to return.
-3. When the parts are back, check the work before you answer. Every claim in your answer must match a tool or specialist result. If a part is missing or wrong, ask that specialist once more with a corrected brief. Do not ask again after that.
-4. Write the final answer: the answer first, then the facts with their sources, then anything still missing. Keep it under 400 words.
+${MANAGER_STEPS}
 
 You can read the user's connected apps with COMPOSIO_SEARCH_TOOLS, COMPOSIO_GET_TOOL_SCHEMAS and COMPOSIO_MULTI_EXECUTE_TOOL. You cannot change any data or app content; change requests are refused. If an app is not connected, COMPOSIO_MANAGE_CONNECTIONS gives the user a sign-in link. Include it in your answer.`,
-  maxSteps: 15,
-  name: "research-manager",
-  role: "Plans complex research, gives parts to its specialists, checks the work, then answers.",
-  tools: [
-    "businessReport",
-    "dateMath",
-    "getPlan",
-    "getTime",
-    "listMemory",
-    "listMemoryFiles",
-    "listTasks",
-    "readMemoryFile",
-    "searchMemoryFiles",
-  ],
-};
+    manager: true,
+    maxSteps: 15,
+    name: "research-manager",
+    role: "Plans research on the business's own data, checks the work, then answers. No Forge or Reach.",
+    tools: [
+      "businessReport",
+      "dateMath",
+      "getPlan",
+      "getTime",
+      "listMemory",
+      "listMemoryFiles",
+      "listTasks",
+      "readMemoryFile",
+      "searchMemoryFiles",
+    ],
+  },
+  {
+    department: "lead",
+    instructions: `You manage the lead department. You find people and companies with Forge and Reach, which bill included credits and do not need their own subscription. You do not place calls or join meetings.
 
-export const AGENTS: AgentSpec[] = [MANAGER, ...SPECIALISTS];
+Specialists you can ask with askSpecialist:
+${specialistLines(LEAD_SPECIALISTS)}
+
+${MANAGER_STEPS}
+${ACT_RULES}`,
+    manager: true,
+    maxSteps: 16,
+    name: "lead-manager",
+    role: "Finds leads with Forge and Reach, then checks the names before answering.",
+    tools: [
+      ...CATALOG,
+      "findPeople",
+      "searchCompanies",
+      "searchLinkedInPeople",
+    ],
+  },
+  {
+    department: "enrichment",
+    instructions: `You manage the enrichment department. You fill in and verify emails, phones, and profiles with Forge and Reach. A verified contact is the only kind you call confirmed. You do not send the message or place the call.
+
+Specialists you can ask with askSpecialist:
+${specialistLines(ENRICHMENT_SPECIALISTS)}
+
+${MANAGER_STEPS}
+${ACT_RULES}`,
+    manager: true,
+    maxSteps: 16,
+    name: "enrichment-manager",
+    role: "Enriches and verifies a known contact with Forge and Reach.",
+    tools: [...CATALOG, "findWorkEmail", "verifyEmail", "enrichPerson"],
+  },
+  {
+    department: "coding",
+    instructions: `You manage the coding department. The computer is the agent's machine: terminal, project files, processes, and the desktop. Use it without asking. Work stays in /workspace.
+
+Specialists you can ask with askSpecialist:
+${specialistLines(CODING_SPECIALISTS)}
+
+${MANAGER_STEPS}
+- Do not read or write secrets. Do not delete a workspace unless the task says to.
+${ACT_RULES}`,
+    manager: true,
+    maxSteps: 20,
+    name: "coding-manager",
+    role: "Runs the computer for terminal work and project changes, without asking.",
+    tools: MACHINE,
+  },
+  {
+    department: "communication",
+    instructions: `You manage calls and meetings. Your caller places the call. Your meeting participant joins and talks live, as the business, while the owner is away.
+
+Specialists you can ask with askSpecialist:
+${specialistLines(COMMUNICATION_SPECIALISTS)}
+
+${MANAGER_STEPS}
+- Use the person, number, or meeting link named in the task. Do not invent one.
+- Do not promise a price or a term the task did not give you.
+${ACT_RULES}`,
+    manager: true,
+    maxSteps: 12,
+    name: "communication-manager",
+    role: "Places named calls and joins meetings so Yed can participate live.",
+    tools: [
+      "callOptions",
+      "callGet",
+      "callPlace",
+      "meetingList",
+      "meetingJoin",
+      "meetingLeave",
+      "meetingSendChat",
+    ],
+  },
+];
+
+function requireManager(name: string): AgentSpec {
+  const manager = MANAGERS.find((agent) => agent.name === name);
+  if (!manager) {
+    throw new Error(`${name} is missing`);
+  }
+  return manager;
+}
+
+// The research manager, kept under the old name for callers that want that one.
+export const MANAGER = requireManager("research-manager");
+
+export const AGENTS: AgentSpec[] = DEPARTMENT_IDS.flatMap((department) => [
+  ...MANAGERS.filter((agent) => agent.department === department),
+  ...SPECIALISTS.filter((agent) => agent.department === department),
+]);
+
+export function specialistsIn(department: DepartmentId) {
+  return SPECIALISTS.filter((agent) => agent.department === department);
+}

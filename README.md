@@ -35,6 +35,17 @@ Yed's intended capabilities include:
 
 Yed should be proactive without being unpredictable. It must distinguish between recommending an action and executing it, respect user permissions and autonomy settings, and make important actions understandable and auditable.
 
+Yed is a proactive teammate for a business. One chat remembers the company, and a fleet of departments does the work: research on the business's own records, lead finding and enrichment through catalog credits, coding on the agent's computer, and live calls and meetings.
+
+Departments:
+
+- **Research** reads tasks, plans, the report, and memory. It does not spend catalog credit and it does not touch the computer or the phone.
+- **Lead** finds people and companies. **Enrichment** fills in and verifies emails, phones, and profiles. Both use Forge and Reach. Those are credits, not extra subscriptions. Reach is 4,300+ endpoints. Forge picks the provider that can answer and falls back when one misses. The owner does not buy a separate data seat to use them.
+- **Coding** runs the agent's computer: terminal, project files, processes, and the desktop. That machine is the agent's. It runs without asking. It does not spend the owner's money and it does not message their customers.
+- **Communication** places a call to a person the task names, and joins a meeting to talk live while the owner is away. It hears the business conversation and speaks from the company's facts.
+
+Connected apps (email, calendar, and the rest of the catalog) stay with the main agent. Composio searches for the action and runs it. The agent does not need a hand-written tool for every app.
+
 ## Core capabilities
 
 The following describes the product direction. Items marked **In progress** or **Planned** are not claims that the complete capability is already available in the current production application.
@@ -49,8 +60,13 @@ The following describes the product direction. Items marked **In progress** or *
 | Task management | Create, prioritise, update, and track tasks | In progress |
 | Time intelligence | Current time, time-zone conversion, and date calculations | Available |
 | Reminders | One-time and recurring timers that wake the agent and post the result to the chat. Needs QStash | Built; needs `QSTASH_TOKEN` configured |
+| Research | Reads the business's own tasks, plans, report, and memory. No Forge or Reach | Available |
+| Lead and enrichment | Finds people and companies, then fills in and verifies contact data through Forge and Reach credits | Available |
+| Coding | Terminal, project files, and the desktop on the agent's computer. Runs without asking | Available |
+| Calls | Places a call to a named person and reports the outcome | Available |
+| Meetings | Joins a meeting and participates live, using the business's facts | Available |
+| Connected apps | Composio searches the app catalog and runs the action the request needs | Available |
 | Proactive agent | Scheduled check-ins, follow-ups, and approved multi-step workflows | Partly built; needs `QSTASH_TOKEN` configured. Multi-step workflows are planned |
-| Research | A research department: a manager plans the work and specialists look up business data and memory | Available |
 | Reporting | Business status report (open, overdue and finished tasks, active plans) | Available |
 | Sub-agents | Department agents that work on a task and return a summary to the main chat | Available |
 | Purchases | Shopping through the browser, with your approval before any payment | Built; approval flow needs a live test |
@@ -64,7 +80,7 @@ You can deploy your own version of Yed to Vercel with one click:
 [![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/templates)
 -->
 
-Email and calendar tools are not part of the current business-agent tool scope.
+Connected apps, including email and calendar, are used through Composio. The agent searches for the action instead of guessing a tool name.
 
 ### Computer and persistent workspaces
 
@@ -76,6 +92,8 @@ Yed provides a user-owned Computer for terminal, file, process, browser and grap
 - **Computer use:** start a graphical desktop, navigate a browser, capture screenshots, click, type, press keys, scroll and inspect accessibility information.
 - **Lifecycle:** persistent runtimes automatically stop after 60 minutes without activity and can be started again; automatic deletion is disabled so idle cleanup cannot delete user work.
 
+The coding department and the main agent use this computer without asking. It is the agent's machine. Card payments and deleting the owner's records still wait for the owner. Catalog lookups spend included credit inside a cost cap. They do not ask every time, and they do not require a second subscription.
+
 Set `COMPUTER_PROVIDER_API_KEY` (or `DAYTONA_API_KEY`, which is used when the first is missing) and optionally `COMPUTER_VOLUME_NAME` in the server environment. Apply the database migration with `pnpm db:migrate` before enabling the new tools. Provider credentials must never be sent to the model or browser client. Existing legacy sandboxes without a persistent volume remain marked as legacy; create a new Computer workspace to use durable storage.
 
 ## Reliability and architecture
@@ -86,9 +104,10 @@ Yed is intended to combine responsive conversational interaction with durable ex
 - **Model access:** Vercel AI Gateway provides a unified interface to supported models. The configured model catalogue and provider routing live in `lib/ai/models.ts`.
 - **Application data:** PostgreSQL, accessed through Drizzle ORM, stores application data. Persistent business records are intended to remain the source of truth.
 - **Durable scheduling:** QStash delivers one-time timers and recurring checks when `QSTASH_TOKEN` is set. A timer that cannot be scheduled is marked failed, not left waiting.
-- **Long-running work:** chat turns can run as Vercel Workflow runs (see [Durable chat](#durable-chat-preview)). QStash Workflow is still planned for proactive, multi-step workflows.
+- **Long-running work:** chat turns can run as Vercel Workflow runs (see [Durable chat](#durable-chat-preview)). Missions run on QStash and keep going between chats.
+- **Catalogs:** Forge and Reach bill included credits. Reach exposes 4,300+ endpoints. Neither one is a subscription the owner has to buy beside Yed.
 
-The reliability design includes per-user data ownership, idempotent handling of repeated deliveries, permission-aware execution, and traceable workflow status. Proactive workflows that run without a user present are still planned work; do not assume they are enabled in a deployment until the relevant implementation and configuration have landed.
+The reliability design includes per-user data ownership, idempotent handling of repeated deliveries, permission-aware execution, and traceable workflow status. The daily check and missions run when the owner is not in the chat.
 
 ### Durable chat (preview)
 
