@@ -403,3 +403,13 @@ export async function markStallNotified(id: string, at: Date): Promise<void> {
     .set({ stallNotifiedAt: at })
     .where(eq(mission.id, id));
 }
+
+export async function setPlanStallCount(
+  id: string,
+  count: number
+): Promise<void> {
+  await db
+    .update(mission)
+    .set({ planStallCount: count })
+    .where(eq(mission.id, id));
+}
