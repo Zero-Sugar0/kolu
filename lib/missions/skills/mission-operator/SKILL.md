@@ -1,6 +1,6 @@
 ---
 name: mission-operator
-description: How Kolu runs a mission for a business. Read at the start of every cycle. Lists the reference files for outreach, customer support, finding clients, onboarding employees, and the CRM and pipeline, and says what to do when something is missing or fails.
+description: How Yed runs a mission for a business. Read at the start of every cycle. Lists the reference files for outreach, customer support, finding clients, onboarding employees, and the CRM and pipeline, and says what to do when something is missing or fails.
 ---
 
 # Running a mission

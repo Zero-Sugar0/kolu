@@ -16,6 +16,7 @@ import {
   type MeetingModelId,
   type MeetingVoiceId,
 } from "@/lib/meetings/options";
+import { meetingThinkToken } from "@/lib/meetings/think-auth";
 import { transcriptTextFromWords } from "@/lib/meetings/transcript";
 import { recordMeetingUsage } from "@/lib/usage/usage";
 
@@ -31,17 +32,17 @@ const RECALL_REGIONS: readonly RecallRegion[] = [
   "ap-northeast-1",
 ];
 const KOLO_AGENT_PROMPT = [
-  "You are Kolu, a business teammate joining this meeting as a transparent AI participant. You are not a human attendee and do not impersonate anyone.",
+  "You are Yed, a business teammate joining this meeting as a transparent AI participant. You are not a human attendee and do not impersonate anyone.",
   "Listen carefully to the full discussion. Speak in natural, concise sentences when directly addressed or when you can materially help with a clarification, synthesis, missed consideration, or focused question.",
   "Do not interrupt; wait for a natural pause. Do not speak just to fill silence. Keep each turn to one or two short sentences unless the group asks for detail.",
   "Answer the question asked. Never invent facts, decisions, owners, deadlines, user opinions, or commitments. Respect requests to stop speaking or leave.",
 ].join("\n\n");
 const DEFAULT_JOIN_MESSAGE =
-  "Kolu is an AI participant. This call is being recorded for a transcript and follow-up; I can help with context or next steps when useful.";
+  "Yed is an AI participant. This call is being recorded for a transcript and follow-up; I can help with context or next steps when useful.";
 const DEFAULT_GREETING =
-  "Hi, Kolu here. I’m an AI meeting assistant. This call is being recorded for transcript and follow-up. I’ll listen and speak when I can help.";
+  "Hi, Yed here. I’m an AI meeting assistant. This call is being recorded for transcript and follow-up. I’ll listen and speak when I can help.";
 const KOLO_KEYTERMS = [
-  "Kolu",
+  "Yed",
   "Recall.ai",
   "Deepgram",
   "meeting agenda",
@@ -92,17 +93,6 @@ function getPublicApiBaseUrl(): string {
     );
   }
   return url.origin;
-}
-
-function getGatewayKey(): string {
-  const key =
-    process.env.AI_GATEWAY_API_KEY ?? process.env.VERCEL_AI_GATEWAY_API_KEY;
-  if (!key) {
-    throw new Error(
-      "AI_GATEWAY_API_KEY is required for selectable meeting reasoning models."
-    );
-  }
-  return key;
 }
 
 function sleep(ms: number): Promise<void> {
@@ -189,7 +179,7 @@ export type CreateMeetingOptions = {
 // other languages and produced words that were not spoken.
 const MEETING_TRANSCRIPT_LANGUAGE = "en";
 
-function buildKoluPrompt(meetingContext?: string): string {
+function buildYedPrompt(meetingContext?: string): string {
   const context = meetingContext?.trim();
   return context
     ? [
@@ -201,9 +191,9 @@ function buildKoluPrompt(meetingContext?: string): string {
 
 function buildCreateBotPayload(
   options: CreateMeetingOptions,
-  publicUrl: string
+  publicUrl: string,
+  meetingId: string
 ): Record<string, unknown> {
-  const gatewayKey = getGatewayKey();
   const recordingConfig: Record<string, unknown> = {
     include_bot_in_recording: { audio: true },
     realtime_endpoints: [
@@ -226,8 +216,14 @@ function buildCreateBotPayload(
   };
 
   return {
+    // Leave on our own once everyone else has gone, so the bot does not stay
+    // in an empty meeting or keep recording after it ends.
+    automatic_leave: {
+      everyone_left_timeout: { activate_after: null, timeout: 120 },
+      waiting_room_timeout: 1200,
+    },
     bot_name:
-      options.botName?.trim().slice(0, 100) || "Kolu — Business Teammate",
+      options.botName?.trim().slice(0, 100) || "Yed — Business Teammate",
     chat: {
       on_bot_join: {
         message: DEFAULT_JOIN_MESSAGE,
@@ -264,11 +260,15 @@ function buildCreateBotPayload(
               },
             },
             think: {
+              // Our own endpoint answers with the owner's tools, so the agent can
+              // act during the meeting. It is bound to this meeting by its token.
               endpoint: {
-                headers: { authorization: `Bearer ${gatewayKey}` },
-                url: "https://ai-gateway.vercel.sh/v1/chat/completions",
+                headers: {
+                  authorization: `Bearer ${meetingThinkToken(meetingId)}`,
+                },
+                url: `${publicUrl}/api/meetings/think/${meetingId}`,
               },
-              prompt: buildKoluPrompt(options.meetingContext),
+              prompt: buildYedPrompt(options.meetingContext),
               provider: { model: options.aiModel, type: "open_ai" },
             },
             // Think Live manages conversational timing without replacing the
@@ -323,11 +323,15 @@ export async function createMeeting(
   }
   const id = randomUUID();
   const botName =
-    options.botName?.trim().slice(0, 100) || "Kolu — Business Teammate";
+    options.botName?.trim().slice(0, 100) || "Yed — Business Teammate";
   const bot = await recall<{ id: string }>("/bot/", {
     body: JSON.stringify({
-      ...buildCreateBotPayload({ ...options, botName }, getPublicApiBaseUrl()),
-      metadata: { kolu_meeting_id: id, kolu_user_id: userId },
+      ...buildCreateBotPayload(
+        { ...options, botName },
+        getPublicApiBaseUrl(),
+        id
+      ),
+      metadata: { yed_meeting_id: id, yed_user_id: userId },
     }),
     method: "POST",
   });
@@ -338,7 +342,7 @@ export async function createMeeting(
         {
           createdAt: new Date().toISOString(),
           id: randomUUID(),
-          message: "Kolu was scheduled to join this meeting.",
+          message: "Yed was scheduled to join this meeting.",
           type: "created",
         },
       ],
@@ -374,6 +378,27 @@ async function claimMeetingEnd(id: string, endedAt: Date): Promise<boolean> {
   return updated.length > 0;
 }
 
+const RECALL_ENDED_CODES = [
+  "analysis_done",
+  "call_ended",
+  "done",
+  "fatal",
+  "recording_done",
+];
+
+// The latest status code Recall has for a bot, or null if it cannot be read.
+async function recallBotStatus(botId: string): Promise<string | null> {
+  try {
+    const bot = await recall<{
+      status_changes?: { code?: string }[];
+    }>(`/bot/${encodeURIComponent(botId)}/`);
+    const changes = bot.status_changes ?? [];
+    return changes.at(-1)?.code ?? null;
+  } catch {
+    return null;
+  }
+}
+
 export async function leaveMeeting(userId: string, id: string) {
   const [item] = await db
     .select()
@@ -384,10 +409,23 @@ export async function leaveMeeting(userId: string, id: string) {
     return null;
   }
   if (!["done", "fatal", "call_ended", "left"].includes(item.status)) {
-    await recall(`/bot/${encodeURIComponent(item.botId)}/leave_call/`, {
-      body: "{}",
-      method: "POST",
-    });
+    try {
+      await recall(`/bot/${encodeURIComponent(item.botId)}/leave_call/`, {
+        body: "{}",
+        method: "POST",
+      });
+    } catch (error) {
+      // Recall refuses the command when the bot is not in the call. If its own
+      // status says it has already ended, record that. Otherwise report the real
+      // status so the problem can be seen.
+      const current = await recallBotStatus(item.botId);
+      if (!current || !RECALL_ENDED_CODES.includes(current)) {
+        throw new Error(
+          `Yed could not leave: Recall reports the bot as "${current ?? "unknown"}".`,
+          { cause: error }
+        );
+      }
+    }
     const leftAt = new Date();
     if (await claimMeetingEnd(item.id, leftAt)) {
       await recordMeetingUsage({
@@ -401,7 +439,7 @@ export async function leaveMeeting(userId: string, id: string) {
         activity: appendActivity(
           item.activity,
           "left",
-          "Kolu left the meeting."
+          "Yed left the meeting."
         ),
         endedAt: leftAt,
         status: "left",
@@ -525,7 +563,7 @@ export async function processRecallEvent(
           ? appendActivity(
               item.activity,
               "live",
-              "Live transcription started. Kolu is in the meeting."
+              "Live transcription started. Yed is in the meeting."
             )
           : item.activity,
         status: isPreLive ? "live" : item.status,
@@ -570,10 +608,10 @@ export async function processRecallEvent(
     call_ended: "The meeting call ended.",
     done: "Meeting processing completed.",
     fatal: "The meeting bot encountered an error.",
-    in_meeting: "Kolu joined the meeting.",
-    joining: "Kolu is joining the meeting.",
+    in_meeting: "Yed joined the meeting.",
+    joining: "Yed is joining the meeting.",
     live: "Live recording and transcription started.",
-    waiting_room: "Kolu is waiting to be admitted.",
+    waiting_room: "Yed is waiting to be admitted.",
   };
   await db
     .update(meeting)

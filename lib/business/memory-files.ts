@@ -173,7 +173,7 @@ const DEFAULT_MEMORY_FILES = [
     content:
       "# Instructions\n\n- Be proactive: suggest the next useful step and follow up on open tasks.\n- Keep answers concise. Give a candid view when a plan has a problem.\n- Never invent figures, customers, deadlines or records.\n- Confirm with the user before anything that spends money.\n- Set a timer to check back on long-running work.",
     description:
-      "How Kolu should work with this user. Edit it when the user sets a preference.",
+      "How Yed should work with this user. Edit it when the user sets a preference.",
     name: "instructions",
   },
   {

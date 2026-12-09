@@ -1,6 +1,6 @@
 # Polar billing setup
 
-Kolu uses [Polar](https://polar.sh) as merchant of record. Polar takes payment, handles tax and sends invoices. Kolu stores each owner's plan and status from Polar's webhooks, and reports minutes past the plan's allowance as usage.
+Yed uses [Polar](https://polar.sh) as merchant of record. Polar takes payment, handles tax and sends invoices. Yed stores each owner's plan and status from Polar's webhooks, and reports minutes past the plan's allowance as usage.
 
 This page is the working reference for setup, testing and what is still open. Secrets are never written here. Keep them in Vercel environment variables. Product, meter and organization IDs are not copied here; read them from the Polar dashboard for the environment you need.
 
@@ -8,7 +8,7 @@ This page is the working reference for setup, testing and what is still open. Se
 
 | | Production | Sandbox (testing) |
 | --- | --- | --- |
-| Polar organization | Kolu Business Agent (ID starts `7f58f522`) | Kolu Business Agent, sandbox (`6731e1ab-447e-434d-839c-e5e16b6bad97`) |
+| Polar organization | Yed Business Agent (ID starts `7f58f522`) | Yed Business Agent, sandbox (`6731e1ab-447e-434d-839c-e5e16b6bad97`) |
 | Used by | Vercel Production | Vercel Preview only, with `POLAR_ENVIRONMENT=sandbox` |
 | Payments | Real cards, real charges | Polar test cards only, nothing is charged |
 
@@ -28,11 +28,11 @@ Set these per environment in Vercel. Do not copy values into this file.
 
 - Plans: Starter, Growth, Business (monthly, one product each per environment).
 - Test plan: $1/month, production only, temporary. Product `c2a03d1b-8a31-47a0-807e-7a89d363f177`.
-- Meters: `kolu.call_minutes`, `kolu.meeting_minutes`, `kolu.browser_minutes`. Each sums the `minutes` property of its events.
+- Meters: `yed.call_minutes`, `yed.meeting_minutes`, `yed.browser_minutes`. Each sums the `minutes` property of its events.
 
 ## Webhook
 
-- Endpoint: `https://<deployment>/api/webhooks/polar`. Production is `https://kolu-sandy.vercel.app/api/webhooks/polar`.
+- Endpoint: `https://<deployment>/api/webhooks/polar`. Production is `https://kolu-sandy.vercel.app/api/webhooks/polar` until the Yed domain is connected, then it moves to the new domain.
 - Subscribe to all events, or at least every `subscription.*` event.
 - The route verifies each request with `POLAR_WEBHOOK_SECRET`. A bad signature returns 403. A valid request returns 202, including events we do not use.
 - Only `subscription.*` events change the plan (`lib/billing/subscription-events.ts`). Events older than the last one applied are ignored, so retries cannot roll a plan back.
@@ -52,9 +52,9 @@ Set these per environment in Vercel. Do not copy values into this file.
 
 Minutes past a plan's included amount are sent to Polar as events:
 
-- `kolu.call_minutes` for calls past the included call minutes
-- `kolu.meeting_minutes` for meeting time past the included hours
-- `kolu.browser_minutes` for browser time past the included hours, charged at $0.07/min
+- `yed.call_minutes` for calls past the included call minutes
+- `yed.meeting_minutes` for meeting time past the included hours
+- `yed.browser_minutes` for browser time past the included hours, charged at $0.07/min
 
 Only owners with an active plan are billed. Trial usage stays in the app. A failed report is logged and does not fail the call, meeting or browser action.
 
@@ -73,6 +73,7 @@ Production (real money):
 
 ## Open items
 
+- [x] Create the meters `yed.call_minutes`, `yed.meeting_minutes` and `yed.browser_minutes` in Polar, each summing the `minutes` property. Done in production. The old `kolu.*` meters are not used by the app any more.
 - [ ] Finish Polar account setup for the production organization. Until then, checkout and renewals are disabled and products show "Payments are currently unavailable."
 - [ ] Verify the paid domain and the support email in Polar.
 - [ ] Run the $1 production test, then remove the test plan.

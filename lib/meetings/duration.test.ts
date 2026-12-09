@@ -21,7 +21,7 @@ describe("meeting hours", () => {
     );
   });
 
-  it("starts at the first moment Kolu is in the meeting and rounds up", () => {
+  it("starts at the first moment Yed is in the meeting and rounds up", () => {
     const ended = new Date("2026-12-07T15:01:05.000Z");
     assert.equal(
       meetingJoinedAt([

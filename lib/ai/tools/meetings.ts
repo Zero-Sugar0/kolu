@@ -20,7 +20,7 @@ export function createMeetingTools(userId: string) {
   return {
     meetingJoin: tool({
       description:
-        "Join a business meeting using a supported meeting URL. Creates Kolu's live Deepgram voice agent. Only join when the user explicitly asks.",
+        "Join a business meeting using a supported meeting URL. Creates Yed's live Deepgram voice agent. Only join when the user explicitly asks.",
       execute: async ({ meetingUrl, botName, aiModel, voiceModel }) => {
         try {
           const item = await createMeeting(userId, {
@@ -35,7 +35,7 @@ export function createMeetingTools(userId: string) {
             botName: item.botName,
             meetingId: item.id,
             message:
-              "Kolu is preparing to join. The host may need to admit the AI participant.",
+              "Yed is preparing to join. The host may need to admit the AI participant.",
             status: item.status,
             voiceModel: item.voiceModel,
           };
@@ -57,7 +57,7 @@ export function createMeetingTools(userId: string) {
     }),
     meetingLeave: tool({
       description:
-        "Make Kolu's bot leave an active meeting using its meeting ID.",
+        "Make Yed's bot leave an active meeting using its meeting ID.",
       execute: async ({ meetingId }) => {
         try {
           const item = await leaveMeeting(userId, meetingId);
@@ -77,7 +77,7 @@ export function createMeetingTools(userId: string) {
     }),
     meetingList: tool({
       description:
-        "List recent business meetings and check Kolu's meeting bot status.",
+        "List recent business meetings and check Yed's meeting bot status.",
       execute: async () => ({
         meetings: (await listMeetings(userId)).map((item) => ({
           aiModel: item.aiModel,
@@ -93,7 +93,7 @@ export function createMeetingTools(userId: string) {
     }),
     meetingSendChat: tool({
       description:
-        "Send a short message to everyone in an active meeting using Kolu's bot.",
+        "Send a short message to everyone in an active meeting using Yed's bot.",
       execute: async ({ meetingId, message }) => {
         try {
           return await sendMeetingMessage(userId, meetingId, message);

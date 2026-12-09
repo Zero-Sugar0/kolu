@@ -13,7 +13,7 @@ import {
 const capabilities = [
   {
     description:
-      "Search the live web, inspect sites, compare competitors and research markets. When an account is connected, Kolu can sign in through its secure vault and work inside the site on your behalf.",
+      "Search the live web, inspect sites, compare competitors and research markets. When an account is connected, Yed can sign in through its secure vault and work inside the site on your behalf.",
     icon: Globe2Icon,
     label: "Built-in browser",
     mark: "WEB / 01",
@@ -29,7 +29,7 @@ const capabilities = [
   },
   {
     description:
-      "Bring Kolu into Google Meet, Zoom, Webex and other supported meetings to follow the conversation, contribute and turn decisions into follow-through.",
+      "Bring Yed into Google Meet, Zoom, Webex and other supported meetings to follow the conversation, contribute and turn decisions into follow-through.",
     icon: CalendarClockIcon,
     label: "Live meetings",
     mark: "MEET / 03",
@@ -37,7 +37,7 @@ const capabilities = [
   },
   {
     description:
-      "Give Kolu an outcome to work toward. Missions can keep running for hours or days, checking progress and continuing toward the goal.",
+      "Give Yed an outcome to work toward. Missions can keep running for hours or days, checking progress and continuing toward the goal.",
     icon: ListChecksIcon,
     label: "Long-running missions",
     mark: "MISSION / 04",
@@ -61,7 +61,7 @@ const capabilities = [
   },
   {
     description:
-      "Message Kolu from iMessage, Slack, Telegram and WhatsApp. Keep work moving from the conversations your team already uses.",
+      "Message Yed from iMessage, Slack, Telegram and WhatsApp. Keep work moving from the conversations your team already uses.",
     icon: MessageSquareTextIcon,
     label: "Work from your channels",
     mark: "CHANNELS / 07",
@@ -69,7 +69,7 @@ const capabilities = [
   },
   {
     description:
-      "Keep account credentials in a user-scoped vault. Kolu can use saved access to complete work without asking you to paste passwords into chat.",
+      "Keep account credentials in a user-scoped vault. Yed can use saved access to complete work without asking you to paste passwords into chat.",
     icon: ShieldCheckIcon,
     label: "Secure account access",
     mark: "VAULT / 08",
@@ -99,7 +99,7 @@ export function CapabilitiesSection() {
         </h2>
         <p>
           From live web research and connected business apps to meetings, calls
-          and persistent missions, Kolu helps move real work forward.
+          and persistent missions, Yed helps move real work forward.
         </p>
       </div>
       <div className="landing-capability-grid">
@@ -121,7 +121,7 @@ export function CapabilitiesSection() {
         <span aria-hidden="true" className="landing-mission-pulse" />
         <p>
           <strong>Built for outcomes, not just replies.</strong> Set a goal,
-          give Kolu the context, and let a mission keep the work moving.
+          give Yed the context, and let a mission keep the work moving.
         </p>
       </div>
     </section>

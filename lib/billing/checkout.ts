@@ -2,7 +2,7 @@ import { createAppPolar } from "@/lib/billing/polar-client";
 import { findPlan, type PlanId } from "./plans";
 
 // Creates a Polar checkout for one plan and returns the hosted payment URL.
-// The customer is linked to the Kolu user by ID, so payments map back to them.
+// The customer is linked to the Yed user by ID, so payments map back to them.
 export function createPlanCheckout(input: {
   email: string;
   origin: string;

@@ -27,7 +27,7 @@ export const PLANS: {
     productEnv: "POLAR_PRODUCT_GROWTH_ID",
   },
   {
-    blurb: "For a business running most of its work through Kolu.",
+    blurb: "For a business running most of its work through Yed.",
     id: "business",
     name: "Business",
     priceUsd: 449,

@@ -13,7 +13,7 @@ removing PR #7 (it is closed).
 
 ## Goal
 
-A business can have Kolu place a phone call on its behalf, in two ways:
+A business can have Yed place a phone call on its behalf, in two ways:
 
 1. **From the Calls page.** A Call button opens a form. The owner picks a number
    and an agent, enters the number to call and a structured brief, reviews it,
@@ -33,16 +33,16 @@ or the tool, so neither path can skip them.
    (see "Safety rules" below). If a rule fails, nothing is dialled.
 3. **Record.** A `VoiceCall` row is created with status `queued`, the brief, and
    the agent. The brief is stored on the call so the bridge can read it later.
-4. **Dial.** Kolu asks Twilio to place the call (`Calls.json`) from the
+4. **Dial.** Yed asks Twilio to place the call (`Calls.json`) from the
    business's subaccount. The call's `Url` points at the bridge, with the call id.
    Twilio also posts status changes to a `StatusCallback` URL (see step 7).
 5. **Converse.** When the callee answers, Twilio opens a media stream to the
-   Railway bridge. The bridge asks Kolu for the call's configuration, which
+   Railway bridge. The bridge asks Yed for the call's configuration, which
    includes the brief. It then opens the Deepgram Voice Agent for the call.
-6. **Transcript.** Each turn goes from the bridge to Kolu and is appended to the
+6. **Transcript.** Each turn goes from the bridge to Yed and is appended to the
    call, as inbound calls already do.
 7. **Finish.** The bridge reports the end. Twilio's status callback reports
-   `completed`, `no-answer`, `busy` or `failed`. Kolu sets the final status and
+   `completed`, `no-answer`, `busy` or `failed`. Yed sets the final status and
    tells the owner in their preferred channel.
 
 The chat assistant never talks to Twilio or Deepgram. It only calls the shared
@@ -124,7 +124,7 @@ Each step is a separate change, with tests, and should be merged before the next
    existing inbound path is unchanged when there is no brief.
 6. **Status callback.** Add a Twilio status callback route under `app/api/voice/`
    that verifies the Twilio signature and updates the call's status. Map Twilio's
-   statuses to Kolu's. Ignore duplicates.
+   statuses to Yed's. Ignore duplicates.
 7. **Owner notification.** When a call finishes or fails, send a short message to
    the owner's preferred channel, using the same path that already posts messages
    taken on calls.
@@ -162,7 +162,7 @@ Each step is a separate change, with tests, and should be merged before the next
 - **Recording and its disclosure.** Pending, as agreed.
 - **Voicemail.** When a callee's voicemail answers, should the agent leave a
   message, hang up, or retry later? Needs a decision.
-- **Retries.** If a call fails or is not answered, should Kolu retry, and how many
+- **Retries.** If a call fails or is not answered, should Yed retry, and how many
   times? The plan has no retries yet.
 - **Consent records.** The do-not-call list covers opt-outs. Proof of consent for
   calls to customers is not covered, and may be needed depending on the market.

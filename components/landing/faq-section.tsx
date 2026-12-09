@@ -3,27 +3,26 @@ import Link from "next/link";
 const questions = [
   {
     answer:
-      "Kolu is an AI business teammate that helps you plan, remember useful context, research, and move work forward.",
-    question: "What is Kolu?",
+      "Yed is an AI business teammate that helps you plan, remember useful context, research, and move work forward.",
+    question: "What is Yed?",
   },
   {
     answer:
-      "Kolu is built for business owners and teams who want a capable teammate alongside the work they already do.",
-    question: "Who is Kolu for?",
+      "Yed is built for business owners and teams who want a capable teammate alongside the work they already do.",
+    question: "Who is Yed for?",
   },
   {
     answer:
-      "Start with a question, a plan, or a piece of work that needs a next step. Kolu can help you think it through and keep relevant context close as you go.",
-    question: "What can I work on with Kolu?",
+      "Start with a question, a plan, or a piece of work that needs a next step. Yed can help you think it through and keep relevant context close as you go.",
+    question: "What can I work on with Yed?",
   },
   {
     answer:
-      "Create an account, then start a conversation with Kolu. You can sign in any time to pick up where you left off.",
+      "Create an account, then start a conversation with Yed. You can sign in any time to pick up where you left off.",
     question: "How do I get started?",
   },
   {
-    answer:
-      "No waitlist is needed. Create an account to get started with Kolu.",
+    answer: "No waitlist is needed. Create an account to get started with Yed.",
     question: "Do I need to join a waitlist?",
   },
 ];

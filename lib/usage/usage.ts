@@ -116,7 +116,7 @@ export async function usageByMonth(userId: string): Promise<MonthlyBill[]> {
   });
 }
 
-// Records hours Kolu spent in a meeting. The caller has already turned the
+// Records hours Yed spent in a meeting. The caller has already turned the
 // joined-to-ended time into hours, rounded up to the next minute. Hours past
 // the plan's included meeting hours are also sent to Polar as minutes.
 export async function recordMeetingUsage(input: {

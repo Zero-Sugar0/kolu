@@ -156,7 +156,7 @@ function Empty({ text }: { text: string }) {
 function TasksBoard({ tasks }: { tasks: TaskView[] }) {
   if (tasks.length === 0) {
     return (
-      <Empty text="No tasks yet. Ask Kolu to add one, or it will add them as it works." />
+      <Empty text="No tasks yet. Ask Yed to add one, or it will add them as it works." />
     );
   }
   return (
@@ -233,7 +233,7 @@ function StepIcon({ status }: { status: string }) {
 function PlansList({ plans }: { plans: PlanView[] }) {
   if (plans.length === 0) {
     return (
-      <Empty text="No plans yet. When Kolu plans a multi-step goal, it shows here." />
+      <Empty text="No plans yet. When Yed plans a multi-step goal, it shows here." />
     );
   }
   return (
@@ -294,7 +294,7 @@ function PlansList({ plans }: { plans: PlanView[] }) {
 function MemoryList({ memory }: { memory: MemoryView[] }) {
   if (memory.length === 0) {
     return (
-      <Empty text="Nothing saved yet. Facts, preferences and company details Kolu remembers show here." />
+      <Empty text="Nothing saved yet. Facts, preferences and company details Yed remembers show here." />
     );
   }
   const kinds = ["company", "project", "preference", "fact"] as const;
@@ -439,7 +439,7 @@ export function WorkbookView({
         <div className="min-w-0">
           <h1 className="text-xl font-semibold tracking-[-0.02em]">Workbook</h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            What Kolu is tracking, planning and remembering for you.
+            What Yed is tracking, planning and remembering for you.
           </p>
         </div>
       </header>
@@ -481,7 +481,7 @@ export function WorkbookView({
         {activeTab === "plans" ? (
           <>
             <Heading
-              text="Goals Kolu is working through, step by step."
+              text="Goals Yed is working through, step by step."
               title="Plans"
             />
             <PlansList plans={plans} />
@@ -490,7 +490,7 @@ export function WorkbookView({
         {activeTab === "memory" ? (
           <>
             <Heading
-              text="What Kolu has saved about you and your business."
+              text="What Yed has saved about you and your business."
               title="Memory"
             />
             <MemoryList memory={memory} />
@@ -499,7 +499,7 @@ export function WorkbookView({
         {activeTab === "knowledge" ? (
           <>
             <Heading
-              text="The answers Kolu gives about your business. Kolu can propose changes, and they wait here for your approval."
+              text="The answers Yed gives about your business. Yed can propose changes, and they wait here for your approval."
               title="Answers"
             />
             <KnowledgePanel entries={knowledge} proposals={proposals} />
@@ -508,7 +508,7 @@ export function WorkbookView({
         {activeTab === "activity" ? (
           <>
             <Heading
-              text="Events Kolu handled on its own, and where it reported them."
+              text="Events Yed handled on its own, and where it reported them."
               title="Activity"
             />
             <ActivityList activity={activity} />

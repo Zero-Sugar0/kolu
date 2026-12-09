@@ -44,7 +44,7 @@ async function decideApprovalRequest(
     return;
   }
   toast.success(
-    decision === "approved" ? "Approved. Kolu will send it now." : "Rejected."
+    decision === "approved" ? "Approved. Yed will send it now." : "Rejected."
   );
 }
 
@@ -81,8 +81,8 @@ export function MissionsPage() {
         <div className="min-w-0 flex-1">
           <h1 className="font-semibold text-2xl tracking-tight">Missions</h1>
           <p className="text-muted-foreground text-sm">
-            Goals Kolu works on over days. Anything that sends or commits
-            outside the rules waits for your approval.
+            Goals Yed works on over days. Anything that sends or commits outside
+            the rules waits for your approval.
           </p>
         </div>
         <Button onClick={toggleForm} size="sm" variant="outline">
@@ -121,7 +121,7 @@ export function MissionsPage() {
         <h2 className="font-semibold text-base tracking-tight">All missions</h2>
         {missions.length === 0 ? (
           <p className="text-muted-foreground text-sm">
-            No missions yet. Start one here, or ask Kolu in chat to keep working
+            No missions yet. Start one here, or ask Yed in chat to keep working
             on a goal that takes time.
           </p>
         ) : (
@@ -178,7 +178,7 @@ function ApprovalItem({
   return (
     <div className="flex flex-col gap-4 rounded-xl border border-border/60 p-4">
       <div className="flex min-w-0 flex-col gap-2">
-        <MessageResponse className="kolu-markdown text-sm">
+        <MessageResponse className="yed-markdown text-sm">
           {approval.summary}
         </MessageResponse>
         <Link
@@ -278,7 +278,7 @@ function NewMissionForm({ onCreated }: { onCreated: () => void }) {
           id="mission-goal"
           maxLength={4000}
           name="goal"
-          placeholder="What should Kolu achieve, who it is for, and what counts as done."
+          placeholder="What should Yed achieve, who it is for, and what counts as done."
           required
         />
       </div>
@@ -314,8 +314,8 @@ function NewMissionForm({ onCreated }: { onCreated: () => void }) {
           type="checkbox"
         />
         <span>
-          Let Kolu act without asking me each time. Payments and deletions
-          always wait for my approval.
+          Let Yed act without asking me each time. Payments and deletions always
+          wait for my approval.
         </span>
       </label>
       <div className="flex justify-end gap-2">

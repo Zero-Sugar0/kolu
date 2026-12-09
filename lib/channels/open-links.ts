@@ -1,4 +1,4 @@
-// Links that open the person's messaging app already addressed to Kolu, with
+// Links that open the person's messaging app already addressed to Yed, with
 // the link command filled in. Pure, so the browser and the tests share them.
 
 export type OpenableProvider = "telegram" | "imessage";
@@ -10,7 +10,7 @@ export function telegramOpenUrl(botUsername: string, code: string): string {
   return `https://t.me/${encodeURIComponent(bot)}?start=${encodeURIComponent(code)}`;
 }
 
-// iMessage: a text to the Kolu number with "link CODE" already in the body.
+// iMessage: a text to the Yed number with "link CODE" already in the body.
 // iPhones separate the body with "&", other phones with "?".
 export function imessageOpenUrl(
   number: string,

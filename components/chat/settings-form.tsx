@@ -105,7 +105,7 @@ export function SettingsForm({
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">
             {activeTab === "channels"
-              ? "Continue your Kolu conversations across messaging channels."
+              ? "Continue your Yed conversations across messaging channels."
               : activeTab === "business"
                 ? "Tell your phone agents about the business they speak for."
                 : activeTab === "proactive"

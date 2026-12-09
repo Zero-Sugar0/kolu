@@ -118,7 +118,7 @@ export async function BillingPanel({
             <div className="flex min-w-0 flex-col">
               <span className="font-medium text-sm">Trial ended</span>
               <span className="text-muted-foreground text-xs">
-                Choose a plan to keep using Kolu.
+                Choose a plan to keep using Yed.
               </span>
             </div>
             <Link className="text-xs underline" href="/pricing">

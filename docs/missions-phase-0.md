@@ -1,6 +1,6 @@
 # Missions: how they run
 
-A mission is a goal Kolu works toward over days. It plans in cycles, waits between
+A mission is a goal Yed works toward over days. It plans in cycles, waits between
 them, asks the owner before anything outbound, and can be paused, resumed, or
 stopped at any time.
 
@@ -88,7 +88,7 @@ mission re-waits with the new interval straight away.
 |---|---|
 | `cycleEveryMinutes` | Minutes between cycles (1 to 43,200) |
 | `maxCycles` | The mission finishes after this many cycles, with no wait after the last one |
-| `autoApprove` | Outbound actions Kolu may do without asking |
+| `autoApprove` | Outbound actions Yed may do without asking |
 | `quietHours` | `{ startHour, endHour, timeZone }`. Cycles and approved sends are held until the window ends. `null` turns it off |
 
 Quiet hours are checked in the owner's time zone. A window can cross midnight
@@ -113,7 +113,7 @@ Quiet hours are checked in the owner's time zone. A window can cross midnight
 
 ## Not done yet
 
-- Contacts and deals are not stored by Kolu. They live in the owner's CRM, Google Sheets or Notion, through Composio.
+- Contacts and deals are not stored by Yed. They live in the owner's CRM, Google Sheets or Notion, through Composio.
 - Chat messages from a mission appear after a reload. They do not stream into an open chat.
 - Migrations `0017` and `0018` apply on deploy. Do not run them locally.
 - Failed runs: when a step fails after its retries, the failure callback marks the mission `failed`, records the error, and notifies the owner. Planning cycles retry once, since each one is slow and costly.
@@ -125,7 +125,7 @@ Inbox check (needs Gmail connected through Composio). Read-only, so it runs with
 "Start a mission titled 'Inbox check test' with the goal: 'Read-only check. Cycle 1: list up to 5 unread emails and call missionNote with a one-line summary of each. Cycle 2: check again and note how many are new. Cycle 3: call missionDone with a short summary.' Use cycleEveryMinutes 3 and maxCycles 3, then tell me the mission id."
 
 
-Ask Kolu: "Start a mission titled 'Pause and resume test' with the goal: 'This is a
+Ask Yed: "Start a mission titled 'Pause and resume test' with the goal: 'This is a
 test. Cycle 1: call missionNote with "cycle 1 done". Cycle 2: call missionNote with
 "cycle 2 done". Cycle 3: call missionNote with "cycle 3 done", then call missionDone
 with the summary "all three cycles done".' Use cycleEveryMinutes 3 and maxCycles 3.'
