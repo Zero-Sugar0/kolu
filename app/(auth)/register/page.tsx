@@ -50,6 +50,23 @@ export default function Page() {
       <p className="text-sm text-muted-foreground">Get started for free</p>
       <AuthForm action={handleSubmit} defaultEmail={email} showNameFields>
         <SubmitButton isSuccessful={isSuccessful}>Sign up</SubmitButton>
+        <p className="text-center text-[12px] text-muted-foreground leading-relaxed">
+          By continuing, you agree to our{" "}
+          <Link
+            className="text-foreground underline-offset-4 hover:underline"
+            href="/terms"
+          >
+            Terms of Service
+          </Link>{" "}
+          and{" "}
+          <Link
+            className="text-foreground underline-offset-4 hover:underline"
+            href="/privacy"
+          >
+            Privacy Policy
+          </Link>
+          .
+        </p>
         <p className="text-center text-[13px] text-muted-foreground">
           {"Have an account? "}
           <Link
