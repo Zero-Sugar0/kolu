@@ -32,7 +32,7 @@ Set these per environment in Vercel. Do not copy values into this file.
 
 ## Webhook
 
-- Endpoint: `https://<deployment>/api/webhooks/polar`. Production is `https://kolu-sandy.vercel.app/api/webhooks/polar`.
+- Endpoint: `https://<deployment>/api/webhooks/polar`. Production is `https://kolu-sandy.vercel.app/api/webhooks/polar` until the Yed domain is connected, then it moves to the new domain.
 - Subscribe to all events, or at least every `subscription.*` event.
 - The route verifies each request with `POLAR_WEBHOOK_SECRET`. A bad signature returns 403. A valid request returns 202, including events we do not use.
 - Only `subscription.*` events change the plan (`lib/billing/subscription-events.ts`). Events older than the last one applied are ignored, so retries cannot roll a plan back.
