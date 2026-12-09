@@ -1,6 +1,8 @@
+// biome-ignore-all lint/performance/noJsxPropsBind: handlers are inline on purpose in these short lists; each row re-renders cheaply.
 "use client";
 
 import {
+  BotIcon,
   CalendarDaysIcon,
   CheckIcon,
   CircleAlertIcon,
@@ -15,12 +17,17 @@ import type { ChangeEvent, FormEvent, MouseEvent } from "react";
 import { useCallback, useMemo, useState } from "react";
 import { toast } from "sonner";
 import useSWR from "swr";
+import {
+  type MeetingAgentRow,
+  MeetingAgentsPanel,
+} from "@/components/meetings/agents-panel";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { SidebarTrigger } from "@/components/ui/sidebar";
 import { MEETING_MODELS, MEETING_VOICES } from "@/lib/meetings/options";
+import { cn, fetcher } from "@/lib/utils";
 
 type TranscriptLine = {
   id: string;
@@ -49,6 +56,11 @@ type Meeting = {
 };
 type MeetingsResponse = { meetings: Meeting[] };
 type MeetingTab = "activity" | "transcript";
+type Section = "meetings" | "agents";
+const SECTIONS: { id: Section; label: string }[] = [
+  { id: "meetings", label: "Meetings" },
+  { id: "agents", label: "Agents" },
+];
 
 const activeStatuses = ["joining", "waiting_room", "in_meeting", "live"];
 const terminalStatuses = ["done", "fatal", "call_ended", "left"];
@@ -102,8 +114,15 @@ export function MeetingsPage() {
   );
   const [meetingUrl, setMeetingUrl] = useState("");
   const [botName, setBotName] = useState("Yed — Business Teammate");
-  const [aiModel, setAiModel] = useState<string>(MEETING_MODELS[0].id);
-  const [voiceModel, setVoiceModel] = useState<string>(MEETING_VOICES[0].id);
+  const [section, setSection] = useState<Section>("meetings");
+  const [chosenAgentId, setChosenAgentId] = useState<string>("");
+  const { data: agentsData } = useSWR<{ agents: MeetingAgentRow[] }>(
+    `${base}/api/meetings/agents`,
+    fetcher
+  );
+  const agents = agentsData?.agents ?? [];
+  const selectedAgent =
+    agents.find((agent) => agent.id === chosenAgentId) ?? agents[0];
   const [busy, setBusy] = useState(false);
   const [leavingId, setLeavingId] = useState<string | null>(null);
   const [tabs, setTabs] = useState<Record<string, MeetingTab>>({});
@@ -125,15 +144,9 @@ export function MeetingsPage() {
     },
     []
   );
-  const handleModelChange = useCallback(
+  const handleAgentChange = useCallback(
     (event: ChangeEvent<HTMLSelectElement>) => {
-      setAiModel(event.currentTarget.value);
-    },
-    []
-  );
-  const handleVoiceChange = useCallback(
-    (event: ChangeEvent<HTMLSelectElement>) => {
-      setVoiceModel(event.currentTarget.value);
+      setChosenAgentId(event.currentTarget.value);
     },
     []
   );
@@ -144,7 +157,11 @@ export function MeetingsPage() {
       setBusy(true);
       try {
         const response = await fetch(`${base}/api/meetings`, {
-          body: JSON.stringify({ aiModel, botName, meetingUrl, voiceModel }),
+          body: JSON.stringify({
+            agentId: selectedAgent?.id,
+            botName,
+            meetingUrl,
+          }),
           headers: { "Content-Type": "application/json" },
           method: "POST",
         });
@@ -165,7 +182,7 @@ export function MeetingsPage() {
         setBusy(false);
       }
     },
-    [aiModel, base, botName, meetingUrl, mutate, voiceModel]
+    [base, botName, meetingUrl, mutate, selectedAgent?.id]
   );
 
   const leaveMeeting = useCallback(
@@ -240,312 +257,365 @@ export function MeetingsPage() {
           </div>
         </header>
 
-        <section className="rounded-xl border border-border/70 bg-card p-3.5 shadow-[var(--shadow-card)] sm:p-4">
-          <div className="mb-3 flex items-center gap-2.5">
-            <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-secondary text-secondary-foreground">
-              <VideoIcon className="size-4" />
-            </div>
-            <div className="min-w-0">
-              <h2 className="text-sm font-semibold">Join a meeting</h2>
-              <p className="text-xs text-muted-foreground">
-                Choose how Yed listens and responds.
-              </p>
-            </div>
-          </div>
-
-          <form className="grid gap-3" onSubmit={handleJoin}>
-            <div className="grid gap-3 sm:grid-cols-2">
-              <div className="grid min-w-0 gap-1.5 sm:col-span-2">
-                <Label className="text-xs" htmlFor="meeting-url">
-                  Meeting link
-                </Label>
-                <Input
-                  autoComplete="url"
-                  className="h-9 text-sm"
-                  id="meeting-url"
-                  onChange={handleUrlChange}
-                  placeholder="Paste a Zoom, Google Meet, Teams, or Webex link"
-                  required
-                  type="url"
-                  value={meetingUrl}
-                />
-              </div>
-              <div className="grid min-w-0 gap-1.5">
-                <Label className="text-xs" htmlFor="meeting-model">
-                  AI reasoning model
-                </Label>
-                <select
-                  className="h-9 min-w-0 rounded-md border border-input bg-background px-2.5 text-sm text-foreground outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring"
-                  id="meeting-model"
-                  onChange={handleModelChange}
-                  value={aiModel}
-                >
-                  {MEETING_MODELS.map((model) => (
-                    <option key={model.id} value={model.id}>
-                      {model.label}
-                    </option>
-                  ))}
-                </select>
-                <p className="text-[11px] text-muted-foreground">
-                  Powers Yed’s reasoning and spoken responses.
-                </p>
-              </div>
-              <div className="grid min-w-0 gap-1.5">
-                <Label className="text-xs" htmlFor="meeting-voice">
-                  Deepgram voice
-                </Label>
-                <select
-                  className="h-9 min-w-0 rounded-md border border-input bg-background px-2.5 text-sm text-foreground outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring"
-                  id="meeting-voice"
-                  onChange={handleVoiceChange}
-                  value={voiceModel}
-                >
-                  {MEETING_VOICES.map((voice) => (
-                    <option key={voice.id} value={voice.id}>
-                      {voice.label} — {voice.detail}
-                    </option>
-                  ))}
-                </select>
-                <p className="text-[11px] text-muted-foreground">
-                  Choose the voice participants will hear.
-                </p>
-              </div>
-              <div className="grid min-w-0 gap-1.5 sm:col-span-2">
-                <Label className="text-xs" htmlFor="meeting-name">
-                  Participant name
-                </Label>
-                <Input
-                  className="h-9 max-w-full text-sm sm:max-w-md"
-                  id="meeting-name"
-                  maxLength={100}
-                  onChange={handleNameChange}
-                  value={botName}
-                />
-              </div>
-            </div>
-            <div className="flex flex-col gap-2 border-t border-border/60 pt-3 sm:flex-row sm:items-center sm:justify-between">
-              <p className="max-w-xl text-[11px] leading-4 text-muted-foreground">
-                Yed identifies itself as an AI participant. The host may need to
-                admit it. Notify attendees and follow applicable
-                recording-consent rules.
-              </p>
-              <Button
-                className="h-8 w-full px-3 text-xs sm:w-auto"
-                disabled={busy || !meetingUrl.trim()}
-                type="submit"
-              >
-                {busy ? (
-                  <LoaderCircleIcon className="mr-1.5 size-3.5 animate-spin" />
-                ) : (
-                  <PlusIcon className="mr-1.5 size-3.5" />
+        <div
+          aria-label="Meetings sections"
+          className="grid grid-cols-2 gap-1 rounded-xl bg-muted/60 p-1 sm:max-w-sm"
+          role="tablist"
+        >
+          {SECTIONS.map(({ id, label }) => {
+            const active = section === id;
+            return (
+              <button
+                aria-selected={active}
+                className={cn(
+                  "flex min-h-10 items-center justify-center gap-2 rounded-lg px-3 font-medium text-sm transition-colors",
+                  active
+                    ? "bg-background text-foreground shadow-sm"
+                    : "text-muted-foreground hover:text-foreground"
                 )}
-                {busy ? "Joining…" : "Join meeting"}
-              </Button>
-            </div>
-          </form>
-        </section>
+                key={id}
+                onClick={() => setSection(id)}
+                role="tab"
+                type="button"
+              >
+                {id === "agents" ? (
+                  <BotIcon className="size-4 shrink-0" />
+                ) : (
+                  <VideoIcon className="size-4 shrink-0" />
+                )}
+                {label}
+              </button>
+            );
+          })}
+        </div>
 
-        <section className="flex min-w-0 flex-col gap-3">
-          <div className="flex items-center justify-between gap-3">
-            <div className="min-w-0">
-              <h2 className="text-sm font-semibold">Recent meetings</h2>
-              <p className="mt-0.5 text-xs text-muted-foreground">
-                Meeting activity and transcripts.
-              </p>
-            </div>
+        {section === "agents" ? <MeetingAgentsPanel base={base} /> : null}
+
+        {section === "meetings" && data && agents.length === 0 ? (
+          <div className="flex flex-col items-start gap-3 rounded-xl border border-dashed border-border/70 p-5">
+            <p className="font-medium text-sm">Create an agent first</p>
+            <p className="text-muted-foreground text-xs">
+              Yed joins meetings as one of your agents. Each agent has its own
+              role, brain, voice and apps.
+            </p>
             <Button
-              className="h-7 shrink-0 px-2.5 text-xs"
-              onClick={handleRefresh}
-              size="sm"
+              className="h-8 px-3 text-xs"
+              onClick={() => setSection("agents")}
+              type="button"
               variant="outline"
             >
-              Refresh
+              Go to Agents
             </Button>
           </div>
+        ) : null}
 
-          {error ? (
-            <p className="flex items-center gap-2 rounded-lg border border-destructive/30 p-3 text-xs text-destructive">
-              <CircleAlertIcon className="size-4 shrink-0" /> {error.message}
-            </p>
-          ) : null}
-          {isLoading && !data ? (
-            <div className="h-28 animate-pulse rounded-xl border border-border/60 bg-card/50" />
-          ) : meetings.length === 0 ? (
-            <div className="flex min-h-36 flex-col items-center justify-center rounded-xl border border-dashed border-border/70 bg-card/40 px-4 text-center">
-              <Mic2Icon className="size-5 text-muted-foreground" />
-              <h3 className="mt-2 text-sm font-medium">No meetings yet</h3>
-              <p className="mt-1 text-xs text-muted-foreground">
-                Your recent meeting activity will appear here.
-              </p>
-            </div>
-          ) : (
-            <div className="grid min-w-0 gap-2.5">
-              {meetings.map((item) => {
-                const currentTab = tabs[item.id] ?? "activity";
-                const isTerminal = terminalStatuses.includes(item.status);
-                return (
-                  <article
-                    className="min-w-0 overflow-hidden rounded-xl border border-border/70 bg-card shadow-[var(--shadow-card)]"
-                    key={item.id}
-                  >
-                    <div className="flex min-w-0 flex-col gap-2.5 p-3 sm:flex-row sm:items-start sm:justify-between">
-                      <div className="min-w-0 flex-1">
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          <h3 className="max-w-full truncate text-sm font-semibold">
-                            {item.botName}
-                          </h3>
-                          <Badge
-                            className="h-5 px-1.5 text-[10px]"
-                            variant={
-                              item.status === "live"
-                                ? "default"
-                                : item.status === "fatal"
-                                  ? "destructive"
-                                  : "secondary"
-                            }
-                          >
-                            {statusLabels[item.status] ?? item.status}
-                          </Badge>
-                        </div>
-                        <a
-                          className="mt-1 inline-flex max-w-full items-center gap-1 truncate text-[11px] text-muted-foreground hover:text-foreground"
-                          href={item.meetingUrl}
-                          rel="noreferrer"
-                          target="_blank"
-                        >
-                          <span className="truncate">{item.meetingUrl}</span>
-                          <ExternalLinkIcon className="size-3 shrink-0" />
-                        </a>
-                        <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[10px] text-muted-foreground">
-                          <span>{formatDate(item.createdAt)}</span>
-                          <span>
-                            {modelLabels[item.aiModel] ?? item.aiModel}
-                          </span>
-                          <span>
-                            {voiceLabels[item.voiceModel] ?? item.voiceModel}
-                          </span>
-                        </div>
-                      </div>
-                      {isActive(item.status) ? (
-                        <Button
-                          className="h-7 shrink-0 self-start px-2.5 text-[11px]"
-                          data-meeting-id={item.id}
-                          disabled={leavingId === item.id}
-                          onClick={handleLeave}
-                          size="sm"
-                          variant="outline"
-                        >
-                          {leavingId === item.id ? "Leaving…" : "Leave"}
-                        </Button>
-                      ) : null}
-                    </div>
+        {section === "meetings" ? (
+          <>
+            <section className="rounded-xl border border-border/70 bg-card p-3.5 shadow-[var(--shadow-card)] sm:p-4">
+              <div className="mb-3 flex items-center gap-2.5">
+                <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-secondary text-secondary-foreground">
+                  <VideoIcon className="size-4" />
+                </div>
+                <div className="min-w-0">
+                  <h2 className="text-sm font-semibold">Join a meeting</h2>
+                  <p className="text-xs text-muted-foreground">
+                    Choose how Yed listens and responds.
+                  </p>
+                </div>
+              </div>
 
-                    {item.error ? (
-                      <p className="mx-3 mb-2 flex items-start gap-1.5 text-[11px] text-destructive">
-                        <CircleAlertIcon className="mt-0.5 size-3.5 shrink-0" />{" "}
-                        {item.error}
+              <form className="grid gap-3" onSubmit={handleJoin}>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <div className="grid min-w-0 gap-1.5 sm:col-span-2">
+                    <Label className="text-xs" htmlFor="meeting-url">
+                      Meeting link
+                    </Label>
+                    <Input
+                      autoComplete="url"
+                      className="h-9 text-sm"
+                      id="meeting-url"
+                      onChange={handleUrlChange}
+                      placeholder="Paste a Zoom, Google Meet, Teams, or Webex link"
+                      required
+                      type="url"
+                      value={meetingUrl}
+                    />
+                  </div>
+                  <div className="grid min-w-0 gap-1.5 sm:col-span-2">
+                    <Label className="text-xs" htmlFor="meeting-agent">
+                      Agent
+                    </Label>
+                    <select
+                      className="h-9 min-w-0 max-w-full rounded-md border border-input bg-background px-2.5 text-sm text-foreground outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring sm:max-w-md"
+                      disabled={agents.length === 0}
+                      id="meeting-agent"
+                      onChange={handleAgentChange}
+                      value={selectedAgent?.id ?? ""}
+                    >
+                      {agents.map((agent) => (
+                        <option key={agent.id} value={agent.id}>
+                          {agent.name}
+                        </option>
+                      ))}
+                    </select>
+                    {selectedAgent ? (
+                      <p className="text-[11px] text-muted-foreground">
+                        Brain:{" "}
+                        {modelLabels[selectedAgent.aiModel] ??
+                          selectedAgent.aiModel}{" "}
+                        · Voice:{" "}
+                        {voiceLabels[selectedAgent.voiceModel] ??
+                          selectedAgent.voiceModel}
+                        {selectedAgent.apps.length > 0
+                          ? ` · ${selectedAgent.apps.length} app${selectedAgent.apps.length === 1 ? "" : "s"}`
+                          : ""}
                       </p>
                     ) : null}
+                  </div>
+                  <div className="grid min-w-0 gap-1.5 sm:col-span-2">
+                    <Label className="text-xs" htmlFor="meeting-name">
+                      Participant name
+                    </Label>
+                    <Input
+                      className="h-9 max-w-full text-sm sm:max-w-md"
+                      id="meeting-name"
+                      maxLength={100}
+                      onChange={handleNameChange}
+                      value={botName}
+                    />
+                  </div>
+                </div>
+                <div className="flex flex-col gap-2 border-t border-border/60 pt-3 sm:flex-row sm:items-center sm:justify-between">
+                  <p className="max-w-xl text-[11px] leading-4 text-muted-foreground">
+                    Yed identifies itself as an AI participant. The host may
+                    need to admit it. Notify attendees and follow applicable
+                    recording-consent rules.
+                  </p>
+                  <Button
+                    className="h-8 w-full px-3 text-xs sm:w-auto"
+                    disabled={busy || !meetingUrl.trim() || !selectedAgent}
+                    type="submit"
+                  >
+                    {busy ? (
+                      <LoaderCircleIcon className="mr-1.5 size-3.5 animate-spin" />
+                    ) : (
+                      <PlusIcon className="mr-1.5 size-3.5" />
+                    )}
+                    {busy ? "Joining…" : "Join meeting"}
+                  </Button>
+                </div>
+              </form>
+            </section>
 
-                    <div className="flex items-center gap-1 border-y border-border/60 bg-muted/20 px-2 py-1">
-                      <Button
-                        className="h-7 rounded-md px-2.5 text-[11px]"
-                        data-meeting-id={item.id}
-                        data-tab="activity"
-                        onClick={handleTab}
-                        size="sm"
-                        variant={
-                          currentTab === "activity" ? "secondary" : "ghost"
-                        }
-                      >
-                        <Clock3Icon className="mr-1 size-3" /> Activity
-                      </Button>
-                      <Button
-                        className="h-7 rounded-md px-2.5 text-[11px]"
-                        data-meeting-id={item.id}
-                        data-tab="transcript"
-                        onClick={handleTab}
-                        size="sm"
-                        variant={
-                          currentTab === "transcript" ? "secondary" : "ghost"
-                        }
-                      >
-                        <Mic2Icon className="mr-1 size-3" /> Transcript
-                        <span className="ml-1 text-muted-foreground">
-                          {item.transcript.length}
-                        </span>
-                      </Button>
-                      {isTerminal ? (
-                        <span className="ml-auto inline-flex items-center gap-1 text-[10px] text-muted-foreground">
-                          <CheckIcon className="size-3" /> Saved
-                        </span>
-                      ) : null}
-                    </div>
+            <section className="flex min-w-0 flex-col gap-3">
+              <div className="flex items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <h2 className="text-sm font-semibold">Recent meetings</h2>
+                  <p className="mt-0.5 text-xs text-muted-foreground">
+                    Meeting activity and transcripts.
+                  </p>
+                </div>
+                <Button
+                  className="h-7 shrink-0 px-2.5 text-xs"
+                  onClick={handleRefresh}
+                  size="sm"
+                  variant="outline"
+                >
+                  Refresh
+                </Button>
+              </div>
 
-                    <div className="min-w-0 p-3">
-                      {currentTab === "activity" ? (
-                        item.activity.length ? (
-                          <ol className="space-y-2">
-                            {item.activity
-                              .slice()
-                              .reverse()
-                              .map((activity) => (
-                                <li
-                                  className="flex min-w-0 items-start gap-2"
-                                  key={activity.id}
-                                >
-                                  <span className="mt-1.5 size-1.5 shrink-0 rounded-full bg-muted-foreground/60" />
-                                  <div className="min-w-0 flex-1">
-                                    <p className="text-xs leading-5">
-                                      {activity.message}
-                                    </p>
-                                    <p className="text-[10px] text-muted-foreground">
-                                      {formatDate(activity.createdAt)}
-                                    </p>
-                                  </div>
-                                </li>
-                              ))}
-                          </ol>
-                        ) : (
-                          <p className="text-xs text-muted-foreground">
-                            Meeting activity will appear here.
-                          </p>
-                        )
-                      ) : item.transcript.length ? (
-                        <div className="max-h-72 space-y-3 overflow-y-auto overscroll-contain pr-1">
-                          {item.transcript.map((line) => (
-                            <div
-                              className="grid min-w-0 grid-cols-[minmax(76px,104px)_minmax(0,1fr)] gap-2 text-xs"
-                              key={line.id}
-                            >
-                              <span className="truncate font-medium text-muted-foreground">
-                                {line.speaker}
-                              </span>
-                              <p className="min-w-0 whitespace-pre-wrap leading-5">
-                                {line.text}
-                              </p>
+              {error ? (
+                <p className="flex items-center gap-2 rounded-lg border border-destructive/30 p-3 text-xs text-destructive">
+                  <CircleAlertIcon className="size-4 shrink-0" />{" "}
+                  {error.message}
+                </p>
+              ) : null}
+              {isLoading && !data ? (
+                <div className="h-28 animate-pulse rounded-xl border border-border/60 bg-card/50" />
+              ) : meetings.length === 0 ? (
+                <div className="flex min-h-36 flex-col items-center justify-center rounded-xl border border-dashed border-border/70 bg-card/40 px-4 text-center">
+                  <Mic2Icon className="size-5 text-muted-foreground" />
+                  <h3 className="mt-2 text-sm font-medium">No meetings yet</h3>
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    Your recent meeting activity will appear here.
+                  </p>
+                </div>
+              ) : (
+                <div className="grid min-w-0 gap-2.5">
+                  {meetings.map((item) => {
+                    const currentTab = tabs[item.id] ?? "activity";
+                    const isTerminal = terminalStatuses.includes(item.status);
+                    return (
+                      <article
+                        className="min-w-0 overflow-hidden rounded-xl border border-border/70 bg-card shadow-[var(--shadow-card)]"
+                        key={item.id}
+                      >
+                        <div className="flex min-w-0 flex-col gap-2.5 p-3 sm:flex-row sm:items-start sm:justify-between">
+                          <div className="min-w-0 flex-1">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <h3 className="max-w-full truncate text-sm font-semibold">
+                                {item.botName}
+                              </h3>
+                              <Badge
+                                className="h-5 px-1.5 text-[10px]"
+                                variant={
+                                  item.status === "live"
+                                    ? "default"
+                                    : item.status === "fatal"
+                                      ? "destructive"
+                                      : "secondary"
+                                }
+                              >
+                                {statusLabels[item.status] ?? item.status}
+                              </Badge>
                             </div>
-                          ))}
+                            <a
+                              className="mt-1 inline-flex max-w-full items-center gap-1 truncate text-[11px] text-muted-foreground hover:text-foreground"
+                              href={item.meetingUrl}
+                              rel="noreferrer"
+                              target="_blank"
+                            >
+                              <span className="truncate">
+                                {item.meetingUrl}
+                              </span>
+                              <ExternalLinkIcon className="size-3 shrink-0" />
+                            </a>
+                            <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[10px] text-muted-foreground">
+                              <span>{formatDate(item.createdAt)}</span>
+                              <span>
+                                {modelLabels[item.aiModel] ?? item.aiModel}
+                              </span>
+                              <span>
+                                {voiceLabels[item.voiceModel] ??
+                                  item.voiceModel}
+                              </span>
+                            </div>
+                          </div>
+                          {isActive(item.status) ? (
+                            <Button
+                              className="h-7 shrink-0 self-start px-2.5 text-[11px]"
+                              data-meeting-id={item.id}
+                              disabled={leavingId === item.id}
+                              onClick={handleLeave}
+                              size="sm"
+                              variant="outline"
+                            >
+                              {leavingId === item.id ? "Leaving…" : "Leave"}
+                            </Button>
+                          ) : null}
                         </div>
-                      ) : (
-                        <p className="text-xs text-muted-foreground">
-                          {isActive(item.status)
-                            ? "The transcript will appear here as people speak."
-                            : "No transcript was captured for this meeting."}
-                        </p>
-                      )}
-                    </div>
-                  </article>
-                );
-              })}
-            </div>
-          )}
-        </section>
 
-        <p className="pb-2 text-[10px] leading-4 text-muted-foreground">
-          Meetings and transcripts are private to your account. Yed is an AI
-          participant and does not impersonate a human attendee.
-        </p>
+                        {item.error ? (
+                          <p className="mx-3 mb-2 flex items-start gap-1.5 text-[11px] text-destructive">
+                            <CircleAlertIcon className="mt-0.5 size-3.5 shrink-0" />{" "}
+                            {item.error}
+                          </p>
+                        ) : null}
+
+                        <div className="flex items-center gap-1 border-y border-border/60 bg-muted/20 px-2 py-1">
+                          <Button
+                            className="h-7 rounded-md px-2.5 text-[11px]"
+                            data-meeting-id={item.id}
+                            data-tab="activity"
+                            onClick={handleTab}
+                            size="sm"
+                            variant={
+                              currentTab === "activity" ? "secondary" : "ghost"
+                            }
+                          >
+                            <Clock3Icon className="mr-1 size-3" /> Activity
+                          </Button>
+                          <Button
+                            className="h-7 rounded-md px-2.5 text-[11px]"
+                            data-meeting-id={item.id}
+                            data-tab="transcript"
+                            onClick={handleTab}
+                            size="sm"
+                            variant={
+                              currentTab === "transcript"
+                                ? "secondary"
+                                : "ghost"
+                            }
+                          >
+                            <Mic2Icon className="mr-1 size-3" /> Transcript
+                            <span className="ml-1 text-muted-foreground">
+                              {item.transcript.length}
+                            </span>
+                          </Button>
+                          {isTerminal ? (
+                            <span className="ml-auto inline-flex items-center gap-1 text-[10px] text-muted-foreground">
+                              <CheckIcon className="size-3" /> Saved
+                            </span>
+                          ) : null}
+                        </div>
+
+                        <div className="min-w-0 p-3">
+                          {currentTab === "activity" ? (
+                            item.activity.length ? (
+                              <ol className="space-y-2">
+                                {item.activity
+                                  .slice()
+                                  .reverse()
+                                  .map((activity) => (
+                                    <li
+                                      className="flex min-w-0 items-start gap-2"
+                                      key={activity.id}
+                                    >
+                                      <span className="mt-1.5 size-1.5 shrink-0 rounded-full bg-muted-foreground/60" />
+                                      <div className="min-w-0 flex-1">
+                                        <p className="text-xs leading-5">
+                                          {activity.message}
+                                        </p>
+                                        <p className="text-[10px] text-muted-foreground">
+                                          {formatDate(activity.createdAt)}
+                                        </p>
+                                      </div>
+                                    </li>
+                                  ))}
+                              </ol>
+                            ) : (
+                              <p className="text-xs text-muted-foreground">
+                                Meeting activity will appear here.
+                              </p>
+                            )
+                          ) : item.transcript.length ? (
+                            <div className="max-h-72 space-y-3 overflow-y-auto overscroll-contain pr-1">
+                              {item.transcript.map((line) => (
+                                <div
+                                  className="grid min-w-0 grid-cols-[minmax(76px,104px)_minmax(0,1fr)] gap-2 text-xs"
+                                  key={line.id}
+                                >
+                                  <span className="truncate font-medium text-muted-foreground">
+                                    {line.speaker}
+                                  </span>
+                                  <p className="min-w-0 whitespace-pre-wrap leading-5">
+                                    {line.text}
+                                  </p>
+                                </div>
+                              ))}
+                            </div>
+                          ) : (
+                            <p className="text-xs text-muted-foreground">
+                              {isActive(item.status)
+                                ? "The transcript will appear here as people speak."
+                                : "No transcript was captured for this meeting."}
+                            </p>
+                          )}
+                        </div>
+                      </article>
+                    );
+                  })}
+                </div>
+              )}
+            </section>
+
+            <p className="pb-2 text-[10px] leading-4 text-muted-foreground">
+              Meetings and transcripts are private to your account. Yed is an AI
+              participant and does not impersonate a human attendee.
+            </p>
+          </>
+        ) : null}
       </div>
     </main>
   );

@@ -19,11 +19,14 @@ import { getBusinessFacts } from "@/lib/voice/store";
 
 // What the meeting agent can do while it speaks: everything the owner has
 // connected, plus the business tools and the meeting's own chat and leave.
+// With appSlugs (the meeting agent's apps) only those connected apps are given.
+// Without them, every connected app is.
 export async function meetingThinkTools(
   userId: string,
-  meetingId: string
+  meetingId: string,
+  appSlugs?: string[]
 ): Promise<ToolSet> {
-  const apps = await getAppsAgentTools(userId);
+  const apps = await getAppsAgentTools(userId, appSlugs);
   const tools: ToolSet = {
     ...apps,
     create_task: tool({
