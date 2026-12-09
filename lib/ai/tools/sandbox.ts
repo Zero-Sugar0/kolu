@@ -22,7 +22,7 @@ function clip(text: string) {
   return `${text.slice(0, MAX_OUTPUT_CHARS)}\n...[truncated ${text.length - MAX_OUTPUT_CHARS} chars]`;
 }
 
-function workspacePath(path: string) {
+export function workspacePath(path: string) {
   const resolved = path.startsWith("/")
     ? posix.normalize(path)
     : posix.resolve("/workspace", path);

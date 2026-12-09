@@ -133,3 +133,24 @@ describe("createChatChunkTransform", () => {
     assert.throws(() => createChatChunkTransform({ uiStartIndex: -1 }));
   });
 });
+
+describe("file chunks a tool writes", () => {
+  it("forwards them as they are instead of failing in the model converter", async () => {
+    const fileChunk = {
+      mediaType: "application/pdf",
+      type: "file",
+      url: "https://example.test/about-yed.pdf",
+    };
+    const out = await run(createChatChunkTransform(), [
+      fileChunk as unknown as RunStreamPart,
+    ]);
+    assert.ok(
+      out.some(
+        (chunk) =>
+          chunk.type === "file" &&
+          (chunk as { url?: string }).url === fileChunk.url
+      ),
+      "the file chunk should reach the browser"
+    );
+  });
+});

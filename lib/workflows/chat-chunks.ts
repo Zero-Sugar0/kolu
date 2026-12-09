@@ -22,9 +22,11 @@ type TaggedPart = {
   writeId?: string;
 };
 
-// Tool steps write these chunks directly: data parts, and the progress a tool
-// yields as preliminary output. The SDK converter has no case for them, so
-// they are forwarded as they are.
+// Tool steps write these chunks directly: data parts, the progress a tool
+// yields as preliminary output, and files a tool sends to the person. The SDK
+// converter has no case for them, so they are forwarded as they are. A file
+// chunk from a tool is already in UI shape ({ type, url, mediaType }); the
+// converter expects the model's shape and fails on it.
 export function isCustomUIChunk(part: unknown): part is UIMessageChunk {
   if (typeof part !== "object" || part === null) {
     return false;
@@ -32,7 +34,9 @@ export function isCustomUIChunk(part: unknown): part is UIMessageChunk {
   const { type } = part as { type?: unknown };
   return (
     typeof type === "string" &&
-    (type.startsWith("data-") || type === "tool-output-available")
+    (type.startsWith("data-") ||
+      type === "tool-output-available" ||
+      type === "file")
   );
 }
 
