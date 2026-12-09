@@ -1,7 +1,6 @@
 import type { InferSelectModel } from "drizzle-orm";
 import {
   boolean,
-  date,
   foreignKey,
   index,
   integer,
@@ -1192,59 +1191,4 @@ export const usageEvent = pgTable(
   (table) => [
     index("UsageEvent_userId_createdAt_idx").on(table.userId, table.createdAt),
   ]
-);
-
-// Invoices. Money is stored as decimal text, never as a float, so totals never drift.
-export const invoice = pgTable(
-  "Invoice",
-  {
-    amountPaid: text("amountPaid").notNull().default("0.00"),
-    createdAt: timestamp("createdAt", { withTimezone: true })
-      .notNull()
-      .defaultNow(),
-    currency: varchar("currency", { length: 3 }).notNull(),
-    customerEmail: varchar("customerEmail", { length: 320 }),
-    customerName: varchar("customerName", { length: 200 }).notNull(),
-    dueDate: date("dueDate", { mode: "string" }).notNull(),
-    id: uuid("id").primaryKey().notNull().defaultRandom(),
-    issueDate: date("issueDate", { mode: "string" }).notNull(),
-    lines: jsonb("lines").$type<unknown[]>().notNull(),
-    notes: text("notes"),
-    number: varchar("number", { length: 32 }).notNull(),
-    paidAt: timestamp("paidAt", { withTimezone: true }),
-    sentAt: timestamp("sentAt", { withTimezone: true }),
-    status: varchar("status", {
-      enum: ["draft", "sent", "partially_paid", "paid", "overdue", "void"],
-      length: 20,
-    }).notNull(),
-    subtotal: text("subtotal").notNull(),
-    taxTotal: text("taxTotal").notNull(),
-    total: text("total").notNull(),
-    updatedAt: timestamp("updatedAt", { withTimezone: true })
-      .notNull()
-      .defaultNow(),
-    userId: uuid("userId")
-      .notNull()
-      .references(() => user.id),
-  },
-  (table) => [
-    uniqueIndex("Invoice_userId_number_idx").on(table.userId, table.number),
-    index("Invoice_userId_status_idx").on(table.userId, table.status),
-  ]
-);
-
-export type Invoice = InferSelectModel<typeof invoice>;
-
-// The next invoice number for each owner and year. Incremented in one statement, so two
-// invoices created at the same moment cannot take the same number.
-export const invoiceCounter = pgTable(
-  "InvoiceCounter",
-  {
-    next: integer("next").notNull().default(1),
-    userId: uuid("userId")
-      .notNull()
-      .references(() => user.id),
-    year: integer("year").notNull(),
-  },
-  (table) => [primaryKey({ columns: [table.userId, table.year] })]
 );

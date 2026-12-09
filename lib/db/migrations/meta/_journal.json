@@ -330,6 +330,13 @@
       "when": 1796827046150,
       "tag": "0046_invoices",
       "breakpoints": true
+    },
+    {
+      "idx": 47,
+      "version": "7",
+      "when": 1796856958013,
+      "tag": "0047_remove_invoices",
+      "breakpoints": true
     }
   ]
 }

@@ -10,7 +10,6 @@ import {
 import { createComputerTools } from "@/lib/ai/tools/computer";
 import { createForgeTools } from "@/lib/ai/tools/forge";
 import { createRoutedForgeTools } from "@/lib/ai/tools/forge-routed";
-import { createInvoiceTools } from "@/lib/ai/tools/invoices";
 import { createKnowledgeTools } from "@/lib/ai/tools/knowledge";
 import { createMeetingTools } from "@/lib/ai/tools/meetings";
 import { createMemoryFileTools } from "@/lib/ai/tools/memory-files";
@@ -40,7 +39,6 @@ export function nativeMissionTools(userId: string, timeZone: string): ToolSet {
     ...createKnowledgeTools(userId),
     ...createApprovalTools(userId),
     ...createOwnerNotifyTools(userId),
-    ...createInvoiceTools(userId),
     ...(CHUSKY_ENABLED() ? createChuskyTools(userId) : {}),
     ...(forgeEnabled()
       ? { ...createForgeTools({ userId }), ...createRoutedForgeTools(userId) }
