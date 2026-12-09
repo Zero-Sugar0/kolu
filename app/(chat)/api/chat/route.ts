@@ -72,7 +72,7 @@ import { bridgeToolManifest } from "@/lib/workflows/tool-bridge";
 import { resolveToolManifestStep } from "@/lib/workflows/tool-steps";
 import { type PostRequestBody, postRequestBodySchema } from "./schema";
 
-export const maxDuration = 60;
+export const maxDuration = 300;
 
 const HEALTH_CHECK_DELAY_MS = 9000;
 
