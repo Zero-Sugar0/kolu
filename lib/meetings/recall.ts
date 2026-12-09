@@ -5,6 +5,7 @@ import { and, desc, eq, isNull } from "drizzle-orm";
 import { db } from "@/lib/db/queries";
 import {
   type MeetingActivity,
+  type MeetingParticipant,
   type MeetingUtterance,
   meeting,
 } from "@/lib/db/schema";
@@ -16,6 +17,7 @@ import {
   type MeetingModelId,
   type MeetingVoiceId,
 } from "@/lib/meetings/options";
+import { applyParticipantEvent } from "@/lib/meetings/roster";
 import { meetingThinkToken } from "@/lib/meetings/think-auth";
 import { transcriptTextFromWords } from "@/lib/meetings/transcript";
 import { recordMeetingUsage } from "@/lib/usage/usage";
@@ -40,7 +42,7 @@ const KOLO_AGENT_PROMPT = [
 const DEFAULT_JOIN_MESSAGE =
   "Yed is an AI participant. This call is being recorded for a transcript and follow-up; I can help with context or next steps when useful.";
 const DEFAULT_GREETING =
-  "Hi, Yed here. I’m an AI meeting assistant. This call is being recorded for transcript and follow-up. I’ll listen and speak when I can help.";
+  "Hi, Yed here. I’m an AI meeting assistant, and this call is being recorded for the transcript.";
 const KOLO_KEYTERMS = [
   "Yed",
   "Recall.ai",
@@ -198,7 +200,12 @@ function buildCreateBotPayload(
     include_bot_in_recording: { audio: true },
     realtime_endpoints: [
       {
-        events: ["transcript.data"],
+        events: [
+          "transcript.data",
+          "participant_events.join",
+          "participant_events.leave",
+          "participant_events.update",
+        ],
         type: "webhook",
         url: `${publicUrl}/api/webhooks/recall`,
       },
@@ -532,6 +539,25 @@ export async function processRecallEvent(
     return;
   }
   const now = new Date();
+  if (event.event?.startsWith("participant_events.")) {
+    const participant = event.data?.data?.participant;
+    const roster = applyParticipantEvent(
+      item.participants,
+      {
+        id: participant?.id,
+        name: participant?.name,
+        type: event.event,
+      },
+      item.botName
+    );
+    if (roster !== item.participants) {
+      await db
+        .update(meeting)
+        .set({ participants: roster as MeetingParticipant[] })
+        .where(eq(meeting.id, item.id));
+    }
+    return;
+  }
   if (event.event === "transcript.data") {
     const data = event.data?.data;
     const words = data?.words ?? [];

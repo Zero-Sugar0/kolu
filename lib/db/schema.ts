@@ -508,6 +508,14 @@ export type MeetingAction = {
   result: string;
 };
 
+// Who is in the meeting, from Recall's participant events. The bot itself is
+// never listed.
+export type MeetingParticipant = {
+  id: number;
+  name: string;
+  present: boolean;
+};
+
 export const meeting = pgTable(
   "Meeting",
   {
@@ -523,6 +531,10 @@ export const meeting = pgTable(
     error: text("error"),
     id: uuid("id").primaryKey().notNull().defaultRandom(),
     meetingUrl: text("meetingUrl").notNull(),
+    participants: jsonb("participants")
+      .$type<MeetingParticipant[]>()
+      .notNull()
+      .default([]),
     status: varchar("status", { length: 40 }).notNull().default("joining"),
     transcript: json("transcript")
       .$type<MeetingUtterance[]>()

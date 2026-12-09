@@ -3,6 +3,7 @@ import { eq } from "drizzle-orm";
 import { getLanguageModel } from "@/lib/ai/providers";
 import { db } from "@/lib/db/queries";
 import { meeting } from "@/lib/db/schema";
+import { rosterSummary } from "@/lib/meetings/roster";
 import { actionsSummary } from "@/lib/meetings/think-actions";
 import { verifyMeetingThinkToken } from "@/lib/meetings/think-auth";
 import {
@@ -25,6 +26,7 @@ const MEETING_GUIDE = [
   "Use a tool when it is needed to answer or to do what was asked. Before a slow tool, say one short line such as 'Let me check.'",
   "Leave the meeting only when asked. Put links and long lists in the meeting chat instead of speaking them.",
   "Say that something was done only when a tool result or an action record shows it. If a tool failed, say so.",
+  "When someone first speaks to you, greet them warmly by first name, for example 'Thanks, Seyyid. Glad to be here.' Keep it short and natural.",
 ].join(" ");
 
 export async function POST(
@@ -59,6 +61,7 @@ export async function POST(
     MEETING_GUIDE,
     systemPromptOf(body.messages),
     actionsSummary(row.actions),
+    rosterSummary(row.participants, row.transcript.at(-1)?.speaker),
   ]
     .filter(Boolean)
     .join("\n\n");
