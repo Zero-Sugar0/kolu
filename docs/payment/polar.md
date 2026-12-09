@@ -73,7 +73,7 @@ Production (real money):
 
 ## Open items
 
-- [ ] Create the meters `yed.call_minutes`, `yed.meeting_minutes` and `yed.browser_minutes` in Polar, each summing the `minutes` property, before any usage is sent. The old `kolu.*` meters are not used by the app any more.
+- [x] Create the meters `yed.call_minutes`, `yed.meeting_minutes` and `yed.browser_minutes` in Polar, each summing the `minutes` property. Done in production. The old `kolu.*` meters are not used by the app any more.
 - [ ] Finish Polar account setup for the production organization. Until then, checkout and renewals are disabled and products show "Payments are currently unavailable."
 - [ ] Verify the paid domain and the support email in Polar.
 - [ ] Run the $1 production test, then remove the test plan.

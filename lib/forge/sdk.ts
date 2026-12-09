@@ -252,7 +252,7 @@ export function billing(): Promise<Reply> {
 
 export function toolRequest(capability: string): Promise<Reply> {
   return send("POST", "/tool-requests", {
-    body: { capability, source: "kolu" },
+    body: { capability, source: "yed" },
   });
 }
 
