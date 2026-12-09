@@ -272,6 +272,17 @@ export async function decideApproval(
   return row;
 }
 
+// Records what happened after an approval, such as a payment that was carried out.
+export async function noteApprovalOutcome(
+  id: string,
+  note: string
+): Promise<void> {
+  await db
+    .update(missionApproval)
+    .set({ decisionNote: note.slice(0, 1000) })
+    .where(eq(missionApproval.id, id));
+}
+
 export function listMissionApprovals(
   missionId: string
 ): Promise<MissionApproval[]> {

@@ -21,7 +21,7 @@
     "test:computer": "tsx --test lib/sandbox/*.test.ts",
     "test:meetings": "tsx --test lib/meetings/*.test.ts",
     "test:subagents": "tsx --conditions=react-server --test lib/ai/subagents/*.test.ts",
-    "test:workflows": "tsx --test lib/workflows/*.test.ts"
+    "test:workflows": "tsx --test lib/workflows/*.test.ts lib/agent-events/*.test.ts"
   },
   "dependencies": {
     "@ai-sdk/otel": "1.0.187",

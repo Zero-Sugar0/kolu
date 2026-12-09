@@ -1,6 +1,8 @@
 import "server-only";
 
 import { randomUUID } from "node:crypto";
+import { getAppsAgentTools } from "@/lib/ai/tools/apps";
+import type { MissionApproval } from "@/lib/db/schema";
 import { applyKnowledgeProposal } from "@/lib/knowledge/store";
 
 import { notifyOwner } from "@/lib/missions/notify";
@@ -16,6 +18,7 @@ import {
   createMission,
   decideApproval,
   getMission,
+  noteApprovalOutcome,
   setMissionStatus,
   updateMissionRules,
 } from "@/lib/missions/store";
@@ -185,5 +188,49 @@ export async function decideMissionApproval(input: {
   if (row.action === "knowledge_update" && input.decision === "approved") {
     await applyKnowledgeProposal(row.userId, row.payload);
   }
+  // A payment or deletion queued by an event run has no mission to resume. Its
+  // approval carries the call out, once, and records the result.
+  if (!row.missionId && input.decision === "approved") {
+    const outcome = await carryOutApprovedCall(row);
+    if (outcome) {
+      const note = [row.decisionNote, outcome.note].filter(Boolean).join(" ");
+      await noteApprovalOutcome(row.id, note);
+      return { ...row, carriedOut: outcome.ok, decisionNote: note };
+    }
+  }
   return row;
+}
+
+async function carryOutApprovedCall(row: MissionApproval): Promise<{
+  note: string;
+  ok: boolean;
+} | null> {
+  const payload = row.payload as { input?: unknown; toolName?: unknown } | null;
+  if (typeof payload?.toolName !== "string") {
+    return null;
+  }
+  const tools = await getAppsAgentTools(row.userId);
+  const tool = tools[payload.toolName];
+  if (!tool?.execute) {
+    return {
+      note: "Not carried out: that app is no longer connected.",
+      ok: false,
+    };
+  }
+  try {
+    await tool.execute(
+      payload.input as never,
+      {
+        messages: [],
+        toolCallId: row.id,
+      } as never
+    );
+    return { note: "Carried out.", ok: true };
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "unknown error";
+    return {
+      note: `Not carried out: ${message.slice(0, 300)}`,
+      ok: false,
+    };
+  }
 }
