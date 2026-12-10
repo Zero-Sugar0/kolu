@@ -6,6 +6,8 @@ import {
   isDailyCheckTool,
   isDueForDailyCheck,
   localHour,
+  MAX_OVERDUE_IN_REVIEW,
+  overdueForReview,
 } from "@/lib/agent-runs/daily-rules";
 
 // 06:30 UTC is 08:30 in Accra (UTC+0) and 01:30 in Los Angeles (UTC-8 in December).
@@ -91,5 +93,22 @@ describe("daily check tools", () => {
     assert.equal(isDailyCheckTool("meetingJoin"), false);
     assert.equal(isDailyCheckTool("reachRun"), false);
     assert.equal(isDailyCheckTool("updateTask"), true);
+  });
+});
+
+describe("overdueForReview", () => {
+  it("lists everything when there are few overdue tasks", () => {
+    const review = overdueForReview(["a", "b"]);
+    assert.deepEqual(review.listed, ["a", "b"]);
+    assert.equal(review.hidden, 0);
+  });
+
+  it("lists the first 20 and counts the rest, so none are silently dropped", () => {
+    const tasks = Array.from({ length: 35 }, (_, i) => i);
+    const review = overdueForReview(tasks);
+    assert.equal(review.listed.length, MAX_OVERDUE_IN_REVIEW);
+    assert.equal(review.listed[0], 0);
+    assert.equal(review.hidden, 15);
+    assert.equal(review.listed.length + review.hidden, tasks.length);
   });
 });
