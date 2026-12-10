@@ -34,15 +34,15 @@ export function HomeHero() {
       </h1>
       <p className="mt-6 max-w-xl text-pretty text-base leading-relaxed text-secondary-foreground motion-safe:animate-landing-rise [animation-delay:120ms] sm:text-lg">
         Yed handles <Chip plain>research</Chip>, <Chip plain>calls</Chip>,{" "}
-        <Chip plain>meetings</Chip> and <Chip>missions</Chip>, and keeps working
-        until the goal is done.
+        <Chip plain>meetings</Chip> and <Chip plain>missions</Chip>, and keeps
+        working until the goal is done.
       </p>
-      <div className="mt-9 flex flex-col items-center gap-3 motion-safe:animate-landing-rise [animation-delay:240ms] sm:flex-row">
+      <div className="mt-9 flex flex-row flex-wrap items-center justify-center gap-3 motion-safe:animate-landing-rise [animation-delay:240ms]">
         <Link
           className="inline-flex min-h-11 items-center gap-2 rounded-full bg-foreground px-6 text-sm font-medium text-background transition-opacity hover:opacity-90"
           href="/register"
         >
-          Create your account
+          Get started
           <ArrowUpRightIcon aria-hidden="true" size={15} />
         </Link>
         <Link

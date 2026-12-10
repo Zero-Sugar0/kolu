@@ -49,17 +49,27 @@ export function PricingPage({
           </nav>
         </header>
 
-        <section aria-labelledby="pricing-title" className="pricing-intro">
-          <Link className="pricing-back-link" href="/">
+        <section
+          aria-labelledby="pricing-title"
+          className="flex flex-col items-center pt-12 pb-10 text-center md:pt-20"
+        >
+          <Link
+            className="mb-8 inline-flex items-center gap-1.5 text-secondary-foreground text-sm transition-colors hover:text-foreground"
+            href="/"
+          >
             <ArrowLeftIcon aria-hidden="true" size={14} /> Back to Yed
           </Link>
-          <p className="landing-eyebrow font-mono">
+          <p className="mb-5 text-xs uppercase tracking-wide text-secondary-foreground">
             Clear plans. Room to grow.
           </p>
-          <h1 className="text-balance" id="pricing-title">
-            Choose your pace.
+          <h1
+            className="font-display text-balance text-5xl leading-[0.98] tracking-tight sm:text-7xl md:text-8xl"
+            id="pricing-title"
+          >
+            Choose your
+            <span className="block text-muted-foreground">pace.</span>
           </h1>
-          <p className="pricing-intro-copy">
+          <p className="mt-6 max-w-xl text-pretty text-base leading-relaxed text-secondary-foreground sm:text-lg">
             Start with the teammate your business needs today. Add more capacity
             as your goals get bigger.
           </p>
