@@ -43,6 +43,7 @@ import {
   listMemoryFiles,
 } from "@/lib/business/memory-files";
 import { getUserTimeZone, setUserTimeZone } from "@/lib/business/store";
+import { drainSteers } from "@/lib/chat/steer";
 import { isProductionEnvironment } from "@/lib/constants";
 import {
   createStreamId,
@@ -613,15 +614,50 @@ export async function POST(request: Request) {
               url: errorDetails.url,
             });
           },
-          prepareStep: async (step) => ({
-            ...(supportsTools
-              ? poolPrepareStep(tools)(step)
-              : { activeTools: [] }),
-            messages: await withLatestScreenshot(
-              step.messages,
-              session.user.id
-            ),
-          }),
+          prepareStep: async (step) => {
+            // Messages the person sent during this reply join the conversation
+            // here, at the start of the next model step.
+            const steered = await drainSteers({
+              chatId: id,
+              userId: session.user.id,
+            });
+            let stepMessages = step.messages;
+            if (steered.length > 0) {
+              for (const row of steered) {
+                dataStream.write({
+                  data: { id: row.id, text: row.text },
+                  transient: true,
+                  type: "data-steer",
+                });
+              }
+              stepMessages = [
+                ...stepMessages,
+                ...steered.map((row) => ({
+                  content: [{ text: row.text, type: "text" as const }],
+                  role: "user" as const,
+                })),
+              ];
+              await saveMessages({
+                messages: steered.map((row) => ({
+                  attachments: [],
+                  chatId: id,
+                  createdAt: new Date(),
+                  id: row.id,
+                  parts: [{ text: row.text, type: "text" }],
+                  role: "user",
+                })),
+              });
+            }
+            return {
+              ...(supportsTools
+                ? poolPrepareStep(tools)(step)
+                : { activeTools: [] }),
+              messages: await withLatestScreenshot(
+                stepMessages,
+                session.user.id
+              ),
+            };
+          },
           providerOptions,
           stopWhen: isStepCount(12),
           telemetry: {
