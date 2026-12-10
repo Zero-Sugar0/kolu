@@ -52,14 +52,12 @@ export function YedLandingPage() {
         <section aria-labelledby="landing-title" className="landing-hero">
           <div className="landing-hero-copy">
             <h1 className="landing-title text-balance" id="landing-title">
-              <span>Your business teammate,</span>
-              <span className="landing-title-second">
-                working toward the goal.
-              </span>
+              <span>A teammate that</span>
+              <span className="landing-title-second">finishes the job.</span>
             </h1>
             <p className="landing-lede">
-              Yed researches, takes calls, joins meetings and keeps going until
-              the work is done.
+              Yed researches, makes calls, and keeps working until the goal is
+              done.
             </p>
             <div className="landing-actions">
               <Link className="landing-primary-action" href="/register">
@@ -67,90 +65,90 @@ export function YedLandingPage() {
                 <ArrowUpRightIcon aria-hidden="true" size={15} />
               </Link>
               <Link className="landing-secondary-action" href="/pricing">
-                Explore pricing
+                See pricing
               </Link>
             </div>
-            <p className="landing-note">
-              Start with a conversation. Give Yed a goal to carry forward.
-            </p>
           </div>
 
-          <aside
-            aria-label="Yed agent capabilities"
-            className="landing-agent-card"
-          >
-            <div className="landing-agent-card-head">
-              <div className="landing-agent-identity">
-                <Image
-                  alt="Yed agent mark"
-                  height={54}
-                  src="/yed-logo.png"
-                  width={54}
-                />
-                <span>
-                  <strong>Yed</strong>
-                  <small>Business teammate</small>
+          <div className="landing-hero-visual">
+            <div className="landing-hero-photo">
+              <Image
+                alt="A desk with a notebook and a checked task list"
+                className="object-cover"
+                fill
+                priority
+                sizes="(max-width: 820px) 100vw, 30rem"
+                src="/landing/hero-desk.png"
+              />
+            </div>
+            <aside
+              aria-label="Yed current mission"
+              className="landing-agent-card"
+            >
+              <div className="landing-agent-card-head">
+                <div className="landing-agent-identity">
+                  <Image
+                    alt="Yed agent mark"
+                    height={54}
+                    src="/yed-logo.png"
+                    width={54}
+                  />
+                  <span>
+                    <strong>Yed</strong>
+                    <small>Business teammate</small>
+                  </span>
+                </div>
+                <span className="landing-agent-online">
+                  <i /> Ready
                 </span>
               </div>
-              <span className="landing-agent-online">
-                <i /> Ready
-              </span>
-            </div>
-            <div className="landing-agent-task">
-              <p className="font-mono">CURRENT MISSION</p>
-              <h2>Find the next opportunity.</h2>
-              <div className="landing-agent-steps">
+              <div className="landing-agent-task">
+                <p className="font-mono">CURRENT MISSION</p>
+                <h2>Find the next opportunity.</h2>
+                <div className="landing-agent-steps">
+                  <span>
+                    <Globe2Icon aria-hidden="true" size={15} /> Researching the
+                    market
+                  </span>
+                  <span>
+                    <Mic2Icon aria-hidden="true" size={15} /> Ready for a
+                    conversation
+                  </span>
+                  <span>
+                    <ListChecksIcon aria-hidden="true" size={15} /> Keeping the
+                    goal in view
+                  </span>
+                </div>
+              </div>
+              <div className="landing-agent-card-foot">
                 <span>
-                  <Globe2Icon aria-hidden="true" size={15} /> Researching the
-                  market
+                  <Clock3Icon aria-hidden="true" size={14} /> Works beyond one
+                  session
                 </span>
-                <span>
-                  <Mic2Icon aria-hidden="true" size={15} /> Ready for a
-                  conversation
-                </span>
-                <span>
-                  <ListChecksIcon aria-hidden="true" size={15} /> Keeping the
-                  goal in view
+                <span className="landing-agent-check">
+                  <CheckIcon aria-hidden="true" size={14} />
                 </span>
               </div>
-            </div>
-            <div className="landing-agent-card-foot">
-              <span>
-                <Clock3Icon aria-hidden="true" size={14} /> Works beyond one
-                session
-              </span>
-              <span className="landing-agent-check">
-                <CheckIcon aria-hidden="true" size={14} />
-              </span>
-            </div>
-          </aside>
+            </aside>
+          </div>
         </section>
 
         <FeaturePreview />
-        <section aria-label="Yed at a glance" className="landing-scale-strip">
-          <div>
-            <strong>2,100+</strong>
-            <span>tools to get work done</span>
-          </div>
-          <div>
-            <strong>4,300+</strong>
-            <span>action endpoints</span>
-          </div>
-          <div>
-            <strong>24/7</strong>
-            <span>work that keeps moving</span>
-          </div>
-          <Link href="/product">
-            Explore what Yed can do{" "}
-            <ArrowUpRightIcon aria-hidden="true" size={15} />
-          </Link>
-        </section>
         <CapabilitiesSection />
 
         <section
           aria-labelledby="mission-title"
           className="landing-mission-section"
         >
+          <figure className="landing-mission-photo">
+            <Image
+              alt="A winding trail climbing a grey ridge"
+              className="object-cover"
+              fill
+              sizes="(max-width: 1100px) 100vw, 1100px"
+              src="/landing/mission-route.png"
+            />
+          </figure>
           <div className="landing-mission-copy">
             <p className="landing-eyebrow font-mono">Work with a destination</p>
             <h2 className="text-balance" id="mission-title">
