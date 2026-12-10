@@ -1,7 +1,17 @@
 import { ArrowUpRightIcon } from "lucide-react";
 import Link from "next/link";
 
-function Chip({ children }: { children: string }) {
+// A pill by default. The plain variant is the same word with no background or border.
+function Chip({
+  children,
+  plain = false,
+}: {
+  children: string;
+  plain?: boolean;
+}) {
+  if (plain) {
+    return <span className="font-medium text-foreground">{children}</span>;
+  }
   return (
     <span className="mx-0.5 inline-flex items-center whitespace-nowrap rounded-full bg-foreground px-2.5 py-0.5 text-sm font-medium text-background">
       {children}
@@ -23,16 +33,16 @@ export function HomeHero() {
         <span className="block text-muted-foreground">finishes the job.</span>
       </h1>
       <p className="mt-6 max-w-xl text-pretty text-base leading-relaxed text-secondary-foreground motion-safe:animate-landing-rise [animation-delay:120ms] sm:text-lg">
-        Yed handles <Chip>research</Chip>, <Chip>calls</Chip>,{" "}
-        <Chip>meetings</Chip> and <Chip>missions</Chip>, and keeps working until
-        the goal is done.
+        Yed handles <Chip plain>research</Chip>, <Chip plain>calls</Chip>,{" "}
+        <Chip plain>meetings</Chip> and <Chip plain>missions</Chip>, and keeps
+        working until the goal is done.
       </p>
-      <div className="mt-9 flex flex-col items-center gap-3 motion-safe:animate-landing-rise [animation-delay:240ms] sm:flex-row">
+      <div className="mt-9 flex flex-row flex-wrap items-center justify-center gap-3 motion-safe:animate-landing-rise [animation-delay:240ms]">
         <Link
           className="inline-flex min-h-11 items-center gap-2 rounded-full bg-foreground px-6 text-sm font-medium text-background transition-opacity hover:opacity-90"
           href="/register"
         >
-          Create your account
+          Get started
           <ArrowUpRightIcon aria-hidden="true" size={15} />
         </Link>
         <Link
