@@ -8,6 +8,7 @@ import {
   createChuskyTools,
 } from "@/lib/ai/tools/chuskybrowser/for-user";
 import { createComputerTools } from "@/lib/ai/tools/computer";
+import { createConversationTools } from "@/lib/ai/tools/conversations";
 import { createForgeTools } from "@/lib/ai/tools/forge";
 import { createRoutedForgeTools } from "@/lib/ai/tools/forge-routed";
 import { createKnowledgeTools } from "@/lib/ai/tools/knowledge";
@@ -37,6 +38,7 @@ export function nativeMissionTools(userId: string, timeZone: string): ToolSet {
     ...createSandboxTools(userId),
     ...createVoiceCallTools(userId),
     ...createKnowledgeTools(userId),
+    ...createConversationTools(userId),
     ...createApprovalTools(userId),
     ...createOwnerNotifyTools(userId),
     ...(CHUSKY_ENABLED() ? createChuskyTools(userId) : {}),

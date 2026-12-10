@@ -11,6 +11,7 @@ import {
   CHUSKY_ENABLED,
   createChuskyTools,
 } from "@/lib/ai/tools/chuskybrowser/for-user";
+import { createConversationTools } from "@/lib/ai/tools/conversations";
 import { createDocument } from "@/lib/ai/tools/create-document";
 import { editDocument } from "@/lib/ai/tools/edit-document";
 import { createForgeTools } from "@/lib/ai/tools/forge";
@@ -73,6 +74,7 @@ export function buildChatTools({
     editDocument: editDocument({ dataStream, session }),
     sendFile: createSendFileTool({ dataStream, userId }),
     ...createKnowledgeTools(userId),
+    ...createConversationTools(userId),
     ...createApprovalTools(userId),
     ...createOwnerNotifyTools(userId),
     ...createBusinessTools(userId, timeZone),
