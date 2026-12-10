@@ -14,6 +14,7 @@ import {
   DrawerHeader,
   DrawerTitle,
 } from "@/components/ui/drawer";
+import { ListPager, PAGE_SIZE_CALLS, pageOf } from "@/components/ui/list-pager";
 import { SidebarTrigger } from "@/components/ui/sidebar";
 import { AgentsPanel } from "@/components/voice/agents-panel";
 import { NumbersPanel } from "@/components/voice/numbers-panel";
@@ -156,6 +157,8 @@ function ActivityPanel({ onOpenNumbers }: { onOpenNumbers: () => void }) {
   );
   const [openId, setOpenId] = useState<string | null>(null);
   const calls = data?.calls ?? [];
+  const [page, setPage] = useState(1);
+  const paging = pageOf(calls, page, PAGE_SIZE_CALLS);
 
   return (
     <section aria-label="Call activity" className="flex flex-col gap-3">
@@ -181,7 +184,7 @@ function ActivityPanel({ onOpenNumbers }: { onOpenNumbers: () => void }) {
       ) : null}
 
       <ul className="flex flex-col divide-y divide-border/60 overflow-hidden rounded-2xl border border-border/70">
-        {calls.map((call) => {
+        {paging.items.map((call) => {
           const Arrow =
             call.direction === "inbound" ? InboundGlyph : OutboundGlyph;
           const other =
@@ -233,6 +236,13 @@ function ActivityPanel({ onOpenNumbers }: { onOpenNumbers: () => void }) {
           );
         })}
       </ul>
+
+      <ListPager
+        label="Recent calls"
+        onPage={setPage}
+        page={paging.current}
+        pageCount={paging.pageCount}
+      />
 
       <CallSheet callId={openId} onClose={() => setOpenId(null)} />
     </section>

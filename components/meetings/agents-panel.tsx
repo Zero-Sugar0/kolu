@@ -8,7 +8,7 @@ import {
   PlusIcon,
   Trash2Icon,
 } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import useSWR, { useSWRConfig } from "swr";
 import { type AppChoice, AppPicker } from "@/components/apps/app-picker";
@@ -128,21 +128,39 @@ export function MeetingAgentsPanel({ base }: { base: string }) {
   // "new" opens a blank form, an id opens that agent, null shows the list.
   const [editing, setEditing] = useState<string | null>(null);
   const [draft, setDraft] = useState<Draft>(EMPTY_DRAFT);
+  // Switching between the list and the editor starts the new view at its top.
+  // Without this, the page keeps the old scroll position, so the editor opens
+  // partway down and seems to jump.
+  const topRef = useRef<HTMLDivElement>(null);
+  const shownRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (shownRef.current === editing) {
+      return;
+    }
+    shownRef.current = editing;
+    topRef.current?.scrollIntoView({ block: "start" });
+  }, [editing]);
 
   if (editing) {
     return (
-      <AgentEditor
-        agentId={editing === "new" ? null : editing}
-        base={base}
-        initial={draft}
-        onClose={() => setEditing(null)}
-        onDone={() => setEditing(null)}
-      />
+      <div ref={topRef}>
+        <AgentEditor
+          agentId={editing === "new" ? null : editing}
+          base={base}
+          initial={draft}
+          onClose={() => setEditing(null)}
+          onDone={() => setEditing(null)}
+        />
+      </div>
     );
   }
 
   return (
-    <section aria-label="Meeting agents" className="flex flex-col gap-8">
+    <section
+      aria-label="Meeting agents"
+      className="flex flex-col gap-8"
+      ref={topRef}
+    >
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="min-w-0">
           <h2 className="font-semibold text-sm">Agents</h2>
