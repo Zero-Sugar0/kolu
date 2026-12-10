@@ -1,13 +1,16 @@
 import "server-only";
 
-import { and, eq, isNull } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull } from "drizzle-orm";
 import { db, getChatById } from "@/lib/db/queries";
-import { chatSteer } from "@/lib/db/schema";
+import { chatSteer, message } from "@/lib/db/schema";
 
-// Messages sent while the agent is answering. Each is taken once: either the reply
-// stream takes it in at its next step, or the person's app sends it as the next
-// message once the reply ends.
+// Messages sent while the agent is answering. A message is queued here, then taken
+// in by the reply at its next model step, which saves it to the chat. A message
+// the reply never reached is taken by the app once the reply ends and sent as the
+// next message. Each message is taken once.
 export const STEER_MAX_CHARS = 4000;
+
+export type SteerRow = { id: string; text: string };
 
 export async function queueSteer({
   chatId,
@@ -29,29 +32,79 @@ export async function queueSteer({
   return row.id;
 }
 
-// Takes every message not yet taken, oldest first. The update is atomic, so a
-// message is returned to one caller only.
-export async function drainSteers({
+function pending(chatId: string, userId: string) {
+  return and(
+    eq(chatSteer.chatId, chatId),
+    eq(chatSteer.userId, userId),
+    isNull(chatSteer.consumedAt)
+  );
+}
+
+// Called by a reply step. It saves each waiting message to the chat, then marks it
+// taken. Saving first and skipping saved rows makes a retried step safe.
+export async function takeSteers({
   chatId,
   userId,
 }: {
   chatId: string;
   userId: string;
-}): Promise<Array<{ createdAt: Date; id: string; text: string }>> {
+}): Promise<SteerRow[]> {
   const rows = await db
+    .select({
+      createdAt: chatSteer.createdAt,
+      id: chatSteer.id,
+      text: chatSteer.text,
+    })
+    .from(chatSteer)
+    .where(pending(chatId, userId))
+    .orderBy(asc(chatSteer.createdAt));
+  if (rows.length === 0) {
+    return [];
+  }
+  await db
+    .insert(message)
+    .values(
+      rows.map((row) => ({
+        attachments: [],
+        chatId,
+        createdAt: row.createdAt,
+        id: row.id,
+        parts: [{ text: row.text, type: "text" }],
+        role: "user",
+      }))
+    )
+    .onConflictDoNothing();
+  await db
     .update(chatSteer)
     .set({ consumedAt: new Date() })
     .where(
-      and(
-        eq(chatSteer.chatId, chatId),
-        eq(chatSteer.userId, userId),
-        isNull(chatSteer.consumedAt)
+      inArray(
+        chatSteer.id,
+        rows.map((row) => row.id)
       )
-    )
+    );
+  return rows.map(({ id, text }) => ({ id, text }));
+}
+
+// Called by the app when a reply has ended. Takes the messages the reply did not
+// reach. They are not saved to the chat: the app sends them as the next message.
+export async function takeLeftovers({
+  chatId,
+  userId,
+}: {
+  chatId: string;
+  userId: string;
+}): Promise<SteerRow[]> {
+  const rows = await db
+    .update(chatSteer)
+    .set({ consumedAt: new Date() })
+    .where(pending(chatId, userId))
     .returning({
       createdAt: chatSteer.createdAt,
       id: chatSteer.id,
       text: chatSteer.text,
     });
-  return rows.sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
+  return rows
+    .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime())
+    .map(({ id, text }) => ({ id, text }));
 }

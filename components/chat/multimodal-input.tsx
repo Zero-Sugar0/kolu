@@ -312,16 +312,23 @@ function PureMultimodalInput({
         return;
       }
       steersSentRef.current += 1;
-      const sent = await sendSteer(chatId, item.text);
-      if (!sent) {
+      const id = await sendSteer(chatId, item.text);
+      if (!id) {
         steersSentRef.current -= 1;
         setQueue((current) => [item, ...current]);
         toast.error(
           "That message could not be sent now. It is back in the queue."
         );
+        return;
       }
+      // Shown now under the id the server saved it with. The reply takes it in at
+      // its next step, so the reply that follows answers it.
+      setMessages((current) => [
+        ...current,
+        { id, parts: [{ text: item.text, type: "text" }], role: "user" },
+      ]);
     },
-    [busy, chatId, sendMessage]
+    [busy, chatId, sendMessage, setMessages]
   );
 
   const editQueued = useCallback(
@@ -354,8 +361,12 @@ function PureMultimodalInput({
           steersSentRef.current = 0;
           const leftover = await drainLeftoverSteers(chatId);
           if (leftover) {
+            // Replace the shown copies with one message, sent as the next turn.
+            setMessages((current) =>
+              current.filter((entry) => !leftover.ids.includes(entry.id))
+            );
             sendMessage({
-              parts: [{ text: leftover, type: "text" }],
+              parts: [{ text: leftover.text, type: "text" }],
               role: "user",
             });
             return;
@@ -370,7 +381,7 @@ function PureMultimodalInput({
         firingRef.current = false;
       }
     })();
-  }, [busy, status, chatId, sendMessage]);
+  }, [busy, status, chatId, sendMessage, setMessages]);
 
   const uploadFile = useCallback(async (file: File) => {
     const formData = new FormData();

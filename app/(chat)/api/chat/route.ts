@@ -43,7 +43,7 @@ import {
   listMemoryFiles,
 } from "@/lib/business/memory-files";
 import { getUserTimeZone, setUserTimeZone } from "@/lib/business/store";
-import { drainSteers } from "@/lib/chat/steer";
+import { takeSteers } from "@/lib/chat/steer";
 import { isProductionEnvironment } from "@/lib/constants";
 import {
   createStreamId,
@@ -617,37 +617,20 @@ export async function POST(request: Request) {
           prepareStep: async (step) => {
             // Messages the person sent during this reply join the conversation
             // here, at the start of the next model step.
-            const steered = await drainSteers({
+            const steered = await takeSteers({
               chatId: id,
               userId: session.user.id,
             });
-            let stepMessages = step.messages;
-            if (steered.length > 0) {
-              for (const row of steered) {
-                dataStream.write({
-                  data: { id: row.id, text: row.text },
-                  transient: true,
-                  type: "data-steer",
-                });
-              }
-              stepMessages = [
-                ...stepMessages,
-                ...steered.map((row) => ({
-                  content: [{ text: row.text, type: "text" as const }],
-                  role: "user" as const,
-                })),
-              ];
-              await saveMessages({
-                messages: steered.map((row) => ({
-                  attachments: [],
-                  chatId: id,
-                  createdAt: new Date(),
-                  id: row.id,
-                  parts: [{ text: row.text, type: "text" }],
-                  role: "user",
-                })),
-              });
-            }
+            const stepMessages =
+              steered.length > 0
+                ? [
+                    ...step.messages,
+                    ...steered.map((row) => ({
+                      content: [{ text: row.text, type: "text" as const }],
+                      role: "user" as const,
+                    })),
+                  ]
+                : step.messages;
             return {
               ...(supportsTools
                 ? poolPrepareStep(tools)(step)

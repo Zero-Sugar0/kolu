@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { auth } from "@/app/(auth)/auth";
-import { drainSteers } from "@/lib/chat/steer";
+import { takeLeftovers } from "@/lib/chat/steer";
 import { YedError } from "@/lib/errors";
 
 const drainSchema = z.object({ chatId: z.uuid() });
@@ -16,9 +16,9 @@ export async function POST(request: Request) {
   if (!parsed.success) {
     return new YedError("bad_request:api", "Send a chat id.").toResponse();
   }
-  const rows = await drainSteers({
+  const rows = await takeLeftovers({
     chatId: parsed.data.chatId,
     userId: session.user.id,
   });
-  return Response.json({ texts: rows.map((row) => row.text) });
+  return Response.json({ items: rows });
 }

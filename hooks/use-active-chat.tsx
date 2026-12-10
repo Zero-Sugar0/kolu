@@ -127,15 +127,6 @@ export function ActiveChatProvider({ children }: { children: ReactNode }) {
     id: chatId,
     messages: initialMessages,
     onData: (dataPart) => {
-      if (dataPart.type === "data-steer") {
-        // A message the person sent during this reply, taken in at a model step.
-        const { id, text } = dataPart.data as { id: string; text: string };
-        setMessages((current) => [
-          ...current,
-          { id, parts: [{ text, type: "text" }], role: "user" },
-        ]);
-        return;
-      }
       if (dataPart.type === "data-waiting-status") {
         // ai@7.0.188 widens data part types to unknown; the type guard above
         // narrows the payload to WaitingStatusData.

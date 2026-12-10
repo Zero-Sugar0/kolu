@@ -53,7 +53,6 @@ export type CustomUIDataTypes = {
   finish: null;
   "chat-title": string;
   "waiting-status": WaitingStatusData;
-  steer: { id: string; text: string };
   streamStatus: {
     status: "streaming" | "completed" | "interrupted" | "failed";
   };
