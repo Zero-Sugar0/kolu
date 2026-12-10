@@ -11,6 +11,59 @@ import type { CalendarEvent } from "@/lib/db/schema";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
+// Accepts a full ISO date-time, or a plain date such as 2026-12-10 (read as the
+// start of that day in the owner's time zone). Anything else falls back to the
+// default instead of failing the call.
+function parseDate(
+  value: string | undefined,
+  fallback: Date,
+  timeZone: string
+) {
+  if (!value) {
+    return { date: fallback, note: null };
+  }
+  const trimmed = value.trim();
+  if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) {
+    const local = new Date(`${trimmed}T00:00:00`);
+    const offset = zoneOffsetMinutes(local, timeZone);
+    const utc = new Date(local.getTime() - offset * 60_000);
+    return { date: utc, note: null };
+  }
+  const parsed = new Date(trimmed);
+  if (Number.isNaN(parsed.getTime())) {
+    return {
+      date: fallback,
+      note: `Could not read "${value}" as a date, so the default range was used.`,
+    };
+  }
+  return { date: parsed, note: null };
+}
+
+// Minutes the zone is ahead of UTC at a given moment.
+function zoneOffsetMinutes(date: Date, timeZone: string) {
+  const parts = new Intl.DateTimeFormat("en-US", {
+    day: "numeric",
+    hour: "numeric",
+    hour12: false,
+    minute: "numeric",
+    month: "numeric",
+    second: "numeric",
+    timeZone,
+    year: "numeric",
+  }).formatToParts(date);
+  const get = (type: string) =>
+    Number(parts.find((part) => part.type === type)?.value ?? 0);
+  const asUtc = Date.UTC(
+    get("year"),
+    get("month") - 1,
+    get("day"),
+    get("hour") % 24,
+    get("minute"),
+    get("second")
+  );
+  return Math.round((asUtc - date.getTime()) / 60_000);
+}
+
 function errorMessage(error: unknown) {
   if (error instanceof CalendarError) {
     return error.message;
@@ -47,7 +100,7 @@ export function createCalendarTools(
   return {
     calendarAdd: tool({
       description:
-        "Add an event to your calendar, for a planned activity such as a call, a delivery, a deadline or a meeting. Give startsAt as an ISO 8601 date-time with its UTC offset. To set a reminder, pass remindBeforeMinutes (0 means at the start time) or remindAt. A reminder can be set up to 7 days ahead. Use calendarList first to avoid duplicates.",
+        "Add an event to your calendar, for a planned activity such as a call, a delivery, a deadline or a meeting. Give startsAt as an ISO 8601 date-time with its UTC offset. To set a reminder, pass remindBeforeMinutes (0 means at the start time) or remindAt. Reminders can be set for any future time. Use calendarList first to avoid duplicates.",
       execute: async (input) => {
         try {
           const startsAt = new Date(input.startsAt);
@@ -108,13 +161,24 @@ export function createCalendarTools(
       description:
         "List calendar events between two dates. Defaults to the next 14 days. Dates are ISO 8601 with an offset.",
       execute: async ({ from, to }) => {
-        const start = from ? new Date(from) : new Date();
-        const end = to ? new Date(to) : new Date(start.getTime() + 14 * DAY_MS);
-        if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) {
-          return { error: "The dates must be ISO 8601 date-times." };
-        }
-        const events = await listEvents({ from: start, to: end, userId });
-        return { events: events.map(summarize), timeZone };
+        const now = new Date();
+        const start = parseDate(from, now, timeZone);
+        const end = parseDate(
+          to,
+          new Date(start.date.getTime() + 14 * DAY_MS),
+          timeZone
+        );
+        const events = await listEvents({
+          from: start.date,
+          to: end.date,
+          userId,
+        });
+        const notes = [start.note, end.note].filter(Boolean);
+        return {
+          events: events.map(summarize),
+          timeZone,
+          ...(notes.length ? { note: notes.join(" ") } : {}),
+        };
       },
       inputSchema: z.object({
         from: z.string().optional(),

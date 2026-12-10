@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, asc, desc, eq, gte, inArray, or } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, ne, or } from "drizzle-orm";
 import { db } from "@/lib/db/queries";
 import {
   agentTimer,
@@ -71,6 +71,7 @@ export async function getWorkbookData(userId: string) {
       .where(
         and(
           eq(agentTimer.userId, userId),
+          ne(agentTimer.kind, "arm"),
           or(
             inArray(agentTimer.status, ["scheduling", "scheduled", "firing"]),
             gte(agentTimer.firedAt, new Date(now - 14 * DAY_MS))

@@ -12,6 +12,7 @@ import {
 import { createBusinessTools } from "@/lib/ai/tools/business";
 import { createMemoryFileTools } from "@/lib/ai/tools/memory-files";
 import { createSandboxTools } from "@/lib/ai/tools/sandbox";
+import { armCalendarReminder } from "@/lib/calendar/service";
 import { postToOwnerChannel } from "@/lib/channels/owner-notify";
 import { saveMessages } from "@/lib/db/queries";
 import type { AgentTimer } from "@/lib/db/schema";
@@ -106,6 +107,27 @@ async function handler(request: Request) {
     }
   } else if (timer.status === "cancelled") {
     return Response.json({ skipped: "cancelled" });
+  }
+
+  if (timer.kind === "arm") {
+    // An arm timer sets the real reminder for a calendar event. It posts nothing.
+    try {
+      await armCalendarReminder(timer.payload, timer.userId);
+      await finishTimer(timer.id, {
+        result: "Reminder scheduled.",
+        status: "done",
+      });
+      return Response.json({ armed: true });
+    } catch (error) {
+      await finishTimer(timer.id, {
+        error:
+          error instanceof Error
+            ? error.message
+            : "Could not set the reminder.",
+        status: "failed",
+      });
+      return Response.json({ failed: true });
+    }
   }
 
   try {
