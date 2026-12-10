@@ -247,8 +247,8 @@ export function MeetingsPage() {
 
   return (
     <main className="h-dvh min-w-0 overflow-y-auto bg-background">
-      <div className="mx-auto flex w-full max-w-6xl flex-col gap-5 px-3 py-3 sm:gap-6 sm:px-5 sm:py-5 lg:px-8">
-        <header className="flex min-w-0 items-start gap-3 border-b border-border/60 pb-4">
+      <div className="mx-auto flex w-full max-w-6xl flex-col gap-4 px-3 py-3 sm:gap-5 sm:px-5 sm:py-4 lg:px-8">
+        <header className="flex min-w-0 items-start gap-3 border-b border-border/60 pb-3">
           <SidebarTrigger className="mt-0.5 size-8 shrink-0 rounded-lg border border-border/60 text-muted-foreground hover:bg-accent hover:text-foreground" />
           <div className="min-w-0 flex-1">
             <div className="mb-1.5 flex items-center gap-2 text-[11px] font-medium tracking-wide text-muted-foreground">
@@ -306,7 +306,7 @@ export function MeetingsPage() {
 
         {section === "meetings" ? (
           <>
-            <section className="rounded-xl border border-border/70 bg-card p-3.5 shadow-[var(--shadow-card)] sm:p-4">
+            <section className="rounded-xl border border-border/70 bg-card p-3 shadow-[var(--shadow-card)] sm:p-3.5">
               <div className="mb-3 flex items-center gap-2.5">
                 <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-secondary text-secondary-foreground">
                   <VideoIcon className="size-4" />
@@ -319,7 +319,7 @@ export function MeetingsPage() {
                 </div>
               </div>
 
-              <form className="grid gap-3" onSubmit={handleJoin}>
+              <form className="grid gap-2.5" onSubmit={handleJoin}>
                 <div className="grid gap-3 sm:grid-cols-2">
                   <div className="grid min-w-0 gap-1.5 sm:col-span-2">
                     <Label className="text-xs" htmlFor="meeting-url">
@@ -396,7 +396,7 @@ export function MeetingsPage() {
               </form>
             </section>
 
-            <section className="flex min-w-0 flex-col gap-3">
+            <section className="flex min-w-0 flex-col gap-2.5">
               <div className="flex items-center justify-between gap-3">
                 <div className="min-w-0">
                   <h2 className="text-sm font-semibold">Recent meetings</h2>
@@ -431,7 +431,7 @@ export function MeetingsPage() {
                   </p>
                 </div>
               ) : (
-                <div className="grid min-w-0 gap-2.5">
+                <div className="grid min-w-0 gap-2">
                   {meetingPaging.items.map((item) => {
                     const currentTab = tabs[item.id] ?? "activity";
                     const isTerminal = terminalStatuses.includes(item.status);

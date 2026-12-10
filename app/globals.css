@@ -2886,3 +2886,45 @@ textarea:focus-visible {
     font-size: 0.8125rem;
   }
 }
+
+/* Chat math and type. Display equations scroll sideways inside the message
+   instead of pushing the page wider. Type is set heavier and sharper so the
+   answers read as clearly on a phone as on a desktop. Colors are unchanged. */
+.yed-markdown {
+  font-size: 1rem;
+  font-weight: 450;
+  font-feature-settings: "kern", "liga", "calt";
+  -webkit-font-smoothing: antialiased;
+  line-height: 1.7;
+  letter-spacing: -0.005em;
+  text-rendering: optimizeLegibility;
+}
+.yed-markdown p,
+.yed-markdown li {
+  font-weight: 450;
+}
+.yed-markdown strong,
+.yed-markdown b {
+  font-weight: 700;
+}
+.yed-markdown :is(h1, h2, h3, h4) {
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+.yed-markdown .katex {
+  font-size: 1.08em;
+  font-weight: 400;
+  line-height: 1.4;
+}
+.yed-markdown .katex-display {
+  max-width: 100%;
+  margin-block: 0.9em;
+  padding-block: 0.25em;
+  overflow-x: auto;
+  overflow-y: hidden;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: thin;
+}
+.yed-markdown .katex-display > .katex {
+  white-space: nowrap;
+}

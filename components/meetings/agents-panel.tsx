@@ -158,7 +158,7 @@ export function MeetingAgentsPanel({ base }: { base: string }) {
   return (
     <section
       aria-label="Meeting agents"
-      className="flex flex-col gap-8"
+      className="flex flex-col gap-6"
       ref={topRef}
     >
       <div className="flex flex-wrap items-end justify-between gap-3">
@@ -181,12 +181,12 @@ export function MeetingAgentsPanel({ base }: { base: string }) {
         </Button>
       </div>
 
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid gap-2.5 sm:grid-cols-2">
         <GeneralCard />
         {isLoading && !data
           ? [0, 1].map((index) => (
               <div
-                className="h-40 animate-pulse rounded-xl border border-border/60 bg-card/50"
+                className="h-36 animate-pulse rounded-xl border border-border/60 bg-card/50"
                 key={index}
               />
             ))
@@ -220,10 +220,10 @@ export function MeetingAgentsPanel({ base }: { base: string }) {
             before you save.
           </p>
         </div>
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
           {MEETING_AGENT_TEMPLATES.map((template) => (
             <button
-              className="flex h-full min-h-28 flex-col gap-2 rounded-xl border border-border/70 bg-card p-4 text-left transition-colors hover:bg-accent/50"
+              className="flex h-full min-h-24 flex-col gap-1.5 rounded-xl border border-border/70 bg-card p-3.5 text-left transition-colors hover:bg-accent/50"
               key={template.id}
               onClick={() => {
                 setDraft(
@@ -253,7 +253,7 @@ export function MeetingAgentsPanel({ base }: { base: string }) {
 
 function GeneralCard() {
   return (
-    <div className="flex h-full min-h-40 flex-col gap-3 rounded-xl border border-primary/30 bg-primary/5 p-4">
+    <div className="flex h-full min-h-36 flex-col gap-2.5 rounded-xl border border-primary/30 bg-primary/5 p-3.5">
       <div className="flex items-center gap-3">
         <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground">
           <BotIcon className="size-5" />
@@ -284,7 +284,7 @@ function AgentCard({
   const appCount = agent.apps.length;
   return (
     <button
-      className="flex h-full min-h-40 flex-col gap-3 rounded-xl border border-border/70 bg-card p-4 text-left shadow-[var(--shadow-card)] transition-colors hover:bg-accent/50"
+      className="flex h-full min-h-36 flex-col gap-2.5 rounded-xl border border-border/70 bg-card p-3.5 text-left shadow-[var(--shadow-card)] transition-colors hover:bg-accent/50"
       onClick={onOpen}
       type="button"
     >
@@ -355,7 +355,7 @@ function FormGroup({
   title: string;
 }) {
   return (
-    <fieldset className="flex flex-col gap-4 rounded-xl border border-border/70 bg-card/40 p-4">
+    <fieldset className="flex flex-col gap-3 rounded-xl border border-border/70 bg-card/40 p-3.5">
       <legend className="px-1 font-medium text-sm">{title}</legend>
       <p className="-mt-2 text-xs text-muted-foreground">{description}</p>
       {children}
@@ -460,7 +460,7 @@ function AgentEditor({
   }
 
   return (
-    <form className="flex flex-col gap-6 pb-24 md:pb-6" onSubmit={save}>
+    <form className="flex flex-col gap-4 pb-24 md:pb-5" onSubmit={save}>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-2">
           <Button

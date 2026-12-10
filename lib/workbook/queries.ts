@@ -1,19 +1,24 @@
 import "server-only";
 
-import { and, asc, desc, eq, inArray } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, or } from "drizzle-orm";
 import { db } from "@/lib/db/queries";
 import {
+  agentTimer,
   businessMemory,
+  calendarEvent,
   composioTriggerEvent,
   plan,
   planStep,
   task,
 } from "@/lib/db/schema";
 
+const DAY_MS = 24 * 60 * 60 * 1000;
+
 // Reads only the signed-in user's rows. Each query is filtered by userId, so
 // the page never shows another user's work.
 export async function getWorkbookData(userId: string) {
-  const [tasks, plans, memory, activity] = await Promise.all([
+  const now = Date.now();
+  const [tasks, plans, memory, activity, events, timers] = await Promise.all([
     db
       .select()
       .from(task)
@@ -46,6 +51,34 @@ export async function getWorkbookData(userId: string) {
       .where(eq(composioTriggerEvent.userId, userId))
       .orderBy(desc(composioTriggerEvent.createdAt))
       .limit(50),
+    // The calendar shows events from the last 60 days onward, and reminders that
+    // are still waiting or fired in the last two weeks.
+    db
+      .select()
+      .from(calendarEvent)
+      .where(
+        and(
+          eq(calendarEvent.userId, userId),
+          eq(calendarEvent.status, "active"),
+          gte(calendarEvent.startsAt, new Date(now - 60 * DAY_MS))
+        )
+      )
+      .orderBy(asc(calendarEvent.startsAt))
+      .limit(500),
+    db
+      .select()
+      .from(agentTimer)
+      .where(
+        and(
+          eq(agentTimer.userId, userId),
+          or(
+            inArray(agentTimer.status, ["scheduling", "scheduled", "firing"]),
+            gte(agentTimer.firedAt, new Date(now - 14 * DAY_MS))
+          )
+        )
+      )
+      .orderBy(asc(agentTimer.fireAt))
+      .limit(300),
   ]);
 
   const planIds = plans.map((item) => item.id);
@@ -59,7 +92,7 @@ export async function getWorkbookData(userId: string) {
         .orderBy(asc(planStep.position))
     : [];
 
-  return { activity, memory, plans, steps, tasks };
+  return { activity, events, memory, plans, steps, tasks, timers };
 }
 
 export type WorkbookData = Awaited<ReturnType<typeof getWorkbookData>>;

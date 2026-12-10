@@ -462,6 +462,40 @@ export const agentTimer = pgTable(
 
 export type AgentTimer = InferSelectModel<typeof agentTimer>;
 
+// The agent's calendar. Events are things planned for a time (a call, a delivery,
+// a deadline). A reminder for an event is a timer, linked by timerId, so it fires
+// through the same path as every other reminder.
+export const calendarEvent = pgTable(
+  "CalendarEvent",
+  {
+    cancelledAt: timestamp("cancelledAt", { withTimezone: true }),
+    createdAt: timestamp("createdAt").notNull().defaultNow(),
+    id: uuid("id").primaryKey().notNull().defaultRandom(),
+    notes: text("notes"),
+    remindAt: timestamp("remindAt", { withTimezone: true }),
+    source: varchar("source", { enum: ["agent", "owner"] })
+      .notNull()
+      .default("agent"),
+    startsAt: timestamp("startsAt", { withTimezone: true }).notNull(),
+    status: varchar("status", { enum: ["active", "cancelled"] })
+      .notNull()
+      .default("active"),
+    timerId: uuid("timerId").references(() => agentTimer.id, {
+      onDelete: "set null",
+    }),
+    title: text("title").notNull(),
+    updatedAt: timestamp("updatedAt").notNull().defaultNow(),
+    userId: uuid("userId")
+      .notNull()
+      .references(() => user.id),
+  },
+  (table) => [
+    index("CalendarEvent_userId_startsAt_idx").on(table.userId, table.startsAt),
+  ]
+);
+
+export type CalendarEvent = InferSelectModel<typeof calendarEvent>;
+
 // Long-lived notes the agent keeps as named files (instructions, profile,
 // project notes). Only names and descriptions go into the system prompt; the
 // agent reads a file's content on demand with a tool.

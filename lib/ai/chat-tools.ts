@@ -7,6 +7,7 @@ import { toolsForUserType } from "@/lib/ai/guest-tools";
 import type { SubagentProviderOptions } from "@/lib/ai/subagents/agents";
 import { createApprovalTools } from "@/lib/ai/tools/approvals";
 import { createBusinessTools } from "@/lib/ai/tools/business";
+import { createCalendarTools } from "@/lib/ai/tools/calendar";
 import {
   CHUSKY_ENABLED,
   createChuskyTools,
@@ -87,6 +88,7 @@ export function buildChatTools({
       ? createChuskyTools(userId)
       : {}),
     ...createTimerTools(userId, chatId),
+    ...createCalendarTools(userId, { chatId, timeZone }),
     ...(supportsTools ? createMissionTools(userId, { chatId, modelId }) : {}),
     ...(forgeEnabled()
       ? {
