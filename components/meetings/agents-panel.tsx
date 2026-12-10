@@ -73,10 +73,11 @@ const EMPTY_DRAFT: Draft = {
 };
 
 // Fixed-height text areas: they never grow as someone types, so the page does
-// not move under them. They can still be resized by hand.
-const AREA = "field-sizing-fixed resize-y text-sm leading-6 md:text-sm";
+// not move under them. They can still be resized by hand. Text is 16px on phones
+// because iOS Safari zooms the whole page when a field under 16px is focused.
+const AREA = "field-sizing-fixed resize-y text-base leading-6 md:text-sm";
 const SELECT =
-  "h-10 w-full rounded-lg border border-input bg-background px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring";
+  "h-10 w-full rounded-lg border border-input bg-background px-3 text-base outline-none focus-visible:ring-2 focus-visible:ring-ring md:text-sm";
 
 export const GENERAL_AGENT_ID = "general";
 
@@ -463,7 +464,7 @@ function AgentEditor({
             Use a template
           </Label>
           <select
-            className="h-9 rounded-lg border border-input bg-background px-2.5 text-xs outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="h-9 rounded-lg border border-input bg-background px-2.5 text-base outline-none focus-visible:ring-2 focus-visible:ring-ring md:text-xs"
             defaultValue=""
             id="meeting-agent-template"
             onChange={(event) => {
