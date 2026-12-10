@@ -14,7 +14,14 @@ import { FeaturePreview } from "./feature-preview";
 
 export function YedLandingPage() {
   return (
-    <main className="yed-landing bg-background text-foreground" id="top">
+    <div className="yed-landing bg-background text-foreground" id="top">
+      <a
+        className="sr-only focus:not-sr-only focus:absolute focus:top-3 focus:left-3 focus:z-50 focus:rounded-full focus:bg-background focus:px-4 focus:py-2 focus:text-foreground"
+        href="#main"
+      >
+        Skip to content
+      </a>
+
       <div className="landing-container">
         <header className="landing-header">
           <Link aria-label="Yed home" className="landing-brand" href="/">
@@ -39,7 +46,9 @@ export function YedLandingPage() {
             </Link>
           </nav>
         </header>
+      </div>
 
+      <main className="landing-container" id="main">
         <section aria-labelledby="landing-title" className="landing-hero">
           <div className="landing-hero-copy">
             <h1 className="landing-title text-balance" id="landing-title">
@@ -148,8 +157,9 @@ export function YedLandingPage() {
               Give Yed the outcome. Keep your hands on the bigger picture.
             </h2>
             <p>
-              A mission can stay active for hours or days—working through steps,
-              keeping context close, and continuing until the goal is reached.
+              A mission can stay active for hours or days, working through
+              steps, keeping context close, and continuing until the goal is
+              reached.
             </p>
             <Link className="landing-text-link" href="/product">
               Explore missions <ArrowUpRightIcon aria-hidden="true" size={15} />
@@ -159,7 +169,7 @@ export function YedLandingPage() {
             <div className="landing-mission-board-head">
               <span className="font-mono">MISSION LOG</span>
               <span className="landing-mission-running">
-                <i /> In progress
+                <i aria-hidden="true" /> In progress
               </span>
             </div>
             <h3>Build a qualified lead list</h3>
@@ -170,21 +180,26 @@ export function YedLandingPage() {
             <ol>
               <li className="is-complete">
                 <span>
-                  <CheckIcon size={12} />
-                </span>{" "}
+                  <CheckIcon aria-hidden="true" size={12} />
+                  <span className="sr-only">Done:</span>
+                </span>
                 Define the target profile
               </li>
               <li className="is-complete">
                 <span>
-                  <CheckIcon size={12} />
-                </span>{" "}
+                  <CheckIcon aria-hidden="true" size={12} />
+                  <span className="sr-only">Done:</span>
+                </span>
                 Search for promising leads
               </li>
               <li className="is-current">
-                <span>03</span> Enrich useful details
+                <span aria-hidden="true">03</span>
+                <span className="sr-only">Current step:</span>
+                Enrich useful details
               </li>
               <li>
-                <span>04</span> Prepare the next action
+                <span aria-hidden="true">04</span>
+                Prepare the next action
               </li>
             </ol>
           </div>
@@ -209,30 +224,30 @@ export function YedLandingPage() {
         </section>
 
         <FaqSection />
+      </main>
 
-        <footer className="landing-footer">
-          <div className="landing-footer-main">
-            <Link aria-label="Yed home" className="landing-brand" href="/">
-              <Image alt="" height={32} src="/yed-logo.png" width={32} />
-              <span>Yed</span>
-            </Link>
-            <p className="landing-footer-tagline">
-              Your business teammate—ready to help work move forward.
-            </p>
-            <nav aria-label="Footer navigation" className="landing-footer-nav">
-              <Link href="#capabilities">Capabilities</Link>
-              <Link href="/product">Product</Link>
-              <Link href="/pricing">Pricing</Link>
-              <Link href="#faq">FAQ</Link>
-              <Link href="/login">Sign in</Link>
-            </nav>
-          </div>
-          <div className="landing-footer-meta font-mono">
-            <span>© 2026 Yed</span>
-            <Link href="#top">Back to top</Link>
-          </div>
-        </footer>
-      </div>
-    </main>
+      <footer className="landing-container landing-footer">
+        <div className="landing-footer-main">
+          <Link aria-label="Yed home" className="landing-brand" href="/">
+            <Image alt="" height={32} src="/yed-logo.png" width={32} />
+            <span>Yed</span>
+          </Link>
+          <p className="landing-footer-tagline">
+            Your business teammate, ready to help work move forward.
+          </p>
+          <nav aria-label="Footer navigation" className="landing-footer-nav">
+            <Link href="#capabilities">Capabilities</Link>
+            <Link href="/product">Product</Link>
+            <Link href="/pricing">Pricing</Link>
+            <Link href="#faq">FAQ</Link>
+            <Link href="/login">Sign in</Link>
+          </nav>
+        </div>
+        <div className="landing-footer-meta font-mono">
+          <span>© 2026 Yed</span>
+          <Link href="#top">Back to top</Link>
+        </div>
+      </footer>
+    </div>
   );
 }
