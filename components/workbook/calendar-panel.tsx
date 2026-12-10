@@ -23,6 +23,7 @@ export type CalendarEventView = {
   id: string;
   notes: string | null;
   remindAt: string | null;
+  reminderQueued: boolean;
   source: "agent" | "owner";
   startsAt: string;
   title: string;
@@ -34,7 +35,7 @@ export type ReminderView = {
   fireAt: string | null;
   firedAt: string | null;
   id: string;
-  kind: "reminder" | "check";
+  kind: "reminder" | "check" | "arm";
   label: string;
   result: string | null;
   status:
@@ -150,7 +151,14 @@ export function CalendarPanel({
       const at = new Date(event.startsAt);
       add({
         at,
-        detail: event.notes ?? "",
+        detail: [
+          event.notes,
+          event.reminderQueued
+            ? "Reminder queued. It is set when it is within reach."
+            : null,
+        ]
+          .filter(Boolean)
+          .join("\n"),
         eventId: event.id,
         id: `event-${event.id}`,
         kind: "event",
@@ -414,15 +422,18 @@ export function CalendarPanel({
 
           {adding ? (
             <form
-              className="mb-3 grid gap-2.5 rounded-lg border border-border/70 bg-background/40 p-3"
+              className="mb-2 grid gap-2 border-border/60 border-b pb-3"
               onSubmit={addEvent}
             >
-              <div className="grid min-w-0 gap-1.5">
-                <Label className="text-xs" htmlFor="calendar-title">
+              <div className="grid min-w-0 gap-1">
+                <Label
+                  className="text-[11px] font-medium text-muted-foreground"
+                  htmlFor="calendar-title"
+                >
                   Title
                 </Label>
                 <Input
-                  className="h-10 text-base md:text-sm"
+                  className="h-9 px-2.5 text-base md:text-sm"
                   id="calendar-title"
                   maxLength={200}
                   onChange={(event) =>
@@ -436,13 +447,16 @@ export function CalendarPanel({
                   value={draft.title}
                 />
               </div>
-              <div className="grid grid-cols-2 gap-2.5">
-                <div className="grid min-w-0 gap-1.5">
-                  <Label className="text-xs" htmlFor="calendar-date">
+              <div className="grid grid-cols-2 gap-2">
+                <div className="grid min-w-0 gap-1">
+                  <Label
+                    className="text-[11px] font-medium text-muted-foreground"
+                    htmlFor="calendar-date"
+                  >
                     Date
                   </Label>
                   <Input
-                    className="h-10 text-base md:text-sm"
+                    className="h-9 px-2.5 text-base md:text-sm"
                     id="calendar-date"
                     onChange={(event) =>
                       setDraft((current) => ({
@@ -455,12 +469,15 @@ export function CalendarPanel({
                     value={draft.date}
                   />
                 </div>
-                <div className="grid min-w-0 gap-1.5">
-                  <Label className="text-xs" htmlFor="calendar-time">
+                <div className="grid min-w-0 gap-1">
+                  <Label
+                    className="text-[11px] font-medium text-muted-foreground"
+                    htmlFor="calendar-time"
+                  >
                     Time
                   </Label>
                   <Input
-                    className="h-10 text-base md:text-sm"
+                    className="h-9 px-2.5 text-base md:text-sm"
                     id="calendar-time"
                     onChange={(event) =>
                       setDraft((current) => ({
@@ -474,12 +491,15 @@ export function CalendarPanel({
                   />
                 </div>
               </div>
-              <div className="grid min-w-0 gap-1.5">
-                <Label className="text-xs" htmlFor="calendar-remind">
+              <div className="grid min-w-0 gap-1">
+                <Label
+                  className="text-[11px] font-medium text-muted-foreground"
+                  htmlFor="calendar-remind"
+                >
                   Reminder
                 </Label>
                 <select
-                  className="h-10 w-full rounded-lg border border-input bg-background px-3 text-base outline-none focus-visible:ring-2 focus-visible:ring-ring md:text-sm"
+                  className="h-9 w-full rounded-md border border-input bg-background px-2.5 text-base outline-none focus-visible:ring-2 focus-visible:ring-ring md:text-sm"
                   id="calendar-remind"
                   onChange={(event) =>
                     setDraft((current) => ({
@@ -499,12 +519,15 @@ export function CalendarPanel({
                   ))}
                 </select>
               </div>
-              <div className="grid min-w-0 gap-1.5">
-                <Label className="text-xs" htmlFor="calendar-notes">
+              <div className="grid min-w-0 gap-1">
+                <Label
+                  className="text-[11px] font-medium text-muted-foreground"
+                  htmlFor="calendar-notes"
+                >
                   Notes
                 </Label>
                 <Input
-                  className="h-10 text-base md:text-sm"
+                  className="h-9 px-2.5 text-base md:text-sm"
                   id="calendar-notes"
                   maxLength={2000}
                   onChange={(event) =>
