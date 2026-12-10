@@ -6,6 +6,7 @@ import {
 } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
+import { SiteFooter } from "@/components/landing/site-footer";
 
 const productAreas = [
   {
@@ -258,27 +259,7 @@ export function ProductPage() {
           </div>
         </section>
 
-        <footer className="landing-footer">
-          <div className="landing-footer-main">
-            <Link aria-label="Yed home" className="landing-brand" href="/">
-              <Image alt="" height={32} src="/yed-logo.png" width={32} />
-              <span>Yed</span>
-            </Link>
-            <p className="landing-footer-tagline">
-              Your business teammate—ready to research, act and follow through.
-            </p>
-            <nav aria-label="Footer navigation" className="landing-footer-nav">
-              <Link href="/">Home</Link>
-              <Link href="/product">Product</Link>
-              <Link href="/pricing">Pricing</Link>
-              <Link href="/login">Sign in</Link>
-            </nav>
-          </div>
-          <div className="landing-footer-meta font-mono">
-            <span>© 2026 Yed</span>
-            <Link href="#top">Back to top</Link>
-          </div>
-        </footer>
+        <SiteFooter />
       </div>
     </main>
   );

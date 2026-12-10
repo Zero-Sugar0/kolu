@@ -2,48 +2,8 @@ import { ArrowLeftIcon, ArrowUpRightIcon, CheckIcon } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { PlanCta } from "@/components/landing/plan-cta";
-import {
-  BROWSER_CREDIT_USD,
-  CALL_MINUTES,
-  MEETING_HOURS,
-  MISSION_CYCLES,
-} from "@/lib/billing/allowances";
-
-const plans = [
-  {
-    browserCredit: BROWSER_CREDIT_USD.starter,
-    calls: CALL_MINUTES.starter,
-    description: "For a focused start and a capable everyday teammate.",
-    featured: false,
-    id: "starter" as const,
-    meetings: MEETING_HOURS.starter,
-    missions: MISSION_CYCLES.starter,
-    name: "Starter",
-    price: "$59",
-  },
-  {
-    browserCredit: BROWSER_CREDIT_USD.growth,
-    calls: CALL_MINUTES.growth,
-    description: "For a busy business ready to hand off more of the work.",
-    featured: true,
-    id: "growth" as const,
-    meetings: MEETING_HOURS.growth,
-    missions: MISSION_CYCLES.growth,
-    name: "Growth",
-    price: "$199",
-  },
-  {
-    browserCredit: BROWSER_CREDIT_USD.business,
-    calls: CALL_MINUTES.business,
-    description: "For teams with bigger goals and more work in motion.",
-    featured: false,
-    id: "business" as const,
-    meetings: MEETING_HOURS.business,
-    missions: MISSION_CYCLES.business,
-    name: "Business",
-    price: "$449",
-  },
-];
+import { plans } from "@/components/landing/plans";
+import { SiteFooter } from "@/components/landing/site-footer";
 
 const included = [
   "Business teammate for planning and day-to-day work",
@@ -205,27 +165,7 @@ export function PricingPage({
           </Link>
         </aside>
 
-        <footer className="landing-footer">
-          <div className="landing-footer-main">
-            <Link aria-label="Yed home" className="landing-brand" href="/">
-              <Image alt="" height={32} src="/yed-logo.png" width={32} />
-              <span>Yed</span>
-            </Link>
-            <p className="landing-footer-tagline">
-              Your business teammate, ready for the work ahead.
-            </p>
-            <nav aria-label="Footer navigation" className="landing-footer-nav">
-              <Link href="/product">Product</Link>
-              <Link href="/#capabilities">Capabilities</Link>
-              <Link href="/login">Sign in</Link>
-              <Link href="/register">Get started</Link>
-            </nav>
-          </div>
-          <div className="landing-footer-meta font-mono">
-            <span>© 2026 Yed</span>
-            <Link href="#top">Back to top</Link>
-          </div>
-        </footer>
+        <SiteFooter />
       </div>
     </main>
   );

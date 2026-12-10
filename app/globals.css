@@ -11,6 +11,7 @@
 @theme inline {
   --font-sans: var(--font-geist), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-geist-mono), ui-monospace, SFMono-Regular, monospace;
+  --font-display: var(--font-instrument-serif), ui-serif, Georgia, serif;
   --color-yed-accent: var(--yed-accent);
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
@@ -47,6 +48,21 @@
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-ring: var(--sidebar-ring);
+}
+
+@theme {
+  --animate-landing-rise: landing-rise 0.7s var(--ease-spring) both;
+
+  @keyframes landing-rise {
+    from {
+      opacity: 0;
+      transform: translateY(14px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
 }
 
 :root {
@@ -811,6 +827,16 @@ textarea:focus-visible {
   text-decoration: none;
 }
 
+.landing-brand-dot {
+  display: inline-block;
+  width: 0.24em;
+  height: 0.24em;
+  margin-left: 0.08em;
+  vertical-align: 0.3em;
+  background: var(--yed-accent, var(--primary));
+  border-radius: 999px;
+}
+
 .landing-brand img {
   flex: none;
   object-fit: contain;
@@ -925,7 +951,7 @@ textarea:focus-visible {
 
 .landing-eyebrow {
   margin: 0;
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   line-height: 1.5;
   color: var(--muted-foreground);
   text-transform: uppercase;
@@ -1220,11 +1246,10 @@ textarea:focus-visible {
 }
 
 .landing-footer-main {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 1.5rem;
-  align-items: center;
-  justify-content: space-between;
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) repeat(3, minmax(0, 1fr));
+  gap: 2.5rem 2rem;
+  align-items: start;
 }
 
 .landing-footer-tagline {
@@ -1235,17 +1260,26 @@ textarea:focus-visible {
 }
 
 .landing-footer-nav {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 1.5rem;
+  display: grid;
+  gap: 0.7rem;
+  padding: 0;
+  margin: 0;
   font-size: 0.9rem;
+  list-style: none;
+}
+
+.landing-footer-heading {
+  margin: 0 0 0.9rem;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--foreground);
 }
 
 .landing-footer-meta {
   gap: 1rem;
   justify-content: space-between;
   margin-top: 2.5rem;
-  font-size: 0.72rem;
+  font-size: 0.8125rem;
   color: var(--muted-foreground);
 }
 
@@ -1340,7 +1374,11 @@ textarea:focus-visible {
   }
 
   .landing-footer-main {
-    align-items: flex-start;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .landing-footer-brand {
+    grid-column: 1 / -1;
   }
 }
 
@@ -1368,12 +1406,7 @@ textarea:focus-visible {
   }
 
   .landing-footer-main {
-    flex-direction: column;
-    align-items: flex-start;
-  }
-
-  .landing-footer-nav {
-    gap: 1rem;
+    grid-template-columns: 1fr;
   }
 }
 
@@ -1419,7 +1452,7 @@ textarea:focus-visible {
 .yed-product {
   --marketing-background: oklch(0.985 0 0);
   --marketing-foreground: oklch(0.12 0 0);
-  --marketing-muted: oklch(0.58 0 0);
+  --marketing-muted: oklch(0.48 0 0);
   --marketing-border: oklch(0.9 0 0);
   --marketing-accent: oklch(0.12 0 0);
   --marketing-secondary: oklch(0.38 0 0);
@@ -1486,23 +1519,21 @@ textarea:focus-visible {
 }
 .yed-landing .landing-hero {
   display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: clamp(1.75rem, 4vw, 3rem);
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+  gap: clamp(2.5rem, 5vw, 4.5rem);
   align-items: center;
-  justify-items: center;
   padding-block: clamp(3.5rem, 7vw, 6rem) clamp(3rem, 6vw, 5rem);
-  text-align: center;
+  text-align: start;
 }
 .landing-hero-copy {
   width: 100%;
-  max-width: 54rem;
-  margin-inline: auto;
-  text-align: center;
+  min-width: 0;
+  text-align: start;
 }
 .yed-landing .landing-title {
-  max-width: 16ch;
-  margin: 1rem auto 0;
-  font-size: clamp(2.72rem, 5.04vw, 4.96rem);
+  max-width: none;
+  margin: 1rem 0 0;
+  font-size: clamp(2.6rem, 4.8vw, 4.25rem);
   font-weight: 590;
   line-height: 0.99;
   letter-spacing: -0.078em;
@@ -1511,31 +1542,58 @@ textarea:focus-visible {
   color: var(--marketing-accent);
 }
 .yed-landing .landing-lede {
-  max-width: 39rem;
-  margin: 1.1rem auto 0;
+  max-width: 36rem;
+  margin: 1.1rem 0 0;
   color: var(--marketing-muted);
-  text-align: center;
 }
 .yed-landing .landing-actions {
-  gap: 0.55rem;
-  justify-content: center;
-  margin-top: 1.3rem;
+  gap: 0.6rem;
+  justify-content: flex-start;
+  margin-top: 1.4rem;
 }
 .yed-landing .landing-agent-card {
   width: min(100%, 34rem);
-  margin-inline: auto;
 }
 .yed-landing .landing-note {
-  margin-top: 0.75rem;
-  font-size: 0.82rem;
+  margin-top: 0.85rem;
+  font-size: 0.9375rem;
   color: var(--marketing-muted);
 }
 .yed-landing .landing-eyebrow::before {
   background: var(--marketing-accent);
 }
 
+.landing-hero-visual {
+  position: relative;
+  justify-self: end;
+  width: 100%;
+  max-width: 30rem;
+}
+.landing-hero-photo {
+  position: relative;
+  aspect-ratio: 4 / 5;
+  overflow: hidden;
+  background: var(--marketing-border);
+  border-radius: 1.25rem;
+}
+.yed-landing .landing-hero-visual .landing-agent-card {
+  position: absolute;
+  bottom: 1.5rem;
+  left: -1.5rem;
+  width: min(80%, 19rem);
+  max-width: none;
+}
+.landing-mission-photo {
+  position: relative;
+  grid-column: 1 / -1;
+  aspect-ratio: 21 / 8;
+  margin: 0;
+  overflow: hidden;
+  background: var(--marketing-border);
+  border-radius: 1.25rem;
+}
 .yed-landing .landing-agent-card {
-  justify-self: center;
+  justify-self: end;
   width: 100%;
   max-width: 26rem;
   overflow: hidden;
@@ -1613,7 +1671,7 @@ textarea:focus-visible {
 }
 .landing-agent-steps span {
   gap: 0.6rem;
-  font-size: 0.82rem;
+  font-size: 0.9rem;
   color: var(--marketing-muted);
 }
 .yed-landing .landing-agent-steps svg {
@@ -1624,7 +1682,7 @@ textarea:focus-visible {
   justify-content: space-between;
   min-height: 2.7rem;
   padding-inline: 1.2rem;
-  font-size: 0.74rem;
+  font-size: 0.8125rem;
   color: var(--marketing-muted);
   background: color-mix(
     in oklab,
@@ -1653,7 +1711,7 @@ textarea:focus-visible {
 .yed-landing .landing-feature-badge {
   min-height: 2.35rem;
   padding: 0.4rem 0.7rem;
-  font-size: 0.78rem;
+  font-size: 0.8125rem;
   border-radius: 0.65rem;
 }
 .yed-landing .landing-product-frame {
@@ -1719,14 +1777,9 @@ textarea:focus-visible {
     color-mix(in oklab, var(--marketing-accent) 20%, var(--marketing-border));
   border-radius: 0.72rem;
 }
-.landing-capability-mark {
-  font-size: 0.63rem;
-  color: var(--marketing-muted);
-  letter-spacing: 0.07em;
-}
 .landing-capability-label {
   margin: 1.2rem 0 0.4rem;
-  font-size: 0.74rem;
+  font-size: 0.8125rem;
   font-weight: 570;
   color: var(--marketing-accent);
 }
@@ -1740,7 +1793,7 @@ textarea:focus-visible {
 }
 .landing-capability-description {
   margin: 0.55rem 0 0;
-  font-size: 0.85rem;
+  font-size: 0.95rem;
   line-height: 1.6;
   color: var(--marketing-muted);
 }
@@ -1770,7 +1823,7 @@ textarea:focus-visible {
 }
 .landing-mission-note p {
   margin: 0;
-  font-size: 0.85rem;
+  font-size: 0.95rem;
   color: var(--marketing-muted);
 }
 .landing-mission-note strong {
@@ -1817,7 +1870,7 @@ textarea:focus-visible {
 }
 .landing-mission-board > p {
   margin: 0;
-  font-size: 0.79rem;
+  font-size: 0.9rem;
   color: var(--marketing-muted);
 }
 .landing-mission-track {
@@ -1846,16 +1899,16 @@ textarea:focus-visible {
   display: flex;
   gap: 0.6rem;
   align-items: center;
-  font-size: 0.79rem;
+  font-size: 0.9rem;
   color: var(--marketing-muted);
 }
 .landing-mission-board li > span {
   display: grid;
   flex: none;
   place-items: center;
-  width: 1.35rem;
-  height: 1.35rem;
-  font-size: 0.62rem;
+  width: 1.5rem;
+  height: 1.5rem;
+  font-size: 0.75rem;
   color: var(--marketing-muted);
   border: 1px solid var(--marketing-border);
   border-radius: 50%;
@@ -1894,6 +1947,210 @@ textarea:focus-visible {
 }
 .yed-landing .landing-faq-icon {
   border-radius: 0.55rem;
+}
+
+.contact-grid {
+  display: grid;
+  gap: clamp(2.5rem, 6vw, 5rem);
+  align-items: start;
+  padding-block: clamp(2.5rem, 5vw, 4rem) clamp(3.5rem, 7vw, 6rem);
+}
+
+@media (min-width: 860px) {
+  .contact-grid {
+    grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+  }
+}
+
+.contact-details h2 {
+  margin: 0.8rem 0 0;
+  font-size: clamp(1.8rem, 3.6vw, 2.6rem);
+  font-weight: 570;
+  line-height: 1.05;
+  letter-spacing: -0.06em;
+}
+
+.contact-details > p {
+  max-width: 30rem;
+  margin: 0.9rem 0 0;
+  color: var(--muted-foreground);
+}
+
+.contact-topics {
+  padding: 0;
+  margin: 2rem 0 0;
+  list-style: none;
+  border-top: 1px solid var(--border);
+}
+
+.contact-topics li {
+  display: grid;
+  gap: 0.25rem;
+  padding-block: 1rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.contact-topics strong {
+  font-size: 0.975rem;
+  font-weight: 600;
+}
+
+.contact-topics span {
+  font-size: 0.9rem;
+  color: var(--muted-foreground);
+}
+
+.contact-form {
+  display: grid;
+  gap: 1.1rem;
+  padding: clamp(1.25rem, 3vw, 2rem);
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 1rem;
+}
+
+.contact-form-row {
+  display: grid;
+  gap: 1.1rem;
+}
+
+@media (min-width: 600px) {
+  .contact-form-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.contact-field {
+  display: grid;
+  gap: 0.4rem;
+  min-width: 0;
+}
+
+.contact-field label {
+  font-size: 0.875rem;
+  font-weight: 560;
+}
+
+.contact-field input,
+.contact-field select,
+.contact-field textarea {
+  width: 100%;
+  padding: 0.7rem 0.85rem;
+  font: inherit;
+  font-size: 0.95rem;
+  color: var(--foreground);
+  background: var(--background);
+  border: 1px solid var(--border);
+  border-radius: 0.65rem;
+}
+
+.contact-field textarea {
+  min-height: 8.5rem;
+  resize: vertical;
+}
+
+.contact-field input:focus-visible,
+.contact-field select:focus-visible,
+.contact-field textarea:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 1px;
+  border-color: var(--primary);
+}
+
+.contact-field [aria-invalid="true"] {
+  border-color: var(--destructive);
+}
+
+.contact-field-error {
+  margin: 0;
+  font-size: 0.8125rem;
+  color: var(--destructive);
+}
+
+.contact-status {
+  min-height: 1.25rem;
+  margin: 0;
+  font-size: 0.9rem;
+  color: var(--muted-foreground);
+}
+
+.contact-form button {
+  justify-self: start;
+  cursor: pointer;
+}
+
+.contact-form button:disabled {
+  cursor: progress;
+  opacity: 0.6;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .yed-landing .landing-hero-copy > * {
+    animation: landing-rise 0.9s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  .yed-landing .landing-hero-copy > :nth-child(2) {
+    animation-delay: 0.08s;
+  }
+
+  .yed-landing .landing-hero-copy > :nth-child(3) {
+    animation-delay: 0.16s;
+  }
+
+  .yed-landing .landing-hero-copy > :nth-child(4) {
+    animation-delay: 0.24s;
+  }
+
+  .yed-landing .landing-hero-visual {
+    animation: landing-rise 1s cubic-bezier(0.22, 1, 0.36, 1) 0.2s both;
+  }
+
+  .yed-landing .landing-hero-photo img {
+    animation: landing-settle 1.6s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  .yed-landing .landing-mission-track span {
+    animation: landing-progress 1.6s cubic-bezier(0.22, 1, 0.36, 1) 0.3s both;
+  }
+
+  @supports (animation-timeline: view()) {
+    .yed-landing .landing-mission-section,
+    .yed-landing .landing-pricing-callout,
+    .yed-landing .landing-faq {
+      animation: landing-rise linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 35%;
+    }
+  }
+}
+
+@keyframes landing-rise {
+  from {
+    opacity: 0;
+    transform: translateY(1.5rem);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes landing-settle {
+  from {
+    transform: scale(1.06);
+  }
+  to {
+    transform: scale(1);
+  }
+}
+
+@keyframes landing-progress {
+  from {
+    width: 0;
+  }
+  to {
+    width: 68%;
+  }
 }
 .yed-landing .landing-footer,
 .yed-pricing .landing-footer,
@@ -2189,6 +2446,20 @@ textarea:focus-visible {
   }
   .yed-landing .landing-agent-card {
     max-width: none;
+  }
+  .yed-landing .landing-hero-visual {
+    max-width: none;
+  }
+  .yed-landing .landing-hero-visual .landing-agent-card {
+    position: static;
+    width: 100%;
+    margin-top: 1rem;
+  }
+  .landing-hero-photo {
+    aspect-ratio: 4 / 3.4;
+  }
+  .landing-mission-photo {
+    aspect-ratio: 16 / 9;
   }
   .landing-capability-grid {
     grid-template-columns: minmax(0, 1fr);
@@ -2569,54 +2840,49 @@ textarea:focus-visible {
   }
 }
 
-/* Homepage capability scale strip */
-.yed-landing .landing-scale-strip {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr)) auto;
-  gap: 1.2rem;
-  align-items: center;
-  padding-block: 1.25rem;
-  border-block: 1px solid var(--marketing-border);
-}
-.yed-landing .landing-scale-strip > div {
-  display: flex;
-  flex-direction: column;
-  gap: 0.1rem;
-}
-.yed-landing .landing-scale-strip strong {
-  font-size: clamp(1.35rem, 2.4vw, 1.9rem);
-  font-weight: 590;
-  letter-spacing: -0.06em;
-}
-.yed-landing .landing-scale-strip span {
-  font-size: 0.72rem;
-  color: var(--marketing-muted);
-}
-.yed-landing .landing-scale-strip > a {
-  display: inline-flex;
-  gap: 0.35rem;
-  align-items: center;
-  font-size: 0.78rem;
-  font-weight: 560;
-  color: var(--marketing-accent);
-  text-decoration: none;
-}
-@media (max-width: 760px) {
-  .yed-landing .landing-scale-strip {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+/* Phones: the landing keeps a 16px root so its text stays readable. The
+   app-wide 13px root shrinks body copy below legible sizes on this page. */
+@media (max-width: 640px) {
+  html:has(.yed-landing) {
+    font-size: 16px;
   }
-  .yed-landing .landing-scale-strip > a {
-    grid-column: 1 / -1;
+  .yed-landing .landing-nav {
+    gap: 0.5rem;
+    font-size: 0.875rem;
   }
-}
-@media (max-width: 440px) {
-  .yed-landing .landing-scale-strip {
-    gap: 0.6rem;
+  .yed-landing .landing-nav-cta {
+    min-height: 2.6rem;
+    padding: 0.5rem 0.8rem;
+    font-size: 0.8125rem;
   }
-  .yed-landing .landing-scale-strip strong {
-    font-size: 1.25rem;
+  .yed-landing .landing-title {
+    margin-inline: 0;
+    font-size: clamp(2.5rem, 10.5vw, 3.5rem);
   }
-  .yed-landing .landing-scale-strip span {
-    font-size: 0.64rem;
+  .yed-landing .landing-lede {
+    font-size: 1rem;
+  }
+  .yed-landing .landing-actions {
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: flex-start;
+    width: 100%;
+  }
+  .yed-landing .landing-actions a,
+  .yed-landing .landing-primary-action,
+  .yed-landing .landing-secondary-action {
+    width: 100%;
+    min-height: 2.9rem;
+    padding: 0.6rem 1.1rem;
+    font-size: 0.9rem;
+    white-space: normal;
+  }
+  .yed-landing .landing-note {
+    font-size: 0.875rem;
+  }
+  .yed-landing .landing-feature-badge {
+    min-height: 2.5rem;
+    padding: 0.5rem 0.75rem;
+    font-size: 0.8125rem;
   }
 }
