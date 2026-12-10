@@ -27,6 +27,12 @@ type RoutedSpec = {
   // Lets the caller ask for strict filtering (a place, a domain or a site:
   // operator). Rows that do not match are then dropped by the gateway.
   strict?: boolean;
+  // Lets the caller drop hits whose address is not on the company's own domain
+  // (such as a former employer's address).
+  domainMatch?: boolean;
+  // Lets the caller ask for ad-audience hashes (LinkedIn, Meta, Google) of the
+  // address, at no extra charge.
+  adHashes?: boolean;
 };
 
 const s = (help: string, required?: boolean): Field => ({
@@ -51,6 +57,7 @@ const CURSOR = "The next_cursor from the previous page.";
 export const ROUTED: RoutedSpec[] = [
   // People: finding and verifying email
   {
+    adHashes: true,
     anyOf: [
       ["full_name", "domain"],
       ["first_name", "last_name", "domain"],
@@ -58,6 +65,7 @@ export const ROUTED: RoutedSpec[] = [
       ["linkedin_handle"],
     ],
     contract: "people.email.find",
+    domainMatch: true,
     fields: {
       domain: s(DOMAIN),
       first_name: s("First name."),
@@ -639,6 +647,12 @@ function routeHeaders(
   if (spec.strict && input.strictFilters === true) {
     headers["X-Treg-Route-Strict-Filters"] = "1";
   }
+  if (spec.domainMatch && input.strictDomain === true) {
+    headers["X-Treg-Route-Domain-Match"] = "strict";
+  }
+  if (spec.adHashes && input.adHashes === true) {
+    headers["X-Treg-Route-Ad-Hashes"] = "true";
+  }
   return Object.keys(headers).length ? headers : undefined;
 }
 
@@ -653,6 +667,22 @@ function buildTool(spec: RoutedSpec, userId: string) {
       .optional()
       .describe(
         "Check each hit in the same call (its own small charge). Read the verdict before sending to the address or number."
+      );
+  }
+  if (spec.domainMatch) {
+    shape.strictDomain = z
+      .boolean()
+      .optional()
+      .describe(
+        "Keep only hits on the company's own domain. Use it when an off-domain address would be a mistake, such as a former employer."
+      );
+  }
+  if (spec.adHashes) {
+    shape.adHashes = z
+      .boolean()
+      .optional()
+      .describe(
+        "Also return the hashed address for LinkedIn, Meta and Google ad audiences, for matching a list in an ad platform."
       );
   }
   if (spec.strict) {
