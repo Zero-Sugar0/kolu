@@ -8,6 +8,7 @@ import {
 import type { Session } from "next-auth";
 import { getWritable } from "workflow";
 import { getRun } from "workflow/api";
+import { buildEventTools } from "@/lib/agent-events/tools";
 import { buildChatTools, type ChatToolContext } from "@/lib/ai/chat-tools";
 import { toPersistedParts } from "@/lib/ai/persisted-parts";
 import { getAppsAgentTools } from "@/lib/ai/tools/apps";
@@ -40,12 +41,22 @@ async function buildToolsForStep(
     expires: new Date(0).toISOString(),
     user: { id: context.userId, type: context.userType },
   } as unknown as Session;
-  return buildChatTools({
+  const tools = buildChatTools({
     apps,
     context,
     dataStream: dataStream as UIMessageStreamWriter<ChatMessage>,
     session,
   });
+  if (!context.channel) {
+    return tools;
+  }
+  return {
+    ...tools,
+    ...(await buildEventTools({
+      chatId: context.chatId,
+      userId: context.userId,
+    })),
+  };
 }
 
 export async function resolveToolManifestStep(

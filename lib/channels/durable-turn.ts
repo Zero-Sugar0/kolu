@@ -1,0 +1,126 @@
+import "server-only";
+
+import type { ModelMessage } from "ai";
+import { eq } from "drizzle-orm";
+import { start } from "workflow/api";
+import type { ChatToolContext } from "@/lib/ai/chat-tools";
+import { DEFAULT_CHAT_MODEL } from "@/lib/ai/models";
+import { db } from "@/lib/db/queries";
+import { message } from "@/lib/db/schema";
+import type { StoredAgentFile } from "@/lib/files/agent-files";
+import { ownedPathnameFromUrl } from "@/lib/files/uploads";
+import { durableChatTurn } from "@/lib/workflows/chat-turn";
+import { durableChatMaxSteps } from "@/lib/workflows/durable-flag";
+import { resolveToolManifestStep } from "@/lib/workflows/tool-steps";
+
+export const NO_UPDATE_REPLY =
+  "I finished that task, but have no additional update.";
+
+export type DeliverableFile = Pick<
+  StoredAgentFile,
+  "mediaType" | "name" | "pathname"
+>;
+
+export type ChannelTurnInput = {
+  assistantMessageId: string;
+  chatId: string;
+  instructions: string;
+  messages: ModelMessage[];
+  userId: string;
+};
+
+export type ChannelTurn = {
+  files: DeliverableFile[];
+  reply: string;
+};
+
+type SavedPart = {
+  filename?: unknown;
+  mediaType?: unknown;
+  text?: unknown;
+  type?: unknown;
+  url?: unknown;
+};
+
+// Stored agent files are named `<uuid>-<name>`, so the name is what follows the
+// id. A part that kept its own filename wins.
+function nameOf(part: SavedPart, pathname: string): string {
+  if (typeof part.filename === "string" && part.filename) {
+    return part.filename;
+  }
+  const base = pathname.split("/").pop() ?? "";
+  return (
+    base.replace(
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}-/,
+      ""
+    ) || "file"
+  );
+}
+
+// A channel turn on the durable workflow, the same one the web chat uses
+// (DURABLE_CHAT=1). The run saves its own reply under assistantMessageId, so the
+// channel reads that saved message back instead of building it again.
+export async function runDurableChannelTurn(
+  input: ChannelTurnInput
+): Promise<ChannelTurn> {
+  const context: ChatToolContext = {
+    channel: true,
+    chatId: input.chatId,
+    includeChusky: false,
+    modelId: DEFAULT_CHAT_MODEL,
+    providerOptions: {},
+    supportsTools: true,
+    userId: input.userId,
+    userType: "regular",
+  };
+  const manifest = await resolveToolManifestStep(context);
+  const run = await start(durableChatTurn, [
+    {
+      assistantMessageId: input.assistantMessageId,
+      context,
+      instructions: input.instructions,
+      manifest,
+      maxSteps: durableChatMaxSteps(),
+      messages: input.messages,
+      modelName: DEFAULT_CHAT_MODEL,
+    },
+  ]);
+  // Nothing reads the run's stream here, so drain it. Otherwise an unread
+  // stream could hold the run back.
+  run.readable.pipeTo(new WritableStream()).catch(() => undefined);
+  await run.returnValue;
+
+  const [saved] = await db
+    .select()
+    .from(message)
+    .where(eq(message.id, input.assistantMessageId))
+    .limit(1);
+  if (!saved) {
+    throw new Error("Durable channel turn saved no reply.");
+  }
+  const parts = (Array.isArray(saved.parts) ? saved.parts : []) as SavedPart[];
+  const text = parts
+    .flatMap((part) =>
+      part.type === "text" && typeof part.text === "string" ? [part.text] : []
+    )
+    .join("")
+    .trim();
+
+  const files: DeliverableFile[] = [];
+  for (const part of parts) {
+    if (part.type !== "file" || typeof part.url !== "string") {
+      continue;
+    }
+    const pathname = ownedPathnameFromUrl(part.url, input.userId);
+    if (!(pathname && typeof part.mediaType === "string")) {
+      continue;
+    }
+    files.push({
+      mediaType: part.mediaType as DeliverableFile["mediaType"],
+      name: nameOf(part, pathname),
+      pathname,
+    });
+  }
+
+  return { files, reply: text || NO_UPDATE_REPLY };
+}
