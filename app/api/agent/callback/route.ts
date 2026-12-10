@@ -97,6 +97,36 @@ async function handler(request: Request) {
     return Response.json({ skipped: "unknown timer" });
   }
 
+  if (timer.kind === "arm") {
+    // An arm timer sets the next step of a long-range calendar reminder. It posts
+    // nothing. It is not claimed first, so a failure can be retried: a 500 makes
+    // QStash deliver it again. Nothing has been set yet, so a retry is safe.
+    if (timer.status === "done" || timer.status === "cancelled") {
+      return Response.json({ skipped: "already handled" });
+    }
+    try {
+      const outcome = await armCalendarReminder({
+        armTimerId: timer.id,
+        eventId: timer.payload,
+        userId: timer.userId,
+      });
+      await finishTimer(timer.id, {
+        result:
+          outcome === "armed"
+            ? "Reminder set for the next step."
+            : "Skipped: the event changed or was cancelled.",
+        status: "done",
+      });
+      return Response.json({ outcome });
+    } catch (error) {
+      console.error("[agent-callback] arm failed; QStash will retry", {
+        error,
+        timerId: timer.id,
+      });
+      return Response.json({ error: "arm failed" }, { status: 500 });
+    }
+  }
+
   const isRecurring = Boolean(timer.cron);
   if (!isRecurring) {
     // One-time timers run once: a duplicate delivery finds the row already
@@ -107,27 +137,6 @@ async function handler(request: Request) {
     }
   } else if (timer.status === "cancelled") {
     return Response.json({ skipped: "cancelled" });
-  }
-
-  if (timer.kind === "arm") {
-    // An arm timer sets the real reminder for a calendar event. It posts nothing.
-    try {
-      await armCalendarReminder(timer.payload, timer.userId);
-      await finishTimer(timer.id, {
-        result: "Reminder scheduled.",
-        status: "done",
-      });
-      return Response.json({ armed: true });
-    } catch (error) {
-      await finishTimer(timer.id, {
-        error:
-          error instanceof Error
-            ? error.message
-            : "Could not set the reminder.",
-        status: "failed",
-      });
-      return Response.json({ failed: true });
-    }
   }
 
   try {

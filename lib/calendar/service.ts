@@ -146,14 +146,29 @@ export async function createEvent({
 
 // Called when an arm timer fires. Sets the real reminder for the event, or
 // another arm timer if the reminder is still more than 7 days away.
-export async function armCalendarReminder(eventId: string, userId: string) {
+// Runs when an arm timer fires. It only acts if the event still points at this
+// arm timer, so a duplicate delivery or a cancelled or rescheduled event does
+// nothing. Errors are thrown so the caller can let QStash retry the step.
+export async function armCalendarReminder({
+  armTimerId,
+  eventId,
+  userId,
+}: {
+  armTimerId: string;
+  eventId: string;
+  userId: string;
+}): Promise<"armed" | "skipped"> {
   const [event] = await db
     .select()
     .from(calendarEvent)
     .where(and(eq(calendarEvent.id, eventId), eq(calendarEvent.userId, userId)))
     .limit(1);
-  if (event?.status !== "active" || !event.remindAt) {
-    return;
+  if (
+    event?.status !== "active" ||
+    !event.remindAt ||
+    event.timerId !== armTimerId
+  ) {
+    return "skipped";
   }
   const timerId = await scheduleReminder({
     event,
@@ -164,6 +179,7 @@ export async function armCalendarReminder(eventId: string, userId: string) {
     .update(calendarEvent)
     .set({ timerId, updatedAt: new Date() })
     .where(eq(calendarEvent.id, eventId));
+  return "armed";
 }
 
 export async function updateEvent({

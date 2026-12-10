@@ -23,6 +23,7 @@ export type CalendarEventView = {
   id: string;
   notes: string | null;
   remindAt: string | null;
+  reminderQueued: boolean;
   source: "agent" | "owner";
   startsAt: string;
   title: string;
@@ -150,7 +151,14 @@ export function CalendarPanel({
       const at = new Date(event.startsAt);
       add({
         at,
-        detail: event.notes ?? "",
+        detail: [
+          event.notes,
+          event.reminderQueued
+            ? "Reminder queued. It is set when it is within reach."
+            : null,
+        ]
+          .filter(Boolean)
+          .join("\n"),
         eventId: event.id,
         id: `event-${event.id}`,
         kind: "event",
