@@ -4,13 +4,7 @@ import { badInput, currentOwner, unauthorized } from "@/lib/voice/api-auth";
 
 const bodySchema = z.object({
   notes: z.string().max(2000).optional(),
-  remindBeforeMinutes: z
-    .number()
-    .int()
-    .min(0)
-    .max(7 * 24 * 60)
-    .nullable()
-    .optional(),
+  remindBeforeMinutes: z.number().int().min(0).nullable().optional(),
   startsAt: z.iso.datetime({ offset: true }),
   timeZone: z.string().max(64).optional(),
   title: z.string().min(1).max(200),

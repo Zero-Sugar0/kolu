@@ -130,12 +130,7 @@ export function createCalendarTools(
       inputSchema: z.object({
         notes: z.string().max(2000).optional(),
         remindAt: z.string().optional(),
-        remindBeforeMinutes: z
-          .number()
-          .int()
-          .min(0)
-          .max(7 * 24 * 60)
-          .optional(),
+        remindBeforeMinutes: z.number().int().min(0).optional(),
         startsAt: z.string(),
         title: z.string().min(1).max(200),
       }),
