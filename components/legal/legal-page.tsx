@@ -1,4 +1,3 @@
-import Link from "next/link";
 import type { ReactNode } from "react";
 
 export type LegalSection = { body: ReactNode[]; id: string; title: string };
@@ -17,24 +16,7 @@ export function LegalPage({
 }) {
   return (
     <div className="min-h-dvh bg-background text-foreground">
-      <header className="border-border/60 border-b">
-        <div className="mx-auto flex max-w-3xl items-center justify-between gap-4 px-4 py-4 sm:px-6">
-          <Link className="font-semibold tracking-tight" href="/">
-            Yed
-          </Link>
-          <nav className="flex items-center gap-4 text-sm">
-            <Link className="underline-offset-4 hover:underline" href="/terms">
-              Terms
-            </Link>
-            <Link
-              className="underline-offset-4 hover:underline"
-              href="/privacy"
-            >
-              Privacy
-            </Link>
-          </nav>
-        </div>
-      </header>
+      {" "}
       <main className="mx-auto max-w-3xl px-4 py-10 sm:px-6 sm:py-14">
         <h1 className="font-semibold text-3xl tracking-tight sm:text-4xl">
           {title}

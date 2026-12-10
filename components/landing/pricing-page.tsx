@@ -1,9 +1,7 @@
 import { ArrowLeftIcon, ArrowUpRightIcon, CheckIcon } from "lucide-react";
-import Image from "next/image";
 import Link from "next/link";
 import { PlanCta } from "@/components/landing/plan-cta";
 import { plans } from "@/components/landing/plans";
-import { SiteFooter } from "@/components/landing/site-footer";
 
 const included = [
   "Business teammate for planning and day-to-day work",
@@ -20,35 +18,7 @@ export function PricingPage({
 }) {
   return (
     <main className="yed-pricing" id="top">
-      <div className="landing-container">
-        <header className="landing-header">
-          <Link aria-label="Yed home" className="landing-brand" href="/">
-            <Image alt="" height={34} src="/yed-logo.png" width={34} />
-            <span>Yed</span>
-          </Link>
-          <nav aria-label="Main navigation" className="landing-nav">
-            <Link
-              className="landing-nav-link landing-nav-optional"
-              href="/product"
-            >
-              Product
-            </Link>
-            <Link
-              aria-current="page"
-              className="landing-nav-link"
-              href="/pricing"
-            >
-              Pricing
-            </Link>
-            <Link className="landing-nav-link" href="/login">
-              Sign in
-            </Link>
-            <Link className="landing-nav-cta" href="/register">
-              Get started <ArrowUpRightIcon aria-hidden="true" size={15} />
-            </Link>
-          </nav>
-        </header>
-
+      <div className="mx-auto w-full max-w-6xl px-5 md:px-8">
         <section
           aria-labelledby="pricing-title"
           className="flex flex-col items-center pt-12 pb-10 text-center md:pt-20"
@@ -174,8 +144,6 @@ export function PricingPage({
             Meet Yed <ArrowUpRightIcon aria-hidden="true" size={14} />
           </Link>
         </aside>
-
-        <SiteFooter />
       </div>
     </main>
   );

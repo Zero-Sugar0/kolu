@@ -1,11 +1,12 @@
 "use client";
 
 import { ArrowLeftIcon, ArrowUpRightIcon } from "lucide-react";
-import Image from "next/image";
 import Link from "next/link";
 import { useActionState } from "react";
-import { type ContactState, submitContactRequest } from "@/app/contact/actions";
-import { SiteFooter } from "@/components/landing/site-footer";
+import {
+  type ContactState,
+  submitContactRequest,
+} from "@/app/(site)/contact/actions";
 
 const initialState: ContactState = { status: "idle" };
 
@@ -34,30 +35,6 @@ export function ContactPage() {
   return (
     <main className="yed-pricing bg-background text-foreground" id="top">
       <div className="landing-container">
-        <header className="landing-header">
-          <Link aria-label="Yed home" className="landing-brand" href="/">
-            <Image alt="" height={34} src="/yed-logo.png" width={34} />
-            <span>
-              Yed
-              <span aria-hidden="true" className="landing-brand-dot" />
-            </span>
-          </Link>
-          <nav aria-label="Main navigation" className="landing-nav">
-            <Link className="landing-nav-link" href="/product">
-              Product
-            </Link>
-            <Link className="landing-nav-link" href="/pricing">
-              Pricing
-            </Link>
-            <Link className="landing-nav-link" href="/login">
-              Sign in
-            </Link>
-            <Link className="landing-nav-cta" href="/register">
-              Get started <ArrowUpRightIcon aria-hidden="true" size={15} />
-            </Link>
-          </nav>
-        </header>
-
         <section aria-labelledby="contact-title" className="pricing-intro">
           <Link className="pricing-back-link" href="/">
             <ArrowLeftIcon aria-hidden="true" size={15} /> Back to Yed
@@ -191,9 +168,7 @@ export function ContactPage() {
         </div>
       </div>
 
-      <div className="landing-container">
-        <SiteFooter />
-      </div>
+      <div className="landing-container" />
     </main>
   );
 }
