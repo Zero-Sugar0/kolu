@@ -17,7 +17,6 @@ import { createOwnerNotifyTools } from "@/lib/ai/tools/owner-notify";
 import { listTasks } from "@/lib/business/store";
 import { db } from "@/lib/db/queries";
 import { user } from "@/lib/db/schema";
-import { listInvoices, markOverdueInvoices } from "@/lib/invoices/store";
 import { listPendingApprovals } from "@/lib/missions/store";
 import { notifyOwnerNow } from "@/lib/owner/notify";
 
@@ -190,19 +189,7 @@ async function buildDigestText(userId: string, now: Date) {
 
 async function reviewOwner(userId: string, now: Date, label: string) {
   const { approvals, dueSoon, overdue } = await openWork(userId, now);
-  // Invoices past their due date are marked overdue here, so the owner hears about money owed.
-  await markOverdueInvoices(userId, now.toISOString().slice(0, 10));
-  const overdueInvoices = await listInvoices({
-    limit: 20,
-    status: "overdue",
-    userId,
-  });
-  if (
-    overdue.length === 0 &&
-    dueSoon.length === 0 &&
-    approvals.length === 0 &&
-    overdueInvoices.length === 0
-  ) {
+  if (overdue.length === 0 && dueSoon.length === 0 && approvals.length === 0) {
     return false;
   }
 
@@ -213,10 +200,6 @@ async function reviewOwner(userId: string, now: Date, label: string) {
     .limit(1);
   const timeZone = row?.timeZone || "UTC";
   const lines = [
-    ...overdueInvoices.map(
-      (inv) =>
-        `Overdue invoice ${inv.number} for ${inv.customerName}: ${inv.currency} ${inv.total} was due ${inv.dueDate}, ${inv.amountPaid} paid so far`
-    ),
     ...overdue.map(
       (task) =>
         `Overdue task ${task.id}: ${task.title} (was due ${task.dueAt?.toISOString().slice(0, 10)})`
