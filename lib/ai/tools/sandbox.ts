@@ -22,12 +22,21 @@ function clip(text: string) {
   return `${text.slice(0, MAX_OUTPUT_CHARS)}\n...[truncated ${text.length - MAX_OUTPUT_CHARS} chars]`;
 }
 
+// Words a model often uses for "the top of the workspace". They all mean /workspace.
+const ROOT_ALIASES = new Set(["", ".", "./", "~", "~/", "/", "/workspace/"]);
+
 export function workspacePath(path: string) {
-  const resolved = path.startsWith("/")
-    ? posix.normalize(path)
-    : posix.resolve("/workspace", path);
+  const trimmed = path.trim();
+  if (ROOT_ALIASES.has(trimmed)) {
+    return "/workspace";
+  }
+  const resolved = trimmed.startsWith("/")
+    ? posix.normalize(trimmed)
+    : posix.resolve("/workspace", trimmed);
   if (resolved !== "/workspace" && !resolved.startsWith("/workspace/")) {
-    throw new Error("Sandbox file paths must stay inside /workspace.");
+    throw new Error(
+      `Sandbox file paths must stay inside /workspace. Use a path like /workspace/${trimmed.replace(/^\/+/, "") || "project"}, or a relative path such as project/file.txt.`
+    );
   }
   return resolved;
 }
@@ -41,6 +50,32 @@ const sandboxIdField = z.uuid().describe("The id returned by sandboxCreate.");
 export function createSandboxTools(userId: string) {
   return {
     ...createComputerTools(userId),
+
+    sandboxCloneRepo: tool({
+      description:
+        "Clone a git repository into a sandbox folder under /workspace. Only https:// URLs are allowed. Use it when the user asks for code from a repository.",
+      execute: async ({ sandboxId, url, path, branch }) => {
+        try {
+          if (!url.startsWith("https://")) {
+            return { error: "Only https:// repository URLs can be cloned." };
+          }
+          const { sandbox } = await getOwnedSandbox(userId, sandboxId);
+          const target = workspacePath(path ?? "repo");
+          await withDaytonaCapacityRetry(() =>
+            sandbox.git.clone(url, { branch, path: target })
+          );
+          return { path: target };
+        } catch (error) {
+          return { error: errorMessage(error) };
+        }
+      },
+      inputSchema: z.object({
+        branch: z.string().max(200).optional(),
+        path: z.string().max(500).optional(),
+        sandboxId: sandboxIdField,
+        url: z.string().min(8).max(500),
+      }),
+    }),
     sandboxCreate: tool({
       description:
         "Create or reuse the agent's persistent Linux Computer. Project files and commands belong in /workspace. Files survive normal runtime stop/start; a separate persistent volume is required to preserve files across runtime replacement.",
@@ -159,6 +194,31 @@ export function createSandboxTools(userId: string) {
       }),
     }),
 
+    sandboxFindFiles: tool({
+      description:
+        "Find files in a sandbox folder by a glob pattern, such as **/*.ts or *.csv. Returns matching paths. Use it to locate files before you read or change them.",
+      execute: async ({ sandboxId, pattern, path }) => {
+        try {
+          const { sandbox } = await getOwnedSandbox(userId, sandboxId);
+          const resolvedPath = workspacePath(path ?? "/workspace");
+          const found = await withDaytonaCapacityRetry(() =>
+            sandbox.fs.glob(resolvedPath, pattern)
+          );
+          return {
+            paths: found.items.slice(0, 200),
+            truncated: found.items.length > 200,
+          };
+        } catch (error) {
+          return { error: errorMessage(error) };
+        }
+      },
+      inputSchema: z.object({
+        path: z.string().max(500).optional(),
+        pattern: z.string().min(1).max(200),
+        sandboxId: sandboxIdField,
+      }),
+    }),
+
     sandboxList: tool({
       description:
         "List this user's Computer workspaces that have not been deleted.",
@@ -199,6 +259,27 @@ export function createSandboxTools(userId: string) {
       },
       inputSchema: z.object({
         path: z.string().min(1),
+        sandboxId: sandboxIdField,
+      }),
+    }),
+
+    sandboxMakeFolder: tool({
+      description:
+        "Create a folder in a sandbox, including any missing parent folders. Path under /workspace or relative to it.",
+      execute: async ({ sandboxId, path }) => {
+        try {
+          const { sandbox } = await getOwnedSandbox(userId, sandboxId);
+          const resolvedPath = workspacePath(path);
+          await withDaytonaCapacityRetry(() =>
+            sandbox.fs.mkdir(resolvedPath, { mode: "0755" })
+          );
+          return { path: resolvedPath };
+        } catch (error) {
+          return { error: errorMessage(error) };
+        }
+      },
+      inputSchema: z.object({
+        path: z.string().min(1).max(500),
         sandboxId: sandboxIdField,
       }),
     }),
@@ -261,6 +342,29 @@ export function createSandboxTools(userId: string) {
       }),
     }),
 
+    sandboxReplaceText: tool({
+      description:
+        "Replace a fixed string with another in the listed sandbox files. Use sandboxSearchFiles or sandboxFindFiles first to pick the files, and read the result for each file.",
+      execute: async ({ sandboxId, files, find, replacement }) => {
+        try {
+          const { sandbox } = await getOwnedSandbox(userId, sandboxId);
+          const resolved = files.map((file) => workspacePath(file));
+          const result = await withDaytonaCapacityRetry(() =>
+            sandbox.fs.replace(resolved, find, replacement)
+          );
+          return { results: result.items.slice(0, 200) };
+        } catch (error) {
+          return { error: errorMessage(error) };
+        }
+      },
+      inputSchema: z.object({
+        files: z.array(z.string().min(1).max(500)).min(1).max(100),
+        find: z.string().min(1).max(200),
+        replacement: z.string().max(2000),
+        sandboxId: sandboxIdField,
+      }),
+    }),
+
     sandboxRun: tool({
       description:
         "Run a shell command inside the user's isolated sandbox workspace and return its exit code and output. Use it for requested installs, scripts, tests and builds; set cwd to a directory under /workspace. Do not access secrets or files outside /workspace.",
@@ -289,6 +393,38 @@ export function createSandboxTools(userId: string) {
         env: z.record(z.string(), z.string()).optional(),
         sandboxId: sandboxIdField,
         timeoutSeconds: z.number().int().min(1).max(900).optional(),
+      }),
+    }),
+
+    sandboxSearchFiles: tool({
+      description:
+        "Search the text of files in a sandbox folder for a fixed string. Returns matching lines with their file and line number. Use it to find code, notes or data before you read a file.",
+      execute: async ({ sandboxId, text, path, limit }) => {
+        try {
+          const { sandbox } = await getOwnedSandbox(userId, sandboxId);
+          const resolvedPath = workspacePath(path ?? "/workspace");
+          const found = await withDaytonaCapacityRetry(() =>
+            sandbox.fs.grep(resolvedPath, text)
+          );
+          const matches = found.items.slice(0, limit ?? 100);
+          return {
+            matches: matches.map((match) => ({
+              content: clip(match.content),
+              file: match.file,
+              line: match.line,
+            })),
+            path: resolvedPath,
+            truncated: found.items.length > matches.length,
+          };
+        } catch (error) {
+          return { error: errorMessage(error) };
+        }
+      },
+      inputSchema: z.object({
+        limit: z.number().int().min(1).max(300).optional(),
+        path: z.string().max(500).optional(),
+        sandboxId: sandboxIdField,
+        text: z.string().min(1).max(200),
       }),
     }),
 
@@ -361,6 +497,11 @@ export const SANDBOX_TOOL_NAMES = [
   "sandboxReadFile",
   "sandboxEditFile",
   "sandboxListFiles",
+  "sandboxMakeFolder",
+  "sandboxSearchFiles",
+  "sandboxFindFiles",
+  "sandboxReplaceText",
+  "sandboxCloneRepo",
   "sandboxMoveFile",
   "sandboxDeleteFile",
   "sandboxFileLink",
