@@ -11,8 +11,7 @@ import {
 } from "@/lib/reach/sdk";
 import {
   CATALOG_CREDIT_SHORT,
-  gateCatalogCall,
-  recordCatalogCharge,
+  withCatalogCredit,
 } from "@/lib/usage/catalog-credit";
 
 // Reach is a second catalog, next to Forge. They share one included credit.
@@ -102,22 +101,34 @@ export function createReachTools(userId: string): ToolSet {
               refused: true,
             };
           }
-          const gate = await gateCatalogCall(userId, unit ?? cap);
-          if (!gate.ok) {
-            return { error: gate.error, ok: false, refused: true };
+          const credit = await withCatalogCredit(
+            userId,
+            unit ?? cap,
+            async (providerCapUsd) => {
+              // The listed price must fit in what the credit can still cover.
+              // Checked before the call, so nothing is charged when it does not.
+              if (unit !== null && unit > providerCapUsd) {
+                return { providerCostUsd: null, value: null };
+              }
+              const reply = await run({
+                endpoint: input.endpoint,
+                input: input.input,
+                provider: input.provider,
+              });
+              return {
+                providerCostUsd: providerCostFromRun(reply.body),
+                value: reply,
+              };
+            }
+          );
+          if (!credit.ok) {
+            return { error: credit.error, ok: false, refused: true };
           }
-          if (unit !== null && unit > gate.providerCapUsd) {
+          if (credit.value === null) {
             return { error: CATALOG_CREDIT_SHORT, ok: false, refused: true };
           }
-          const reply = await run({
-            endpoint: input.endpoint,
-            input: input.input,
-            provider: input.provider,
-          });
-          const costUsd = await recordCatalogCharge(
-            userId,
-            providerCostFromRun(reply.body)
-          );
+          const reply = credit.value;
+          const { costUsd } = credit;
           const body = reply.body as { runId?: unknown };
           if (reply.status === 202) {
             return {
