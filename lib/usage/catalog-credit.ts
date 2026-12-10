@@ -35,14 +35,31 @@ function monthStart(now: Date = new Date()) {
 // same time cannot all spend the same remainder. Afterwards the reservation is
 // settled to the real price, or released when nothing was charged or the call
 // failed.
+// How a catalog provider's cost becomes the owner's charge. Forge uses the default;
+// Reach uses its own exact 2x rule.
+export type CatalogPricing = {
+  chargeUsd: (providerCostUsd: number | null) => number;
+  priceUsd: (providerCapUsd: number) => number;
+};
+
+export const FORGE_PRICING: CatalogPricing = {
+  chargeUsd: catalogCustomerChargeUsd,
+  priceUsd: forgeCustomerPriceUsd,
+};
+
 export async function withCatalogCredit<T>(
   userId: string,
   askedProviderUsd: number,
   run: (
     providerCapUsd: number
-  ) => Promise<{ providerCostUsd: number | null; value: T }>
+  ) => Promise<{ providerCostUsd: number | null; value: T }>,
+  pricing: CatalogPricing = FORGE_PRICING
 ): Promise<CatalogCredit<T>> {
-  const reserved = await reserveCatalogCredit(userId, askedProviderUsd);
+  const reserved = await reserveCatalogCredit(
+    userId,
+    askedProviderUsd,
+    pricing
+  );
   if (!reserved.ok) {
     return reserved;
   }
@@ -54,14 +71,15 @@ export async function withCatalogCredit<T>(
     await settleReservation(reserved.id, 0);
     throw error;
   }
-  const costUsd = catalogCustomerChargeUsd(outcome.providerCostUsd);
+  const costUsd = pricing.chargeUsd(outcome.providerCostUsd);
   await settleReservation(reserved.id, costUsd);
   return { costUsd, ok: true, value: outcome.value };
 }
 
 function reserveCatalogCredit(
   userId: string,
-  askedProviderUsd: number
+  askedProviderUsd: number,
+  pricing: CatalogPricing
 ): Promise<
   | { id: string; ok: true; providerCapUsd: number }
   | { error: string; ok: false }
@@ -92,7 +110,7 @@ function reserveCatalogCredit(
     const [row] = await tx
       .insert(usageEvent)
       .values({
-        costUsd: forgeCustomerPriceUsd(providerCapUsd),
+        costUsd: pricing.priceUsd(providerCapUsd),
         kind: "catalog_call",
         quantity: 1,
         userId,

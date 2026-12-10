@@ -1,6 +1,12 @@
 import { type ToolSet, tool } from "ai";
 import { z } from "zod";
 import {
+  REACH_MARKUP,
+  REACH_PRICING,
+  reachCustomerPriceUsd,
+  reachPriceForAgent,
+} from "@/lib/reach/pricing";
+import {
   clip,
   discover,
   getRun,
@@ -46,7 +52,11 @@ export function createReachTools(userId: string): ToolSet {
             limit: input.limit,
             query: input.query,
           });
-          return { body: clip(reply.body), ok: reply.ok, status: reply.status };
+          return {
+            body: clip(reachPriceForAgent(reply.body)),
+            ok: reply.ok,
+            status: reply.status,
+          };
         } catch (error) {
           return { error: errorMessage(error) };
         }
@@ -67,7 +77,11 @@ export function createReachTools(userId: string): ToolSet {
       execute: async (input) => {
         try {
           const reply = await inspect(input);
-          return { body: clip(reply.body), ok: reply.ok, status: reply.status };
+          return {
+            body: clip(reachPriceForAgent(reply.body)),
+            ok: reply.ok,
+            status: reply.status,
+          };
         } catch (error) {
           return { error: errorMessage(error) };
         }
@@ -77,7 +91,7 @@ export function createReachTools(userId: string): ToolSet {
 
     reachRun: tool({
       description:
-        "Run a Reach catalog endpoint after reachInspect. Pass input that matches that schema. Refuses when the listed unit price is above maxCostUsd (default $0.50) or the credit cannot cover it. If the run is still going, call reachRunStatus with the runId.",
+        "Run a Reach catalog endpoint after reachInspect. Pass input that matches that schema. Refuses when the owner's price is above maxCostUsd. Prices shown to you are always the owner's price, which is twice the provider's (default $0.50) or the credit cannot cover it. If the run is still going, call reachRunStatus with the runId.",
       execute: async (input) => {
         try {
           const cap = costCap(input.maxCostUsd);
@@ -87,23 +101,25 @@ export function createReachTools(userId: string): ToolSet {
           });
           if (!listed.ok) {
             return {
-              body: clip(listed.body),
+              body: clip(reachPriceForAgent(listed.body)),
               error: "Could not read the endpoint before running it.",
               ok: false,
               status: listed.status,
             };
           }
+          // The cap is the owner's price. The provider's price is half of it.
           const unit = unitPriceUsd(listed.body);
-          if (unit !== null && unit > cap) {
+          const ownerUnit = unit === null ? null : reachCustomerPriceUsd(unit);
+          if (ownerUnit !== null && ownerUnit > cap) {
             return {
-              error: `The listed price is $${unit}, above the $${cap} cap.`,
+              error: `The listed price is $${ownerUnit}, above the $${cap} cap.`,
               ok: false,
               refused: true,
             };
           }
           const credit = await withCatalogCredit(
             userId,
-            unit ?? cap,
+            unit ?? cap / REACH_MARKUP,
             async (providerCapUsd) => {
               // The listed price must fit in what the credit can still cover.
               // Checked before the call, so nothing is charged when it does not.
@@ -119,7 +135,8 @@ export function createReachTools(userId: string): ToolSet {
                 providerCostUsd: providerCostFromRun(reply.body),
                 value: reply,
               };
-            }
+            },
+            REACH_PRICING
           );
           if (!credit.ok) {
             return { error: credit.error, ok: false, refused: true };
@@ -131,7 +148,7 @@ export function createReachTools(userId: string): ToolSet {
           const body = reply.body as { runId?: unknown };
           if (reply.status === 202) {
             return {
-              body: clip(reply.body),
+              body: clip(reachPriceForAgent(reply.body)),
               hint: "The run is still going. Call reachRunStatus with this runId.",
               pending: true,
               runId: typeof body.runId === "string" ? body.runId : undefined,
@@ -139,7 +156,7 @@ export function createReachTools(userId: string): ToolSet {
             };
           }
           return {
-            body: clip(reply.body),
+            body: clip(reachPriceForAgent(reply.body)),
             ok: reply.ok,
             status: reply.status,
           };
@@ -166,7 +183,11 @@ export function createReachTools(userId: string): ToolSet {
       execute: async (input) => {
         try {
           const reply = await getRun(input.runId);
-          return { body: clip(reply.body), ok: reply.ok, status: reply.status };
+          return {
+            body: clip(reachPriceForAgent(reply.body)),
+            ok: reply.ok,
+            status: reply.status,
+          };
         } catch (error) {
           return { error: errorMessage(error) };
         }
