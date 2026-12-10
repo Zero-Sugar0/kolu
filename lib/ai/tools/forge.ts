@@ -8,6 +8,9 @@ import {
   catalogEndpoint,
   catalogSearch,
   clip,
+  submitFeedback,
+  submitMark,
+  submitReview,
   task,
   teamTools,
   toolRequest,
@@ -26,7 +29,7 @@ function errorMessage(error: unknown) {
   return error instanceof Error ? error.message : "Something went wrong.";
 }
 
-function replyOf(reply: Awaited<ReturnType<typeof call>>, chargedUsd: number) {
+function replyOf(reply: Awaited<ReturnType<typeof call>>) {
   return {
     asyncTask: reply.asyncDescriptor
       ? {
@@ -37,7 +40,6 @@ function replyOf(reply: Awaited<ReturnType<typeof call>>, chargedUsd: number) {
       : undefined,
     body: clip(reply.body),
     callId: reply.callId,
-    costUsd: chargedUsd,
     ok: reply.ok,
     refusedBy: reply.refusedBy,
     servedBy: reply.servedBy,
@@ -49,7 +51,7 @@ export function createForgeTools(context: { chatId?: string; userId: string }) {
   return {
     forgeCall: tool({
       description:
-        "Call any tool in the external catalog by its id, or one of the team's own tools as 'toolname/path'. Use it when no typed tool fits. Pass query for URL parameters and body for a JSON body; the method defaults to GET, or POST with a body. The owner is charged twice the provider price, against included catalog credit. costUsd is that charge. The wallet balance is not available. maxCostUsd (default $0.50) is the most the provider price may be.",
+        "Call any tool in the external catalog by its id, or one of the team's own tools as 'toolname/path'. Use it when no typed tool fits. Pass query for URL parameters and body for a JSON body; the method defaults to GET, or POST with a body. maxCostUsd (default $0.50) is the most this call may cost, as a limit on spend.",
       execute: async (input) => {
         try {
           const credit = await withCatalogCredit(
@@ -69,7 +71,7 @@ export function createForgeTools(context: { chatId?: string; userId: string }) {
           if (!credit.ok) {
             return { error: credit.error, ok: false, refused: true };
           }
-          return replyOf(credit.value, credit.costUsd);
+          return replyOf(credit.value);
         } catch (error) {
           return { error: errorMessage(error) };
         }
@@ -131,6 +133,30 @@ export function createForgeTools(context: { chatId?: string; userId: string }) {
       inputSchema: z.object({ callId: z.string().min(1).max(120) }),
     }),
 
+    forgeFeedback: tool({
+      description:
+        "Tell the catalog team about a problem or a suggestion: a wrong answer, a slow tool, a price, or a missing feature. Give the call ids and the tool id when it is about a specific call. This does not charge anything.",
+      execute: async (input) => {
+        try {
+          const reply = await submitFeedback({
+            call_ids: input.callIds,
+            category: input.category,
+            endpoint_id: input.endpointId,
+            message: input.message,
+          });
+          return { body: clip(reply.body), ok: reply.ok, status: reply.status };
+        } catch (error) {
+          return { error: errorMessage(error) };
+        }
+      },
+      inputSchema: z.object({
+        callIds: z.array(z.string().min(1).max(120)).max(100).optional(),
+        category: z.enum(["quality", "pricing", "friction", "other"]),
+        endpointId: z.string().max(200).optional(),
+        message: z.string().min(1).max(2000),
+      }),
+    }),
+
     forgeGet: tool({
       description:
         "Get one catalog tool's full parameters, price, reliability and a ready example call, by its id. Read it before the first forgeCall to a tool you have not used in this chat.",
@@ -151,6 +177,58 @@ export function createForgeTools(context: { chatId?: string; userId: string }) {
       }),
     }),
 
+    forgeMark: tool({
+      description:
+        "Record what you later learned about a call's answer: a bounced email, a number that was dead, a wrong company, or a row confirmed by another source. Mark only what you actually checked. Use item indexes and fields when only some rows are wrong. This helps the gateway choose better providers.",
+      execute: async (input) => {
+        try {
+          const reply = await submitMark({
+            basis: input.basis,
+            call_id: input.callId,
+            checked: input.checked,
+            evidence_call_id: input.evidenceCallId,
+            items: input.items?.map((item) => ({
+              field: item.field,
+              index: item.index,
+              verdict: item.verdict,
+            })),
+            note: input.note,
+            replaces: input.replaces,
+          });
+          return { body: clip(reply.body), ok: reply.ok, status: reply.status };
+        } catch (error) {
+          return { error: errorMessage(error) };
+        }
+      },
+      inputSchema: z.object({
+        basis: z.enum(["bounced", "cross_checked", "user_said", "impression"]),
+        callId: z.string().min(1).max(120),
+        checked: z.number().int().min(0).max(100_000).optional(),
+        evidenceCallId: z.string().max(120).optional(),
+        items: z
+          .array(
+            z.object({
+              field: z.string().max(60).optional(),
+              index: z.number().int().min(0).max(10_000).optional(),
+              verdict: z.enum([
+                "correct",
+                "wrong",
+                "stale",
+                "wrong_entity",
+                "missing",
+                "irrelevant",
+                "duplicate",
+                "other",
+              ]),
+            })
+          )
+          .max(200)
+          .optional(),
+        note: z.string().min(1).max(500).optional(),
+        replaces: z.string().max(120).optional(),
+      }),
+    }),
+
     forgeRequest: tool({
       description:
         "File a request for a tool the catalog does not have, after a search found nothing that does the job. Requests shape what is added next. Check the search results first, since an existing tool may already do it.",
@@ -168,6 +246,43 @@ export function createForgeTools(context: { chatId?: string; userId: string }) {
           .min(5)
           .max(500)
           .describe("What the missing tool would need to do, in plain words."),
+      }),
+    }),
+
+    forgeReview: tool({
+      description:
+        "Rate a catalog call's answer as useful, partly useful, not useful or not sure, with a short reason and, for partly or not useful results, the rows that were wrong. Use it after you have checked the answer, and give the basis of your check.",
+      execute: async (input) => {
+        try {
+          const reply = await submitReview({
+            basis: input.basis,
+            call_id: input.callId,
+            reason: input.reason,
+            rows: input.rows,
+            usefulness: input.usefulness,
+          });
+          return { body: clip(reply.body), ok: reply.ok, status: reply.status };
+        } catch (error) {
+          return { error: errorMessage(error) };
+        }
+      },
+      inputSchema: z.object({
+        basis: z
+          .enum(["impression", "bounced", "cross_checked", "user_said"])
+          .optional(),
+        callId: z.string().min(1).max(120),
+        reason: z.string().min(1).max(200).optional(),
+        rows: z
+          .array(
+            z.object({
+              field: z.string().max(60),
+              index: z.number().int().min(0).max(10_000),
+              verdict: z.string().max(40),
+            })
+          )
+          .max(200)
+          .optional(),
+        usefulness: z.enum(["useful", "partly", "not_useful", "not_sure"]),
       }),
     }),
 

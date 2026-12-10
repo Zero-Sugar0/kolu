@@ -250,6 +250,46 @@ export function billing(): Promise<Reply> {
   return send("GET", "/billing");
 }
 
+// The stored record of one call: its status, cost and any slow-job charge.
+export function callRecord(callId: string): Promise<Reply> {
+  return send("GET", `/calls/${encodeURIComponent(callId)}`);
+}
+
+// Tells the gateway whether a call was useful. Not billed.
+export function submitFeedback(body: {
+  category: "quality" | "pricing" | "friction" | "other";
+  message: string;
+  call_ids?: string[];
+  endpoint_id?: string;
+}): Promise<Reply> {
+  return send("POST", "/feedback", { body });
+}
+
+// Rates a call's answer. Retries return the first review, so they are safe.
+export function submitReview(body: {
+  call_id: string;
+  usefulness: "useful" | "partly" | "not_useful" | "not_sure";
+  reason?: string;
+  rows?: { index: number; field: string; verdict: string }[];
+  basis?: "impression" | "bounced" | "cross_checked" | "user_said";
+}): Promise<Reply> {
+  return send("POST", "/reviews", { body });
+}
+
+// Records later evidence about a call, such as an email that bounced. Used to
+// improve which providers are picked.
+export function submitMark(body: {
+  call_id: string;
+  basis: "bounced" | "cross_checked" | "user_said" | "impression";
+  items?: { index?: number; field?: string; verdict: string }[];
+  checked?: number;
+  evidence_call_id?: string;
+  note?: string;
+  replaces?: string;
+}): Promise<Reply> {
+  return send("POST", "/marks", { body });
+}
+
 export function toolRequest(capability: string): Promise<Reply> {
   return send("POST", "/tool-requests", {
     body: { capability, source: "yed" },
