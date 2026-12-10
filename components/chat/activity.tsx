@@ -8,6 +8,7 @@ import {
   CircleIcon,
   ClockIcon,
   FileTextIcon,
+  HistoryIcon,
   LoaderCircleIcon,
   TerminalIcon,
 } from "lucide-react";
@@ -247,6 +248,17 @@ function copyFor(name: string, input: Record<string, unknown>): Copy {
         done: `Forgot "${str(input.key, "a fact")}"`,
         running: `Forgetting "${str(input.key, "a fact")}"`,
       };
+    case "conversationSearch":
+      return {
+        done: "Searched past conversations",
+        meta: str(input.query) || undefined,
+        running: "Searching past conversations",
+      };
+    case "conversationRead":
+      return {
+        done: "Read a past conversation",
+        running: "Reading a past conversation",
+      };
     case "findTools":
       return {
         done: "Loaded tools",
@@ -365,6 +377,9 @@ function iconFor(name: string) {
   }
   if (name.includes("File") || name.includes("Memory")) {
     return FileTextIcon;
+  }
+  if (name.startsWith("conversation")) {
+    return HistoryIcon;
   }
   return BlocksIcon;
 }

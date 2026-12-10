@@ -171,6 +171,7 @@ const toolIconRules: [RegExp, LucideIcon][] = [
   [/timerrecurring/, RepeatIcon],
   [/timer/, TimerIcon],
   [/approval/, ShieldCheckIcon],
+  [/^conversation/, HistoryIcon],
   [/createtask/, ListPlusIcon],
   [/task/, ListTodoIcon],
   [/plan/, RouteIcon],
