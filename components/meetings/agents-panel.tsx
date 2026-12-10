@@ -6,7 +6,6 @@ import {
   CheckIcon,
   ChevronLeftIcon,
   PlusIcon,
-  SparklesIcon,
   Trash2Icon,
 } from "lucide-react";
 import { useState } from "react";
@@ -238,7 +237,7 @@ function GeneralCard() {
     <div className="flex h-full min-h-40 flex-col gap-3 rounded-xl border border-primary/30 bg-primary/5 p-4">
       <div className="flex items-center gap-3">
         <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground">
-          <SparklesIcon className="size-5" />
+          <BotIcon className="size-5" />
         </span>
         <div className="min-w-0">
           <p className="truncate font-medium text-sm">General assistant</p>

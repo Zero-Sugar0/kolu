@@ -11,6 +11,7 @@ import Link from "next/link";
 import { CapabilitiesSection } from "./capabilities-section";
 import { FaqSection } from "./faq-section";
 import { FeaturePreview } from "./feature-preview";
+import { SiteFooter } from "./site-footer";
 
 export function YedLandingPage() {
   return (
@@ -26,7 +27,10 @@ export function YedLandingPage() {
         <header className="landing-header">
           <Link aria-label="Yed home" className="landing-brand" href="/">
             <Image alt="" height={34} src="/yed-logo.png" width={34} />
-            <span>Yed</span>
+            <span>
+              Yed
+              <span aria-hidden="true" className="landing-brand-dot" />
+            </span>
           </Link>
           <nav aria-label="Main navigation" className="landing-nav">
             <Link
@@ -224,28 +228,9 @@ export function YedLandingPage() {
         <FaqSection />
       </main>
 
-      <footer className="landing-container landing-footer">
-        <div className="landing-footer-main">
-          <Link aria-label="Yed home" className="landing-brand" href="/">
-            <Image alt="" height={32} src="/yed-logo.png" width={32} />
-            <span>Yed</span>
-          </Link>
-          <p className="landing-footer-tagline">
-            Your business teammate, ready to help work move forward.
-          </p>
-          <nav aria-label="Footer navigation" className="landing-footer-nav">
-            <Link href="#capabilities">Capabilities</Link>
-            <Link href="/product">Product</Link>
-            <Link href="/pricing">Pricing</Link>
-            <Link href="#faq">FAQ</Link>
-            <Link href="/login">Sign in</Link>
-          </nav>
-        </div>
-        <div className="landing-footer-meta font-mono">
-          <span>© 2026 Yed</span>
-          <Link href="#top">Back to top</Link>
-        </div>
-      </footer>
+      <div className="landing-container">
+        <SiteFooter />
+      </div>
     </div>
   );
 }

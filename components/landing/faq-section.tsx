@@ -1,29 +1,45 @@
 import Link from "next/link";
 
-const questions = [
+const faqs = [
   {
     answer:
-      "Yed is an AI business teammate that helps you plan, remember useful context, research, and move work forward.",
+      "Yed is a business teammate. It plans the work, keeps useful context, researches the web, and carries tasks through to a finished result alongside you.",
     question: "What is Yed?",
   },
   {
     answer:
-      "Yed is built for business owners and teams who want a capable teammate alongside the work they already do.",
-    question: "Who is Yed for?",
+      "Yed can browse websites and complete multi-step web tasks, work in the business tools you connect, join live meetings, handle voice calls, and run missions that keep moving toward a goal.",
+    question: "What can Yed do?",
   },
   {
     answer:
-      "Start with a question, a plan, or a piece of work that needs a next step. Yed can help you think it through and keep relevant context close as you go.",
-    question: "What can I work on with Yed?",
+      "No. Accounts you connect are stored in a credential vault tied to your account, so you never paste passwords into the chat. When a step needs you, you can take over securely and hand control back.",
+    question: "Do I have to share my passwords?",
   },
   {
     answer:
-      "Create an account, then start a conversation with Yed. You can sign in any time to pick up where you left off.",
+      "Sensitive actions can require your approval, and outbound calls only go out after you confirm. You can pause, adjust, or stop a mission at any time.",
+    question: "Will Yed act without my approval?",
+  },
+  {
+    answer:
+      "A mission turns a goal into steps and keeps working through them in cycles, over hours or days. Each plan includes a set number of mission cycles every month, and you can see the log at any point.",
+    question: "How do missions work?",
+  },
+  {
+    answer:
+      "Yed works with the messaging apps you already use, including iMessage, Slack, Telegram, and WhatsApp, and can join meetings on Google Meet, Zoom, and Webex.",
+    question: "Which apps does Yed work with?",
+  },
+  {
+    answer:
+      "Plans start at $59 a month for Starter, $199 for Growth, and $449 for Business. Each plan includes browser credit, call minutes, meeting hours, and mission cycles. Calls beyond the included minutes are billed at $0.10 a minute.",
+    question: "How is pricing structured?",
+  },
+  {
+    answer:
+      "Create an account and start a conversation with Yed. You can sign in any time to pick up where you left off.",
     question: "How do I get started?",
-  },
-  {
-    answer: "No waitlist is needed. Create an account to get started with Yed.",
-    question: "Do I need to join a waitlist?",
   },
 ];
 
@@ -33,25 +49,19 @@ export function FaqSection() {
       <div className="landing-faq-intro">
         <p className="landing-eyebrow font-mono">FAQ</p>
         <h2 className="landing-faq-title text-balance" id="faq-title">
-          A few things
-          <span> worth knowing.</span>
+          Questions people ask before they start.
         </h2>
         <p className="landing-faq-contact">
-          Ready to begin? <Link href="/register">Create your account</Link>
+          Something not covered here?{" "}
+          <Link href="/contact">Contact the team</Link>.
         </p>
       </div>
+
       <div className="landing-faq-list">
-        {questions.map(({ question, answer }, index) => (
-          <details
-            className="landing-faq-item"
-            key={question}
-            open={index === 0}
-          >
-            <summary>
-              <span>{question}</span>
-              <span aria-hidden="true" className="landing-faq-icon" />
-            </summary>
-            <p>{answer}</p>
+        {faqs.map((faq) => (
+          <details className="landing-faq-item" key={faq.question}>
+            <summary>{faq.question}</summary>
+            <p>{faq.answer}</p>
           </details>
         ))}
       </div>

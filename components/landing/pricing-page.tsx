@@ -2,6 +2,7 @@ import { ArrowLeftIcon, ArrowUpRightIcon, CheckIcon } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { PlanCta } from "@/components/landing/plan-cta";
+import { SiteFooter } from "@/components/landing/site-footer";
 import {
   BROWSER_CREDIT_USD,
   CALL_MINUTES,
@@ -205,27 +206,7 @@ export function PricingPage({
           </Link>
         </aside>
 
-        <footer className="landing-footer">
-          <div className="landing-footer-main">
-            <Link aria-label="Yed home" className="landing-brand" href="/">
-              <Image alt="" height={32} src="/yed-logo.png" width={32} />
-              <span>Yed</span>
-            </Link>
-            <p className="landing-footer-tagline">
-              Your business teammate, ready for the work ahead.
-            </p>
-            <nav aria-label="Footer navigation" className="landing-footer-nav">
-              <Link href="/product">Product</Link>
-              <Link href="/#capabilities">Capabilities</Link>
-              <Link href="/login">Sign in</Link>
-              <Link href="/register">Get started</Link>
-            </nav>
-          </div>
-          <div className="landing-footer-meta font-mono">
-            <span>© 2026 Yed</span>
-            <Link href="#top">Back to top</Link>
-          </div>
-        </footer>
+        <SiteFooter />
       </div>
     </main>
   );
