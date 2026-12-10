@@ -1,0 +1,629 @@
+// biome-ignore-all lint/performance/noJsxPropsBind: handlers are inline on purpose in these short lists; each row re-renders cheaply.
+"use client";
+
+import {
+  BellIcon,
+  CalendarDaysIcon,
+  ChevronLeftIcon,
+  ChevronRightIcon,
+  PlusIcon,
+  RepeatIcon,
+  XIcon,
+} from "lucide-react";
+import { useRouter } from "next/navigation";
+import { type FormEvent, useMemo, useState } from "react";
+import { toast } from "sonner";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { cn } from "@/lib/utils";
+
+export type CalendarEventView = {
+  id: string;
+  notes: string | null;
+  remindAt: string | null;
+  source: "agent" | "owner";
+  startsAt: string;
+  title: string;
+};
+
+export type ReminderView = {
+  cron: string | null;
+  error: string | null;
+  fireAt: string | null;
+  firedAt: string | null;
+  id: string;
+  kind: "reminder" | "check";
+  label: string;
+  result: string | null;
+  status:
+    | "scheduling"
+    | "scheduled"
+    | "firing"
+    | "done"
+    | "failed"
+    | "cancelled";
+};
+
+type Item = {
+  at: Date;
+  detail: string;
+  eventId: string | null;
+  id: string;
+  kind: "event" | "reminder";
+  title: string;
+  tone: "upcoming" | "sent" | "problem";
+};
+
+const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+
+const REMIND_OPTIONS = [
+  { label: "No reminder", minutes: null },
+  { label: "At the start", minutes: 0 },
+  { label: "15 minutes before", minutes: 15 },
+  { label: "1 hour before", minutes: 60 },
+  { label: "1 day before", minutes: 24 * 60 },
+] as const;
+
+// Days are grouped by the owner's local calendar date, the way they read them.
+function dayKey(date: Date) {
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${date.getFullYear()}-${month}-${day}`;
+}
+
+function timeOf(date: Date) {
+  return date.toLocaleTimeString(undefined, {
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
+
+function dateOf(date: Date) {
+  return date.toLocaleDateString(undefined, {
+    day: "numeric",
+    month: "short",
+    weekday: "short",
+  });
+}
+
+function reminderTone(status: ReminderView["status"]): Item["tone"] {
+  if (status === "done") {
+    return "sent";
+  }
+  if (status === "failed") {
+    return "problem";
+  }
+  return "upcoming";
+}
+
+function reminderStatusLabel(reminder: ReminderView) {
+  if (reminder.status === "done") {
+    return "Sent";
+  }
+  if (reminder.status === "failed") {
+    return reminder.error?.startsWith("Not delivered")
+      ? "Not delivered"
+      : "Failed";
+  }
+  if (reminder.status === "firing") {
+    return "Sending";
+  }
+  return "Scheduled";
+}
+
+export function CalendarPanel({
+  events,
+  reminders,
+}: {
+  events: CalendarEventView[];
+  reminders: ReminderView[];
+}) {
+  const router = useRouter();
+  const today = useMemo(() => new Date(), []);
+  const [month, setMonth] = useState(
+    () => new Date(today.getFullYear(), today.getMonth(), 1)
+  );
+  const [selected, setSelected] = useState(() => dayKey(today));
+  const [adding, setAdding] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [cancellingId, setCancellingId] = useState<string | null>(null);
+  const [draft, setDraft] = useState({
+    date: selected,
+    notes: "",
+    remind: "15",
+    time: "09:00",
+    title: "",
+  });
+
+  // Every event and one-time reminder, placed on its local day.
+  const itemsByDay = useMemo(() => {
+    const map = new Map<string, Item[]>();
+    const add = (item: Item) => {
+      const key = dayKey(item.at);
+      const list = map.get(key) ?? [];
+      list.push(item);
+      map.set(key, list);
+    };
+    for (const event of events) {
+      const at = new Date(event.startsAt);
+      add({
+        at,
+        detail: event.notes ?? "",
+        eventId: event.id,
+        id: `event-${event.id}`,
+        kind: "event",
+        title: event.title,
+        tone: "upcoming",
+      });
+    }
+    for (const reminder of reminders) {
+      if (
+        !reminder.fireAt ||
+        reminder.cron ||
+        reminder.status === "cancelled"
+      ) {
+        continue;
+      }
+      const at = new Date(reminder.firedAt ?? reminder.fireAt);
+      add({
+        at,
+        detail: reminderStatusLabel(reminder),
+        eventId: null,
+        id: `reminder-${reminder.id}`,
+        kind: "reminder",
+        title: reminder.label,
+        tone: reminderTone(reminder.status),
+      });
+    }
+    for (const list of map.values()) {
+      list.sort((a, b) => a.at.getTime() - b.at.getTime());
+    }
+    return map;
+  }, [events, reminders]);
+
+  const cells = useMemo(() => {
+    const first = new Date(month.getFullYear(), month.getMonth(), 1);
+    const offset = (first.getDay() + 6) % 7;
+    return Array.from(
+      { length: 42 },
+      (_, index) =>
+        new Date(month.getFullYear(), month.getMonth(), 1 - offset + index)
+    );
+  }, [month]);
+
+  const dayItems = itemsByDay.get(selected) ?? [];
+  const repeating = reminders.filter(
+    (reminder) => reminder.cron && reminder.status !== "cancelled"
+  );
+  const now = Date.now();
+  const nextUp = events
+    .filter((event) => new Date(event.startsAt).getTime() >= now)
+    .slice(0, 5);
+
+  async function addEvent(event: FormEvent) {
+    event.preventDefault();
+    const startsAt = new Date(`${draft.date}T${draft.time}`);
+    if (Number.isNaN(startsAt.getTime())) {
+      toast.error("Pick a date and time.");
+      return;
+    }
+    setSaving(true);
+    try {
+      const remindOption = REMIND_OPTIONS.find(
+        (option) => String(option.minutes) === draft.remind
+      );
+      const response = await fetch("/api/calendar/events", {
+        body: JSON.stringify({
+          notes: draft.notes.trim() || undefined,
+          remindBeforeMinutes: remindOption?.minutes ?? null,
+          startsAt: startsAt.toISOString(),
+          timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+          title: draft.title.trim(),
+        }),
+        headers: { "Content-Type": "application/json" },
+        method: "POST",
+      });
+      const body = (await response.json().catch(() => ({}))) as {
+        error?: string;
+      };
+      if (!response.ok) {
+        toast.error(body.error ?? "The event could not be saved.");
+        return;
+      }
+      toast.success("Event added to the calendar.");
+      setAdding(false);
+      setDraft((current) => ({ ...current, notes: "", title: "" }));
+      setSelected(draft.date);
+      router.refresh();
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function cancelEvent(eventId: string) {
+    setCancellingId(eventId);
+    try {
+      const response = await fetch(`/api/calendar/events/${eventId}`, {
+        body: JSON.stringify({ status: "cancelled" }),
+        headers: { "Content-Type": "application/json" },
+        method: "PATCH",
+      });
+      if (!response.ok) {
+        toast.error("The event could not be cancelled.");
+        return;
+      }
+      toast.success("Event cancelled.");
+      router.refresh();
+    } finally {
+      setCancellingId(null);
+    }
+  }
+
+  const monthLabel = month.toLocaleDateString(undefined, {
+    month: "long",
+    year: "numeric",
+  });
+  const selectedDate = new Date(`${selected}T12:00:00`);
+
+  return (
+    <div className="grid min-w-0 gap-4 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
+      <section className="min-w-0 rounded-xl border border-border/70 bg-card p-3 shadow-[var(--shadow-card)] sm:p-3.5">
+        <div className="mb-2.5 flex items-center justify-between gap-2">
+          <h3 className="font-semibold text-sm">{monthLabel}</h3>
+          <div className="flex items-center gap-1">
+            <Button
+              aria-label="Previous month"
+              className="size-9 p-0"
+              onClick={() =>
+                setMonth(new Date(month.getFullYear(), month.getMonth() - 1, 1))
+              }
+              size="icon"
+              type="button"
+              variant="ghost"
+            >
+              <ChevronLeftIcon className="size-4" />
+            </Button>
+            <Button
+              className="h-9 px-2.5 text-xs"
+              onClick={() => {
+                setMonth(new Date(today.getFullYear(), today.getMonth(), 1));
+                setSelected(dayKey(today));
+              }}
+              type="button"
+              variant="ghost"
+            >
+              Today
+            </Button>
+            <Button
+              aria-label="Next month"
+              className="size-9 p-0"
+              onClick={() =>
+                setMonth(new Date(month.getFullYear(), month.getMonth() + 1, 1))
+              }
+              size="icon"
+              type="button"
+              variant="ghost"
+            >
+              <ChevronRightIcon className="size-4" />
+            </Button>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-7 gap-px text-center text-[11px] text-muted-foreground">
+          {WEEKDAYS.map((weekday) => (
+            <span className="py-1" key={weekday}>
+              {weekday}
+            </span>
+          ))}
+        </div>
+        <div className="grid grid-cols-7 gap-px overflow-hidden rounded-lg bg-border/60">
+          {cells.map((cell) => {
+            const key = dayKey(cell);
+            const items = itemsByDay.get(key) ?? [];
+            const inMonth = cell.getMonth() === month.getMonth();
+            const isToday = key === dayKey(today);
+            const isSelected = key === selected;
+            return (
+              <button
+                aria-label={`${cell.toDateString()}${items.length ? `, ${items.length} item${items.length === 1 ? "" : "s"}` : ""}`}
+                aria-pressed={isSelected}
+                className={cn(
+                  "flex min-h-11 flex-col items-center gap-1 bg-card px-0.5 py-1.5 text-sm transition-colors sm:min-h-14",
+                  !inMonth && "text-muted-foreground/50",
+                  isSelected && "bg-primary/10 text-foreground",
+                  !isSelected && "hover:bg-accent/50"
+                )}
+                key={key}
+                onClick={() => {
+                  setSelected(key);
+                  setDraft((current) => ({ ...current, date: key }));
+                }}
+                type="button"
+              >
+                <span
+                  className={cn(
+                    "flex size-6 items-center justify-center rounded-full text-xs tabular-nums",
+                    isToday &&
+                      "bg-primary text-primary-foreground font-semibold"
+                  )}
+                >
+                  {cell.getDate()}
+                </span>
+                {items.length ? (
+                  <span className="flex gap-0.5">
+                    {items.slice(0, 3).map((item) => (
+                      <span
+                        className={cn(
+                          "size-1.5 rounded-full",
+                          item.kind === "event"
+                            ? "bg-primary"
+                            : "border border-foreground/60"
+                        )}
+                        key={item.id}
+                      />
+                    ))}
+                  </span>
+                ) : null}
+              </button>
+            );
+          })}
+        </div>
+        <p className="mt-2 flex flex-wrap items-center gap-3 text-[11px] text-muted-foreground">
+          <span className="flex items-center gap-1.5">
+            <span className="size-1.5 rounded-full bg-primary" /> Event
+          </span>
+          <span className="flex items-center gap-1.5">
+            <span className="size-1.5 rounded-full border border-foreground/60" />{" "}
+            Reminder
+          </span>
+        </p>
+      </section>
+
+      <div className="flex min-w-0 flex-col gap-4">
+        <section className="min-w-0 rounded-xl border border-border/70 bg-card p-3 shadow-[var(--shadow-card)] sm:p-3.5">
+          <div className="mb-2.5 flex items-center justify-between gap-2">
+            <h3 className="font-semibold text-sm">
+              {selectedDate.toLocaleDateString(undefined, {
+                day: "numeric",
+                month: "long",
+                weekday: "long",
+              })}
+            </h3>
+            <Button
+              className="h-8 px-2.5 text-xs"
+              onClick={() => {
+                setAdding((open) => !open);
+                setDraft((current) => ({ ...current, date: selected }));
+              }}
+              type="button"
+              variant={adding ? "outline" : "default"}
+            >
+              {adding ? (
+                <>
+                  <XIcon className="mr-1 size-3.5" /> Close
+                </>
+              ) : (
+                <>
+                  <PlusIcon className="mr-1 size-3.5" /> Add event
+                </>
+              )}
+            </Button>
+          </div>
+
+          {adding ? (
+            <form
+              className="mb-3 grid gap-2.5 rounded-lg border border-border/70 bg-background/40 p-3"
+              onSubmit={addEvent}
+            >
+              <div className="grid min-w-0 gap-1.5">
+                <Label className="text-xs" htmlFor="calendar-title">
+                  Title
+                </Label>
+                <Input
+                  className="h-10 text-base md:text-sm"
+                  id="calendar-title"
+                  maxLength={200}
+                  onChange={(event) =>
+                    setDraft((current) => ({
+                      ...current,
+                      title: event.target.value,
+                    }))
+                  }
+                  placeholder="Call the supplier"
+                  required
+                  value={draft.title}
+                />
+              </div>
+              <div className="grid grid-cols-2 gap-2.5">
+                <div className="grid min-w-0 gap-1.5">
+                  <Label className="text-xs" htmlFor="calendar-date">
+                    Date
+                  </Label>
+                  <Input
+                    className="h-10 text-base md:text-sm"
+                    id="calendar-date"
+                    onChange={(event) =>
+                      setDraft((current) => ({
+                        ...current,
+                        date: event.target.value,
+                      }))
+                    }
+                    required
+                    type="date"
+                    value={draft.date}
+                  />
+                </div>
+                <div className="grid min-w-0 gap-1.5">
+                  <Label className="text-xs" htmlFor="calendar-time">
+                    Time
+                  </Label>
+                  <Input
+                    className="h-10 text-base md:text-sm"
+                    id="calendar-time"
+                    onChange={(event) =>
+                      setDraft((current) => ({
+                        ...current,
+                        time: event.target.value,
+                      }))
+                    }
+                    required
+                    type="time"
+                    value={draft.time}
+                  />
+                </div>
+              </div>
+              <div className="grid min-w-0 gap-1.5">
+                <Label className="text-xs" htmlFor="calendar-remind">
+                  Reminder
+                </Label>
+                <select
+                  className="h-10 w-full rounded-lg border border-input bg-background px-3 text-base outline-none focus-visible:ring-2 focus-visible:ring-ring md:text-sm"
+                  id="calendar-remind"
+                  onChange={(event) =>
+                    setDraft((current) => ({
+                      ...current,
+                      remind: event.target.value,
+                    }))
+                  }
+                  value={draft.remind}
+                >
+                  {REMIND_OPTIONS.map((option) => (
+                    <option
+                      key={option.label}
+                      value={option.minutes === null ? "null" : option.minutes}
+                    >
+                      {option.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="grid min-w-0 gap-1.5">
+                <Label className="text-xs" htmlFor="calendar-notes">
+                  Notes
+                </Label>
+                <Input
+                  className="h-10 text-base md:text-sm"
+                  id="calendar-notes"
+                  maxLength={2000}
+                  onChange={(event) =>
+                    setDraft((current) => ({
+                      ...current,
+                      notes: event.target.value,
+                    }))
+                  }
+                  placeholder="Optional"
+                  value={draft.notes}
+                />
+              </div>
+              <Button className="h-10" disabled={saving} type="submit">
+                {saving ? "Saving…" : "Save event"}
+              </Button>
+            </form>
+          ) : null}
+
+          {dayItems.length === 0 ? (
+            <p className="rounded-lg border border-dashed border-border/70 px-3 py-4 text-center text-xs text-muted-foreground">
+              Nothing planned for this day.
+            </p>
+          ) : (
+            <ul className="flex flex-col divide-y divide-border/60">
+              {dayItems.map((item) => (
+                <li className="flex items-start gap-2.5 py-2" key={item.id}>
+                  <span className="w-12 shrink-0 pt-0.5 text-xs tabular-nums text-muted-foreground">
+                    {timeOf(item.at)}
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="flex items-center gap-1.5">
+                      {item.kind === "reminder" ? (
+                        <BellIcon className="size-3.5 shrink-0 text-muted-foreground" />
+                      ) : null}
+                      <span className="truncate text-sm font-medium">
+                        {item.title}
+                      </span>
+                    </span>
+                    {item.detail ? (
+                      <span
+                        className={cn(
+                          "mt-0.5 block whitespace-pre-wrap break-words text-xs",
+                          item.tone === "problem"
+                            ? "text-destructive"
+                            : "text-muted-foreground"
+                        )}
+                      >
+                        {item.detail}
+                      </span>
+                    ) : null}
+                  </span>
+                  {item.eventId ? (
+                    <Button
+                      aria-label={`Cancel ${item.title}`}
+                      className="h-8 shrink-0 px-2 text-xs text-muted-foreground"
+                      disabled={cancellingId === item.eventId}
+                      onClick={() => cancelEvent(item.eventId as string)}
+                      type="button"
+                      variant="ghost"
+                    >
+                      Cancel
+                    </Button>
+                  ) : (
+                    <Badge className="shrink-0 text-[10px]" variant="outline">
+                      Reminder
+                    </Badge>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+
+        <section className="min-w-0 rounded-xl border border-border/70 bg-card p-3 shadow-[var(--shadow-card)] sm:p-3.5">
+          <h3 className="mb-2 font-semibold text-sm">Next up</h3>
+          {nextUp.length === 0 ? (
+            <p className="text-xs text-muted-foreground">
+              No upcoming events. Add one, or ask Yed to plan it.
+            </p>
+          ) : (
+            <ul className="flex flex-col gap-2">
+              {nextUp.map((event) => (
+                <li
+                  className="flex items-center gap-2.5 text-sm"
+                  key={event.id}
+                >
+                  <CalendarDaysIcon className="size-3.5 shrink-0 text-muted-foreground" />
+                  <span className="min-w-0 flex-1 truncate">{event.title}</span>
+                  <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
+                    {dateOf(new Date(event.startsAt))}{" "}
+                    {timeOf(new Date(event.startsAt))}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+
+        {repeating.length ? (
+          <section className="min-w-0 rounded-xl border border-border/70 bg-card p-3 shadow-[var(--shadow-card)] sm:p-3.5">
+            <h3 className="mb-2 flex items-center gap-1.5 font-semibold text-sm">
+              <RepeatIcon className="size-3.5" /> Repeating checks
+            </h3>
+            <ul className="flex flex-col gap-2">
+              {repeating.map((reminder) => (
+                <li className="min-w-0 text-sm" key={reminder.id}>
+                  <span className="block truncate">{reminder.label}</span>
+                  <span className="block text-xs text-muted-foreground">
+                    {reminder.cron} (UTC)
+                    {reminder.firedAt
+                      ? ` · last ran ${new Date(reminder.firedAt).toLocaleString()}`
+                      : ""}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ) : null}
+      </div>
+    </div>
+  );
+}

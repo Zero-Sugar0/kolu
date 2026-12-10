@@ -11,6 +11,7 @@ import { getWorkbookData } from "@/lib/workbook/queries";
 const TABS: WorkbookTab[] = [
   "tasks",
   "plans",
+  "calendar",
   "memory",
   "knowledge",
   "activity",
@@ -45,6 +46,14 @@ export default async function Page({
         ...event,
         createdAt: event.createdAt.toISOString(),
       }))}
+      events={data.events.map((event) => ({
+        id: event.id,
+        notes: event.notes,
+        remindAt: event.remindAt?.toISOString() ?? null,
+        source: event.source,
+        startsAt: event.startsAt.toISOString(),
+        title: event.title,
+      }))}
       knowledge={knowledge.map((entry) => ({
         content: entry.content,
         id: entry.id,
@@ -73,6 +82,17 @@ export default async function Page({
           })),
       }))}
       proposals={proposals}
+      reminders={data.timers.map((timer) => ({
+        cron: timer.cron,
+        error: timer.error,
+        fireAt: timer.fireAt?.toISOString() ?? null,
+        firedAt: timer.firedAt?.toISOString() ?? null,
+        id: timer.id,
+        kind: timer.kind,
+        label: timer.label,
+        result: timer.result,
+        status: timer.status,
+      }))}
       tasks={data.tasks.map((item) => ({
         dueAt: item.dueAt?.toISOString() ?? null,
         id: item.id,

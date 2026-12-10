@@ -4,6 +4,7 @@ import type { ToolSet } from "ai";
 import { eventToolDecision } from "@/lib/agent-events/gate";
 import { DEFAULT_CHAT_MODEL } from "@/lib/ai/models";
 import { getAppsAgentTools } from "@/lib/ai/tools/apps";
+import { createCalendarTools } from "@/lib/ai/tools/calendar";
 import { createMissionTools } from "@/lib/ai/tools/missions";
 import { createTimerTools } from "@/lib/ai/tools/timers";
 import { nativeMissionTools } from "@/lib/missions/native-tools";
@@ -28,6 +29,7 @@ export async function buildEventTools({
   return {
     ...nativeMissionTools(userId, "UTC"),
     ...createTimerTools(userId, chatId),
+    ...createCalendarTools(userId, { chatId }),
     // Follow-ups that run over days are missions, so the event run can start one.
     ...createMissionTools(userId, { chatId, modelId: DEFAULT_CHAT_MODEL }),
     ...gatedAppTools,

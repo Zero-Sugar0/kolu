@@ -50,16 +50,21 @@ async function runCheck(timer: AgentTimer): Promise<string> {
   return text.trim() || "The check finished without a written summary.";
 }
 
-async function postToChat(timer: AgentTimer, text: string) {
-  // The check-in also reaches the owner's linked Slack, Telegram or iMessage, so it
-  // is not only in the web chat.
-  await postToOwnerChannel({
+// Returns where the message reached. A reminder or check is only "delivered" when it
+// reached the owner's preferred update channel or the chat it was set in.
+async function postToChat(
+  timer: AgentTimer,
+  text: string
+): Promise<{ channel: boolean; chat: boolean }> {
+  // The check-in also reaches the owner's linked Slack, Telegram, iMessage or
+  // WhatsApp, so it is not only in the web chat.
+  const channel = await postToOwnerChannel({
     scope: "timers",
     text: `${timer.label}\n\n${text}`.slice(0, 3000),
     userId: timer.userId,
   });
   if (!timer.chatId) {
-    return;
+    return { channel, chat: false };
   }
   await saveMessages({
     messages: [
@@ -73,7 +78,11 @@ async function postToChat(timer: AgentTimer, text: string) {
       },
     ],
   });
+  return { channel, chat: true };
 }
+
+const NOT_DELIVERED =
+  "Not delivered: no update channel is set for this account, and this timer was not set in a chat. Choose an update channel on the Channels page.";
 
 async function handler(request: Request) {
   const parsed = bodySchema.safeParse(await request.json().catch(() => null));
@@ -102,7 +111,17 @@ async function handler(request: Request) {
   try {
     const result =
       timer.kind === "reminder" ? timer.payload : await runCheck(timer);
-    await postToChat(timer, result);
+    const reached = await postToChat(timer, result);
+    if (!(reached.channel || reached.chat)) {
+      // Nothing reached the owner, so the timer is not marked as done. Its status
+      // shows the owner that it needs an update channel.
+      if (isRecurring) {
+        await recordRecurringRun(timer.id, { error: NOT_DELIVERED });
+      } else {
+        await finishTimer(timer.id, { error: NOT_DELIVERED, status: "failed" });
+      }
+      return Response.json({ delivered: false });
+    }
     if (isRecurring) {
       await recordRecurringRun(timer.id, { result });
     } else {

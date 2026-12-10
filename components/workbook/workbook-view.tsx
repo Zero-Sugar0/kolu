@@ -3,6 +3,7 @@
 import {
   ActivityIcon,
   BookOpenIcon,
+  CalendarDaysIcon,
   CheckCircle2Icon,
   CircleDashedIcon,
   CircleIcon,
@@ -18,6 +19,11 @@ import { SidebarToggle } from "@/components/chat/sidebar-toggle";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
+  type CalendarEventView,
+  CalendarPanel,
+  type ReminderView,
+} from "@/components/workbook/calendar-panel";
+import {
   KnowledgePanel,
   type KnowledgeProposal,
   type KnowledgeRow,
@@ -27,6 +33,7 @@ import { cn } from "@/lib/utils";
 export type WorkbookTab =
   | "tasks"
   | "plans"
+  | "calendar"
   | "memory"
   | "knowledge"
   | "activity";
@@ -70,6 +77,7 @@ const TABS: { id: WorkbookTab; label: string; icon: typeof ListChecksIcon }[] =
   [
     { icon: ListChecksIcon, id: "tasks", label: "Tasks" },
     { icon: TargetIcon, id: "plans", label: "Plans" },
+    { icon: CalendarDaysIcon, id: "calendar", label: "Calendar" },
     { icon: NotebookIcon, id: "memory", label: "Memory" },
     { icon: BookOpenIcon, id: "knowledge", label: "Answers" },
     { icon: ActivityIcon, id: "activity", label: "Activity" },
@@ -418,18 +426,22 @@ function ActivityList({ activity }: { activity: ActivityView[] }) {
 export function WorkbookView({
   activeTab,
   activity,
+  events = [],
   knowledge = [],
   memory,
   plans,
   proposals = [],
+  reminders = [],
   tasks,
 }: {
   activeTab: WorkbookTab;
   activity: ActivityView[];
+  events?: CalendarEventView[];
   knowledge?: KnowledgeRow[];
   memory: MemoryView[];
   plans: PlanView[];
   proposals?: KnowledgeProposal[];
+  reminders?: ReminderView[];
   tasks: TaskView[];
 }) {
   return (
@@ -485,6 +497,15 @@ export function WorkbookView({
               title="Plans"
             />
             <PlansList plans={plans} />
+          </>
+        ) : null}
+        {activeTab === "calendar" ? (
+          <>
+            <Heading
+              text="Planned events and reminders. Yed adds to this calendar when it plans something, and you can add your own."
+              title="Calendar"
+            />
+            <CalendarPanel events={events} reminders={reminders} />
           </>
         ) : null}
         {activeTab === "memory" ? (
