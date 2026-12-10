@@ -26,6 +26,11 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import {
+  ListPager,
+  PAGE_SIZE_MEETINGS,
+  pageOf,
+} from "@/components/ui/list-pager";
 import { SidebarTrigger } from "@/components/ui/sidebar";
 import { MEETING_MODELS, MEETING_VOICES } from "@/lib/meetings/options";
 import { cn, fetcher } from "@/lib/utils";
@@ -129,6 +134,8 @@ export function MeetingsPage() {
   const [leavingId, setLeavingId] = useState<string | null>(null);
   const [tabs, setTabs] = useState<Record<string, MeetingTab>>({});
   const meetings = data?.meetings ?? [];
+  const [meetingPage, setMeetingPage] = useState(1);
+  const meetingPaging = pageOf(meetings, meetingPage, PAGE_SIZE_MEETINGS);
   const activeCount = useMemo(
     () => meetings.filter((item) => isActive(item.status)).length,
     [meetings]
@@ -425,7 +432,7 @@ export function MeetingsPage() {
                 </div>
               ) : (
                 <div className="grid min-w-0 gap-2.5">
-                  {meetings.map((item) => {
+                  {meetingPaging.items.map((item) => {
                     const currentTab = tabs[item.id] ?? "activity";
                     const isTerminal = terminalStatuses.includes(item.status);
                     return (
@@ -588,6 +595,12 @@ export function MeetingsPage() {
                       </article>
                     );
                   })}
+                  <ListPager
+                    label="Recent meetings"
+                    onPage={setMeetingPage}
+                    page={meetingPaging.current}
+                    pageCount={meetingPaging.pageCount}
+                  />
                 </div>
               )}
             </section>
