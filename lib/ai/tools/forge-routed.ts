@@ -24,6 +24,9 @@ type RoutedSpec = {
   anyOf?: string[][];
   // Adds X-Treg-Route-Verify on calls that support it, so each hit is checked in the same call.
   verify?: boolean;
+  // Lets the caller ask for strict filtering (a place, a domain or a site:
+  // operator). Rows that do not match are then dropped by the gateway.
+  strict?: boolean;
 };
 
 const s = (help: string, required?: boolean): Field => ({
@@ -200,6 +203,7 @@ export const ROUTED: RoutedSpec[] = [
       title: s("Job title, such as Head of Sales."),
     },
     name: "findPeople",
+    strict: true,
     summary:
       "Search people by job title, company domain, location, keywords or name. Returns matching profiles and a next_cursor for more. Verify the addresses you find before outreach.",
   },
@@ -344,6 +348,7 @@ export const ROUTED: RoutedSpec[] = [
       q: s("The search query, exactly as a user would type it.", true),
     },
     name: "searchGoogle",
+    strict: true,
     summary:
       "Get Google's organic search results for a query, with the ranking of each result. Use it to see who ranks for a term.",
   },
@@ -356,7 +361,7 @@ export const ROUTED: RoutedSpec[] = [
     },
     name: "searchGoogleMaps",
     summary:
-      "Get Google Maps places for a query: names, addresses, ratings and review counts. Use it for local business lists.",
+      "Start here for any list of local businesses in a place, such as plumbers in Sydney or dentists in Accra. It returns each business's name, address, rating and review count. Use the other tools afterwards to check each one's phone, social pages, reviews and ads. Do not use people search for local business lists.",
   },
   {
     contract: "google.serp.news",
@@ -403,6 +408,7 @@ export const ROUTED: RoutedSpec[] = [
       q: s("The search query.", true),
     },
     name: "searchWeb",
+    strict: true,
     summary:
       "Search the open web and get matching pages with their titles, links and snippets. Use it to research a topic or find a source.",
   },
@@ -622,6 +628,20 @@ function answerOf(reply: Reply, costUsd: number) {
   };
 }
 
+function routeHeaders(
+  spec: RoutedSpec,
+  input: Record<string, unknown>
+): Record<string, string> | undefined {
+  const headers: Record<string, string> = {};
+  if (spec.verify && input.verify === true) {
+    headers["X-Treg-Route-Verify"] = "true";
+  }
+  if (spec.strict && input.strictFilters === true) {
+    headers["X-Treg-Route-Strict-Filters"] = "1";
+  }
+  return Object.keys(headers).length ? headers : undefined;
+}
+
 function buildTool(spec: RoutedSpec, userId: string) {
   const shape: Record<string, z.ZodType> = {};
   for (const [key, field] of Object.entries(spec.fields)) {
@@ -633,6 +653,14 @@ function buildTool(spec: RoutedSpec, userId: string) {
       .optional()
       .describe(
         "Check each hit in the same call (its own small charge). Read the verdict before sending to the address or number."
+      );
+  }
+  if (spec.strict) {
+    shape.strictFilters = z
+      .boolean()
+      .optional()
+      .describe(
+        "Drop rows that do not match the place, domain or site filter in the query. Use it when the filter must hold exactly."
       );
   }
   shape.maxCostUsd = z
@@ -676,10 +704,7 @@ function buildTool(spec: RoutedSpec, userId: string) {
           async (providerCapUsd) => {
             const reply = await call(`treg.${spec.contract}`, {
               body,
-              headers:
-                spec.verify && input.verify === true
-                  ? { "X-Treg-Route-Verify": "true" }
-                  : undefined,
+              headers: routeHeaders(spec, input),
               maxCostUsd: providerCapUsd,
             });
             return { providerCostUsd: reply.costUsd, value: reply };

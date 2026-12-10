@@ -151,7 +151,20 @@ const SEARCH_ALIASES: Array<{
   },
   {
     matches: (name) => name.startsWith("forge") || isForgeRouted(name),
-    terms: ["forge", "catalog", "lead", "enrich", "enrichment", "credits"],
+    terms: [
+      "forge",
+      "catalog",
+      "lead",
+      "enrich",
+      "enrichment",
+      "credits",
+      "local",
+      "places",
+      "maps",
+      "rating",
+      "reviews",
+      "business",
+    ],
   },
   {
     matches: (name) => name.startsWith("reach"),
