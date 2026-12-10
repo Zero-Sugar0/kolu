@@ -342,17 +342,26 @@ function ProviderCard({
           </span>
           <h3 className="font-medium">{details.label}</h3>
         </div>
-        <Badge variant={connectionCount > 0 || live ? "secondary" : "outline"}>
-          {connectionCount > 0
-            ? `Connected${connectionCount > 1 ? ` · ${connectionCount}` : ""}`
-            : live
-              ? "Bot live"
-              : status.error
-                ? "Needs attention"
-                : ready
-                  ? "Ready to link"
-                  : "Setup needed"}
-        </Badge>
+        <div className="flex items-center gap-2">
+          {provider === "whatsapp" ? (
+            <Badge className="text-[11px]" variant="outline">
+              Coming soon
+            </Badge>
+          ) : null}
+          <Badge
+            variant={connectionCount > 0 || live ? "secondary" : "outline"}
+          >
+            {connectionCount > 0
+              ? `Connected${connectionCount > 1 ? ` · ${connectionCount}` : ""}`
+              : live
+                ? "Bot live"
+                : status.error
+                  ? "Needs attention"
+                  : ready
+                    ? "Ready to link"
+                    : "Setup needed"}
+          </Badge>
+        </div>
       </div>
       <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
         {details.instructions}
@@ -361,7 +370,11 @@ function ProviderCard({
         <BotStatus provider={provider} status={status} />
       </div>
       <div className="mt-4 flex flex-wrap gap-2">
-        <Button disabled={isPending || !ready} onClick={link} size="sm">
+        <Button
+          disabled={isPending || !ready || provider === "whatsapp"}
+          onClick={link}
+          size="sm"
+        >
           <Link2Icon data-icon="inline-start" />
           Link {details.label}
         </Button>
