@@ -1,10 +1,7 @@
 import { type ToolSet, tool } from "ai";
 import { z } from "zod";
 import { call, clip, type Reply } from "@/lib/forge/sdk";
-import {
-  gateCatalogCall,
-  recordCatalogCharge,
-} from "@/lib/usage/catalog-credit";
+import { withCatalogCredit } from "@/lib/usage/catalog-credit";
 
 // Typed tools for the gateway's routed capabilities. Each one mirrors a contract
 // in the gateway's catalog: its identity groups (which fields name the subject),
@@ -673,20 +670,25 @@ function buildTool(spec: RoutedSpec, userId: string) {
           typeof input.maxCostUsd === "number"
             ? input.maxCostUsd
             : DEFAULT_MAX_COST_USD;
-        const gate = await gateCatalogCall(userId, asked);
-        if (!gate.ok) {
-          return { error: gate.error, ok: false, refused: true };
+        const credit = await withCatalogCredit(
+          userId,
+          asked,
+          async (providerCapUsd) => {
+            const reply = await call(`treg.${spec.contract}`, {
+              body,
+              headers:
+                spec.verify && input.verify === true
+                  ? { "X-Treg-Route-Verify": "true" }
+                  : undefined,
+              maxCostUsd: providerCapUsd,
+            });
+            return { providerCostUsd: reply.costUsd, value: reply };
+          }
+        );
+        if (!credit.ok) {
+          return { error: credit.error, ok: false, refused: true };
         }
-        const reply = await call(`treg.${spec.contract}`, {
-          body,
-          headers:
-            spec.verify && input.verify === true
-              ? { "X-Treg-Route-Verify": "true" }
-              : undefined,
-          maxCostUsd: gate.providerCapUsd,
-        });
-        const costUsd = await recordCatalogCharge(userId, reply.costUsd);
-        return answerOf(reply, costUsd);
+        return answerOf(credit.value, credit.costUsd);
       } catch (error) {
         return {
           error: error instanceof Error ? error.message : "The call failed.",

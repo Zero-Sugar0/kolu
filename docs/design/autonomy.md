@@ -1,54 +1,43 @@
-# Autonomy: departments, triggers and the daily report
+# Autonomy: departments, the machine, and what still asks
 
-Status: proposal for review. Trigger intake (section 2, read-only version) is built in the trigger-intake PR. The rest is still a proposal.
+This is how Yed acts today, and the one rule that should stay tight.
 
-## Where things stand
+## Departments
 
-- **Sub-agents are read-only.** Every specialist in `lib/ai/subagents/departments.ts` says it "cannot change any data", and Composio change requests are refused. There is no computer or sandbox specialist, so the agent cannot do hands-on work through a department.
-- **Composio triggers are not acted on.** `app/api/webhooks/composio/route.ts` checks the signature and returns `202 { received: true }`. The event is not stored and nothing runs. Trigger setup in `lib/app-events.ts` only lists and creates triggers.
-- **No daily report is scheduled.** `lib/business/report.ts` can build a report, but nothing runs it on a schedule. Recurring checks exist (`timerSet` with a cron, `lib/timers/service.ts`), but the user has to ask for one.
-- **Check-ins reach the chat only as a saved message.** `app/api/agent/callback/route.ts` writes the result to the chat row. A user who has the chat open does not see it until the page reloads.
-- **Stop is cooperative.** `run.cancel()` takes effect between steps. A tool call that is already running finishes first.
+The main agent hands work to a department with `delegate`. A manager can hand a part to its own specialists. A manager cannot hand work to another department. Forge and Reach are not on the research agents.
 
-## Proposed changes
+| Department | Does | Does not |
+| --- | --- | --- |
+| Research | Reads tasks, plans, the report, and memory. Can read connected apps. | Forge, Reach, the computer, calls, meetings, writes |
+| Lead | Finds people and companies with Forge and Reach | Calls, meetings, the computer |
+| Enrichment | Fills in and verifies email, phone, and profile with Forge and Reach | Sends the email, places the call |
+| Coding | Terminal, project files, processes, desktop. The machine runs without asking | Forge, Reach, calls, meetings |
+| Communication | Places a named call. Joins a meeting and talks live | Invents a number or a meeting link. Promises a price it was not given |
 
-### 1. An operations department with a computer specialist
+Forge and Reach bill included credits. Reach is 4,300+ endpoints. Forge chooses the provider and falls back. Neither is a subscription the owner buys beside Yed. The cost cap on a catalog call (default $0.50, hard max $5) is the spend guard. The department does not ask before a lookup inside that cap.
 
-- Add an `operations` department. Its specialists can use the sandbox and computer tools, with no folder restriction, because the sandbox is the agent's own machine.
-- Write actions are allowed by default. Each Composio or outside action is classed:
-  - **Act:** reversible or internal work (create a task, write a file, run a check). Runs without asking.
-  - **Confirm:** actions that send or spend (email, messages, purchases, calls). Runs only with a matching user rule. Otherwise the run halts and reports what it wanted to do.
-- The manager keeps the rule that every claim in a final answer must match a tool result.
+Composio stays on the main agent. It searches the app catalog and runs the action. Departments do not each grow a second copy of every app.
 
-### 2. Triggers handled by the agent
+## The machine
 
-- The webhook stores each verified event in a new `agent_event` table, keyed by `webhook-id` so a retry is ignored.
-- A stored event starts an agent run (a workflow run, so it is durable) with the trigger payload and the user's rules.
-- The run either acts (Act class) or halts and posts a question to the user's chat (Confirm class or unclear).
-- Every action is written to an action log: what ran, why, the result, and which event started it.
+The computer is the agent's. Coding, and the main agent, may create files, run commands, and drive the desktop without asking. That is not too aggressive. The machine does not spend the owner's money and does not message their customers.
 
-### 3. End-of-day report
+What should still wait:
 
-- A recurring timer per user, on a cron in the user's time zone, builds a digest from the action log, halted runs, open tasks and timer results.
-- The digest is posted to the user's chat and kept in the database, so it survives a reload.
+- A card payment. Already waits for approval.
+- Deleting the owner's memory or knowledge. Already waits.
+- A call or a meeting with no named person or link. The communication department is instructed not to invent one. Do not weaken that.
+- A mission that sends email, books, or commits terms with nobody watching. Today those run unless the owner turns asking on. Payments and deletions always ask. If outbound from a mission feels too open, change `send_outreach` and `book_meeting` in `DEFAULT_MISSION_RULES` from auto to ask, and let the owner switch a mission back to auto once they trust it. Do not put that ask on the computer.
 
-### 4. Live updates
+## What is already built
 
-- Check-ins, halts and digests push to an open chat through the existing data-stream channel, so they appear without a reload.
+- Composio triggers are verified, stored, and queued to an agent run (`app/api/webhooks/composio/route.ts`).
+- The daily check reviews the owner's tasks with a fixed tool list and messages the owner only when something needs them.
+- Missions run on their own between chats, with a state machine and an approval queue for the actions that must wait.
+- Durable chat is built. `DURABLE_CHAT=1` runs each model call and each tool call as its own step.
 
-### 5. Stop
+## Still open
 
-- Each step checks the run's abort signal before it starts, and long tool calls take the signal too. This makes Stop take effect after the step in progress, not only between steps.
-- Stop also cancels the run and clears any queued Confirm actions for it.
-
-## Not in this proposal
-
-- Phone calls (Twilio sub-accounts with Deepgram voice). Planned after the items above.
-- Changes to purchase approval, which already requires the user's approval.
-
-## Decisions needed
-
-1. Which actions are Act and which are Confirm by default? The proposal above is a starting point.
-2. Should a Confirm action halt the whole run, or only skip that one action?
-3. What time zone and time should the end-of-day digest use by default?
-4. Should trigger events be kept for how long, and who can read them?
+1. Should mission outreach and meeting-booking stay auto, or start as ask until the owner opts in?
+2. Should a refused action skip only that step, or stop the whole mission cycle?
+3. How long trigger events are kept, and who can read them.

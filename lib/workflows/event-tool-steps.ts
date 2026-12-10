@@ -1,5 +1,9 @@
 import { asSchema, type ToolSet } from "ai";
 import { eq } from "drizzle-orm";
+import {
+  eventApprovalParts,
+  isEventApproval,
+} from "@/lib/agent-events/approval-cards";
 import { buildEventTools } from "@/lib/agent-events/tools";
 import {
   getPreferredChannelForUser,
@@ -7,6 +11,7 @@ import {
 } from "@/lib/channels/bot";
 import { db, upsertMessage } from "@/lib/db/queries";
 import { composioTriggerEvent } from "@/lib/db/schema";
+import { listStandaloneApprovals } from "@/lib/missions/store";
 import { wakeMissionsForEvent } from "@/lib/missions/wake";
 import { deterministicUuid } from "@/lib/workflows/ids";
 import { withStepErrors } from "@/lib/workflows/step-errors";
@@ -160,24 +165,41 @@ export async function finishEventStep({
   // A replayed step must not write a second message or post to the channel
   // again. The row is "processed" or "failed" once an earlier attempt finished.
   const [previous] = await db
-    .select({ status: composioTriggerEvent.status })
+    .select({
+      createdAt: composioTriggerEvent.createdAt,
+      status: composioTriggerEvent.status,
+    })
     .from(composioTriggerEvent)
     .where(eq(composioTriggerEvent.id, eventId))
     .limit(1);
+  const approvalParts = previous
+    ? eventApprovalParts(
+        (await listStandaloneApprovals(userId, previous.createdAt)).filter(
+          (approval) => isEventApproval(approval, chatId)
+        )
+      )
+    : [];
   const alreadyFinished =
     previous?.status === "processed" || previous?.status === "failed";
 
-  if (reply !== undefined) {
+  if (reply !== undefined || approvalParts.length > 0) {
     await upsertMessage({
       message: {
         attachments: [],
         chatId,
         createdAt: new Date(),
         id: deterministicUuid(`event-message:${eventId}`),
-        parts: [{ text: `**${triggerSlug}**\n\n${reply}`, type: "text" }],
+        parts: [
+          ...(reply === undefined
+            ? []
+            : [{ text: `**${triggerSlug}**\n\n${reply}`, type: "text" }]),
+          ...approvalParts,
+        ] as never,
         role: "assistant",
       },
     });
+  }
+  if (reply !== undefined) {
     const preferredChannel = alreadyFinished
       ? null
       : await getPreferredChannelForUser(userId);

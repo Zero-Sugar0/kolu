@@ -12,10 +12,7 @@ import {
   teamTools,
   toolRequest,
 } from "@/lib/forge/sdk";
-import {
-  gateCatalogCall,
-  recordCatalogCharge,
-} from "@/lib/usage/catalog-credit";
+import { withCatalogCredit } from "@/lib/usage/catalog-credit";
 
 // Forge core tools: find a tool in the external catalog, read its price, call
 // it, watch a long task, and manage the team's own tools. Typed tools for each
@@ -55,25 +52,24 @@ export function createForgeTools(context: { chatId?: string; userId: string }) {
         "Call any tool in the external catalog by its id, or one of the team's own tools as 'toolname/path'. Use it when no typed tool fits. Pass query for URL parameters and body for a JSON body; the method defaults to GET, or POST with a body. The owner is charged twice the provider price, against included catalog credit. costUsd is that charge. The wallet balance is not available. maxCostUsd (default $0.50) is the most the provider price may be.",
       execute: async (input) => {
         try {
-          const gate = await gateCatalogCall(
+          const credit = await withCatalogCredit(
             context.userId,
-            input.maxCostUsd ?? DEFAULT_MAX_COST_USD
+            input.maxCostUsd ?? DEFAULT_MAX_COST_USD,
+            async (providerCapUsd) => {
+              const reply = await call(input.toolId, {
+                body: input.body,
+                idempotencyKey: input.idempotencyKey,
+                maxCostUsd: providerCapUsd,
+                method: input.method,
+                query: input.query,
+              });
+              return { providerCostUsd: reply.costUsd, value: reply };
+            }
           );
-          if (!gate.ok) {
-            return { error: gate.error, ok: false, refused: true };
+          if (!credit.ok) {
+            return { error: credit.error, ok: false, refused: true };
           }
-          const reply = await call(input.toolId, {
-            body: input.body,
-            idempotencyKey: input.idempotencyKey,
-            maxCostUsd: gate.providerCapUsd,
-            method: input.method,
-            query: input.query,
-          });
-          const costUsd = await recordCatalogCharge(
-            context.userId,
-            reply.costUsd
-          );
-          return replyOf(reply, costUsd);
+          return replyOf(credit.value, credit.costUsd);
         } catch (error) {
           return { error: errorMessage(error) };
         }

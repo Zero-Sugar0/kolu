@@ -1,11 +1,14 @@
 import "server-only";
 
+import { and, eq, gte, sql } from "drizzle-orm";
+import { db } from "@/lib/db/queries";
+import { usageEvent } from "@/lib/db/schema";
 import {
   CATALOG_CREDIT_USD,
   catalogCustomerChargeUsd,
   catalogProviderCap,
+  forgeCustomerPriceUsd,
 } from "@/lib/usage/rates";
-import { monthlyUsage, recordUsage } from "@/lib/usage/usage";
 
 // Included catalog credit for Forge and Reach together. It is not a card charge.
 // The agent is never told the wallet balance or how many dollars are left.
@@ -16,41 +19,95 @@ export const CATALOG_CREDIT_USED =
 export const CATALOG_CREDIT_SHORT =
   "This call does not fit in the catalog credit that is left, so it was not made. Nothing was charged to a card. The owner can see it on the usage page.";
 
-export async function catalogSpentUsd(userId: string) {
-  const rows = await monthlyUsage(userId);
-  return rows.find((row) => row.kind === "catalog_call")?.estimatedCostUsd ?? 0;
+export type CatalogCredit<T> =
+  | { ok: true; costUsd: number; value: T }
+  | { ok: false; error: string };
+
+function monthStart(now: Date = new Date()) {
+  return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
 }
 
-export async function gateCatalogCall(
+// Runs one catalog call inside the user's included monthly credit.
+//
+// The call's largest possible price is reserved before it runs, inside a
+// transaction that holds a lock on the user. A call that starts while another is
+// reserving waits for it, then sees the reserved amount. So calls running at the
+// same time cannot all spend the same remainder. Afterwards the reservation is
+// settled to the real price, or released when nothing was charged or the call
+// failed.
+export async function withCatalogCredit<T>(
+  userId: string,
+  askedProviderUsd: number,
+  run: (
+    providerCapUsd: number
+  ) => Promise<{ providerCostUsd: number | null; value: T }>
+): Promise<CatalogCredit<T>> {
+  const reserved = await reserveCatalogCredit(userId, askedProviderUsd);
+  if (!reserved.ok) {
+    return reserved;
+  }
+  let outcome: Awaited<ReturnType<typeof run>>;
+  try {
+    outcome = await run(reserved.providerCapUsd);
+  } catch (error) {
+    // The call failed, so nothing is owed for the reservation.
+    await settleReservation(reserved.id, 0);
+    throw error;
+  }
+  const costUsd = catalogCustomerChargeUsd(outcome.providerCostUsd);
+  await settleReservation(reserved.id, costUsd);
+  return { costUsd, ok: true, value: outcome.value };
+}
+
+function reserveCatalogCredit(
   userId: string,
   askedProviderUsd: number
-) {
-  const remainingUsd = Math.max(
-    0,
-    CATALOG_CREDIT_USD - (await catalogSpentUsd(userId))
-  );
-  const providerCapUsd = catalogProviderCap(remainingUsd, askedProviderUsd);
-  if (providerCapUsd === null) {
-    return { error: CATALOG_CREDIT_USED, ok: false as const };
-  }
-  return { ok: true as const, providerCapUsd };
+): Promise<
+  | { id: string; ok: true; providerCapUsd: number }
+  | { error: string; ok: false }
+> {
+  return db.transaction(async (tx) => {
+    // Held until this transaction commits, so reservations for one user run one
+    // at a time.
+    await tx.execute(
+      sql`select pg_advisory_xact_lock(hashtext(${`catalog:${userId}`}))`
+    );
+    const [spent] = await tx
+      .select({
+        total: sql<number>`coalesce(sum(${usageEvent.costUsd}), 0)::float`,
+      })
+      .from(usageEvent)
+      .where(
+        and(
+          eq(usageEvent.userId, userId),
+          eq(usageEvent.kind, "catalog_call"),
+          gte(usageEvent.createdAt, monthStart())
+        )
+      );
+    const remainingUsd = Math.max(0, CATALOG_CREDIT_USD - (spent?.total ?? 0));
+    const providerCapUsd = catalogProviderCap(remainingUsd, askedProviderUsd);
+    if (providerCapUsd === null) {
+      return { error: CATALOG_CREDIT_USED, ok: false as const };
+    }
+    const [row] = await tx
+      .insert(usageEvent)
+      .values({
+        costUsd: forgeCustomerPriceUsd(providerCapUsd),
+        kind: "catalog_call",
+        quantity: 1,
+        userId,
+      })
+      .returning({ id: usageEvent.id });
+    return { id: row.id, ok: true as const, providerCapUsd };
+  });
 }
 
-// Records the customer price (twice the provider cost). Returns that price so the
-// tool can show it. Returns 0 when the provider did not charge.
-export async function recordCatalogCharge(
-  userId: string,
-  providerCostUsd: number | null
-) {
-  const chargedUsd = catalogCustomerChargeUsd(providerCostUsd);
-  if (!(chargedUsd > 0)) {
-    return 0;
+// A zero cost removes the reservation, so a call that charged nothing spends no
+// credit. A positive cost replaces the reserved amount with the real price.
+async function settleReservation(id: string, costUsd: number) {
+  if (costUsd > 0) {
+    await db.update(usageEvent).set({ costUsd }).where(eq(usageEvent.id, id));
+    return;
   }
-  await recordUsage({
-    costUsd: chargedUsd,
-    kind: "catalog_call",
-    quantity: 1,
-    userId,
-  });
-  return chargedUsd;
+  await db.delete(usageEvent).where(eq(usageEvent.id, id));
 }

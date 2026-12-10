@@ -1,7 +1,10 @@
 import "server-only";
 
 import { randomUUID } from "node:crypto";
+import type { ToolSet } from "ai";
 import { getAppsAgentTools } from "@/lib/ai/tools/apps";
+import { createMeetingTools } from "@/lib/ai/tools/meetings";
+import { createVoiceCallTools } from "@/lib/ai/tools/voice-calls";
 import type { MissionApproval } from "@/lib/db/schema";
 import { applyKnowledgeProposal } from "@/lib/knowledge/store";
 
@@ -209,7 +212,13 @@ async function carryOutApprovedCall(row: MissionApproval): Promise<{
   if (typeof payload?.toolName !== "string") {
     return null;
   }
-  const tools = await getAppsAgentTools(row.userId);
+  // Calls and meeting joins are queued by sub-agents too, so an approved one runs
+  // from here with the same tools the agent would have used.
+  const tools: ToolSet = {
+    ...(await getAppsAgentTools(row.userId)),
+    ...createVoiceCallTools(row.userId),
+    ...createMeetingTools(row.userId),
+  };
   const tool = tools[payload.toolName];
   if (!tool?.execute) {
     return {
