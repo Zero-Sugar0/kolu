@@ -93,7 +93,7 @@ export function buildChatTools({
       : {}),
     ...(reachEnabled() ? createReachTools(userId) : {}),
     ...(supportsTools
-      ? createSubagentTools({ apps, modelId, providerOptions, userId })
+      ? createSubagentTools({ apps, chatId, modelId, providerOptions, userId })
       : {}),
     getWeather,
     renderChart,

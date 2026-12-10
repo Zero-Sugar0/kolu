@@ -35,11 +35,16 @@ export async function buildEventTools({
 }
 
 // Runs routine app actions at once. A payment or deletion is queued instead, and
-// the owner's approval carries it out once (see decideMissionApproval).
-function gateEventTool(
+// the owner's approval carries it out once (see decideMissionApproval). A tool
+// passed with queueAlways (a call, a meeting join) is queued every time.
+export function gateEventTool(
   userId: string,
   name: string,
-  definition: unknown
+  definition: unknown,
+  {
+    chatId = null,
+    queueAlways = false,
+  }: { chatId?: string | null; queueAlways?: boolean } = {}
 ): ToolSet[string] {
   const original = definition as ToolSet[string] & {
     execute?: (input: unknown, options: unknown) => Promise<unknown>;
@@ -48,13 +53,13 @@ function gateEventTool(
     ...original,
     execute: async (input: unknown, options: unknown) => {
       const { action, decision } = eventToolDecision(name, input);
-      if (decision === "run" || !original.execute) {
+      if ((decision === "run" && !queueAlways) || !original.execute) {
         return original.execute?.(input, options);
       }
       const approval = await createApproval({
         action,
         missionId: null,
-        payload: { input, toolName: name },
+        payload: { chatId, input, toolName: name },
         summary: `${name}: ${JSON.stringify(input).slice(0, 400)}`,
         userId,
       });

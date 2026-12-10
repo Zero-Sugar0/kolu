@@ -8,8 +8,8 @@ import {
   tool,
 } from "ai";
 import { z } from "zod";
+import { gateEventTool } from "@/lib/agent-events/tools";
 import { getLanguageModel } from "@/lib/ai/providers";
-import { readOnlyAppsTools } from "@/lib/ai/subagents/apps";
 import {
   AGENTS,
   type AgentSpec,
@@ -37,18 +37,25 @@ export type AgentDeps = {
   providerOptions?: SubagentProviderOptions;
   // Tests pass a mock model here. The app always uses the chat model.
   model?: LanguageModel;
-  // Composio tools for this user. Each agent gets only the read-only subset.
+  // Composio tools for this user. Research gets them. A payment or a deletion
+  // waits for the owner's approval; everything else runs.
   apps?: ToolSet;
+  // The chat the work belongs to, so an approval shows up there.
+  chatId?: string;
 };
+
+// Calls and meeting joins wait for the owner's approval every time. Chat and
+// leave inside a meeting, and everything else on the phone, run at once.
+const QUEUED_ALWAYS = new Set(["callPlace", "meetingJoin"]);
 
 export const AGENT_NAMES = AGENTS.map((agent) => agent.name) as [
   string,
   ...string[],
 ];
 
-// Research reads the business. Lead and enrichment get the catalogs. Coding gets
-// the machine. Communication gets calls and meetings. Apps stay read-only, and
-// only research gets them: Composio on the main agent is what runs app actions.
+// Research works the business's data. Lead and enrichment get the catalogs.
+// Coding gets the machine. Communication gets calls and meetings. Only research
+// gets the connected apps.
 function poolFor(department: DepartmentId, userId: string): ToolSet {
   if (department === "research") {
     return {
@@ -83,8 +90,35 @@ function pick(pool: ToolSet, names: readonly string[]): ToolSet {
   );
 }
 
+// Connected apps for research. A payment or a deletion is queued for the owner.
 function appTools(deps: AgentDeps): ToolSet {
-  return deps.apps ? readOnlyAppsTools(deps.apps) : {};
+  if (!deps.apps) {
+    return {};
+  }
+  return Object.fromEntries(
+    Object.entries(deps.apps).map(([name, definition]) => [
+      name,
+      gateEventTool(deps.userId, name, definition, {
+        chatId: deps.chatId ?? null,
+      }),
+    ])
+  );
+}
+
+// Queues each call and meeting join in the chat for approval. Other tools in the
+// pool are returned unchanged.
+function callTools(tools: ToolSet, deps: AgentDeps): ToolSet {
+  return Object.fromEntries(
+    Object.entries(tools).map(([name, definition]) => [
+      name,
+      QUEUED_ALWAYS.has(name)
+        ? gateEventTool(deps.userId, name, definition, {
+            chatId: deps.chatId ?? null,
+            queueAlways: true,
+          })
+        : definition,
+    ])
+  );
 }
 
 function modelFor(deps: AgentDeps) {
@@ -95,6 +129,9 @@ function toolsFor(spec: AgentSpec, deps: AgentDeps): ToolSet {
   const tools = pick(poolFor(spec.department, deps.userId), spec.tools);
   if (spec.department === "research") {
     return { ...tools, ...appTools(deps) };
+  }
+  if (spec.department === "communication") {
+    return callTools(tools, deps);
   }
   return tools;
 }

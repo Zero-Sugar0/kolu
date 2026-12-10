@@ -168,7 +168,7 @@ test("each specialist only has the tools its role needs", () => {
   assert.ok(!memory.includes("listTasks"));
 });
 
-test("research agents stay read-only and do not get Forge, Reach, the machine, or the phone", () => {
+test("research agents do not get Forge, Reach, the machine, or the phone", () => {
   const blocked = [
     "writeMemoryFile",
     "deleteMemoryFile",

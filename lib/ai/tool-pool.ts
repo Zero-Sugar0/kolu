@@ -41,18 +41,18 @@ export function isAlwaysOn(name: string) {
   );
 }
 
-const MAX_MATCHES = 40;
-const MAX_LISTED_MORE = 80;
-const MAX_HINT_LENGTH = 480;
+const MAX_MATCHES = 12;
+const MAX_LISTED_MORE = 30;
+// A hint is the name plus one short sentence. The full description and parameters
+// load with findTools, so the standing prompt stays small for every tool.
+const MAX_HINT_LENGTH = 120;
 
-// Enough of the description that the model can choose the tool without opening
-// it. Six sentences, then a hard cap. A one-line clip was hiding what tools do.
 export function toolHint(description: string | undefined) {
   const sentences = (description ?? "")
     .replace(/\s+/g, " ")
     .trim()
     .split(/(?<=\.)\s+/)
-    .slice(0, 6)
+    .slice(0, 1)
     .join(" ");
   return sentences.length > MAX_HINT_LENGTH
     ? `${sentences.slice(0, MAX_HINT_LENGTH - 1)}…`
