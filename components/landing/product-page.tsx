@@ -1,9 +1,4 @@
-import {
-  ArrowRightIcon,
-  ArrowUpRightIcon,
-  CheckIcon,
-  KeyRoundIcon,
-} from "lucide-react";
+import { ArrowUpRightIcon, CheckIcon, KeyRoundIcon } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 
@@ -127,65 +122,59 @@ const productAreas = [
 export function ProductPage() {
   return (
     <main className="yed-product" id="top">
-      <div className="landing-container">
-        <header className="landing-header">
-          <Link aria-label="Yed home" className="landing-brand" href="/">
-            <Image alt="" height={34} src="/yed-logo.png" width={34} />
-            <span>Yed</span>
-          </Link>
-          <nav aria-label="Main navigation" className="landing-nav">
-            <Link
-              aria-current="page"
-              className="landing-nav-link"
-              href="/product"
-            >
-              Product
-            </Link>
-            <Link className="landing-nav-link" href="/pricing">
-              Pricing
-            </Link>
-            <Link className="landing-nav-link" href="/login">
-              Sign in
-            </Link>
-            <Link className="landing-nav-cta" href="/register">
-              Get started <ArrowUpRightIcon aria-hidden="true" size={15} />
-            </Link>
-          </nav>
-        </header>
-
-        <section aria-labelledby="product-title" className="product-hero">
-          <p className="landing-eyebrow font-mono">THE YED BUSINESS AGENT</p>
-          <h1 className="text-balance" id="product-title">
-            Not another assistant. A teammate that gets things moving.
+      <div className="mx-auto w-full max-w-6xl px-5 md:px-8">
+        <section
+          aria-labelledby="product-title"
+          className="flex flex-col items-center pt-12 pb-14 text-center md:pt-20"
+        >
+          <p className="mb-5 font-mono text-secondary-foreground text-xs uppercase tracking-wide">
+            The Yed business agent
+          </p>
+          <h1
+            className="font-display text-balance text-5xl leading-[0.98] tracking-tight sm:text-7xl md:text-8xl"
+            id="product-title"
+          >
+            Not another assistant.
+            <span className="block text-muted-foreground">
+              A teammate that gets things moving.
+            </span>
           </h1>
-          <p>
+          <p className="mt-6 max-w-xl text-pretty text-base text-secondary-foreground leading-relaxed sm:text-lg">
             Yed brings research, business tools, conversations and long-running
             execution together—so you can delegate the work, not just ask about
             it. Built for business owners, founders, managers and solo
             entrepreneurs.
           </p>
-          <div className="product-hero-actions">
-            <Link className="landing-nav-cta" href="/register">
-              Put Yed to work <ArrowUpRightIcon aria-hidden="true" size={15} />
+          <div className="mt-9 flex flex-row flex-wrap items-center justify-center gap-3">
+            <Link
+              className="inline-flex min-h-11 items-center gap-2 rounded-full bg-foreground px-6 font-medium text-background text-sm transition-opacity hover:opacity-90"
+              href="/register"
+            >
+              Get started
+              <ArrowUpRightIcon aria-hidden="true" size={15} />
             </Link>
-            <Link className="product-text-link" href="/pricing">
-              Explore plans <ArrowRightIcon aria-hidden="true" size={15} />
+            <Link
+              className="inline-flex min-h-11 items-center rounded-full border border-border bg-card px-6 font-medium text-sm transition-colors hover:bg-accent"
+              href="/pricing"
+            >
+              See pricing
             </Link>
           </div>
-          <section aria-label="Yed platform scale" className="product-proof">
-            <div>
-              <strong>2,100+</strong>
-              <span>business tools</span>
-            </div>
-            <div>
-              <strong>4,300+</strong>
-              <span>action endpoints</span>
-            </div>
-            <div>
-              <strong>One agent</strong>
-              <span>across your workflow</span>
-            </div>
-          </section>
+        </section>
+
+        <section aria-label="Yed platform scale" className="product-proof">
+          <div>
+            <strong>2,100+</strong>
+            <span>business tools</span>
+          </div>
+          <div>
+            <strong>4,300+</strong>
+            <span>action endpoints</span>
+          </div>
+          <div>
+            <strong>One agent</strong>
+            <span>across your workflow</span>
+          </div>
         </section>
 
         <section
@@ -257,28 +246,6 @@ export function ProductPage() {
             </Link>
           </div>
         </section>
-
-        <footer className="landing-footer">
-          <div className="landing-footer-main">
-            <Link aria-label="Yed home" className="landing-brand" href="/">
-              <Image alt="" height={32} src="/yed-logo.png" width={32} />
-              <span>Yed</span>
-            </Link>
-            <p className="landing-footer-tagline">
-              Your business teammate—ready to research, act and follow through.
-            </p>
-            <nav aria-label="Footer navigation" className="landing-footer-nav">
-              <Link href="/">Home</Link>
-              <Link href="/product">Product</Link>
-              <Link href="/pricing">Pricing</Link>
-              <Link href="/login">Sign in</Link>
-            </nav>
-          </div>
-          <div className="landing-footer-meta font-mono">
-            <span>© 2026 Yed</span>
-            <Link href="#top">Back to top</Link>
-          </div>
-        </footer>
       </div>
     </main>
   );

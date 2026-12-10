@@ -1,49 +1,7 @@
 import { ArrowLeftIcon, ArrowUpRightIcon, CheckIcon } from "lucide-react";
-import Image from "next/image";
 import Link from "next/link";
 import { PlanCta } from "@/components/landing/plan-cta";
-import {
-  BROWSER_CREDIT_USD,
-  CALL_MINUTES,
-  MEETING_HOURS,
-  MISSION_CYCLES,
-} from "@/lib/billing/allowances";
-
-const plans = [
-  {
-    browserCredit: BROWSER_CREDIT_USD.starter,
-    calls: CALL_MINUTES.starter,
-    description: "For a focused start and a capable everyday teammate.",
-    featured: false,
-    id: "starter" as const,
-    meetings: MEETING_HOURS.starter,
-    missions: MISSION_CYCLES.starter,
-    name: "Starter",
-    price: "$59",
-  },
-  {
-    browserCredit: BROWSER_CREDIT_USD.growth,
-    calls: CALL_MINUTES.growth,
-    description: "For a busy business ready to hand off more of the work.",
-    featured: true,
-    id: "growth" as const,
-    meetings: MEETING_HOURS.growth,
-    missions: MISSION_CYCLES.growth,
-    name: "Growth",
-    price: "$199",
-  },
-  {
-    browserCredit: BROWSER_CREDIT_USD.business,
-    calls: CALL_MINUTES.business,
-    description: "For teams with bigger goals and more work in motion.",
-    featured: false,
-    id: "business" as const,
-    meetings: MEETING_HOURS.business,
-    missions: MISSION_CYCLES.business,
-    name: "Business",
-    price: "$449",
-  },
-];
+import { plans } from "@/components/landing/plans";
 
 const included = [
   "Business teammate for planning and day-to-day work",
@@ -60,46 +18,28 @@ export function PricingPage({
 }) {
   return (
     <main className="yed-pricing" id="top">
-      <div className="landing-container">
-        <header className="landing-header">
-          <Link aria-label="Yed home" className="landing-brand" href="/">
-            <Image alt="" height={34} src="/yed-logo.png" width={34} />
-            <span>Yed</span>
-          </Link>
-          <nav aria-label="Main navigation" className="landing-nav">
-            <Link
-              className="landing-nav-link landing-nav-optional"
-              href="/product"
-            >
-              Product
-            </Link>
-            <Link
-              aria-current="page"
-              className="landing-nav-link"
-              href="/pricing"
-            >
-              Pricing
-            </Link>
-            <Link className="landing-nav-link" href="/login">
-              Sign in
-            </Link>
-            <Link className="landing-nav-cta" href="/register">
-              Get started <ArrowUpRightIcon aria-hidden="true" size={15} />
-            </Link>
-          </nav>
-        </header>
-
-        <section aria-labelledby="pricing-title" className="pricing-intro">
-          <Link className="pricing-back-link" href="/">
+      <div className="mx-auto w-full max-w-6xl px-5 md:px-8">
+        <section
+          aria-labelledby="pricing-title"
+          className="flex flex-col items-center pt-12 pb-10 text-center md:pt-20"
+        >
+          <Link
+            className="mb-8 inline-flex items-center gap-1.5 text-secondary-foreground text-sm transition-colors hover:text-foreground"
+            href="/"
+          >
             <ArrowLeftIcon aria-hidden="true" size={14} /> Back to Yed
           </Link>
-          <p className="landing-eyebrow font-mono">
+          <p className="mb-5 text-xs uppercase tracking-wide text-secondary-foreground">
             Clear plans. Room to grow.
           </p>
-          <h1 className="text-balance" id="pricing-title">
-            Choose your pace.
+          <h1
+            className="font-display text-balance text-5xl leading-[0.98] tracking-tight sm:text-7xl md:text-8xl"
+            id="pricing-title"
+          >
+            Choose your
+            <span className="block text-muted-foreground">pace.</span>
           </h1>
-          <p className="pricing-intro-copy">
+          <p className="mt-6 max-w-xl text-pretty text-base leading-relaxed text-secondary-foreground sm:text-lg">
             Start with the teammate your business needs today. Add more capacity
             as your goals get bigger.
           </p>
@@ -204,28 +144,6 @@ export function PricingPage({
             Meet Yed <ArrowUpRightIcon aria-hidden="true" size={14} />
           </Link>
         </aside>
-
-        <footer className="landing-footer">
-          <div className="landing-footer-main">
-            <Link aria-label="Yed home" className="landing-brand" href="/">
-              <Image alt="" height={32} src="/yed-logo.png" width={32} />
-              <span>Yed</span>
-            </Link>
-            <p className="landing-footer-tagline">
-              Your business teammate, ready for the work ahead.
-            </p>
-            <nav aria-label="Footer navigation" className="landing-footer-nav">
-              <Link href="/product">Product</Link>
-              <Link href="/#capabilities">Capabilities</Link>
-              <Link href="/login">Sign in</Link>
-              <Link href="/register">Get started</Link>
-            </nav>
-          </div>
-          <div className="landing-footer-meta font-mono">
-            <span>© 2026 Yed</span>
-            <Link href="#top">Back to top</Link>
-          </div>
-        </footer>
       </div>
     </main>
   );
