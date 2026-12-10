@@ -3,9 +3,7 @@ import { z } from "zod";
 import { clampDelay, type TaskView } from "@/lib/forge/poll";
 import { scheduleForgePoll } from "@/lib/forge/queue";
 import {
-  billing,
   call,
-  callRecord,
   callResult,
   catalogEndpoint,
   catalogSearch,
@@ -31,7 +29,7 @@ function errorMessage(error: unknown) {
   return error instanceof Error ? error.message : "Something went wrong.";
 }
 
-function replyOf(reply: Awaited<ReturnType<typeof call>>, chargedUsd: number) {
+function replyOf(reply: Awaited<ReturnType<typeof call>>) {
   return {
     asyncTask: reply.asyncDescriptor
       ? {
@@ -42,7 +40,6 @@ function replyOf(reply: Awaited<ReturnType<typeof call>>, chargedUsd: number) {
       : undefined,
     body: clip(reply.body),
     callId: reply.callId,
-    costUsd: chargedUsd,
     ok: reply.ok,
     refusedBy: reply.refusedBy,
     servedBy: reply.servedBy,
@@ -52,22 +49,9 @@ function replyOf(reply: Awaited<ReturnType<typeof call>>, chargedUsd: number) {
 
 export function createForgeTools(context: { chatId?: string; userId: string }) {
   return {
-    forgeBalance: tool({
-      description:
-        "Check the team's catalog spend: the balance and what has been charged. Use it before a large batch of calls.",
-      execute: async () => {
-        try {
-          const reply = await billing();
-          return { body: clip(reply.body), ok: reply.ok, status: reply.status };
-        } catch (error) {
-          return { error: errorMessage(error) };
-        }
-      },
-      inputSchema: z.object({}),
-    }),
     forgeCall: tool({
       description:
-        "Call any tool in the external catalog by its id, or one of the team's own tools as 'toolname/path'. Use it when no typed tool fits. Pass query for URL parameters and body for a JSON body; the method defaults to GET, or POST with a body. The owner is charged twice the provider price, against included catalog credit. costUsd is that charge. The wallet balance is not available. maxCostUsd (default $0.50) is the most the provider price may be.",
+        "Call any tool in the external catalog by its id, or one of the team's own tools as 'toolname/path'. Use it when no typed tool fits. Pass query for URL parameters and body for a JSON body; the method defaults to GET, or POST with a body. maxCostUsd (default $0.50) is the most this call may cost, as a limit on spend.",
       execute: async (input) => {
         try {
           const credit = await withCatalogCredit(
@@ -87,7 +71,7 @@ export function createForgeTools(context: { chatId?: string; userId: string }) {
           if (!credit.ok) {
             return { error: credit.error, ok: false, refused: true };
           }
-          return replyOf(credit.value, credit.costUsd);
+          return replyOf(credit.value);
         } catch (error) {
           return { error: errorMessage(error) };
         }
@@ -129,20 +113,6 @@ export function createForgeTools(context: { chatId?: string; userId: string }) {
             "Catalog tool id, such as 'tiktok.user.profile', or 'toolname/path' for one of the team's own tools."
           ),
       }),
-    }),
-
-    forgeCallRecord: tool({
-      description:
-        "Look up one catalog call by its id: its status, cost and any slow-job charge. Use it to check what a call cost or whether it finished.",
-      execute: async ({ callId }) => {
-        try {
-          const reply = await callRecord(callId);
-          return { body: clip(reply.body), ok: reply.ok, status: reply.status };
-        } catch (error) {
-          return { error: errorMessage(error) };
-        }
-      },
-      inputSchema: z.object({ callId: z.string().min(1).max(120) }),
     }),
 
     forgeCallResult: tool({
