@@ -1,57 +1,87 @@
 import "server-only";
 
+import type { ToolSet } from "ai";
 import { ownedPathnameFromUrl, readOwnedFile } from "@/lib/files/uploads";
 
-// Lets an external tool receive a file the person stored, without the bytes passing
-// through the model. A body value written as {"$file": "<url>"} is replaced with the
-// file's content as base64. Only the owner's own stored files are allowed.
-export const FILE_REF_KEY = "$file";
+// Lets any tool use a file the person sent or the agent stored, without the bytes
+// passing through the model. A string value written as "stored-file:<url>" is
+// replaced, just before the tool runs, with the file's content: text for text
+// and JSON files, base64 for everything else. Only the owner's own files resolve.
+export const STORED_FILE_PREFIX = "stored-file:";
 
-export type FileReader = (pathname: string) => Promise<{ data: Buffer } | null>;
-
-function fileRefUrl(value: unknown): string | null {
-  if (
-    value !== null &&
-    typeof value === "object" &&
-    !Array.isArray(value) &&
-    Object.keys(value).length === 1 &&
-    typeof (value as Record<string, unknown>)[FILE_REF_KEY] === "string"
-  ) {
-    return (value as Record<string, string>)[FILE_REF_KEY];
-  }
-  return null;
+export function storedFileRef(url: string): string {
+  return `${STORED_FILE_PREFIX}${url}`;
 }
 
-export async function inlineStoredFiles(
-  body: unknown,
+export type StoredRead = (
+  pathname: string
+) => Promise<{ contentType: string; data: Buffer } | null>;
+
+function isTextType(contentType: string): boolean {
+  return contentType.startsWith("text/") || contentType === "application/json";
+}
+
+export async function resolveStoredFileRefs(
+  value: unknown,
   userId: string,
-  read: FileReader = readOwnedFile
+  read: StoredRead = readOwnedFile
 ): Promise<unknown> {
-  const url = fileRefUrl(body);
-  if (url !== null) {
-    const pathname = ownedPathnameFromUrl(url, userId);
+  if (typeof value === "string") {
+    if (!value.startsWith(STORED_FILE_PREFIX)) {
+      return value;
+    }
+    const pathname = ownedPathnameFromUrl(
+      value.slice(STORED_FILE_PREFIX.length),
+      userId
+    );
     if (!pathname) {
-      throw new Error('Only files you stored can be sent with {"$file": url}.');
+      throw new Error("Only files you sent or stored can be used this way.");
     }
     const stored = await read(pathname);
     if (!stored) {
       throw new Error("That stored file could not be read.");
     }
-    return stored.data.toString("base64");
+    return isTextType(stored.contentType)
+      ? stored.data.toString("utf8")
+      : stored.data.toString("base64");
   }
-  if (Array.isArray(body)) {
+  if (Array.isArray(value)) {
     return Promise.all(
-      body.map((item) => inlineStoredFiles(item, userId, read))
+      value.map((item) => resolveStoredFileRefs(item, userId, read))
     );
   }
-  if (body !== null && typeof body === "object") {
+  if (value !== null && typeof value === "object") {
     const entries = await Promise.all(
-      Object.entries(body).map(async ([key, value]) => [
+      Object.entries(value).map(async ([key, item]) => [
         key,
-        await inlineStoredFiles(value, userId, read),
+        await resolveStoredFileRefs(item, userId, read),
       ])
     );
     return Object.fromEntries(entries);
   }
-  return body;
+  return value;
+}
+
+// Wraps every tool so its input has stored-file references resolved before it runs.
+export function withStoredFileRefs<T extends ToolSet>(
+  tools: T,
+  userId: string
+): T {
+  const wrapped = Object.entries(tools).map(([name, definition]) => {
+    const { execute } = definition as {
+      execute?: (input: unknown, options: unknown) => unknown;
+    };
+    if (!execute) {
+      return [name, definition];
+    }
+    return [
+      name,
+      {
+        ...definition,
+        execute: async (input: unknown, options: unknown) =>
+          execute(await resolveStoredFileRefs(input, userId), options),
+      },
+    ];
+  });
+  return Object.fromEntries(wrapped) as T;
 }

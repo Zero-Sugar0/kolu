@@ -33,6 +33,7 @@ import { createTimerTools } from "@/lib/ai/tools/timers";
 import { updateDocument } from "@/lib/ai/tools/update-document";
 import { renderChart, renderDiagram } from "@/lib/ai/tools/visualizations";
 import { createVoiceCallTools } from "@/lib/ai/tools/voice-calls";
+import { withStoredFileRefs } from "@/lib/files/body-files";
 import { forgeEnabled } from "@/lib/forge/sdk";
 import { createProactiveTools } from "@/lib/proactive/tools";
 import { reachEnabled } from "@/lib/reach/sdk";
@@ -108,5 +109,5 @@ export function buildChatTools({
     requestSuggestions: requestSuggestions({ dataStream, modelId, session }),
     updateDocument: updateDocument({ dataStream, modelId, session }),
   };
-  return toolsForUserType(tools, context.userType);
+  return toolsForUserType(withStoredFileRefs(tools, userId), context.userType);
 }

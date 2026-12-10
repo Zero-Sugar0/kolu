@@ -1,6 +1,5 @@
 import { type ToolSet, tool } from "ai";
 import { z } from "zod";
-import { inlineStoredFiles } from "@/lib/files/body-files";
 import { clampDelay, type TaskView } from "@/lib/forge/poll";
 import { scheduleForgePoll } from "@/lib/forge/queue";
 import {
@@ -52,16 +51,15 @@ export function createForgeTools(context: { chatId?: string; userId: string }) {
   return {
     forgeCall: tool({
       description:
-        "Call any tool in the external catalog by its id, or one of the team's own tools as 'toolname/path'. Use it when no typed tool fits. Pass query for URL parameters and body for a JSON body; the method defaults to GET, or POST with a body. To send a file the person stored (such as an image from sendFile), put {\"$file\": url} where the tool expects the file's content; it is replaced with the file's bytes as base64. Only the person's own files can be used. maxCostUsd (default $0.50) is the most this call may cost, as a limit on spend.",
+        "Call any tool in the external catalog by its id, or one of the team's own tools as 'toolname/path'. Use it when no typed tool fits. Pass query for URL parameters and body for a JSON body; the method defaults to GET, or POST with a body. To send a file the person sent or stored, such as an image, put the string 'stored-file:' followed by its url where a value expects the file's content; it is replaced with the file before the call. maxCostUsd (default $0.50) is the most this call may cost, as a limit on spend.",
       execute: async (input) => {
         try {
           const credit = await withCatalogCredit(
             context.userId,
             input.maxCostUsd ?? DEFAULT_MAX_COST_USD,
             async (providerCapUsd) => {
-              const body = await inlineStoredFiles(input.body, context.userId);
               const reply = await call(input.toolId, {
-                body,
+                body: input.body,
                 idempotencyKey: input.idempotencyKey,
                 maxCostUsd: providerCapUsd,
                 method: input.method,
@@ -83,7 +81,7 @@ export function createForgeTools(context: { chatId?: string; userId: string }) {
           .unknown()
           .optional()
           .describe(
-            "JSON request body, as the tool's parameters require. Use {\"$file\": url} for a stored file's content."
+            "JSON request body, as the tool's parameters require. A string value 'stored-file:<url>' is replaced with that file's content."
           ),
         idempotencyKey: z
           .string()

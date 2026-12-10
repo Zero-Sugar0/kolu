@@ -147,20 +147,33 @@ export async function inlineUploadedFiles(
   messages: ChatMessage[],
   userId: string
 ): Promise<ChatMessage[]> {
-  const urls: string[] = [];
+  // Only the newest message's files go to the model as bytes. Earlier files are
+  // listed by name and reference, so an image is not re-sent on every turn.
+  let latest = -1;
   for (let index = messages.length - 1; index >= 0; index -= 1) {
-    for (const part of messages[index].parts) {
-      if (part.type === "file") {
-        urls.push(part.url);
-      }
+    if (messages[index].role === "user") {
+      latest = index;
+      break;
     }
   }
+  const urls =
+    latest < 0
+      ? []
+      : messages[latest].parts.flatMap((part) =>
+          part.type === "file" ? [part.url] : []
+        );
   const inlined = await inlineFileUrls(urls, userId);
-  return messages.map((message) => ({
+  return messages.map((message, index) => ({
     ...message,
     parts: message.parts.map((part) => {
       if (part.type !== "file" || !isOwnedFileUrl(part.url)) {
         return part;
+      }
+      if (index !== latest) {
+        return {
+          text: `[Earlier attachment: ${part.filename ?? "file"} (${part.mediaType}). To use it in a tool, pass "stored-file:${part.url}" where a value expects the file's content.]`,
+          type: "text" as const,
+        };
       }
       const data = inlined.get(part.url);
       if (data === null) {
