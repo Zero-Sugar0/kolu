@@ -59,6 +59,7 @@ import {
 } from "@/lib/db/queries";
 import type { DBMessage } from "@/lib/db/schema";
 import { YedError } from "@/lib/errors";
+import { withLatestScreenshot } from "@/lib/files/screenshots";
 import { inlineUploadedFiles } from "@/lib/files/uploads";
 import { checkIpRateLimit } from "@/lib/ratelimit";
 import type { ChatMessage, WaitingStatusData } from "@/lib/types";
@@ -612,9 +613,15 @@ export async function POST(request: Request) {
               url: errorDetails.url,
             });
           },
-          prepareStep: supportsTools
-            ? poolPrepareStep(tools)
-            : () => ({ activeTools: [] }),
+          prepareStep: async (step) => ({
+            ...(supportsTools
+              ? poolPrepareStep(tools)(step)
+              : { activeTools: [] }),
+            messages: await withLatestScreenshot(
+              step.messages,
+              session.user.id
+            ),
+          }),
           providerOptions,
           stopWhen: isStepCount(12),
           telemetry: {
