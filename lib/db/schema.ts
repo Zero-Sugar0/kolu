@@ -1226,3 +1226,23 @@ export const usageEvent = pgTable(
     index("UsageEvent_userId_createdAt_idx").on(table.userId, table.createdAt),
   ]
 );
+
+// A message the person sent while the agent was still answering. The reply stream
+// takes it in at the next model step; one that arrives too late is sent as the
+// next message instead.
+export const chatSteer = pgTable(
+  "ChatSteer",
+  {
+    chatId: uuid("chatId")
+      .notNull()
+      .references(() => chat.id, { onDelete: "cascade" }),
+    consumedAt: timestamp("consumedAt", { withTimezone: true }),
+    createdAt: timestamp("createdAt").notNull().defaultNow(),
+    id: uuid("id").primaryKey().notNull().defaultRandom(),
+    text: text("text").notNull(),
+    userId: uuid("userId")
+      .notNull()
+      .references(() => user.id),
+  },
+  (table) => [index("ChatSteer_chatId_idx").on(table.chatId, table.consumedAt)]
+);

@@ -43,6 +43,7 @@ import {
   listMemoryFiles,
 } from "@/lib/business/memory-files";
 import { getUserTimeZone, setUserTimeZone } from "@/lib/business/store";
+import { takeSteers } from "@/lib/chat/steer";
 import { isProductionEnvironment } from "@/lib/constants";
 import {
   createStreamId,
@@ -613,15 +614,33 @@ export async function POST(request: Request) {
               url: errorDetails.url,
             });
           },
-          prepareStep: async (step) => ({
-            ...(supportsTools
-              ? poolPrepareStep(tools)(step)
-              : { activeTools: [] }),
-            messages: await withLatestScreenshot(
-              step.messages,
-              session.user.id
-            ),
-          }),
+          prepareStep: async (step) => {
+            // Messages the person sent during this reply join the conversation
+            // here, at the start of the next model step.
+            const steered = await takeSteers({
+              chatId: id,
+              userId: session.user.id,
+            });
+            const stepMessages =
+              steered.length > 0
+                ? [
+                    ...step.messages,
+                    ...steered.map((row) => ({
+                      content: [{ text: row.text, type: "text" as const }],
+                      role: "user" as const,
+                    })),
+                  ]
+                : step.messages;
+            return {
+              ...(supportsTools
+                ? poolPrepareStep(tools)(step)
+                : { activeTools: [] }),
+              messages: await withLatestScreenshot(
+                stepMessages,
+                session.user.id
+              ),
+            };
+          },
           providerOptions,
           stopWhen: isStepCount(12),
           telemetry: {

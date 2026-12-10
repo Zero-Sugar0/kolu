@@ -5,6 +5,7 @@ import type { ChatToolContext } from "@/lib/ai/chat-tools";
 import { withToolFinderFor } from "@/lib/ai/guest-tools";
 import { formatModelError } from "@/lib/ai/model-errors";
 import { chuskyApprovalRules } from "@/lib/ai/tools/chuskybrowser/approval-rules";
+import { takeSteersStep } from "@/lib/workflows/steer-steps";
 import {
   bridgeToolManifest,
   type ToolManifestEntry,
@@ -52,9 +53,28 @@ export async function durableChatTurn(input: DurableChatInput) {
     // would otherwise fail with NoSuchToolError, and the SDK cannot repair that
     // call from inside a workflow: a repair callback is not serializable. The
     // cost is larger tool schemas on each step.
-    prepareStep: () => ({
-      activeTools: Object.keys(tools),
-    }),
+    // Messages the person sent during this turn are added here, at the start of
+    // the next model step, the same as on the legacy path.
+    prepareStep: async ({ messages }) => {
+      const steered = await takeSteersStep({
+        chatId: input.context.chatId,
+        userId: input.context.userId,
+      });
+      return {
+        activeTools: Object.keys(tools),
+        ...(steered.length > 0
+          ? {
+              messages: [
+                ...messages,
+                ...steered.map((row) => ({
+                  content: [{ text: row.text, type: "text" as const }],
+                  role: "user" as const,
+                })),
+              ],
+            }
+          : {}),
+      };
+    },
     providerOptions: input.context.providerOptions as never,
     // Purchases wait for the user. The run stops at the request, and the answer
     // comes back as a new turn (see the chat route).

@@ -44,8 +44,9 @@ import {
   DEFAULT_CHAT_MODEL,
   type ModelCapabilities,
 } from "@/lib/ai/models";
+import { drainLeftoverSteers, sendSteer } from "@/lib/chat/steer-client";
 import type { Attachment, ChatMessage } from "@/lib/types";
-import { cn } from "@/lib/utils";
+import { cn, generateUUID } from "@/lib/utils";
 import {
   PromptInput,
   PromptInputFooter,
@@ -57,6 +58,7 @@ import { Button } from "../ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip";
 import { DictationBar, MicButton, useDictation } from "./dictation";
 import { PaperclipIcon, StopIcon } from "./icons";
+import { MessageQueue, type QueuedMessage } from "./message-queue";
 import { PreviewAttachment } from "./preview-attachment";
 import {
   type SlashCommand,
@@ -232,6 +234,22 @@ function PureMultimodalInput({
     [chatId, resolvedTheme, router, setInput, setMessages, setTheme]
   );
 
+  // While the agent answers, a new message waits in the queue above the input. It
+  // is sent when the reply ends, or at once when the person chooses Send now.
+  const busy = status === "submitted" || status === "streaming";
+  const [queue, setQueue] = useState<QueuedMessage[]>([]);
+  const queueRef = useRef(queue);
+  queueRef.current = queue;
+  const steersSentRef = useRef(0);
+  const firingRef = useRef(false);
+
+  // A new chat starts with an empty queue.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: chatId is the trigger
+  useEffect(() => {
+    setQueue([]);
+    steersSentRef.current = 0;
+  }, [chatId]);
+
   const submitForm = useCallback(() => {
     window.history.pushState(
       {},
@@ -239,21 +257,31 @@ function PureMultimodalInput({
       `${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/chat/${chatId}`
     );
 
-    sendMessage({
-      parts: [
-        ...attachments.map((attachment) => ({
-          mediaType: attachment.contentType,
-          name: attachment.name,
-          type: "file" as const,
-          url: attachment.url,
-        })),
+    const parts = [
+      ...attachments.map((attachment) => ({
+        mediaType: attachment.contentType,
+        name: attachment.name,
+        type: "file" as const,
+        url: attachment.url,
+      })),
+      {
+        text: input,
+        type: "text" as const,
+      },
+    ];
+    if (busy) {
+      setQueue((current) => [
+        ...current,
         {
-          text: input,
-          type: "text",
+          attachments,
+          id: generateUUID(),
+          parts,
+          text: input.trim(),
         },
-      ],
-      role: "user",
-    });
+      ]);
+    } else {
+      sendMessage({ parts, role: "user" });
+    }
 
     setAttachments([]);
     setLocalStorageInput("");
@@ -266,12 +294,94 @@ function PureMultimodalInput({
     input,
     setInput,
     attachments,
+    busy,
     sendMessage,
     setAttachments,
     setLocalStorageInput,
     width,
     chatId,
   ]);
+
+  // Sends a queued message now. While the reply runs, it is handed to the reply;
+  // if that fails, it goes back to the front of the queue.
+  const sendQueuedNow = useCallback(
+    async (item: QueuedMessage) => {
+      setQueue((current) => current.filter((entry) => entry.id !== item.id));
+      if (!busy) {
+        sendMessage({ parts: item.parts, role: "user" });
+        return;
+      }
+      steersSentRef.current += 1;
+      const id = await sendSteer(chatId, item.text);
+      if (!id) {
+        steersSentRef.current -= 1;
+        setQueue((current) => [item, ...current]);
+        toast.error(
+          "That message could not be sent now. It is back in the queue."
+        );
+        return;
+      }
+      // Shown now under the id the server saved it with. The reply takes it in at
+      // its next step, so the reply that follows answers it.
+      setMessages((current) => [
+        ...current,
+        { id, parts: [{ text: item.text, type: "text" }], role: "user" },
+      ]);
+    },
+    [busy, chatId, sendMessage, setMessages]
+  );
+
+  const editQueued = useCallback(
+    (item: QueuedMessage) => {
+      setQueue((current) => current.filter((entry) => entry.id !== item.id));
+      setInput(item.text);
+      setAttachments(item.attachments);
+      textareaRef.current?.focus();
+    },
+    [setAttachments, setInput]
+  );
+
+  const cancelQueued = useCallback((item: QueuedMessage) => {
+    setQueue((current) => current.filter((entry) => entry.id !== item.id));
+  }, []);
+
+  // When a reply ends: first any message the reply did not reach, then the next
+  // queued message. One at a time, so each reply answers its own message.
+  useEffect(() => {
+    if (busy || (status !== "ready" && status !== "error")) {
+      return;
+    }
+    if (firingRef.current) {
+      return;
+    }
+    firingRef.current = true;
+    (async () => {
+      try {
+        if (steersSentRef.current > 0) {
+          steersSentRef.current = 0;
+          const leftover = await drainLeftoverSteers(chatId);
+          if (leftover) {
+            // Replace the shown copies with one message, sent as the next turn.
+            setMessages((current) =>
+              current.filter((entry) => !leftover.ids.includes(entry.id))
+            );
+            sendMessage({
+              parts: [{ text: leftover.text, type: "text" }],
+              role: "user",
+            });
+            return;
+          }
+        }
+        const [next, ...rest] = queueRef.current;
+        if (next) {
+          setQueue(rest);
+          sendMessage({ parts: next.parts, role: "user" });
+        }
+      } finally {
+        firingRef.current = false;
+      }
+    })();
+  }, [busy, status, chatId, sendMessage, setMessages]);
 
   const uploadFile = useCallback(async (file: File) => {
     const formData = new FormData();
@@ -431,17 +541,12 @@ function PureMultimodalInput({
     if (!input.trim() && attachments.length === 0) {
       return;
     }
-    if (status === "ready" || status === "error") {
-      submitForm();
-    } else {
-      toast.error("Please wait for the model to finish its response!");
-    }
+    submitForm();
   }, [
     attachments.length,
     dictation.active,
     handleSlashSelect,
     input,
-    status,
     submitForm,
   ]);
 
@@ -540,6 +645,12 @@ function PureMultimodalInput({
         className="[&>div]:rounded-2xl [&>div]:border [&>div]:border-border/30 [&>div]:bg-card/70 [&>div]:shadow-[var(--shadow-composer)] [&>div]:transition-shadow [&>div]:duration-300 [&>div]:focus-within:shadow-[var(--shadow-composer-focus)]"
         onSubmit={handlePromptSubmit}
       >
+        <MessageQueue
+          items={queue}
+          onCancel={cancelQueued}
+          onEdit={editQueued}
+          onSendNow={sendQueuedNow}
+        />
         {(attachments.length > 0 || uploadQueue.length > 0) && (
           <div
             className="flex w-full self-start flex-row gap-2 overflow-x-auto px-3 pt-3 no-scrollbar"
@@ -598,7 +709,11 @@ function PureMultimodalInput({
           onChange={handleInput}
           onKeyDown={handleTextareaKeyDown}
           placeholder={
-            editingMessage ? "Edit your message..." : "Ask anything..."
+            editingMessage
+              ? "Edit your message..."
+              : busy
+                ? "Type to queue your next message..."
+                : "Ask anything..."
           }
           readOnly={dictation.active}
           ref={textareaRef}
@@ -632,10 +747,15 @@ function PureMultimodalInput({
                   disabled={status !== "ready" && status !== "error"}
                   onClick={startDictation}
                 />
-                {status === "submitted" || status === "streaming" ? (
+                {/* While the agent answers, Stop stays available. Typing adds
+                    a Send button beside it, which queues the message and
+                    leaves the reply running. */}
+                {busy ? (
                   <StopButton setMessages={setMessages} stop={stop} />
-                ) : (
+                ) : null}
+                {!busy || input.trim() ? (
                   <PromptInputSubmit
+                    aria-label={busy ? "Queue message" : "Send message"}
                     className={cn(
                       "h-7 w-7 rounded-xl transition-all duration-200",
                       input.trim()
@@ -644,12 +764,12 @@ function PureMultimodalInput({
                     )}
                     data-testid="send-button"
                     disabled={!input.trim() || uploadQueue.length > 0}
-                    status={status}
+                    status={busy ? "ready" : status}
                     variant="secondary"
                   >
                     <ArrowUpIcon className="size-4" />
                   </PromptInputSubmit>
-                )}
+                ) : null}
               </div>
             </>
           )}
