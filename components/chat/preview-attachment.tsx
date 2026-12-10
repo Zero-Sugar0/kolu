@@ -20,14 +20,24 @@ export const PreviewAttachment = ({
       data-testid="input-attachment-preview"
     >
       {contentType?.startsWith("image") ? (
-        <Image
-          alt={name ?? "attachment"}
-          className="size-full object-cover"
-          height={96}
-          src={url}
-          unoptimized
-          width={96}
-        />
+        // A sent image opens full size in a new tab. The composer's preview
+        // (with a remove button) stays a plain thumbnail.
+        <a
+          className="block size-full"
+          href={onRemove || isUploading ? undefined : url}
+          rel="noopener noreferrer"
+          target="_blank"
+          title={name ?? "attachment"}
+        >
+          <Image
+            alt={name ?? "attachment"}
+            className="size-full object-cover"
+            height={96}
+            src={url}
+            unoptimized
+            width={96}
+          />
+        </a>
       ) : (
         <div className="flex size-full items-center justify-center text-muted-foreground text-xs">
           File
