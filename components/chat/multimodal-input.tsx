@@ -747,9 +747,13 @@ function PureMultimodalInput({
                   disabled={status !== "ready" && status !== "error"}
                   onClick={startDictation}
                 />
-                {busy && !input.trim() ? (
+                {/* While the agent answers, Stop stays available. Typing adds
+                    a Send button beside it, which queues the message and
+                    leaves the reply running. */}
+                {busy ? (
                   <StopButton setMessages={setMessages} stop={stop} />
-                ) : (
+                ) : null}
+                {!busy || input.trim() ? (
                   <PromptInputSubmit
                     aria-label={busy ? "Queue message" : "Send message"}
                     className={cn(
@@ -765,7 +769,7 @@ function PureMultimodalInput({
                   >
                     <ArrowUpIcon className="size-4" />
                   </PromptInputSubmit>
-                )}
+                ) : null}
               </div>
             </>
           )}
