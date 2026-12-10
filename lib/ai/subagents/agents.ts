@@ -98,9 +98,7 @@ function appTools(deps: AgentDeps): ToolSet {
   return Object.fromEntries(
     Object.entries(deps.apps).map(([name, definition]) => [
       name,
-      gateEventTool(deps.userId, name, definition, {
-        chatId: deps.chatId ?? null,
-      }),
+      gateEventTool(deps.userId, deps.chatId ?? null, name, definition),
     ])
   );
 }
@@ -112,10 +110,13 @@ function callTools(tools: ToolSet, deps: AgentDeps): ToolSet {
     Object.entries(tools).map(([name, definition]) => [
       name,
       QUEUED_ALWAYS.has(name)
-        ? gateEventTool(deps.userId, name, definition, {
-            chatId: deps.chatId ?? null,
-            queueAlways: true,
-          })
+        ? gateEventTool(
+            deps.userId,
+            deps.chatId ?? null,
+            name,
+            definition,
+            true
+          )
         : definition,
     ])
   );
