@@ -37,15 +37,19 @@ export async function buildEventTools({
 // Runs routine app actions at once. A payment or deletion is queued instead, and
 // the owner's approval carries it out once (see decideMissionApproval). A tool
 // passed with queueAlways (a call, a meeting join) is queued every time.
+export type GateOptions = {
+  chatId?: string | null;
+  queueAlways?: boolean;
+};
+
 export function gateEventTool(
   userId: string,
   name: string,
   definition: unknown,
-  {
-    chatId = null,
-    queueAlways = false,
-  }: { chatId?: string | null; queueAlways?: boolean } = {}
+  gateOptions: GateOptions = {}
 ): ToolSet[string] {
+  const chatId = gateOptions.chatId ?? null;
+  const queueAlways = gateOptions.queueAlways ?? false;
   const original = definition as ToolSet[string] & {
     execute?: (input: unknown, options: unknown) => Promise<unknown>;
   };
