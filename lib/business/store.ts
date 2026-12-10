@@ -387,6 +387,21 @@ function normalizeKey(key: string) {
     .toLowerCase();
 }
 
+// Deletes one memory the owner chose on the Memory page. Only their own rows match.
+export async function deleteMemoryById({
+  userId,
+  id,
+}: {
+  userId: string;
+  id: string;
+}): Promise<boolean> {
+  const deleted = await db
+    .delete(businessMemory)
+    .where(and(eq(businessMemory.userId, userId), eq(businessMemory.id, id)))
+    .returning({ id: businessMemory.id });
+  return deleted.length > 0;
+}
+
 export async function forgetMemory({
   userId,
   key,

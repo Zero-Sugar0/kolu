@@ -11,13 +11,17 @@ import {
   ListChecksIcon,
   NotebookIcon,
   TargetIcon,
+  Trash2Icon,
 } from "lucide-react";
 import Link from "next/link";
-import { useCallback, useState } from "react";
+import { useRouter } from "next/navigation";
+import { useCallback, useEffect, useState } from "react";
 import { MessageResponse } from "@/components/ai-elements/message";
 import { SidebarToggle } from "@/components/chat/sidebar-toggle";
+import { toast } from "@/components/chat/toast";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { ListPager } from "@/components/ui/list-pager";
 import {
   type CalendarEventView,
   CalendarPanel,
@@ -28,6 +32,7 @@ import {
   type KnowledgeProposal,
   type KnowledgeRow,
 } from "@/components/workbook/knowledge-panel";
+import { pageOf } from "@/lib/pagination";
 import { cn } from "@/lib/utils";
 
 export type WorkbookTab =
@@ -299,18 +304,26 @@ function PlansList({ plans }: { plans: PlanView[] }) {
   );
 }
 
+const MEMORY_PAGE_SIZE = 8;
+const MEMORY_KINDS = ["company", "project", "preference", "fact"] as const;
+
 function MemoryList({ memory }: { memory: MemoryView[] }) {
-  if (memory.length === 0) {
+  const [page, setPage] = useState(1);
+  // Grouped by kind first, then paged, so a page holds whole runs of one kind.
+  const ordered = MEMORY_KINDS.flatMap((kind) =>
+    memory.filter((item) => item.kind === kind)
+  );
+  if (ordered.length === 0) {
     return (
       <Empty text="Nothing saved yet. Facts, preferences and company details Yed remembers show here." />
     );
   }
-  const kinds = ["company", "project", "preference", "fact"] as const;
+  const { current, items, pageCount } = pageOf(ordered, page, MEMORY_PAGE_SIZE);
   return (
-    <div className="flex flex-col gap-5">
-      {kinds.map((kind) => {
-        const items = memory.filter((item) => item.kind === kind);
-        if (items.length === 0) {
+    <div className="flex flex-col gap-4">
+      {MEMORY_KINDS.map((kind) => {
+        const pageItems = items.filter((item) => item.kind === kind);
+        if (pageItems.length === 0) {
           return null;
         }
         return (
@@ -319,24 +332,92 @@ function MemoryList({ memory }: { memory: MemoryView[] }) {
               {kind}
             </h3>
             <div className="grid min-w-0 gap-3 lg:grid-cols-2">
-              {items.map((item) => (
-                <div
-                  className="min-w-0 rounded-xl border border-border/70 bg-card p-3 sm:p-4"
-                  key={item.id}
-                >
-                  <p className="break-words text-sm font-medium">{item.key}</p>
-                  <Markdown className="mt-1 text-muted-foreground">
-                    {item.content}
-                  </Markdown>
-                  <p className="mt-2 text-xs text-muted-foreground">
-                    Updated {formatDate(item.updatedAt)}
-                  </p>
-                </div>
+              {pageItems.map((item) => (
+                <MemoryCard item={item} key={item.id} />
               ))}
             </div>
           </div>
         );
       })}
+      <ListPager
+        label="Memory"
+        onPage={setPage}
+        page={current}
+        pageCount={pageCount}
+      />
+    </div>
+  );
+}
+
+// A memory with a small trash button. The first tap asks for a second tap, so a
+// memory is not removed by accident.
+function MemoryCard({ item }: { item: MemoryView }) {
+  const router = useRouter();
+  const [confirming, setConfirming] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+
+  useEffect(() => {
+    if (!confirming) {
+      return;
+    }
+    const timer = setTimeout(() => setConfirming(false), 3000);
+    return () => clearTimeout(timer);
+  }, [confirming]);
+
+  const remove = useCallback(async () => {
+    if (!confirming) {
+      setConfirming(true);
+      return;
+    }
+    setDeleting(true);
+    try {
+      const response = await fetch(
+        `${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/api/workbook/memory/${item.id}`,
+        { method: "DELETE" }
+      );
+      if (!response.ok) {
+        throw new Error(`status ${response.status}`);
+      }
+      router.refresh();
+    } catch {
+      toast({
+        description: "That memory could not be deleted.",
+        type: "error",
+      });
+      setDeleting(false);
+      setConfirming(false);
+    }
+  }, [confirming, item.id, router]);
+
+  return (
+    <div className="flex min-w-0 items-start gap-2 rounded-xl border border-border/70 bg-card p-3 sm:p-4">
+      <div className="min-w-0 flex-1">
+        <p className="break-words text-sm font-medium">{item.key}</p>
+        <Markdown className="mt-1 text-muted-foreground">
+          {item.content}
+        </Markdown>
+        <p className="mt-2 text-xs text-muted-foreground">
+          Updated {formatDate(item.updatedAt)}
+        </p>
+      </div>
+      <button
+        aria-label={
+          confirming ? `Confirm delete ${item.key}` : `Delete ${item.key}`
+        }
+        className={cn(
+          "flex h-8 shrink-0 items-center gap-1 rounded-full px-2 text-xs transition-colors disabled:opacity-50",
+          confirming
+            ? "bg-destructive/10 text-destructive hover:bg-destructive/15"
+            : "text-muted-foreground hover:bg-muted hover:text-destructive"
+        )}
+        disabled={deleting}
+        onClick={remove}
+        title={confirming ? "Tap again to delete" : "Delete memory"}
+        type="button"
+      >
+        <Trash2Icon className="size-3.5" />
+        {confirming ? <span>Delete?</span> : null}
+      </button>
     </div>
   );
 }
