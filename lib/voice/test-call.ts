@@ -11,6 +11,7 @@ import { bridgeBaseUrl } from "@/lib/voice/service";
 import {
   deleteAgentNamed,
   deleteVoiceAccount,
+  findNumberByE164,
   getVoiceAccount,
   insertAgent,
   insertCall,
@@ -149,6 +150,37 @@ export async function placeTestCall(
     throw error;
   }
   return { callId: call.id };
+}
+
+// The inbound test: the main account calls one of the owner's Yed numbers. The
+// number's own webhook answers, so the call takes the same path as a customer's
+// call, and the agent assigned to the number is the one that answers. No test
+// agent or account is created, so an owner's own Yed account is left alone.
+export async function placeInboundTestCall(
+  userId: string,
+  input: { from: string; to: string }
+): Promise<{ callSid: string }> {
+  if (!testCallEnabled()) {
+    throw new Error("Test calls are not enabled.");
+  }
+  if (!(E164.test(input.from) && E164.test(input.to))) {
+    throw new Error("Both numbers must start with + and the country code.");
+  }
+  const number = await findNumberByE164(input.to);
+  if (!number || number.userId !== userId) {
+    throw new Error("Pick one of your Yed numbers.");
+  }
+  if (!number.agentId) {
+    throw new Error("Give this number an agent first, on the Numbers tab.");
+  }
+  const master = masterCredentials();
+  const callSid = await placeTwilioCall(master, {
+    from: input.from,
+    statusCallback: `${appBaseUrl()}/api/voice/status`,
+    to: input.to,
+    url: `${bridgeBaseUrl()}/twilio/voice`,
+  });
+  return { callSid };
 }
 
 // What the test call will be able to reach: whether Composio is configured, and the

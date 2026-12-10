@@ -3,12 +3,15 @@ import { badInput, currentOwner, unauthorized } from "@/lib/voice/api-auth";
 import {
   appStatus,
   cleanupTestRows,
+  placeInboundTestCall,
   placeTestCall,
   testCallEnabled,
 } from "@/lib/voice/test-call";
 
-// Temporary: works only while VOICE_TEST_CALL_ENABLED is "true".
+// Temporary: works only while VOICE_TEST_CALL_ENABLED is "true". "outbound" calls
+// a phone the owner types in; "inbound" calls one of the owner's Yed numbers.
 const bodySchema = z.object({
+  direction: z.enum(["outbound", "inbound"]).default("outbound"),
   from: z.string().min(1).max(20),
   to: z.string().min(1).max(20),
 });
@@ -34,11 +37,15 @@ export async function POST(request: Request) {
   if (!parsed.success) {
     return badInput("Enter both numbers");
   }
+  const numbers = {
+    from: parsed.data.from.replace(/\s+/g, ""),
+    to: parsed.data.to.replace(/\s+/g, ""),
+  };
   try {
-    const result = await placeTestCall(userId, {
-      from: parsed.data.from.replace(/\s+/g, ""),
-      to: parsed.data.to.replace(/\s+/g, ""),
-    });
+    const result =
+      parsed.data.direction === "inbound"
+        ? await placeInboundTestCall(userId, numbers)
+        : await placeTestCall(userId, numbers);
     return Response.json(result, { status: 201 });
   } catch (error) {
     return Response.json(
