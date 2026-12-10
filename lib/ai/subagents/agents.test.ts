@@ -147,6 +147,8 @@ test("the manager can call its specialist and does not expose writers", () => {
   assert.ok(names.includes("askSpecialist"));
   assert.ok(names.includes("readMemoryFile"));
   assert.ok(!names.includes("writeMemoryFile"));
+  assert.ok(!names.includes("forgeCall"));
+  assert.ok(!names.includes("reachRun"));
 });
 
 test("each specialist only has the tools its role needs", () => {
@@ -166,8 +168,8 @@ test("each specialist only has the tools its role needs", () => {
   assert.ok(!memory.includes("listTasks"));
 });
 
-test("no agent can change data, buy, send or connect accounts", () => {
-  const writers = [
+test("research agents do not get Forge, Reach, the machine, or the phone", () => {
+  const blocked = [
     "writeMemoryFile",
     "deleteMemoryFile",
     "createTask",
@@ -176,6 +178,12 @@ test("no agent can change data, buy, send or connect accounts", () => {
     "forgetMemory",
     "timerSet",
     "chusky_buy",
+    "forgeCall",
+    "reachRun",
+    "findWorkEmail",
+    "sandboxRun",
+    "callPlace",
+    "meetingJoin",
     "COMPOSIO_MULTI_EXECUTE_TOOL",
   ];
   const deps = {
@@ -183,11 +191,77 @@ test("no agent can change data, buy, send or connect accounts", () => {
     modelId: "test-model",
     userId: "user-1",
   };
-  for (const name of AGENT_NAMES) {
+  for (const name of [
+    "research-manager",
+    "business-data-analyst",
+    "memory-analyst",
+  ]) {
     const names = Object.keys(createAgent(name, deps).tools);
-    for (const writer of writers) {
+    for (const writer of blocked) {
       assert.ok(!names.includes(writer), `${name} must not have ${writer}`);
     }
+  }
+});
+
+test("lead and enrichment use Forge and Reach, not the machine or the phone", () => {
+  const deps = {
+    model: replyingModel(SUMMARY),
+    modelId: "test-model",
+    userId: "user-1",
+  };
+  const lead = Object.keys(createAgent("lead-finder", deps).tools);
+  const enrich = Object.keys(createAgent("person-enricher", deps).tools);
+  assert.ok(lead.includes("forgeSearch"));
+  assert.ok(lead.includes("reachRun"));
+  assert.ok(lead.includes("findPeople"));
+  assert.ok(!lead.includes("findWorkEmail"));
+  assert.ok(enrich.includes("findWorkEmail"));
+  assert.ok(enrich.includes("reachRun"));
+  for (const names of [lead, enrich]) {
+    assert.ok(!names.includes("sandboxRun"));
+    assert.ok(!names.includes("callPlace"));
+    assert.ok(!names.includes("meetingJoin"));
+  }
+});
+
+test("coding uses the machine and does not get catalogs or the phone", () => {
+  const deps = {
+    model: replyingModel(SUMMARY),
+    modelId: "test-model",
+    userId: "user-1",
+  };
+  const names = Object.keys(createAgent("coding-manager", deps).tools);
+  assert.ok(names.includes("sandboxRun"));
+  assert.ok(names.includes("computerProcessStart"));
+  assert.ok(names.includes("askSpecialist"));
+  const project = Object.keys(createAgent("project-worker", deps).tools);
+  assert.ok(project.includes("sandboxEditFile"));
+  assert.ok(project.includes("sandboxWriteFile"));
+  for (const toolName of [
+    "forgeCall",
+    "reachRun",
+    "callPlace",
+    "meetingJoin",
+  ]) {
+    assert.ok(!names.includes(toolName));
+    assert.ok(!project.includes(toolName));
+  }
+});
+
+test("communication places calls and joins meetings, and does not get Forge or the machine", () => {
+  const deps = {
+    model: replyingModel(SUMMARY),
+    modelId: "test-model",
+    userId: "user-1",
+  };
+  const caller = Object.keys(createAgent("caller", deps).tools);
+  const meeting = Object.keys(createAgent("meeting-participant", deps).tools);
+  assert.ok(caller.includes("callPlace"));
+  assert.ok(meeting.includes("meetingJoin"));
+  for (const names of [caller, meeting]) {
+    assert.ok(!names.includes("forgeCall"));
+    assert.ok(!names.includes("reachRun"));
+    assert.ok(!names.includes("sandboxRun"));
   }
 });
 
@@ -196,6 +270,10 @@ test("the delegate tool lists every agent by name", () => {
   const names = AGENTS.map((agent) => agent.name);
   assert.deepEqual([...AGENT_NAMES].sort(), [...names].sort());
   assert.ok(String(delegate.description).includes("research-manager"));
+  assert.ok(String(delegate.description).includes("lead-manager"));
+  assert.ok(String(delegate.description).includes("enrichment-manager"));
+  assert.ok(String(delegate.description).includes("coding-manager"));
+  assert.ok(String(delegate.description).includes("communication-manager"));
 });
 
 import { isReadOnlyAppTool, readOnlyAppsTools } from "./apps";

@@ -110,7 +110,7 @@ Keep them current. Save anything worth knowing in a later chat, not only big fac
 };
 
 export const toolPoolPrompt = (hints: string) =>
-  `You have more tools than the ones you can see. Call findTools with the tool names or keywords you need to load their full parameters, then call the tool. Tools you have not loaded:\n${hints}`;
+  `Every tool you have not loaded yet is listed below. The list is the full catalog, not a sample. Read the hints and call findTools with the names or keywords you need. One call can load many tools. Then call the tool.\n${hints}`;
 
 // The person is not signed in. Only a few tools are available, so the agent says
 // what needs an account rather than trying other tools.

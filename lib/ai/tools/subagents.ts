@@ -14,33 +14,38 @@ import {
   createAgent,
   type SubagentProviderOptions,
 } from "@/lib/ai/subagents/agents";
-import { AGENTS } from "@/lib/ai/subagents/departments";
+import { AGENTS, DEPARTMENT_IDS } from "@/lib/ai/subagents/departments";
 
 const NO_SUMMARY = "The agent returned no summary.";
 
-const AGENT_GUIDE = AGENTS.map((agent) => `${agent.name} (${agent.role})`).join(
-  "; "
-);
+const AGENT_GUIDE = DEPARTMENT_IDS.map((department) => {
+  const agents = AGENTS.filter((agent) => agent.department === department).map(
+    (agent) => `${agent.name} (${agent.role})`
+  );
+  return `${department}: ${agents.join("; ")}`;
+}).join(". ");
 
 // One tool for every agent. The chosen agent runs with its own context. The UI
 // gets its whole run as it happens, and the main model gets only the summary.
 export function createSubagentTools({
   apps,
+  chatId,
   model,
   modelId,
   providerOptions,
   userId,
 }: {
   userId: string;
+  chatId?: string;
   modelId: string;
   providerOptions?: SubagentProviderOptions;
   model?: LanguageModel;
   apps?: ToolSet;
 }) {
-  const deps = { apps, model, modelId, providerOptions, userId };
+  const deps = { apps, chatId, model, modelId, providerOptions, userId };
 
   const delegate = tool({
-    description: `Hand a task to an agent in a department. Use research-manager for complex research: it plans, gives parts to its specialists and checks the work before it answers. Use a specialist directly for a simple lookup. Agents: ${AGENT_GUIDE}.`,
+    description: `Hand a task to a department agent. Research reads the business's own data and does not use Forge or Reach. Lead finds people and companies. Enrichment fills in and verifies emails, phones, and profiles. Both spend Forge and Reach credits, not a separate subscription. Coding uses the agent's computer (terminal and project files) without asking. Communication places a named call or joins a meeting and talks live. Agents: ${AGENT_GUIDE}.`,
     async *execute({ agent, task }, { abortSignal }) {
       const runner = createAgent(agent, deps);
       const result = await runner.stream({ abortSignal, prompt: task });

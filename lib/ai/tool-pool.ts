@@ -1,11 +1,10 @@
 import { type ModelMessage, type ToolSet, tool } from "ai";
 import { z } from "zod";
 
-// Every tool is registered, but the model only receives full schemas for the
-// tools it needs. The system prompt lists a short hint per tool; findTools
-// loads the schema of any tool the model asks for, and the load stays in
-// effect for the rest of the chat because it is read back from earlier
-// findTools results.
+// Every tool is registered. The system prompt lists a real hint for each one, so
+// the catalog is not hidden. findTools loads the full parameters. One call can
+// load a large set, and the load stays in effect for the rest of the chat
+// because it is read back from earlier findTools results.
 
 // Tools the model can always call without loading them first.
 export const ALWAYS_ON_TOOLS = [
@@ -44,16 +43,16 @@ export function isAlwaysOn(name: string) {
 
 const MAX_MATCHES = 12;
 const MAX_LISTED_MORE = 30;
-const MAX_HINT_LENGTH = 180;
+// A hint is the name plus one short sentence. The full description and parameters
+// load with findTools, so the standing prompt stays small for every tool.
+const MAX_HINT_LENGTH = 120;
 
-// The first two sentences of a tool's description, short enough for the prompt.
-// Two sentences say what a tool does and when to use it; one often does not.
 export function toolHint(description: string | undefined) {
   const sentences = (description ?? "")
     .replace(/\s+/g, " ")
     .trim()
     .split(/(?<=\.)\s+/)
-    .slice(0, 2)
+    .slice(0, 1)
     .join(" ");
   return sentences.length > MAX_HINT_LENGTH
     ? `${sentences.slice(0, MAX_HINT_LENGTH - 1)}…`
@@ -150,7 +149,44 @@ const SEARCH_ALIASES: Array<{
       "buy",
     ],
   },
+  {
+    matches: (name) => name.startsWith("forge") || isForgeRouted(name),
+    terms: ["forge", "catalog", "lead", "enrich", "enrichment", "credits"],
+  },
+  {
+    matches: (name) => name.startsWith("reach"),
+    terms: ["reach", "catalog", "endpoint", "enrich", "enrichment", "credits"],
+  },
+  {
+    matches: (name) => name.startsWith("meeting"),
+    terms: ["meeting", "meetings", "communication", "join"],
+  },
+  {
+    matches: (name) => name.startsWith("call"),
+    terms: ["call", "calls", "phone", "voice", "communication"],
+  },
+  {
+    matches: (name) =>
+      name.startsWith("sandbox") || name.startsWith("computer"),
+    terms: [
+      "terminal",
+      "coding",
+      "code",
+      "computer",
+      "machine",
+      "project",
+      "sandbox",
+      "file",
+    ],
+  },
 ];
+
+// Typed Forge tools are not named forge*. Keep them findable with the catalog.
+function isForgeRouted(name: string) {
+  return /^(findWorkEmail|findPersonalEmail|verifyEmail|findPhoneNumber|verifyPhoneNumber|checkPhoneLive|verifyPhoneOwner|getPersonContacts|enrichPerson|resolvePersonFromEmail|findPeople|countPeople|enrichCompany|findSimilarCompanies|searchCompanies|listCompanyEmails|findCompanyJobs|getCompanyNews|getKeyword|searchGoogle|searchBing|searchWeb|extractWebPage|mapWebsite|crawlWebsite|getBacklink|listBacklinks|getUrlMetrics|answerFromWeb|askAnswerEngine|getTikTok|getInstagram|getYouTube|getSubreddit|getLinkedIn|searchLinkedIn)/.test(
+    name
+  );
+}
 
 // Splits a tool name into lowercase words: "chusky_page_state" and
 // "createTask" become ["chusky", "page", "state"] and ["create", "task"].
@@ -238,7 +274,7 @@ function matchTools(tools: ToolSet, query: string) {
 export function withToolFinder(tools: ToolSet): ToolSet {
   const findTools = tool({
     description:
-      "Load the full parameters of tools listed in the tool hints. Call it with tool names or keywords, then call the loaded tool. Use it before any tool that is not already available. Browser tools are named chusky_* and are found with words like browser, website or sign in.",
+      "Load the full parameters of tools from the hint list. The hints already name every tool, so this does not reveal a hidden catalog. Call it with tool names or keywords. One call loads up to 40 tools, then call those tools. Browser tools are named chusky_*. Forge and Reach are the credit catalogs for leads and enrichment. The computer tools are sandbox* and computer*.",
     execute: ({ query }) => {
       const { matches, more } = matchTools(tools, query);
       if (matches.length === 0) {
@@ -251,7 +287,7 @@ export function withToolFinder(tools: ToolSet): ToolSet {
         loaded: matches,
         message:
           more.length > 0
-            ? `${more.length} more tools also matched. Search for a narrower keyword to load them.`
+            ? `${more.length} more tools also matched and are listed in moreMatches. They are not hidden. Call findTools with those names to load them.`
             : undefined,
         moreMatches: more,
         tools: matches.map((name) => ({
