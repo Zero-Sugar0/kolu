@@ -40,6 +40,9 @@ import type { ChatMessage } from "@/lib/types";
 // JSON-serializable, because a durable run passes it into its steps.
 export type ChatToolContext = {
   chatId: string;
+  // A turn from a text channel (Telegram, Slack and the rest). It gets the
+  // event tools the channel agent has, on top of the chat tools.
+  channel?: boolean;
   includeChusky: boolean;
   modelId: string;
   providerOptions: SubagentProviderOptions;

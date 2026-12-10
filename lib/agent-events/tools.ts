@@ -23,7 +23,7 @@ export async function buildEventTools({
   const appTools = await getAppsAgentTools(userId);
   const gatedAppTools: ToolSet = {};
   for (const [name, definition] of Object.entries(appTools)) {
-    gatedAppTools[name] = gateEventTool(userId, name, definition);
+    gatedAppTools[name] = gateEventTool(userId, chatId, name, definition);
   }
   return {
     ...nativeMissionTools(userId, "UTC"),
@@ -44,6 +44,7 @@ export type GateOptions = {
 
 export function gateEventTool(
   userId: string,
+  chatId: string,
   name: string,
   definition: unknown,
   gateOptions: GateOptions = {}

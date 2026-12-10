@@ -38,6 +38,15 @@ export function isOwnedFileUrl(url: string) {
   return url.startsWith(FILES_ROUTE);
 }
 
+// The blob pathname behind a stored file URL, for a server that reads the file
+// itself (a channel delivering the agent's file).
+export function ownedPathnameFromUrl(url: string, userId: string) {
+  if (!isOwnedFileUrl(url)) {
+    return null;
+  }
+  return ownedPathname(url.slice(FILES_ROUTE.length), userId);
+}
+
 // The blob pathname for a route path, when it is safely inside this owner's folders.
 export function ownedPathname(routePath: string, userId: string) {
   try {

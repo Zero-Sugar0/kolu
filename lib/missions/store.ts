@@ -2,8 +2,10 @@ import "server-only";
 
 import {
   and,
+  asc,
   desc,
   eq,
+  gte,
   inArray,
   isNotNull,
   isNull,
@@ -235,6 +237,24 @@ export async function getApproval(
     .from(missionApproval)
     .where(eq(missionApproval.id, id));
   return row;
+}
+
+// Approvals not tied to a mission (for example, from an event run) since a time.
+export function listStandaloneApprovals(
+  userId: string,
+  since: Date
+): Promise<MissionApproval[]> {
+  return db
+    .select()
+    .from(missionApproval)
+    .where(
+      and(
+        eq(missionApproval.userId, userId),
+        isNull(missionApproval.missionId),
+        gte(missionApproval.createdAt, since)
+      )
+    )
+    .orderBy(asc(missionApproval.createdAt));
 }
 
 export function listPendingApprovals(
