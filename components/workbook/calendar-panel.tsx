@@ -433,7 +433,7 @@ export function CalendarPanel({
                   Title
                 </Label>
                 <Input
-                  className="h-9 px-2.5 text-base md:text-sm"
+                  className="h-9 w-full min-w-0 max-w-full rounded-md px-2.5 text-base md:text-sm"
                   id="calendar-title"
                   maxLength={200}
                   onChange={(event) =>
@@ -447,7 +447,7 @@ export function CalendarPanel({
                   value={draft.title}
                 />
               </div>
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-2">
                 <div className="grid min-w-0 gap-1">
                   <Label
                     className="text-[11px] font-medium text-muted-foreground"
@@ -456,7 +456,7 @@ export function CalendarPanel({
                     Date
                   </Label>
                   <Input
-                    className="h-9 px-2.5 text-base md:text-sm"
+                    className="h-9 w-full min-w-0 max-w-full rounded-md px-2.5 text-base md:text-sm"
                     id="calendar-date"
                     onChange={(event) =>
                       setDraft((current) => ({
@@ -477,7 +477,7 @@ export function CalendarPanel({
                     Time
                   </Label>
                   <Input
-                    className="h-9 px-2.5 text-base md:text-sm"
+                    className="h-9 w-full min-w-0 max-w-full rounded-md px-2.5 text-base md:text-sm"
                     id="calendar-time"
                     onChange={(event) =>
                       setDraft((current) => ({
@@ -527,7 +527,7 @@ export function CalendarPanel({
                   Notes
                 </Label>
                 <Input
-                  className="h-9 px-2.5 text-base md:text-sm"
+                  className="h-9 w-full min-w-0 max-w-full rounded-md px-2.5 text-base md:text-sm"
                   id="calendar-notes"
                   maxLength={2000}
                   onChange={(event) =>

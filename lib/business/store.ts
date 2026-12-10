@@ -356,6 +356,18 @@ export function listMemory({
     .limit(200);
 }
 
+// Keys are often retyped by the model, and it may use typographic dashes or
+// stray spaces that look the same but are different characters. Compare keys
+// in a normalized form so the same key always matches.
+function normalizeKey(key: string) {
+  return key
+    .normalize("NFKC")
+    .replace(/[\u2010-\u2015\u2212\uFE58\uFE63\uFF0D]/g, "-")
+    .replace(/\s+/g, " ")
+    .trim()
+    .toLowerCase();
+}
+
 export async function forgetMemory({
   userId,
   key,
@@ -363,9 +375,29 @@ export async function forgetMemory({
   userId: string;
   key: string;
 }): Promise<boolean> {
-  const deleted = await db
+  const exact = await db
     .delete(businessMemory)
     .where(and(eq(businessMemory.userId, userId), eq(businessMemory.key, key)))
+    .returning({ id: businessMemory.id });
+  if (exact.length > 0) {
+    return true;
+  }
+  const wanted = normalizeKey(key);
+  const rows = await db
+    .select({ id: businessMemory.id, key: businessMemory.key })
+    .from(businessMemory)
+    .where(eq(businessMemory.userId, userId));
+  const ids = rows
+    .filter((row) => normalizeKey(row.key) === wanted)
+    .map((row) => row.id);
+  if (ids.length === 0) {
+    return false;
+  }
+  const deleted = await db
+    .delete(businessMemory)
+    .where(
+      and(eq(businessMemory.userId, userId), inArray(businessMemory.id, ids))
+    )
     .returning({ id: businessMemory.id });
   return deleted.length > 0;
 }
