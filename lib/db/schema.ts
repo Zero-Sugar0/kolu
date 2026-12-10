@@ -426,7 +426,7 @@ export const agentTimer = pgTable(
     firedAt: timestamp("firedAt", { withTimezone: true }),
     id: uuid("id").primaryKey().notNull().defaultRandom(),
     idempotencyKey: text("idempotencyKey"),
-    kind: varchar("kind", { enum: ["reminder", "check"] })
+    kind: varchar("kind", { enum: ["reminder", "check", "arm"] })
       .notNull()
       .default("reminder"),
     label: text("label").notNull(),

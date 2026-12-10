@@ -48,8 +48,16 @@ export default async function Page({
       }))}
       events={data.events.map((event) => ({
         id: event.id,
+        // A reminder further out than one timer is held by an internal step.
+        // That step is not listed, so a future reminder with no listed timer is queued.
         notes: event.notes,
         remindAt: event.remindAt?.toISOString() ?? null,
+        reminderQueued: Boolean(
+          event.remindAt &&
+            event.timerId &&
+            event.remindAt.getTime() > Date.now() &&
+            !data.timers.some((timer) => timer.id === event.timerId)
+        ),
         source: event.source,
         startsAt: event.startsAt.toISOString(),
         title: event.title,

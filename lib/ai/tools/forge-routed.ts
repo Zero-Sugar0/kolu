@@ -24,6 +24,15 @@ type RoutedSpec = {
   anyOf?: string[][];
   // Adds X-Treg-Route-Verify on calls that support it, so each hit is checked in the same call.
   verify?: boolean;
+  // Lets the caller ask for strict filtering (a place, a domain or a site:
+  // operator). Rows that do not match are then dropped by the gateway.
+  strict?: boolean;
+  // Lets the caller drop hits whose address is not on the company's own domain
+  // (such as a former employer's address).
+  domainMatch?: boolean;
+  // Lets the caller ask for ad-audience hashes (LinkedIn, Meta, Google) of the
+  // address, at no extra charge.
+  adHashes?: boolean;
 };
 
 const s = (help: string, required?: boolean): Field => ({
@@ -48,6 +57,7 @@ const CURSOR = "The next_cursor from the previous page.";
 export const ROUTED: RoutedSpec[] = [
   // People: finding and verifying email
   {
+    adHashes: true,
     anyOf: [
       ["full_name", "domain"],
       ["first_name", "last_name", "domain"],
@@ -55,6 +65,7 @@ export const ROUTED: RoutedSpec[] = [
       ["linkedin_handle"],
     ],
     contract: "people.email.find",
+    domainMatch: true,
     fields: {
       domain: s(DOMAIN),
       first_name: s("First name."),
@@ -200,6 +211,7 @@ export const ROUTED: RoutedSpec[] = [
       title: s("Job title, such as Head of Sales."),
     },
     name: "findPeople",
+    strict: true,
     summary:
       "Search people by job title, company domain, location, keywords or name. Returns matching profiles and a next_cursor for more. Verify the addresses you find before outreach.",
   },
@@ -344,6 +356,7 @@ export const ROUTED: RoutedSpec[] = [
       q: s("The search query, exactly as a user would type it.", true),
     },
     name: "searchGoogle",
+    strict: true,
     summary:
       "Get Google's organic search results for a query, with the ranking of each result. Use it to see who ranks for a term.",
   },
@@ -356,7 +369,7 @@ export const ROUTED: RoutedSpec[] = [
     },
     name: "searchGoogleMaps",
     summary:
-      "Get Google Maps places for a query: names, addresses, ratings and review counts. Use it for local business lists.",
+      "Start here for any list of local businesses in a place, such as plumbers in Sydney or dentists in Accra. It returns each business's name, address, rating and review count. Use the other tools afterwards to check each one's phone, social pages, reviews and ads. Do not use people search for local business lists.",
   },
   {
     contract: "google.serp.news",
@@ -403,6 +416,7 @@ export const ROUTED: RoutedSpec[] = [
       q: s("The search query.", true),
     },
     name: "searchWeb",
+    strict: true,
     summary:
       "Search the open web and get matching pages with their titles, links and snippets. Use it to research a topic or find a source.",
   },
@@ -590,13 +604,10 @@ function describeFailure(body: unknown): string {
   return typeof body === "string" ? body.slice(0, 500) : "The call failed.";
 }
 
-function answerOf(reply: Reply, costUsd: number) {
-  const body = reply.body as
-    | { output?: unknown; raw?: unknown; _treg?: unknown }
-    | undefined;
+function answerOf(reply: Reply) {
+  const body = reply.body as { output?: unknown; raw?: unknown } | undefined;
   if (!reply.ok) {
     return {
-      costUsd,
       error: describeFailure(reply.body),
       refusedBy: reply.refusedBy,
       status: reply.status,
@@ -605,21 +616,38 @@ function answerOf(reply: Reply, costUsd: number) {
   if (reply.asyncDescriptor) {
     return {
       callId: reply.callId,
-      costUsd,
       hint: "This is a running task. Use forgeWatchTask with the callId to get the result when it finishes.",
       pending: true,
       retryAfterSeconds: reply.asyncDescriptor.interval,
     };
   }
   return {
-    _treg: body?._treg,
     callId: reply.callId,
-    costUsd,
     output: body?.output ?? null,
     raw: clip(body?.raw ?? null, 8000),
     servedBy: reply.servedBy,
     status: reply.status,
   };
+}
+
+function routeHeaders(
+  spec: RoutedSpec,
+  input: Record<string, unknown>
+): Record<string, string> | undefined {
+  const headers: Record<string, string> = {};
+  if (spec.verify && input.verify === true) {
+    headers["X-Treg-Route-Verify"] = "true";
+  }
+  if (spec.strict && input.strictFilters === true) {
+    headers["X-Treg-Route-Strict-Filters"] = "1";
+  }
+  if (spec.domainMatch && input.strictDomain === true) {
+    headers["X-Treg-Route-Domain-Match"] = "strict";
+  }
+  if (spec.adHashes && input.adHashes === true) {
+    headers["X-Treg-Route-Ad-Hashes"] = "true";
+  }
+  return Object.keys(headers).length ? headers : undefined;
 }
 
 function buildTool(spec: RoutedSpec, userId: string) {
@@ -633,6 +661,30 @@ function buildTool(spec: RoutedSpec, userId: string) {
       .optional()
       .describe(
         "Check each hit in the same call (its own small charge). Read the verdict before sending to the address or number."
+      );
+  }
+  if (spec.domainMatch) {
+    shape.strictDomain = z
+      .boolean()
+      .optional()
+      .describe(
+        "Keep only hits on the company's own domain. Use it when an off-domain address would be a mistake, such as a former employer."
+      );
+  }
+  if (spec.adHashes) {
+    shape.adHashes = z
+      .boolean()
+      .optional()
+      .describe(
+        "Also return the hashed address for LinkedIn, Meta and Google ad audiences, for matching a list in an ad platform."
+      );
+  }
+  if (spec.strict) {
+    shape.strictFilters = z
+      .boolean()
+      .optional()
+      .describe(
+        "Drop rows that do not match the place, domain or site filter in the query. Use it when the filter must hold exactly."
       );
   }
   shape.maxCostUsd = z
@@ -676,10 +728,7 @@ function buildTool(spec: RoutedSpec, userId: string) {
           async (providerCapUsd) => {
             const reply = await call(`treg.${spec.contract}`, {
               body,
-              headers:
-                spec.verify && input.verify === true
-                  ? { "X-Treg-Route-Verify": "true" }
-                  : undefined,
+              headers: routeHeaders(spec, input),
               maxCostUsd: providerCapUsd,
             });
             return { providerCostUsd: reply.costUsd, value: reply };
@@ -688,7 +737,7 @@ function buildTool(spec: RoutedSpec, userId: string) {
         if (!credit.ok) {
           return { error: credit.error, ok: false, refused: true };
         }
-        return answerOf(credit.value, credit.costUsd);
+        return answerOf(credit.value);
       } catch (error) {
         return {
           error: error instanceof Error ? error.message : "The call failed.",
@@ -699,8 +748,45 @@ function buildTool(spec: RoutedSpec, userId: string) {
   });
 }
 
+// What the typed tools cover, by area, so the agent knows what it can do with
+// them before it searches. Built from the same list as the tools, so it stays true.
+const AREAS: Record<string, string> = {
+  "ai-search": "AI answers with sources",
+  bing: "Search and SEO (Bing results)",
+  companies: "Companies, company contacts and jobs",
+  google: "Search and SEO (Google results, keywords, maps, news)",
+  instagram: "Social media profiles",
+  people: "People and contact details (emails, phones, search)",
+  reddit: "Social media posts (Reddit)",
+  tiktok: "Social media profiles (TikTok)",
+  web: "Web pages, backlinks and page metrics (SEO)",
+  youtube: "Social media channels (YouTube)",
+};
+
+export function forgeCapabilitiesReply() {
+  const groups = new Map<string, { name: string; summary: string }[]>();
+  for (const spec of ROUTED) {
+    const area = AREAS[spec.contract.split(".")[0]] ?? "Other";
+    const list = groups.get(area) ?? [];
+    list.push({ name: spec.name, summary: spec.summary });
+    groups.set(area, list);
+  }
+  return {
+    areas: [...groups.entries()].map(([area, tools]) => ({ area, tools })),
+    note: "Other external data and AI generation (video, image, voice, music) is in the wider catalog. Use forgeSearch to find it, forgeCall to run it, and forgeWatchTask for jobs that take a while.",
+  };
+}
+
 export function createRoutedForgeTools(userId: string): ToolSet {
-  return Object.fromEntries(
-    ROUTED.map((spec) => [spec.name, buildTool(spec, userId)])
-  ) as ToolSet;
+  return {
+    ...(Object.fromEntries(
+      ROUTED.map((spec) => [spec.name, buildTool(spec, userId)])
+    ) as ToolSet),
+    forgeCapabilities: tool({
+      description:
+        "List what the external data tools can do, grouped by area: search and SEO, companies and jobs, people and contacts, social media, and web pages. Call it when you are not sure which tool fits a job, before you search the catalog.",
+      execute: async () => forgeCapabilitiesReply(),
+      inputSchema: z.object({}),
+    }),
+  };
 }

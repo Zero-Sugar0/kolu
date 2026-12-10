@@ -12,6 +12,7 @@ import {
 import { createBusinessTools } from "@/lib/ai/tools/business";
 import { createMemoryFileTools } from "@/lib/ai/tools/memory-files";
 import { createSandboxTools } from "@/lib/ai/tools/sandbox";
+import { armCalendarReminder } from "@/lib/calendar/service";
 import { postToOwnerChannel } from "@/lib/channels/owner-notify";
 import { saveMessages } from "@/lib/db/queries";
 import type { AgentTimer } from "@/lib/db/schema";
@@ -94,6 +95,36 @@ async function handler(request: Request) {
   const timer = await getTimerById(parsed.data.timerId);
   if (!timer) {
     return Response.json({ skipped: "unknown timer" });
+  }
+
+  if (timer.kind === "arm") {
+    // An arm timer sets the next step of a long-range calendar reminder. It posts
+    // nothing. It is not claimed first, so a failure can be retried: a 500 makes
+    // QStash deliver it again. Nothing has been set yet, so a retry is safe.
+    if (timer.status === "done" || timer.status === "cancelled") {
+      return Response.json({ skipped: "already handled" });
+    }
+    try {
+      const outcome = await armCalendarReminder({
+        armTimerId: timer.id,
+        eventId: timer.payload,
+        userId: timer.userId,
+      });
+      await finishTimer(timer.id, {
+        result:
+          outcome === "armed"
+            ? "Reminder set for the next step."
+            : "Skipped: the event changed or was cancelled.",
+        status: "done",
+      });
+      return Response.json({ outcome });
+    } catch (error) {
+      console.error("[agent-callback] arm failed; QStash will retry", {
+        error,
+        timerId: timer.id,
+      });
+      return Response.json({ error: "arm failed" }, { status: 500 });
+    }
   }
 
   const isRecurring = Boolean(timer.cron);

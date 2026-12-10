@@ -1,7 +1,7 @@
 import "server-only";
 
 import { Client } from "@upstash/qstash";
-import { and, asc, eq, inArray, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, ne, sql } from "drizzle-orm";
 import { db } from "@/lib/db/queries";
 import { type AgentTimer, agentTimer } from "@/lib/db/schema";
 
@@ -210,13 +210,14 @@ export function listTimers({
     "scheduled",
     "firing",
   ]);
+  // Arm timers are internal calendar steps, so they are not listed as timers.
   return db
     .select()
     .from(agentTimer)
     .where(
       includeFinished
-        ? eq(agentTimer.userId, userId)
-        : and(eq(agentTimer.userId, userId), active)
+        ? and(eq(agentTimer.userId, userId), ne(agentTimer.kind, "arm"))
+        : and(eq(agentTimer.userId, userId), active, ne(agentTimer.kind, "arm"))
     )
     .orderBy(asc(agentTimer.fireAt))
     .limit(100);

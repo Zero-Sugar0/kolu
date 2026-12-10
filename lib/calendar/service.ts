@@ -25,8 +25,7 @@ function formatWhen(date: Date, timeZone: string) {
   }).format(date);
 }
 
-// A reminder is a one-time timer. Timers can only be set up to MAX_DELAY_SECONDS
-// ahead, so a reminder further out is refused rather than silently never firing.
+// A reminder is a one-time timer that posts the event title when it fires.
 async function scheduleReminder({
   chatId,
   event,
@@ -48,9 +47,19 @@ async function scheduleReminder({
     throw new CalendarError("The reminder time has already passed.");
   }
   if (delaySeconds > MAX_DELAY_SECONDS) {
-    throw new CalendarError(
-      "Reminders can only be set up to 7 days ahead. Set this reminder closer to the time."
-    );
+    // Too far for one timer. An "arm" timer wakes up a little before the
+    // reminder is within reach and sets the real reminder then.
+    const { timer } = await scheduleTimer({
+      delaySeconds: Math.min(
+        MAX_DELAY_SECONDS - 60,
+        delaySeconds - MAX_DELAY_SECONDS + 60
+      ),
+      kind: "arm",
+      label: `Set reminder: ${event.title}`,
+      payload: event.id,
+      userId,
+    });
+    return timer.id;
   }
   const { timer } = await scheduleTimer({
     chatId,
@@ -133,6 +142,44 @@ export async function createEvent({
     await db.delete(calendarEvent).where(eq(calendarEvent.id, row.id));
     throw error;
   }
+}
+
+// Called when an arm timer fires. Sets the real reminder for the event, or
+// another arm timer if the reminder is still more than 7 days away.
+// Runs when an arm timer fires. It only acts if the event still points at this
+// arm timer, so a duplicate delivery or a cancelled or rescheduled event does
+// nothing. Errors are thrown so the caller can let QStash retry the step.
+export async function armCalendarReminder({
+  armTimerId,
+  eventId,
+  userId,
+}: {
+  armTimerId: string;
+  eventId: string;
+  userId: string;
+}): Promise<"armed" | "skipped"> {
+  const [event] = await db
+    .select()
+    .from(calendarEvent)
+    .where(and(eq(calendarEvent.id, eventId), eq(calendarEvent.userId, userId)))
+    .limit(1);
+  if (
+    event?.status !== "active" ||
+    !event.remindAt ||
+    event.timerId !== armTimerId
+  ) {
+    return "skipped";
+  }
+  const timerId = await scheduleReminder({
+    event,
+    timeZone: "UTC",
+    userId,
+  });
+  await db
+    .update(calendarEvent)
+    .set({ timerId, updatedAt: new Date() })
+    .where(eq(calendarEvent.id, eventId));
+  return "armed";
 }
 
 export async function updateEvent({

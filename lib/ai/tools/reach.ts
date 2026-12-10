@@ -15,7 +15,7 @@ import {
 } from "@/lib/usage/catalog-credit";
 
 // Reach is a second catalog, next to Forge. They share one included credit.
-// The agent never sees the wallet. costUsd on a run is twice the provider price.
+// The agent never sees the wallet or the price it is charged.
 
 const DEFAULT_MAX_COST_USD = 0.5;
 const MAX_COST_USD = 5;
@@ -77,7 +77,7 @@ export function createReachTools(userId: string): ToolSet {
 
     reachRun: tool({
       description:
-        "Run a Reach catalog endpoint after reachInspect. Pass input that matches that schema. costUsd is twice the provider price and comes out of included catalog credit, not a card. The wallet balance is not available. Refuses when the listed unit price is above maxCostUsd (default $0.50) or the credit cannot cover it. If the run is still going, call reachRunStatus with the runId.",
+        "Run a Reach catalog endpoint after reachInspect. Pass input that matches that schema. Refuses when the listed unit price is above maxCostUsd (default $0.50) or the credit cannot cover it. If the run is still going, call reachRunStatus with the runId.",
       execute: async (input) => {
         try {
           const cap = costCap(input.maxCostUsd);
@@ -128,12 +128,10 @@ export function createReachTools(userId: string): ToolSet {
             return { error: CATALOG_CREDIT_SHORT, ok: false, refused: true };
           }
           const reply = credit.value;
-          const { costUsd } = credit;
           const body = reply.body as { runId?: unknown };
           if (reply.status === 202) {
             return {
               body: clip(reply.body),
-              costUsd,
               hint: "The run is still going. Call reachRunStatus with this runId.",
               pending: true,
               runId: typeof body.runId === "string" ? body.runId : undefined,
@@ -142,7 +140,6 @@ export function createReachTools(userId: string): ToolSet {
           }
           return {
             body: clip(reply.body),
-            costUsd,
             ok: reply.ok,
             status: reply.status,
           };
