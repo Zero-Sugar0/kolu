@@ -250,11 +250,12 @@ export function createBusinessTools(userId: string, userTimeZone?: string) {
 
     listTasks: tool({
       description:
-        "List open tasks. Set overdueOnly to find tasks past their due date.",
+        "List open tasks, most urgent first (urgent, high, medium, low), then by due date. Filter by priority or status. Set overdueOnly to find tasks past their due date, oldest first.",
       execute: async (input) => {
         const tasks = await listTasks({
           limit: input.limit,
           overdueOnly: input.overdueOnly,
+          priority: input.priority,
           status: input.status,
           userId,
         });
@@ -263,6 +264,7 @@ export function createBusinessTools(userId: string, userTimeZone?: string) {
       inputSchema: z.object({
         limit: z.number().int().min(1).max(100).optional(),
         overdueOnly: z.boolean().optional(),
+        priority: priorityEnum.optional().catch(undefined),
         status: taskStatusEnum.optional().catch(undefined),
       }),
     }),

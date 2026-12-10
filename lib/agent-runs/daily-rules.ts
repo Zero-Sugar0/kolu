@@ -103,3 +103,17 @@ export function isDueForDigest(input: {
   }
   return false;
 }
+
+// The review prompt lists this many overdue tasks. The rest are counted, so the
+// agent can say how many it has not seen and fetch them with listTasks.
+export const MAX_OVERDUE_IN_REVIEW = 20;
+
+export function overdueForReview<T>(overdue: T[]): {
+  hidden: number;
+  listed: T[];
+} {
+  return {
+    hidden: Math.max(0, overdue.length - MAX_OVERDUE_IN_REVIEW),
+    listed: overdue.slice(0, MAX_OVERDUE_IN_REVIEW),
+  };
+}

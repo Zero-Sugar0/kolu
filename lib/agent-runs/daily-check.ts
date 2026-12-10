@@ -5,6 +5,7 @@ import { and, asc, eq, gt, isNull } from "drizzle-orm";
 import {
   DAILY_CHECK_TOOL_NAMES,
   isDailyCheckTool,
+  overdueForReview,
 } from "@/lib/agent-runs/daily-rules";
 import { formatDigest } from "@/lib/agent-runs/digest-rules";
 import { loadAgentContext } from "@/lib/ai/agent-context";
@@ -164,7 +165,9 @@ export function runDigest(userId: string, now = new Date()) {
 
 async function openWork(userId: string, now: Date) {
   const [overdue, upcoming, approvals] = await Promise.all([
-    listTasks({ limit: 20, overdueOnly: true, userId }),
+    // The store's maximum, so the overdue count is accurate. The review
+    // prompt lists only a few of them (see overdueForReview).
+    listTasks({ limit: 200, overdueOnly: true, userId }),
     listTasks({ limit: 50, userId }),
     listPendingApprovals(userId),
   ]);
@@ -199,11 +202,17 @@ async function reviewOwner(userId: string, now: Date, label: string) {
     .where(eq(user.id, userId))
     .limit(1);
   const timeZone = row?.timeZone || "UTC";
+  const review = overdueForReview(overdue);
   const lines = [
-    ...overdue.map(
+    ...review.listed.map(
       (task) =>
         `Overdue task ${task.id}: ${task.title} (was due ${task.dueAt?.toISOString().slice(0, 10)})`
     ),
+    ...(review.hidden > 0
+      ? [
+          `${review.hidden} more overdue tasks are not listed here. Use listTasks with overdueOnly to see them.`,
+        ]
+      : []),
     ...dueSoon.map(
       (task) => `Due within a day, task ${task.id}: ${task.title}`
     ),

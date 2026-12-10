@@ -1,6 +1,7 @@
 import "server-only";
 
 import { and, asc, eq, inArray, lt, ne, sql } from "drizzle-orm";
+import { TASK_PRIORITIES } from "@/lib/business/task-order";
 import { db } from "@/lib/db/queries";
 import {
   type BusinessMemory,
@@ -128,14 +129,25 @@ export async function updateTask({
   return updated ?? null;
 }
 
+// Position of each priority in TASK_PRIORITIES, as SQL. Anything unexpected sorts last.
+const priorityRankSql = sql`CASE ${task.priority} ${sql.join(
+  TASK_PRIORITIES.map((level, index) => sql`WHEN ${level} THEN ${index}`),
+  sql` `
+)} ELSE ${TASK_PRIORITIES.length} END`;
+
+// Open tasks, most urgent first, then by due date (tasks with no date last).
+// Overdue lists are the exception: they run oldest due date first, so the most
+// late work is at the top.
 export function listTasks({
   userId,
   status,
+  priority,
   overdueOnly = false,
   limit = 50,
 }: {
   userId: string;
   status?: TaskStatus;
+  priority?: TaskPriority;
   overdueOnly?: boolean;
   limit?: number;
 }): Promise<Task[]> {
@@ -145,15 +157,22 @@ export function listTasks({
   } else {
     conditions.push(ne(task.status, "done"), ne(task.status, "cancelled"));
   }
+  if (priority) {
+    conditions.push(eq(task.priority, priority));
+  }
   if (overdueOnly) {
     conditions.push(lt(task.dueAt, new Date()));
   }
+
+  const order = overdueOnly
+    ? [asc(task.dueAt), asc(task.createdAt)]
+    : [asc(priorityRankSql), asc(task.dueAt), asc(task.createdAt)];
 
   return db
     .select()
     .from(task)
     .where(and(...conditions))
-    .orderBy(asc(task.dueAt), asc(task.createdAt))
+    .orderBy(...order)
     .limit(Math.min(limit, 200));
 }
 
