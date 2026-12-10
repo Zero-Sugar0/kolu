@@ -1,5 +1,6 @@
 import { tool } from "ai";
 import { z } from "zod";
+import { SCREENSHOT_URL_KEY, storeScreenshot } from "@/lib/files/screenshots";
 import {
   createOwnedSandbox,
   createOwnedSnapshot,
@@ -224,7 +225,10 @@ export function createComputerTools(userId: string) {
           return {
             mimeType: "image/png",
             navigated: true,
-            screenshot: shot.screenshot,
+            [SCREENSHOT_URL_KEY]: await storeScreenshot(
+              shot.screenshot,
+              userId
+            ),
             url,
           };
         } catch (error) {
@@ -399,7 +403,10 @@ export function createComputerTools(userId: string) {
           });
           return {
             mimeType: "image/png",
-            screenshot: shot.screenshot,
+            [SCREENSHOT_URL_KEY]: await storeScreenshot(
+              shot.screenshot,
+              userId
+            ),
             sizeBytes: shot.sizeBytes,
           };
         } catch (error) {

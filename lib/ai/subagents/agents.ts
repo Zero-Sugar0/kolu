@@ -26,6 +26,7 @@ import { createReachTools } from "@/lib/ai/tools/reach";
 import { createReportTools } from "@/lib/ai/tools/report";
 import { createSandboxTools } from "@/lib/ai/tools/sandbox";
 import { createVoiceCallTools } from "@/lib/ai/tools/voice-calls";
+import { withStoredFileRefs } from "@/lib/files/body-files";
 
 export type SubagentProviderOptions = NonNullable<
   ConstructorParameters<typeof ToolLoopAgent>[0]["providerOptions"]
@@ -127,6 +128,10 @@ function modelFor(deps: AgentDeps) {
 }
 
 function toolsFor(spec: AgentSpec, deps: AgentDeps): ToolSet {
+  return withStoredFileRefs(baseToolsFor(spec, deps), deps.userId);
+}
+
+function baseToolsFor(spec: AgentSpec, deps: AgentDeps): ToolSet {
   const tools = pick(poolFor(spec.department, deps.userId), spec.tools);
   if (spec.department === "research") {
     return { ...tools, ...appTools(deps) };

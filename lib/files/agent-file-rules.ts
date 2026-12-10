@@ -7,6 +7,10 @@ export const MAX_AGENT_FILE_BYTES = 10 * 1024 * 1024;
 export const AGENT_FILE_TYPES = {
   "application/json": ".json",
   "application/pdf": ".pdf",
+  "image/gif": ".gif",
+  "image/jpeg": ".jpg",
+  "image/png": ".png",
+  "image/webp": ".webp",
   "text/csv": ".csv",
   "text/markdown": ".md",
   "text/plain": ".txt",
@@ -22,6 +26,11 @@ export const AGENT_FILE_MEDIA_TYPES = Object.keys(AGENT_FILE_TYPES) as [
 // The extension a file must carry for its type, so downloads open correctly.
 export function extensionFor(mediaType: AgentFileMediaType): string {
   return AGENT_FILE_TYPES[mediaType];
+}
+
+// Binary formats (PDF and images) travel as base64; the rest are text.
+export function isBinaryAgentFile(mediaType: AgentFileMediaType): boolean {
+  return mediaType === "application/pdf" || mediaType.startsWith("image/");
 }
 
 // A safe name: letters, digits, dashes and underscores, with the right extension.
@@ -50,8 +59,8 @@ export function decodeAgentFileContent(input: {
   encoding: "base64" | "text";
   mediaType: AgentFileMediaType;
 }): Buffer {
-  if (input.mediaType === "application/pdf" && input.encoding !== "base64") {
-    throw new Error("PDF files must be sent as base64.");
+  if (isBinaryAgentFile(input.mediaType) && input.encoding !== "base64") {
+    throw new Error("PDF and image files must be sent as base64.");
   }
   const data =
     input.encoding === "base64"

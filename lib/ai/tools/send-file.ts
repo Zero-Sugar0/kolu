@@ -28,7 +28,7 @@ export function createSendFileTool({
 }) {
   return tool({
     description:
-      "Create a file and send it to the person. Use text/plain, text/markdown, text/csv or application/json for text, and application/pdf for a PDF. For a file you wrote in your sandbox, pass sandboxId and sandboxPath instead of content; the file is read from the sandbox and not sent through you. The file is attached to the reply and delivered to the person's connected channels as well.",
+      "Create a file and send it to the person. Use text/plain, text/markdown, text/csv or application/json for text, application/pdf for a PDF, and image/png, image/jpeg, image/webp or image/gif for an image. Binary files (PDF and images) need encoding base64. For a file you wrote in your sandbox, pass sandboxId and sandboxPath instead of content; the file is read from the sandbox and not sent through you. The file is attached to the reply and delivered to the person's connected channels as well. The result includes the file's url. Any tool can use the file by passing the string 'stored-file:' followed by that url where a value expects the file's content.",
     execute: async ({
       content,
       encoding,
@@ -76,7 +76,7 @@ export function createSendFileTool({
         url: file.url,
       });
       onFile?.(file);
-      return { name: file.name, ok: true, size: file.size };
+      return { name: file.name, ok: true, size: file.size, url: file.url };
     },
     inputSchema: z.object({
       content: z
