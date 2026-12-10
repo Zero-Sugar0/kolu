@@ -1,3 +1,4 @@
+import { PlusIcon } from "lucide-react";
 import Link from "next/link";
 
 const faqs = [
@@ -45,25 +46,52 @@ const faqs = [
 
 export function FaqSection() {
   return (
-    <section aria-labelledby="faq-title" className="landing-faq" id="faq">
-      <div className="landing-faq-intro">
-        <p className="landing-eyebrow font-mono">FAQ</p>
-        <h2 className="landing-faq-title text-balance" id="faq-title">
-          Questions people ask before they start.
-        </h2>
-        <p className="landing-faq-contact">
-          Something not covered here?{" "}
-          <Link href="/contact">Contact the team</Link>.
-        </p>
-      </div>
+    <section aria-labelledby="faq-title" className="mt-28" id="faq">
+      <div className="rounded-[1.75rem] bg-card p-6 shadow-card md:p-12">
+        <div className="grid gap-6 md:grid-cols-[1fr_1.4fr] md:gap-16">
+          <div>
+            <p className="text-xs font-medium tracking-[0.18em] text-secondary-foreground uppercase">
+              FAQ
+            </p>
+            <h2
+              className="font-display mt-4 text-balance text-4xl leading-[1.02] tracking-tight sm:text-5xl"
+              id="faq-title"
+            >
+              Questions
+            </h2>
+            <p className="mt-4 text-sm text-secondary-foreground">
+              Something not covered here?{" "}
+              <Link
+                className="font-medium text-foreground underline underline-offset-4"
+                href="/contact"
+              >
+                Contact the team
+              </Link>
+              .
+            </p>
+          </div>
 
-      <div className="landing-faq-list">
-        {faqs.map((faq) => (
-          <details className="landing-faq-item" key={faq.question}>
-            <summary>{faq.question}</summary>
-            <p>{faq.answer}</p>
-          </details>
-        ))}
+          <div>
+            {faqs.map((faq) => (
+              <details
+                className="group border-t border-border py-5 first:border-t-0"
+                key={faq.question}
+              >
+                <summary className="flex cursor-pointer list-none items-center justify-between gap-6 text-left font-medium [&::-webkit-details-marker]:hidden">
+                  {faq.question}
+                  <PlusIcon
+                    aria-hidden="true"
+                    className="shrink-0 transition-transform duration-300 group-open:rotate-45"
+                    size={18}
+                  />
+                </summary>
+                <p className="mt-3 max-w-xl text-sm leading-relaxed text-secondary-foreground">
+                  {faq.answer}
+                </p>
+              </details>
+            ))}
+          </div>
+        </div>
       </div>
     </section>
   );

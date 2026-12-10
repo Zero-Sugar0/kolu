@@ -1,21 +1,23 @@
-import {
-  ArrowUpRightIcon,
-  CheckIcon,
-  Clock3Icon,
-  Globe2Icon,
-  ListChecksIcon,
-  Mic2Icon,
-} from "lucide-react";
+import { ArrowUpRightIcon } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
-import { CapabilitiesSection } from "./capabilities-section";
 import { FaqSection } from "./faq-section";
-import { FeaturePreview } from "./feature-preview";
+import { HomeBento } from "./home-bento";
+import { HomeFinalCta } from "./home-final-cta";
+import { HomeHero } from "./home-hero";
+import { HomePricingStrip } from "./home-pricing-strip";
+import { HomeProductPanel } from "./home-product-panel";
+import { HomeSignature } from "./home-signature";
+import { HomeTrimmings } from "./home-trimmings";
+import { HomeTrust } from "./home-trust";
 import { SiteFooter } from "./site-footer";
+
+const navLinkClass =
+  "rounded-full px-3 py-2 text-sm text-secondary-foreground transition-colors hover:text-foreground";
 
 export function YedLandingPage() {
   return (
-    <div className="yed-landing bg-background text-foreground" id="top">
+    <div className="min-h-dvh bg-background text-foreground" id="top">
       <a
         className="sr-only focus:not-sr-only focus:absolute focus:top-3 focus:left-3 focus:z-50 focus:rounded-full focus:bg-background focus:px-4 focus:py-2 focus:text-foreground"
         href="#main"
@@ -23,212 +25,55 @@ export function YedLandingPage() {
         Skip to content
       </a>
 
-      <div className="landing-container">
-        <header className="landing-header">
-          <Link aria-label="Yed home" className="landing-brand" href="/">
-            <Image alt="" height={34} src="/yed-logo.png" width={34} />
-            <span>
-              Yed
-              <span aria-hidden="true" className="landing-brand-dot" />
-            </span>
+      <header className="sticky top-0 z-40 px-4 pt-3 md:px-8">
+        <div className="mx-auto flex max-w-5xl items-center justify-between gap-3 rounded-full border border-border/60 bg-card/90 py-2 pr-2 pl-4 shadow-float backdrop-blur-md">
+          <Link
+            aria-label="Yed home"
+            className="flex items-center gap-2.5 font-semibold"
+            href="/"
+          >
+            <Image alt="" height={28} src="/yed-logo.png" width={28} />
+            <span>Yed</span>
           </Link>
-          <nav aria-label="Main navigation" className="landing-nav">
+          <nav aria-label="Main navigation" className="flex items-center gap-1">
             <Link
-              className="landing-nav-link landing-nav-optional"
+              className={`${navLinkClass} hidden sm:inline-flex`}
               href="/product"
             >
               Product
             </Link>
-            <Link className="landing-nav-link" href="/pricing">
+            <Link className={navLinkClass} href="/pricing">
               Pricing
             </Link>
-            <Link className="landing-nav-link" href="/login">
+            <Link
+              className={`${navLinkClass} hidden sm:inline-flex`}
+              href="/login"
+            >
               Sign in
             </Link>
-            <Link className="landing-nav-cta" href="/register">
-              Get started <ArrowUpRightIcon aria-hidden="true" size={15} />
+            <Link
+              className="inline-flex items-center gap-1.5 rounded-full bg-foreground px-4 py-2 text-sm font-medium text-background transition-opacity hover:opacity-90"
+              href="/register"
+            >
+              Get started <ArrowUpRightIcon aria-hidden="true" size={14} />
             </Link>
           </nav>
-        </header>
-      </div>
+        </div>
+      </header>
 
-      <main className="landing-container" id="main">
-        <section aria-labelledby="landing-title" className="landing-hero">
-          <div className="landing-hero-copy">
-            <h1 className="landing-title text-balance" id="landing-title">
-              <span>A teammate that</span>
-              <span className="landing-title-second">finishes the job.</span>
-            </h1>
-            <p className="landing-lede">
-              Yed researches, makes calls, and keeps working until the goal is
-              done.
-            </p>
-            <div className="landing-actions">
-              <Link className="landing-primary-action" href="/register">
-                Create your account
-                <ArrowUpRightIcon aria-hidden="true" size={15} />
-              </Link>
-              <Link className="landing-secondary-action" href="/pricing">
-                See pricing
-              </Link>
-            </div>
-          </div>
-
-          <div className="landing-hero-visual">
-            <div className="landing-hero-photo">
-              <Image
-                alt="A desk with a notebook and a checked task list"
-                className="object-cover"
-                fill
-                priority
-                sizes="(max-width: 820px) 100vw, 30rem"
-                src="/landing/hero-desk.png"
-              />
-            </div>
-            <aside
-              aria-label="Yed current mission"
-              className="landing-agent-card"
-            >
-              <div className="landing-agent-card-head">
-                <div className="landing-agent-identity">
-                  <Image
-                    alt="Yed agent mark"
-                    height={54}
-                    src="/yed-logo.png"
-                    width={54}
-                  />
-                  <span>
-                    <strong>Yed</strong>
-                    <small>Business teammate</small>
-                  </span>
-                </div>
-                <span className="landing-agent-online">
-                  <i /> Ready
-                </span>
-              </div>
-              <div className="landing-agent-task">
-                <p className="font-mono">CURRENT MISSION</p>
-                <h2>Find the next opportunity.</h2>
-                <div className="landing-agent-steps">
-                  <span>
-                    <Globe2Icon aria-hidden="true" size={15} /> Researching the
-                    market
-                  </span>
-                  <span>
-                    <Mic2Icon aria-hidden="true" size={15} /> Ready for a
-                    conversation
-                  </span>
-                  <span>
-                    <ListChecksIcon aria-hidden="true" size={15} /> Keeping the
-                    goal in view
-                  </span>
-                </div>
-              </div>
-              <div className="landing-agent-card-foot">
-                <span>
-                  <Clock3Icon aria-hidden="true" size={14} /> Works beyond one
-                  session
-                </span>
-                <span className="landing-agent-check">
-                  <CheckIcon aria-hidden="true" size={14} />
-                </span>
-              </div>
-            </aside>
-          </div>
-        </section>
-
-        <FeaturePreview />
-        <CapabilitiesSection />
-
-        <section
-          aria-labelledby="mission-title"
-          className="landing-mission-section"
-        >
-          <figure className="landing-mission-photo">
-            <Image
-              alt="A winding trail climbing a grey ridge"
-              className="object-cover"
-              fill
-              sizes="(max-width: 1100px) 100vw, 1100px"
-              src="/landing/mission-route.png"
-            />
-          </figure>
-          <div className="landing-mission-copy">
-            <p className="landing-eyebrow font-mono">Work with a destination</p>
-            <h2 className="text-balance" id="mission-title">
-              Give Yed the outcome. Keep your hands on the bigger picture.
-            </h2>
-            <p>
-              A mission can stay active for hours or days, working through
-              steps, keeping context close, and continuing until the goal is
-              reached.
-            </p>
-            <Link className="landing-text-link" href="/product">
-              Explore missions <ArrowUpRightIcon aria-hidden="true" size={15} />
-            </Link>
-          </div>
-          <div className="landing-mission-board">
-            <div className="landing-mission-board-head">
-              <span className="font-mono">MISSION LOG</span>
-              <span className="landing-mission-running">
-                <i aria-hidden="true" /> In progress
-              </span>
-            </div>
-            <h3>Build a qualified lead list</h3>
-            <p>Researching businesses that match your criteria</p>
-            <div aria-hidden="true" className="landing-mission-track">
-              <span />
-            </div>
-            <ol>
-              <li className="is-complete">
-                <span>
-                  <CheckIcon aria-hidden="true" size={12} />
-                  <span className="sr-only">Done:</span>
-                </span>
-                Define the target profile
-              </li>
-              <li className="is-complete">
-                <span>
-                  <CheckIcon aria-hidden="true" size={12} />
-                  <span className="sr-only">Done:</span>
-                </span>
-                Search for promising leads
-              </li>
-              <li className="is-current">
-                <span aria-hidden="true">03</span>
-                <span className="sr-only">Current step:</span>
-                Enrich useful details
-              </li>
-              <li>
-                <span aria-hidden="true">04</span>
-                Prepare the next action
-              </li>
-            </ol>
-          </div>
-        </section>
-
-        <section
-          aria-labelledby="landing-pricing-title"
-          className="landing-pricing-callout"
-        >
-          <div>
-            <p className="landing-eyebrow font-mono">
-              Make it work for your business
-            </p>
-            <h2 className="text-balance" id="landing-pricing-title">
-              Start with the right amount of help.
-            </h2>
-          </div>
-          <Link className="landing-primary-action" href="/pricing">
-            See plans from $59 / month{" "}
-            <ArrowUpRightIcon aria-hidden="true" size={15} />
-          </Link>
-        </section>
-
+      <main className="mx-auto w-full max-w-6xl px-5 md:px-8" id="main">
+        <HomeHero />
+        <HomeProductPanel />
+        <HomeSignature />
+        <HomeBento />
+        <HomeTrimmings />
+        <HomeTrust />
+        <HomePricingStrip />
         <FaqSection />
+        <HomeFinalCta />
       </main>
 
-      <div className="landing-container">
+      <div className="mx-auto w-full max-w-6xl px-5 md:px-8">
         <SiteFooter />
       </div>
     </div>
