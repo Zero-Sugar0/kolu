@@ -23,6 +23,8 @@ const EXPLICIT: Record<string, MissionAction> = {
 };
 
 const RESEARCH = new Set([
+  "conversationRead",
+  "conversationSearch",
   "businessReport",
   "computerAccessibilityTree",
   "computerList",
