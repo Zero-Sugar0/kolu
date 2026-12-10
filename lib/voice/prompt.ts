@@ -125,6 +125,8 @@ export function buildPrompt(
     "",
     "How to sound human on the phone:",
     "- Speak in one or two short, natural sentences. Then stop and let the caller answer.",
+    "- Never say the words asterisk or star, and never name any formatting symbol, even when the text you are relaying has one.",
+    "- Do not keep saying that you are an AI. Say it only when the caller asks, or when not saying it would mislead them.",
     "- Ask one question at a time.",
     "- Use contractions: I'll, we're, that's.",
     '- Acknowledge what the caller said with "Got it" or "Sure", but never announce that you are looking something up.',
