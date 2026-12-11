@@ -16,7 +16,8 @@ const LIMIT = 5000;
 export async function loadAuditRows(
   userId: string,
   from: Date,
-  to: Date
+  to: Date,
+  limit = LIMIT
 ): Promise<AuditRow[]> {
   const actions = await db
     .select({
@@ -37,7 +38,7 @@ export async function loadAuditRows(
       )
     )
     .orderBy(desc(missionActionLog.createdAt))
-    .limit(LIMIT);
+    .limit(limit);
 
   const approvals = await db
     .select({
@@ -59,7 +60,7 @@ export async function loadAuditRows(
       )
     )
     .orderBy(desc(missionApproval.createdAt))
-    .limit(LIMIT);
+    .limit(limit);
 
   const notes = await db
     .select({
@@ -78,7 +79,7 @@ export async function loadAuditRows(
       )
     )
     .orderBy(desc(missionEvent.createdAt))
-    .limit(LIMIT);
+    .limit(limit);
 
   return auditRows({
     actions,

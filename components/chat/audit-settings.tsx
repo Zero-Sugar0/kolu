@@ -13,7 +13,11 @@ type AuditPreviewRow = {
   detail: string;
 };
 
-type AuditPreview = { rows: AuditPreviewRow[]; total: number };
+type AuditPage = {
+  rows: AuditPreviewRow[];
+  hasMore: boolean;
+  nextBefore: string | null;
+};
 
 const RANGES = [
   { days: 7, label: "7 days" },
@@ -23,7 +27,7 @@ const RANGES = [
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-async function fetchPreview(url: string): Promise<AuditPreview> {
+async function fetchPage(url: string): Promise<AuditPage> {
   const response = await fetch(url);
   if (!response.ok) {
     throw new Error("Could not load the audit record.");
@@ -54,8 +58,41 @@ export function AuditSettings() {
   const query = `from=${encodeURIComponent(window.from.toISOString())}&to=${encodeURIComponent(window.to.toISOString())}`;
   const { data, error, isLoading } = useSWR(
     `/api/audit/rows?${query}`,
-    fetchPreview
+    fetchPage
   );
+  const [olderPages, setOlderPages] = useState<AuditPage[]>([]);
+  const [loadingOlder, setLoadingOlder] = useState(false);
+  const [olderError, setOlderError] = useState<string | null>(null);
+  const lastPage = olderPages.at(-1) ?? data;
+  const rows = [
+    ...(data?.rows ?? []),
+    ...olderPages.flatMap((page) => page.rows),
+  ];
+
+  const cursor = lastPage?.nextBefore ?? null;
+  const loadOlder = useCallback(async () => {
+    if (!cursor) {
+      return;
+    }
+    setLoadingOlder(true);
+    setOlderError(null);
+    try {
+      const response = await fetch(
+        `/api/audit/rows?${query}&before=${encodeURIComponent(cursor)}`
+      );
+      if (!response.ok) {
+        throw new Error("Could not load older rows.");
+      }
+      const page: AuditPage = await response.json();
+      setOlderPages((pages) => [...pages, page]);
+    } catch (caught) {
+      setOlderError(
+        caught instanceof Error ? caught.message : "Could not load older rows."
+      );
+    } finally {
+      setLoadingOlder(false);
+    }
+  }, [cursor, query]);
 
   return (
     <section className="flex flex-col gap-4 rounded-2xl border border-border/70 bg-card/80 p-4 shadow-[var(--shadow-card)] sm:p-5">
@@ -91,18 +128,17 @@ export function AuditSettings() {
         <p className="text-sm text-muted-foreground">Loading the record…</p>
       ) : error ? (
         <p className="text-sm text-destructive">{error.message}</p>
-      ) : !data || data.rows.length === 0 ? (
+      ) : rows.length === 0 ? (
         <p className="text-sm text-muted-foreground">
           Nothing recorded in this range.
         </p>
       ) : (
         <>
           <p className="text-xs text-muted-foreground">
-            Showing the latest {data.rows.length} of {data.total}. The CSV has
-            every row.
+            Newest first. The CSV has every row in the range.
           </p>
           <ul className="flex flex-col divide-y divide-border/60 overflow-hidden rounded-lg border border-border/60">
-            {data.rows.map((row) => (
+            {rows.map((row) => (
               <li
                 className="grid min-w-0 gap-0.5 px-3 py-2 text-xs sm:grid-cols-[9rem_minmax(0,1fr)_auto] sm:gap-3"
                 key={`${row.at}-${row.action}-${row.resource}-${row.detail.slice(0, 40)}`}
@@ -123,6 +159,19 @@ export function AuditSettings() {
               </li>
             ))}
           </ul>
+          {olderError ? (
+            <p className="text-xs text-destructive">{olderError}</p>
+          ) : null}
+          {lastPage?.hasMore ? (
+            <button
+              className="self-center rounded-md border border-border/70 px-3 py-1.5 text-xs font-medium text-muted-foreground hover:text-foreground disabled:opacity-60"
+              disabled={loadingOlder}
+              onClick={loadOlder}
+              type="button"
+            >
+              {loadingOlder ? "Loading…" : "Load older"}
+            </button>
+          ) : null}
         </>
       )}
     </section>
