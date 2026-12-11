@@ -29,6 +29,7 @@ const baseNodes = addListNodes(schema.spec.nodes, "paragraph block*", "block");
 const nodesWithTables = baseNodes
   .addBefore("paragraph", "table", {
     content: "table_row+",
+    group: "block",
     isolating: true,
     parseDOM: [{ tag: "table" }],
     tableRole: "table",
