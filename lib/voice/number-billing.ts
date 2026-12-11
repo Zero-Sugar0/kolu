@@ -48,20 +48,17 @@ export async function billExtraNumbers(): Promise<{
       .from(voicePhoneNumber)
       .where(eq(voicePhoneNumber.userId, owner.userId))
       .orderBy(asc(voicePhoneNumber.createdAt));
-    // biome-ignore lint/performance/noAwaitInLoops: owners are billed in turn
     const plan = await entitledPlanFor(owner.userId);
     if (!plan) {
       continue;
     }
     const cents = extraNumberCents(numbers);
-    // biome-ignore lint/performance/noAwaitInLoops: owners are billed in turn
     await recordUsage({
       costUsd: cents / 100,
       kind: "extra_number",
       quantity: numbers.length - INCLUDED_NUMBERS,
       userId: owner.userId,
     });
-    // biome-ignore lint/performance/noAwaitInLoops: owners are billed in turn
     await reportOverageCents({
       cents,
       meter: "extra_number",
