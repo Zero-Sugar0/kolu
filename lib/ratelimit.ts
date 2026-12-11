@@ -3,7 +3,6 @@ import { createClient } from "redis";
 import { isProductionEnvironment } from "@/lib/constants";
 import { YedError } from "@/lib/errors";
 
-const MAX_MESSAGES = 10;
 const TTL_SECONDS = 60 * 60;
 
 let client: ReturnType<typeof createClient> | null = null;
@@ -19,7 +18,13 @@ function getClient() {
   return client;
 }
 
-export async function checkIpRateLimit(ip: string | undefined) {
+// Caps the messages one IP address can send per hour. The cap is the same
+// allowance the account type gets, so a shared network is no more generous
+// than one account, and an IP cannot be used to get around per-account limits.
+export async function checkIpRateLimit(
+  ip: string | undefined,
+  maxMessages: number
+) {
   if (!isProductionEnvironment || !ip) {
     return;
   }
@@ -37,7 +42,7 @@ export async function checkIpRateLimit(ip: string | undefined) {
       .expire(key, TTL_SECONDS, "NX")
       .exec();
 
-    if (typeof count === "number" && count > MAX_MESSAGES) {
+    if (typeof count === "number" && count > maxMessages) {
       throw new YedError("rate_limit:chat");
     }
   } catch (error) {
