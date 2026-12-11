@@ -16,9 +16,6 @@ export const metadata: Metadata = {
   },
   description:
     "Yed is your business teammate: it plans, remembers, researches and gets work done with you.",
-  icons: {
-    apple: "/yed-logo.png",
-  },
   manifest: "/manifest.webmanifest",
   title: "Yed — Business teammate",
 };
