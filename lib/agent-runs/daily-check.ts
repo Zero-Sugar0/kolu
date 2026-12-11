@@ -11,10 +11,13 @@ import { formatDigest } from "@/lib/agent-runs/digest-rules";
 import { loadAgentContext } from "@/lib/ai/agent-context";
 import { DEFAULT_CHAT_MODEL } from "@/lib/ai/models";
 import { getLanguageModel } from "@/lib/ai/providers";
+import { readOnlyAppsTools } from "@/lib/ai/subagents/apps";
 import { createApprovalTools } from "@/lib/ai/tools/approvals";
+import { getAppsAgentTools } from "@/lib/ai/tools/apps";
 import { createBusinessTools } from "@/lib/ai/tools/business";
 import { createMemoryFileTools } from "@/lib/ai/tools/memory-files";
 import { createOwnerNotifyTools } from "@/lib/ai/tools/owner-notify";
+import { getConnectedToolkitSlugs } from "@/lib/apps";
 import { listTasks } from "@/lib/business/store";
 import { db } from "@/lib/db/queries";
 import { user } from "@/lib/db/schema";
@@ -24,14 +27,25 @@ import { notifyOwnerNow } from "@/lib/owner/notify";
 const DUE_SOON_MS = 24 * 3_600_000;
 const PAGE_SIZE = 100;
 
-const CHECK_INSTRUCTIONS = `You are Yed, the business teammate. Review the items below for the owner.
-You may only update a task, write a note with writeMemoryFile, ask the owner for approval, or message the owner.
-You cannot place a call, join a meeting, use the browser, or run a paid lookup. If one of those is needed, call approvalRequest and stop. Do not do it yourself.
-Take the safe steps yourself: mark a task done when it is clearly finished, or write a short note.
-Send the owner one short message with notifyOwner only if something needs their attention now. If nothing does, do not message them.`;
+const CHECK_INSTRUCTIONS = `You are Yed, the business teammate, reviewing things for the owner. Find what needs the owner's attention, and take the safe steps yourself.
+
+What you can do:
+- Read open tasks. Update a task, or write a short note with writeMemoryFile.
+- Read the owner's connected apps with the app tools. Reads only: never send, change, pay or book anything. Find the right read action first.
+- Ask the owner for approval (approvalRequest) for anything else, including calls, meetings, the browser, paid lookups and any change in an app. Then stop.
+- Message the owner (notifyOwner) once, and only when something needs their attention now.
+
+How to work:
+- Decide for yourself what is worth checking, based on the connected apps and the open work. Examples: a summary of recent messages, or the next few hours of the calendar. Pick a few checks that would help the owner most today, and do not check everything.
+- A task is done only when the record or the owner shows it is. Otherwise leave it open and say so.
+- Keep the message short. Lead with the most important item, give at most three items, and end with one suggested next step. Do not show internal IDs.
+- If nothing needs the owner, send nothing.`;
 
 // The review tools, and nothing else. A name outside the allowlist is refused.
-export function dailyCheckTools(userId: string, timeZone: string): ToolSet {
+export async function dailyCheckTools(
+  userId: string,
+  timeZone: string
+): Promise<ToolSet> {
   const business = createBusinessTools(userId, timeZone);
   const memory = createMemoryFileTools(userId);
   const approvals = createApprovalTools(userId);
@@ -51,7 +65,9 @@ export function dailyCheckTools(userId: string, timeZone: string): ToolSet {
   if (Object.keys(tools).length !== DAILY_CHECK_TOOL_NAMES.length) {
     throw new Error("Daily check is missing one of its tools.");
   }
-  return tools;
+  // The owner's connected apps, read-only: searches and reads, never a change.
+  const apps = readOnlyAppsTools(await getAppsAgentTools(userId));
+  return { ...tools, ...apps };
 }
 
 // Each pass keeps its own timestamp, so a check-in never blocks the morning
@@ -192,7 +208,11 @@ async function buildDigestText(userId: string, now: Date) {
 
 async function reviewOwner(userId: string, now: Date, label: string) {
   const { approvals, dueSoon, overdue } = await openWork(userId, now);
-  if (overdue.length === 0 && dueSoon.length === 0 && approvals.length === 0) {
+  const connected = [...(await getConnectedToolkitSlugs(userId))];
+  const hasWork =
+    overdue.length > 0 || dueSoon.length > 0 || approvals.length > 0;
+  // Nothing open and no connected apps: there is nothing to review.
+  if (!(hasWork || connected.length > 0)) {
     return false;
   }
 
@@ -204,6 +224,9 @@ async function reviewOwner(userId: string, now: Date, label: string) {
   const timeZone = row?.timeZone || "UTC";
   const review = overdueForReview(overdue);
   const lines = [
+    ...(connected.length > 0
+      ? [`Connected apps: ${connected.sort().join(", ")}.`]
+      : []),
     ...review.listed.map(
       (task) =>
         `Overdue task ${task.id}: ${task.title} (was due ${task.dueAt?.toISOString().slice(0, 10)})`
@@ -226,11 +249,12 @@ async function reviewOwner(userId: string, now: Date, label: string) {
   const { text } = await generateText({
     instructions: `${CHECK_INSTRUCTIONS}\n\n${await loadAgentContext(userId, now)}`,
     model: getLanguageModel(DEFAULT_CHAT_MODEL),
-    prompt: `${label}. Items to review:\n${lines.join("\n")}`,
-    stopWhen: stepCountIs(8),
-    tools: dailyCheckTools(userId, timeZone),
+    prompt: `${label}. ${hasWork ? "Items to review" : "No open tasks, due items or approvals. Check the connected apps for anything the owner should know about"}:\n${lines.join("\n")}`,
+    stopWhen: stepCountIs(12),
+    tools: await dailyCheckTools(userId, timeZone),
   });
   console.info("[proactive] review finished", {
+    apps: connected.length,
     items: lines.length,
     label,
     replied: text.length > 0,

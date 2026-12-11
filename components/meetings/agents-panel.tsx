@@ -672,7 +672,7 @@ function AgentEditor({
       </FormGroup>
 
       <FormGroup
-        description="Only these apps are given to the agent in a meeting."
+        description="Only these apps are given to the agent in a meeting. Its built-in tools, such as tasks and business facts, stay available."
         title="Apps"
       >
         <AppPicker
