@@ -23,9 +23,9 @@ describe("classifyNativeTool", () => {
   });
 
   it("classifies calls and meetings by what they do on the outside", () => {
-    assert.equal(classifyNativeTool("callPlace"), "send_outreach");
+    assert.equal(classifyNativeTool("callPlace"), "place_call");
     assert.equal(classifyNativeTool("callGet"), "research");
-    assert.equal(classifyNativeTool("meetingJoin"), "book_meeting");
+    assert.equal(classifyNativeTool("meetingJoin"), "join_meeting");
     assert.equal(classifyNativeTool("meetingSendChat"), "send_outreach");
   });
 

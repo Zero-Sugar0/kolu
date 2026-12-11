@@ -25,6 +25,8 @@ export const MISSION_ACTIONS = [
   "send_followup",
   "book_meeting",
   "commit_terms",
+  "place_call",
+  "join_meeting",
   "pay",
   "delete",
   "knowledge_update",
@@ -41,8 +43,12 @@ export const ACTION_CLASS: Record<MissionAction, AutonomyClass> = {
   commit_terms: "ask",
   delete: "confirm",
   draft: "auto",
+  // Phone calls and meeting joins always wait for the owner, even when outreach
+  // is allowed to run on its own.
+  join_meeting: "confirm",
   knowledge_update: "ask",
   pay: "confirm",
+  place_call: "confirm",
   research: "auto",
   send_followup: "ask",
   send_outreach: "ask",
