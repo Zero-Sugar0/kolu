@@ -51,11 +51,11 @@ export function AuditSettings() {
     []
   );
   // Fixed per chosen range so the list does not refetch on every render.
-  const window = useMemo(() => {
+  const span = useMemo(() => {
     const to = new Date();
     return { from: new Date(to.getTime() - days * DAY_MS), to };
   }, [days]);
-  const query = `from=${encodeURIComponent(window.from.toISOString())}&to=${encodeURIComponent(window.to.toISOString())}`;
+  const query = `from=${encodeURIComponent(span.from.toISOString())}&to=${encodeURIComponent(span.to.toISOString())}`;
   const { data, error, isLoading } = useSWR(
     `/api/audit/rows?${query}`,
     fetchPage
@@ -95,16 +95,16 @@ export function AuditSettings() {
   }, [cursor, query]);
 
   return (
-    <section className="flex flex-col gap-4 rounded-2xl border border-border/70 bg-card/80 p-4 shadow-[var(--shadow-card)] sm:p-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex gap-1">
+    <section className="flex min-w-0 flex-col gap-3 rounded-2xl border border-border/70 bg-card/80 p-3 shadow-[var(--shadow-card)] sm:gap-4 sm:p-5">
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+        <div className="grid grid-cols-3 gap-1 rounded-lg bg-muted/40 p-0.5 sm:flex sm:w-auto">
           {RANGES.map((option) => (
             <button
               aria-pressed={days === option.days}
-              className={`rounded-md border px-2.5 py-1 text-xs font-medium transition-colors ${
+              className={`rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors ${
                 days === option.days
-                  ? "border-foreground/20 bg-background text-foreground"
-                  : "border-border/70 text-muted-foreground hover:text-foreground"
+                  ? "bg-background text-foreground shadow-sm"
+                  : "text-muted-foreground hover:text-foreground"
               }`}
               key={option.days}
               onClick={pickRange}
@@ -115,7 +115,7 @@ export function AuditSettings() {
           ))}
         </div>
         <a
-          className="inline-flex items-center gap-1.5 rounded-md border border-border/70 px-2.5 py-1 text-xs font-medium text-foreground hover:bg-muted/50"
+          className="inline-flex items-center justify-center gap-1.5 rounded-md border border-border/70 px-2.5 py-1.5 text-xs font-medium text-foreground hover:bg-muted/50"
           download
           href={`/api/audit/export?${query}`}
         >
@@ -137,22 +137,27 @@ export function AuditSettings() {
           <p className="text-xs text-muted-foreground">
             Newest first. The CSV has every row in the range.
           </p>
-          <ul className="flex flex-col divide-y divide-border/60 overflow-hidden rounded-lg border border-border/60">
+          <ul className="flex min-w-0 flex-col divide-y divide-border/60 overflow-hidden rounded-lg border border-border/60">
             {rows.map((row) => (
               <li
-                className="grid min-w-0 gap-0.5 px-3 py-2 text-xs sm:grid-cols-[9rem_minmax(0,1fr)_auto] sm:gap-3"
+                className="grid min-w-0 gap-x-3 gap-y-0.5 px-3 py-2 text-xs sm:grid-cols-[8.5rem_minmax(0,1fr)_auto]"
                 key={`${row.at}-${row.action}-${row.resource}-${row.detail.slice(0, 40)}`}
               >
                 <span className="text-muted-foreground tabular-nums">
                   {formatTime(row.at)}
                 </span>
-                <span className="min-w-0 truncate">
+                <span className="block min-w-0 truncate">
                   <span className="font-medium">{row.actor}</span> {row.action}
                   {row.resource ? ` · ${row.resource}` : ""}
                 </span>
-                <span className="text-muted-foreground">{row.outcome}</span>
+                <span className="text-muted-foreground sm:text-right">
+                  {row.outcome}
+                </span>
                 {row.detail ? (
-                  <span className="col-span-full break-words text-muted-foreground">
+                  <span
+                    className="col-span-full line-clamp-2 break-words text-muted-foreground"
+                    title={row.detail}
+                  >
                     {row.detail}
                   </span>
                 ) : null}

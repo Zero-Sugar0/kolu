@@ -120,7 +120,7 @@ export function SettingsForm({
 
       <nav
         aria-label="Settings sections"
-        className="flex w-fit max-w-full items-center gap-1 overflow-x-auto rounded-xl border border-border/70 bg-muted/40 p-1"
+        className="flex w-full max-w-full items-center gap-1 overflow-x-auto rounded-xl sm:w-fit border border-border/70 bg-muted/40 p-1"
       >
         <Link
           aria-current={activeTab === "account" ? "page" : undefined}
