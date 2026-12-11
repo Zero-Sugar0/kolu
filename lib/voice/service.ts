@@ -1,3 +1,4 @@
+import { assertCanBuyNumber } from "@/lib/voice/number-billing";
 import "server-only";
 
 // Actions the owner takes from the Calls page: set up the business's Twilio
@@ -102,6 +103,7 @@ export async function buyPhoneNumber(
   userId: string,
   input: { e164: string; locality: string | null; region: string | null }
 ) {
+  await assertCanBuyNumber(userId);
   if (!E164.test(input.e164)) {
     throw new Error("Use a full phone number, starting with +");
   }

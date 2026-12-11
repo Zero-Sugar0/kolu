@@ -20,7 +20,13 @@ const LABELS: Record<
   },
   call_overage: { digits: 0, label: "Extra call minutes", unit: "minutes" },
   catalog_call: { digits: 0, label: "Catalog credit", unit: "calls" },
+  catalog_overage: {
+    digits: 2,
+    label: "Extra Forge and Reach calls",
+    unit: "calls",
+  },
   chat_message: { digits: 0, label: "Chat messages", unit: "messages" },
+  extra_number: { digits: 2, label: "Extra phone numbers", unit: "numbers" },
   meeting_hour: { digits: 1, label: "Meeting hours", unit: "hours" },
   mission_cycle: { digits: 0, label: "Mission cycles", unit: "cycles" },
   voice_minute: { digits: 0, label: "Call minutes", unit: "minutes" },
