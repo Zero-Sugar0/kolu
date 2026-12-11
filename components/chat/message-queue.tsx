@@ -30,7 +30,7 @@ export function MessageQueue({
   }
   return (
     <div
-      className="flex flex-col gap-1.5 px-3 pt-3"
+      className="flex w-full flex-col gap-2 self-stretch px-3 pt-3"
       data-testid="message-queue"
     >
       {items.map((item) => (
@@ -47,7 +47,7 @@ export function MessageQueue({
 }
 
 const ICON_BUTTON =
-  "flex size-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-background hover:text-foreground";
+  "flex size-9 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-background hover:text-foreground";
 
 function QueuedRow({
   item,
@@ -67,16 +67,16 @@ function QueuedRow({
 
   return (
     <div
-      className="flex min-w-0 items-center gap-2 rounded-lg bg-muted/60 py-1.5 pr-1.5 pl-3"
+      className="flex w-full min-w-0 items-center justify-between gap-3 rounded-xl bg-muted/60 py-2 pr-2 pl-4"
       data-testid="queued-message"
     >
       <p
-        className="min-w-0 flex-1 truncate text-muted-foreground text-sm"
+        className="min-w-0 flex-1 line-clamp-2 break-words text-left text-foreground/80 text-sm"
         title={label}
       >
         {label}
       </p>
-      <div className="flex shrink-0 items-center gap-0.5">
+      <div className="flex shrink-0 items-center gap-1">
         {item.attachments.length === 0 && (
           <button
             aria-label="Send now"
@@ -85,7 +85,7 @@ function QueuedRow({
             title="Send now"
             type="button"
           >
-            <ArrowUpIcon className="size-3.5" />
+            <ArrowUpIcon className="size-[18px]" />
           </button>
         )}
         <button
@@ -95,7 +95,7 @@ function QueuedRow({
           title="Edit"
           type="button"
         >
-          <PencilEditIcon size={14} />
+          <PencilEditIcon size={18} />
         </button>
         <button
           aria-label="Cancel queued message"
@@ -104,7 +104,7 @@ function QueuedRow({
           title="Remove from queue"
           type="button"
         >
-          <CrossSmallIcon size={12} />
+          <CrossSmallIcon size={18} />
         </button>
       </div>
     </div>
