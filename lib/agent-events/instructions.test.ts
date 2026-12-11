@@ -23,6 +23,10 @@ describe("event instructions", () => {
     assert.match(EVENT_INSTRUCTIONS, /business facts/);
   });
 
+  it("keep one record per customer and never create duplicates", () => {
+    assert.match(EVENT_INSTRUCTIONS, /never create a second one/);
+  });
+
   it("do not default to drafting replies", () => {
     assert.doesNotMatch(EVENT_INSTRUCTIONS, /Draft: prepare the reply/);
   });
