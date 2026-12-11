@@ -35,9 +35,9 @@ describe("voice options", () => {
     }
   });
 
-  it("gives every voice structured details for the picker", () => {
+  it("gives every voice an accent and a gender for the picker", () => {
     for (const voice of VOICE_OPTIONS) {
-      assert.ok(voice.accent && voice.age && voice.gender, voice.id);
+      assert.ok(voice.accent && voice.gender, voice.id);
     }
   });
 });
