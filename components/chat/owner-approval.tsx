@@ -15,6 +15,29 @@ type ApprovalStatus = {
   summary: string;
 };
 
+// The summary is "NAME: {json}" for tool actions. Split it so the name reads as a title and
+// the JSON is shown formatted, instead of one long line that stretches the page.
+function splitSummary(summary: string): {
+  body: string | null;
+  title: string | null;
+  text: string;
+} {
+  const match = summary.match(/^([A-Za-z0-9_.-]+):\s*([[{][\s\S]*)$/);
+  if (!match) {
+    return { body: null, text: summary, title: null };
+  }
+  try {
+    const parsed = JSON.parse(match[2]);
+    return {
+      body: JSON.stringify(parsed, null, 2),
+      text: summary,
+      title: match[1],
+    };
+  } catch {
+    return { body: match[2], text: summary, title: match[1] };
+  }
+}
+
 // An approval the agent asked the owner for. It reads the same record as the
 // Missions page, so a decision made in either place shows in both. After a
 // decision, the chat gets a short message so the agent acts on it right away.
@@ -83,16 +106,31 @@ export function OwnerApprovalCard({
     [decide]
   );
 
+  const parts = splitSummary(summary);
+  const heading =
+    status === "pending"
+      ? "Yed needs your approval for this"
+      : status === "approved"
+        ? "Approved"
+        : "Rejected";
+
   return (
-    <div className="flex flex-col gap-3 rounded-xl border bg-card px-4 py-3">
-      <p className="text-sm">
-        {status === "pending"
-          ? "Yed needs your approval for this:"
-          : status === "approved"
-            ? "Approved:"
-            : "Rejected:"}{" "}
-        <span className="whitespace-pre-wrap">{summary}</span>
-      </p>
+    <div className="flex w-full min-w-0 max-w-full flex-col gap-3 overflow-hidden rounded-xl border bg-card px-4 py-3">
+      <p className="min-w-0 break-words font-medium text-sm">{heading}</p>
+      {parts.title ? (
+        <p className="min-w-0 break-all font-mono text-muted-foreground text-xs">
+          {parts.title}
+        </p>
+      ) : null}
+      {parts.body ? (
+        <pre className="max-h-72 min-w-0 max-w-full overflow-auto whitespace-pre rounded-lg bg-muted/50 p-3 font-mono text-xs leading-relaxed">
+          <code>{parts.body}</code>
+        </pre>
+      ) : (
+        <p className="min-w-0 whitespace-pre-wrap break-words text-sm">
+          {parts.text}
+        </p>
+      )}
       {status === "pending" && (
         <div className="flex items-center gap-2">
           <Button
