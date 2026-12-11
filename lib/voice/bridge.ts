@@ -115,7 +115,8 @@ export async function resolveCall(input: {
     return null;
   }
   const number = await findNumberByE164(input.to);
-  if (!number?.agentId) {
+  // A paused number (its owner's plan lapsed) takes no calls.
+  if (!number?.agentId || number.lapsedSince) {
     return null;
   }
   const agent = await getAgentById(number.agentId);

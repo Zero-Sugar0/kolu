@@ -1052,6 +1052,9 @@ export const voicePhoneNumber = pgTable(
       .defaultNow(),
     e164: varchar("e164", { length: 20 }).notNull().unique(),
     id: uuid("id").primaryKey().notNull().defaultRandom(),
+    // When the owner's plan lapsed while this extra number was still held. Cleared when
+    // the plan is active again. Lapsed numbers do not take calls.
+    lapsedSince: timestamp("lapsedSince", { withTimezone: true }),
     locality: varchar("locality", { length: 120 }),
     // What Twilio charges us each month, and what the business pays us.
     monthlyCostCents: integer("monthlyCostCents").notNull(),

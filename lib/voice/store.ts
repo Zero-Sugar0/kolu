@@ -183,7 +183,7 @@ export async function findNumberByE164(
 }
 
 export async function insertPhoneNumber(
-  input: Omit<VoicePhoneNumber, "agentId" | "createdAt" | "id">
+  input: Omit<VoicePhoneNumber, "agentId" | "createdAt" | "id" | "lapsedSince">
 ): Promise<VoicePhoneNumber> {
   const [row] = await db.insert(voicePhoneNumber).values(input).returning();
   if (!row) {

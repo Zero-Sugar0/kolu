@@ -5,6 +5,7 @@ import {
   extraNumberCents,
   extraNumbers,
   INCLUDED_NUMBERS,
+  lapseAction,
 } from "@/lib/voice/number-rules";
 
 describe("number allowance", () => {
@@ -27,6 +28,27 @@ describe("number allowance", () => {
         { priceCents: 650 },
       ]),
       700 + 25 + 650 + 25
+    );
+  });
+});
+
+describe("lapsed extra numbers", () => {
+  const now = new Date("2026-02-01T03:00:00Z");
+  const DAY = 24 * 60 * 60 * 1000;
+
+  it("starts the grace period the first time a lapse is seen", () => {
+    assert.equal(lapseAction(null, now), "start");
+  });
+
+  it("keeps the number for 30 days, then releases it", () => {
+    assert.equal(lapseAction(new Date(now.getTime() - 29 * DAY), now), "keep");
+    assert.equal(
+      lapseAction(new Date(now.getTime() - 30 * DAY), now),
+      "release"
+    );
+    assert.equal(
+      lapseAction(new Date(now.getTime() - 60 * DAY), now),
+      "release"
     );
   });
 });
