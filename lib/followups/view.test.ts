@@ -1,0 +1,129 @@
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+import type { FollowupPlan } from "@/lib/followups/plan";
+import {
+  checkNote,
+  followupItems,
+  followupState,
+  needsLiveRefresh,
+} from "@/lib/followups/view";
+
+const plan: FollowupPlan = {
+  items: [
+    {
+      channel: null,
+      contact: null,
+      details: "Pull the signed policy.",
+      draft: null,
+      dueAt: null,
+      kind: "quick",
+      owner: null,
+      title: "Find policy",
+    },
+    {
+      channel: null,
+      contact: null,
+      details: "",
+      draft: null,
+      dueAt: null,
+      kind: "task",
+      owner: "Derek",
+      title: "Sign contract",
+    },
+    {
+      channel: "message",
+      contact: "Mr. Calcium",
+      details: "",
+      draft: "Hi, the policy is attached.",
+      dueAt: null,
+      kind: "outside_contact",
+      owner: null,
+      title: "Send policy",
+    },
+  ],
+  summary: "Agreed to send the policy.",
+};
+
+describe("followupState", () => {
+  it("is waiting while queued and working while running", () => {
+    assert.equal(followupState({ error: null, status: "queued" }), "waiting");
+    assert.equal(followupState({ error: null, status: "running" }), "working");
+  });
+
+  it("is done when it finished cleanly", () => {
+    assert.equal(followupState({ error: null, status: "done" }), "done");
+  });
+
+  it("asks for a check when an earlier run's steps could not be confirmed", () => {
+    assert.equal(
+      followupState({
+        error:
+          "Could not confirm 1 step(s) from an earlier run. Please check them.",
+        status: "done",
+      }),
+      "check"
+    );
+  });
+
+  it("is failed when retries ran out", () => {
+    assert.equal(followupState({ error: "boom", status: "failed" }), "failed");
+  });
+});
+
+describe("needsLiveRefresh", () => {
+  it("polls only while something can still change", () => {
+    assert.equal(needsLiveRefresh(["done", "waiting"]), true);
+    assert.equal(needsLiveRefresh(["working"]), true);
+    assert.equal(needsLiveRefresh(["done", "check", "failed"]), false);
+    assert.equal(needsLiveRefresh([]), false);
+  });
+});
+
+describe("followupItems", () => {
+  it("is empty before a plan exists", () => {
+    assert.deepEqual(
+      followupItems({ completed: [], plan: null, started: [] }),
+      []
+    );
+  });
+
+  it("gives each item its kind, state and where to find it", () => {
+    const items = followupItems({ completed: [0], plan, started: [0] });
+    assert.deepEqual(
+      items.map((item) => item.kind),
+      ["Quick action", "Task", "Waiting for approval"]
+    );
+    assert.equal(items[0].state, "done");
+    assert.equal(items[1].state, "waiting");
+    assert.equal(items[2].state, "waiting");
+    assert.equal(items[2].where?.href, "/missions");
+    assert.equal(items[1].where?.href, "/workbook?tab=tasks");
+  });
+
+  it("marks an interrupted non-task step as needing a check, not as working", () => {
+    // Step 0 was started and never finished: a crash mid-step.
+    const items = followupItems({ completed: [], plan, started: [0] });
+    assert.equal(items[0].state, "check");
+  });
+
+  it("does not mark an interrupted task as needing a check, since tasks are retried safely", () => {
+    const items = followupItems({ completed: [], plan, started: [1] });
+    assert.equal(items[1].state, "working");
+  });
+
+  it("shows an approval by its summary, so nothing outside is named as sent", () => {
+    const items = followupItems({ completed: [], plan, started: [] });
+    assert.match(items[2].title, /Nothing is sent until you approve/);
+  });
+});
+
+describe("checkNote", () => {
+  it("shows the note only for a follow-up that needs a check", () => {
+    assert.equal(
+      checkNote("Please check them.", "check"),
+      "Please check them."
+    );
+    assert.equal(checkNote("Please check them.", "done"), null);
+    assert.equal(checkNote(null, "check"), null);
+  });
+});

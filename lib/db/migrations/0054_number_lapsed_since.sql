@@ -1,0 +1,1 @@
+ALTER TABLE "VoicePhoneNumber" ADD COLUMN IF NOT EXISTS "lapsedSince" timestamp with time zone;

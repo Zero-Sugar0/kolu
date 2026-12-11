@@ -20,6 +20,9 @@ import { recordUsage } from "@/lib/usage/usage";
 export const CATALOG_CREDIT_USED =
   "The included catalog credit is used up, so this was not called. Nothing was charged to a card. The owner can see the credit on the usage page.";
 
+export const CATALOG_NEEDS_PLAN =
+  "Apps need an active plan, so this was not called. Nothing was charged. Choose a plan to use them.";
+
 export const CATALOG_CREDIT_SHORT =
   "This call does not fit in the catalog credit that is left, so it was not made. Nothing was charged to a card. The owner can see it on the usage page.";
 
@@ -59,6 +62,10 @@ export async function withCatalogCredit<T>(
   ) => Promise<{ providerCostUsd: number | null; value: T }>,
   pricing: CatalogPricing = FORGE_PRICING
 ): Promise<CatalogCredit<T>> {
+  // Trial owners and lapsed plans get no catalog calls, not even the included credit.
+  if (!(await entitledPlanFor(userId))) {
+    return { error: CATALOG_NEEDS_PLAN, ok: false };
+  }
   const reserved = await reserveCatalogCredit(
     userId,
     askedProviderUsd,

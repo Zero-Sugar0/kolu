@@ -1,0 +1,331 @@
+"use client";
+
+import {
+  ArrowLeftIcon,
+  ArrowRightIcon,
+  CheckIcon,
+  TriangleAlertIcon,
+} from "lucide-react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useCallback, useEffect, useRef } from "react";
+import { Badge } from "@/components/ui/badge";
+import { ListPager } from "@/components/ui/list-pager";
+import type {
+  FollowupDetailView,
+  FollowupRowView,
+  FollowupsTabData,
+} from "@/lib/followups/query";
+import { type FollowupState, needsLiveRefresh } from "@/lib/followups/view";
+
+const REFRESH_MS = 5000;
+
+function whenLabel(iso: string) {
+  return new Intl.DateTimeFormat(undefined, {
+    dateStyle: "medium",
+    timeStyle: "short",
+  }).format(new Date(iso));
+}
+
+function tabHref(page: number, item?: string) {
+  const params = new URLSearchParams({ page: String(page), tab: "followups" });
+  if (item) {
+    params.set("item", item);
+  }
+  return `/workbook?${params.toString()}`;
+}
+
+// The colour carries the state, but the words always say it too.
+const STATE_STYLE: Record<FollowupState, string> = {
+  check: "border-amber-500/40 text-amber-700 dark:text-amber-400",
+  done: "border-primary/30 text-primary",
+  failed: "border-destructive/40 text-destructive",
+  waiting: "border-border text-muted-foreground",
+  working: "border-primary/40 text-primary",
+};
+
+function StateBadge({ state, label }: { state: FollowupState; label: string }) {
+  return (
+    <Badge
+      className={`shrink-0 px-2 py-0.5 text-[11px] font-medium ${STATE_STYLE[state]}`}
+      variant="outline"
+    >
+      {label}
+    </Badge>
+  );
+}
+
+function FollowupRow({
+  active,
+  href,
+  row,
+}: {
+  active: boolean;
+  href: string;
+  row: FollowupRowView;
+}) {
+  return (
+    <li>
+      <Link
+        aria-current={active ? "true" : undefined}
+        className={`flex min-h-11 min-w-0 flex-col gap-1.5 rounded-xl border px-3 py-2.5 transition-colors ${
+          active
+            ? "border-primary/50 bg-card"
+            : "border-border/70 bg-card/60 hover:bg-card"
+        }`}
+        href={href}
+        scroll={false}
+      >
+        <div className="flex min-w-0 items-start justify-between gap-2">
+          <span className="min-w-0 truncate text-sm font-medium">
+            {row.label}
+          </span>
+          <StateBadge label={row.stateLabel} state={row.state} />
+        </div>
+        <div className="flex min-w-0 items-center gap-2 text-xs text-muted-foreground">
+          <time dateTime={row.createdAt} suppressHydrationWarning>
+            {whenLabel(row.createdAt)}
+          </time>
+          {row.itemsTotal > 0 ? (
+            <span className="tabular-nums">
+              · {row.itemsDone} of {row.itemsTotal} done
+            </span>
+          ) : null}
+        </div>
+      </Link>
+    </li>
+  );
+}
+
+function FollowupDetail({
+  detail,
+  backHref,
+}: {
+  backHref: string;
+  detail: FollowupDetailView;
+}) {
+  return (
+    <article className="flex min-w-0 flex-col gap-4 rounded-xl border border-border/70 bg-card/60 p-4">
+      <header className="flex min-w-0 items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h2 className="truncate text-base font-semibold tracking-[-0.02em]">
+            {detail.label}
+          </h2>
+          <p className="mt-1 text-xs text-muted-foreground">
+            <time dateTime={detail.createdAt} suppressHydrationWarning>
+              {whenLabel(detail.createdAt)}
+            </time>
+            {" · updated "}
+            <time dateTime={detail.updatedAt} suppressHydrationWarning>
+              {whenLabel(detail.updatedAt)}
+            </time>
+          </p>
+        </div>
+        <StateBadge label={detail.stateLabel} state={detail.state} />
+      </header>
+
+      {detail.checkNote ? (
+        <div
+          className="flex gap-2 rounded-lg border border-amber-500/40 bg-amber-500/5 px-3 py-2.5 text-sm"
+          role="status"
+        >
+          <TriangleAlertIcon
+            aria-hidden="true"
+            className="mt-0.5 size-4 shrink-0 text-amber-600 dark:text-amber-400"
+          />
+          <p>{detail.checkNote}</p>
+        </div>
+      ) : null}
+
+      {detail.state === "failed" && detail.error ? (
+        <div
+          className="rounded-lg border border-destructive/40 px-3 py-2.5 text-sm text-destructive"
+          role="alert"
+        >
+          {detail.error}
+        </div>
+      ) : null}
+
+      {detail.summary ? (
+        <section className="flex flex-col gap-1.5">
+          <h3 className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+            What was agreed
+          </h3>
+          <p className="text-sm leading-relaxed">{detail.summary}</p>
+        </section>
+      ) : null}
+
+      <section className="flex flex-col gap-1.5">
+        <h3 className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+          Actions
+        </h3>
+        {detail.items.length === 0 ? (
+          <p className="text-sm text-muted-foreground">
+            {detail.state === "waiting" || detail.state === "working"
+              ? "The plan is still being made."
+              : "No actions were needed."}
+          </p>
+        ) : (
+          <ul className="flex flex-col divide-y divide-border/70 rounded-lg border border-border/70">
+            {detail.items.map((item) => (
+              <li
+                className="flex min-w-0 flex-col gap-1 px-3 py-2.5"
+                key={item.index}
+              >
+                <div className="flex min-w-0 items-center justify-between gap-2">
+                  <span className="min-w-0 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+                    {item.kind}
+                  </span>
+                  <ItemState state={item.state} />
+                </div>
+                <p className="min-w-0 break-words text-sm">{item.title}</p>
+                {item.where ? (
+                  <Link
+                    className="text-xs font-medium text-primary underline-offset-4 hover:underline"
+                    href={item.where.href}
+                  >
+                    {item.where.label}
+                  </Link>
+                ) : null}
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      <footer className="flex flex-col gap-2 border-t border-border/70 pt-3">
+        <p className="text-xs text-muted-foreground">
+          Nothing is sent to anyone outside the business without your approval.
+        </p>
+        <Link
+          className="inline-flex min-h-11 items-center gap-1.5 text-sm font-medium text-primary md:hidden"
+          href={backHref}
+        >
+          <ArrowLeftIcon aria-hidden="true" className="size-4" /> Back to the
+          list
+        </Link>
+      </footer>
+    </article>
+  );
+}
+
+function ItemState({
+  state,
+}: {
+  state: "waiting" | "working" | "done" | "check";
+}) {
+  const label = {
+    check: "Check",
+    done: "Done",
+    waiting: "Waiting",
+    working: "Working",
+  }[state];
+  if (state === "done") {
+    return (
+      <span className="inline-flex items-center gap-1 text-xs font-medium text-primary">
+        <CheckIcon aria-hidden="true" className="size-3.5" /> {label}
+      </span>
+    );
+  }
+  return (
+    <span
+      className={`text-xs font-medium ${
+        state === "check"
+          ? "text-amber-700 dark:text-amber-400"
+          : "text-muted-foreground"
+      }`}
+    >
+      {label}
+    </span>
+  );
+}
+
+export function FollowupsTab({ data }: { data: FollowupsTabData }) {
+  const router = useRouter();
+  const detailRef = useRef<HTMLElement | null>(null);
+  const { selected } = data;
+
+  // Refresh only while something can still change, and stop as soon as it can't.
+  const states: FollowupState[] = [
+    ...data.rows.map((row) => row.state),
+    ...(selected ? [selected.state] : []),
+  ];
+  const live = needsLiveRefresh(states);
+  useEffect(() => {
+    if (!live) {
+      return;
+    }
+    const timer = window.setInterval(() => router.refresh(), REFRESH_MS);
+    return () => window.clearInterval(timer);
+  }, [live, router]);
+
+  // On a phone the detail appears below the list, so bring it into view when opened.
+  const selectedKey = selected?.key;
+  useEffect(() => {
+    if (selectedKey && window.matchMedia("(max-width: 767px)").matches) {
+      detailRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+  }, [selectedKey]);
+
+  const listBack = tabHref(data.page);
+  const goToPage = useCallback(
+    (page: number) => router.push(tabHref(page)),
+    [router]
+  );
+
+  return (
+    <section
+      aria-label="Follow-ups"
+      className="grid min-w-0 gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)] md:items-start"
+    >
+      <div className="flex min-w-0 flex-col gap-3">
+        {data.rows.length === 0 ? (
+          <div className="rounded-xl border border-dashed border-border/70 px-4 py-8 text-center">
+            <p className="text-sm font-medium">No follow-ups yet</p>
+            <p className="mt-1 text-xs text-muted-foreground">
+              After a meeting or call ends with something to act on, it appears
+              here.
+            </p>
+          </div>
+        ) : (
+          <ul aria-label="Follow-up list" className="flex flex-col gap-2">
+            {data.rows.map((row) => (
+              <FollowupRow
+                active={row.key === selectedKey}
+                href={tabHref(data.page, row.key)}
+                key={row.key}
+                row={row}
+              />
+            ))}
+          </ul>
+        )}
+        <ListPager
+          label="Follow-ups"
+          onPage={goToPage}
+          page={data.page}
+          pageCount={data.pageCount}
+        />
+        {data.total > 0 ? (
+          <p className="text-center text-xs text-muted-foreground tabular-nums">
+            {data.total} in total
+          </p>
+        ) : null}
+      </div>
+
+      <aside
+        aria-label="Follow-up details"
+        className={`min-w-0 ${selected ? "" : "hidden md:block"}`}
+        ref={detailRef}
+      >
+        {selected ? (
+          <FollowupDetail backHref={listBack} detail={selected} />
+        ) : (
+          <div className="flex items-center gap-2 rounded-xl border border-dashed border-border/70 px-4 py-10 text-sm text-muted-foreground">
+            <ArrowRightIcon aria-hidden="true" className="size-4 shrink-0" />
+            Choose a follow-up to see what was agreed and what happened.
+          </div>
+        )}
+      </aside>
+    </section>
+  );
+}
