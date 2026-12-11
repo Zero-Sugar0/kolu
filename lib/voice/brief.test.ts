@@ -6,6 +6,7 @@ import {
   parseBrief,
   renderBriefSection,
 } from "@/lib/voice/brief";
+import { EMPTY_ADDRESS } from "@/lib/voice/business";
 import {
   checkOutboundCaps,
   isWithinCallingHours,
@@ -16,7 +17,9 @@ const agent = {
   apps: [],
   business: {
     address: "",
+    addressParts: EMPTY_ADDRESS,
     description: "We repair bicycles in Accra.",
+    domain: "",
     hours: "",
     name: "Pedal Works",
     policies: "",

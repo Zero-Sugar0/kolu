@@ -1,12 +1,15 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
+import { EMPTY_ADDRESS } from "./business";
 import { type AgentFields, buildCallConfig } from "./prompt";
 
 const agent: AgentFields = {
   apps: [],
   business: {
     address: "",
+    addressParts: EMPTY_ADDRESS,
     description: "We repair bicycles in Accra.",
+    domain: "",
     hours: "",
     name: "Pedal Works",
     policies: "",

@@ -1,33 +1,46 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import {
-  describeWeekHours,
-  parseWeekHours,
-  STARTER_WEEK,
-  serializeWeekHours,
-} from "@/lib/voice/business";
+import { formatAddress, normalizeDomain } from "@/lib/voice/business";
 
-describe("opening hours", () => {
-  it("reads nothing as no hours, so the prompt says nothing", () => {
-    assert.deepEqual(describeWeekHours(""), []);
-  });
-
-  it("describes each day in plain words", () => {
-    const week = { ...STARTER_WEEK, sat: { close: "14:00", open: "10:00" } };
-    const lines = describeWeekHours(serializeWeekHours(week));
-    assert.equal(lines[0], "Monday 9:00 AM to 5:00 PM");
-    assert.equal(lines[5], "Saturday 10:00 AM to 2:00 PM");
-    assert.equal(lines[6], "Sunday closed");
-  });
-
-  it("drops a day whose times are not valid", () => {
-    const week = parseWeekHours(
-      JSON.stringify({ mon: { close: "25:00", open: "09:00" } })
+describe("address", () => {
+  it("formats the parts into one line, skipping empty ones", () => {
+    assert.equal(
+      formatAddress({
+        city: "Austin",
+        country: "United States",
+        line1: "1 Main St",
+        line2: "Suite 4",
+        state: "TX",
+        zip: "78701",
+      }),
+      "1 Main St, Suite 4, Austin, TX 78701, United States"
     );
-    assert.equal(week.mon, null);
+    assert.equal(
+      formatAddress({
+        city: "Accra",
+        country: "",
+        line1: "",
+        line2: "",
+        state: "",
+        zip: "",
+      }),
+      "Accra"
+    );
+  });
+});
+
+describe("domain", () => {
+  it("cleans a pasted website down to its host", () => {
+    assert.equal(
+      normalizeDomain("https://www.Example.com/shop?x=1"),
+      "example.com"
+    );
+    assert.equal(normalizeDomain("  example.co.uk  "), "example.co.uk");
+    assert.equal(normalizeDomain(""), "");
   });
 
-  it("treats text that is not a week as the starter week", () => {
-    assert.deepEqual(parseWeekHours("Mon to Fri 9 to 5"), STARTER_WEEK);
+  it("refuses something that is not a host name", () => {
+    assert.equal(normalizeDomain("not a domain"), null);
+    assert.equal(normalizeDomain("localhost"), null);
   });
 });
