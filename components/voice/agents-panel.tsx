@@ -11,6 +11,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { useVoiceRefresh } from "@/components/voice/use-voice-refresh";
 import { AgentGlyph } from "@/components/voice/voice-icons";
+import { VoicePicker } from "@/components/voice/voice-picker";
 import { fetcher } from "@/lib/utils";
 import {
   DEFAULT_THINK,
@@ -293,18 +294,11 @@ function AgentEditor({
 
       <div className="flex flex-col gap-1.5">
         <Label htmlFor="agent-voice">Voice</Label>
-        <select
-          className={selectClass}
+        <VoicePicker
           id="agent-voice"
-          onChange={(event) => set("voice", event.target.value)}
+          onChange={(voice) => set("voice", voice)}
           value={draft.voice}
-        >
-          {VOICE_OPTIONS.map((voice) => (
-            <option key={voice.id} value={voice.id}>
-              {voice.label}: {voice.tone}
-            </option>
-          ))}
-        </select>
+        />
         <p className="text-muted-foreground text-xs">
           {VOICE_OPTIONS.find((voice) => voice.id === draft.voice)?.description}
         </p>

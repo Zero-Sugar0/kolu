@@ -28,6 +28,7 @@ jobs:
       - run: pnpm test:business
       - run: pnpm test:subagents
       - run: pnpm test:workflows
+      - run: pnpm test:voice
       - run: pnpm check
       - run: pnpm exec tsc --noEmit
       - run: pnpm db:check
