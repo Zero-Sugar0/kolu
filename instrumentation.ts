@@ -2,8 +2,8 @@ import { OpenTelemetry } from "@ai-sdk/otel";
 import { registerOTel } from "@vercel/otel";
 import { registerTelemetry } from "ai";
 
-// Tracing stays on, and the daily check schedule is created on startup so a
-// deploy does not wait for someone to create it by hand.
+// Tracing stays on, and the recurring schedules (daily check, monthly number billing)
+// are created on startup so a deploy does not wait for someone to create them by hand.
 export async function register() {
   registerOTel({ serviceName: "yed" });
   registerTelemetry(new OpenTelemetry());
@@ -12,4 +12,8 @@ export async function register() {
   }
   const { ensureDailyCheckFromEnv } = await import("@/lib/agent-runs/schedule");
   await ensureDailyCheckFromEnv();
+  const { ensureNumberBillingFromEnv } = await import(
+    "@/lib/voice/number-billing-schedule"
+  );
+  await ensureNumberBillingFromEnv();
 }
