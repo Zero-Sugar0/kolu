@@ -3,7 +3,7 @@ import type { UseChatHelpers } from "@ai-sdk/react";
 import { format, isToday } from "date-fns";
 import { useCallback, useState } from "react";
 import type { Vote } from "@/lib/db/schema";
-import { agentFileName } from "@/lib/files/agent-file-view";
+import { agentFileName, isImageFile } from "@/lib/files/agent-file-view";
 import type { ChatMessage } from "@/lib/types";
 import { cn, sanitizeText } from "@/lib/utils";
 import { MessageContent, MessageResponse } from "../ai-elements/message";
@@ -22,6 +22,7 @@ import {
   isActivityPart,
 } from "./activity";
 import { AgentFileCard } from "./agent-file-card";
+import { AgentImageCarousel } from "./agent-image-carousel";
 import { BrowserPreviews } from "./browser-view";
 import { useDataStream } from "./data-stream-provider";
 import { DocumentToolResult } from "./document";
@@ -213,6 +214,9 @@ const PurePreviewMessage = ({
         name: agentFileName(part.url, part.filename),
         url: part.url,
       }));
+
+  // Two or more images from the agent are shown in a carousel; one stays a card.
+  const agentImages = agentFiles.filter(isImageFile);
 
   const attachments = isUser && attachmentsFromMessage.length > 0 && (
     <div
@@ -591,9 +595,12 @@ const PurePreviewMessage = ({
       {parts}
       {agentFiles.length > 0 && (
         <div className="flex flex-col items-start gap-2 pt-2">
-          {agentFiles.map((file) => (
-            <AgentFileCard file={file} key={file.url} />
-          ))}
+          {agentImages.length > 1 && <AgentImageCarousel files={agentImages} />}
+          {agentFiles
+            .filter((file) => agentImages.length <= 1 || !isImageFile(file))
+            .map((file) => (
+              <AgentFileCard file={file} key={file.url} />
+            ))}
         </div>
       )}
       {/* The actions are hidden until hover, so they share a row with the time. */}
