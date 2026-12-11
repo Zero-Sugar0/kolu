@@ -28,7 +28,10 @@ export default async function Page({
   return (
     <SettingsForm
       activeTab={
-        tab === "channels" || tab === "business" || tab === "proactive"
+        tab === "audit" ||
+        tab === "channels" ||
+        tab === "business" ||
+        tab === "proactive"
           ? tab
           : "account"
       }

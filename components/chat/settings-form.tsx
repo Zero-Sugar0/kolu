@@ -9,6 +9,7 @@ import {
   updateProfileName,
 } from "@/app/(chat)/settings/actions";
 import { AccountDataSection } from "@/components/chat/account-data-section";
+import { AuditSettings } from "@/components/chat/audit-settings";
 import { BusinessSettings } from "@/components/chat/business-settings";
 import { ChannelsSettings } from "@/components/chat/channels-settings";
 import { PasswordInput } from "@/components/chat/password-input";
@@ -74,7 +75,7 @@ export function SettingsForm({
   canChangePassword,
   channelStatus,
 }: {
-  activeTab: "account" | "business" | "channels" | "proactive";
+  activeTab: "account" | "audit" | "business" | "channels" | "proactive";
   channelConnections: {
     createdAt: string;
     id: string;
@@ -106,11 +107,13 @@ export function SettingsForm({
           <p className="mt-1 text-sm text-muted-foreground">
             {activeTab === "channels"
               ? "Continue your Yed conversations across messaging channels."
-              : activeTab === "business"
-                ? "Tell your phone agents about the business they speak for."
-                : activeTab === "proactive"
-                  ? "Choose how actively your business teammate works for you."
-                  : "Manage your profile and sign-in details."}
+              : activeTab === "audit"
+                ? "Every action Yed took or asked to take, with an exportable record."
+                : activeTab === "business"
+                  ? "Tell your phone agents about the business they speak for."
+                  : activeTab === "proactive"
+                    ? "Choose how actively your business teammate works for you."
+                    : "Manage your profile and sign-in details."}
           </p>
         </div>
       </header>
@@ -153,6 +156,17 @@ export function SettingsForm({
           Business
         </Link>
         <Link
+          aria-current={activeTab === "audit" ? "page" : undefined}
+          className={`rounded-lg px-4 py-2 text-sm font-medium transition-colors ${
+            activeTab === "audit"
+              ? "bg-background text-foreground shadow-sm"
+              : "text-muted-foreground hover:text-foreground"
+          }`}
+          href="/settings?tab=audit"
+        >
+          Audit
+        </Link>
+        <Link
           aria-current={activeTab === "proactive" ? "page" : undefined}
           className={`rounded-lg px-4 py-2 text-sm font-medium transition-colors ${
             activeTab === "proactive"
@@ -165,7 +179,9 @@ export function SettingsForm({
         </Link>
       </nav>
 
-      {activeTab === "business" ? (
+      {activeTab === "audit" ? (
+        <AuditSettings />
+      ) : activeTab === "business" ? (
         <BusinessSettings />
       ) : activeTab === "proactive" ? (
         <Section
