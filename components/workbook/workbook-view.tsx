@@ -12,6 +12,7 @@ import {
   NotebookIcon,
   TargetIcon,
   Trash2Icon,
+  WorkflowIcon,
 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -27,11 +28,13 @@ import {
   CalendarPanel,
   type ReminderView,
 } from "@/components/workbook/calendar-panel";
+import { FollowupsTab } from "@/components/workbook/followups-tab";
 import {
   KnowledgePanel,
   type KnowledgeProposal,
   type KnowledgeRow,
 } from "@/components/workbook/knowledge-panel";
+import type { FollowupsTabData } from "@/lib/followups/query";
 import { pageOf } from "@/lib/pagination";
 import { cn } from "@/lib/utils";
 
@@ -41,7 +44,8 @@ export type WorkbookTab =
   | "calendar"
   | "memory"
   | "knowledge"
-  | "activity";
+  | "activity"
+  | "followups";
 
 type TaskView = {
   dueAt: string | null;
@@ -86,6 +90,7 @@ const TABS: { id: WorkbookTab; label: string; icon: typeof ListChecksIcon }[] =
     { icon: NotebookIcon, id: "memory", label: "Memory" },
     { icon: BookOpenIcon, id: "knowledge", label: "Answers" },
     { icon: ActivityIcon, id: "activity", label: "Activity" },
+    { icon: WorkflowIcon, id: "followups", label: "Follow-ups" },
   ];
 
 const TASK_COLUMNS: { id: TaskView["status"]; label: string }[] = [
@@ -508,6 +513,7 @@ export function WorkbookView({
   activeTab,
   activity,
   events = [],
+  followups,
   knowledge = [],
   memory,
   plans,
@@ -518,6 +524,7 @@ export function WorkbookView({
   activeTab: WorkbookTab;
   activity: ActivityView[];
   events?: CalendarEventView[];
+  followups?: FollowupsTabData;
   knowledge?: KnowledgeRow[];
   memory: MemoryView[];
   plans: PlanView[];
@@ -562,6 +569,9 @@ export function WorkbookView({
         })}
       </nav>
       <section>
+        {activeTab === "followups" && followups ? (
+          <FollowupsTab data={followups} />
+        ) : null}
         {activeTab === "tasks" ? (
           <>
             <Heading

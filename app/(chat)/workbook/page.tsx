@@ -4,6 +4,7 @@ import {
   type WorkbookTab,
   WorkbookView,
 } from "@/components/workbook/workbook-view";
+import { loadFollowupsTab } from "@/lib/followups/query";
 import { listKnowledge } from "@/lib/knowledge/store";
 import { listPendingApprovals } from "@/lib/missions/store";
 import { getWorkbookData } from "@/lib/workbook/queries";
@@ -15,14 +16,15 @@ const TABS: WorkbookTab[] = [
   "memory",
   "knowledge",
   "activity",
+  "followups",
 ];
 
 export default async function Page({
   searchParams,
 }: {
-  searchParams: Promise<{ tab?: string }>;
+  searchParams: Promise<{ item?: string; page?: string; tab?: string }>;
 }) {
-  const { tab } = await searchParams;
+  const { item: itemKey, page: pageParam, tab } = await searchParams;
   const session = await auth();
   if (!session?.user?.id || session.user.type === "guest") {
     redirect("/login");
@@ -37,7 +39,15 @@ export default async function Page({
       payload: approval.payload as Record<string, unknown> | null,
       summary: approval.summary,
     }));
-  const activeTab = TABS.find((item) => item === tab) ?? "tasks";
+  const activeTab = TABS.find((entry) => entry === tab) ?? "tasks";
+  const followups =
+    activeTab === "followups"
+      ? await loadFollowupsTab({
+          page: Number.parseInt(pageParam ?? "1", 10) || 1,
+          selectedKey: itemKey ?? null,
+          userId: session.user.id,
+        })
+      : undefined;
 
   return (
     <WorkbookView
@@ -62,6 +72,7 @@ export default async function Page({
         startsAt: event.startsAt.toISOString(),
         title: event.title,
       }))}
+      followups={followups}
       knowledge={knowledge.map((entry) => ({
         content: entry.content,
         id: entry.id,
