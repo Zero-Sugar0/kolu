@@ -22,3 +22,28 @@ export function barGeometry(
     };
   });
 }
+
+// What a small chart says in words: the total, the average per point, and the peak
+// point. The card shows these under the bars, so the numbers are readable without the
+// bars. Pure, so it is tested.
+export function summariseSeries(points: { label: string; value: number }[]) {
+  const values = points.map((point) => point.value);
+  const total = values.reduce((sum, value) => sum + value, 0);
+  const average = values.length > 0 ? total / values.length : 0;
+  let peakIndex = -1;
+  let peakValue = 0;
+  values.forEach((value, index) => {
+    if (value > peakValue) {
+      peakValue = value;
+      peakIndex = index;
+    }
+  });
+  return {
+    average: Math.round(average * 10) / 10,
+    peak:
+      peakIndex >= 0
+        ? { index: peakIndex, label: points[peakIndex].label, value: peakValue }
+        : null,
+    total,
+  };
+}

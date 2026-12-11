@@ -80,9 +80,14 @@ export async function buildDashboard(input: {
       (call) => call.direction === "outbound"
     ).length;
     metrics.push(
-      { label: "Calls", value: String(calls.length) },
-      { label: "Talk time", value: formatMinutes(seconds) },
-      { hint: "Placed by Yed", label: "Outbound", value: String(outbound) }
+      { label: "Calls", tone: "info", value: String(calls.length) },
+      { label: "Talk time", tone: "info", value: formatMinutes(seconds) },
+      {
+        hint: "Placed by Yed",
+        label: "Outbound",
+        tone: "info",
+        value: String(outbound),
+      }
     );
     series.push({
       label: "Calls",
@@ -92,6 +97,7 @@ export async function buildDashboard(input: {
         calls.map((call) => call.startedAt)
       ),
       title: "Calls over the period",
+      tone: "info",
     });
   }
 
@@ -102,7 +108,11 @@ export async function buildDashboard(input: {
       .innerJoin(chat, eq(chat.id, message.chatId))
       .where(and(eq(chat.userId, input.userId), gte(message.createdAt, start)))
       .limit(ROW_LIMIT);
-    metrics.push({ label: "Messages", value: String(rows.length) });
+    metrics.push({
+      label: "Messages",
+      tone: "primary",
+      value: String(rows.length),
+    });
     series.push({
       label: "Messages",
       points: countPerBucket(
@@ -111,6 +121,7 @@ export async function buildDashboard(input: {
         rows.map((row) => row.createdAt)
       ),
       title: "Messages over the period",
+      tone: "primary",
     });
   }
 
@@ -124,10 +135,18 @@ export async function buildDashboard(input: {
       (m) => m.status === "active" || m.status === "paused"
     ).length;
     metrics.push(
-      { label: "Missions", value: String(missions.length) },
-      { label: "Running", value: String(active) },
-      { label: "Completed", value: String(count("completed")) },
-      { label: "Failed", value: String(count("failed")) }
+      { label: "Missions", tone: "violet", value: String(missions.length) },
+      { label: "Running", tone: "violet", value: String(active) },
+      {
+        label: "Completed",
+        tone: "success",
+        value: String(count("completed")),
+      },
+      {
+        label: "Failed",
+        tone: count("failed") > 0 ? "danger" : "neutral",
+        value: String(count("failed")),
+      }
     );
     tables.push({
       columns: ["Goal", "Status", "Cycles"],
@@ -135,6 +154,7 @@ export async function buildDashboard(input: {
         .slice(0, TABLE_ROWS)
         .map((m) => [m.goal.slice(0, 80), m.status, String(m.cycles)]),
       title: "Missions",
+      tone: "violet",
     });
   }
 
@@ -142,8 +162,12 @@ export async function buildDashboard(input: {
     const open = await listTasks({ limit: 200, userId: input.userId });
     const overdue = open.filter((task) => task.dueAt && task.dueAt < now);
     metrics.push(
-      { label: "Open tasks", value: String(open.length) },
-      { label: "Overdue", value: String(overdue.length) }
+      { label: "Open tasks", tone: "primary", value: String(open.length) },
+      {
+        label: "Overdue",
+        tone: overdue.length > 0 ? "danger" : "success",
+        value: String(overdue.length),
+      }
     );
     tables.push({
       columns: ["Task", "Priority", "Due"],
@@ -155,6 +179,7 @@ export async function buildDashboard(input: {
           task.dueAt ? task.dueAt.toISOString().slice(0, 10) : "—",
         ]),
       title: "Open tasks",
+      tone: "primary",
     });
   }
 
@@ -174,6 +199,7 @@ export async function buildDashboard(input: {
           a.createdAt.toISOString().slice(0, 10),
         ]),
       title: "Waiting for approval",
+      tone: "warning",
     });
   }
 
