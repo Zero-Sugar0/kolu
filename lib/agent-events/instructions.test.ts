@@ -3,11 +3,19 @@ import { describe, it } from "node:test";
 import { EVENT_INSTRUCTIONS } from "@/lib/agent-events/instructions";
 
 describe("event instructions", () => {
-  it("say only payments and deletions wait for the owner", () => {
+  it("say payments, deletions, calls and meeting joins wait for the owner", () => {
     assert.match(
       EVENT_INSTRUCTIONS,
-      /Payments and deletions are the only actions that wait for the owner/
+      /Payments, deletions, phone calls and meeting joins are the actions that wait for the owner/
     );
+  });
+
+  it("send multi-day work, such as an unpaid invoice, to a mission that waits on the identifier", () => {
+    assert.match(
+      EVENT_INSTRUCTIONS,
+      /start one with the goal, and have it wait on the exact identifier/
+    );
+    assert.match(EVENT_INSTRUCTIONS, /invoice number/);
   });
 
   it("tell the run to act on the business facts and the whole thread", () => {
