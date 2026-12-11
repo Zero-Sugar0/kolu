@@ -1,10 +1,11 @@
-import { loadAuditRows } from "@/lib/audit/export";
+import { loadCompleteAuditRows } from "@/lib/audit/export";
 import { parseAuditRange } from "@/lib/audit/range";
 import { auditCsv } from "@/lib/audit/rows";
 import { badInput, currentOwner, unauthorized } from "@/lib/voice/api-auth";
 
 // The owner's audit record as a CSV: who did what, when, on which resource, and
-// with what outcome. Defaults to the last 90 days, at most a year.
+// with what outcome. Defaults to the last 90 days, at most a year. Every row in
+// the range is included, or the download says the range is too busy.
 export async function GET(request: Request) {
   const userId = await currentOwner();
   if (!userId) {
@@ -14,7 +15,16 @@ export async function GET(request: Request) {
   if ("error" in range) {
     return badInput(range.error);
   }
-  const rows = await loadAuditRows(userId, range.from, range.to);
+  const { rows, complete } = await loadCompleteAuditRows(
+    userId,
+    range.from,
+    range.to
+  );
+  if (!complete) {
+    return badInput(
+      "This range has too many records to export in full. Choose a shorter range."
+    );
+  }
   const day = range.to.toISOString().slice(0, 10);
   return new Response(auditCsv(rows), {
     headers: {
