@@ -62,6 +62,7 @@ import {
   telegramConfigured,
   whatsappConfigured,
 } from "@/lib/channels/providers";
+import { singleAsteriskEmphasis } from "@/lib/channels/text-emphasis";
 import { db, saveMessages, setLastChatId } from "@/lib/db/queries";
 import { channelConnection, type DBMessage, message } from "@/lib/db/schema";
 import type { StoredAgentFile } from "@/lib/files/agent-files";
@@ -386,7 +387,11 @@ async function handleChannelMessage(
     const { reply } = turn;
     // Markdown, so each platform renders bold, lists and links. Slack gets its
     // own mrkdwn and Telegram its own formatting from the adapter.
-    const sent = await thread.post({ markdown: reply });
+    // iMessage and Telegram show **bold** as raw asterisks; see text-emphasis.
+    const textChannel = provider === "imessage" || provider === "telegram";
+    const sent = await thread.post({
+      markdown: textChannel ? singleAsteriskEmphasis(reply) : reply,
+    });
     await deliverFiles(thread, turn.files);
     if (provider) {
       await linkChannelMessage({
