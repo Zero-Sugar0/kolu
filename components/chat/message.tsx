@@ -2,6 +2,7 @@
 import type { UseChatHelpers } from "@ai-sdk/react";
 import { format, isToday } from "date-fns";
 import { useCallback, useState } from "react";
+import type { DashboardData } from "@/lib/dashboard/types";
 import type { Vote } from "@/lib/db/schema";
 import { agentFileName, isImageFile } from "@/lib/files/agent-file-view";
 import type { ChatMessage } from "@/lib/types";
@@ -24,6 +25,7 @@ import {
 import { AgentFileCard } from "./agent-file-card";
 import { AgentImageCarousel } from "./agent-image-carousel";
 import { BrowserPreviews } from "./browser-view";
+import { DashboardCard } from "./dashboard-view";
 import { useDataStream } from "./data-stream-provider";
 import { DocumentToolResult } from "./document";
 import { DocumentPreview } from "./document-preview";
@@ -287,6 +289,14 @@ const PurePreviewMessage = ({
       return (
         <div key={key}>
           <SubagentRun part={part as unknown as SubagentPart} />
+        </div>
+      );
+    }
+
+    if (type === "tool-showDashboard" && part.state === "output-available") {
+      return (
+        <div className="w-full min-w-0 max-w-full" key={part.toolCallId}>
+          <DashboardCard data={part.output as DashboardData} />
         </div>
       );
     }
