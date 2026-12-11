@@ -1,3 +1,5 @@
+import { PrinterIcon } from "lucide-react";
+import type { CSSProperties } from "react";
 import { toast } from "sonner";
 import { MessageResponse } from "@/components/ai-elements/message";
 import { Artifact } from "@/components/chat/create-artifact";
@@ -6,10 +8,13 @@ import { DocumentSkeleton } from "@/components/chat/document-skeleton";
 import {
   ClockRewind,
   CopyIcon,
+  DownloadIcon,
   PenIcon,
   RedoIcon,
   UndoIcon,
 } from "@/components/chat/icons";
+import { downloadReportHtml, printReportAsPdf } from "./export";
+import { parseReportTheme, reportRules, themeVariables } from "./theme";
 
 // A read-only report. It is shown with the chat's own renderer, so tables, code,
 // math and Mermaid diagrams look the same as in a reply.
@@ -43,8 +48,28 @@ export const reportArtifact = new Artifact<"report">({
       description: "Copy to clipboard",
       icon: <CopyIcon size={18} />,
       onClick: ({ content }) => {
-        navigator.clipboard.writeText(content);
+        navigator.clipboard.writeText(parseReportTheme(content).body);
         toast.success("Copied to clipboard!");
+      },
+    },
+    {
+      description: "Download as a styled HTML file",
+      icon: <DownloadIcon size={18} />,
+      onClick: ({ content }) => {
+        const { body, theme } = parseReportTheme(content);
+        if (!downloadReportHtml(body, theme)) {
+          toast.error("The report could not be downloaded. Try again.");
+        }
+      },
+    },
+    {
+      description: "Save as PDF",
+      icon: <PrinterIcon size={18} />,
+      onClick: ({ content }) => {
+        const { body, theme } = parseReportTheme(content);
+        if (!printReportAsPdf(body, theme)) {
+          toast.error("Allow pop-ups for this site to save the PDF.");
+        }
       },
     },
   ],
@@ -74,14 +99,19 @@ export const reportArtifact = new Artifact<"report">({
       );
     }
 
+    const { body, theme } = parseReportTheme(content);
     return (
-      <div className="flex min-w-0 flex-row px-4 py-8 md:px-16 md:py-12 lg:px-20">
-        <div className="min-w-0 max-w-3xl flex-1">
+      <div
+        className="report-panel flex min-w-0 flex-row bg-background px-4 py-8 md:px-16 md:py-12 lg:px-20"
+        style={themeVariables(theme) as CSSProperties}
+      >
+        <style>{reportRules(theme, ".report-panel")}</style>
+        <div className="min-w-0 max-w-3xl flex-1" data-report-body="">
           <MessageResponse
             className="yed-markdown size-full"
             isAnimating={status === "streaming"}
           >
-            {content}
+            {body}
           </MessageResponse>
         </div>
       </div>
