@@ -3,6 +3,7 @@
 import { DownloadIcon } from "lucide-react";
 import { useCallback, useMemo, useState } from "react";
 import useSWR from "swr";
+import { MessageResponse } from "@/components/ai-elements/message";
 
 type AuditPreviewRow = {
   at: string;
@@ -154,12 +155,9 @@ export function AuditSettings() {
                   {row.outcome}
                 </span>
                 {row.detail ? (
-                  <span
-                    className="col-span-full line-clamp-2 break-words text-muted-foreground"
-                    title={row.detail}
-                  >
-                    {row.detail}
-                  </span>
+                  <div className="prose prose-sm dark:prose-invert col-span-full min-w-0 max-w-none break-words text-muted-foreground prose-p:my-1 prose-headings:my-2 prose-ul:my-1 prose-ol:my-1 prose-pre:overflow-x-auto prose-table:block prose-table:overflow-x-auto">
+                    <MessageResponse>{row.detail}</MessageResponse>
+                  </div>
                 ) : null}
               </li>
             ))}
