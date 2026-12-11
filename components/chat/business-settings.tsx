@@ -15,6 +15,12 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 import { Textarea } from "@/components/ui/textarea";
+
+// A fixed-height box that scrolls inside. field-sizing-fixed stops the box from
+// growing with its text, which is what made long text push the page down.
+const LONG_TEXT_CLASS =
+  "field-sizing-fixed h-40 overflow-y-auto sm:h-48 whitespace-pre-wrap";
+
 import { fetcher } from "@/lib/utils";
 import {
   type AddressParts,
@@ -134,6 +140,7 @@ function BusinessForm({
         <div className="flex flex-col gap-2">
           <Label htmlFor="business-description">What the business does</Label>
           <Textarea
+            className={LONG_TEXT_CLASS}
             id="business-description"
             maxLength={2000}
             onChange={(event) => set("description", event.target.value)}
@@ -159,6 +166,7 @@ function BusinessForm({
         <div className="flex flex-col gap-2">
           <Label htmlFor="business-policies">Policies</Label>
           <Textarea
+            className={LONG_TEXT_CLASS}
             id="business-policies"
             maxLength={3000}
             onChange={(event) => set("policies", event.target.value)}
