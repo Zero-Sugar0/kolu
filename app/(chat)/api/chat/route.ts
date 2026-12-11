@@ -129,9 +129,10 @@ export async function POST(request: Request) {
       ? selectedChatModel
       : DEFAULT_CHAT_MODEL;
 
-    await checkIpRateLimit(ipAddress(request));
-
     const userType: UserType = session.user.type;
+    const { maxMessagesPerHour } = entitlementsByUserType[userType];
+
+    await checkIpRateLimit(ipAddress(request), maxMessagesPerHour);
 
     const messageCount = await getMessageCountByUserId({
       differenceInHours: 1,
