@@ -11,6 +11,7 @@ import {
   VoiceSelectorDescription,
   VoiceSelectorEmpty,
   VoiceSelectorGender,
+  VoiceSelectorGroup,
   VoiceSelectorInput,
   VoiceSelectorItem,
   VoiceSelectorList,
@@ -19,9 +20,10 @@ import {
   VoiceSelectorTrigger,
 } from "@/components/ai-elements/voice-selector";
 import { Button } from "@/components/ui/button";
-import { VOICE_OPTIONS } from "@/lib/voice/options";
+import { VOICE_OPTIONS, type VoiceOption } from "@/lib/voice/options";
+import { groupVoices } from "@/lib/voice/voice-groups";
 
-type Voice = (typeof VOICE_OPTIONS)[number];
+type Voice = VoiceOption;
 
 // The picker shows the Deepgram voices. Each sample is played from the server,
 // which keeps the audio after the first request, so the same voice sounds the same
@@ -99,6 +101,7 @@ export function VoicePicker({
   );
 
   const selected = VOICE_OPTIONS.find((voice) => voice.id === value);
+  const voiceGroups = groupVoices(VOICE_OPTIONS);
 
   return (
     <VoiceSelector onOpenChange={setOpen} open={open}>
@@ -122,15 +125,19 @@ export function VoicePicker({
         <VoiceSelectorInput placeholder="Search voices…" />
         <VoiceSelectorList>
           <VoiceSelectorEmpty>No voices found.</VoiceSelectorEmpty>
-          {VOICE_OPTIONS.map((voice) => (
-            <VoicePickerItem
-              key={voice.id}
-              loadingVoice={loadingVoice}
-              onPreview={handlePreview}
-              onSelect={handleSelect}
-              playingVoice={playingVoice}
-              voice={voice}
-            />
+          {voiceGroups.map((group) => (
+            <VoiceSelectorGroup heading={group.heading} key={group.heading}>
+              {group.voices.map((voice) => (
+                <VoicePickerItem
+                  key={`${group.heading}-${voice.id}`}
+                  loadingVoice={loadingVoice}
+                  onPreview={handlePreview}
+                  onSelect={handleSelect}
+                  playingVoice={playingVoice}
+                  voice={voice}
+                />
+              ))}
+            </VoiceSelectorGroup>
           ))}
         </VoiceSelectorList>
       </VoiceSelectorContent>
@@ -161,20 +168,42 @@ const VoicePickerItem = memo(
       [onPreview, voice.id]
     );
     return (
-      <VoiceSelectorItem onSelect={handleSelect} value={voice.id}>
+      <VoiceSelectorItem
+        className="items-start"
+        keywords={[
+          voice.accent,
+          voice.gender,
+          ...(voice.description ? [voice.description] : []),
+        ]}
+        onSelect={handleSelect}
+        value={voice.id}
+      >
         <VoiceSelectorPreview
           loading={loadingVoice === voice.id}
           onPlay={handlePlay}
           playing={playingVoice === voice.id}
         />
-        <VoiceSelectorName>{voice.label}</VoiceSelectorName>
-        <VoiceSelectorDescription>{voice.description}</VoiceSelectorDescription>
-        <VoiceSelectorBullet />
-        <VoiceSelectorAccent value={voice.accent} />
-        <VoiceSelectorBullet />
-        <VoiceSelectorAge>{voice.age}</VoiceSelectorAge>
-        <VoiceSelectorBullet />
-        <VoiceSelectorGender value={voice.gender} />
+        <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+          <div className="flex min-w-0 items-center gap-1.5">
+            <VoiceSelectorName>{voice.label}</VoiceSelectorName>
+            <span className="flex shrink-0 items-center gap-1.5 text-xs text-muted-foreground">
+              <VoiceSelectorAccent value={voice.accent} />
+              <VoiceSelectorBullet />
+              <VoiceSelectorGender value={voice.gender} />
+              {voice.age ? (
+                <>
+                  <VoiceSelectorBullet />
+                  <VoiceSelectorAge>{voice.age}</VoiceSelectorAge>
+                </>
+              ) : null}
+            </span>
+          </div>
+          {voice.description ? (
+            <VoiceSelectorDescription>
+              {voice.description}
+            </VoiceSelectorDescription>
+          ) : null}
+        </div>
       </VoiceSelectorItem>
     );
   }
