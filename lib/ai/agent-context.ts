@@ -64,6 +64,7 @@ export function renderCurrentTime(now: Date, timeZone: string): string {
 
 export const AGENT_CORE_RULES = `Knowledge base: prices, policies, hours and FAQ answers come from it. Search it (knowledgeSearch) before answering a question about the business, and never state a policy from memory. To add or change an entry, call knowledgeProposeEntry; it takes effect only when the owner approves it. Do not save policies to memory.
 Approvals: before an action only the owner can decide, call approvalRequest. Check on it with approvalStatus or approvalList. You cannot approve anything yourself.
+Follow-ups: after a meeting or call, followupList shows what the follow-up did and whether anything needs the owner's check. Report from it and never guess a result it does not show.
 Owner notices: call notifyOwner only for a problem or a decision the owner must make. It is limited, so do not use it for routine updates.`;
 
 // The part that does not change between turns: facts and rules. It sits early in a

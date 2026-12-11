@@ -15,6 +15,7 @@ import {
 import { createConversationTools } from "@/lib/ai/tools/conversations";
 import { createDocument } from "@/lib/ai/tools/create-document";
 import { editDocument } from "@/lib/ai/tools/edit-document";
+import { createFollowupTools } from "@/lib/ai/tools/followups";
 import { createForgeTools } from "@/lib/ai/tools/forge";
 import { createRoutedForgeTools } from "@/lib/ai/tools/forge-routed";
 import { getWeather } from "@/lib/ai/tools/get-weather";
@@ -78,6 +79,7 @@ export function buildChatTools({
     ...createKnowledgeTools(userId),
     ...createConversationTools(userId),
     ...createApprovalTools(userId),
+    ...createFollowupTools(userId),
     ...createOwnerNotifyTools(userId),
     ...createBusinessTools(userId, timeZone),
     ...createProactiveTools(userId),
