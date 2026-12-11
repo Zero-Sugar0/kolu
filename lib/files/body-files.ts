@@ -1,6 +1,7 @@
 import "server-only";
 
 import type { ToolSet } from "ai";
+import { createShareUrl } from "@/lib/files/share-links";
 import { ownedPathnameFromUrl, readOwnedFile } from "@/lib/files/uploads";
 
 // Lets any tool use a file the person sent or the agent stored, without the bytes
@@ -8,6 +9,10 @@ import { ownedPathnameFromUrl, readOwnedFile } from "@/lib/files/uploads";
 // replaced, just before the tool runs, with the file's content: text for text
 // and JSON files, base64 for everything else. Only the owner's own files resolve.
 export const STORED_FILE_PREFIX = "stored-file:";
+
+// "stored-url:<url>" becomes a short-lived public link to the same file, for tools
+// that must fetch a URL themselves. The bytes never pass through the model.
+export const STORED_URL_PREFIX = "stored-url:";
 
 export function storedFileRef(url: string): string {
   return `${STORED_FILE_PREFIX}${url}`;
@@ -27,6 +32,9 @@ export async function resolveStoredFileRefs(
   read: StoredRead = readOwnedFile
 ): Promise<unknown> {
   if (typeof value === "string") {
+    if (value.startsWith(STORED_URL_PREFIX)) {
+      return createShareUrl(value.slice(STORED_URL_PREFIX.length), userId);
+    }
     if (!value.startsWith(STORED_FILE_PREFIX)) {
       return value;
     }

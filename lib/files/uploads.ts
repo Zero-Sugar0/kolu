@@ -171,24 +171,27 @@ export async function inlineUploadedFiles(
   const inlined = await inlineFileUrls(urls, userId);
   return messages.map((message, index) => ({
     ...message,
-    parts: message.parts.map((part) => {
+    parts: message.parts.flatMap((part) => {
       if (part.type !== "file" || !isOwnedFileUrl(part.url)) {
-        return part;
+        return [part];
       }
+      const reference = `[Attachment: ${part.filename ?? "file"} (${part.mediaType}). Pass "stored-file:${part.url}" where a tool needs its content, or "stored-url:${part.url}" where a tool needs a public link.]`;
       const data = inlined.get(part.url);
       if (data === null) {
-        return { text: UNREADABLE_TEXT, type: "text" as const };
+        return [{ text: UNREADABLE_TEXT, type: "text" as const }];
       }
       if (data === undefined) {
-        if (index !== latest) {
-          return {
-            text: `[Earlier attachment: ${part.filename ?? "file"} (${part.mediaType}). Not included in this turn. To use it in a tool, pass "stored-file:${part.url}" where a value expects the file's content.]`,
-            type: "text" as const,
-          };
-        }
-        return { text: OMITTED_TEXT, type: "text" as const };
+        const text =
+          index === latest
+            ? OMITTED_TEXT
+            : `[Earlier attachment: ${part.filename ?? "file"} (${part.mediaType}). Not included in this turn. Pass "stored-file:${part.url}" where a tool needs its content, or "stored-url:${part.url}" where a tool needs a public link.]`;
+        return [{ text, type: "text" as const }];
       }
-      return { ...part, url: data };
+      // The bytes go to the model, and the reference stays so tools can use the file too.
+      return [
+        { text: reference, type: "text" as const },
+        { ...part, url: data },
+      ];
     }),
   }));
 }
