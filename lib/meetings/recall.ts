@@ -1,3 +1,5 @@
+import { meetingNeedsFollowup } from "@/lib/followups/rules";
+import { queueFollowupQuietly } from "@/lib/followups/service";
 import "server-only";
 
 import { createHmac, randomUUID, timingSafeEqual } from "node:crypto";
@@ -663,6 +665,19 @@ export async function processRecallEvent(
       updatedAt: now,
     })
     .where(eq(meeting.id, item.id));
+
+  // Once Recall has finished processing and something was said, queue the follow-up.
+  // It runs a few minutes later, after the transcript has settled.
+  if (
+    meetingNeedsFollowup({
+      status,
+      transcriptLines: Array.isArray(item.transcript)
+        ? item.transcript.length
+        : 0,
+    })
+  ) {
+    await queueFollowupQuietly(item.userId, { id: item.id, kind: "meeting" });
+  }
 }
 
 export async function sendMeetingMessage(
