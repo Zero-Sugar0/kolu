@@ -21,7 +21,8 @@
     "test:computer": "tsx --test lib/sandbox/*.test.ts",
     "test:meetings": "tsx --test lib/meetings/*.test.ts",
     "test:subagents": "tsx --conditions=react-server --test lib/ai/subagents/*.test.ts",
-    "test:workflows": "tsx --test lib/workflows/*.test.ts lib/agent-events/*.test.ts"
+    "test:workflows": "tsx --test lib/workflows/*.test.ts lib/agent-events/*.test.ts",
+    "test:voice": "tsx --conditions=react-server --test lib/voice/*.test.ts"
   },
   "dependencies": {
     "@ai-sdk/otel": "1.0.187",
@@ -74,7 +75,7 @@
     "framer-motion": "^12.42.2",
     "heic-convert": "2.1.0",
     "katex": "^0.17.0",
-    "lucide-react": "^0.446.0",
+    "lucide-react": "^0.577.0",
     "motion": "^12.42.2",
     "nanoid": "^5.1.16",
     "next": "16.2.10",
