@@ -362,7 +362,16 @@ function AgentEditor({
         </div>
       </div>
 
-      <AppPicker onChange={(apps) => set("apps", apps)} selected={draft.apps} />
+      <div className="flex flex-col gap-1.5">
+        <p className="text-muted-foreground text-xs">
+          Only these apps are given to the agent on calls. Its built-in tools,
+          such as tasks and business facts, stay available.
+        </p>
+        <AppPicker
+          onChange={(apps) => set("apps", apps)}
+          selected={draft.apps}
+        />
+      </div>
 
       <div className="flex flex-col gap-1.5">
         <Label htmlFor="agent-transfer">Transfer calls to (optional)</Label>
