@@ -538,10 +538,10 @@ const PurePreviewMessage = ({
           <BrowserPreviews parts={activityParts} />
           {pendingApprovals.map(({ approvalId, item }) => (
             <div
-              className="flex flex-col rounded-xl border bg-card"
+              className="flex w-full min-w-0 max-w-full flex-col overflow-hidden rounded-xl border bg-card"
               key={item.toolCallId}
             >
-              <p className="px-4 pt-3 text-sm">
+              <p className="min-w-0 break-words px-4 pt-3 text-sm">
                 Allow this? {approvalLabel(item)}
               </p>
               <ToolApprovalActions
