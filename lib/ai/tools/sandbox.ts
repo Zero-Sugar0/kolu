@@ -306,11 +306,15 @@ export function createSandboxTools(userId: string) {
 
     sandboxPreviewLink: tool({
       description:
-        "Get a public preview link for a web app running on a port in a sandbox. Start the app first with sandboxRun.",
+        "Get a link to open a web app running on a port in a sandbox in a browser, valid for one hour. Start the app first with sandboxRun, listening on 0.0.0.0. Share the url as is; it needs no sign-in.",
       execute: async ({ sandboxId, port }) => {
         try {
           const { sandbox } = await getOwnedSandbox(userId, sandboxId);
-          const link = await sandbox.ports.previewLink(port);
+          // The signed link carries its own access token, so a browser opens it
+          // without a sign-in. The plain preview link needs a header a browser cannot send.
+          const link = await sandbox.ports.signedPreviewLink(port, {
+            expiresInSeconds: 60 * 60,
+          });
           return { expiresAt: link.expiresAt ?? null, port, url: link.url };
         } catch (error) {
           return { error: errorMessage(error) };
