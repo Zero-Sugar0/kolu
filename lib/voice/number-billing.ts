@@ -1,12 +1,20 @@
 import "server-only";
 
-import { asc, eq, sql } from "drizzle-orm";
+import { and, asc, eq, isNotNull, sql } from "drizzle-orm";
 import { reportOverageCents } from "@/lib/billing/overage";
 import { entitledPlanFor } from "@/lib/billing/subscriptions";
 import { db } from "@/lib/db/queries";
 import { voicePhoneNumber } from "@/lib/db/schema";
 import { recordUsage } from "@/lib/usage/usage";
-import { extraNumberCents, INCLUDED_NUMBERS } from "@/lib/voice/number-rules";
+import { notifyOwner } from "@/lib/voice/notify";
+import {
+  extraNumberCents,
+  extraNumbers,
+  INCLUDED_NUMBERS,
+  LAPSE_GRACE_DAYS,
+  lapseAction,
+} from "@/lib/voice/number-rules";
+import { releasePhoneNumber } from "@/lib/voice/service";
 
 // Extra phone numbers need an active plan: the first number is included, and every number
 // after it is billed monthly. Called before a number is bought.
@@ -26,11 +34,16 @@ export async function assertCanBuyNumber(userId: string): Promise<void> {
   }
 }
 
-// Once a month: bills every owner's extra numbers to Polar, at each number's price. An
-// owner without an active plan is not billed, and the numbers are left as they are.
-export async function billExtraNumbers(): Promise<{
+// Once a month, for each owner with extra numbers:
+// - With an active plan: the extra numbers are billed to Polar at each price plus the
+//   fee, and any lapse is cleared.
+// - Without one: the extra numbers are paused (they take no calls) and the owner is told.
+//   After LAPSE_GRACE_DAYS they are released. The first number is never paused or released.
+export async function billExtraNumbers(now: Date = new Date()): Promise<{
   billed: number;
   owners: number;
+  paused: number;
+  released: number;
 }> {
   const owners = (await db.execute(sql`
     SELECT "userId" AS "userId"
@@ -41,34 +54,83 @@ export async function billExtraNumbers(): Promise<{
   `)) as unknown as { userId: string }[];
 
   let billed = 0;
+  let paused = 0;
+  let released = 0;
   for (const owner of owners) {
-    // biome-ignore lint/performance/noAwaitInLoops: owners are billed in turn
+    // biome-ignore lint/performance/noAwaitInLoops: owners are handled in turn
     const numbers = await db
-      .select({ priceCents: voicePhoneNumber.priceCents })
+      .select({
+        e164: voicePhoneNumber.e164,
+        id: voicePhoneNumber.id,
+        lapsedSince: voicePhoneNumber.lapsedSince,
+        priceCents: voicePhoneNumber.priceCents,
+      })
       .from(voicePhoneNumber)
       .where(eq(voicePhoneNumber.userId, owner.userId))
       .orderBy(asc(voicePhoneNumber.createdAt));
-    // biome-ignore lint/performance/noAwaitInLoops: owners are billed in turn
     const plan = await entitledPlanFor(owner.userId);
-    if (!plan) {
+
+    if (plan) {
+      await db
+        .update(voicePhoneNumber)
+        .set({ lapsedSince: null })
+        .where(
+          and(
+            eq(voicePhoneNumber.userId, owner.userId),
+            isNotNull(voicePhoneNumber.lapsedSince)
+          )
+        );
+      const cents = extraNumberCents(numbers);
+      await recordUsage({
+        costUsd: cents / 100,
+        kind: "extra_number",
+        quantity: extraNumbers(numbers).length,
+        userId: owner.userId,
+      });
+      await reportOverageCents({
+        cents,
+        meter: "extra_number",
+        plan,
+        userId: owner.userId,
+      });
+      billed += 1;
       continue;
     }
-    const cents = extraNumberCents(numbers);
-    // biome-ignore lint/performance/noAwaitInLoops: owners are billed in turn
-    await recordUsage({
-      costUsd: cents / 100,
-      kind: "extra_number",
-      quantity: numbers.length - INCLUDED_NUMBERS,
-      userId: owner.userId,
-    });
-    // biome-ignore lint/performance/noAwaitInLoops: owners are billed in turn
-    await reportOverageCents({
-      cents,
-      meter: "extra_number",
-      plan,
-      userId: owner.userId,
-    });
-    billed += 1;
+
+    for (const number of extraNumbers(numbers)) {
+      const action = lapseAction(number.lapsedSince, now);
+      if (action === "keep") {
+        continue;
+      }
+      if (action === "start") {
+        // biome-ignore lint/performance/noAwaitInLoops: each number is handled in turn
+        await db
+          .update(voicePhoneNumber)
+          .set({ lapsedSince: now })
+          .where(eq(voicePhoneNumber.id, number.id));
+        await notifyOwner(
+          owner.userId,
+          `Your plan is not active, so ${number.e164} is paused and will not take calls. It will be released in ${LAPSE_GRACE_DAYS} days unless your plan is reactivated.`
+        );
+        paused += 1;
+        continue;
+      }
+      try {
+        await releasePhoneNumber(owner.userId, number.id);
+      } catch (error) {
+        // One number that fails to release must not stop the others or the job.
+        console.error(
+          "[voice] could not release a lapsed number",
+          error instanceof Error ? error.name : "UnknownError"
+        );
+        continue;
+      }
+      await notifyOwner(
+        owner.userId,
+        `${number.e164} was released, because your plan has not been active for ${LAPSE_GRACE_DAYS} days.`
+      );
+      released += 1;
+    }
   }
-  return { billed, owners: owners.length };
+  return { billed, owners: owners.length, paused, released };
 }
