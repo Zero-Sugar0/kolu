@@ -1255,3 +1255,42 @@ export const chatSteer = pgTable(
   },
   (table) => [index("ChatSteer_chatId_idx").on(table.chatId, table.consumedAt)]
 );
+
+// One row per meeting or call that is due a follow-up. The key (kind and id) is the
+// primary key, so the same interaction can be queued only once, even when a webhook
+// is retried. status moves queued, then running, then done or failed.
+export const interactionFollowup = pgTable(
+  "InteractionFollowup",
+  {
+    attempts: integer("attempts").notNull().default(0),
+    completedSteps: json("completedSteps")
+      .$type<number[]>()
+      .notNull()
+      .default([]),
+    createdAt: timestamp("createdAt", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    // How many times the run waited for a transcript that was still changing.
+    deferrals: integer("deferrals").notNull().default(0),
+    error: text("error"),
+    key: text("key").primaryKey(),
+    // The agent's plan, saved before anything runs, so a retry uses the same plan.
+    plan: json("plan"),
+    // Steps begun. Recorded before each step runs, so a crash mid-step is detected on
+    // retry instead of the step being run again.
+    startedSteps: json("startedSteps").$type<number[]>().notNull().default([]),
+    status: varchar("status", {
+      enum: ["queued", "running", "done", "failed"],
+      length: 16,
+    })
+      .notNull()
+      .default("queued"),
+    updatedAt: timestamp("updatedAt", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    userId: uuid("userId")
+      .notNull()
+      .references(() => user.id),
+  },
+  (table) => [index("InteractionFollowup_userId_idx").on(table.userId)]
+);

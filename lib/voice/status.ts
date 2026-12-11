@@ -1,5 +1,7 @@
 import "server-only";
 
+import { callNeedsFollowup } from "@/lib/followups/rules";
+import { queueFollowupQuietly } from "@/lib/followups/service";
 import { mapTwilioStatus } from "@/lib/voice/call-status";
 import { recordCallMinutes } from "@/lib/voice/charge";
 import { decryptSecret } from "@/lib/voice/crypto";
@@ -54,6 +56,24 @@ export async function handleStatusCallback(input: {
   const changed = await applyCallStatus(call.id, mapped);
   if (call.purpose === TEST_CALL_PURPOSE) {
     await cleanupTestRows(call.userId);
+  }
+  if (
+    changed &&
+    callNeedsFollowup({ durationSeconds: seconds, status: mapped.status })
+  ) {
+    await queueFollowupQuietly(call.userId, { id: call.id, kind: "call" });
+  }
+  // A caller who reached the business but got no answer, or hit a busy or failed line,
+  // is worth knowing about. Nothing else would tell the owner.
+  if (
+    changed &&
+    call.direction === "inbound" &&
+    ["no_answer", "busy", "failed"].includes(mapped.status)
+  ) {
+    await notifyOwner(
+      call.userId,
+      `Missed call from ${call.fromNumber ?? "an unknown number"} (${mapped.endedReason}).`
+    );
   }
   if (changed && call.direction === "outbound") {
     await notifyOwner(

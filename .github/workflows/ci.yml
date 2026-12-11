@@ -30,6 +30,7 @@ jobs:
       - run: pnpm test:workflows
       - run: pnpm test:voice
       - run: pnpm test:apps
+      - run: pnpm test:followups
       - run: pnpm check
       - run: pnpm exec tsc --noEmit
       - run: pnpm db:check
