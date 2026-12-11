@@ -24,7 +24,8 @@
     "test:workflows": "tsx --test lib/workflows/*.test.ts lib/agent-events/*.test.ts",
     "test:voice": "tsx --conditions=react-server --test lib/voice/*.test.ts",
     "test:apps": "tsx --conditions=react-server --test lib/apps-accounts.test.ts",
-    "test:followups": "tsx --conditions=react-server --test lib/followups/*.test.ts"
+    "test:followups": "tsx --conditions=react-server --test lib/followups/*.test.ts",
+    "test:dashboard": "tsx --conditions=react-server --test lib/dashboard/*.test.ts"
   },
   "dependencies": {
     "@ai-sdk/otel": "1.0.187",

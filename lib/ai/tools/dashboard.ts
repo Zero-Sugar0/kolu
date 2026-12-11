@@ -1,19 +1,25 @@
 import { tool } from "ai";
 import { z } from "zod";
 import { buildDashboard } from "@/lib/dashboard/data";
-import { DASHBOARD_SECTIONS, type DashboardData } from "@/lib/dashboard/types";
+import {
+  DASHBOARD_SECTIONS,
+  DASHBOARD_TONES,
+  type DashboardData,
+} from "@/lib/dashboard/types";
 
 // Shows the owner a dashboard in the chat, with a command center for detail. The agent can
 // add anything it fetched itself, such as leads from a connected CRM. If nothing was found,
 // it passes a notice instead, so the owner sees a plain "no leads" rather than an empty chart.
 
 const cell = z.string().max(200);
+// An unknown tone is dropped rather than failing the whole dashboard.
+const tone = z.enum(DASHBOARD_TONES).optional().catch(undefined);
 
 export function createDashboardTools(userId: string) {
   return {
     showDashboard: tool({
       description:
-        "Show the owner a business dashboard in the chat: metrics, charts and tables for calls, messages, missions, tasks and approvals. Use it when they ask how things are going, or for a number, or for a summary. To include leads or anything else you fetched (for example from a connected CRM), pass it in `extra`. If there is nothing to show for it, pass a `notice` saying so.",
+        "Show the owner a business dashboard in the chat: metrics, charts and tables for calls, messages, missions, tasks and approvals. Use it when they ask how things are going, or for a number, or for a summary. To include leads or anything else you fetched (for example from a connected CRM), pass it in `extra`. Give an extra metric or table a `tone` (neutral, primary, info, success, warning, danger or violet) to colour it by meaning: success for good news, warning or danger for things needing attention. If there is nothing to show for it, pass a `notice` saying so.",
       execute: async ({ extra, range, sections }): Promise<DashboardData> => {
         const data = await buildDashboard({
           range: range ?? "week",
@@ -41,7 +47,12 @@ export function createDashboardTools(userId: string) {
           .object({
             metrics: z
               .array(
-                z.object({ hint: cell.optional(), label: cell, value: cell })
+                z.object({
+                  hint: cell.optional(),
+                  label: cell,
+                  tone,
+                  value: cell,
+                })
               )
               .max(12)
               .optional(),
@@ -51,6 +62,7 @@ export function createDashboardTools(userId: string) {
                 columns: z.array(cell).min(1).max(8),
                 rows: z.array(z.array(cell).max(8)).max(50),
                 title: z.string().max(80),
+                tone,
               })
               .optional(),
             title: z.string().max(80).optional(),
