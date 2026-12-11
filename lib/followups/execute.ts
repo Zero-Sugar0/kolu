@@ -72,6 +72,8 @@ export function ownerSummaryText(input: {
     tasks: number;
   };
   summary: string;
+  // Titles of steps that may have run in an earlier attempt and could not be confirmed.
+  unconfirmed: string[];
 }): string {
   const parts = [
     input.counts.tasks > 0 ? `${input.counts.tasks} task(s)` : null,
@@ -84,12 +86,15 @@ export function ownerSummaryText(input: {
       : null,
   ].filter(Boolean);
   const added = parts.length > 0 ? ` Added: ${parts.join(", ")}.` : "";
-  return `After your recent conversation: ${input.summary}${added}`;
+  const check =
+    input.unconfirmed.length > 0
+      ? ` Please check these, because they may already have been done: ${input.unconfirmed.join("; ")}.`
+      : "";
+  return `After your recent conversation: ${input.summary}${added}${check}`;
 }
 
-export async function notifyFollowupSummary(
-  userId: string,
-  text: string
-): Promise<void> {
-  await notifyOwnerNow({ text, userId });
+// Returns how the owner was reached, so the caller can tell a delivered summary from a
+// dropped one.
+export function notifyFollowupSummary(userId: string, text: string) {
+  return notifyOwnerNow({ text, userId });
 }

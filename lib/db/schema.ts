@@ -1270,10 +1270,15 @@ export const interactionFollowup = pgTable(
     createdAt: timestamp("createdAt", { withTimezone: true })
       .notNull()
       .defaultNow(),
+    // How many times the run waited for a transcript that was still changing.
+    deferrals: integer("deferrals").notNull().default(0),
     error: text("error"),
     key: text("key").primaryKey(),
     // The agent's plan, saved before anything runs, so a retry uses the same plan.
     plan: json("plan"),
+    // Steps begun. Recorded before each step runs, so a crash mid-step is detected on
+    // retry instead of the step being run again.
+    startedSteps: json("startedSteps").$type<number[]>().notNull().default([]),
     status: varchar("status", {
       enum: ["queued", "running", "done", "failed"],
       length: 16,

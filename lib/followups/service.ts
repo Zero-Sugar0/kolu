@@ -1,7 +1,7 @@
 import "server-only";
 
 import { Client } from "@upstash/qstash";
-import { and, eq, inArray, sql } from "drizzle-orm";
+import { and, eq, lt, or, sql } from "drizzle-orm";
 import { dailyCheckOrigin } from "@/lib/agent-runs/schedule";
 import { db } from "@/lib/db/queries";
 import { interactionFollowup, meeting, voiceCall } from "@/lib/db/schema";
@@ -11,7 +11,18 @@ import {
   runFollowupStep,
 } from "@/lib/followups/execute";
 import { planInteractionFollowup } from "@/lib/followups/extract";
-import { type FollowupPlan, planSteps } from "@/lib/followups/plan";
+import {
+  DEFER_SECONDS,
+  LEASE_MS,
+  MAX_DEFERRALS,
+  transcriptSettling,
+  unconfirmedSteps,
+} from "@/lib/followups/lease";
+import {
+  type FollowupPlan,
+  type FollowupStep,
+  planSteps,
+} from "@/lib/followups/plan";
 import {
   callNeedsFollowup,
   FOLLOWUP_DELAY_SECONDS,
@@ -34,6 +45,27 @@ function getQStash() {
   return qstash;
 }
 
+// Publishes one delayed run of the worker. The dedup id keeps one key from being
+// published twice inside the same window.
+async function publishFollowup(input: {
+  delaySeconds: number;
+  dedupId: string;
+  key: string;
+}): Promise<void> {
+  const origin = dailyCheckOrigin();
+  if (!(origin && process.env.QSTASH_TOKEN)) {
+    throw new Error("Follow-up scheduling is not configured.");
+  }
+  await getQStash().publishJSON({
+    body: { key: input.key },
+    deduplicationId: input.dedupId,
+    delay: input.delaySeconds,
+    retries: 5,
+    retryDelay: "pow(2, retried) * 1000",
+    url: `${origin}/api/agent/followup`,
+  });
+}
+
 // Queues the follow-up for one finished interaction. It is queued at most once: a
 // second trigger for the same meeting or call does nothing, unless the first attempt
 // failed to schedule, in which case it is queued again.
@@ -42,12 +74,6 @@ export async function queueInteractionFollowup(
   source: FollowupSource
 ): Promise<boolean> {
   const key = followupKey(source);
-  const origin = dailyCheckOrigin();
-  if (!(origin && process.env.QSTASH_TOKEN)) {
-    console.error("[followup] scheduling is not configured", { key });
-    return false;
-  }
-
   const queued = await db
     .insert(interactionFollowup)
     .values({ key, status: "queued", userId })
@@ -60,16 +86,11 @@ export async function queueInteractionFollowup(
   if (queued.length === 0) {
     return false;
   }
-
   try {
-    await getQStash().publishJSON({
-      body: { key },
-      deduplicationId: key,
-      // Wait a few minutes so the transcript and the call record can finish.
-      delay: FOLLOWUP_DELAY_SECONDS,
-      retries: 5,
-      retryDelay: "pow(2, retried) * 1000",
-      url: `${origin}/api/agent/followup`,
+    await publishFollowup({
+      dedupId: key,
+      delaySeconds: FOLLOWUP_DELAY_SECONDS,
+      key,
     });
     return true;
   } catch (error) {
@@ -77,17 +98,16 @@ export async function queueInteractionFollowup(
       errorName: error instanceof Error ? error.name : "UnknownError",
       key,
     });
-    await db
-      .update(interactionFollowup)
-      .set({ error: "Could not schedule the follow-up.", status: "failed" })
-      .where(eq(interactionFollowup.key, key));
+    await finishFollowup(key, "failed", "Could not schedule the follow-up.");
     return false;
   }
 }
 
-// Moves a queued follow-up to running. Returns null when it is already running or
-// finished, so a duplicate delivery does nothing.
+// Claims a follow-up for this run. A queued one can be claimed. So can a running one
+// whose lease has expired, which means its worker died. Returns null otherwise, so a
+// duplicate delivery does nothing.
 export async function claimInteractionFollowup(key: string) {
+  const cutoff = new Date(Date.now() - LEASE_MS);
   const [row] = await db
     .update(interactionFollowup)
     .set({
@@ -98,58 +118,77 @@ export async function claimInteractionFollowup(key: string) {
     .where(
       and(
         eq(interactionFollowup.key, key),
-        inArray(interactionFollowup.status, ["queued"])
+        or(
+          eq(interactionFollowup.status, "queued"),
+          and(
+            eq(interactionFollowup.status, "running"),
+            lt(interactionFollowup.updatedAt, cutoff)
+          )
+        )
       )
     )
     .returning();
   return row ?? null;
 }
 
-// Reads the interaction and reports whether it is still due a follow-up. An
-// interaction that changed since it was queued (for example a meeting that was
-// reopened) is not followed up.
-async function stillDue(userId: string, key: string): Promise<boolean> {
-  const [kind, id] = key.split(":") as ["meeting" | "call", string];
-  if (kind === "meeting") {
+// Reads the interaction: whether it is still due a follow-up, and when its transcript
+// last changed. An interaction that changed since it was queued is not followed up.
+async function readInteractionState(
+  userId: string,
+  source: FollowupSource
+): Promise<{ due: boolean; lastChangedAt: Date | null }> {
+  if (source.kind === "meeting") {
     const [row] = await db
-      .select({ status: meeting.status, transcript: meeting.transcript })
+      .select({
+        status: meeting.status,
+        transcript: meeting.transcript,
+        updatedAt: meeting.updatedAt,
+      })
       .from(meeting)
-      .where(and(eq(meeting.id, id), eq(meeting.userId, userId)))
+      .where(and(eq(meeting.id, source.id), eq(meeting.userId, userId)))
       .limit(1);
     if (!row) {
-      return false;
+      return { due: false, lastChangedAt: null };
     }
     const transcriptLines = Array.isArray(row.transcript)
       ? row.transcript.length
       : 0;
-    return meetingNeedsFollowup({ status: row.status, transcriptLines });
+    return {
+      due: meetingNeedsFollowup({ status: row.status, transcriptLines }),
+      lastChangedAt: row.updatedAt,
+    };
   }
-  if (kind === "call") {
-    const [row] = await db
-      .select({
-        durationSeconds: voiceCall.durationSeconds,
-        status: voiceCall.status,
-      })
-      .from(voiceCall)
-      .where(and(eq(voiceCall.id, id), eq(voiceCall.userId, userId)))
-      .limit(1);
-    if (!row) {
-      return false;
-    }
-    return callNeedsFollowup({
+
+  const [row] = await db
+    .select({
+      durationSeconds: voiceCall.durationSeconds,
+      status: voiceCall.status,
+    })
+    .from(voiceCall)
+    .where(and(eq(voiceCall.id, source.id), eq(voiceCall.userId, userId)))
+    .limit(1);
+  if (!row) {
+    return { due: false, lastChangedAt: null };
+  }
+  return {
+    due: callNeedsFollowup({
       durationSeconds: row.durationSeconds ?? 0,
       status: row.status,
-    });
-  }
-  return false;
+    }),
+    lastChangedAt: null,
+  };
 }
 
-// Runs one queued follow-up. The plan is made once and saved, and each step is saved
-// as it finishes. A failure puts the row back to queued, so the queue's retry resumes
-// from the saved plan and skips steps already done: nothing is created twice.
+// Runs one queued follow-up. Three rules keep it safe to retry:
+// 1. The plan is made once and saved. A retry uses the same plan.
+// 2. A step is recorded as started before it runs and as finished after. A step found
+//    started but not finished was interrupted, so it is not run again. The owner is
+//    asked to check it instead. Tasks are safe to run again (they have an idempotency
+//    key), so they are the exception.
+// 3. A meeting whose transcript is still changing is deferred, not planned.
 export async function runInteractionFollowup(
   key: string
-): Promise<"done" | "skipped"> {
+): Promise<"done" | "deferred" | "skipped"> {
   const row = await claimInteractionFollowup(key);
   if (!row) {
     return "skipped";
@@ -160,14 +199,39 @@ export async function runInteractionFollowup(
     return "skipped";
   }
   try {
-    const due = await stillDue(row.userId, key);
-    if (!due) {
+    const state = await readInteractionState(row.userId, source);
+    if (!state.due) {
       await finishFollowup(
         key,
         "done",
         "The meeting or call is no longer due."
       );
       return "done";
+    }
+
+    // Wait for a transcript that is still arriving, up to a limit.
+    if (
+      source.kind === "meeting" &&
+      state.lastChangedAt &&
+      transcriptSettling(state.lastChangedAt, new Date()) &&
+      row.deferrals < MAX_DEFERRALS
+    ) {
+      const deferrals = row.deferrals + 1;
+      await db
+        .update(interactionFollowup)
+        .set({
+          attempts: row.attempts - 1,
+          deferrals,
+          status: "queued",
+          updatedAt: new Date(),
+        })
+        .where(eq(interactionFollowup.key, key));
+      await publishFollowup({
+        dedupId: `${key}:defer:${deferrals}`,
+        delaySeconds: DEFER_SECONDS,
+        key,
+      });
+      return "deferred";
     }
 
     let plan = (row.plan as FollowupPlan | null) ?? null;
@@ -185,19 +249,27 @@ export async function runInteractionFollowup(
 
     const steps = planSteps(plan);
     const completed = new Set<number>(row.completedSteps);
+    const started = new Set<number>(row.startedSteps);
+    const unconfirmed = new Set<number>(
+      unconfirmedSteps([...started], [...completed]).filter(
+        (index) => steps[index]?.type !== "task"
+      )
+    );
+
+    const progress = { completed, started };
     for (const step of steps) {
-      if (completed.has(step.index)) {
+      if (completed.has(step.index) || unconfirmed.has(step.index)) {
         continue;
       }
-      // biome-ignore lint/performance/noAwaitInLoops: steps run in order, and each one is saved before the next
-      await runFollowupStep(row.userId, key, step);
-      completed.add(step.index);
-      await markStepDone(key, [...completed]);
+      // biome-ignore lint/performance/noAwaitInLoops: steps must run one at a time, each saved before the next begins
+      await runAndRecord(key, row.userId, step, progress);
     }
 
-    // The owner summary is the last step, recorded under the index after the plan's items.
     const summaryIndex = steps.length;
     if (!completed.has(summaryIndex)) {
+      const unconfirmedTitles = [...unconfirmed].map((index) =>
+        titleOf(steps[index])
+      );
       const counts = {
         approvals: steps.filter((step) => step.type === "approval").length,
         calendar: steps.filter((step) => step.type === "calendar").length,
@@ -206,15 +278,29 @@ export async function runInteractionFollowup(
         ).length,
         tasks: steps.filter((step) => step.type === "task").length,
       };
-      await notifyFollowupSummary(
+      const delivery = await notifyFollowupSummary(
         row.userId,
-        ownerSummaryText({ counts, summary: plan.summary })
+        ownerSummaryText({
+          counts,
+          summary: plan.summary,
+          unconfirmed: unconfirmedTitles,
+        })
       );
+      if (delivery.delivered === "none") {
+        // Not delivered, so it is not marked done: the retry sends it again.
+        throw new Error("The owner summary was not delivered yet.");
+      }
       completed.add(summaryIndex);
-      await markStepDone(key, [...completed]);
+      await saveSteps(key, { completed: [...completed] });
     }
 
-    await finishFollowup(key, "done", null);
+    await finishFollowup(
+      key,
+      "done",
+      unconfirmed.size > 0
+        ? `Could not confirm ${unconfirmed.size} step(s) from an earlier run. Please check them.`
+        : null
+    );
     return "done";
   } catch (error) {
     const exhausted = row.attempts >= MAX_FOLLOWUP_ATTEMPTS;
@@ -227,6 +313,29 @@ export async function runInteractionFollowup(
   }
 }
 
+// Runs one step, recording it as started before and finished after. A crash in
+// between leaves it started but unfinished, which the next attempt reports instead
+// of running again.
+async function runAndRecord(
+  key: string,
+  userId: string,
+  step: FollowupStep,
+  progress: { completed: Set<number>; started: Set<number> }
+): Promise<void> {
+  progress.started.add(step.index);
+  await saveSteps(key, { started: [...progress.started] });
+  await runFollowupStep(userId, key, step);
+  progress.completed.add(step.index);
+  await saveSteps(key, { completed: [...progress.completed] });
+}
+
+function titleOf(step: FollowupStep | undefined): string {
+  if (!step) {
+    return "an earlier step";
+  }
+  return step.type === "approval" ? step.summary : step.title;
+}
+
 function parseKey(key: string): FollowupSource | null {
   const [kind, id] = key.split(":");
   if ((kind === "meeting" || kind === "call") && id) {
@@ -235,10 +344,17 @@ function parseKey(key: string): FollowupSource | null {
   return null;
 }
 
-async function markStepDone(key: string, completedSteps: number[]) {
+async function saveSteps(
+  key: string,
+  progress: { completed?: number[]; started?: number[] }
+) {
   await db
     .update(interactionFollowup)
-    .set({ completedSteps, updatedAt: new Date() })
+    .set({
+      ...(progress.completed ? { completedSteps: progress.completed } : {}),
+      ...(progress.started ? { startedSteps: progress.started } : {}),
+      updatedAt: new Date(),
+    })
     .where(eq(interactionFollowup.key, key));
 }
 

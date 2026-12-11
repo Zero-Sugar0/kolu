@@ -63,6 +63,18 @@ export async function handleStatusCallback(input: {
   ) {
     await queueFollowupQuietly(call.userId, { id: call.id, kind: "call" });
   }
+  // A caller who reached the business but got no answer, or hit a busy or failed line,
+  // is worth knowing about. Nothing else would tell the owner.
+  if (
+    changed &&
+    call.direction === "inbound" &&
+    ["no_answer", "busy", "failed"].includes(mapped.status)
+  ) {
+    await notifyOwner(
+      call.userId,
+      `Missed call from ${call.fromNumber ?? "an unknown number"} (${mapped.endedReason}).`
+    );
+  }
   if (changed && call.direction === "outbound") {
     await notifyOwner(
       call.userId,
