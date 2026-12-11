@@ -51,6 +51,8 @@ export async function GET(request: Request) {
 }
 
 const connectRequestSchema = z.object({
+  // The owner's name for this account. Blank or missing lets Composio name it.
+  alias: z.string().max(200).optional(),
   // Where to return after the app signs in. Only the setup dialog may ask for
   // a return, so the callback cannot send people anywhere else.
   returnTo: z
@@ -90,6 +92,7 @@ export async function POST(request: Request) {
     );
     callbackUrl.searchParams.set("connected", body.slug);
     const result = await createAppConnection({
+      alias: body.alias,
       callbackUrl: callbackUrl.toString(),
       slug: body.slug,
       userId: session.user.id,
