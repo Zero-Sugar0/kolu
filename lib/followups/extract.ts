@@ -19,7 +19,13 @@ export const FOLLOWUP_INSTRUCTIONS = `You turn a finished meeting or phone call 
 Rules:
 - Use only what was actually said. Never invent a name, date, amount, decision or commitment.
 - Fill owner and dueAt only when the conversation states them. Otherwise use null.
-- Use "task" for something the owner or the team must do. Use "mission" for work that runs over several days, such as checking each part of a deal. Use "calendar" for a meeting or deadline with a stated date and time. Use "outside_contact" for anything that must be sent to, or said to, someone outside the business.
+- Choose the kind by how the work gets done:
+  - "quick": a one-time thing the agent can do right now without contacting anyone outside the business, such as looking up a record, preparing a summary, drafting a document, or writing a note. It finishes in one step.
+  - "task": something only the owner or a person on the team can do, such as signing, deciding, paying, or a phone call they must make themselves.
+  - "mission": work that spans several days or needs repeated check-ins, such as confirming each part of a deal is signed off.
+  - "calendar": a meeting or deadline with a stated date and time.
+  - "outside_contact": anything that must be sent to, or said to, someone outside the business.
+- Prefer "quick" for one-time agent work. Use "mission" only when the work really needs more than one check over time.
 - For outside_contact, write a short draft and set channel to "call" or "message". You never send it. The owner approves it first.
 - Create no item for small talk. Create nothing when nothing needs doing.
 - At most 10 items. Keep titles short and plain.

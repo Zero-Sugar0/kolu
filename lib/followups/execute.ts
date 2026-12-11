@@ -30,6 +30,16 @@ export async function runFollowupStep(
       await startMission({ goal: step.goal, title: step.title, userId });
       return;
 
+    case "quick":
+      // One cycle: it runs now and finishes, instead of checking in over days.
+      await startMission({
+        goal: step.goal,
+        rules: { maxCycles: 1 },
+        title: step.title,
+        userId,
+      });
+      return;
+
     case "calendar":
       await createEvent({
         notes: step.notes || null,

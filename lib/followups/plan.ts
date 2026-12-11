@@ -16,7 +16,7 @@ const itemSchema = z.object({
   draft: z.string().trim().max(2000).nullable(),
   // Only for kind "calendar" and only when a date and time were stated. Otherwise null.
   dueAt: z.iso.datetime({ offset: true }).nullable(),
-  kind: z.enum(["task", "mission", "calendar", "outside_contact"]),
+  kind: z.enum(["quick", "task", "mission", "calendar", "outside_contact"]),
   // Who must do it, only when the conversation names them. Otherwise null.
   owner: z.string().trim().max(120).nullable(),
   title: z.string().trim().min(1).max(200),
@@ -40,6 +40,8 @@ export type FollowupStep =
       type: "task";
     }
   | { goal: string; index: number; title: string; type: "mission" }
+  // A one-time action the agent does now, as a mission that runs a single cycle.
+  | { goal: string; index: number; title: string; type: "quick" }
   | {
       index: number;
       notes: string;
@@ -70,6 +72,14 @@ export function planSteps(plan: FollowupPlan): FollowupStep[] {
       .filter(Boolean)
       .join(" ");
 
+    if (item.kind === "quick") {
+      return {
+        goal: details || item.title,
+        index,
+        title: item.title,
+        type: "quick",
+      };
+    }
     if (item.kind === "mission") {
       return {
         goal: details || item.title,

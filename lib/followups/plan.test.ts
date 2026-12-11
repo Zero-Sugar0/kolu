@@ -144,4 +144,28 @@ describe("planSteps", () => {
       [0, 1, 2]
     );
   });
+
+  it("runs a one-time agent action now as a quick step, not a multi-day mission", () => {
+    const [step] = planSteps(
+      plan([
+        {
+          details: "Pull the signed policy from the drive.",
+          kind: "quick",
+          title: "Find the policy",
+        },
+      ])
+    );
+    assert.equal(step.type, "quick");
+    assert.equal(
+      step.type === "quick" ? step.goal : "",
+      "Pull the signed policy from the drive."
+    );
+  });
+
+  it("keeps work for the owner as a task, not something the agent starts", () => {
+    const [step] = planSteps(
+      plan([{ kind: "task", title: "Sign the contract" }])
+    );
+    assert.equal(step.type, "task");
+  });
 });

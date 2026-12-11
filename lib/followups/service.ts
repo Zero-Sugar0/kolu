@@ -201,7 +201,9 @@ export async function runInteractionFollowup(
       const counts = {
         approvals: steps.filter((step) => step.type === "approval").length,
         calendar: steps.filter((step) => step.type === "calendar").length,
-        missions: steps.filter((step) => step.type === "mission").length,
+        missions: steps.filter(
+          (step) => step.type === "mission" || step.type === "quick"
+        ).length,
         tasks: steps.filter((step) => step.type === "task").length,
       };
       await notifyFollowupSummary(
