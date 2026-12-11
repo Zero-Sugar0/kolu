@@ -1,4 +1,4 @@
-import { geolocation, ipAddress } from "@vercel/functions";
+import { geolocation } from "@vercel/functions";
 import {
   convertToModelMessages,
   createUIMessageStream,
@@ -62,7 +62,6 @@ import type { DBMessage } from "@/lib/db/schema";
 import { YedError } from "@/lib/errors";
 import { withLatestScreenshot } from "@/lib/files/screenshots";
 import { inlineUploadedFiles } from "@/lib/files/uploads";
-import { checkIpRateLimit } from "@/lib/ratelimit";
 import type { ChatMessage, WaitingStatusData } from "@/lib/types";
 import { recordUsage } from "@/lib/usage/usage";
 import { convertToUIMessages, generateUUID } from "@/lib/utils";
@@ -128,8 +127,6 @@ export async function POST(request: Request) {
     const chatModel = allowedModelIds.has(selectedChatModel)
       ? selectedChatModel
       : DEFAULT_CHAT_MODEL;
-
-    await checkIpRateLimit(ipAddress(request));
 
     const userType: UserType = session.user.type;
 
