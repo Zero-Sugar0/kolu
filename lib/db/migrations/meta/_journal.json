@@ -365,6 +365,13 @@
       "when": 1796992686630,
       "tag": "0051_interaction_followup",
       "breakpoints": true
+    },
+    {
+      "idx": 52,
+      "version": "7",
+      "when": 1796992826863,
+      "tag": "0052_interaction_followup_progress",
+      "breakpoints": true
     }
   ]
 }

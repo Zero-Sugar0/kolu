@@ -1263,11 +1263,17 @@ export const interactionFollowup = pgTable(
   "InteractionFollowup",
   {
     attempts: integer("attempts").notNull().default(0),
+    completedSteps: json("completedSteps")
+      .$type<number[]>()
+      .notNull()
+      .default([]),
     createdAt: timestamp("createdAt", { withTimezone: true })
       .notNull()
       .defaultNow(),
     error: text("error"),
     key: text("key").primaryKey(),
+    // The agent's plan, saved before anything runs, so a retry uses the same plan.
+    plan: json("plan"),
     status: varchar("status", {
       enum: ["queued", "running", "done", "failed"],
       length: 16,

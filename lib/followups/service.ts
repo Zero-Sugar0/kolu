@@ -6,6 +6,13 @@ import { dailyCheckOrigin } from "@/lib/agent-runs/schedule";
 import { db } from "@/lib/db/queries";
 import { interactionFollowup, meeting, voiceCall } from "@/lib/db/schema";
 import {
+  notifyFollowupSummary,
+  ownerSummaryText,
+  runFollowupStep,
+} from "@/lib/followups/execute";
+import { planInteractionFollowup } from "@/lib/followups/extract";
+import { type FollowupPlan, planSteps } from "@/lib/followups/plan";
+import {
   callNeedsFollowup,
   FOLLOWUP_DELAY_SECONDS,
   type FollowupSource,
@@ -137,8 +144,9 @@ async function stillDue(userId: string, key: string): Promise<boolean> {
   return false;
 }
 
-// Runs one queued follow-up. A failure puts it back to queued, so the queue's retry
-// can claim it again, until the attempt limit is reached.
+// Runs one queued follow-up. The plan is made once and saved, and each step is saved
+// as it finishes. A failure puts the row back to queued, so the queue's retry resumes
+// from the saved plan and skips steps already done: nothing is created twice.
 export async function runInteractionFollowup(
   key: string
 ): Promise<"done" | "skipped"> {
@@ -146,31 +154,101 @@ export async function runInteractionFollowup(
   if (!row) {
     return "skipped";
   }
+  const source = parseKey(key);
+  if (!source) {
+    await finishFollowup(key, "failed", "Unknown follow-up.");
+    return "skipped";
+  }
   try {
     const due = await stillDue(row.userId, key);
-    // The planning and actions step is added in the next change. Until then a due
-    // follow-up is recorded as done, so nothing is left queued.
-    await db
-      .update(interactionFollowup)
-      .set({
-        error: due ? null : "The meeting or call is no longer due.",
-        status: "done",
-        updatedAt: new Date(),
-      })
-      .where(eq(interactionFollowup.key, key));
+    if (!due) {
+      await finishFollowup(
+        key,
+        "done",
+        "The meeting or call is no longer due."
+      );
+      return "done";
+    }
+
+    let plan = (row.plan as FollowupPlan | null) ?? null;
+    if (!plan) {
+      plan = await planInteractionFollowup(row.userId, source);
+      if (!plan) {
+        await finishFollowup(key, "done", "Nothing to follow up on.");
+        return "done";
+      }
+      await db
+        .update(interactionFollowup)
+        .set({ plan, updatedAt: new Date() })
+        .where(eq(interactionFollowup.key, key));
+    }
+
+    const steps = planSteps(plan);
+    const completed = new Set<number>(row.completedSteps);
+    for (const step of steps) {
+      if (completed.has(step.index)) {
+        continue;
+      }
+      // biome-ignore lint/performance/noAwaitInLoops: steps run in order, and each one is saved before the next
+      await runFollowupStep(row.userId, key, step);
+      completed.add(step.index);
+      await markStepDone(key, [...completed]);
+    }
+
+    // The owner summary is the last step, recorded under the index after the plan's items.
+    const summaryIndex = steps.length;
+    if (!completed.has(summaryIndex)) {
+      const counts = {
+        approvals: steps.filter((step) => step.type === "approval").length,
+        calendar: steps.filter((step) => step.type === "calendar").length,
+        missions: steps.filter((step) => step.type === "mission").length,
+        tasks: steps.filter((step) => step.type === "task").length,
+      };
+      await notifyFollowupSummary(
+        row.userId,
+        ownerSummaryText({ counts, summary: plan.summary })
+      );
+      completed.add(summaryIndex);
+      await markStepDone(key, [...completed]);
+    }
+
+    await finishFollowup(key, "done", null);
     return "done";
   } catch (error) {
     const exhausted = row.attempts >= MAX_FOLLOWUP_ATTEMPTS;
-    await db
-      .update(interactionFollowup)
-      .set({
-        error: error instanceof Error ? error.message : "Follow-up failed.",
-        status: exhausted ? "failed" : "queued",
-        updatedAt: new Date(),
-      })
-      .where(eq(interactionFollowup.key, key));
+    await finishFollowup(
+      key,
+      exhausted ? "failed" : "queued",
+      error instanceof Error ? error.message : "Follow-up failed."
+    );
     throw error;
   }
+}
+
+function parseKey(key: string): FollowupSource | null {
+  const [kind, id] = key.split(":");
+  if ((kind === "meeting" || kind === "call") && id) {
+    return { id, kind };
+  }
+  return null;
+}
+
+async function markStepDone(key: string, completedSteps: number[]) {
+  await db
+    .update(interactionFollowup)
+    .set({ completedSteps, updatedAt: new Date() })
+    .where(eq(interactionFollowup.key, key));
+}
+
+async function finishFollowup(
+  key: string,
+  status: "done" | "failed" | "queued",
+  error: string | null
+) {
+  await db
+    .update(interactionFollowup)
+    .set({ error, status, updatedAt: new Date() })
+    .where(eq(interactionFollowup.key, key));
 }
 
 // For the webhooks: queues the follow-up, but never throws, so a scheduling problem
