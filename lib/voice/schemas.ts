@@ -1,6 +1,7 @@
 // Input rules for the Calls page API. Pure, so they can be tested directly.
 import { z } from "zod";
 import { briefSchema } from "@/lib/voice/brief";
+import { normalizeDomain } from "@/lib/voice/business";
 import { THINK_OPTIONS, thinkKey, VOICE_OPTIONS } from "@/lib/voice/options";
 
 const E164 = /^\+[1-9]\d{6,14}$/;
@@ -9,7 +10,33 @@ const VOICE_IDS = VOICE_OPTIONS.map((voice) => voice.id);
 
 export const businessInputSchema = z.object({
   address: z.string().trim().max(300).default(""),
+  addressParts: z
+    .object({
+      city: z.string().trim().max(80).default(""),
+      country: z.string().trim().max(80).default(""),
+      line1: z.string().trim().max(120).default(""),
+      line2: z.string().trim().max(120).default(""),
+      state: z.string().trim().max(80).default(""),
+      zip: z.string().trim().max(20).default(""),
+    })
+    .default({
+      city: "",
+      country: "",
+      line1: "",
+      line2: "",
+      state: "",
+      zip: "",
+    }),
   description: z.string().trim().max(2000).default(""),
+  domain: z
+    .string()
+    .trim()
+    .max(253)
+    .default("")
+    .refine((value) => normalizeDomain(value) !== null, {
+      message: "Enter the website domain, such as example.com",
+    })
+    .transform((value) => normalizeDomain(value) ?? ""),
   hours: z.string().trim().max(500).default(""),
   name: z
     .string()

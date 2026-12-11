@@ -48,6 +48,11 @@ export async function proxy(request: NextRequest) {
   if (routePath.startsWith("/api/voice/bridge/")) {
     return NextResponse.next();
   }
+  // Shared file links are fetched by outside services with no browser session.
+  // The route checks each link's signature and expiry before it serves a file.
+  if (routePath.startsWith("/api/files/share/")) {
+    return NextResponse.next();
+  }
   // The meeting voice agent calls its own think endpoint with a per-meeting token.
   if (routePath.startsWith("/api/meetings/think/")) {
     return NextResponse.next();

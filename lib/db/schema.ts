@@ -1019,7 +1019,16 @@ export const voiceAgent = pgTable("VoiceAgent", {
 // One business profile per owner: name, what it does, hours, address and policies.
 export const voiceBusiness = pgTable("VoiceBusiness", {
   address: text("address").notNull().default(""),
+  addressParts: json("addressParts").$type<{
+    line1: string;
+    line2: string;
+    city: string;
+    state: string;
+    zip: string;
+    country: string;
+  }>(),
   description: text("description").notNull().default(""),
+  domain: varchar("domain", { length: 253 }).notNull().default(""),
   hours: text("hours").notNull().default(""),
   name: varchar("name", { length: 120 }).notNull().default(""),
   policies: text("policies").notNull().default(""),

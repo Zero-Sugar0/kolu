@@ -12,13 +12,15 @@ import { getBusinessFacts } from "@/lib/voice/store";
 type Facts = {
   address: string;
   description: string;
+  domain?: string;
   hours: string;
   name: string;
 };
 
 const FIELD_LIMITS = {
-  address: 120,
+  address: 160,
   description: 160,
+  domain: 253,
   hours: 160,
   name: 120,
 } as const;
@@ -27,7 +29,10 @@ const FIELD_LIMITS = {
 // searches the knowledge base for them instead.
 export function renderBusinessFacts(facts: Facts): string {
   const lines = (Object.keys(FIELD_LIMITS) as (keyof typeof FIELD_LIMITS)[])
-    .map((key) => [key, facts[key].trim().slice(0, FIELD_LIMITS[key])] as const)
+    .map(
+      (key) =>
+        [key, (facts[key] ?? "").trim().slice(0, FIELD_LIMITS[key])] as const
+    )
     .filter(([, value]) => value.length > 0)
     .map(([key, value]) => `- ${key}: ${value}`);
   if (lines.length === 0) {
@@ -37,7 +42,10 @@ export function renderBusinessFacts(facts: Facts): string {
   const identity = name
     ? `You are the business teammate for ${name}. Call the business "${name}" in every reply, never "the business".\n`
     : "";
-  return `${identity}Business facts:\n${lines.join("\n")}\nPolicies, prices and FAQ answers are in the knowledge base: search it, do not guess.`;
+  const research = (facts.domain ?? "").trim()
+    ? "Research about the business starts at its website domain, and the name may differ from the domain. Use the connected apps and the web for that domain before anything else."
+    : "";
+  return `${identity}Business facts:\n${lines.join("\n")}\n${research ? `${research}\n` : ""}Policies, prices and FAQ answers are in the knowledge base: search it, do not guess.`;
 }
 
 export function renderCurrentTime(now: Date, timeZone: string): string {

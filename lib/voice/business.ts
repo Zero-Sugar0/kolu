@@ -1,20 +1,69 @@
 // The business the owner's agents speak for. One profile per owner, shared by
 // every agent and every call. Pure, so the browser and tests can import it.
+export type AddressParts = {
+  line1: string;
+  line2: string;
+  city: string;
+  state: string;
+  zip: string;
+  country: string;
+};
+
 export type BusinessFacts = {
+  // One line, formatted from addressParts. Voice agents read this.
   address: string;
+  addressParts: AddressParts;
   description: string;
+  // The business's website domain, such as example.com. Research starts there.
+  domain: string;
   hours: string;
   name: string;
   policies: string;
 };
 
+export const EMPTY_ADDRESS: AddressParts = {
+  city: "",
+  country: "",
+  line1: "",
+  line2: "",
+  state: "",
+  zip: "",
+};
+
 export const EMPTY_BUSINESS: BusinessFacts = {
   address: "",
+  addressParts: EMPTY_ADDRESS,
   description: "",
+  domain: "",
   hours: "",
   name: "",
   policies: "",
 };
+
+// One readable line: "1 Main St, Suite 4, Austin, TX 78701, United States".
+export function formatAddress(parts: AddressParts): string {
+  const cityState = [parts.city, parts.state].filter(Boolean).join(", ");
+  const cityStateZip = [cityState, parts.zip].filter(Boolean).join(" ");
+  return [parts.line1, parts.line2, cityStateZip, parts.country]
+    .map((part) => part.trim())
+    .filter(Boolean)
+    .join(", ");
+}
+
+// A domain the research can use. Protocol, "www.", paths and case are removed;
+// anything that is not a plain host name is refused.
+export function normalizeDomain(input: string): string | null {
+  const trimmed = input.trim();
+  if (!trimmed) {
+    return "";
+  }
+  const withoutProtocol = trimmed.replace(/^[a-z]+:\/\//i, "");
+  const host = withoutProtocol
+    .split(/[/?#]/)[0]
+    .toLowerCase()
+    .replace(/^www\./, "");
+  return /^(?=.{1,253}$)([a-z0-9-]+\.)+[a-z]{2,63}$/.test(host) ? host : null;
+}
 
 export const WEEK_DAYS = [
   ["mon", "Monday"],
