@@ -199,3 +199,14 @@ describe("workflow event ids", () => {
     assert.match(missionApprovalToken(id), valid);
   });
 });
+
+describe("calls and meeting joins always wait for the owner", () => {
+  it("keeps place_call and join_meeting as confirm, even when allowed", () => {
+    for (const action of ["place_call", "join_meeting"] as const) {
+      assert.equal(
+        autonomyFor(action, { autoApprove: [action, "send_outreach"] }),
+        "confirm"
+      );
+    }
+  });
+});
