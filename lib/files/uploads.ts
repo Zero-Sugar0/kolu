@@ -141,14 +141,15 @@ const OMITTED_TEXT =
 const UNREADABLE_TEXT = "[An attachment could not be read.]";
 
 // Replaces the owner's file links with bytes for the model. The stored message is
-// unchanged. Only the newest messages reach this point, because the caller trims
-// the history first.
+// unchanged. The caller trims the history first, so only recent messages reach this point.
 export async function inlineUploadedFiles(
   messages: ChatMessage[],
   userId: string
 ): Promise<ChatMessage[]> {
-  // Only the newest message's files go to the model as bytes. Earlier files are
-  // listed by name and reference, so an image is not re-sent on every turn.
+  // Files from the user's messages go to the model as bytes, newest message first,
+  // within the per-request budget. A file the budget leaves out is described by
+  // name and reference, so the model can still pass it to a tool. Earlier turns
+  // keep their images in view while the conversation goes on.
   let latest = -1;
   for (let index = messages.length - 1; index >= 0; index -= 1) {
     if (messages[index].role === "user") {
@@ -156,12 +157,17 @@ export async function inlineUploadedFiles(
       break;
     }
   }
-  const urls =
-    latest < 0
-      ? []
-      : messages[latest].parts.flatMap((part) =>
-          part.type === "file" ? [part.url] : []
-        );
+  const urls: string[] = [];
+  for (let index = messages.length - 1; index >= 0; index -= 1) {
+    if (messages[index].role !== "user") {
+      continue;
+    }
+    for (const part of messages[index].parts) {
+      if (part.type === "file" && isOwnedFileUrl(part.url)) {
+        urls.push(part.url);
+      }
+    }
+  }
   const inlined = await inlineFileUrls(urls, userId);
   return messages.map((message, index) => ({
     ...message,
@@ -169,17 +175,17 @@ export async function inlineUploadedFiles(
       if (part.type !== "file" || !isOwnedFileUrl(part.url)) {
         return part;
       }
-      if (index !== latest) {
-        return {
-          text: `[Earlier attachment: ${part.filename ?? "file"} (${part.mediaType}). To use it in a tool, pass "stored-file:${part.url}" where a value expects the file's content.]`,
-          type: "text" as const,
-        };
-      }
       const data = inlined.get(part.url);
       if (data === null) {
         return { text: UNREADABLE_TEXT, type: "text" as const };
       }
       if (data === undefined) {
+        if (index !== latest) {
+          return {
+            text: `[Earlier attachment: ${part.filename ?? "file"} (${part.mediaType}). Not included in this turn. To use it in a tool, pass "stored-file:${part.url}" where a value expects the file's content.]`,
+            type: "text" as const,
+          };
+        }
         return { text: OMITTED_TEXT, type: "text" as const };
       }
       return { ...part, url: data };
