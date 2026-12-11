@@ -231,12 +231,19 @@ function AddressField({
               )}
             </Button>
           </PopoverTrigger>
-          <PopoverContent align="end" className="w-80 p-4">
+          <PopoverContent
+            align="end"
+            avoidCollisions
+            className="w-[min(26rem,calc(100vw-2rem))] max-h-[min(34rem,70dvh)] overflow-y-auto p-4"
+            collisionPadding={16}
+            side="bottom"
+          >
             <div className="flex flex-col gap-3">
               <div className="flex flex-col gap-1.5">
                 <Label htmlFor="address-line1">Address line 1</Label>
                 <Input
                   autoComplete="address-line1"
+                  className="text-base"
                   id="address-line1"
                   maxLength={120}
                   onChange={(event) => update("line1", event.target.value)}
@@ -248,6 +255,7 @@ function AddressField({
                 <Label htmlFor="address-line2">Address line 2</Label>
                 <Input
                   autoComplete="address-line2"
+                  className="text-base"
                   id="address-line2"
                   maxLength={120}
                   onChange={(event) => update("line2", event.target.value)}
@@ -260,6 +268,7 @@ function AddressField({
                   <Label htmlFor="address-city">City</Label>
                   <Input
                     autoComplete="address-level2"
+                    className="text-base"
                     id="address-city"
                     maxLength={80}
                     onChange={(event) => update("city", event.target.value)}
@@ -270,6 +279,7 @@ function AddressField({
                   <Label htmlFor="address-state">State / region</Label>
                   <Input
                     autoComplete="address-level1"
+                    className="text-base"
                     id="address-state"
                     maxLength={80}
                     onChange={(event) => update("state", event.target.value)}
@@ -282,6 +292,7 @@ function AddressField({
                   <Label htmlFor="address-zip">ZIP / postcode</Label>
                   <Input
                     autoComplete="postal-code"
+                    className="text-base"
                     id="address-zip"
                     maxLength={20}
                     onChange={(event) => update("zip", event.target.value)}
@@ -292,6 +303,7 @@ function AddressField({
                   <Label htmlFor="address-country">Country</Label>
                   <Input
                     autoComplete="country-name"
+                    className="text-base"
                     id="address-country"
                     maxLength={80}
                     onChange={(event) => update("country", event.target.value)}
