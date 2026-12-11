@@ -1,6 +1,7 @@
 // biome-ignore-all lint/performance/noJsxPropsBind: handlers are inline on purpose in this short form; it re-renders only while open.
 "use client";
 
+import { PlusIcon } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import useSWR from "swr";
@@ -8,10 +9,17 @@ import { HoursEditor } from "@/components/chat/hours-editor";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
 import { Textarea } from "@/components/ui/textarea";
 import { fetcher } from "@/lib/utils";
 import {
+  type AddressParts,
   type BusinessFacts,
+  formatAddress,
   parseWeekHours,
   serializeWeekHours,
 } from "@/lib/voice/business";
@@ -46,8 +54,18 @@ function BusinessForm({
   const [draft, setDraft] = useState(initial);
   const [saving, setSaving] = useState(false);
 
-  function set<K extends keyof BusinessFacts>(key: K, value: string) {
+  function set<
+    K extends "name" | "description" | "hours" | "policies" | "domain",
+  >(key: K, value: string) {
     setDraft((prev) => ({ ...prev, [key]: value }));
+  }
+
+  function setAddress(parts: AddressParts) {
+    setDraft((prev) => ({
+      ...prev,
+      address: formatAddress(parts),
+      addressParts: parts,
+    }));
   }
 
   async function save(event: React.FormEvent) {
@@ -61,12 +79,13 @@ function BusinessForm({
       });
       const body = (await response.json().catch(() => ({}))) as {
         error?: string;
-      };
+      } & Partial<BusinessFacts>;
       if (!response.ok) {
         toast.error(body.error ?? "The business details could not be saved.");
         return;
       }
-      onSaved(draft);
+      // The server saves a cleaned version (for example the domain), so show that.
+      onSaved({ ...draft, ...body });
       toast.success("Business details saved.");
     } finally {
       setSaving(false);
@@ -98,6 +117,21 @@ function BusinessForm({
         </div>
 
         <div className="flex flex-col gap-2">
+          <Label htmlFor="business-domain">Website</Label>
+          <Input
+            id="business-domain"
+            maxLength={253}
+            onChange={(event) => set("domain", event.target.value)}
+            placeholder="example.com"
+            value={draft.domain}
+          />
+          <p className="text-muted-foreground text-xs">
+            Research about the business starts at this domain. Enter the domain
+            only, such as example.com.
+          </p>
+        </div>
+
+        <div className="flex flex-col gap-2">
           <Label htmlFor="business-description">What the business does</Label>
           <Textarea
             id="business-description"
@@ -120,17 +154,7 @@ function BusinessForm({
           </p>
         </div>
 
-        <div className="flex flex-col gap-2">
-          <Label htmlFor="business-address">Address</Label>
-          <Textarea
-            id="business-address"
-            maxLength={300}
-            onChange={(event) => set("address", event.target.value)}
-            placeholder="Street, city, and anything that helps find you."
-            rows={3}
-            value={draft.address}
-          />
-        </div>
+        <AddressField onChange={setAddress} value={draft.addressParts} />
 
         <div className="flex flex-col gap-2">
           <Label htmlFor="business-policies">Policies</Label>
@@ -159,5 +183,144 @@ function BusinessForm({
         </div>
       </form>
     </section>
+  );
+}
+
+// The address as one row. "Add address" opens a form with each part in its own box.
+function AddressField({
+  value,
+  onChange,
+}: {
+  value: AddressParts;
+  onChange: (parts: AddressParts) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const [parts, setParts] = useState(value);
+  const summary = formatAddress(value);
+
+  function update<K extends keyof AddressParts>(key: K, text: string) {
+    setParts((prev) => ({ ...prev, [key]: text }));
+  }
+
+  return (
+    <div className="flex flex-col gap-2">
+      <Label>Address</Label>
+      <div className="flex items-center justify-between gap-3 rounded-lg border border-border/70 bg-background px-3 py-2.5">
+        <p className="min-w-0 flex-1 truncate text-sm">
+          {summary || (
+            <span className="text-muted-foreground">No address yet</span>
+          )}
+        </p>
+        <Popover
+          onOpenChange={(next) => {
+            if (next) {
+              setParts(value);
+            }
+            setOpen(next);
+          }}
+          open={open}
+        >
+          <PopoverTrigger asChild>
+            <Button size="sm" type="button" variant="outline">
+              {summary ? (
+                "Edit address"
+              ) : (
+                <>
+                  <PlusIcon /> Add address
+                </>
+              )}
+            </Button>
+          </PopoverTrigger>
+          <PopoverContent align="end" className="w-80 p-4">
+            <div className="flex flex-col gap-3">
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor="address-line1">Address line 1</Label>
+                <Input
+                  autoComplete="address-line1"
+                  id="address-line1"
+                  maxLength={120}
+                  onChange={(event) => update("line1", event.target.value)}
+                  placeholder="Street and number"
+                  value={parts.line1}
+                />
+              </div>
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor="address-line2">Address line 2</Label>
+                <Input
+                  autoComplete="address-line2"
+                  id="address-line2"
+                  maxLength={120}
+                  onChange={(event) => update("line2", event.target.value)}
+                  placeholder="Suite, floor or building (optional)"
+                  value={parts.line2}
+                />
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div className="flex flex-col gap-1.5">
+                  <Label htmlFor="address-city">City</Label>
+                  <Input
+                    autoComplete="address-level2"
+                    id="address-city"
+                    maxLength={80}
+                    onChange={(event) => update("city", event.target.value)}
+                    value={parts.city}
+                  />
+                </div>
+                <div className="flex flex-col gap-1.5">
+                  <Label htmlFor="address-state">State / region</Label>
+                  <Input
+                    autoComplete="address-level1"
+                    id="address-state"
+                    maxLength={80}
+                    onChange={(event) => update("state", event.target.value)}
+                    value={parts.state}
+                  />
+                </div>
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div className="flex flex-col gap-1.5">
+                  <Label htmlFor="address-zip">ZIP / postcode</Label>
+                  <Input
+                    autoComplete="postal-code"
+                    id="address-zip"
+                    maxLength={20}
+                    onChange={(event) => update("zip", event.target.value)}
+                    value={parts.zip}
+                  />
+                </div>
+                <div className="flex flex-col gap-1.5">
+                  <Label htmlFor="address-country">Country</Label>
+                  <Input
+                    autoComplete="country-name"
+                    id="address-country"
+                    maxLength={80}
+                    onChange={(event) => update("country", event.target.value)}
+                    value={parts.country}
+                  />
+                </div>
+              </div>
+              <div className="flex justify-end gap-2 pt-1">
+                <Button
+                  onClick={() => setOpen(false)}
+                  type="button"
+                  variant="ghost"
+                >
+                  Cancel
+                </Button>
+                <Button
+                  onClick={() => {
+                    onChange(parts);
+                    setOpen(false);
+                  }}
+                  type="button"
+                >
+                  Done
+                </Button>
+              </div>
+            </div>
+          </PopoverContent>
+        </Popover>
+      </div>
+    </div>
   );
 }

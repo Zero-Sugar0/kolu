@@ -17,7 +17,21 @@ import {
   voiceDoNotCall,
   voicePhoneNumber,
 } from "@/lib/db/schema";
-import { type BusinessFacts, EMPTY_BUSINESS } from "@/lib/voice/business";
+import {
+  type BusinessFacts,
+  EMPTY_ADDRESS,
+  EMPTY_BUSINESS,
+} from "@/lib/voice/business";
+
+// Addresses saved before the parts existed, or by the onboarding dialog, have only
+// the one-line text. That text becomes the first line so nothing is hidden.
+function addressPartsFrom(
+  parts: BusinessFacts["addressParts"] | null,
+  line: string
+): BusinessFacts["addressParts"] {
+  const filled = parts && Object.values(parts).some((value) => value?.trim());
+  return filled ? parts : { ...EMPTY_ADDRESS, line1: line };
+}
 
 export async function getBusinessFacts(userId: string): Promise<BusinessFacts> {
   const [row] = await db
@@ -30,7 +44,9 @@ export async function getBusinessFacts(userId: string): Promise<BusinessFacts> {
   }
   return {
     address: row.address,
+    addressParts: addressPartsFrom(row.addressParts, row.address),
     description: row.description,
+    domain: row.domain,
     hours: row.hours,
     name: row.name,
     policies: row.policies,
