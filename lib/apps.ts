@@ -1,6 +1,14 @@
 import "server-only";
 
 import { Composio } from "@composio/core";
+import {
+  accountDisplayName,
+  type ConnectedAccountSummary,
+  cleanAccountLabel,
+  isLabelTaken,
+  MAX_ACCOUNTS_PER_APP,
+  MULTI_ACCOUNT_SESSION,
+} from "@/lib/apps-accounts";
 
 const API_ORIGIN = "https://backend.composio.dev/api/v3.1";
 const CATALOG_LIMIT = 100;
@@ -31,6 +39,8 @@ export type AppCatalogItem = {
   requiresConnection: boolean | null;
   // True when this user has an active connected account for the app.
   connected: boolean;
+  // The owner's active accounts for the app, in the order Composio lists them.
+  accounts: ConnectedAccountSummary[];
 };
 
 export type AppsCatalogPage = {
@@ -46,8 +56,8 @@ export type AppsCatalogPage = {
 export class AppsServiceError extends Error {
   readonly status: number;
 
-  constructor(message: string, status = 502) {
-    super(message);
+  constructor(message: string, status = 502, options?: { cause?: unknown }) {
+    super(message, options);
     this.name = "AppsServiceError";
     this.status = status;
   }
@@ -250,6 +260,38 @@ export async function getConnectedToolkitSlugs(
   return slugs;
 }
 
+// The owner's active connected accounts, grouped by app slug. Follows Composio's
+// pages, with a cap, so a very large account list cannot stall the page.
+export async function getConnectedAccountsByToolkit(
+  userId: string
+): Promise<Map<string, ConnectedAccountSummary[]>> {
+  const composio = new Composio({ apiKey: getApiKey() });
+  const byToolkit = new Map<string, ConnectedAccountSummary[]>();
+  let cursor: string | null | undefined;
+  for (let pageNumber = 0; pageNumber < 10; pageNumber += 1) {
+    // Each page needs the cursor from the one before, so pages are read in order.
+    // biome-ignore lint/performance/noAwaitInLoops: each page depends on the previous cursor
+    const page = await composio.connectedAccounts.list({
+      cursor: cursor ?? undefined,
+      limit: 100,
+      statuses: ["ACTIVE"],
+      userIds: [userId],
+    });
+    for (const account of page.items) {
+      const { slug } = account.toolkit;
+      const { label, named } = accountDisplayName(account);
+      const list = byToolkit.get(slug) ?? [];
+      list.push({ id: account.id, label, named });
+      byToolkit.set(slug, list);
+    }
+    cursor = page.nextCursor;
+    if (!cursor) {
+      break;
+    }
+  }
+  return byToolkit;
+}
+
 export async function getAppsCatalogPage({
   category,
   connectedOnly,
@@ -265,9 +307,10 @@ export async function getAppsCatalogPage({
   sort: AppSort;
   userId: string;
 }): Promise<AppsCatalogPage> {
-  const [catalog, connectedSlugs] = await Promise.all([
+  const [catalog, connectedSlugs, accountsByToolkit] = await Promise.all([
     getAllToolkits(),
     getConnectedToolkitSlugs(userId),
+    getConnectedAccountsByToolkit(userId),
   ]);
 
   const categoryCounts: Record<string, number> = {};
@@ -324,6 +367,7 @@ export async function getAppsCatalogPage({
         ? readRequiresConnection(details)
         : null;
       return {
+        accounts: accountsByToolkit.get(toolkit.slug) ?? [],
         category: toolkitCategories(toolkit)[0] ?? "Other",
         connected: connectedSlugs.has(toolkit.slug),
         description:
@@ -354,15 +398,38 @@ export async function getAppsCatalogPage({
 
 // Starts the hosted connect flow for an app. The user signs in or enters
 // credentials on Composio's page and is sent back to callbackUrl.
+// Reads the owner's account name without throwing, so the caller decides how to fail.
+function readAccountLabel(
+  alias: unknown
+): { ok: true; label: string | undefined } | { ok: false; message: string } {
+  try {
+    return { label: cleanAccountLabel(alias), ok: true };
+  } catch (error) {
+    return {
+      message:
+        error instanceof Error ? error.message : "Choose a valid account name.",
+      ok: false,
+    };
+  }
+}
+
 export async function createAppConnection({
+  alias,
   callbackUrl,
   slug,
   userId,
 }: {
+  // The owner's name for this account, such as "Work". Optional.
+  alias?: unknown;
   callbackUrl: string;
   slug: string;
   userId: string;
 }): Promise<{ redirectUrl: string }> {
+  const named = readAccountLabel(alias);
+  if (!named.ok) {
+    throw new AppsServiceError(named.message, 400);
+  }
+  const { label } = named;
   const details = await getToolkitDetails(slug);
   if (!details) {
     throw new AppsServiceError(
@@ -377,9 +444,35 @@ export async function createAppConnection({
     );
   }
 
+  const existing =
+    (await getConnectedAccountsByToolkit(userId)).get(slug) ?? [];
+  if (existing.length >= MAX_ACCOUNTS_PER_APP) {
+    throw new AppsServiceError(
+      `You already have ${MAX_ACCOUNTS_PER_APP} accounts for this app. Remove one before adding another.`,
+      409
+    );
+  }
+  if (
+    label &&
+    isLabelTaken(
+      existing.map((account) => account.label),
+      label
+    )
+  ) {
+    throw new AppsServiceError(
+      `You already have an account named "${label}" for this app. Choose another name.`,
+      409
+    );
+  }
+
   const composio = new Composio({ apiKey: getApiKey() });
-  const session = await composio.create(userId);
-  const { redirectUrl } = await session.authorize(slug, { callbackUrl });
+  const session = await composio.create(userId, {
+    multiAccount: MULTI_ACCOUNT_SESSION,
+  });
+  const { redirectUrl } = await session.authorize(slug, {
+    callbackUrl,
+    ...(label ? { alias: label } : {}),
+  });
   if (!redirectUrl) {
     throw new AppsServiceError(
       "The app did not return a secure connection link. Please try again.",

@@ -97,6 +97,7 @@ export const appsPrompt = `You can use the Apps tools to work with the user's bu
 - COMPOSIO_GET_TOOL_SCHEMAS returns the input schema for tool slugs that COMPOSIO_SEARCH_TOOLS returned.
 - COMPOSIO_MANAGE_CONNECTIONS gives the user a connect link for an app they have not connected. Share the link with a clear description of the app, then pause that action until the user finishes connecting.
 - COMPOSIO_MULTI_EXECUTE_TOOL runs the actions. Only report an action as done after its tool returns a successful result.
+- Some apps have more than one account connected, such as a work and a personal Gmail. When an action needs an account, use the one the user named (for example "Work"). If the user has not made that clear, ask which account to use before acting. Never send or change anything from an account the user did not choose.
 - Never ask the user to paste passwords, access tokens, or API keys into chat. Connection happens on the app's own sign-in page.
 - Apps that need no account can be used directly. Use only the minimum app actions the request needs.`;
 

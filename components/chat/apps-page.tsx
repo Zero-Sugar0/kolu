@@ -36,6 +36,11 @@ import {
 } from "@/components/ui/sheet";
 import { SidebarTrigger } from "@/components/ui/sidebar";
 import type { AppCatalogItem, AppSort, AppsCatalogPage } from "@/lib/apps";
+import {
+  cleanAccountLabel,
+  isLabelTaken,
+  MAX_ACCOUNTS_PER_APP,
+} from "@/lib/apps-accounts";
 import { cn } from "@/lib/utils";
 
 const APP_SKELETON_KEYS = [
@@ -103,111 +108,243 @@ function AppLogo({ app }: { app: AppCatalogItem }) {
 
 function AppCard({ app }: { app: AppCatalogItem }) {
   const [connecting, setConnecting] = useState(false);
-
-  const connectApp = useCallback(async () => {
-    setConnecting(true);
-    try {
-      const response = await fetch(
-        `${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/api/apps`,
-        {
-          body: JSON.stringify({ slug: app.slug }),
-          headers: { "content-type": "application/json" },
-          method: "POST",
-        }
-      );
-      const result = (await response.json()) as {
-        error?: string;
-        redirectUrl?: string;
-      };
-      if (!response.ok || !result.redirectUrl) {
-        throw new Error(result.error ?? "Could not start the connection.");
-      }
-      window.location.assign(result.redirectUrl);
-    } catch (error) {
-      toast({
-        description:
-          error instanceof Error
-            ? error.message
-            : "Could not start the connection.",
-        type: "error",
-      });
-      setConnecting(false);
-    }
-  }, [app.slug]);
+  const [formOpen, setFormOpen] = useState(false);
+  const [name, setName] = useState("");
+  const [nameError, setNameError] = useState<string | null>(null);
 
   const { connected } = app;
   const noAccountRequired = app.requiresConnection === false;
+  const atLimit = app.accounts.length >= MAX_ACCOUNTS_PER_APP;
+
+  const connectApp = useCallback(
+    async (alias: string | undefined) => {
+      setConnecting(true);
+      try {
+        const response = await fetch(
+          `${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/api/apps`,
+          {
+            body: JSON.stringify({ alias, slug: app.slug }),
+            headers: { "content-type": "application/json" },
+            method: "POST",
+          }
+        );
+        const result = (await response.json()) as {
+          error?: string;
+          redirectUrl?: string;
+        };
+        if (!response.ok || !result.redirectUrl) {
+          throw new Error(result.error ?? "Could not start the connection.");
+        }
+        window.location.assign(result.redirectUrl);
+      } catch (error) {
+        toast({
+          description:
+            error instanceof Error
+              ? error.message
+              : "Could not start the connection.",
+          type: "error",
+        });
+        setConnecting(false);
+      }
+    },
+    [app.slug]
+  );
+
+  // Checks the name here first, so the owner sees the problem before leaving the
+  // page. The server checks again, since it is the authority.
+  const submitForm = useCallback(
+    (event: React.FormEvent<HTMLFormElement>) => {
+      event.preventDefault();
+      let label: string | undefined;
+      try {
+        label = cleanAccountLabel(name);
+      } catch (error) {
+        setNameError(
+          error instanceof Error ? error.message : "Choose another name."
+        );
+        return;
+      }
+      if (
+        label &&
+        isLabelTaken(
+          app.accounts.map((a) => a.label),
+          label
+        )
+      ) {
+        setNameError(
+          `You already have an account named "${label}" for this app.`
+        );
+        return;
+      }
+      setNameError(null);
+      connectApp(label);
+    },
+    [app.accounts, connectApp, name]
+  );
+
+  const toggleForm = useCallback(() => setFormOpen((open) => !open), []);
+
+  const changeName = useCallback((value: string) => {
+    setName(value);
+    setNameError(null);
+  }, []);
+
+  const handleNameInput = useCallback(
+    (event: React.ChangeEvent<HTMLInputElement>) =>
+      changeName(event.target.value),
+    [changeName]
+  );
+
+  const cancelForm = useCallback(() => {
+    setFormOpen(false);
+    setName("");
+    setNameError(null);
+  }, []);
+
+  const actionLabel = connecting
+    ? "Opening…"
+    : atLimit
+      ? "Limit reached"
+      : connected
+        ? "Add account"
+        : "Connect";
 
   return (
-    <article className="group flex min-w-0 items-center gap-3 rounded-xl border border-border/70 bg-card/80 px-3 py-3 transition-[background-color,border-color,transform] duration-200 hover:-translate-y-0.5 hover:bg-card motion-reduce:transform-none sm:gap-4 sm:px-4">
-      <AppLogo app={app} />
-      <div className="min-w-0 flex-1">
-        <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-          <h2 className="truncate text-sm font-semibold tracking-[-0.02em]">
-            {app.name}
-          </h2>
-          {connected ? (
-            <Badge
-              className="shrink-0 gap-1 px-1.5 py-0 text-[10px]"
-              variant="secondary"
-            >
-              <CheckIcon aria-hidden="true" data-icon="inline-start" />
-              Connected
-            </Badge>
-          ) : noAccountRequired ? (
-            <Badge
-              className="shrink-0 px-1.5 py-0 text-[10px]"
-              variant="outline"
-            >
-              No sign-in
-            </Badge>
+    <article className="group flex min-w-0 flex-col gap-3 rounded-xl border border-border/70 bg-card/80 px-3 py-3 transition-[background-color,border-color,transform] duration-200 hover:bg-card sm:px-4">
+      <div className="flex min-w-0 items-center gap-3 sm:gap-4">
+        <AppLogo app={app} />
+        <div className="min-w-0 flex-1">
+          <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+            <h2 className="truncate text-sm font-semibold tracking-[-0.02em]">
+              {app.name}
+            </h2>
+            {connected ? (
+              <Badge
+                className="shrink-0 gap-1 px-1.5 py-0 text-[10px]"
+                variant="secondary"
+              >
+                <CheckIcon aria-hidden="true" data-icon="inline-start" />
+                Connected
+              </Badge>
+            ) : noAccountRequired ? (
+              <Badge
+                className="shrink-0 px-1.5 py-0 text-[10px]"
+                variant="outline"
+              >
+                No sign-in
+              </Badge>
+            ) : null}
+          </div>
+          <div className="mt-1 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+            <span className="truncate">{titleCase(app.category)}</span>
+            {app.toolCount === null ? null : (
+              <span
+                className="inline-flex shrink-0 items-center gap-1"
+                title={`${app.toolCount} available tools`}
+              >
+                <WrenchIcon aria-hidden="true" className="size-3.5" />
+                {app.toolCount.toLocaleString()} tools
+              </span>
+            )}
+            {connected ? (
+              <span className="inline-flex items-center gap-1">
+                <ShieldCheckIcon aria-hidden="true" className="size-3.5" />
+                {app.accounts.length > 1
+                  ? `${app.accounts.length} accounts linked`
+                  : "Account linked"}
+              </span>
+            ) : null}
+          </div>
+          {app.description ? (
+            <p className="mt-1 line-clamp-1 text-xs leading-5 text-muted-foreground/80">
+              {app.description}
+            </p>
           ) : null}
         </div>
-        <div className="mt-1 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
-          <span className="truncate">{titleCase(app.category)}</span>
-          {app.toolCount === null ? null : (
-            <span
-              className="inline-flex shrink-0 items-center gap-1"
-              title={`${app.toolCount} available tools`}
-            >
-              <WrenchIcon aria-hidden="true" className="size-3.5" />
-              {app.toolCount.toLocaleString()} tools
-            </span>
-          )}
-          {connected ? (
-            <span className="inline-flex items-center gap-1">
-              <ShieldCheckIcon aria-hidden="true" className="size-3.5" />
-              Account linked
-            </span>
-          ) : null}
-        </div>
-        {app.description ? (
-          <p className="mt-1 line-clamp-1 text-xs leading-5 text-muted-foreground/80">
-            {app.description}
-          </p>
-        ) : null}
+        {noAccountRequired ? (
+          <span className="hidden shrink-0 text-xs font-medium text-primary sm:block">
+            Ready
+          </span>
+        ) : (
+          <Button
+            className="shrink-0"
+            disabled={connecting || atLimit}
+            onClick={toggleForm}
+            size="sm"
+            variant={connected ? "outline" : "default"}
+          >
+            {connecting ? (
+              <LoaderCircleIcon
+                className="animate-spin"
+                data-icon="inline-start"
+              />
+            ) : null}
+            {actionLabel}
+          </Button>
+        )}
       </div>
-      {noAccountRequired ? (
-        <span className="hidden shrink-0 text-xs font-medium text-primary sm:block">
-          Ready
-        </span>
-      ) : (
-        <Button
-          className="shrink-0"
-          disabled={connecting}
-          onClick={connectApp}
-          size="sm"
-          variant={connected ? "outline" : "default"}
+
+      {connected && app.accounts.length > 0 ? (
+        <ul
+          aria-label={`${app.name} accounts`}
+          className="flex flex-wrap gap-1.5"
         >
-          {connecting ? (
-            <LoaderCircleIcon
-              className="animate-spin"
-              data-icon="inline-start"
+          {app.accounts.map((account) => (
+            <li key={account.id}>
+              <Badge className="px-2 py-0.5 text-[11px]" variant="outline">
+                {account.label}
+              </Badge>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+
+      {formOpen && !noAccountRequired ? (
+        <form
+          className="flex flex-col gap-2 rounded-lg border border-border/70 bg-background/60 p-3 sm:flex-row sm:items-start"
+          onSubmit={submitForm}
+        >
+          <div className="min-w-0 flex-1">
+            <Input
+              aria-describedby={`${app.slug}-name-help`}
+              aria-invalid={nameError ? true : undefined}
+              aria-label="Account name"
+              autoFocus
+              maxLength={200}
+              onChange={handleNameInput}
+              placeholder={
+                connected
+                  ? "Name this account, e.g. Work"
+                  : "Name this account (optional)"
+              }
+              value={name}
             />
-          ) : null}
-          {connecting ? "Opening…" : connected ? "Add account" : "Connect"}
-        </Button>
-      )}
+            <p
+              className={cn(
+                "mt-1 text-xs",
+                nameError ? "text-destructive" : "text-muted-foreground"
+              )}
+              id={`${app.slug}-name-help`}
+            >
+              {nameError ??
+                "Optional. Leave it blank to use the name Composio gives this account."}
+            </p>
+          </div>
+          <div className="flex shrink-0 gap-2">
+            <Button
+              onClick={cancelForm}
+              size="sm"
+              type="button"
+              variant="ghost"
+            >
+              Cancel
+            </Button>
+            <Button disabled={connecting} size="sm" type="submit">
+              Continue
+            </Button>
+          </div>
+        </form>
+      ) : null}
     </article>
   );
 }
