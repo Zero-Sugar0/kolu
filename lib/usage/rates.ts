@@ -10,6 +10,8 @@ export const USAGE_KINDS = [
   "browser_minute",
   "browser_overage",
   "catalog_call",
+  "catalog_overage",
+  "extra_number",
 ] as const;
 
 export type UsageKind = (typeof USAGE_KINDS)[number];
@@ -19,10 +21,14 @@ export const UNIT_COST_USD: Record<UsageKind, number> = {
   browser_overage: 0.001,
   call_overage: 0.1,
   catalog_call: 0.01,
+  // An overage call is billed at the owner's 2x price, so this matches a catalog call.
+  catalog_overage: 0.01,
   // Provisional. Assumes a capable model at about $25 per million tokens and a
   // chat turn of about 6,600 tokens with its context ($0.165). Replace with the
   // real model price and measured token counts.
   chat_message: 0.165,
+  // Each extra number is its own price plus the $0.25 fee. The estimate is the fee.
+  extra_number: 0.25,
   meeting_hour: 1.11,
   // Provisional. Assumes about 12,000 tokens per cycle at $25 per million ($0.30).
   mission_cycle: 0.3,

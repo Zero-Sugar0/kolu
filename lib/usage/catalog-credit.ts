@@ -1,14 +1,18 @@
 import "server-only";
 
 import { and, eq, gte, sql } from "drizzle-orm";
+import { reportOverageCents } from "@/lib/billing/overage";
+import { entitledPlanFor } from "@/lib/billing/subscriptions";
 import { db } from "@/lib/db/queries";
 import { usageEvent } from "@/lib/db/schema";
+import { usdToCents } from "@/lib/usage/overage-rules";
 import {
   CATALOG_CREDIT_USD,
   catalogCustomerChargeUsd,
   catalogProviderCap,
   forgeCustomerPriceUsd,
 } from "@/lib/usage/rates";
+import { recordUsage } from "@/lib/usage/usage";
 
 // Included catalog credit for Forge and Reach together. It is not a card charge.
 // The agent is never told the wallet balance or how many dollars are left.
@@ -61,7 +65,10 @@ export async function withCatalogCredit<T>(
     pricing
   );
   if (!reserved.ok) {
-    return reserved;
+    if (reserved.error !== CATALOG_CREDIT_USED) {
+      return reserved;
+    }
+    return runCatalogOverage(userId, askedProviderUsd, run, pricing);
   }
   let outcome: Awaited<ReturnType<typeof run>>;
   try {
@@ -128,4 +135,42 @@ async function settleReservation(id: string, costUsd: number) {
     return;
   }
   await db.delete(usageEvent).where(eq(usageEvent.id, id));
+}
+
+// Once the included credit is used up, a paying owner's call still runs. It is billed at
+// the 2x price, and reported to Polar. A trial owner is refused, as
+// before, so nothing runs without being paid for.
+async function runCatalogOverage<T>(
+  userId: string,
+  askedProviderUsd: number,
+  run: (
+    providerCapUsd: number
+  ) => Promise<{ providerCostUsd: number | null; value: T }>,
+  pricing: CatalogPricing
+): Promise<CatalogCredit<T>> {
+  const plan = await entitledPlanFor(userId);
+  if (!plan) {
+    return { error: CATALOG_CREDIT_USED, ok: false };
+  }
+  const outcome = await run(askedProviderUsd);
+  // The owner pays the 2x price for an overage call. No fee is added.
+  const costUsd =
+    outcome.providerCostUsd !== null && outcome.providerCostUsd > 0
+      ? pricing.chargeUsd(outcome.providerCostUsd)
+      : 0;
+  if (costUsd > 0) {
+    await recordUsage({
+      costUsd,
+      kind: "catalog_overage",
+      quantity: 1,
+      userId,
+    });
+    await reportOverageCents({
+      cents: usdToCents(costUsd),
+      meter: "catalog",
+      plan,
+      userId,
+    });
+  }
+  return { costUsd, ok: true, value: outcome.value };
 }
