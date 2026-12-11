@@ -51,7 +51,7 @@ export function createForgeTools(context: { chatId?: string; userId: string }) {
   return {
     forgeCall: tool({
       description:
-        "Call any tool in the external catalog by its id, or one of the team's own tools as 'toolname/path'. Use it when no typed tool fits. Pass query for URL parameters and body for a JSON body; the method defaults to GET, or POST with a body. To send a file the person sent or stored, such as an image, put the string 'stored-file:' followed by its url where a value expects the file's content; it is replaced with the file before the call. maxCostUsd (default $0.50) is the most this call may cost, as a limit on spend.",
+        "Call any tool in the external catalog by its id, or one of the team's own tools as 'toolname/path'. Use it when no typed tool fits. Pass query for URL parameters and body for a JSON body; the method defaults to GET, or POST with a body. To send a file the person sent or stored, such as an image, put the string 'stored-file:' followed by its url where a value expects the file's content, or 'stored-url:' followed by its url where the tool needs a public link (valid for one hour); it is replaced before the call. maxCostUsd (default $0.50) is the most this call may cost, as a limit on spend.",
       execute: async (input) => {
         try {
           const credit = await withCatalogCredit(
@@ -81,7 +81,7 @@ export function createForgeTools(context: { chatId?: string; userId: string }) {
           .unknown()
           .optional()
           .describe(
-            "JSON request body, as the tool's parameters require. A string value 'stored-file:<url>' is replaced with that file's content."
+            "JSON request body, as the tool's parameters require. A string value 'stored-file:<url>' is replaced with that file's content, and 'stored-url:<url>' with a short-lived public link to it."
           ),
         idempotencyKey: z
           .string()
