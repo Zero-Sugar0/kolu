@@ -6,7 +6,6 @@ import { entitledPlanFor } from "@/lib/billing/subscriptions";
 import { db } from "@/lib/db/queries";
 import { voicePhoneNumber } from "@/lib/db/schema";
 import { recordUsage } from "@/lib/usage/usage";
-import { notifyOwner } from "@/lib/voice/notify";
 import {
   extraNumberCents,
   extraNumbers,
@@ -14,7 +13,6 @@ import {
   LAPSE_GRACE_DAYS,
   lapseAction,
 } from "@/lib/voice/number-rules";
-import { releasePhoneNumber } from "@/lib/voice/service";
 
 // Extra phone numbers need an active plan: the first number is included, and every number
 // after it is billed monthly. Called before a number is bought.
@@ -39,7 +37,17 @@ export async function assertCanBuyNumber(userId: string): Promise<void> {
 //   fee, and any lapse is cleared.
 // - Without one: the extra numbers are paused (they take no calls) and the owner is told.
 //   After LAPSE_GRACE_DAYS they are released. The first number is never paused or released.
-export async function billExtraNumbers(now: Date = new Date()): Promise<{
+// `release` and `notify` are passed in by the route, so this module does not import the
+// number service or the channel code (which import this module).
+export type ExtraNumberEffects = {
+  notify: (userId: string, text: string) => Promise<void>;
+  release: (userId: string, numberId: string) => Promise<unknown>;
+};
+
+export async function billExtraNumbers(
+  effects: ExtraNumberEffects,
+  now: Date = new Date()
+): Promise<{
   billed: number;
   owners: number;
   paused: number;
@@ -108,7 +116,7 @@ export async function billExtraNumbers(now: Date = new Date()): Promise<{
           .update(voicePhoneNumber)
           .set({ lapsedSince: now })
           .where(eq(voicePhoneNumber.id, number.id));
-        await notifyOwner(
+        await effects.notify(
           owner.userId,
           `Your plan is not active, so ${number.e164} is paused and will not take calls. It will be released in ${LAPSE_GRACE_DAYS} days unless your plan is reactivated.`
         );
@@ -116,7 +124,7 @@ export async function billExtraNumbers(now: Date = new Date()): Promise<{
         continue;
       }
       try {
-        await releasePhoneNumber(owner.userId, number.id);
+        await effects.release(owner.userId, number.id);
       } catch (error) {
         // One number that fails to release must not stop the others or the job.
         console.error(
@@ -125,7 +133,7 @@ export async function billExtraNumbers(now: Date = new Date()): Promise<{
         );
         continue;
       }
-      await notifyOwner(
+      await effects.notify(
         owner.userId,
         `${number.e164} was released, because your plan has not been active for ${LAPSE_GRACE_DAYS} days.`
       );
