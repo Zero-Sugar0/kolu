@@ -1,5 +1,9 @@
 import { tool } from "ai";
 import { z } from "zod";
+import {
+  agentBlockSchema,
+  normaliseAgentBlock,
+} from "@/lib/dashboard/block-schema";
 import { buildDashboard } from "@/lib/dashboard/data";
 import {
   DASHBOARD_SECTIONS,
@@ -33,6 +37,12 @@ export function createDashboardTools(userId: string) {
           if (extra.table) {
             data.tables = [extra.table, ...data.tables];
           }
+          if (extra.blocks) {
+            data.blocks = [
+              ...extra.blocks.map(normaliseAgentBlock),
+              ...(data.blocks ?? []),
+            ];
+          }
           if (extra.title) {
             data.title = extra.title;
           }
@@ -45,6 +55,13 @@ export function createDashboardTools(userId: string) {
       inputSchema: z.object({
         extra: z
           .object({
+            blocks: z
+              .array(agentBlockSchema)
+              .max(6)
+              .optional()
+              .describe(
+                "Optional display blocks from data you fetched: a trend (points plus previous values), a share (slices), a progress list, a funnel (stages, for a pipeline from a CRM), or an attention list. Money from an accounting tool is best given as extra metrics with a tone."
+              ),
             metrics: z
               .array(
                 z.object({

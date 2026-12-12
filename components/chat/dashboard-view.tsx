@@ -2,6 +2,7 @@
 
 import { ChevronDownIcon, ChevronUpIcon } from "lucide-react";
 import { memo, useCallback, useEffect, useState } from "react";
+import { DashboardBlocks } from "@/components/chat/dashboard-blocks";
 import { Button } from "@/components/ui/button";
 import {
   Sheet,
@@ -403,6 +404,10 @@ export function DashboardCard({ data }: { data: DashboardData }) {
   const [firstTable] = data.tables;
   const currentSeries = data.series[chart] ?? data.series[0];
   const tone = toneClasses(currentSeries?.tone ?? firstTable?.tone);
+  // The card shows the attention list and the first trend; the command center shows every block.
+  const cardBlocks = (data.blocks ?? [])
+    .filter((block) => block.kind === "attention" || block.kind === "trend")
+    .slice(0, 2);
 
   return (
     <div className="flex w-full min-w-0 max-w-full flex-col gap-3 overflow-hidden rounded-xl border bg-card p-3 sm:p-4">
@@ -437,6 +442,7 @@ export function DashboardCard({ data }: { data: DashboardData }) {
         />
       ) : null}
 
+      {cardBlocks.length > 0 ? <DashboardBlocks blocks={cardBlocks} /> : null}
       {currentSeries ? (
         <>
           {data.series.length > 1 ? (
@@ -475,6 +481,9 @@ export function DashboardCard({ data }: { data: DashboardData }) {
               columns="grid-cols-2 md:grid-cols-4"
               metrics={data.metrics}
             />
+            {data.blocks && data.blocks.length > 0 ? (
+              <DashboardBlocks blocks={data.blocks} />
+            ) : null}
             {data.series.map((series) => (
               <BarChart key={series.title} series={series} />
             ))}
