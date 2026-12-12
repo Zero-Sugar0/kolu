@@ -13,7 +13,7 @@ export function createDashboardTools(userId: string) {
   return {
     showDashboard: tool({
       description:
-        "Show the owner a business dashboard in the chat: metrics, charts and tables for calls, messages, missions, tasks and approvals. Use it when they ask how things are going, or for a number, or for a summary. To include leads or anything else you fetched (for example from a connected CRM), pass it in `extra`. If there is nothing to show for it, pass a `notice` saying so.",
+        "Show the owner a business dashboard in the web chat: metrics with change against the previous period, sparklines, charts and tables for spend, calls, messages, missions, agent performance, tasks and approvals. The dashboard only renders in the web chat, so in a channel (WhatsApp, Telegram, Slack, iMessage) answer in plain text instead. Use it when the owner asks how things are going, for a number, a comparison or a summary. To include leads or anything else you fetched (for example from a connected CRM), pass it in `extra`. If there is nothing to show for it, pass a `notice` saying so.",
       execute: async ({ extra, range, sections }): Promise<DashboardData> => {
         const data = await buildDashboard({
           range: range ?? "week",
@@ -22,7 +22,17 @@ export function createDashboardTools(userId: string) {
         });
         if (extra) {
           if (extra.metrics) {
-            data.metrics = [...extra.metrics, ...data.metrics];
+            data.metrics = [
+              ...extra.metrics.map((item) => ({
+                change: null,
+                goodWhenUp: true,
+                hint: item.hint,
+                label: item.label,
+                sparkline: [],
+                value: item.value,
+              })),
+              ...data.metrics,
+            ];
           }
           if (extra.table) {
             data.tables = [extra.table, ...data.tables];

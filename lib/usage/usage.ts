@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, eq, gte, sql } from "drizzle-orm";
+import { and, eq, gte, lt, sql } from "drizzle-orm";
 import { includedMeetingHours, splitIncluded } from "@/lib/billing/allowances";
 import { reportOverageMinutes } from "@/lib/billing/overage";
 import type { PlanId } from "@/lib/billing/plans";
@@ -152,4 +152,29 @@ export async function recordMeetingUsage(input: {
     plan,
     userId: input.userId,
   });
+}
+
+// Usage between two moments (start inclusive, end exclusive), one row per kind. Used by the
+// dashboard for spend over a period and the period before it.
+export async function usageBetween(
+  userId: string,
+  start: Date,
+  end: Date
+): Promise<UsageSummaryRow[]> {
+  const rows = await db
+    .select({
+      cost: sql<number>`coalesce(sum(${usageEvent.costUsd}), 0)::float`,
+      kind: usageEvent.kind,
+      quantity: sql<number>`coalesce(sum(${usageEvent.quantity}), 0)::float`,
+    })
+    .from(usageEvent)
+    .where(
+      and(
+        eq(usageEvent.userId, userId),
+        gte(usageEvent.createdAt, start),
+        lt(usageEvent.createdAt, end)
+      )
+    )
+    .groupBy(usageEvent.kind);
+  return summaryRows(rows);
 }

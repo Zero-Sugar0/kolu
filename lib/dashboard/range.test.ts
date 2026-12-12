@@ -1,6 +1,10 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { bucketLabels, rangeStart } from "@/lib/dashboard/range";
+import {
+  bucketLabels,
+  previousWindow,
+  rangeStart,
+} from "@/lib/dashboard/range";
 
 const now = new Date("2026-12-11T14:30:00Z");
 
@@ -34,5 +38,16 @@ describe("bucketLabels", () => {
     assert.equal(week.length, 7);
     assert.equal(week[6].key, "2026-12-11");
     assert.equal(bucketLabels("month", now).length, 30);
+  });
+});
+
+describe("previousWindow", () => {
+  it("is the period of the same length just before the current one", () => {
+    const prior = previousWindow("week", now);
+    assert.equal(prior.end.toISOString(), "2026-12-05T00:00:00.000Z");
+    assert.equal(
+      prior.start.getTime(),
+      prior.end.getTime() - (now.getTime() - rangeStart("week", now).getTime())
+    );
   });
 });

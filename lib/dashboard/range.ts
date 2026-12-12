@@ -34,3 +34,13 @@ export function bucketLabels(
     return { key: iso, label: iso.slice(5) };
   });
 }
+
+// The period before the current one, of the same length. Used for the change figures.
+export function previousWindow(
+  range: DashboardRange,
+  now: Date
+): { end: Date; start: Date } {
+  const start = rangeStart(range, now);
+  const length = now.getTime() - start.getTime();
+  return { end: new Date(start), start: new Date(start.getTime() - length) };
+}

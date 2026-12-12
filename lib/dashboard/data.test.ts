@@ -25,7 +25,15 @@ describe("dashboard data", { skip: !hasDatabase }, () => {
     const data = await buildDashboard({
       now: new Date("2026-12-11T14:30:00Z"),
       range: "week",
-      sections: ["calls", "conversations", "missions", "tasks", "approvals"],
+      sections: [
+        "spend",
+        "calls",
+        "conversations",
+        "missions",
+        "performance",
+        "tasks",
+        "approvals",
+      ],
       userId,
     });
     assert.equal(data.range, "week");
