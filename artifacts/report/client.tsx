@@ -2,7 +2,6 @@ import { PrinterIcon } from "lucide-react";
 import type { CSSProperties } from "react";
 import { toast } from "sonner";
 import { isWebDocument } from "@/artifacts/web/document";
-import { MessageResponse } from "@/components/ai-elements/message";
 import { Artifact } from "@/components/chat/create-artifact";
 import { DiffView } from "@/components/chat/diffview";
 import { DocumentSkeleton } from "@/components/chat/document-skeleton";
@@ -16,10 +15,11 @@ import {
 } from "@/components/chat/icons";
 import { WebPreview } from "@/components/chat/web-preview";
 import { downloadReportHtml, printReportAsPdf } from "./export";
-import { parseReportTheme, reportRules, themeVariables } from "./theme";
+import { ReportBody } from "./renderer";
+import { parseReportTheme, reportStylesheet, themeVariables } from "./theme";
 
-// A read-only report. It is shown with the chat's own renderer, so tables, code,
-// math and Mermaid diagrams look the same as in a reply.
+// A read-only report. It has its own renderer and stylesheet, so it reads like a document:
+// numbered sections, a key-message callout, framed tables, line-by-line code, math and diagrams.
 export const reportArtifact = new Artifact<"report">({
   actions: [
     {
@@ -116,10 +116,10 @@ export const reportArtifact = new Artifact<"report">({
     const themeName = theme.name.charAt(0).toUpperCase() + theme.name.slice(1);
     return (
       <div
-        className="report-panel min-w-0 bg-background px-3 py-6 md:px-10 md:py-10"
+        className="report-root min-w-0 bg-background px-3 py-6 md:px-10 md:py-10"
         style={themeVariables(theme) as CSSProperties}
       >
-        <style>{reportRules(theme, ".report-panel")}</style>
+        <style>{reportStylesheet(theme, ".report-root")}</style>
         <div className="mx-auto flex w-full max-w-3xl flex-col gap-3">
           <p className="flex items-center gap-2 px-1 text-muted-foreground text-xs">
             <span
@@ -129,23 +129,17 @@ export const reportArtifact = new Artifact<"report">({
             />
             {themeName} report
           </p>
-          <div
-            className="min-w-0 rounded-2xl border p-6 shadow-sm md:p-10"
+          <article
+            className="min-w-0 rounded-2xl border p-5 shadow-sm md:p-10"
+            data-report-body=""
             style={{
               background: theme.surface,
               borderColor: theme.border,
               color: theme.text,
             }}
           >
-            <div data-report-body="">
-              <MessageResponse
-                className="yed-markdown size-full"
-                isAnimating={status === "streaming"}
-              >
-                {body}
-              </MessageResponse>
-            </div>
-          </div>
+            <ReportBody markdown={body} streaming={status === "streaming"} />
+          </article>
         </div>
       </div>
     );
