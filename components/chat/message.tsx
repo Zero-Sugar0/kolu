@@ -25,7 +25,7 @@ import {
 import { AgentFileCard } from "./agent-file-card";
 import { AgentImageCarousel } from "./agent-image-carousel";
 import { BrowserPreviews } from "./browser-view";
-import { DashboardCard } from "./dashboard-view";
+import { DashboardRefreshable } from "./dashboard-refresh";
 import { useDataStream } from "./data-stream-provider";
 import { DocumentToolResult } from "./document";
 import { DocumentPreview } from "./document-preview";
@@ -296,7 +296,7 @@ const PurePreviewMessage = ({
     if (type === "tool-showDashboard" && part.state === "output-available") {
       return (
         <div className="w-full min-w-0 max-w-full" key={part.toolCallId}>
-          <DashboardCard data={part.output as DashboardData} />
+          <DashboardRefreshable data={part.output as DashboardData} />
         </div>
       );
     }
