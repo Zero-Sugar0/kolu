@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { agentBlockSchema, normaliseAgentBlock } from "@/lib/dashboard/block-schema";
+import {
+  agentBlockSchema,
+  normaliseAgentBlock,
+} from "@/lib/dashboard/block-schema";
 
 describe("agentBlockSchema", () => {
   it("accepts a funnel for a pipeline from a connected CRM", () => {
@@ -9,7 +12,7 @@ describe("agentBlockSchema", () => {
       stages: [
         { label: "Leads", value: 40 },
         { label: "Qualified", value: 18 },
-        { label: "Won", value: 6, tone: "success" },
+        { label: "Won", tone: "success", value: 6 },
       ],
       title: "Pipeline",
     });
@@ -20,7 +23,7 @@ describe("agentBlockSchema", () => {
     const parsed = agentBlockSchema.safeParse({
       kind: "funnel",
       stages: [
-        { label: "A", value: 2, tone: "rainbow" },
+        { label: "A", tone: "rainbow", value: 2 },
         { label: "B", value: 1 },
       ],
       title: "Pipeline",
