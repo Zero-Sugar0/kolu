@@ -1,6 +1,7 @@
 import { PrinterIcon } from "lucide-react";
 import type { CSSProperties } from "react";
 import { toast } from "sonner";
+import { isWebDocument } from "@/artifacts/web/document";
 import { Artifact } from "@/components/chat/create-artifact";
 import { DiffView } from "@/components/chat/diffview";
 import { DocumentSkeleton } from "@/components/chat/document-skeleton";
@@ -12,6 +13,7 @@ import {
   RedoIcon,
   UndoIcon,
 } from "@/components/chat/icons";
+import { WebPreview } from "@/components/chat/web-preview";
 import { downloadReportHtml, printReportAsPdf } from "./export";
 import { ReportBody } from "./renderer";
 import { parseReportTheme, reportStylesheet, themeVariables } from "./theme";
@@ -100,6 +102,17 @@ export const reportArtifact = new Artifact<"report">({
     }
 
     const { body, theme } = parseReportTheme(content);
+    // A report that is a complete HTML page is shown as that page, in the same
+    // sandboxed frame as a web artifact, rather than as Markdown text.
+    if (isWebDocument(body)) {
+      return status === "streaming" ? (
+        <pre className="m-0 min-h-[70dvh] w-full overflow-x-auto whitespace-pre-wrap break-words p-4 font-mono text-xs leading-relaxed">
+          {body}
+        </pre>
+      ) : (
+        <WebPreview source={body} title="Report preview" />
+      );
+    }
     const themeName = theme.name.charAt(0).toUpperCase() + theme.name.slice(1);
     return (
       <div
