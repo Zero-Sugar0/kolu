@@ -11,8 +11,8 @@ describe("forgeCustomerPriceUsd", () => {
     assert.ok(Math.abs(forgeCustomerPriceUsd(0.0245) - 0.049) < 1e-9);
   });
 
-  it("never charges less than one cent", () => {
-    assert.equal(forgeCustomerPriceUsd(0.0002), 0.01);
+  it("charges exactly twice, even for a tiny call", () => {
+    assert.ok(Math.abs(forgeCustomerPriceUsd(0.0002) - 0.0004) < 1e-12);
   });
 });
 
