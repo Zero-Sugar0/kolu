@@ -73,7 +73,7 @@ export async function reportOverageCents(input: {
       events: [
         {
           external_customer_id: input.userId,
-          metadata: { cents: Math.round(input.cents) },
+          metadata: { cents: input.cents },
           name: OVERAGE_EVENT[input.meter],
         },
       ],
