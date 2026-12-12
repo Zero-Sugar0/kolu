@@ -1,5 +1,6 @@
 import "server-only";
 
+import { createHash } from "node:crypto";
 import { generateText, stepCountIs, type ToolSet, tool } from "ai";
 import { z } from "zod";
 import { loadAgentContext } from "@/lib/ai/agent-context";
@@ -207,8 +208,15 @@ export async function planCycle({
     }
 
     const contact = contactFrom(input);
+    // The same action in the same cycle gets the same key, so a retried cycle does
+    // not queue it a second time.
+    const inputHash = createHash("sha256")
+      .update(JSON.stringify(input ?? null))
+      .digest("hex")
+      .slice(0, 16);
     const approval = await createApproval({
       action,
+      idempotencyKey: `${cycle}:${name}:${inputHash}`,
       missionId: mission.id,
       payload: { contact, input, toolName: name },
       summary: `${name}${contact ? ` to ${contact}` : ""}`,

@@ -11,6 +11,7 @@ import {
 import {
   beginCycleStep,
   clearanceStep,
+  continueMissionStep,
   executeApprovedActionStep,
   expireApprovalStep,
   loadMissionStep,
@@ -32,7 +33,12 @@ import {
 // Pause, resume, rule edits and approvals all send signals, and the database
 // status is always re-read after a signal.
 
-export type MissionPayload = { missionId: string };
+// startCycle is set when a long mission continues in a new run.
+export type MissionPayload = { missionId: string; startCycle?: number };
+
+// Upstash allows 1,000 steps per run. A run is continued in a new run before it reaches
+// this count, checked between cycles so the cut is always at a clean point.
+const STEP_BUDGET = 700;
 
 type Duration = `${bigint}${"m" | "d"}`;
 
@@ -54,14 +60,16 @@ type Flow = {
 
 // A paused mission looks at its status this often. If a resume signal is lost,
 // the run wakes here and sees the change, so it never waits longer than this.
-const PAUSED_POLL: Duration = "15m";
+// A paused mission wakes on its resume signal at once. This wait is only a safety net
+// for a lost signal, and it is long so a paused mission uses few steps.
+const PAUSED_POLL: Duration = "7d";
 
 function minutesDuration(count: number): Duration {
   return `${Math.max(1, Math.floor(count))}m` as Duration;
 }
 
 export async function runMission(context: WorkflowContext<MissionPayload>) {
-  const { missionId } = context.requestPayload;
+  const { missionId, startCycle } = context.requestPayload;
 
   let seq = 0;
   const named = (label: string) => {
@@ -75,12 +83,21 @@ export async function runMission(context: WorkflowContext<MissionPayload>) {
       context.waitForEvent(named(label), eventId, { timeout }),
   };
 
-  await flow.run("started", () =>
-    recordEventStep(missionId, "started", "Mission run began.")
-  );
+  if (!startCycle) {
+    await flow.run("started", () =>
+      recordEventStep(missionId, "started", "Mission run began.")
+    );
+  }
 
-  let cycle = 1;
+  let cycle = startCycle ?? 1;
   while (true) {
+    if (seq >= STEP_BUDGET) {
+      await flow.run("continue", () => continueMissionStep(missionId, cycle), {
+        retries: 0,
+      });
+      return { missionId, status: "continued" as const };
+    }
+
     const current = await flow.run("load", () => loadMissionStep(missionId));
     if (!current) {
       return { missionId, status: "missing" as const };
@@ -238,13 +255,19 @@ async function handleApproval(
     return;
   }
 
-  let outcome = await flow.run("execute", () =>
-    executeApprovedActionStep(approvalId)
+  // The send is never retried: a retry after a send that could not be recorded would
+  // send the action twice. A held action sends nothing, so it may run again.
+  let outcome = await flow.run(
+    "execute",
+    () => executeApprovedActionStep(approvalId),
+    { retries: 0 }
   );
   while (outcome.status === "held") {
     await waitUntilClear(flow, missionId);
-    outcome = await flow.run("execute", () =>
-      executeApprovedActionStep(approvalId)
+    outcome = await flow.run(
+      "execute",
+      () => executeApprovedActionStep(approvalId),
+      { retries: 0 }
     );
   }
 }

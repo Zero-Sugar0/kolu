@@ -212,16 +212,36 @@ export async function createApproval(input: {
   action: MissionAction;
   // Null for an approval the agent requests outside any mission.
   missionId: string | null;
+  // A retried cycle asks for the same approval again. With a key, the approval already
+  // made for that key is returned instead of a duplicate.
+  idempotencyKey?: string;
   payload?: Record<string, unknown>;
   summary: string;
   userId: string;
 }): Promise<MissionApproval> {
+  if (input.idempotencyKey && input.missionId) {
+    const [existing] = await db
+      .select()
+      .from(missionApproval)
+      .where(
+        and(
+          eq(missionApproval.missionId, input.missionId),
+          sql`${missionApproval.payload}->>'idempotencyKey' = ${input.idempotencyKey}`
+        )
+      )
+      .limit(1);
+    if (existing) {
+      return existing;
+    }
+  }
   const [row] = await db
     .insert(missionApproval)
     .values({
       action: input.action,
       missionId: input.missionId,
-      payload: input.payload ?? null,
+      payload: input.idempotencyKey
+        ? { ...input.payload, idempotencyKey: input.idempotencyKey }
+        : (input.payload ?? null),
       summary: input.summary.slice(0, 2000),
       userId: input.userId,
     })
@@ -290,6 +310,35 @@ export async function decideApproval(
     )
     .returning();
   return row;
+}
+
+// Moves an approved action to "sending" before it is sent. Only one caller can win,
+// so a repeated run cannot send the same action twice.
+export async function claimApprovalForSend(id: string): Promise<boolean> {
+  const rows = await db
+    .update(missionApproval)
+    .set({ status: "sending" })
+    .where(
+      and(eq(missionApproval.id, id), eq(missionApproval.status, "approved"))
+    )
+    .returning({ id: missionApproval.id });
+  return rows.length > 0;
+}
+
+// Records the outcome of a send. "unknown" means the send may or may not have happened.
+export async function finishApprovalSend(
+  id: string,
+  status: "sent" | "failed" | "unknown",
+  note?: string
+): Promise<void> {
+  await db
+    .update(missionApproval)
+    .set(
+      note === undefined
+        ? { status }
+        : { decisionNote: note.slice(0, 1000), status }
+    )
+    .where(eq(missionApproval.id, id));
 }
 
 // Records what happened after an approval, such as a payment that was carried out.

@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { getAppsAgentTools } from "@/lib/ai/tools/apps";
 import { notifyOwner } from "@/lib/missions/notify";
 import { type CycleResult, planCycle } from "@/lib/missions/planner";
@@ -7,14 +8,18 @@ import {
   parseMissionRules,
   quietMinutesRemaining,
 } from "@/lib/missions/rules";
+import { startMissionRun } from "@/lib/missions/signals";
 import {
   beginCycle,
+  claimApprovalForSend,
+  finishApprovalSend,
   getApproval,
   getMission,
   listMissionEvents,
   markWaiting,
   recordMissionEvent,
   setMissionStatus,
+  setRunId,
 } from "@/lib/missions/store";
 import { recordUsage } from "@/lib/usage/usage";
 
@@ -142,6 +147,24 @@ export async function runCycleStep(
   }
 }
 
+// Continues a long mission in a new run, from the next cycle. The new run id is saved
+// first, so if the trigger fails the mission is left with a run id that has no workflow,
+// which the watchdog reports. The step never retries, so two runs cannot start.
+export async function continueMissionStep(
+  missionId: string,
+  nextCycle: number
+) {
+  const runId = `mission-${missionId}-c${nextCycle}-${randomUUID()}`;
+  await setRunId(missionId, runId);
+  await startMissionRun(missionId, { runId, startCycle: nextCycle });
+  await recordMissionEvent({
+    kind: "started",
+    missionId,
+    summary: `Continued in a new run from cycle ${nextCycle}.`,
+  });
+  return runId;
+}
+
 export async function notifyStep(missionId: string, text: string) {
   const mission = await getMission(missionId);
   if (!mission) {
@@ -194,21 +217,37 @@ export async function executeApprovedActionStep(approvalId: string) {
     return { status: "failed" as const };
   }
 
+  // Claim the approval before sending. If it is no longer "approved", it was already
+  // sent or is being sent. A "sending" row here means an earlier run stopped after the
+  // send began, so it is marked unknown and never sent again.
+  const claimed = await claimApprovalForSend(approvalId);
+  if (!claimed) {
+    const current = await getApproval(approvalId);
+    if (current?.status !== "sending") {
+      return { status: "skipped" as const };
+    }
+    await finishApprovalSend(
+      approvalId,
+      "unknown",
+      "The send was interrupted and may or may not have happened. It was not repeated."
+    );
+    await notifyOwner({
+      missionId: mission.id,
+      text: `${mission.title}: ${toolName || "An approved action"} was interrupted, so it was not repeated. Check the app before doing it again.`,
+      userId: mission.userId,
+    });
+    return { status: "unknown" as const };
+  }
+
   try {
     await tool.execute(payload.input, {
       context: undefined,
       messages: [],
       toolCallId: approvalId,
     } as unknown as Parameters<NonNullable<typeof tool.execute>>[1]);
-    await recordMissionEvent({
-      data: { contact: payload.contact ?? null, toolName },
-      kind: "sent",
-      missionId: mission.id,
-      summary: `Sent after approval: ${toolName}${payload.contact ? ` to ${payload.contact}` : ""}.`,
-    });
-    return { status: "done" as const };
   } catch (error) {
     const message = error instanceof Error ? error.message : "Unknown error";
+    await finishApprovalSend(approvalId, "failed", message.slice(0, 500));
     await recordMissionEvent({
       kind: "error",
       missionId: mission.id,
@@ -216,6 +255,27 @@ export async function executeApprovedActionStep(approvalId: string) {
     });
     return { status: "failed" as const };
   }
+
+  // The action has been sent. From here nothing may throw: a throw would retry this
+  // step and send the action again. Record problems instead.
+  await finishApprovalSend(approvalId, "sent").catch((error: unknown) =>
+    console.error("[mission] could not mark approval sent", {
+      approvalId,
+      error,
+    })
+  );
+  await recordMissionEvent({
+    data: { contact: payload.contact ?? null, toolName },
+    kind: "sent",
+    missionId: mission.id,
+    summary: `Sent after approval: ${toolName}${payload.contact ? ` to ${payload.contact}` : ""}.`,
+  }).catch((error: unknown) =>
+    console.error("[mission] could not record sent action", {
+      approvalId,
+      error,
+    })
+  );
+  return { status: "done" as const };
 }
 
 export async function readApprovalStep(approvalId: string) {

@@ -22,7 +22,7 @@ export const MISSION_WORKFLOW_PATH = "/api/workflows/missions";
 // time in the future becomes notBefore: QStash holds the run until then.
 export async function startMissionRun(
   missionId: string,
-  options: { runId: string; startAt?: Date | null }
+  options: { runId: string; startAt?: Date | null; startCycle?: number }
 ): Promise<string> {
   const base = process.env.PUBLIC_API_BASE_URL?.replace(/\/$/, "");
   if (!base) {
@@ -33,7 +33,7 @@ export async function startMissionRun(
       ? Math.floor(options.startAt.getTime() / 1000)
       : undefined;
   const { workflowRunId } = await client().trigger({
-    body: { missionId },
+    body: { missionId, startCycle: options.startCycle },
     notBefore,
     retries: 3,
     url: `${base}${MISSION_WORKFLOW_PATH}`,
