@@ -109,9 +109,11 @@ export type DashboardData = {
 };
 
 export const DASHBOARD_SECTIONS = [
+  "spend",
   "calls",
   "conversations",
   "missions",
+  "performance",
   "tasks",
   "approvals",
 ] as const;

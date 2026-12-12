@@ -8,6 +8,7 @@ import {
   rankAttention,
   WEEKDAYS,
 } from "@/lib/dashboard/analysis";
+import { buildSpendAndPerformance } from "@/lib/dashboard/extra-sections";
 import { bucketLabels, rangeStart } from "@/lib/dashboard/range";
 import {
   DASHBOARD_SECTIONS,
@@ -450,6 +451,18 @@ export async function buildDashboard(input: {
       kind: "attention",
       title: "Needs your attention",
     });
+  }
+
+  // Spend and agent performance, read in their own module.
+  if (wanted.has("spend") || wanted.has("performance")) {
+    const extra = await buildSpendAndPerformance({
+      now,
+      range: input.range,
+      userId: input.userId,
+      wanted,
+    });
+    metrics.push(...extra.metrics);
+    tables.push(...extra.tables);
   }
 
   return {
