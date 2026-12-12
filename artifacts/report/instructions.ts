@@ -10,5 +10,5 @@ export const REPORT_INSTRUCTIONS = [
   "Structure it in this order: a single # title; a short summary of the key message in one blockquote (starting with > ); then ## sections for the findings, each with a clear heading; and a closing ## Recommendations or ## Next steps section when the topic calls for one.",
   "Use tables with a header row for comparisons and figures, and put the most important number first in its row. Use > blockquotes for key takeaways. Use ### for minor subheadings only.",
   "Put code in fenced blocks with a language. Write formulas in LaTeX: inline as $...$ and display as $$...$$. Show processes and relationships as Mermaid diagrams in a ```mermaid block.",
-  "Do not use HTML, CSS, emoji in headings, or decorative symbols. Keep sentences plain, direct and specific. The person can download the report as HTML or save it as a PDF from the panel.",
+  "Never include HTML, CSS or JavaScript in a report, and do not write a web page as a report: web pages are made as a separate web artifact. Do not use emoji in headings, or decorative symbols. Keep sentences plain, direct and specific. The person can download the report as HTML or save it as a PDF from the panel.",
 ].join("\n");
