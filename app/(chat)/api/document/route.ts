@@ -12,7 +12,7 @@ import { YedError } from "@/lib/errors";
 const documentSchema = z.object({
   content: z.string(),
   isManualEdit: z.boolean().optional(),
-  kind: z.enum(["text", "code", "image", "sheet", "report"]),
+  kind: z.enum(["text", "code", "image", "sheet", "report", "web"]),
   title: z.string(),
 });
 

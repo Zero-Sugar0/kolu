@@ -14,8 +14,9 @@ describe("artifact kinds", () => {
     assert.deepEqual([...handled].sort(), [...artifactKinds].sort());
   });
 
-  it("lists report as a kind", () => {
+  it("lists report and web as kinds", () => {
     assert.ok(artifactKinds.includes("report"));
+    assert.ok(artifactKinds.includes("web"));
   });
 
   it("tells the report writer to use the renderer's formats", () => {
