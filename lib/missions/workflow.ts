@@ -83,11 +83,14 @@ export async function runMission(context: WorkflowContext<MissionPayload>) {
       context.waitForEvent(named(label), eventId, { timeout }),
   };
 
-  if (!startCycle) {
-    await flow.run("started", () =>
-      recordEventStep(missionId, "started", "Mission run began.")
-    );
-  }
+  // Every run records its own start with its run id. The watchdog uses this to
+  // tell a run that never began from one that is alive.
+  const ownRunId = context.workflowRunId;
+  await flow.run("started", () =>
+    recordEventStep(missionId, "started", "Mission run began.", {
+      runId: ownRunId,
+    })
+  );
 
   let cycle = startCycle ?? 1;
   while (true) {
@@ -101,6 +104,10 @@ export async function runMission(context: WorkflowContext<MissionPayload>) {
     const current = await flow.run("load", () => loadMissionStep(missionId));
     if (!current) {
       return { missionId, status: "missing" as const };
+    }
+    // A run that was replaced (the watchdog started it again) must not keep working.
+    if (current.runId !== ownRunId) {
+      return { missionId, status: "superseded" as const };
     }
     if (isTerminal(current.status)) {
       return { missionId, status: current.status };

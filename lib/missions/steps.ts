@@ -33,6 +33,7 @@ export async function loadMissionStep(missionId: string) {
   }
   return {
     rules: row.rules,
+    runId: row.runId,
     status: row.status as MissionStatus,
     userId: row.userId,
   };
@@ -158,7 +159,7 @@ export async function continueMissionStep(
   await setRunId(missionId, runId);
   await startMissionRun(missionId, { runId, startCycle: nextCycle });
   await recordMissionEvent({
-    kind: "started",
+    kind: "note",
     missionId,
     summary: `Continued in a new run from cycle ${nextCycle}.`,
   });

@@ -457,18 +457,67 @@ export async function claimRunId(id: string, runId: string): Promise<boolean> {
 
 // Active missions with a run, and the time of their last recorded progress. The
 // watchdog reads this to find missions that have stopped moving.
+// How many "started" events this run wrote, and how many older ones carry no run id
+// (written before runs recorded their run id). A run with none is one that never began.
+export async function runStartState(
+  missionId: string,
+  runId: string
+): Promise<{ legacyStarts: number; ownStarts: number }> {
+  const [row] = await db
+    .select({
+      legacy: sql<number>`count(*) filter (where ${missionEvent.data}->>'runId' is null)::int`,
+      own: sql<number>`count(*) filter (where ${missionEvent.data}->>'runId' = ${runId})::int`,
+    })
+    .from(missionEvent)
+    .where(
+      and(
+        eq(missionEvent.missionId, missionId),
+        eq(missionEvent.kind, "started")
+      )
+    );
+  return {
+    legacyStarts: Number(row?.legacy ?? 0),
+    ownStarts: Number(row?.own ?? 0),
+  };
+}
+
+// Replaces a run id that never began. Only one caller can win, because the run id
+// it expects must still be the one saved.
+export async function claimRunRestart(
+  id: string,
+  fromRunId: string,
+  toRunId: string,
+  now: Date
+): Promise<boolean> {
+  const rows = await db
+    .update(mission)
+    .set({ runId: toRunId, updatedAt: now })
+    .where(
+      and(
+        eq(mission.id, id),
+        eq(mission.runId, fromRunId),
+        eq(mission.status, "active")
+      )
+    )
+    .returning({ id: mission.id });
+  return rows.length > 0;
+}
+
 export function listMissionsForWatchdog(limit = 500) {
   const lastEventAt = sql<Date | null>`(select max(${missionEvent.createdAt}) from ${missionEvent} where ${missionEvent.missionId} = ${mission.id})`;
   return db
     .select({
       createdAt: mission.createdAt,
+      cycles: mission.cycles,
       id: mission.id,
       lastEventAt,
       rules: mission.rules,
+      runId: mission.runId,
       stallNotifiedAt: mission.stallNotifiedAt,
       startAt: mission.startAt,
       status: mission.status,
       title: mission.title,
+      updatedAt: mission.updatedAt,
       userId: mission.userId,
       waitKey: mission.waitKey,
     })
