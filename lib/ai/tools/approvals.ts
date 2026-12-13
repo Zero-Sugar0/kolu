@@ -28,7 +28,7 @@ export function createApprovalTools(userId: string) {
     }),
     approvalRequest: tool({
       description:
-        "Ask the owner to approve a payment or a binding commitment before you do it. Everything else, do yourself. Describe exactly what you want to do and why. Do the action only after it is approved. Never ask for a deletion: the agent does not delete anything.",
+        "Ask the owner to approve a payment, a deletion, or a binding commitment before you do it. Everything else, do yourself. Describe exactly what you want to do and why. Do the action only after it is approved.",
       execute: async ({ action, summary }) => {
         const approval = await createApproval({
           action,
@@ -39,7 +39,7 @@ export function createApprovalTools(userId: string) {
         return { approvalId: approval.id, status: "pending" };
       },
       inputSchema: z.object({
-        action: z.enum(["commit_terms", "pay"]),
+        action: z.enum(["commit_terms", "pay", "delete"]),
         summary: z.string().min(10).max(2000),
       }),
     }),

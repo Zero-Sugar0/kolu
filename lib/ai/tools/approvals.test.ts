@@ -13,12 +13,12 @@ const tools = createApprovalTools("user-test") as unknown as Record<
 describe("approvalRequest", () => {
   const schema = tools.approvalRequest.inputSchema;
 
-  it("accepts payments and binding commitments", () => {
-    for (const action of ["pay", "commit_terms"]) {
+  it("accepts payments, binding commitments and deletions for the owner to approve", () => {
+    for (const action of ["pay", "commit_terms", "delete"]) {
       assert.equal(
         schema?.safeParse({
           action,
-          summary: "Pay the supplier invoice for March.",
+          summary: "Describe the action for the owner.",
         }).success,
         true,
         action
@@ -26,11 +26,11 @@ describe("approvalRequest", () => {
     }
   });
 
-  it("refuses to ask for a deletion", () => {
+  it("refuses an unknown action", () => {
     assert.equal(
       schema?.safeParse({
-        action: "delete",
-        summary: "Delete the old client emails.",
+        action: "wipe",
+        summary: "Not a real action at all.",
       }).success,
       false
     );
