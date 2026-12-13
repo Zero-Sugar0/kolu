@@ -29,6 +29,7 @@
     "test:charts": "tsx --conditions=react-server --test lib/charts/*.test.ts",
     "test:report": "tsx --test artifacts/report/*.test.ts",
     "test:editor": "tsx --test lib/editor/*.test.ts",
+    "test:artifacts": "tsx --conditions=react-server --test lib/artifacts/*.test.ts artifacts/report/*.test.ts",
     "test:missions": "tsx --conditions=react-server --test lib/missions/*.test.ts"
   },
   "dependencies": {
