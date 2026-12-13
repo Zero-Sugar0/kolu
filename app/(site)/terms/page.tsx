@@ -91,8 +91,8 @@ const sections: LegalSection[] = [
       </p>,
       <p key="b">
         Usage above your allowance is billed at the rates on the pricing page:
-        currently $0.10 a minute for calls, $0.07 a minute for browser time and
-        $0.03 a minute for meetings.
+        currently $0.10 a minute for calls, $10 an hour for browser time and
+        $1.80 an hour for meetings.
       </p>,
       <p key="c">
         You can cancel at any time in your billing settings. Cancellation takes

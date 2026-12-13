@@ -10,10 +10,9 @@ export const GUEST_MODEL_IDS: readonly string[] = [
   "openai/gpt-oss-120b",
   "openai/gpt-oss-20b",
   "spacexai/grok-4.6",
-  "openai/gpt-6.1-sol",
 ];
 
-export const GUEST_MESSAGES_PER_HOUR = 10;
+export const GUEST_MESSAGES_PER_HOUR = 5;
 
 export type ChatAccessCode = "plan:chat" | "model:chat" | "credits:chat";
 

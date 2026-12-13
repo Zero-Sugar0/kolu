@@ -121,6 +121,18 @@ describe("decideChatAccess for guests", () => {
     }
   });
 
+  it("refuses GPT-6.1 Sol, which is a mid-tier model", () => {
+    assert.deepEqual(
+      decideChatAccess({
+        creditsLeft: 0,
+        modelId: "openai/gpt-6.1-sol",
+        plan: null,
+        userType: "guest",
+      }),
+      { code: "model:chat", ok: false }
+    );
+  });
+
   it("refuses a model that is not on the guest list", () => {
     assert.deepEqual(
       decideChatAccess({
@@ -134,7 +146,7 @@ describe("decideChatAccess for guests", () => {
   });
 
   it("has a small hourly limit, below every plan's", () => {
-    assert.equal(GUEST_MESSAGES_PER_HOUR, 10);
+    assert.equal(GUEST_MESSAGES_PER_HOUR, 5);
     for (const limit of Object.values(PLAN_MESSAGES_PER_HOUR)) {
       assert.ok(GUEST_MESSAGES_PER_HOUR < limit);
     }

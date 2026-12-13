@@ -3,8 +3,8 @@ import { describe, it } from "node:test";
 import { maxMessagesPerHour } from "@/lib/ai/entitlements";
 
 describe("maxMessagesPerHour", () => {
-  it("caps guests at 10 an hour, whatever the plan", () => {
-    assert.equal(maxMessagesPerHour("guest", null), 10);
+  it("caps guests at 5 an hour, whatever the plan", () => {
+    assert.equal(maxMessagesPerHour("guest", null), 5);
   });
 
   it("gives a regular owner without a plan Starter's 50 an hour", () => {

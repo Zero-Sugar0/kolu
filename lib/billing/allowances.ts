@@ -21,8 +21,8 @@ export const CALL_MINUTES: Record<PlanId, number> = {
 export const CALL_OVERAGE_USD = 0.1;
 
 // Charged per unit once a plan's included amount is used up.
-// Browser time past the included amount: $0.10 an hour. Metered per minute.
-export const BROWSER_OVERAGE_USD_PER_HOUR = 0.1;
+// Browser time past the included amount: $10 an hour. Metered per minute.
+export const BROWSER_OVERAGE_USD_PER_HOUR = 10;
 export const BROWSER_OVERAGE_USD_PER_MINUTE = BROWSER_OVERAGE_USD_PER_HOUR / 60;
 export const MEETING_OVERAGE_USD_PER_HOUR = 1.8;
 

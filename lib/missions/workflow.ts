@@ -1,6 +1,7 @@
 // biome-ignore-all lint/performance/noAwaitInLoops: durable steps run one at a time by design
 import type { WorkflowContext } from "@upstash/workflow";
 import { resolveStepBudget } from "@/lib/missions/budget";
+import { minutesUntilRetry } from "@/lib/missions/credit-wait";
 import {
   type ApprovalDecision,
   isTerminal,
@@ -69,18 +70,6 @@ const PAUSED_POLL: Duration = "7d";
 
 function minutesDuration(count: number): Duration {
   return `${Math.max(1, Math.floor(count))}m` as Duration;
-}
-
-// Longest wait for a blocked cycle before it looks again. Without a plan there is no
-// reset date, so it looks daily. A reset further away is reached in daily steps.
-const MAX_BLOCKED_WAIT_MINUTES = 24 * 60;
-
-function minutesUntilRetry(resetsAt: string | null | undefined): number {
-  if (!resetsAt) {
-    return MAX_BLOCKED_WAIT_MINUTES;
-  }
-  const minutes = Math.ceil((Date.parse(resetsAt) - Date.now()) / 60_000);
-  return Math.min(Math.max(minutes, 1), MAX_BLOCKED_WAIT_MINUTES);
 }
 
 export async function runMission(context: WorkflowContext<MissionPayload>) {
@@ -169,7 +158,7 @@ export async function runMission(context: WorkflowContext<MissionPayload>) {
       const waited = await waitForSignal(
         flow,
         missionId,
-        minutesUntilRetry(result.resetsAt)
+        minutesUntilRetry(result.resetsAt, Date.now())
       );
       if (waited.type === "stop") {
         return finishStopped(flow, missionId, waited.reason);
