@@ -28,6 +28,7 @@ jobs:
       - run: pnpm test:business
       - run: pnpm test:subagents
       - run: pnpm test:workflows
+      - run: pnpm test:missions
       - run: pnpm test:voice
       - run: pnpm test:apps
       - run: pnpm test:followups
