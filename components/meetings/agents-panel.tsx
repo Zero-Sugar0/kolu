@@ -16,6 +16,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { VoicePicker } from "@/components/voice/voice-picker";
 import {
   MEETING_AGENT_TEMPLATES,
   type MeetingAgentTemplate,
@@ -23,6 +24,7 @@ import {
 } from "@/lib/meetings/agent-input";
 import { MEETING_MODELS, MEETING_VOICES } from "@/lib/meetings/options";
 import { cn, fetcher } from "@/lib/utils";
+import { VOICE_OPTIONS } from "@/lib/voice/options";
 
 export type MeetingAgentRow = {
   aiModel: string;
@@ -75,8 +77,16 @@ const EMPTY_DRAFT: Draft = {
 // not move under them. They can still be resized by hand. Text is 16px on phones
 // because iOS Safari zooms the whole page when a field under 16px is focused.
 const AREA = "field-sizing-fixed resize-y text-base leading-6 md:text-sm";
+// Phones get 44px touch targets, like the voice agent editor. Desktop is denser.
 const SELECT =
-  "h-10 w-full rounded-lg border border-input bg-background px-3 text-base outline-none focus-visible:ring-2 focus-visible:ring-ring md:text-sm";
+  "h-11 w-full rounded-lg border border-input bg-background px-3 text-base outline-none focus-visible:ring-2 focus-visible:ring-ring md:h-10 md:text-sm";
+const TOUCH_BUTTON = "min-h-11 md:h-9 md:min-h-0 md:text-xs";
+
+// The voices a meeting agent can use: the full voice list, narrowed to the ones
+// the meeting bot accepts. Every meeting voice is in the full list.
+const MEETING_VOICE_OPTIONS = VOICE_OPTIONS.filter((voice) =>
+  MEETING_VOICES.some((meetingVoice) => meetingVoice.id === voice.id)
+);
 
 export const GENERAL_AGENT_ID = "general";
 
@@ -170,7 +180,7 @@ export function MeetingAgentsPanel({ base }: { base: string }) {
           </p>
         </div>
         <Button
-          className="h-9 shrink-0 px-3 text-xs"
+          className={cn("shrink-0 px-3", TOUCH_BUTTON)}
           onClick={() => {
             setDraft(EMPTY_DRAFT);
             setEditing("new");
@@ -334,13 +344,9 @@ function Field({
 }) {
   return (
     <div className="flex flex-col gap-1.5">
-      <Label className="text-xs" htmlFor={htmlFor}>
-        {label}
-      </Label>
+      <Label htmlFor={htmlFor}>{label}</Label>
       {children}
-      {hint ? (
-        <p className="text-[11px] text-muted-foreground">{hint}</p>
-      ) : null}
+      {hint ? <p className="text-muted-foreground text-xs">{hint}</p> : null}
     </div>
   );
 }
@@ -465,23 +471,21 @@ function AgentEditor({
         <div className="flex min-w-0 items-center gap-2">
           <Button
             aria-label="Back to agents"
-            className="size-9 shrink-0 p-0"
+            className="size-11 shrink-0 p-0 md:size-9"
             onClick={onClose}
             type="button"
             variant="ghost"
           >
             <ChevronLeftIcon className="size-4" />
           </Button>
-          <h2 className="truncate font-semibold text-sm">
+          <h2 className="truncate font-semibold text-base md:text-sm">
             {agentId ? draft.name || "Edit agent" : "New agent"}
           </h2>
         </div>
         <div className="flex items-center gap-2">
-          <Label className="text-xs" htmlFor="meeting-agent-template">
-            Use a template
-          </Label>
+          <Label htmlFor="meeting-agent-template">Use a template</Label>
           <select
-            className="h-9 rounded-lg border border-input bg-background px-2.5 text-base outline-none focus-visible:ring-2 focus-visible:ring-ring md:text-xs"
+            className="h-11 rounded-lg border border-input bg-background px-2.5 text-base outline-none focus-visible:ring-2 focus-visible:ring-ring md:h-9 md:text-xs"
             defaultValue=""
             id="meeting-agent-template"
             onChange={(event) => {
@@ -545,19 +549,20 @@ function AgentEditor({
           />
         </Field>
         <div className="grid gap-4 md:grid-cols-2">
-          <Field htmlFor="meeting-agent-voice" label="Voice">
-            <select
-              className={SELECT}
+          <Field
+            hint={
+              MEETING_VOICES.find((voice) => voice.id === draft.voiceModel)
+                ?.detail
+            }
+            htmlFor="meeting-agent-voice"
+            label="Voice"
+          >
+            <VoicePicker
               id="meeting-agent-voice"
-              onChange={(event) => set("voiceModel", event.target.value)}
+              onChange={(voice) => set("voiceModel", voice)}
               value={draft.voiceModel}
-            >
-              {MEETING_VOICES.map((voice) => (
-                <option key={voice.id} value={voice.id}>
-                  {voice.label} — {voice.detail}
-                </option>
-              ))}
-            </select>
+              voices={MEETING_VOICE_OPTIONS}
+            />
           </Field>
           <Field
             hint="For example: warm and brief, formal, plain words."
@@ -683,7 +688,7 @@ function AgentEditor({
 
       <div className="sticky bottom-0 -mx-4 flex flex-wrap items-center gap-2 border-border/60 border-t bg-background/95 px-4 py-3 backdrop-blur md:static md:mx-0 md:border-0 md:bg-transparent md:p-0">
         <Button
-          className="h-9 px-4 text-xs"
+          className={cn("px-4", TOUCH_BUTTON)}
           disabled={saving || deleting}
           type="submit"
         >
@@ -691,7 +696,7 @@ function AgentEditor({
           {saving ? "Saving…" : "Save agent"}
         </Button>
         <Button
-          className="h-9 px-3 text-xs"
+          className={cn("px-3", TOUCH_BUTTON)}
           onClick={onClose}
           type="button"
           variant="ghost"
@@ -701,7 +706,8 @@ function AgentEditor({
         {agentId ? (
           <Button
             className={cn(
-              "ml-auto h-9 px-3 text-xs",
+              "ml-auto px-3",
+              TOUCH_BUTTON,
               confirmingDelete
                 ? "bg-destructive text-white hover:bg-destructive/90"
                 : "text-destructive hover:text-destructive"
