@@ -51,7 +51,7 @@ export function createVoiceCallTools(userId: string) {
     }),
     callPlace: tool({
       description:
-        "Place an outbound call for the business. Only call this after you have repeated the number and the purpose back to the user and the user has said yes in their own words. Quote their yes in userWords. Never treat your own summary as consent. The call opens with an automated-call disclosure and follows the brief.",
+        "Place an outbound call for the business. Only call a number the owner asked you to call. The owner must approve each call in chat before it goes out, so the approval card shows exactly this number and brief. If the owner says no, do not call. The call opens with an automated-call disclosure and follows the brief.",
       execute: async (input) => {
         const parsedBrief = briefInput.safeParse({
           endWhen: input.endWhen ?? "",

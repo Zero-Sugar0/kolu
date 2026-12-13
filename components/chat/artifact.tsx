@@ -291,13 +291,12 @@ function PureArtifact({
   const { width: windowWidth, height: windowHeight } = useWindowSize();
   const isMobile = windowWidth ? windowWidth < 768 : false;
 
-  const artifactDefinition = artifactDefinitions.find(
-    (definition) => definition.kind === artifact.kind
-  );
-
-  if (!artifactDefinition) {
-    throw new Error("Artifact definition not found!");
-  }
+  // An unknown kind (a document saved before a kind was removed) shows as text instead of
+  // crashing the panel.
+  const artifactDefinition =
+    artifactDefinitions.find(
+      (definition) => definition.kind === artifact.kind
+    ) ?? artifactDefinitions[0];
 
   useEffect(() => {
     if (artifact.documentId !== "init" && artifactDefinition.initialize) {

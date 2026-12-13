@@ -7,6 +7,7 @@ export const subscriptionEventSchema = z.object({
   data: z.object({
     cancel_at_period_end: z.boolean().optional(),
     current_period_end: z.string().nullable().optional(),
+    current_period_start: z.string().nullable().optional(),
     customer: z
       .object({ external_id: z.string().nullable().optional() })
       .nullable()

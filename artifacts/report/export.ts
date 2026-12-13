@@ -1,5 +1,6 @@
 // Browser-side exports for a report. They use the rendered report on the page, so
-// the file looks like what the person sees.
+// the file looks like what the person sees, with a contents list built from its sections.
+import { type ReportSection, slugify, tocHtml } from "./outline";
 import {
   type ReportTheme,
   reportDocument,
@@ -9,8 +10,9 @@ import {
 
 const REPORT_BODY = "[data-report-body]";
 
-// The rendered report's HTML, without the interactive buttons (copy, expand).
-export function renderedReportHtml(): string | null {
+// The rendered report's HTML, without the interactive buttons, plus a contents list
+// built from its ## sections. Each section gets an id the contents can link to.
+export function renderedReport(): { contents: string; html: string } | null {
   const element = document.querySelector<HTMLElement>(REPORT_BODY);
   if (!element) {
     return null;
@@ -19,34 +21,54 @@ export function renderedReportHtml(): string | null {
   for (const button of clone.querySelectorAll("button")) {
     button.remove();
   }
-  return clone.innerHTML;
+  const seen = new Map<string, number>();
+  const sections: ReportSection[] = [];
+  for (const heading of clone.querySelectorAll("h2")) {
+    const text = (heading.textContent ?? "").trim();
+    if (text === "") {
+      continue;
+    }
+    const base = slugify(text);
+    const count = seen.get(base) ?? 0;
+    seen.set(base, count + 1);
+    const id = count === 0 ? base : `${base}-${count + 1}`;
+    heading.id = id;
+    sections.push({ id, text });
+  }
+  return { contents: tocHtml(sections), html: clone.innerHTML };
 }
 
-export function downloadReportHtml(body: string, theme: ReportTheme): boolean {
-  const html = renderedReportHtml();
-  if (html === null) {
-    return false;
-  }
-  const title = reportTitle(body);
-  const blob = new Blob([reportDocument(html, theme, title)], {
-    type: "text/html;charset=utf-8",
-  });
+function saveBlob(blob: Blob, fileName: string) {
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = url;
-  link.download = reportFileName(title, "html");
+  link.download = fileName;
   document.body.appendChild(link);
   link.click();
   link.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+export function downloadReportHtml(body: string, theme: ReportTheme): boolean {
+  const rendered = renderedReport();
+  if (rendered === null) {
+    return false;
+  }
+  const title = reportTitle(body);
+  saveBlob(
+    new Blob([reportDocument(rendered.html, theme, title, rendered.contents)], {
+      type: "text/html;charset=utf-8",
+    }),
+    reportFileName(title, "html")
+  );
   return true;
 }
 
 // Opens the styled report in a new window and starts the print dialog, where the
 // person can choose "Save as PDF". Returns false if the window was blocked.
 export function printReportAsPdf(body: string, theme: ReportTheme): boolean {
-  const html = renderedReportHtml();
-  if (html === null) {
+  const rendered = renderedReport();
+  if (rendered === null) {
     return false;
   }
   const win = window.open("", "_blank");
@@ -54,7 +76,9 @@ export function printReportAsPdf(body: string, theme: ReportTheme): boolean {
     return false;
   }
   win.document.open();
-  win.document.write(reportDocument(html, theme, reportTitle(body)));
+  win.document.write(
+    reportDocument(rendered.html, theme, reportTitle(body), rendered.contents)
+  );
   win.document.close();
   win.addEventListener("load", () => {
     win.focus();

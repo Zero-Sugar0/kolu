@@ -59,6 +59,10 @@ export const user = pgTable("User", {
   subscriptionPeriodEndsAt: timestamp("subscriptionPeriodEndsAt", {
     withTimezone: true,
   }),
+  // Start of the current billing cycle, from Polar. Credits reset on this day each month.
+  subscriptionPeriodStartsAt: timestamp("subscriptionPeriodStartsAt", {
+    withTimezone: true,
+  }),
   subscriptionPlan: varchar("subscriptionPlan", { length: 20 }),
   subscriptionStatus: varchar("subscriptionStatus", { length: 30 }),
   subscriptionTrialEndsAt: timestamp("subscriptionTrialEndsAt", {
@@ -953,8 +957,19 @@ export const missionApproval = pgTable(
       onDelete: "cascade",
     }),
     payload: json("payload").$type<Record<string, unknown>>(),
+    // "sending" is set before an approved action is sent, so a repeated run cannot
+    // send it again. "sent", "failed" and "unknown" record the outcome.
     status: varchar("status", {
-      enum: ["pending", "approved", "rejected", "expired"],
+      enum: [
+        "pending",
+        "approved",
+        "rejected",
+        "expired",
+        "sending",
+        "sent",
+        "failed",
+        "unknown",
+      ],
       length: 16,
     })
       .notNull()

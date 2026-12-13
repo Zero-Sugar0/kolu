@@ -1,7 +1,9 @@
 import { Receiver } from "@upstash/qstash";
 import { and, eq, lt, or, sql } from "drizzle-orm";
 import { start } from "workflow/api";
+import { HookConflictError } from "workflow/errors";
 import { z } from "zod";
+import { MAX_EVENT_ATTEMPTS } from "@/lib/agent-events/service";
 import { resolveProactiveChatId } from "@/lib/agent-events/target";
 import { db } from "@/lib/db/queries";
 import { composioTriggerEvent } from "@/lib/db/schema";
@@ -13,9 +15,10 @@ import { durableEventTurn } from "@/lib/workflows/event-turn";
 export const maxDuration = 60;
 
 const MAX_EVENT_CHARS = 8000;
-// A claimed event that has not moved for this long is taken again. A durable
-// run keeps its row in processing while it works, so this only covers a run
-// that was lost.
+// A claimed event that has not moved for this long may be taken again. The
+// durable run holds the event's hook token while it is alive, so a second start
+// for the same event is refused (see HookConflictError below). The claim only
+// decides who tries; the hook decides whether a run is already live.
 const STALE_CLAIM_MS = 2 * 60 * 60 * 1000;
 
 const bodySchema = z.object({ eventId: z.string().min(1) });
@@ -76,9 +79,11 @@ async function handler(request: Request) {
     .where(
       and(
         eq(composioTriggerEvent.id, eventId),
+        lt(composioTriggerEvent.attempts, MAX_EVENT_ATTEMPTS),
         or(
           eq(composioTriggerEvent.status, "pending"),
           eq(composioTriggerEvent.status, "queued"),
+          eq(composioTriggerEvent.status, "failed"),
           and(
             eq(composioTriggerEvent.status, "processing"),
             lt(composioTriggerEvent.updatedAt, staleBefore)
@@ -101,23 +106,31 @@ async function handler(request: Request) {
       0,
       MAX_EVENT_CHARS
     );
-    const run = await start(durableEventTurn, [
-      {
-        chatId,
-        data: payload.data ?? {},
-        eventId,
-        eventJson,
-        source: payload.metadata?.toolkit_slug ?? "an app",
-        triggerSlug: claimed.triggerSlug,
-        userId: claimed.userId,
-      },
-    ]);
+    const run = await start(
+      durableEventTurn,
+      [
+        {
+          chatId,
+          data: payload.data ?? {},
+          eventId,
+          eventJson,
+          source: payload.metadata?.toolkit_slug ?? "an app",
+          triggerSlug: claimed.triggerSlug,
+          userId: claimed.userId,
+        },
+      ],
+      { experimental_hook: { token: `composio-event:${eventId}` } }
+    );
     await db
       .update(composioTriggerEvent)
       .set({ chatId, error: null, updatedAt: new Date() })
       .where(eq(composioTriggerEvent.id, eventId));
     return Response.json({ ok: true, runId: run.runId });
   } catch (error) {
+    if (error instanceof HookConflictError) {
+      // A run for this event is still alive. It owns the row, so leave it.
+      return Response.json({ skipped: "already running" });
+    }
     const message =
       error instanceof Error ? error.message.slice(0, 2000) : "Unknown error";
     console.error("[agent-event] could not start run", { error, eventId });

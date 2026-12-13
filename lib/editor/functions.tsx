@@ -1,10 +1,6 @@
 "use client";
 
-import {
-  defaultMarkdownSerializer,
-  MarkdownSerializer,
-} from "prosemirror-markdown";
-import { DOMParser, type Node } from "prosemirror-model";
+import { DOMParser } from "prosemirror-model";
 import { Decoration, DecorationSet, type EditorView } from "prosemirror-view";
 import { renderToString } from "react-dom/server";
 
@@ -13,6 +9,28 @@ import { MessageResponse } from "@/components/ai-elements/message";
 import { documentSchema } from "./config";
 import type { UISuggestion } from "./suggestions";
 
+// Streamdown draws a code block as a frame with a language header, action buttons and
+// a body whose lines are spans with no newlines between them. Turn each one back into
+// a plain <pre><code> with one line per line of code, so the editor gets a code block
+// with its line breaks and no header text.
+const flattenCodeBlocks = (root: HTMLElement) => {
+  for (const block of root.querySelectorAll('[data-streamdown="code-block"]')) {
+    const code = block.querySelector("code");
+    const lines = code
+      ? Array.from(code.children).filter((child) => child.tagName === "SPAN")
+      : [];
+    const text =
+      lines.length > 0
+        ? lines.map((line) => line.textContent ?? "").join("\n")
+        : (code?.textContent ?? block.textContent ?? "");
+    const pre = document.createElement("pre");
+    const codeElement = document.createElement("code");
+    codeElement.textContent = text;
+    pre.append(codeElement);
+    block.replaceWith(pre);
+  }
+};
+
 export const buildDocumentFromContent = (content: string) => {
   const parser = DOMParser.fromSchema(documentSchema);
   const stringFromMarkdown = renderToString(
@@ -20,44 +38,11 @@ export const buildDocumentFromContent = (content: string) => {
   );
   const tempContainer = document.createElement("div");
   tempContainer.innerHTML = stringFromMarkdown;
+  flattenCodeBlocks(tempContainer);
   return parser.parse(tempContainer);
 };
 
-const markdownSerializer = new MarkdownSerializer(
-  {
-    ...defaultMarkdownSerializer.nodes,
-    table(state, node) {
-      for (let rowIndex = 0; rowIndex < node.childCount; rowIndex += 1) {
-        const row = node.child(rowIndex);
-        const cells: string[] = [];
-        for (let cellIndex = 0; cellIndex < row.childCount; cellIndex += 1) {
-          const cell = row.child(cellIndex);
-          cells.push(
-            cell.textContent.replaceAll("|", "\\|").replaceAll("\n", " ")
-          );
-        }
-        state.write(`| ${cells.join(" | ")} |\n`);
-        if (rowIndex === 0) {
-          state.write(`| ${cells.map(() => "---").join(" | ")} |\n`);
-        }
-      }
-      state.closeBlock(node);
-    },
-    table_cell(state, node) {
-      state.renderContent(node);
-    },
-    table_header(state, node) {
-      state.renderContent(node);
-    },
-    table_row(state, node) {
-      state.renderContent(node);
-    },
-  },
-  defaultMarkdownSerializer.marks
-);
-
-export const buildContentFromDocument = (document: Node) =>
-  markdownSerializer.serialize(document);
+export { buildContentFromDocument } from "./markdown";
 
 export const createDecorations = (
   suggestions: UISuggestion[],

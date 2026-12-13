@@ -1,5 +1,6 @@
 // biome-ignore-all lint/performance/noAwaitInLoops: durable steps run one at a time by design
 import type { WorkflowContext } from "@upstash/workflow";
+import { resolveStepBudget } from "@/lib/missions/budget";
 import {
   type ApprovalDecision,
   isTerminal,
@@ -11,6 +12,7 @@ import {
 import {
   beginCycleStep,
   clearanceStep,
+  continueMissionStep,
   executeApprovedActionStep,
   expireApprovalStep,
   loadMissionStep,
@@ -32,7 +34,14 @@ import {
 // Pause, resume, rule edits and approvals all send signals, and the database
 // status is always re-read after a signal.
 
-export type MissionPayload = { missionId: string };
+// startCycle is set when a long mission continues in a new run.
+export type MissionPayload = { missionId: string; startCycle?: number };
+
+// Upstash allows 1,000 steps per run. A run is continued in a new run before it reaches
+// this count, checked between cycles so the cut is always at a clean point.
+// MISSION_STEP_BUDGET lowers it for a staging test of the continuation. It is clamped
+// so a bad value cannot push a run past the platform limit.
+const STEP_BUDGET = resolveStepBudget(process.env.MISSION_STEP_BUDGET);
 
 type Duration = `${bigint}${"m" | "d"}`;
 
@@ -54,14 +63,16 @@ type Flow = {
 
 // A paused mission looks at its status this often. If a resume signal is lost,
 // the run wakes here and sees the change, so it never waits longer than this.
-const PAUSED_POLL: Duration = "15m";
+// A paused mission wakes on its resume signal at once. This wait is only a safety net
+// for a lost signal, and it is long so a paused mission uses few steps.
+const PAUSED_POLL: Duration = "7d";
 
 function minutesDuration(count: number): Duration {
   return `${Math.max(1, Math.floor(count))}m` as Duration;
 }
 
 export async function runMission(context: WorkflowContext<MissionPayload>) {
-  const { missionId } = context.requestPayload;
+  const { missionId, startCycle } = context.requestPayload;
 
   let seq = 0;
   const named = (label: string) => {
@@ -75,15 +86,31 @@ export async function runMission(context: WorkflowContext<MissionPayload>) {
       context.waitForEvent(named(label), eventId, { timeout }),
   };
 
+  // Every run records its own start with its run id. The watchdog uses this to
+  // tell a run that never began from one that is alive.
+  const ownRunId = context.workflowRunId;
   await flow.run("started", () =>
-    recordEventStep(missionId, "started", "Mission run began.")
+    recordEventStep(missionId, "started", "Mission run began.", {
+      runId: ownRunId,
+    })
   );
 
-  let cycle = 1;
+  let cycle = startCycle ?? 1;
   while (true) {
+    if (seq >= STEP_BUDGET) {
+      await flow.run("continue", () => continueMissionStep(missionId, cycle), {
+        retries: 0,
+      });
+      return { missionId, status: "continued" as const };
+    }
+
     const current = await flow.run("load", () => loadMissionStep(missionId));
     if (!current) {
       return { missionId, status: "missing" as const };
+    }
+    // A run that was replaced (the watchdog started it again) must not keep working.
+    if (current.runId !== ownRunId) {
+      return { missionId, status: "superseded" as const };
     }
     if (isTerminal(current.status)) {
       return { missionId, status: current.status };
@@ -106,8 +133,11 @@ export async function runMission(context: WorkflowContext<MissionPayload>) {
     }
 
     const status = await flow.run("begin", () =>
-      beginCycleStep(missionId, cycle)
+      beginCycleStep(missionId, cycle, ownRunId)
     );
+    if (status === "superseded") {
+      return { missionId, status: "superseded" as const };
+    }
     if (!status || isTerminal(status) || status === "paused") {
       continue;
     }
@@ -238,13 +268,19 @@ async function handleApproval(
     return;
   }
 
-  let outcome = await flow.run("execute", () =>
-    executeApprovedActionStep(approvalId)
+  // The send is never retried: a retry after a send that could not be recorded would
+  // send the action twice. A held action sends nothing, so it may run again.
+  let outcome = await flow.run(
+    "execute",
+    () => executeApprovedActionStep(approvalId),
+    { retries: 0 }
   );
   while (outcome.status === "held") {
     await waitUntilClear(flow, missionId);
-    outcome = await flow.run("execute", () =>
-      executeApprovedActionStep(approvalId)
+    outcome = await flow.run(
+      "execute",
+      () => executeApprovedActionStep(approvalId),
+      { retries: 0 }
     );
   }
 }

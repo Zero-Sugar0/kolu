@@ -656,6 +656,15 @@ textarea:focus-visible {
   border: 1px solid var(--border);
   border-radius: 0.35rem;
 }
+/* Code blocks scroll sideways inside their own frame instead of widening the page. */
+.prose .ProseMirror pre {
+  max-width: 100%;
+  padding: 0.75rem 1rem;
+  overflow-x: auto;
+  white-space: pre;
+  background: var(--muted);
+  border-radius: 0.5rem;
+}
 .prose .ProseMirror table {
   width: 100%;
   border-collapse: collapse;
@@ -684,16 +693,27 @@ textarea:focus-visible {
   box-shadow: none !important;
 }
 
-/* Code block frame: the copy and download buttons sit small in the top-right
-   corner, and the code starts close to the frame. */
+/* Code block frame: the language label sits at the far left of a header row, and the
+   copy and download buttons sit on that same row at the right. Streamdown renders the
+   header, then the actions (pulled up over the header with a negative margin), then the
+   code. The actions are made static and exactly one header row tall, so they overlay the
+   header's right side and neither leave the frame nor shift when scrolled. */
 .yed-markdown [data-streamdown="code-block"] {
   gap: 0 !important;
   padding: 0.25rem !important;
 }
 .yed-markdown [data-streamdown="code-block-header"] {
-  justify-content: flex-end;
-  height: auto !important;
+  justify-content: flex-start;
+  height: 1.5rem !important;
   min-height: 1.5rem;
+}
+.yed-markdown
+  [data-streamdown="code-block-header"]
+  + div:has([data-streamdown="code-block-actions"]) {
+  position: static !important;
+  align-items: center;
+  height: 1.5rem !important;
+  margin-top: -1.5rem !important;
 }
 .yed-markdown [data-streamdown="code-block-actions"] {
   gap: 0.125rem !important;

@@ -1,7 +1,5 @@
 // Plan prices agreed for launch. Each plan is sold as a Polar product; the product
 // ID comes from the environment so test and live products can differ.
-export const TRIAL_DAYS = 7;
-const DAY_MS = 24 * 60 * 60 * 1000;
 
 export type PlanId = "starter" | "growth" | "business";
 
@@ -37,10 +35,4 @@ export const PLANS: {
 
 export function findPlan(id: string): (typeof PLANS)[number] | undefined {
   return PLANS.find((plan) => plan.id === id);
-}
-
-// Whole days left in the trial, counted from when the account was created.
-export function trialDaysLeft(createdAt: Date, now: Date): number {
-  const elapsed = now.getTime() - createdAt.getTime();
-  return Math.max(0, TRIAL_DAYS - Math.floor(elapsed / DAY_MS));
 }

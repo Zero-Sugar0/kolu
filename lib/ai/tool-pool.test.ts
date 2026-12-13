@@ -1,0 +1,81 @@
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+import type { ToolSet } from "ai";
+import { z } from "zod";
+import {
+  MAX_LISTED_MORE,
+  MAX_MATCHES,
+  withToolFinder,
+} from "@/lib/ai/tool-pool";
+
+const fakeTool = (name: string) => ({
+  description: `${name} does a thing for the owner.`,
+  execute: async () => ({ ok: true }),
+  inputSchema: z.object({}),
+});
+
+function fakeTools(count: number, prefix: string): ToolSet {
+  const tools: ToolSet = {};
+  for (let i = 0; i < count; i += 1) {
+    const name = `${prefix}${String(i).padStart(2, "0")}`;
+    tools[name] = fakeTool(name) as ToolSet[string];
+  }
+  return tools;
+}
+
+type FindResult = {
+  loaded?: string[];
+  moreMatches?: string[];
+  message?: string;
+};
+
+// The AI SDK tool object keeps execute() on the tool. Call it directly.
+async function runFind(tools: ToolSet, query: string): Promise<FindResult> {
+  const { findTools } = withToolFinder(tools);
+  const { execute } = findTools as unknown as {
+    execute: (input: unknown, options: unknown) => Promise<FindResult>;
+  };
+  return await execute({ query }, { messages: [], toolCallId: "t" });
+}
+
+describe("findTools", () => {
+  it("describes the limits the code actually enforces", () => {
+    const { findTools } = withToolFinder({});
+    const { description } = findTools as { description?: string };
+    assert.ok(description?.includes(`up to ${MAX_MATCHES} tools`));
+    assert.ok(description?.includes(`up to ${MAX_LISTED_MORE} more`));
+    assert.ok(!description?.includes("40"), "no stale 40-tool claim");
+  });
+
+  it("caps a keyword search at MAX_MATCHES and lists the rest", async () => {
+    const tools = fakeTools(50, "alpha");
+    const result = await runFind(tools, "alpha");
+    assert.equal(result.loaded?.length, MAX_MATCHES);
+    assert.equal(result.moreMatches?.length, MAX_LISTED_MORE);
+    const loaded = new Set(result.loaded);
+    for (const name of result.moreMatches ?? []) {
+      assert.ok(!loaded.has(name), `${name} should not be loaded twice`);
+    }
+  });
+
+  it("loads every exact name, even past the keyword cap", async () => {
+    const tools = fakeTools(20, "beta");
+    const names = Object.keys(tools);
+    const result = await runFind(tools, names.join(" "));
+    assert.deepEqual(result.loaded, names);
+    assert.deepEqual(result.moreMatches, []);
+  });
+
+  it("reports when nothing matches", async () => {
+    const result = await runFind(fakeTools(3, "gamma"), "zzzz-no-such-tool");
+    assert.deepEqual(result.loaded, []);
+    assert.match(result.message ?? "", /No tool matched/);
+  });
+
+  it("never replaces an existing tool with the finder", () => {
+    const tools = fakeTools(2, "delta");
+    const { findTools, ...rest } = withToolFinder(tools);
+    assert.ok(findTools);
+    assert.deepEqual(Object.keys(rest), Object.keys(tools));
+  });
+});

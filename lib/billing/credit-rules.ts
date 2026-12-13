@@ -57,21 +57,49 @@ export function modelAllowedOnPlan(modelId: string, plan: PlanId): boolean {
   return tier !== null && PLAN_TIERS[plan].includes(tier);
 }
 
-// Credits reset on the subscription's renewal. Each period runs from one renewal to
-// the next, so the start is one month before the period end. Without a renewal date,
-// the period is the calendar month.
-export function periodStartFor(periodEnd: Date | null, now: Date): Date {
-  if (periodEnd) {
-    const start = new Date(periodEnd);
-    start.setUTCMonth(start.getUTCMonth() - 1);
-    return start;
-  }
-  return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
+// Credits run on the owner's billing cycle: from the day the subscription started to
+// its next renewal. Polar sends both dates, so a subscriber who starts on the 20th
+// gets their credits on the 20th, and the pool resets on the 20th each month.
+// Without a subscription there is no cycle, so there are no credits.
+export type BillingPeriod = { periodStart: Date; resetsAt: Date };
+
+// The date `months` calendar months before `date`, in UTC. A day that does not exist in
+// the earlier month is clamped to that month's last day (31 March minus one month is
+// 28 February, not 3 March).
+export function monthsBefore(date: Date, months: number): Date {
+  const year = date.getUTCFullYear();
+  const month = date.getUTCMonth() - months;
+  const targetYear = year + Math.floor(month / 12);
+  const targetMonth = ((month % 12) + 12) % 12;
+  const lastDay = new Date(
+    Date.UTC(targetYear, targetMonth + 1, 0)
+  ).getUTCDate();
+  const day = Math.min(date.getUTCDate(), lastDay);
+  return new Date(
+    Date.UTC(
+      targetYear,
+      targetMonth,
+      day,
+      date.getUTCHours(),
+      date.getUTCMinutes(),
+      date.getUTCSeconds(),
+      date.getUTCMilliseconds()
+    )
+  );
 }
 
-export function resetDateFor(periodEnd: Date | null, now: Date): Date {
-  if (periodEnd) {
-    return periodEnd;
+// The cycle for a subscriber. Polar's start date is used when we have it. A row stored
+// before starts were recorded gets the start one month before the renewal, which is
+// the same length as a monthly cycle. With no renewal date there is no cycle.
+export function billingPeriod(
+  periodStart: Date | null,
+  periodEnd: Date | null
+): BillingPeriod | null {
+  if (!periodEnd) {
+    return null;
   }
-  return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1));
+  return {
+    periodStart: periodStart ?? monthsBefore(periodEnd, 1),
+    resetsAt: periodEnd,
+  };
 }

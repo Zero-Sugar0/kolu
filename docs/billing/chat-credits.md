@@ -1,6 +1,6 @@
 # Chat credits
 
-Chat and mission work draw from a monthly pool of credits. Each plan gets a pool, and it resets at each renewal.
+Chat and mission work draw from a monthly pool of credits. Each plan gets a pool. The pool opens on the day the subscription starts and resets on the same day each month (the billing cycle from Polar).
 
 ## Plans
 
@@ -27,8 +27,8 @@ Tiers are set in `lib/ai/models.ts`. A model with no tier is not on any plan, an
 
 ## When credits are charged
 
-- **Durable chat:** each model step is checked before it runs and charged after it succeeds. A step that fails is not charged.
-- **Non-tool chat:** a reply is charged once, when it finishes.
+- **Chat, standard path:** each model step is charged when it finishes, including steps that call tools. A step that fails is not charged. Before each step the owner must have enough credits for it; if not, the reply stops after the step it has.
+- **Chat, durable path (`DURABLE_CHAT=1`):** each model step is checked before it runs and charged after it succeeds. A step that fails is not charged.
 - **Missions:** a cycle is charged once its plan has run. A cycle that fails before planning is not charged. A cycle that already acted is charged, even if a later step errors.
 
 ## Adding a model
@@ -47,7 +47,7 @@ No other file needs to change. The selector shows the label, and the gate enforc
 - `lib/db/schema.ts` and migration `0055_chat_credit_period.sql`: the counter table.
 - `lib/workflows/credit-steps.ts`: the per-step check and charge used by durable chat.
 - `lib/workflows/chat-turn.ts`: calls those steps before and after each model step.
-- `app/(chat)/api/chat/route.ts`: the gate before each chat turn, and the charge for non-tool replies.
+- `app/(chat)/api/chat/route.ts`: the gate before each chat turn, and the per-step charge on the standard path.
 - `lib/missions/steps.ts`: the check and charge for each mission cycle.
 - `components/chat/chat-credits.tsx`: the balance on the usage page.
 

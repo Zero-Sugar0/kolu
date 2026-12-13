@@ -21,75 +21,73 @@ function PureCodeEditor({ content, onSaveContent, status }: EditorProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const editorRef = useRef<EditorView | null>(null);
   const userScrolledRef = useRef(false);
+  // The editor is created once. Its listeners read the latest props through these refs,
+  // so a new content string never rebuilds the editor (which reset the scroll position).
+  const initialContentRef = useRef(content);
+  const onSaveRef = useRef(onSaveContent);
+  const statusRef = useRef(status);
 
   useEffect(() => {
-    if (containerRef.current && !editorRef.current) {
-      const startState = EditorState.create({
-        doc: content,
-        extensions: [basicSetup, python(), oneDark],
-      });
+    onSaveRef.current = onSaveContent;
+    statusRef.current = status;
+  }, [onSaveContent, status]);
 
-      editorRef.current = new EditorView({
-        parent: containerRef.current,
-        state: startState,
-      });
+  useEffect(() => {
+    const container = containerRef.current;
+    if (!container) {
+      return;
     }
 
-    return () => {
-      if (editorRef.current) {
-        editorRef.current.destroy();
-        editorRef.current = null;
-      }
-    };
-  }, [content]);
+    const updateListener = EditorView.updateListener.of((update) => {
+      if (update.docChanged) {
+        const transaction = update.transactions.find(
+          (tr) => !tr.annotation(Transaction.remote)
+        );
 
-  useEffect(() => {
-    if (editorRef.current) {
-      const updateListener = EditorView.updateListener.of((update) => {
-        if (update.docChanged) {
-          const transaction = update.transactions.find(
-            (tr) => !tr.annotation(Transaction.remote)
-          );
-
-          if (transaction) {
-            const newContent = update.state.doc.toString();
-            onSaveContent(newContent, true);
-          }
+        if (transaction) {
+          onSaveRef.current(update.state.doc.toString(), true);
         }
-      });
+      }
+    });
 
-      const scrollListener = EditorView.domEventHandlers({
-        scroll() {
-          if (status !== "streaming") {
-            return;
-          }
-          const dom = editorRef.current?.scrollDOM;
-          if (!dom) {
-            return;
-          }
-          const atBottom =
-            dom.scrollHeight - dom.scrollTop - dom.clientHeight < 40;
-          userScrolledRef.current = !atBottom;
-        },
-      });
+    const scrollListener = EditorView.domEventHandlers({
+      scroll() {
+        if (statusRef.current !== "streaming") {
+          return;
+        }
+        const dom = editorRef.current?.scrollDOM;
+        if (!dom) {
+          return;
+        }
+        const atBottom =
+          dom.scrollHeight - dom.scrollTop - dom.clientHeight < 40;
+        userScrolledRef.current = !atBottom;
+      },
+    });
 
-      const currentSelection = editorRef.current.state.selection;
-
-      const newState = EditorState.create({
-        doc: editorRef.current.state.doc,
+    const view = new EditorView({
+      parent: container,
+      state: EditorState.create({
+        doc: initialContentRef.current,
         extensions: [
           basicSetup,
           python(),
           oneDark,
+          // Long lines (CSV rows, long strings) wrap inside the panel instead of
+          // running off the screen, so the whole code can be read on a phone.
+          EditorView.lineWrapping,
           updateListener,
           scrollListener,
         ],
-        selection: currentSelection,
-      });
+      }),
+    });
+    editorRef.current = view;
 
-      editorRef.current.setState(newState);
-    }
-  }, [onSaveContent, status]);
+    return () => {
+      view.destroy();
+      editorRef.current = null;
+    };
+  }, []);
 
   useEffect(() => {
     if (status !== "streaming") {
@@ -98,30 +96,34 @@ function PureCodeEditor({ content, onSaveContent, status }: EditorProps) {
   }, [status]);
 
   useEffect(() => {
-    if (editorRef.current && content) {
-      const currentContent = editorRef.current.state.doc.toString();
+    const view = editorRef.current;
+    if (!view) {
+      return;
+    }
+    const currentContent = view.state.doc.toString();
 
-      if (status === "streaming" || currentContent !== content) {
-        const transaction = editorRef.current.state.update({
-          annotations: [Transaction.remote.of(true)],
-          changes: {
-            from: 0,
-            insert: content,
-            to: currentContent.length,
-          },
-        });
+    if (currentContent === content) {
+      return;
+    }
 
-        editorRef.current.dispatch(transaction);
+    view.dispatch(
+      view.state.update({
+        annotations: [Transaction.remote.of(true)],
+        changes: {
+          from: 0,
+          insert: content,
+          to: currentContent.length,
+        },
+      })
+    );
 
-        if (status === "streaming" && !userScrolledRef.current) {
-          requestAnimationFrame(() => {
-            const dom = editorRef.current?.scrollDOM;
-            if (dom) {
-              dom.scrollTo({ top: dom.scrollHeight });
-            }
-          });
+    if (status === "streaming" && !userScrolledRef.current) {
+      requestAnimationFrame(() => {
+        const dom = editorRef.current?.scrollDOM;
+        if (dom) {
+          dom.scrollTo({ top: dom.scrollHeight });
         }
-      }
+      });
     }
   }, [content, status]);
 

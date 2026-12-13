@@ -6,7 +6,7 @@ import type { Transaction } from "prosemirror-state";
 import type { EditorView } from "prosemirror-view";
 import type { MutableRefObject } from "react";
 
-import { buildContentFromDocument } from "./functions";
+import { buildContentFromDocument } from "./markdown";
 
 const getCellAttrs = (dom: Node) => {
   const element = dom as HTMLElement;
@@ -18,7 +18,10 @@ const getCellAttrs = (dom: Node) => {
 
 const tableCellSpec: NodeSpec = {
   attrs: { colspan: { default: 1 }, rowspan: { default: 1 } },
-  content: "block+",
+  // Paragraphs only. Cells must not hold blocks: tables are blocks now, so a
+  // "block+" cell could require a table, which requires cells, and the schema
+  // never finishes filling a new table.
+  content: "paragraph+",
   isolating: true,
   parseDOM: [{ getAttrs: getCellAttrs, tag: "td" }],
   tableRole: "cell",

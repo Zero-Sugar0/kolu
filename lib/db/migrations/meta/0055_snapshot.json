@@ -1,5 +1,5 @@
 {
-  "id": "161df97a-62e7-4760-bd16-be9f0bc8d56a",
+  "id": "dd503d0c-f7a4-4074-85a4-2a5b2b525236",
   "prevId": "df5b2c58-2f0e-4b8d-8f55-25a8bbffb234",
   "version": "7",
   "dialect": "postgresql",
@@ -74,20 +74,20 @@
             }
           ],
           "isUnique": true,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         }
       },
       "foreignKeys": {
         "AgentMemoryFile_userId_User_id_fk": {
           "name": "AgentMemoryFile_userId_User_id_fk",
           "tableFrom": "AgentMemoryFile",
-          "tableTo": "User",
           "columnsFrom": ["userId"],
+          "tableTo": "User",
           "columnsTo": ["id"],
-          "onDelete": "no action",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -202,9 +202,9 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         },
         "AgentSandbox_userId_providerSandboxId_idx": {
           "name": "AgentSandbox_userId_providerSandboxId_idx",
@@ -223,9 +223,9 @@
             }
           ],
           "isUnique": true,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         },
         "AgentSandbox_userId_workspaceKey_idx": {
           "name": "AgentSandbox_userId_workspaceKey_idx",
@@ -244,20 +244,20 @@
             }
           ],
           "isUnique": true,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         }
       },
       "foreignKeys": {
         "AgentSandbox_userId_User_id_fk": {
           "name": "AgentSandbox_userId_User_id_fk",
           "tableFrom": "AgentSandbox",
-          "tableTo": "User",
           "columnsFrom": ["userId"],
+          "tableTo": "User",
           "columnsTo": ["id"],
-          "onDelete": "no action",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -403,9 +403,9 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         },
         "AgentTimer_userId_idempotencyKey_idx": {
           "name": "AgentTimer_userId_idempotencyKey_idx",
@@ -424,29 +424,29 @@
             }
           ],
           "isUnique": true,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         }
       },
       "foreignKeys": {
         "AgentTimer_chatId_Chat_id_fk": {
           "name": "AgentTimer_chatId_Chat_id_fk",
           "tableFrom": "AgentTimer",
-          "tableTo": "Chat",
           "columnsFrom": ["chatId"],
+          "tableTo": "Chat",
           "columnsTo": ["id"],
-          "onDelete": "set null",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "set null"
         },
         "AgentTimer_userId_User_id_fk": {
           "name": "AgentTimer_userId_User_id_fk",
           "tableFrom": "AgentTimer",
-          "tableTo": "User",
           "columnsFrom": ["userId"],
+          "tableTo": "User",
           "columnsTo": ["id"],
-          "onDelete": "no action",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -524,20 +524,20 @@
             }
           ],
           "isUnique": true,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         }
       },
       "foreignKeys": {
         "BusinessMemory_userId_User_id_fk": {
           "name": "BusinessMemory_userId_User_id_fk",
           "tableFrom": "BusinessMemory",
-          "tableTo": "User",
           "columnsFrom": ["userId"],
+          "tableTo": "User",
           "columnsTo": ["id"],
-          "onDelete": "no action",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -646,29 +646,29 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         }
       },
       "foreignKeys": {
         "CalendarEvent_timerId_AgentTimer_id_fk": {
           "name": "CalendarEvent_timerId_AgentTimer_id_fk",
           "tableFrom": "CalendarEvent",
-          "tableTo": "AgentTimer",
           "columnsFrom": ["timerId"],
+          "tableTo": "AgentTimer",
           "columnsTo": ["id"],
-          "onDelete": "set null",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "set null"
         },
         "CalendarEvent_userId_User_id_fk": {
           "name": "CalendarEvent_userId_User_id_fk",
           "tableFrom": "CalendarEvent",
-          "tableTo": "User",
           "columnsFrom": ["userId"],
+          "tableTo": "User",
           "columnsTo": ["id"],
-          "onDelete": "no action",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -770,9 +770,9 @@
             }
           ],
           "isUnique": true,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         },
         "ChannelConnection_userId_idx": {
           "name": "ChannelConnection_userId_idx",
@@ -785,29 +785,29 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         }
       },
       "foreignKeys": {
         "ChannelConnection_chatId_Chat_id_fk": {
           "name": "ChannelConnection_chatId_Chat_id_fk",
           "tableFrom": "ChannelConnection",
-          "tableTo": "Chat",
           "columnsFrom": ["chatId"],
+          "tableTo": "Chat",
           "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         },
         "ChannelConnection_userId_User_id_fk": {
           "name": "ChannelConnection_userId_User_id_fk",
           "tableFrom": "ChannelConnection",
-          "tableTo": "User",
           "columnsFrom": ["userId"],
+          "tableTo": "User",
           "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {},
@@ -891,9 +891,9 @@
             }
           ],
           "isUnique": true,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         }
       },
       "foreignKeys": {},
@@ -964,9 +964,9 @@
             }
           ],
           "isUnique": true,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         },
         "ChannelLinkCode_userId_createdAt_idx": {
           "name": "ChannelLinkCode_userId_createdAt_idx",
@@ -985,20 +985,20 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         }
       },
       "foreignKeys": {
         "ChannelLinkCode_userId_User_id_fk": {
           "name": "ChannelLinkCode_userId_User_id_fk",
           "tableFrom": "ChannelLinkCode",
-          "tableTo": "User",
           "columnsFrom": ["userId"],
+          "tableTo": "User",
           "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {},
@@ -1068,9 +1068,9 @@
             }
           ],
           "isUnique": true,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         },
         "ChannelMessageLink_messageId_idx": {
           "name": "ChannelMessageLink_messageId_idx",
@@ -1083,20 +1083,20 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         }
       },
       "foreignKeys": {
         "ChannelMessageLink_messageId_Message_v2_id_fk": {
           "name": "ChannelMessageLink_messageId_Message_v2_id_fk",
           "tableFrom": "ChannelMessageLink",
-          "tableTo": "Message_v2",
           "columnsFrom": ["messageId"],
+          "tableTo": "Message_v2",
           "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {},
@@ -1147,61 +1147,14 @@
         "Chat_userId_User_id_fk": {
           "name": "Chat_userId_User_id_fk",
           "tableFrom": "Chat",
-          "tableTo": "User",
           "columnsFrom": ["userId"],
+          "tableTo": "User",
           "columnsTo": ["id"],
-          "onDelete": "no action",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "no action"
         }
       },
       "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.ChatCreditPeriod": {
-      "name": "ChatCreditPeriod",
-      "schema": "",
-      "columns": {
-        "periodStart": {
-          "name": "periodStart",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "used": {
-          "name": "used",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "userId": {
-          "name": "userId",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "ChatCreditPeriod_userId_User_id_fk": {
-          "name": "ChatCreditPeriod_userId_User_id_fk",
-          "tableFrom": "ChatCreditPeriod",
-          "tableTo": "User",
-          "columnsFrom": ["userId"],
-          "columnsTo": ["id"],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "ChatCreditPeriod_userId_periodStart_pk": {
-          "name": "ChatCreditPeriod_userId_periodStart_pk",
-          "columns": ["userId", "periodStart"]
-        }
-      },
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
@@ -1268,29 +1221,29 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         }
       },
       "foreignKeys": {
         "ChatSteer_chatId_Chat_id_fk": {
           "name": "ChatSteer_chatId_Chat_id_fk",
           "tableFrom": "ChatSteer",
-          "tableTo": "Chat",
           "columnsFrom": ["chatId"],
+          "tableTo": "Chat",
           "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         },
         "ChatSteer_userId_User_id_fk": {
           "name": "ChatSteer_userId_User_id_fk",
           "tableFrom": "ChatSteer",
-          "tableTo": "User",
           "columnsFrom": ["userId"],
+          "tableTo": "User",
           "columnsTo": ["id"],
-          "onDelete": "no action",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -1398,29 +1351,29 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         }
       },
       "foreignKeys": {
         "ComposioTriggerEvent_chatId_Chat_id_fk": {
           "name": "ComposioTriggerEvent_chatId_Chat_id_fk",
           "tableFrom": "ComposioTriggerEvent",
-          "tableTo": "Chat",
           "columnsFrom": ["chatId"],
+          "tableTo": "Chat",
           "columnsTo": ["id"],
-          "onDelete": "set null",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "set null"
         },
         "ComposioTriggerEvent_userId_User_id_fk": {
           "name": "ComposioTriggerEvent_userId_User_id_fk",
           "tableFrom": "ComposioTriggerEvent",
-          "tableTo": "User",
           "columnsFrom": ["userId"],
+          "tableTo": "User",
           "columnsTo": ["id"],
-          "onDelete": "no action",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -1546,9 +1499,9 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         },
         "ComputerProcess_workspaceId_processKey_idx": {
           "name": "ComputerProcess_workspaceId_processKey_idx",
@@ -1567,29 +1520,29 @@
             }
           ],
           "isUnique": true,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         }
       },
       "foreignKeys": {
         "ComputerProcess_userId_User_id_fk": {
           "name": "ComputerProcess_userId_User_id_fk",
           "tableFrom": "ComputerProcess",
-          "tableTo": "User",
           "columnsFrom": ["userId"],
+          "tableTo": "User",
           "columnsTo": ["id"],
-          "onDelete": "no action",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "no action"
         },
         "ComputerProcess_workspaceId_AgentSandbox_id_fk": {
           "name": "ComputerProcess_workspaceId_AgentSandbox_id_fk",
           "tableFrom": "ComputerProcess",
-          "tableTo": "AgentSandbox",
           "columnsFrom": ["workspaceId"],
+          "tableTo": "AgentSandbox",
           "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {},
@@ -1659,9 +1612,9 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         },
         "ComputerSnapshot_userId_idx": {
           "name": "ComputerSnapshot_userId_idx",
@@ -1674,29 +1627,29 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         }
       },
       "foreignKeys": {
         "ComputerSnapshot_userId_User_id_fk": {
           "name": "ComputerSnapshot_userId_User_id_fk",
           "tableFrom": "ComputerSnapshot",
-          "tableTo": "User",
           "columnsFrom": ["userId"],
+          "tableTo": "User",
           "columnsTo": ["id"],
-          "onDelete": "no action",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "no action"
         },
         "ComputerSnapshot_workspaceId_AgentSandbox_id_fk": {
           "name": "ComputerSnapshot_workspaceId_AgentSandbox_id_fk",
           "tableFrom": "ComputerSnapshot",
-          "tableTo": "AgentSandbox",
           "columnsFrom": ["workspaceId"],
+          "tableTo": "AgentSandbox",
           "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {},
@@ -1753,11 +1706,11 @@
         "Document_userId_User_id_fk": {
           "name": "Document_userId_User_id_fk",
           "tableFrom": "Document",
-          "tableTo": "User",
           "columnsFrom": ["userId"],
+          "tableTo": "User",
           "columnsTo": ["id"],
-          "onDelete": "no action",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "no action"
         }
       },
       "compositePrimaryKeys": {
@@ -1861,20 +1814,20 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         }
       },
       "foreignKeys": {
         "InteractionFollowup_userId_User_id_fk": {
           "name": "InteractionFollowup_userId_User_id_fk",
           "tableFrom": "InteractionFollowup",
-          "tableTo": "User",
           "columnsFrom": ["userId"],
+          "tableTo": "User",
           "columnsTo": ["id"],
-          "onDelete": "no action",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -1953,20 +1906,20 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         }
       },
       "foreignKeys": {
         "KnowledgeEntry_userId_User_id_fk": {
           "name": "KnowledgeEntry_userId_User_id_fk",
           "tableFrom": "KnowledgeEntry",
-          "tableTo": "User",
           "columnsFrom": ["userId"],
+          "tableTo": "User",
           "columnsTo": ["id"],
-          "onDelete": "no action",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -2110,9 +2063,9 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         },
         "Meeting_botId_idx": {
           "name": "Meeting_botId_idx",
@@ -2125,29 +2078,29 @@
             }
           ],
           "isUnique": true,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         }
       },
       "foreignKeys": {
         "Meeting_agentId_MeetingAgent_id_fk": {
           "name": "Meeting_agentId_MeetingAgent_id_fk",
           "tableFrom": "Meeting",
-          "tableTo": "MeetingAgent",
           "columnsFrom": ["agentId"],
+          "tableTo": "MeetingAgent",
           "columnsTo": ["id"],
-          "onDelete": "set null",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "set null"
         },
         "Meeting_userId_User_id_fk": {
           "name": "Meeting_userId_User_id_fk",
           "tableFrom": "Meeting",
-          "tableTo": "User",
           "columnsFrom": ["userId"],
+          "tableTo": "User",
           "columnsTo": ["id"],
-          "onDelete": "no action",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -2281,20 +2234,20 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         }
       },
       "foreignKeys": {
         "MeetingAgent_userId_User_id_fk": {
           "name": "MeetingAgent_userId_User_id_fk",
           "tableFrom": "MeetingAgent",
-          "tableTo": "User",
           "columnsFrom": ["userId"],
+          "tableTo": "User",
           "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {},
@@ -2357,20 +2310,20 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         }
       },
       "foreignKeys": {
         "Message_v2_chatId_Chat_id_fk": {
           "name": "Message_v2_chatId_Chat_id_fk",
           "tableFrom": "Message_v2",
-          "tableTo": "Chat",
           "columnsFrom": ["chatId"],
+          "tableTo": "Chat",
           "columnsTo": ["id"],
-          "onDelete": "no action",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -2529,38 +2482,38 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         }
       },
       "foreignKeys": {
         "Mission_chatId_Chat_id_fk": {
           "name": "Mission_chatId_Chat_id_fk",
           "tableFrom": "Mission",
-          "tableTo": "Chat",
           "columnsFrom": ["chatId"],
+          "tableTo": "Chat",
           "columnsTo": ["id"],
-          "onDelete": "set null",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "set null"
         },
         "Mission_planId_Plan_id_fk": {
           "name": "Mission_planId_Plan_id_fk",
           "tableFrom": "Mission",
-          "tableTo": "Plan",
           "columnsFrom": ["planId"],
+          "tableTo": "Plan",
           "columnsTo": ["id"],
-          "onDelete": "set null",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "set null"
         },
         "Mission_userId_User_id_fk": {
           "name": "Mission_userId_User_id_fk",
           "tableFrom": "Mission",
-          "tableTo": "User",
           "columnsFrom": ["userId"],
+          "tableTo": "User",
           "columnsTo": ["id"],
-          "onDelete": "no action",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -2643,28 +2596,28 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         }
       },
       "foreignKeys": {
         "MissionActionLog_missionId_Mission_id_fk": {
           "name": "MissionActionLog_missionId_Mission_id_fk",
           "tableFrom": "MissionActionLog",
-          "tableTo": "Mission",
           "columnsFrom": ["missionId"],
+          "tableTo": "Mission",
           "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "MissionActionLog_key_unique": {
           "name": "MissionActionLog_key_unique",
-          "nullsNotDistinct": false,
-          "columns": ["key"]
+          "columns": ["key"],
+          "nullsNotDistinct": false
         }
       },
       "policies": {},
@@ -2757,9 +2710,9 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         },
         "MissionApproval_missionId_idx": {
           "name": "MissionApproval_missionId_idx",
@@ -2772,29 +2725,29 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         }
       },
       "foreignKeys": {
         "MissionApproval_missionId_Mission_id_fk": {
           "name": "MissionApproval_missionId_Mission_id_fk",
           "tableFrom": "MissionApproval",
-          "tableTo": "Mission",
           "columnsFrom": ["missionId"],
+          "tableTo": "Mission",
           "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         },
         "MissionApproval_userId_User_id_fk": {
           "name": "MissionApproval_userId_User_id_fk",
           "tableFrom": "MissionApproval",
-          "tableTo": "User",
           "columnsFrom": ["userId"],
+          "tableTo": "User",
           "columnsTo": ["id"],
-          "onDelete": "no action",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -2858,20 +2811,20 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         }
       },
       "foreignKeys": {
         "MissionEvent_missionId_Mission_id_fk": {
           "name": "MissionEvent_missionId_Mission_id_fk",
           "tableFrom": "MissionEvent",
-          "tableTo": "Mission",
           "columnsFrom": ["missionId"],
+          "tableTo": "Mission",
           "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {},
@@ -2935,20 +2888,20 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         }
       },
       "foreignKeys": {
         "OwnerNotice_userId_User_id_fk": {
           "name": "OwnerNotice_userId_User_id_fk",
           "tableFrom": "OwnerNotice",
-          "tableTo": "User",
           "columnsFrom": ["userId"],
+          "tableTo": "User",
           "columnsTo": ["id"],
-          "onDelete": "no action",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -3014,20 +2967,20 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         }
       },
       "foreignKeys": {
         "Plan_userId_User_id_fk": {
           "name": "Plan_userId_User_id_fk",
           "tableFrom": "Plan",
-          "tableTo": "User",
           "columnsFrom": ["userId"],
+          "tableTo": "User",
           "columnsTo": ["id"],
-          "onDelete": "no action",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -3105,29 +3058,29 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         }
       },
       "foreignKeys": {
         "PlanStep_planId_Plan_id_fk": {
           "name": "PlanStep_planId_Plan_id_fk",
           "tableFrom": "PlanStep",
-          "tableTo": "Plan",
           "columnsFrom": ["planId"],
+          "tableTo": "Plan",
           "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         },
         "PlanStep_userId_User_id_fk": {
           "name": "PlanStep_userId_User_id_fk",
           "tableFrom": "PlanStep",
-          "tableTo": "User",
           "columnsFrom": ["userId"],
+          "tableTo": "User",
           "columnsTo": ["id"],
-          "onDelete": "no action",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -3211,9 +3164,9 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         }
       },
       "foreignKeys": {},
@@ -3258,11 +3211,11 @@
         "Stream_chatId_Chat_id_fk": {
           "name": "Stream_chatId_Chat_id_fk",
           "tableFrom": "Stream",
-          "tableTo": "Chat",
           "columnsFrom": ["chatId"],
+          "tableTo": "Chat",
           "columnsTo": ["id"],
-          "onDelete": "no action",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "no action"
         }
       },
       "compositePrimaryKeys": {
@@ -3342,20 +3295,20 @@
         "Suggestion_userId_User_id_fk": {
           "name": "Suggestion_userId_User_id_fk",
           "tableFrom": "Suggestion",
-          "tableTo": "User",
           "columnsFrom": ["userId"],
+          "tableTo": "User",
           "columnsTo": ["id"],
-          "onDelete": "no action",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "no action"
         },
         "Suggestion_documentId_documentCreatedAt_Document_id_createdAt_fk": {
           "name": "Suggestion_documentId_documentCreatedAt_Document_id_createdAt_fk",
           "tableFrom": "Suggestion",
-          "tableTo": "Document",
           "columnsFrom": ["documentId", "documentCreatedAt"],
+          "tableTo": "Document",
           "columnsTo": ["id", "createdAt"],
-          "onDelete": "no action",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "no action"
         }
       },
       "compositePrimaryKeys": {
@@ -3475,9 +3428,9 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         },
         "Task_userId_idempotencyKey_idx": {
           "name": "Task_userId_idempotencyKey_idx",
@@ -3496,29 +3449,29 @@
             }
           ],
           "isUnique": true,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         }
       },
       "foreignKeys": {
         "Task_planId_Plan_id_fk": {
           "name": "Task_planId_Plan_id_fk",
           "tableFrom": "Task",
-          "tableTo": "Plan",
           "columnsFrom": ["planId"],
+          "tableTo": "Plan",
           "columnsTo": ["id"],
-          "onDelete": "set null",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "set null"
         },
         "Task_userId_User_id_fk": {
           "name": "Task_userId_User_id_fk",
           "tableFrom": "Task",
-          "tableTo": "User",
           "columnsFrom": ["userId"],
+          "tableTo": "User",
           "columnsTo": ["id"],
-          "onDelete": "no action",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -3589,20 +3542,20 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         }
       },
       "foreignKeys": {
         "UsageEvent_userId_User_id_fk": {
           "name": "UsageEvent_userId_User_id_fk",
           "tableFrom": "UsageEvent",
-          "tableTo": "User",
           "columnsFrom": ["userId"],
+          "tableTo": "User",
           "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {},
@@ -3837,19 +3790,19 @@
         "VoiceAccount_userId_User_id_fk": {
           "name": "VoiceAccount_userId_User_id_fk",
           "tableFrom": "VoiceAccount",
-          "tableTo": "User",
           "columnsFrom": ["userId"],
+          "tableTo": "User",
           "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "VoiceAccount_userId_unique": {
           "name": "VoiceAccount_userId_unique",
-          "nullsNotDistinct": false,
-          "columns": ["userId"]
+          "columns": ["userId"],
+          "nullsNotDistinct": false
         }
       },
       "policies": {},
@@ -3965,11 +3918,11 @@
         "VoiceAgent_userId_User_id_fk": {
           "name": "VoiceAgent_userId_User_id_fk",
           "tableFrom": "VoiceAgent",
-          "tableTo": "User",
           "columnsFrom": ["userId"],
+          "tableTo": "User",
           "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {},
@@ -4049,11 +4002,11 @@
         "VoiceBusiness_userId_User_id_fk": {
           "name": "VoiceBusiness_userId_User_id_fk",
           "tableFrom": "VoiceBusiness",
-          "tableTo": "User",
           "columnsFrom": ["userId"],
+          "tableTo": "User",
           "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {},
@@ -4199,46 +4152,46 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         }
       },
       "foreignKeys": {
         "VoiceCall_agentId_VoiceAgent_id_fk": {
           "name": "VoiceCall_agentId_VoiceAgent_id_fk",
           "tableFrom": "VoiceCall",
-          "tableTo": "VoiceAgent",
           "columnsFrom": ["agentId"],
+          "tableTo": "VoiceAgent",
           "columnsTo": ["id"],
-          "onDelete": "set null",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "set null"
         },
         "VoiceCall_phoneNumberId_VoicePhoneNumber_id_fk": {
           "name": "VoiceCall_phoneNumberId_VoicePhoneNumber_id_fk",
           "tableFrom": "VoiceCall",
-          "tableTo": "VoicePhoneNumber",
           "columnsFrom": ["phoneNumberId"],
+          "tableTo": "VoicePhoneNumber",
           "columnsTo": ["id"],
-          "onDelete": "set null",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "set null"
         },
         "VoiceCall_userId_User_id_fk": {
           "name": "VoiceCall_userId_User_id_fk",
           "tableFrom": "VoiceCall",
-          "tableTo": "User",
           "columnsFrom": ["userId"],
+          "tableTo": "User",
           "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "VoiceCall_twilioSid_unique": {
           "name": "VoiceCall_twilioSid_unique",
-          "nullsNotDistinct": false,
-          "columns": ["twilioSid"]
+          "columns": ["twilioSid"],
+          "nullsNotDistinct": false
         }
       },
       "policies": {},
@@ -4294,20 +4247,20 @@
             }
           ],
           "isUnique": true,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         }
       },
       "foreignKeys": {
         "VoiceDoNotCall_userId_User_id_fk": {
           "name": "VoiceDoNotCall_userId_User_id_fk",
           "tableFrom": "VoiceDoNotCall",
-          "tableTo": "User",
           "columnsFrom": ["userId"],
+          "tableTo": "User",
           "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {},
@@ -4401,42 +4354,42 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         }
       },
       "foreignKeys": {
         "VoicePhoneNumber_agentId_VoiceAgent_id_fk": {
           "name": "VoicePhoneNumber_agentId_VoiceAgent_id_fk",
           "tableFrom": "VoicePhoneNumber",
-          "tableTo": "VoiceAgent",
           "columnsFrom": ["agentId"],
+          "tableTo": "VoiceAgent",
           "columnsTo": ["id"],
-          "onDelete": "set null",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "set null"
         },
         "VoicePhoneNumber_userId_User_id_fk": {
           "name": "VoicePhoneNumber_userId_User_id_fk",
           "tableFrom": "VoicePhoneNumber",
-          "tableTo": "User",
           "columnsFrom": ["userId"],
+          "tableTo": "User",
           "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "VoicePhoneNumber_e164_unique": {
           "name": "VoicePhoneNumber_e164_unique",
-          "nullsNotDistinct": false,
-          "columns": ["e164"]
+          "columns": ["e164"],
+          "nullsNotDistinct": false
         },
         "VoicePhoneNumber_twilioSid_unique": {
           "name": "VoicePhoneNumber_twilioSid_unique",
-          "nullsNotDistinct": false,
-          "columns": ["twilioSid"]
+          "columns": ["twilioSid"],
+          "nullsNotDistinct": false
         }
       },
       "policies": {},
@@ -4471,20 +4424,20 @@
         "Vote_v2_chatId_Chat_id_fk": {
           "name": "Vote_v2_chatId_Chat_id_fk",
           "tableFrom": "Vote_v2",
-          "tableTo": "Chat",
           "columnsFrom": ["chatId"],
+          "tableTo": "Chat",
           "columnsTo": ["id"],
-          "onDelete": "no action",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "no action"
         },
         "Vote_v2_messageId_Message_v2_id_fk": {
           "name": "Vote_v2_messageId_Message_v2_id_fk",
           "tableFrom": "Vote_v2",
-          "tableTo": "Message_v2",
           "columnsFrom": ["messageId"],
+          "tableTo": "Message_v2",
           "columnsTo": ["id"],
-          "onDelete": "no action",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "no action"
         }
       },
       "compositePrimaryKeys": {
@@ -4553,10 +4506,10 @@
   },
   "enums": {},
   "schemas": {},
+  "views": {},
   "sequences": {},
   "roles": {},
   "policies": {},
-  "views": {},
   "_meta": {
     "columns": {},
     "schemas": {},

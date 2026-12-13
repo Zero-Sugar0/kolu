@@ -39,15 +39,17 @@ export function estimatedCostUsd(kind: UsageKind, quantity: number) {
   return UNIT_COST_USD[kind] * quantity;
 }
 
-// What a catalog call costs the customer: twice what the provider charges us, with a
-// 1 cent minimum so tiny lookups still cover their share of the platform.
-// Forge and Reach both use this. The agent is shown this price, never our wallet.
+// What a catalog call costs the customer: exactly twice what the provider charges us,
+// with no minimum and no fee. Forge and Reach both use this. The agent is shown this
+// price, never our wallet.
 export const FORGE_MARKUP = 2;
-export const FORGE_MIN_CHARGE_USD = 0.01;
 export const CATALOG_CREDIT_USD = 5;
+// A call starts only while at least this much of the included credit is left. This
+// limits starting a call. It is not a minimum charge.
+const CATALOG_MIN_RESERVE_USD = 0.01;
 
 export function forgeCustomerPriceUsd(providerCostUsd: number) {
-  return Math.max(FORGE_MIN_CHARGE_USD, FORGE_MARKUP * providerCostUsd);
+  return FORGE_MARKUP * providerCostUsd;
 }
 
 // Customer charge for one catalog call. A free or failed call that cost us nothing
@@ -62,7 +64,7 @@ export function catalogCustomerChargeUsd(providerCostUsd: number | null) {
 // Largest provider cost this call may incur without passing the credit still left.
 // Null means the included credit is already used up.
 export function catalogProviderCap(remainingUsd: number, askedUsd: number) {
-  if (!(remainingUsd >= FORGE_MIN_CHARGE_USD)) {
+  if (!(remainingUsd >= CATALOG_MIN_RESERVE_USD)) {
     return null;
   }
   return Math.min(askedUsd, remainingUsd / FORGE_MARKUP);

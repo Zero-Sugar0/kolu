@@ -31,15 +31,19 @@ import {
 import { toPersistedParts } from "@/lib/ai/persisted-parts";
 import { type RequestHints, systemPrompt } from "@/lib/ai/prompts";
 import { getLanguageModel } from "@/lib/ai/providers";
+import { toolApprovalRules } from "@/lib/ai/tool-approvals";
 import { poolPrepareStep, toolHintsPrompt } from "@/lib/ai/tool-pool";
 import { getAppsAgentTools } from "@/lib/ai/tools/apps";
 import {
   CHUSKY_ENABLED,
   CHUSKY_GUIDE,
-  chuskyApprovalRules,
 } from "@/lib/ai/tools/chuskybrowser/for-user";
 import { creditCostFor } from "@/lib/billing/credit-rules";
-import { checkChatCredits, spendCredits } from "@/lib/billing/credits";
+import {
+  checkChatCredits,
+  creditStatus,
+  spendCredits,
+} from "@/lib/billing/credits";
 import { entitledPlanFor } from "@/lib/billing/subscriptions";
 import {
   ensureDefaultMemoryFiles,
@@ -549,6 +553,9 @@ export async function POST(request: Request) {
         });
         const tools = withToolFinderFor(registeredTools, userType);
 
+        // Set when the owner cannot pay for another model step. The reply then ends
+        // after the step it has, so no step runs unpaid.
+        let outOfCredits = false;
         const result = streamText({
           // The client's Stop aborts this request, which stops the model call.
           abortSignal: request.signal,
@@ -630,14 +637,17 @@ export async function POST(request: Request) {
               url: errorDetails.url,
             });
           },
-          // Charged only after the reply finished, so a failed reply costs nothing.
-          onFinish: async () => {
-            if (userType === "regular") {
-              await spendCredits({
-                credits: creditCostFor(chatModel) ?? 0,
-                userId: session.user.id,
-              });
+          // Every model step is charged, including the steps that call tools, so a
+          // reply with many tool calls costs what it uses. A step that fails is not
+          // charged, because it does not finish.
+          onStepFinish: async () => {
+            if (userType !== "regular") {
+              return;
             }
+            const cost = creditCostFor(chatModel) ?? 0;
+            await spendCredits({ credits: cost, userId: session.user.id });
+            const status = await creditStatus(session.user.id);
+            outOfCredits = status.left < cost;
           },
           prepareStep: async (step) => {
             // Messages the person sent during this reply join the conversation
@@ -667,12 +677,12 @@ export async function POST(request: Request) {
             };
           },
           providerOptions,
-          stopWhen: isStepCount(12),
+          stopWhen: [isStepCount(12), () => outOfCredits],
           telemetry: {
             functionId: "stream-text",
             isEnabled: isProductionEnvironment,
           },
-          toolApproval: chuskyApprovalRules,
+          toolApproval: toolApprovalRules,
           tools,
         });
 

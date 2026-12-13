@@ -104,4 +104,19 @@ describe("subscription period fields", () => {
     assert.equal(parsed.data.current_period_end, "2027-01-08T00:00:00Z");
     assert.equal(parsed.data.trial_end, null);
   });
+
+  it("reads the billing cycle start that credits reset on", () => {
+    const parsed = subscriptionEventSchema.parse({
+      data: {
+        current_period_end: "2027-01-20T09:15:00Z",
+        current_period_start: "2026-12-20T09:15:00Z",
+        id: "sub_3",
+        product_id: "prod_starter",
+        status: "active",
+      },
+      timestamp: "2026-12-20T09:15:00Z",
+      type: "subscription.created",
+    });
+    assert.equal(parsed.data.current_period_start, "2026-12-20T09:15:00Z");
+  });
 });

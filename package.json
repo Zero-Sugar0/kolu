@@ -25,7 +25,14 @@
     "test:voice": "tsx --conditions=react-server --test lib/voice/*.test.ts",
     "test:apps": "tsx --conditions=react-server --test lib/apps-accounts.test.ts",
     "test:followups": "tsx --conditions=react-server --test lib/followups/*.test.ts",
-    "test:dashboard": "tsx --conditions=react-server --test lib/dashboard/*.test.ts"
+    "test:dashboard": "tsx --conditions=react-server --test lib/dashboard/*.test.ts",
+    "test:charts": "tsx --conditions=react-server --test lib/charts/*.test.ts",
+    "test:report": "tsx --test artifacts/report/*.test.ts",
+    "test:editor": "tsx --test lib/editor/*.test.ts",
+    "test:artifacts": "tsx --conditions=react-server --test lib/artifacts/*.test.ts artifacts/report/*.test.ts",
+    "test:missions": "tsx --conditions=react-server --test lib/missions/*.test.ts",
+    "test:tools": "tsx --conditions=react-server --test lib/ai/tool-pool.test.ts lib/ai/tools/*.test.ts",
+    "test:billing": "tsx --conditions=react-server --test lib/billing/*.test.ts lib/ai/entitlements.test.ts lib/ai/tool-approvals.test.ts"
   },
   "dependencies": {
     "@ai-sdk/otel": "1.0.187",

@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
+  billingPeriod,
   creditCostFor,
   creditMultiplierLabel,
   modelAllowedOnPlan,
-  periodStartFor,
-  resetDateFor,
+  monthsBefore,
 } from "@/lib/billing/credit-rules";
 
 describe("credit costs", () => {
@@ -52,29 +52,54 @@ describe("selector multipliers", () => {
   });
 });
 
-describe("credit periods", () => {
-  const now = new Date("2026-12-12T10:00:00Z");
-
-  it("starts a period one month before the renewal", () => {
-    const renewal = new Date("2027-01-05T00:00:00Z");
-    assert.equal(
-      periodStartFor(renewal, now).toISOString(),
-      "2026-12-05T00:00:00.000Z"
+describe("billing cycle", () => {
+  it("starts the credits on the day the subscription started", () => {
+    // Subscribed on the 20th: the pool opens on the 20th and resets on the 20th.
+    const period = billingPeriod(
+      new Date("2026-12-20T09:15:00Z"),
+      new Date("2027-01-20T09:15:00Z")
     );
+    assert.equal(period?.periodStart.toISOString(), "2026-12-20T09:15:00.000Z");
+    assert.equal(period?.resetsAt.toISOString(), "2027-01-20T09:15:00.000Z");
+  });
+
+  it("does not reset on the 1st for a subscriber who started on the 20th", () => {
+    const period = billingPeriod(
+      new Date("2026-12-20T00:00:00Z"),
+      new Date("2027-01-20T00:00:00Z")
+    );
+    assert.notEqual(period?.periodStart.getUTCDate(), 1);
+  });
+
+  it("has no cycle without a renewal date, so no credits", () => {
+    assert.equal(billingPeriod(null, null), null);
+  });
+
+  it("gives a row stored before cycle starts a start one month before the renewal", () => {
+    const period = billingPeriod(null, new Date("2027-01-05T00:00:00Z"));
+    assert.equal(period?.periodStart.toISOString(), "2026-12-05T00:00:00.000Z");
+  });
+});
+
+describe("monthsBefore", () => {
+  it("clamps the 31st to the last day of a shorter month", () => {
     assert.equal(
-      resetDateFor(renewal, now).toISOString(),
-      "2027-01-05T00:00:00.000Z"
+      monthsBefore(new Date("2027-03-31T00:00:00Z"), 1).toISOString(),
+      "2027-02-28T00:00:00.000Z"
     );
   });
 
-  it("falls back to the calendar month without a renewal date", () => {
+  it("uses the leap day in a leap year", () => {
     assert.equal(
-      periodStartFor(null, now).toISOString(),
-      "2026-12-01T00:00:00.000Z"
+      monthsBefore(new Date("2028-03-31T00:00:00Z"), 1).toISOString(),
+      "2028-02-29T00:00:00.000Z"
     );
+  });
+
+  it("rolls back across the year boundary", () => {
     assert.equal(
-      resetDateFor(null, now).toISOString(),
-      "2027-01-01T00:00:00.000Z"
+      monthsBefore(new Date("2027-01-15T00:00:00Z"), 1).toISOString(),
+      "2026-12-15T00:00:00.000Z"
     );
   });
 });

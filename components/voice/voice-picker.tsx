@@ -32,10 +32,14 @@ export function VoicePicker({
   id,
   onChange,
   value,
+  voices = VOICE_OPTIONS,
 }: {
   id?: string;
   onChange: (voice: string) => void;
   value: string;
+  // The voices to offer. Defaults to every voice; a surface that only accepts
+  // some of them passes its own list.
+  voices?: readonly VoiceOption[];
 }) {
   const [open, setOpen] = useState(false);
   const [playingVoice, setPlayingVoice] = useState<string | null>(null);
@@ -100,8 +104,8 @@ export function VoicePicker({
     [onChange]
   );
 
-  const selected = VOICE_OPTIONS.find((voice) => voice.id === value);
-  const voiceGroups = groupVoices(VOICE_OPTIONS);
+  const selected = voices.find((voice) => voice.id === value);
+  const voiceGroups = groupVoices(voices);
 
   return (
     <VoiceSelector onOpenChange={setOpen} open={open}>

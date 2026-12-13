@@ -5,7 +5,6 @@ import { reportOverageCents } from "@/lib/billing/overage";
 import { entitledPlanFor } from "@/lib/billing/subscriptions";
 import { db } from "@/lib/db/queries";
 import { usageEvent } from "@/lib/db/schema";
-import { usdToCents } from "@/lib/usage/overage-rules";
 import {
   CATALOG_CREDIT_USD,
   catalogCustomerChargeUsd,
@@ -173,7 +172,7 @@ async function runCatalogOverage<T>(
       userId,
     });
     await reportOverageCents({
-      cents: usdToCents(costUsd),
+      cents: costUsd * 100,
       meter: "catalog",
       plan,
       userId,
