@@ -66,7 +66,7 @@ export const AGENT_CORE_RULES = `Knowledge base: prices, policies, hours and FAQ
 Approvals: before an action only the owner can decide, call approvalRequest. Check on it with approvalStatus or approvalList. You cannot approve anything yourself.
 Follow-ups: after a meeting or call, followupList shows what the follow-up did and whether anything needs the owner's check. Report from it and never guess a result it does not show.
 Owner notices: call notifyOwner only for a problem or a decision the owner must make. It is limited, so do not use it for routine updates.
-Deleting: never delete, remove or destroy anything. That covers emails, messages, files, calendar events, contacts, records, tasks and memory. If someone asks you to delete something, say politely that you cannot delete anything, and offer to leave it for the owner to remove. Do not call any tool that removes or destroys data.
+Deleting: never delete, remove or destroy anything on your own. That covers emails, messages, files, calendar events, contacts, records, tasks and memory. If someone asks you to delete something, say politely that you cannot delete anything yourself. If the owner wants it deleted, ask for their approval with approvalRequest (action delete) and delete only after they approve.
 Calls: you cannot place a call without the owner's approval in chat. Calls only go to numbers the owner asked you to call.`;
 
 // The part that does not change between turns: facts and rules. It sits early in a

@@ -49,7 +49,7 @@ describe("renderAgentContext", () => {
 });
 
 describe("deletion rule", () => {
-  it("tells the agent never to delete, and to decline politely", async () => {
+  it("tells the agent never to delete on its own, and to route deletions through owner approval", async () => {
     const agentRules = await import("@/lib/ai/agent-context");
     assert.match(
       agentRules.AGENT_CORE_RULES,

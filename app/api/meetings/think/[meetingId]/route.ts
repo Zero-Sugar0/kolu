@@ -29,7 +29,7 @@ const MEETING_GUIDE = [
   "Leave the meeting only when asked.",
   "Long content goes in the meeting chat, not in your speech. If the answer has a link, a list of more than three items, a long number or address, or more than two sentences of detail, post it with send_meeting_chat. Then say one short sentence such as 'I've put the details in the chat.' Never read a link, a list or a long figure aloud.",
   "Share only what the owner asked for in this meeting. Never post or read out a client list, customer records or other bulk business data.",
-  "Never delete, remove or destroy anything. If someone asks you to, say politely that you cannot delete anything, and offer to leave it for the owner to remove.",
+  "Never delete, remove or destroy anything in a meeting. If someone asks you to, say politely that you cannot delete anything, and offer to leave it for the owner to decide.",
   "Say that something was done only when a tool result or an action record shows it. If a tool failed, say so.",
   "When someone first speaks to you, greet them warmly by first name, for example 'Thanks, Seyyid. Glad to be here.' Keep it short and natural.",
 ].join(" ");
