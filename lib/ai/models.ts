@@ -111,6 +111,7 @@ export const chatModels: ChatModel[] = [
     id: "google/gemini-4-neon",
     name: "Gemini 4 Neon",
     provider: "google",
+    tier: "cheap",
   },
   {
     description: "Large open-source fallback model",
@@ -129,12 +130,6 @@ export const chatModels: ChatModel[] = [
     reasoningEffort: "low",
   },
   {
-    description: "OpenAI's most capable model for complex reasoning and coding",
-    id: "openai/gpt-6-astra",
-    name: "GPT-6 Astra",
-    provider: "openai",
-  },
-  {
     description:
       "OpenAI's efficient reasoning model for focused, high-volume tasks",
     id: "openai/gpt-6-luna",
@@ -147,6 +142,7 @@ export const chatModels: ChatModel[] = [
     id: "openai/gpt-6.1-sol",
     name: "GPT-6.1 Sol",
     provider: "openai",
+    tier: "mid",
   },
   {
     description: "Has vision and reasoning and tool calling",
@@ -177,6 +173,7 @@ export const chatModels: ChatModel[] = [
     name: "Grok 4.6",
     provider: "spacexai",
     reasoningEffort: "high",
+    tier: "mid",
   },
   {
     description: "Advanced model for coding and professional knowledge work",
@@ -186,13 +183,6 @@ export const chatModels: ChatModel[] = [
     provider: "spacexai",
     reasoningEffort: "high",
     tier: "mid",
-  },
-  {
-    description: "Moonshot AI flagship model",
-    gatewayOrder: ["fireworks", "bedrock"],
-    id: "moonshotai/kimi-k2.5",
-    name: "Kimi K2.5",
-    provider: "moonshotai",
   },
   {
     description: "Has vision and reasoning and tool calling",
@@ -207,6 +197,7 @@ export const chatModels: ChatModel[] = [
     id: "mistral/mistral-large-4",
     name: "Mistral Large 4",
     provider: "mistral",
+    tier: "cheap",
   },
   {
     description: "Free-tier reasoning model with tool use",

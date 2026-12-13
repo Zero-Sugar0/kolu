@@ -25,7 +25,7 @@ test.describe("Model Selector", () => {
     await searchInput.fill("Kimi");
 
     await expect(
-      page.getByRole("option", { name: /Kimi K2\.5/ })
+      page.getByRole("option", { name: /Kimi K3\.1 Pro/ })
     ).toBeVisible();
   });
 
@@ -47,7 +47,7 @@ test.describe("Model Selector", () => {
     const availableModels = page.getByRole("group", { name: "Available" });
     await expect(availableModels).toBeVisible();
     await expect(
-      availableModels.getByRole("option", { name: /Kimi K2\.5/ })
+      availableModels.getByRole("option", { name: /Kimi K3\.1 Pro/ })
     ).toBeVisible();
   });
 
@@ -55,9 +55,9 @@ test.describe("Model Selector", () => {
     const modelButton = page.getByTestId("model-selector");
     await modelButton.click();
 
-    await page.getByRole("option", { name: /Kimi K2\.5/ }).click();
+    await page.getByRole("option", { name: /Kimi K3\.1 Pro/ }).click();
 
     await expect(page.getByPlaceholder("Search models...")).not.toBeVisible();
-    await expect(modelButton).toContainText("Kimi K2.5");
+    await expect(modelButton).toContainText("Kimi K3.1 Pro");
   });
 });
