@@ -62,8 +62,12 @@ export async function setStatusStep(
   return changed;
 }
 
-export async function beginCycleStep(missionId: string, cycle: number) {
-  const status = await beginCycle(missionId, cycle);
+export async function beginCycleStep(
+  missionId: string,
+  cycle: number,
+  runId: string
+) {
+  const status = await beginCycle(missionId, cycle, runId);
   return status ?? null;
 }
 
@@ -157,12 +161,29 @@ export async function continueMissionStep(
 ) {
   const runId = `mission-${missionId}-c${nextCycle}-${randomUUID()}`;
   await setRunId(missionId, runId);
-  await startMissionRun(missionId, { runId, startCycle: nextCycle });
-  await recordMissionEvent({
-    kind: "note",
-    missionId,
-    summary: `Continued in a new run from cycle ${nextCycle}.`,
-  });
+  try {
+    await startMissionRun(missionId, { runId, startCycle: nextCycle });
+  } catch (error) {
+    // The saved run id has no workflow yet, so the watchdog finds it as an orphan and
+    // starts it again. Failing this step would mark a healthy mission failed.
+    console.error("[mission] continuation could not be triggered", {
+      error,
+      missionId,
+    });
+    return runId;
+  }
+  try {
+    await recordMissionEvent({
+      kind: "note",
+      missionId,
+      summary: `Continued in a new run from cycle ${nextCycle}.`,
+    });
+  } catch (error) {
+    console.error("[mission] continuation note not recorded", {
+      error,
+      missionId,
+    });
+  }
   return runId;
 }
 
@@ -293,9 +314,22 @@ export async function expireApprovalStep(approvalId: string) {
 
 // Called by the workflow's failure callback once every retry has failed, so
 // the mission does not stay "active" with no run behind it.
-export async function failMissionStep(missionId: string, message: string) {
+// Marks the mission failed only when the run that failed is still its run. A replaced
+// run's failure must not mark a healthy mission failed.
+export async function failMissionStep(
+  missionId: string,
+  failedRunId: string,
+  message: string
+) {
   const row = await getMission(missionId);
   if (!row || isTerminal(row.status)) {
+    return;
+  }
+  if (row.runId !== failedRunId) {
+    console.warn("[mission] ignored failure from a replaced run", {
+      failedRunId,
+      missionId,
+    });
     return;
   }
   await setMissionStatus(missionId, "failed", {

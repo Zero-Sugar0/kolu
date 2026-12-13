@@ -10,6 +10,7 @@ import {
   isNotNull,
   isNull,
   lt,
+  lte,
   sql,
 } from "drizzle-orm";
 import { db } from "@/lib/db/queries";
@@ -105,9 +106,12 @@ export async function markWaiting(id: string): Promise<void> {
     .where(and(eq(mission.id, id), eq(mission.status, "active")));
 }
 
+// Begins a cycle only for the run that owns the mission, and never moves the cycle
+// counter backwards. A replaced run gets "superseded" and must not work the cycle.
 export async function beginCycle(
   id: string,
-  cycle: number
+  cycle: number,
+  runId: string
 ): Promise<string | undefined> {
   const [row] = await db
     .update(mission)
@@ -118,14 +122,22 @@ export async function beginCycle(
       waitKey: null,
     })
     .where(
-      and(eq(mission.id, id), inArray(mission.status, ["active", "waiting"]))
+      and(
+        eq(mission.id, id),
+        eq(mission.runId, runId),
+        lte(mission.cycles, cycle),
+        inArray(mission.status, ["active", "waiting"])
+      )
     )
     .returning({ status: mission.status });
   if (row) {
     return row.status;
   }
   const current = await getMission(id);
-  return current?.status;
+  if (!current) {
+    return;
+  }
+  return current.runId === runId ? current.status : "superseded";
 }
 
 export async function setRunId(id: string, runId: string) {

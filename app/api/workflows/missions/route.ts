@@ -13,6 +13,7 @@ export const { POST } = serve<MissionPayload>(
     failureFunction: async ({ context, failResponse }) => {
       await failMissionStep(
         context.requestPayload.missionId,
+        context.workflowRunId,
         typeof failResponse === "string" ? failResponse : "unknown error"
       );
     },

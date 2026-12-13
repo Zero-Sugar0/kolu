@@ -1,5 +1,6 @@
 // biome-ignore-all lint/performance/noAwaitInLoops: durable steps run one at a time by design
 import type { WorkflowContext } from "@upstash/workflow";
+import { resolveStepBudget } from "@/lib/missions/budget";
 import {
   type ApprovalDecision,
   isTerminal,
@@ -38,7 +39,9 @@ export type MissionPayload = { missionId: string; startCycle?: number };
 
 // Upstash allows 1,000 steps per run. A run is continued in a new run before it reaches
 // this count, checked between cycles so the cut is always at a clean point.
-const STEP_BUDGET = 700;
+// MISSION_STEP_BUDGET lowers it for a staging test of the continuation. It is clamped
+// so a bad value cannot push a run past the platform limit.
+const STEP_BUDGET = resolveStepBudget(process.env.MISSION_STEP_BUDGET);
 
 type Duration = `${bigint}${"m" | "d"}`;
 
@@ -130,8 +133,11 @@ export async function runMission(context: WorkflowContext<MissionPayload>) {
     }
 
     const status = await flow.run("begin", () =>
-      beginCycleStep(missionId, cycle)
+      beginCycleStep(missionId, cycle, ownRunId)
     );
+    if (status === "superseded") {
+      return { missionId, status: "superseded" as const };
+    }
     if (!status || isTerminal(status) || status === "paused") {
       continue;
     }

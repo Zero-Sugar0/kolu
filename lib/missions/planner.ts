@@ -15,6 +15,7 @@ import {
   failAction,
   finishAction,
 } from "@/lib/missions/action-log";
+import { MAX_APPROVALS_PER_CYCLE } from "@/lib/missions/budget";
 import { classifyNativeTool } from "@/lib/missions/native-tool-rules";
 import { nativeMissionTools } from "@/lib/missions/native-tools";
 import {
@@ -205,6 +206,15 @@ export async function planCycle({
         });
       }
       return output;
+    }
+
+    // Each queued approval costs about five durable steps. The cap keeps one cycle
+    // well inside the step budget (see STEP_BUDGET in workflow.ts).
+    if (approvalIds.length >= MAX_APPROVALS_PER_CYCLE) {
+      return {
+        error: `Too many actions are already waiting for approval this cycle (limit ${MAX_APPROVALS_PER_CYCLE}). Do not queue this one. Say in the summary what is still to do; it can be asked again next cycle.`,
+        status: "not_queued",
+      };
     }
 
     const contact = contactFrom(input);
