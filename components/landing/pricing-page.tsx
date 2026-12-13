@@ -143,7 +143,7 @@ export function PricingPage({
           <p>
             Each plan includes browser credit, call minutes, meeting time and
             chat credits. Calls after the included minutes are $0.10 a minute,
-            browser time after the included credit is $10 an hour, and meeting
+            browser time after the included credit is $0.10 an hour, and meeting
             time after the included hours is $1.80 an hour. Meeting time is 2
             hours on Starter, 6 on Growth, and 12 on Business. Chat credits
             reset each month: a cheap model uses 1 credit a message, a mid-tier
