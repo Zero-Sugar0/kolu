@@ -1,5 +1,6 @@
 import { get } from "@vercel/blob";
 import { auth } from "@/app/(auth)/auth";
+import { planDenial } from "@/lib/billing/plan-denial";
 import { ownedPathname } from "@/lib/files/uploads";
 
 // Serves an upload to the owner who sent it. The blob store is private, so no
@@ -9,6 +10,10 @@ export async function GET(
   { params }: { params: Promise<{ path: string[] }> }
 ) {
   const session = await auth();
+  const denial = await planDenial(session);
+  if (denial) {
+    return denial;
+  }
   if (!session?.user) {
     return new Response("Unauthorized", { status: 401 });
   }

@@ -1,4 +1,5 @@
 import { auth } from "@/app/(auth)/auth";
+import { planDenial } from "@/lib/billing/plan-denial";
 import { countMessagesForChat, getChatById } from "@/lib/db/queries";
 
 // A single count, used to decide whether the page needs the full history.
@@ -14,6 +15,11 @@ export async function GET(request: Request) {
     auth(),
     getChatById({ id: chatId }),
   ]);
+  const denial = await planDenial(session);
+  if (denial) {
+    return denial;
+  }
+
   if (!chat) {
     return Response.json({ count: 0 });
   }

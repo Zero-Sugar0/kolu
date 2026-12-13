@@ -1,4 +1,5 @@
 import { auth } from "@/app/(auth)/auth";
+import { planDenial } from "@/lib/billing/plan-denial";
 import { buildDashboard } from "@/lib/dashboard/data";
 import {
   DASHBOARD_SECTIONS,
@@ -11,6 +12,10 @@ const RANGES: DashboardRange[] = ["today", "week", "month"];
 
 export async function GET(request: Request) {
   const session = await auth();
+  const denial = await planDenial(session);
+  if (denial) {
+    return denial;
+  }
   if (!session?.user?.id || session.user.type === "guest") {
     return Response.json({ error: "unauthorized" }, { status: 401 });
   }

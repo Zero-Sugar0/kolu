@@ -1,5 +1,6 @@
 import { getRun } from "workflow/api";
 import { auth } from "@/app/(auth)/auth";
+import { planDenial } from "@/lib/billing/plan-denial";
 import {
   getChatById,
   getLatestStream,
@@ -37,6 +38,10 @@ export async function POST(
   { params }: { params: Promise<{ id: string }> }
 ) {
   const session = await auth();
+  const denial = await planDenial(session);
+  if (denial) {
+    return denial;
+  }
   if (!session?.user) {
     return new Response("Unauthorized", { status: 401 });
   }

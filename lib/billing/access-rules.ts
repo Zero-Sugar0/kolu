@@ -49,3 +49,12 @@ export function decideChatAccess(input: ChatAccessInput): ChatAccessDecision {
   }
   return { ok: true };
 }
+
+// Whether an owner's data is refused. Only signed-in regular users without an active plan
+// are refused. Signed-out requests and guests are left to the route's own checks.
+export function refusesWithoutPlan(
+  user: { id?: string; type?: string } | undefined,
+  plan: PlanId | null
+): boolean {
+  return Boolean(user?.id) && user?.type === "regular" && !plan;
+}

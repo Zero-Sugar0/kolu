@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { auth } from "@/app/(auth)/auth";
+import { planDenial } from "@/lib/billing/plan-denial";
 import { createKnowledge, listKnowledge } from "@/lib/knowledge/store";
 
 const createSchema = z.object({
@@ -10,6 +11,10 @@ const createSchema = z.object({
 
 export async function GET() {
   const session = await auth();
+  const denial = await planDenial(session);
+  if (denial) {
+    return denial;
+  }
   if (!session?.user?.id || session.user.type === "guest") {
     return Response.json({ error: "unauthorized" }, { status: 401 });
   }
@@ -18,6 +23,10 @@ export async function GET() {
 
 export async function POST(request: Request) {
   const session = await auth();
+  const denial = await planDenial(session);
+  if (denial) {
+    return denial;
+  }
   if (!session?.user?.id || session.user.type === "guest") {
     return Response.json({ error: "unauthorized" }, { status: 401 });
   }

@@ -5,6 +5,7 @@ import {
   decideChatAccess,
   GUEST_MESSAGES_PER_HOUR,
   GUEST_MODEL_IDS,
+  refusesWithoutPlan,
 } from "@/lib/billing/access-rules";
 
 const CHEAP = "mistral/mistral-large-4";
@@ -150,5 +151,23 @@ describe("decideChatAccess for guests", () => {
     for (const limit of Object.values(PLAN_MESSAGES_PER_HOUR)) {
       assert.ok(GUEST_MESSAGES_PER_HOUR < limit);
     }
+  });
+});
+
+describe("refusesWithoutPlan", () => {
+  it("refuses a signed-in regular user with no plan", () => {
+    assert.equal(refusesWithoutPlan({ id: "u1", type: "regular" }, null), true);
+  });
+
+  it("allows a regular user with a plan", () => {
+    assert.equal(
+      refusesWithoutPlan({ id: "u1", type: "regular" }, "starter"),
+      false
+    );
+  });
+
+  it("leaves guests and signed-out requests to the route", () => {
+    assert.equal(refusesWithoutPlan({ id: "g1", type: "guest" }, null), false);
+    assert.equal(refusesWithoutPlan(undefined, null), false);
   });
 });

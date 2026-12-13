@@ -1,5 +1,6 @@
 import type { NextRequest } from "next/server";
 import { auth } from "@/app/(auth)/auth";
+import { planDenial } from "@/lib/billing/plan-denial";
 import { deleteAllChatsByUserId, getChatsByUserId } from "@/lib/db/queries";
 import { YedError } from "@/lib/errors";
 
@@ -21,6 +22,10 @@ export async function GET(request: NextRequest) {
   }
 
   const session = await auth();
+  const denial = await planDenial(session);
+  if (denial) {
+    return denial;
+  }
 
   if (!session?.user) {
     return new YedError("unauthorized:chat").toResponse();
@@ -38,6 +43,10 @@ export async function GET(request: NextRequest) {
 
 export async function DELETE() {
   const session = await auth();
+  const denial = await planDenial(session);
+  if (denial) {
+    return denial;
+  }
 
   if (!session?.user) {
     return new YedError("unauthorized:chat").toResponse();
