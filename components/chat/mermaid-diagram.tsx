@@ -90,12 +90,22 @@ export function MermaidDiagram({
     left: number;
     top: number;
   } | null>(null);
+  // Every active touch or mouse pointer on the full-screen view, for pinch and pan.
+  const pointers = useRef(new Map<number, { x: number; y: number }>());
+  const pinch = useRef<{ distance: number; zoom: number } | null>(null);
+  const zoomRef = useRef(zoom);
+  const [wide, setWide] = useState(false);
+  const frameObserver = useRef<ResizeObserver | null>(null);
 
   useEffect(() => {
     if (result.status === "ready") {
       setLastSvg(result.svg);
     }
   }, [result]);
+
+  useEffect(() => {
+    zoomRef.current = zoom;
+  }, [zoom]);
 
   const openDiagram = useCallback(() => {
     setZoom(1);
@@ -111,30 +121,98 @@ export function MermaidDiagram({
   );
   const fit = useCallback(() => setZoom(1), []);
 
-  const startPan = useCallback((event: React.PointerEvent<HTMLDivElement>) => {
+  const distanceBetween = useCallback((): number => {
+    const [first, second] = [...pointers.current.values()];
+    return first && second
+      ? Math.hypot(second.x - first.x, second.y - first.y)
+      : 0;
+  }, []);
+
+  const startPan = useCallback(
+    (event: React.PointerEvent<HTMLDivElement>) => {
+      const box = viewport.current;
+      if (!box) {
+        return;
+      }
+      pointers.current.set(event.pointerId, {
+        x: event.clientX,
+        y: event.clientY,
+      });
+      box.setPointerCapture(event.pointerId);
+      if (pointers.current.size === 2) {
+        // A second finger starts a pinch, and stops the pan.
+        pinch.current = { distance: distanceBetween(), zoom: zoomRef.current };
+        drag.current = null;
+        return;
+      }
+      drag.current = {
+        left: box.scrollLeft,
+        top: box.scrollTop,
+        x: event.clientX,
+        y: event.clientY,
+      };
+    },
+    [distanceBetween]
+  );
+
+  const movePan = useCallback(
+    (event: React.PointerEvent<HTMLDivElement>) => {
+      const box = viewport.current;
+      const current = pointers.current.get(event.pointerId);
+      if (!box || !current) {
+        return;
+      }
+      current.x = event.clientX;
+      current.y = event.clientY;
+      if (pinch.current && pointers.current.size >= 2) {
+        const ratio = distanceBetween() / (pinch.current.distance || 1);
+        setZoom(clampZoom(pinch.current.zoom * ratio));
+        return;
+      }
+      const start = drag.current;
+      if (!start) {
+        return;
+      }
+      box.scrollLeft = start.left - (event.clientX - start.x);
+      box.scrollTop = start.top - (event.clientY - start.y);
+    },
+    [distanceBetween]
+  );
+
+  const endPan = useCallback((event: React.PointerEvent<HTMLDivElement>) => {
+    pointers.current.delete(event.pointerId);
+    pinch.current = null;
+    const [remaining] = [...pointers.current.entries()];
     const box = viewport.current;
-    if (!box) {
+    if (remaining && box) {
+      // One finger is still down after a pinch: carry on panning from where it is.
+      const [, point] = remaining;
+      drag.current = {
+        left: box.scrollLeft,
+        top: box.scrollTop,
+        x: point.x,
+        y: point.y,
+      };
+    } else if (!remaining) {
+      drag.current = null;
+    }
+  }, []);
+
+  // Wide diagrams are noticed once drawn, so a hint can point to the full-screen view.
+  const frameRef = useCallback((node: HTMLDivElement | null) => {
+    frameObserver.current?.disconnect();
+    frameObserver.current = null;
+    if (!node) {
       return;
     }
-    drag.current = {
-      left: box.scrollLeft,
-      top: box.scrollTop,
-      x: event.clientX,
-      y: event.clientY,
-    };
-    box.setPointerCapture(event.pointerId);
-  }, []);
-  const movePan = useCallback((event: React.PointerEvent<HTMLDivElement>) => {
-    const box = viewport.current;
-    const start = drag.current;
-    if (!box || !start) {
-      return;
+    const check = () => setWide(node.scrollWidth > node.clientWidth + 1);
+    const observer = new ResizeObserver(check);
+    observer.observe(node);
+    if (node.firstElementChild) {
+      observer.observe(node.firstElementChild);
     }
-    box.scrollLeft = start.left - (event.clientX - start.x);
-    box.scrollTop = start.top - (event.clientY - start.y);
-  }, []);
-  const endPan = useCallback(() => {
-    drag.current = null;
+    frameObserver.current = observer;
+    check();
   }, []);
 
   // Streaming: a half-written source has not drawn yet, so keep the last complete drawing.
@@ -181,13 +259,25 @@ export function MermaidDiagram({
           <Maximize2Icon className="size-3.5" />
         </Button>
       </div>
-      <div className="w-full min-w-0 overflow-x-auto overflow-y-hidden rounded-lg border border-border/60 bg-card p-3">
+      <div
+        className="w-full min-w-0 overflow-x-auto overflow-y-hidden rounded-lg border border-border/60 bg-card p-3"
+        ref={frameRef}
+      >
         <div
           className="flex min-w-full justify-center [&_svg]:block [&_svg]:h-auto [&_svg]:max-w-none"
           // biome-ignore lint/security/noDangerouslySetInnerHtml: Mermaid strict mode returns sanitised SVG
           dangerouslySetInnerHTML={{ __html: svg }}
         />
       </div>
+      {wide ? (
+        <button
+          className="self-start text-muted-foreground text-xs underline-offset-2 hover:underline"
+          onClick={openDiagram}
+          type="button"
+        >
+          Wide diagram. Tap to expand.
+        </button>
+      ) : null}
 
       <Dialog onOpenChange={setExpanded} open={expanded}>
         <DialogContent
