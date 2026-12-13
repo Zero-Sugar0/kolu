@@ -197,6 +197,30 @@ export async function notifyStep(missionId: string, text: string) {
 
 // Runs an approved action. Held while the mission is paused, so the owner's
 // pause is respected even after they approve.
+// Called when an approval could not be claimed. A row still marked "sending" means an
+// earlier run stopped after the send began. It is marked unknown and never sent again.
+export async function resolveUnclaimedApproval(
+  approvalId: string,
+  mission: { id: string; title: string; userId: string },
+  toolName: string
+) {
+  const current = await getApproval(approvalId);
+  if (current?.status !== "sending") {
+    return { status: "skipped" as const };
+  }
+  await finishApprovalSend(
+    approvalId,
+    "unknown",
+    "The send was interrupted and may or may not have happened. It was not repeated."
+  );
+  await notifyOwner({
+    missionId: mission.id,
+    text: `${mission.title}: ${toolName || "An approved action"} was interrupted, so it was not repeated. Check the app before doing it again.`,
+    userId: mission.userId,
+  });
+  return { status: "unknown" as const };
+}
+
 export async function executeApprovedActionStep(approvalId: string) {
   const approval = await getApproval(approvalId);
   // An approval the agent requested outside a mission has no run to resume here.
@@ -244,21 +268,7 @@ export async function executeApprovedActionStep(approvalId: string) {
   // send began, so it is marked unknown and never sent again.
   const claimed = await claimApprovalForSend(approvalId);
   if (!claimed) {
-    const current = await getApproval(approvalId);
-    if (current?.status !== "sending") {
-      return { status: "skipped" as const };
-    }
-    await finishApprovalSend(
-      approvalId,
-      "unknown",
-      "The send was interrupted and may or may not have happened. It was not repeated."
-    );
-    await notifyOwner({
-      missionId: mission.id,
-      text: `${mission.title}: ${toolName || "An approved action"} was interrupted, so it was not repeated. Check the app before doing it again.`,
-      userId: mission.userId,
-    });
-    return { status: "unknown" as const };
+    return resolveUnclaimedApproval(approvalId, mission, toolName);
   }
 
   try {

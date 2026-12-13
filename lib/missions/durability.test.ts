@@ -5,11 +5,10 @@ import { db } from "@/lib/db/queries";
 import { mission, missionApproval } from "@/lib/db/schema";
 import {
   beginCycleStep,
-  executeApprovedActionStep,
   failMissionStep,
+  resolveUnclaimedApproval,
 } from "@/lib/missions/steps";
 import {
-  claimApprovalForSend,
   createApproval,
   createMission,
   getMission,
@@ -81,15 +80,23 @@ describe("mission run ownership", { skip: !hasDatabase }, () => {
       summary: "Test send",
       userId,
     });
-    // Only an approved action can be claimed for sending. The owner approves first.
+    // An earlier run marked it "sending" and then stopped.
     await db
       .update(missionApproval)
-      .set({ status: "approved" })
+      .set({ status: "sending" })
       .where(eq(missionApproval.id, approval.id));
-    assert.equal(await claimApprovalForSend(approval.id), true);
-    const outcome = await executeApprovedActionStep(approval.id);
+    const owner = { id: missionId, title: "Ownership test", userId };
+    const outcome = await resolveUnclaimedApproval(
+      approval.id,
+      owner,
+      "send_test"
+    );
     assert.equal(outcome.status, "unknown");
-    const again = await executeApprovedActionStep(approval.id);
+    const again = await resolveUnclaimedApproval(
+      approval.id,
+      owner,
+      "send_test"
+    );
     assert.equal(again.status, "skipped");
   });
 });
