@@ -8,7 +8,7 @@ import {
   ZoomOutIcon,
 } from "lucide-react";
 import { useTheme } from "next-themes";
-import { useCallback, useEffect, useId, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { CodeBlock, CodeBlockContent } from "@/components/ui/code-block";
 import {
@@ -17,62 +17,44 @@ import {
   DialogDescription,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { clampZoom, mermaidConfig, ZOOM_STEP } from "@/lib/chat/mermaid-theme";
 
-// Renders a Mermaid diagram as a clean, frameless figure. The inline view fits
-// the message width. Expand opens the same diagram full screen with zoom.
+// A Mermaid diagram in the chat. Inline, it keeps its natural size inside a frame that scrolls
+// sideways, so labels stay readable. Expand opens it full screen, with fit, zoom and drag to pan.
+// While the diagram is still being written, the last complete drawing stays on screen.
 
-type MermaidOptions = NonNullable<Parameters<typeof mermaid.getMermaid>[0]>;
+const SETTLE_MS = 350;
+
 type RenderState =
   | { status: "loading" }
   | { status: "ready"; svg: string }
   | { status: "error" };
 
-const MIN_ZOOM = 0.5;
-const MAX_ZOOM = 3;
-const ZOOM_STEP = 0.25;
+// The source, once it has stopped changing for a moment. Streaming text changes on every token,
+// so drawing waits for it to settle.
+function useSettled(value: string, ms: number): string {
+  const [settled, setSettled] = useState(value);
+  useEffect(() => {
+    const timer = window.setTimeout(() => setSettled(value), ms);
+    return () => window.clearTimeout(timer);
+  }, [value, ms]);
+  return settled;
+}
 
-export function MermaidDiagram({
-  source,
-  title,
-}: {
-  source: string;
-  title?: string;
-}) {
+function useDrawing(source: string, dark: boolean): RenderState {
   const reactId = useId().replace(/[^a-zA-Z0-9]/g, "");
-  const { resolvedTheme } = useTheme();
   const [result, setResult] = useState<RenderState>({ status: "loading" });
-  const [expanded, setExpanded] = useState(false);
-  const [zoom, setZoom] = useState(1);
-  const openDiagram = useCallback(() => {
-    setZoom(1);
-    setExpanded(true);
-  }, []);
-  const zoomIn = useCallback(
-    () => setZoom((value) => Math.min(MAX_ZOOM, value + ZOOM_STEP)),
-    []
-  );
-  const zoomOut = useCallback(
-    () => setZoom((value) => Math.max(MIN_ZOOM, value - ZOOM_STEP)),
-    []
-  );
-  const resetZoom = useCallback(() => setZoom(1), []);
-
+  const drawings = useRef(0);
   useEffect(() => {
     let cancelled = false;
-    const config: MermaidOptions = {
-      fontFamily: "inherit",
-      securityLevel: "strict",
-      startOnLoad: false,
-      suppressErrorRendering: true,
-      theme: resolvedTheme === "dark" ? "dark" : "default",
-    };
-    setResult({ status: "loading" });
+    drawings.current += 1;
+    const id = `mmd${reactId}${drawings.current}`;
     mermaid
-      .getMermaid(config)
-      .render(`mmd${reactId}${Date.now()}`, source)
-      .then(({ svg: rendered }) => {
+      .getMermaid(mermaidConfig(dark))
+      .render(id, source)
+      .then(({ svg }) => {
         if (!cancelled) {
-          setResult({ status: "ready", svg: rendered });
+          setResult({ status: "ready", svg });
         }
       })
       .catch(() => {
@@ -83,17 +65,80 @@ export function MermaidDiagram({
     return () => {
       cancelled = true;
     };
-  }, [source, resolvedTheme, reactId]);
+  }, [source, dark, reactId]);
+  return result;
+}
 
-  if (result.status === "loading") {
-    return (
-      <p className="animate-pulse py-2 text-sm text-muted-foreground">
-        Drawing diagram…
-      </p>
-    );
-  }
+export function MermaidDiagram({
+  source,
+  title,
+}: {
+  source: string;
+  title?: string;
+}) {
+  const { resolvedTheme } = useTheme();
+  const dark = resolvedTheme === "dark";
+  const settled = useSettled(source, SETTLE_MS);
+  const result = useDrawing(settled, dark);
+  const [lastSvg, setLastSvg] = useState<string | null>(null);
+  const [expanded, setExpanded] = useState(false);
+  const [zoom, setZoom] = useState(1);
+  const viewport = useRef<HTMLDivElement>(null);
+  const drag = useRef<{
+    x: number;
+    y: number;
+    left: number;
+    top: number;
+  } | null>(null);
 
-  if (result.status === "error") {
+  useEffect(() => {
+    if (result.status === "ready") {
+      setLastSvg(result.svg);
+    }
+  }, [result]);
+
+  const openDiagram = useCallback(() => {
+    setZoom(1);
+    setExpanded(true);
+  }, []);
+  const zoomIn = useCallback(
+    () => setZoom((value) => clampZoom(value + ZOOM_STEP)),
+    []
+  );
+  const zoomOut = useCallback(
+    () => setZoom((value) => clampZoom(value - ZOOM_STEP)),
+    []
+  );
+  const fit = useCallback(() => setZoom(1), []);
+
+  const startPan = useCallback((event: React.PointerEvent<HTMLDivElement>) => {
+    const box = viewport.current;
+    if (!box) {
+      return;
+    }
+    drag.current = {
+      left: box.scrollLeft,
+      top: box.scrollTop,
+      x: event.clientX,
+      y: event.clientY,
+    };
+    box.setPointerCapture(event.pointerId);
+  }, []);
+  const movePan = useCallback((event: React.PointerEvent<HTMLDivElement>) => {
+    const box = viewport.current;
+    const start = drag.current;
+    if (!box || !start) {
+      return;
+    }
+    box.scrollLeft = start.left - (event.clientX - start.x);
+    box.scrollTop = start.top - (event.clientY - start.y);
+  }, []);
+  const endPan = useCallback(() => {
+    drag.current = null;
+  }, []);
+
+  // Streaming: a half-written source has not drawn yet, so keep the last complete drawing.
+  if (result.status === "error" && source === settled) {
     return (
       <div className="flex flex-col gap-2">
         <p className="text-xs text-muted-foreground">
@@ -106,16 +151,25 @@ export function MermaidDiagram({
     );
   }
 
-  const { svg } = result;
+  const svg = result.status === "ready" ? result.svg : lastSvg;
+  if (!svg) {
+    return (
+      <p className="animate-pulse py-2 text-sm text-muted-foreground">
+        Drawing diagram…
+      </p>
+    );
+  }
 
   return (
     <figure className="flex w-full min-w-0 flex-col gap-1">
-      {title ? (
-        <figcaption className="text-sm font-semibold text-foreground">
-          {title}
-        </figcaption>
-      ) : null}
-      <div className="flex justify-end">
+      <div className="flex min-w-0 items-center justify-between gap-2">
+        {title ? (
+          <figcaption className="min-w-0 truncate text-sm font-semibold text-foreground">
+            {title}
+          </figcaption>
+        ) : (
+          <span />
+        )}
         <Button
           aria-label="Expand diagram"
           onClick={openDiagram}
@@ -127,11 +181,13 @@ export function MermaidDiagram({
           <Maximize2Icon className="size-3.5" />
         </Button>
       </div>
-      <div
-        className="w-full min-w-0 overflow-x-auto [&_svg]:mx-auto [&_svg]:block [&_svg]:h-auto [&_svg]:max-w-full"
-        // biome-ignore lint/security/noDangerouslySetInnerHtml: Mermaid strict mode returns sanitised SVG
-        dangerouslySetInnerHTML={{ __html: svg }}
-      />
+      <div className="w-full min-w-0 overflow-x-auto overflow-y-hidden rounded-lg border border-border/60 bg-card p-3">
+        <div
+          className="flex min-w-full justify-center [&_svg]:block [&_svg]:h-auto [&_svg]:max-w-none"
+          // biome-ignore lint/security/noDangerouslySetInnerHtml: Mermaid strict mode returns sanitised SVG
+          dangerouslySetInnerHTML={{ __html: svg }}
+        />
+      </div>
 
       <Dialog onOpenChange={setExpanded} open={expanded}>
         <DialogContent
@@ -144,14 +200,13 @@ export function MermaidDiagram({
                 {title ?? "Diagram"}
               </DialogTitle>
               <DialogDescription className="sr-only">
-                Full-screen view of the diagram. Use the zoom controls to
-                inspect details.
+                Drag to pan. Use the controls to zoom or fit the diagram.
               </DialogDescription>
             </div>
             <div className="flex shrink-0 items-center gap-1">
               <Button
                 aria-label="Zoom out"
-                disabled={zoom <= MIN_ZOOM}
+                disabled={zoom <= 0.5}
                 onClick={zoomOut}
                 size="icon-sm"
                 type="button"
@@ -164,7 +219,7 @@ export function MermaidDiagram({
               </span>
               <Button
                 aria-label="Zoom in"
-                disabled={zoom >= MAX_ZOOM}
+                disabled={zoom >= 4}
                 onClick={zoomIn}
                 size="icon-sm"
                 type="button"
@@ -173,17 +228,26 @@ export function MermaidDiagram({
                 <ZoomInIcon className="size-4" />
               </Button>
               <Button
-                aria-label="Reset zoom"
-                onClick={resetZoom}
-                size="icon-sm"
+                aria-label="Fit to screen"
+                onClick={fit}
+                size="sm"
                 type="button"
                 variant="ghost"
               >
                 <RotateCcwIcon className="size-4" />
+                <span className="hidden sm:inline">Fit</span>
               </Button>
             </div>
           </div>
-          <div className="min-h-0 flex-1 overflow-auto p-4">
+          <div
+            className="min-h-0 flex-1 cursor-grab touch-none overflow-auto p-4 active:cursor-grabbing"
+            onPointerCancel={endPan}
+            onPointerDown={startPan}
+            onPointerLeave={endPan}
+            onPointerMove={movePan}
+            onPointerUp={endPan}
+            ref={viewport}
+          >
             <div
               className="mx-auto [&_svg]:block [&_svg]:h-auto [&_svg]:max-w-none"
               // biome-ignore lint/security/noDangerouslySetInnerHtml: Mermaid strict mode returns sanitised SVG
