@@ -29,8 +29,8 @@ async function makeUser(plan: string | null) {
       ${`credit-${now}-${Math.random()}@example.test`},
       ${plan},
       ${plan ? "active" : null},
-      ${new Date(now - 10 * DAY_MS)},
-      ${new Date(now + 20 * DAY_MS)}
+      ${new Date(now - 10 * DAY_MS).toISOString()}::timestamptz,
+      ${new Date(now + 20 * DAY_MS).toISOString()}::timestamptz
     )
     RETURNING id
   `) as unknown as Promise<{ id: string }[]>
