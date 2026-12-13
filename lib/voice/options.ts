@@ -420,6 +420,9 @@ export const VOICE_OPTIONS: readonly VoiceOption[] = [
   },
 ];
 
+// The brains a call can use. Each model name and provider type must match Deepgram's
+// managed list (GET /v1/agent/settings/think/models). Deepgram hosts these models, so
+// no provider key is sent with a call. Checked by lib/voice/think-options.test.ts.
 export const THINK_OPTIONS = [
   {
     description: "Fast and steady on the phone. Recommended.",
@@ -428,46 +431,52 @@ export const THINK_OPTIONS = [
     provider: "anthropic",
   },
   {
+    description: "Fast, and already proven on calls.",
+    label: "Claude Haiku 4.5",
+    model: "claude-haiku-4-5",
+    provider: "anthropic",
+  },
+  {
     description: "Balanced quality and speed for longer calls.",
     label: "Claude Sonnet 4.6",
-    model: "anthropic/claude-sonnet-4.6",
-    provider: "open_ai",
+    model: "claude-sonnet-4-6",
+    provider: "anthropic",
   },
   {
     description: "Stronger reasoning for complex calls.",
     label: "Claude Sonnet 5.5",
-    model: "anthropic/claude-sonnet-5.5",
+    model: "claude-sonnet-5-5",
+    provider: "anthropic",
+  },
+  {
+    description: "Fast, low latency.",
+    label: "GPT-4.1 mini",
+    model: "gpt-4.1-mini",
     provider: "open_ai",
   },
   {
-    description: "Reasoning model with tool calling for calls.",
-    label: "DeepSeek V4.1 Flash",
-    model: "deepseek/deepseek-v4.1-flash-1017",
-    provider: "open_ai",
-  },
-  {
-    description: "Google's lightweight, fast model.",
-    label: "Gemini 3.5 Flash Lite",
-    model: "google/gemini-3.5-flash-lite",
-    provider: "open_ai",
-  },
-  {
-    description: "OpenAI's efficient model for focused tasks.",
+    description: "OpenAI's efficient model for focused calls.",
     label: "GPT-6 Luna",
-    model: "openai/gpt-6-luna",
+    model: "gpt-6-luna",
     provider: "open_ai",
   },
   {
     description: "OpenAI's model for capable everyday calls.",
     label: "GPT-6.1 Terra",
-    model: "openai/gpt-6.1-terra",
+    model: "gpt-6.1-terra",
     provider: "open_ai",
   },
   {
-    description: "NVIDIA's multimodal model.",
-    label: "Nemotron 3.5 Super VL",
-    model: "nvidia/nemotron-3.5-super-vl",
-    provider: "open_ai",
+    description: "Google's lightweight, fast model.",
+    label: "Gemini 3.5 Flash Lite",
+    model: "gemini-3.5-flash-lite",
+    provider: "google",
+  },
+  {
+    description: "NVIDIA's lightweight model.",
+    label: "Nemotron 3.5 Lightning",
+    model: "nvidia/nemotron-3.5-lightning-30b-a3b",
+    provider: "nvidia",
   },
 ] as const;
 
