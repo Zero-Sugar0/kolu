@@ -47,8 +47,32 @@ export function SlackIcon({ className }: { className?: string }) {
   );
 }
 
-// The mark for a messaging channel. iMessage uses the message icon; Slack and
-// Telegram use their own logos.
+// The iMessage mark, drawn in the app's own style: a speech bubble with three dots, in the
+// current text colour so it follows light and dark mode. It is not Apple's logo.
+export function IMessageIcon({ className }: { className?: string }) {
+  return (
+    <svg
+      aria-label="iMessage"
+      className={className}
+      fill="none"
+      role="img"
+      stroke="currentColor"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      strokeWidth={1.75}
+      viewBox="0 0 24 24"
+    >
+      <title>iMessage</title>
+      <path d="M12 4.5c-4.14 0-7.5 2.9-7.5 6.5 0 1.9.95 3.6 2.45 4.75L6 19.5l3.3-1.5c.85.25 1.75.4 2.7.4 4.14 0 7.5-2.9 7.5-6.5S16.14 4.5 12 4.5Z" />
+      <circle cx="8.75" cy="11" fill="currentColor" r="0.6" stroke="none" />
+      <circle cx="12" cy="11" fill="currentColor" r="0.6" stroke="none" />
+      <circle cx="15.25" cy="11" fill="currentColor" r="0.6" stroke="none" />
+    </svg>
+  );
+}
+
+// The mark for a messaging channel. iMessage has its own mark; WhatsApp uses the message icon;
+// Slack and Telegram use their own logos.
 export function ChannelIcon({
   className,
   provider,
@@ -59,7 +83,10 @@ export function ChannelIcon({
   if (provider === "telegram") {
     return <TelegramIcon className={className} />;
   }
-  if (provider === "imessage" || provider === "whatsapp") {
+  if (provider === "imessage") {
+    return <IMessageIcon className={className} />;
+  }
+  if (provider === "whatsapp") {
     return <MessageCircleIcon className={className} />;
   }
   return <SlackIcon className={className} />;
