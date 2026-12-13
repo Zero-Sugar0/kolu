@@ -404,6 +404,7 @@ function PureArtifact({
                   isCurrentVersion={isCurrentVersion}
                   metadata={metadata}
                   mode={mode}
+                  onSaveContent={saveContent}
                   setMetadata={setMetadata}
                 />
               }

@@ -12,7 +12,9 @@ export type ArtifactActionContext<M = any> = {
   isCurrentVersion: boolean;
   mode: "edit" | "diff";
   metadata: M;
+  onSaveContent: (updatedContent: string, debounce: boolean) => void;
   setMetadata: Dispatch<SetStateAction<M>>;
+  title: string;
 };
 
 type ArtifactAction<M = any> = {
