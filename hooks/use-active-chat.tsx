@@ -24,6 +24,7 @@ import { toast } from "@/components/chat/toast";
 import type { VisibilityType } from "@/components/chat/visibility-selector";
 import { useAutoResume } from "@/hooks/use-auto-resume";
 import { DEFAULT_CHAT_MODEL } from "@/lib/ai/models";
+import { billingRefusalFrom } from "@/lib/billing/chat-refusal";
 import type { Vote } from "@/lib/db/schema";
 import { YedError } from "@/lib/errors";
 import type { ChatMessage, WaitingStatusData } from "@/lib/types";
@@ -137,6 +138,17 @@ export function ActiveChatProvider({ children }: { children: ReactNode }) {
     },
     onError: (error) => {
       const message = error.message || "";
+      // A billing refusal: say why, and link to billing where the owner can fix it.
+      const billing = billingRefusalFrom(message);
+      if (billing) {
+        setResponseErrorMessage(billing.message);
+        toast({
+          action: { href: "/billing", label: "Go to billing" },
+          description: billing.message,
+          type: "error",
+        });
+        return;
+      }
       const isCreditCardError = message.includes(
         "AI Gateway requires a valid credit card on file to service requests"
       );

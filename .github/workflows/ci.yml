@@ -42,6 +42,8 @@ jobs:
             echo "::warning::MISSION_TEST_DATABASE_URL is not set; skipping the database mission test"
             exit 0
           fi
+          # Bring the branch database up to date first, so the tests never run against an old schema.
+          POSTGRES_URL="$MISSION_TEST_DATABASE_URL" pnpm exec tsx lib/db/migrate.ts
           POSTGRES_URL="$MISSION_TEST_DATABASE_URL" pnpm exec tsx --conditions=react-server --test lib/missions/durability.test.ts lib/billing/credits.test.ts
       - run: pnpm test:voice
       - run: pnpm test:apps

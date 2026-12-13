@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { toast as sonnerToast } from "sonner";
 import { cn } from "@/lib/utils";
@@ -12,12 +13,17 @@ const iconsByType: Record<"success" | "error", ReactNode> = {
 
 export function toast(props: Omit<ToastProps, "id">) {
   return sonnerToast.custom((id) => (
-    <Toast description={props.description} id={id} type={props.type} />
+    <Toast
+      action={props.action}
+      description={props.description}
+      id={id}
+      type={props.type}
+    />
   ));
 }
 
 function Toast(props: ToastProps) {
-  const { id, type, description } = props;
+  const { id, type, description, action } = props;
 
   const descriptionRef = useRef<HTMLDivElement>(null);
   const [multiLine, setMultiLine] = useState(false);
@@ -60,8 +66,18 @@ function Toast(props: ToastProps) {
         >
           {iconsByType[type]}
         </div>
-        <div className="text-sm text-foreground" ref={descriptionRef}>
-          {description}
+        <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1">
+          <div className="text-sm text-foreground" ref={descriptionRef}>
+            {description}
+          </div>
+          {action ? (
+            <Link
+              className="shrink-0 font-medium text-sm underline underline-offset-4"
+              href={action.href}
+            >
+              {action.label}
+            </Link>
+          ) : null}
         </div>
       </div>
     </div>
@@ -72,4 +88,5 @@ type ToastProps = {
   id: string | number;
   type: "success" | "error";
   description: string;
+  action?: { href: string; label: string };
 };
