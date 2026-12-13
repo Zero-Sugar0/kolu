@@ -4,7 +4,6 @@ import { codeDocumentHandler } from "@/artifacts/code/server";
 import { reportDocumentHandler } from "@/artifacts/report/server";
 import { sheetDocumentHandler } from "@/artifacts/sheet/server";
 import { textDocumentHandler } from "@/artifacts/text/server";
-import { webDocumentHandler } from "@/artifacts/web/server";
 import type { ArtifactKind } from "@/components/chat/artifact";
 import { saveDocument } from "../db/queries";
 import type { Document } from "../db/schema";
@@ -93,13 +92,6 @@ export const documentHandlersByArtifactKind: DocumentHandler[] = [
   codeDocumentHandler,
   sheetDocumentHandler,
   reportDocumentHandler,
-  webDocumentHandler,
 ];
 
-export const artifactKinds = [
-  "text",
-  "code",
-  "sheet",
-  "report",
-  "web",
-] as const;
+export const artifactKinds = ["text", "code", "sheet", "report"] as const;

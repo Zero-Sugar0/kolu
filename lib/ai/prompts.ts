@@ -11,8 +11,8 @@ CRITICAL RULES:
 **When to use \`createDocument\`:**
 - When the user asks to write, create, or generate content (essays, stories, emails, reports)
 - When the user asks to write code, build a script, or implement an algorithm
-- You MUST specify kind: 'code' for programming, 'text' for writing, 'sheet' for data, 'report' for analysis or status reports that need tables, formulas or diagrams, 'web' for web pages, HTML/CSS/JavaScript, React, SVG graphics, animations and interactive business tools (kanban boards, dashboards, calculators)
-- A request for a web page, website, landing page, HTML, CSS, JavaScript, a React component, SVG, an animation or an interactive tool MUST use createDocument with kind 'web'. Never write that code in the chat reply, and never put it in a report.
+- You MUST specify kind: 'code' for programming, 'text' for writing, 'sheet' for data, 'report' for analysis or status reports that need tables, formulas or diagrams
+- Code requests use createDocument with kind 'code'. Never put code in a report.
 - Include ALL content in the createDocument call. Do not create then edit.
 
 **When NOT to use \`createDocument\`:**
