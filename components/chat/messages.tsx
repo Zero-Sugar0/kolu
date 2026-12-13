@@ -3,6 +3,7 @@ import { ArrowDownIcon } from "lucide-react";
 import { useCallback, useEffect, useRef } from "react";
 import { useMessages } from "@/hooks/use-messages";
 import type { Vote } from "@/lib/db/schema";
+import { latestMissionUpdateIds } from "@/lib/missions/card-rules";
 import type { ChatMessage } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { useDataStream } from "./data-stream-provider";
@@ -65,6 +66,7 @@ function PureMessages({
     scrollToBottom("smooth");
   }, [scrollToBottom]);
 
+  const latestMissionUpdates = latestMissionUpdateIds(messages);
   return (
     <div className="relative flex-1 bg-background">
       {messages.length === 0 && !isLoading && (
@@ -85,6 +87,7 @@ function PureMessages({
             <PreviewMessage
               addToolApprovalResponse={addToolApprovalResponse}
               chatId={chatId}
+              isLatestMissionUpdate={latestMissionUpdates.has(message.id)}
               isLoading={
                 status === "streaming" && messages.length - 1 === index
               }
