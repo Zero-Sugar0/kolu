@@ -38,11 +38,12 @@ import {
   CHUSKY_ENABLED,
   CHUSKY_GUIDE,
 } from "@/lib/ai/tools/chuskybrowser/for-user";
-import { creditCostFor } from "@/lib/billing/credit-rules";
+import { GUEST_MODEL_IDS } from "@/lib/billing/access-rules";
 import {
   checkChatCredits,
-  creditStatus,
-  spendCredits,
+  releaseCredits,
+  reserveCredits,
+  stepCreditsFor,
 } from "@/lib/billing/credits";
 import { entitledPlanFor } from "@/lib/billing/subscriptions";
 import {
@@ -132,11 +133,18 @@ export async function POST(request: Request) {
       return new YedError("unauthorized:chat").toResponse();
     }
 
-    const chatModel = allowedModelIds.has(selectedChatModel)
-      ? selectedChatModel
-      : DEFAULT_CHAT_MODEL;
-
     const userType: UserType = session.user.type;
+    // Guests choose only from the guest list. Anything else falls back to the first
+    // guest model, so a guest is never sent to a model the gate refuses.
+    let chatModel = DEFAULT_CHAT_MODEL;
+    if (userType === "guest") {
+      chatModel = GUEST_MODEL_IDS.includes(selectedChatModel)
+        ? selectedChatModel
+        : GUEST_MODEL_IDS[0];
+    } else if (allowedModelIds.has(selectedChatModel)) {
+      chatModel = selectedChatModel;
+    }
+
     const plan =
       userType === "regular" ? await entitledPlanFor(session.user.id) : null;
     const hourlyLimit = maxMessagesPerHour(userType, plan);
@@ -154,14 +162,15 @@ export async function POST(request: Request) {
       ).toResponse();
     }
 
-    if (userType === "regular") {
-      const gate = await checkChatCredits({
-        modelId: chatModel,
-        userId: session.user.id,
-      });
-      if (!gate.ok) {
-        return new YedError(gate.code).toResponse();
-      }
+    // Guests get only the guest model list. Owners need an active plan, a model on it,
+    // and credits. This runs for every chat, so no path skips it.
+    const gate = await checkChatCredits({
+      modelId: chatModel,
+      userId: session.user.id,
+      userType,
+    });
+    if (!gate.ok) {
+      return new YedError(gate.code).toResponse();
     }
 
     const isToolApprovalFlow = Boolean(messages);
@@ -553,9 +562,10 @@ export async function POST(request: Request) {
         });
         const tools = withToolFinderFor(registeredTools, userType);
 
-        // Set when the owner cannot pay for another model step. The reply then ends
-        // after the step it has, so no step runs unpaid.
-        let outOfCredits = false;
+        // Credits reserved for the step about to run. Released if that step errors, so a
+        // failed step is not charged.
+        let pendingReservation: { credits: number; periodStart: Date } | null =
+          null;
         const result = streamText({
           // The client's Stop aborts this request, which stops the model call.
           abortSignal: request.signal,
@@ -619,6 +629,18 @@ export async function POST(request: Request) {
           onError({ error }) {
             stopWaitingStatus();
 
+            if (pendingReservation) {
+              const failed = pendingReservation;
+              pendingReservation = null;
+              releaseCredits({
+                credits: failed.credits,
+                periodStart: failed.periodStart,
+                userId: session.user.id,
+              }).catch((releaseError) =>
+                console.error("[chat] could not release credits", releaseError)
+              );
+            }
+
             const errorDetails =
               error && typeof error === "object"
                 ? (error as Record<string, unknown>)
@@ -637,19 +659,27 @@ export async function POST(request: Request) {
               url: errorDetails.url,
             });
           },
-          // Every model step is charged, including the steps that call tools, so a
-          // reply with many tool calls costs what it uses. A step that fails is not
-          // charged, because it does not finish.
-          onStepFinish: async () => {
-            if (userType !== "regular") {
-              return;
-            }
-            const cost = creditCostFor(chatModel) ?? 0;
-            await spendCredits({ credits: cost, userId: session.user.id });
-            const status = await creditStatus(session.user.id);
-            outOfCredits = status.left < cost;
+          // A step that finishes keeps its reserved credits. Every step is reserved
+          // before it runs, including steps that call tools.
+          onStepFinish: () => {
+            pendingReservation = null;
           },
           prepareStep: async (step) => {
+            if (userType === "regular") {
+              const credits = stepCreditsFor(chatModel);
+              const reservation = await reserveCredits({
+                credits,
+                userId: session.user.id,
+              });
+              if (!reservation.ok) {
+                // Throwing ends the reply before the model runs, so no step goes unpaid.
+                throw new Error(reservation.code);
+              }
+              pendingReservation = {
+                credits,
+                periodStart: reservation.periodStart,
+              };
+            }
             // Messages the person sent during this reply join the conversation
             // here, at the start of the next model step.
             const steered = await takeSteers({
@@ -677,7 +707,7 @@ export async function POST(request: Request) {
             };
           },
           providerOptions,
-          stopWhen: [isStepCount(12), () => outOfCredits],
+          stopWhen: [isStepCount(12)],
           telemetry: {
             functionId: "stream-text",
             isEnabled: isProductionEnvironment,

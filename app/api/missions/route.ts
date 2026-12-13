@@ -1,5 +1,7 @@
 import { z } from "zod";
 import { auth } from "@/app/(auth)/auth";
+import { entitledPlanFor } from "@/lib/billing/subscriptions";
+import { YedError } from "@/lib/errors";
 import { startMission } from "@/lib/missions/service";
 import { listMissions } from "@/lib/missions/store";
 
@@ -23,6 +25,9 @@ export async function POST(request: Request) {
   const session = await auth();
   if (!session?.user?.id) {
     return Response.json({ error: "unauthorized" }, { status: 401 });
+  }
+  if (!(await entitledPlanFor(session.user.id))) {
+    return new YedError("plan:chat").toResponse();
   }
   const parsed = createSchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) {

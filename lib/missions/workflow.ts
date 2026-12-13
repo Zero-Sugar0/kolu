@@ -71,6 +71,18 @@ function minutesDuration(count: number): Duration {
   return `${Math.max(1, Math.floor(count))}m` as Duration;
 }
 
+// Longest wait for a blocked cycle before it looks again. Without a plan there is no
+// reset date, so it looks daily. A reset further away is reached in daily steps.
+const MAX_BLOCKED_WAIT_MINUTES = 24 * 60;
+
+function minutesUntilRetry(resetsAt: string | null | undefined): number {
+  if (!resetsAt) {
+    return MAX_BLOCKED_WAIT_MINUTES;
+  }
+  const minutes = Math.ceil((Date.parse(resetsAt) - Date.now()) / 60_000);
+  return Math.min(Math.max(minutes, 1), MAX_BLOCKED_WAIT_MINUTES);
+}
+
 export async function runMission(context: WorkflowContext<MissionPayload>) {
   const { missionId, startCycle } = context.requestPayload;
 
@@ -149,6 +161,21 @@ export async function runMission(context: WorkflowContext<MissionPayload>) {
       () => runCycleStep(missionId, cycle),
       { retries: 1 }
     );
+
+    // Out of credits, or no plan: wait for the reset (a daily look without a plan), then
+    // go round again. The cycle number does not move, so the wait uses no cycle.
+    // A pause or stop during the wait is handled at the top of the loop.
+    if (result.blocked) {
+      const waited = await waitForSignal(
+        flow,
+        missionId,
+        minutesUntilRetry(result.resetsAt)
+      );
+      if (waited.type === "stop") {
+        return finishStopped(flow, missionId, waited.reason);
+      }
+      continue;
+    }
 
     // Approvals queued this cycle are settled first, even if the goal is done.
     for (const approvalId of result.approvalIds) {

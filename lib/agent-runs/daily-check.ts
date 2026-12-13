@@ -18,6 +18,7 @@ import { createBusinessTools } from "@/lib/ai/tools/business";
 import { createMemoryFileTools } from "@/lib/ai/tools/memory-files";
 import { createOwnerNotifyTools } from "@/lib/ai/tools/owner-notify";
 import { getConnectedToolkitSlugs } from "@/lib/apps";
+import { entitledPlanFor } from "@/lib/billing/subscriptions";
 import { listTasks } from "@/lib/business/store";
 import { db } from "@/lib/db/queries";
 import { user } from "@/lib/db/schema";
@@ -207,6 +208,9 @@ async function buildDigestText(userId: string, now: Date) {
 }
 
 async function reviewOwner(userId: string, now: Date, label: string) {
+  if (!(await entitledPlanFor(userId))) {
+    return false;
+  }
   const { approvals, dueSoon, overdue } = await openWork(userId, now);
   const connected = [...(await getConnectedToolkitSlugs(userId))];
   const hasWork =

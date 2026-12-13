@@ -1,6 +1,7 @@
 import { generateText, type ModelMessage, stepCountIs, streamText } from "ai";
 import { eq } from "drizzle-orm";
 import { getLanguageModel } from "@/lib/ai/providers";
+import { entitledPlanFor } from "@/lib/billing/subscriptions";
 import { db } from "@/lib/db/queries";
 import { meeting } from "@/lib/db/schema";
 import { agentBrief } from "@/lib/meetings/agent-brief";
@@ -55,6 +56,9 @@ export async function POST(
   }
   if (ENDED.includes(row.status)) {
     return new Response("Meeting has ended", { status: 409 });
+  }
+  if (!(await entitledPlanFor(row.userId))) {
+    return new Response("Choose a plan to use the agent", { status: 402 });
   }
 
   const body = (await request.json().catch(() => ({}))) as {

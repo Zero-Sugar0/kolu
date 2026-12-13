@@ -1,9 +1,9 @@
-import { badInput, currentOwner, unauthorized } from "@/lib/voice/api-auth";
+import { badInput, currentPlanOwner, unauthorized } from "@/lib/voice/api-auth";
 import { agentColumns, agentInputSchema } from "@/lib/voice/schemas";
 import { insertAgent, listAgents } from "@/lib/voice/store";
 
 export async function GET() {
-  const userId = await currentOwner();
+  const userId = await currentPlanOwner();
   if (!userId) {
     return unauthorized();
   }
@@ -11,7 +11,7 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
-  const userId = await currentOwner();
+  const userId = await currentPlanOwner();
   if (!userId) {
     return unauthorized();
   }

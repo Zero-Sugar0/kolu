@@ -5,6 +5,7 @@ import { and, eq } from "drizzle-orm";
 import { loadAgentContext } from "@/lib/ai/agent-context";
 import { DEFAULT_CHAT_MODEL } from "@/lib/ai/models";
 import { getLanguageModel } from "@/lib/ai/providers";
+import { entitledPlanFor } from "@/lib/billing/subscriptions";
 import { db } from "@/lib/db/queries";
 import { meeting, voiceCall } from "@/lib/db/schema";
 import { type FollowupPlan, followupPlanSchema } from "@/lib/followups/plan";
@@ -87,6 +88,9 @@ export async function planInteractionFollowup(
   userId: string,
   source: FollowupSource
 ): Promise<FollowupPlan | null> {
+  if (!(await entitledPlanFor(userId))) {
+    return null;
+  }
   const interaction = await readInteraction(userId, source);
   if (!interaction) {
     return null;

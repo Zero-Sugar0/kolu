@@ -1,4 +1,4 @@
-import { badInput, currentOwner, unauthorized } from "@/lib/voice/api-auth";
+import { badInput, currentPlanOwner, unauthorized } from "@/lib/voice/api-auth";
 import { outboundCallSchema } from "@/lib/voice/schemas";
 import { placeCall } from "@/lib/voice/service";
 
@@ -6,7 +6,7 @@ import { placeCall } from "@/lib/voice/service";
 // so this route cannot skip them. A refused call is still recorded, and the
 // response says why.
 export async function POST(request: Request) {
-  const userId = await currentOwner();
+  const userId = await currentPlanOwner();
   if (!userId) {
     return unauthorized();
   }

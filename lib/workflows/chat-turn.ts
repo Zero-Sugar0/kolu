@@ -5,10 +5,7 @@ import type { ChatToolContext } from "@/lib/ai/chat-tools";
 import { withToolFinderFor } from "@/lib/ai/guest-tools";
 import { formatModelError } from "@/lib/ai/model-errors";
 import { toolApprovalRules } from "@/lib/ai/tool-approvals";
-import {
-  creditChargeStep,
-  creditCheckStep,
-} from "@/lib/workflows/credit-steps";
+import { creditCheckStep } from "@/lib/workflows/credit-steps";
 import { takeSteersStep } from "@/lib/workflows/steer-steps";
 import {
   bridgeToolManifest,
@@ -61,16 +58,11 @@ export async function durableChatTurn(input: DurableChatInput) {
     // the next model step, the same as on the legacy path.
     // Each model step is checked against the credits left. A step that finds none
     // stops the turn.
-    onStepFinish: async () => {
-      await creditChargeStep({
-        modelId: input.context.modelId,
-        userId: input.context.userId,
-      });
-    },
     prepareStep: async ({ messages }) => {
       await creditCheckStep({
         modelId: input.context.modelId,
         userId: input.context.userId,
+        userType: input.context.userType,
       });
       const steered = await takeSteersStep({
         chatId: input.context.chatId,

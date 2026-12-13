@@ -1,9 +1,9 @@
-import { badInput, currentOwner, unauthorized } from "@/lib/voice/api-auth";
+import { badInput, currentPlanOwner, unauthorized } from "@/lib/voice/api-auth";
 import { doNotCallSchema } from "@/lib/voice/schemas";
 import { addDoNotCall, listDoNotCall } from "@/lib/voice/store";
 
 export async function GET() {
-  const userId = await currentOwner();
+  const userId = await currentPlanOwner();
   if (!userId) {
     return unauthorized();
   }
@@ -13,7 +13,7 @@ export async function GET() {
 // Adds a number the business must never call. Callers who say "stop calling"
 // should be added here, by the owner.
 export async function POST(request: Request) {
-  const userId = await currentOwner();
+  const userId = await currentPlanOwner();
   if (!userId) {
     return unauthorized();
   }

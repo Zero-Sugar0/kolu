@@ -1,6 +1,7 @@
 import "server-only";
 
 import { auth } from "@/app/(auth)/auth";
+import { entitledPlanFor } from "@/lib/billing/subscriptions";
 
 // The signed-in owner, or null. Guest sessions cannot use voice.
 export async function currentOwner(): Promise<string | null> {
@@ -9,6 +10,15 @@ export async function currentOwner(): Promise<string | null> {
     return null;
   }
   return session.user.id;
+}
+
+// An owner who may use the agent: signed in, not a guest, and on an active plan.
+export async function currentPlanOwner(): Promise<string | null> {
+  const userId = await currentOwner();
+  if (!userId) {
+    return null;
+  }
+  return (await entitledPlanFor(userId)) ? userId : null;
 }
 
 export function unauthorized() {

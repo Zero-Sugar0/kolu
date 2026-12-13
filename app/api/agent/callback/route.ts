@@ -12,6 +12,7 @@ import {
 import { createBusinessTools } from "@/lib/ai/tools/business";
 import { createMemoryFileTools } from "@/lib/ai/tools/memory-files";
 import { createSandboxTools } from "@/lib/ai/tools/sandbox";
+import { entitledPlanFor } from "@/lib/billing/subscriptions";
 import { armCalendarReminder } from "@/lib/calendar/service";
 import { postToOwnerChannel } from "@/lib/channels/owner-notify";
 import { saveMessages } from "@/lib/db/queries";
@@ -34,6 +35,9 @@ const CHECK_INSTRUCTIONS = `You are Yed, a business teammate. A timer you set ea
 Look at the current state with your tools (for example, the sandbox), then reply to the user with a short status update: what finished, what failed, and what should happen next. Only report what you actually observed. If you cannot check something, say so.`;
 
 async function runCheck(timer: AgentTimer): Promise<string> {
+  if (!(await entitledPlanFor(timer.userId))) {
+    throw new Error("Choose a plan to use the agent.");
+  }
   // Timer tools are left out so a check cannot schedule more checks.
   const tools = withToolFinder({
     ...createBusinessTools(timer.userId),

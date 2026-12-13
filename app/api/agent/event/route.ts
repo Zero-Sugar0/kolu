@@ -5,6 +5,7 @@ import { HookConflictError } from "workflow/errors";
 import { z } from "zod";
 import { MAX_EVENT_ATTEMPTS } from "@/lib/agent-events/service";
 import { resolveProactiveChatId } from "@/lib/agent-events/target";
+import { entitledPlanFor } from "@/lib/billing/subscriptions";
 import { db } from "@/lib/db/queries";
 import { composioTriggerEvent } from "@/lib/db/schema";
 import { durableEventTurn } from "@/lib/workflows/event-turn";
@@ -97,6 +98,17 @@ async function handler(request: Request) {
   }
 
   try {
+    if (!(await entitledPlanFor(claimed.userId))) {
+      await db
+        .update(composioTriggerEvent)
+        .set({
+          attempts: MAX_EVENT_ATTEMPTS,
+          status: "failed",
+          updatedAt: new Date(),
+        })
+        .where(eq(composioTriggerEvent.id, eventId));
+      return Response.json({ skipped: "no active plan" });
+    }
     const chatId = await resolveProactiveChatId(claimed.userId);
     const payload = claimed.payload as {
       metadata?: { toolkit_slug?: string };

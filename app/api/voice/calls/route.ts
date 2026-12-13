@@ -1,8 +1,8 @@
-import { currentOwner, unauthorized } from "@/lib/voice/api-auth";
+import { currentPlanOwner, unauthorized } from "@/lib/voice/api-auth";
 import { listAgents, listCalls, listPhoneNumbers } from "@/lib/voice/store";
 
 export async function GET() {
-  const userId = await currentOwner();
+  const userId = await currentPlanOwner();
   if (!userId) {
     return unauthorized();
   }

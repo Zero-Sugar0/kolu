@@ -1,0 +1,107 @@
+import assert from "node:assert/strict";
+import { after, describe, it } from "node:test";
+import { eq, inArray, sql } from "drizzle-orm";
+import {
+  creditStatus,
+  releaseCredits,
+  reserveCredits,
+} from "@/lib/billing/credits";
+import { db } from "@/lib/db/queries";
+import { chatCreditPeriod, user } from "@/lib/db/schema";
+
+// Reservation checks against a real database (POSTGRES_URL). They skip without one.
+const hasDatabase = Boolean(process.env.POSTGRES_URL);
+
+after(async () => {
+  await db.$client.end({ timeout: 5 });
+});
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+async function makeUser(plan: string | null) {
+  const now = Date.now();
+  const rows = (await db.execute(sql`
+    INSERT INTO "User" (email, "subscriptionPlan", "subscriptionStatus",
+      "subscriptionPeriodStartsAt", "subscriptionPeriodEndsAt")
+    VALUES (
+      ${`credit-${now}-${Math.random()}@example.test`},
+      ${plan},
+      ${plan ? "active" : null},
+      ${new Date(now - 10 * DAY_MS)},
+      ${new Date(now + 20 * DAY_MS)}
+    )
+    RETURNING id
+  `)) as unknown as { id: string }[];
+  return rows[0].id;
+}
+
+async function removeUsers(userIds: string[]) {
+  await db
+    .delete(chatCreditPeriod)
+    .where(inArray(chatCreditPeriod.userId, userIds));
+  await db.delete(user).where(inArray(user.id, userIds));
+}
+
+describe("chat credit reservations", { skip: !hasDatabase }, () => {
+  const userIds: string[] = [];
+
+  after(async () => {
+    await removeUsers(userIds);
+  });
+
+  it("never spends past the plan total, even under concurrency", async () => {
+    // Business has 5000 credits. Each reservation is 27, so 185 fit (4995). 250 are tried.
+    const userId = await makeUser("business");
+    userIds.push(userId);
+
+    const results = await Promise.all(
+      Array.from({ length: 250 }, () => reserveCredits({ credits: 27, userId }))
+    );
+    const accepted = results.filter((result) => result.ok).length;
+    assert.equal(accepted, 185);
+
+    const status = await creditStatus(userId);
+    assert.equal(status.used, 185 * 27);
+    assert.ok(status.left >= 0);
+    assert.ok(status.left < 27);
+  });
+
+  it("refuses a reservation for an owner with no plan, and writes nothing", async () => {
+    const userId = await makeUser(null);
+    userIds.push(userId);
+
+    const result = await reserveCredits({ credits: 1, userId });
+    assert.deepEqual(result, { code: "plan:chat", ok: false });
+
+    const rows = await db
+      .select({ used: chatCreditPeriod.used })
+      .from(chatCreditPeriod)
+      .where(eq(chatCreditPeriod.userId, userId));
+    assert.equal(rows.length, 0);
+  });
+
+  it("gives back a reservation, and never goes below zero", async () => {
+    const userId = await makeUser("growth");
+    userIds.push(userId);
+
+    const reserved = await reserveCredits({ credits: 7, userId });
+    assert.ok(reserved.ok);
+    if (!reserved.ok) {
+      return;
+    }
+
+    await releaseCredits({
+      credits: 7,
+      periodStart: reserved.periodStart,
+      userId,
+    });
+    assert.equal((await creditStatus(userId)).used, 0);
+
+    await releaseCredits({
+      credits: 7,
+      periodStart: reserved.periodStart,
+      userId,
+    });
+    assert.equal((await creditStatus(userId)).used, 0);
+  });
+});
