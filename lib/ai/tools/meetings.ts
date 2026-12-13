@@ -1,5 +1,6 @@
 import { tool } from "ai";
 import { z } from "zod";
+import { getMeetingAgent, listMeetingAgents } from "@/lib/meetings/agents";
 import {
   isMeetingModel,
   isMeetingVoice,
@@ -18,12 +19,45 @@ const defaultVoice = MEETING_VOICES[0].id;
 
 export function createMeetingTools(userId: string) {
   return {
+    meetingAgentList: tool({
+      description:
+        "List the meeting agents this business has created, with each one's name, role and apps. Use it before joining a meeting so you can pick the agent the owner wants.",
+      execute: async () => {
+        const agents = await listMeetingAgents(userId);
+        return {
+          agents: agents.map((agent) => ({
+            apps: agent.apps.map((app) => app.name),
+            id: agent.id,
+            name: agent.name,
+            role: agent.role,
+          })),
+        };
+      },
+      inputSchema: z.object({}),
+    }),
     meetingJoin: tool({
       description:
-        "Join a business meeting using a supported meeting URL. Creates Yed's live Deepgram voice agent. Only join when the user explicitly asks.",
-      execute: async ({ meetingUrl, botName, aiModel, voiceModel }) => {
+        "Join a business meeting using a supported meeting URL. Creates Yed's live Deepgram voice agent. Only join when the user explicitly asks. Pass agentId of the meeting agent the owner chose. Call meetingAgentList first to see the agents, and only use the one the owner names or agrees to. The agent's apps are the only apps it can use in the meeting. Without an agentId the meeting has no apps at all.",
+      execute: async ({
+        agentId,
+        meetingUrl,
+        botName,
+        aiModel,
+        voiceModel,
+      }) => {
         try {
+          let agent: Awaited<ReturnType<typeof getMeetingAgent>>;
+          if (agentId) {
+            agent = await getMeetingAgent(userId, agentId);
+            if (!agent) {
+              return {
+                error:
+                  "No meeting agent has that id. Call meetingAgentList and choose one from it.",
+              };
+            }
+          }
           const item = await createMeeting(userId, {
+            agentId: agent?.id ?? null,
             aiModel: isMeetingModel(aiModel) ? aiModel : defaultModel,
             botName,
             meetingUrl,
@@ -49,6 +83,7 @@ export function createMeetingTools(userId: string) {
         }
       },
       inputSchema: z.object({
+        agentId: z.uuid().optional(),
         aiModel: z.string().optional(),
         botName: z.string().max(100).optional(),
         meetingUrl: z.string().url(),

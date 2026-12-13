@@ -47,3 +47,17 @@ describe("renderAgentContext", () => {
     assert.ok(text.indexOf("Business facts") < text.indexOf("Now:"));
   });
 });
+
+describe("deletion rule", () => {
+  it("tells the agent never to delete, and to decline politely", async () => {
+    const agentRules = await import("@/lib/ai/agent-context");
+    assert.match(
+      agentRules.AGENT_CORE_RULES,
+      /never delete, remove or destroy/i
+    );
+    assert.match(
+      agentRules.AGENT_CORE_RULES,
+      /say politely that you cannot delete/i
+    );
+  });
+});

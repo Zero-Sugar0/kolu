@@ -4,7 +4,7 @@ import { getWorkflowMetadata, getWritable } from "workflow";
 import type { ChatToolContext } from "@/lib/ai/chat-tools";
 import { withToolFinderFor } from "@/lib/ai/guest-tools";
 import { formatModelError } from "@/lib/ai/model-errors";
-import { chuskyApprovalRules } from "@/lib/ai/tools/chuskybrowser/approval-rules";
+import { toolApprovalRules } from "@/lib/ai/tool-approvals";
 import { takeSteersStep } from "@/lib/workflows/steer-steps";
 import {
   bridgeToolManifest,
@@ -82,7 +82,7 @@ export async function durableChatTurn(input: DurableChatInput) {
     // No telemetry integration is registered. With telemetry on, the SDK
     // sends each error to a step, and a gateway error object cannot be stored.
     telemetry: { isEnabled: false },
-    toolApproval: chuskyApprovalRules,
+    toolApproval: toolApprovalRules,
     tools,
   });
 
