@@ -23,6 +23,7 @@ import { loadAgentContext } from "@/lib/ai/agent-context";
 import { DEFAULT_CHAT_MODEL } from "@/lib/ai/models";
 import { getLanguageModel } from "@/lib/ai/providers";
 import { createSendFileTool } from "@/lib/ai/tools/send-file";
+import { entitledPlanFor } from "@/lib/billing/subscriptions";
 import {
   attachmentName,
   isModelImageType,
@@ -265,6 +266,13 @@ async function handleChannelMessage(
   if (!(inboundText || hasAttachments)) {
     await thread.post(
       "I can work with text messages here. Send me a message to continue."
+    );
+    return;
+  }
+
+  if (!(await entitledPlanFor(existing.userId))) {
+    await thread.post(
+      "Choose a plan to use the agent. Your account has no active plan yet."
     );
     return;
   }
