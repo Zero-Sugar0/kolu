@@ -21,12 +21,27 @@ export const EVENT_LABELS: Record<string, string> = {
   notify: "Notice sent",
   paused: "Paused",
   rejected: "Rejected",
+  restarted: "Restarted",
   resumed: "Resumed",
   sent: "Sent",
   started: "Started",
   stop_requested: "Stop requested",
   stopped: "Stopped",
 };
+
+export const APPROVAL_LABELS: Record<string, string> = {
+  approved: "Approved",
+  expired: "Expired",
+  failed: "Send failed",
+  pending: "Waiting for you",
+  rejected: "Rejected",
+  sending: "Sending",
+  sent: "Sent",
+  unknown: "Outcome unknown",
+};
+
+// Approvals whose send did not finish cleanly. The owner must check these.
+export const APPROVAL_NEEDS_ATTENTION = ["failed", "unknown"];
 
 export const ACTIVE_STATUSES = ["active", "waiting", "paused"];
 
@@ -54,5 +69,6 @@ export const EVENT_TONE: Record<string, string> = {
   note: "bg-muted text-muted-foreground",
   quiet: "bg-indigo-500/15 text-indigo-700 dark:text-indigo-300",
   rejected: "bg-zinc-500/15 text-zinc-700 dark:text-zinc-300",
+  restarted: "bg-sky-500/15 text-sky-700 dark:text-sky-300",
   sent: "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300",
 };

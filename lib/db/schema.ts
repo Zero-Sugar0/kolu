@@ -953,8 +953,19 @@ export const missionApproval = pgTable(
       onDelete: "cascade",
     }),
     payload: json("payload").$type<Record<string, unknown>>(),
+    // "sending" is set before an approved action is sent, so a repeated run cannot
+    // send it again. "sent", "failed" and "unknown" record the outcome.
     status: varchar("status", {
-      enum: ["pending", "approved", "rejected", "expired"],
+      enum: [
+        "pending",
+        "approved",
+        "rejected",
+        "expired",
+        "sending",
+        "sent",
+        "failed",
+        "unknown",
+      ],
       length: 16,
     })
       .notNull()

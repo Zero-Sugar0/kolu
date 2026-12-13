@@ -10,6 +10,7 @@ import {
   isNotNull,
   isNull,
   lt,
+  lte,
   sql,
 } from "drizzle-orm";
 import { db } from "@/lib/db/queries";
@@ -105,9 +106,12 @@ export async function markWaiting(id: string): Promise<void> {
     .where(and(eq(mission.id, id), eq(mission.status, "active")));
 }
 
+// Begins a cycle only for the run that owns the mission, and never moves the cycle
+// counter backwards. A replaced run gets "superseded" and must not work the cycle.
 export async function beginCycle(
   id: string,
-  cycle: number
+  cycle: number,
+  runId: string
 ): Promise<string | undefined> {
   const [row] = await db
     .update(mission)
@@ -118,14 +122,22 @@ export async function beginCycle(
       waitKey: null,
     })
     .where(
-      and(eq(mission.id, id), inArray(mission.status, ["active", "waiting"]))
+      and(
+        eq(mission.id, id),
+        eq(mission.runId, runId),
+        lte(mission.cycles, cycle),
+        inArray(mission.status, ["active", "waiting"])
+      )
     )
     .returning({ status: mission.status });
   if (row) {
     return row.status;
   }
   const current = await getMission(id);
-  return current?.status;
+  if (!current) {
+    return;
+  }
+  return current.runId === runId ? current.status : "superseded";
 }
 
 export async function setRunId(id: string, runId: string) {
@@ -212,16 +224,36 @@ export async function createApproval(input: {
   action: MissionAction;
   // Null for an approval the agent requests outside any mission.
   missionId: string | null;
+  // A retried cycle asks for the same approval again. With a key, the approval already
+  // made for that key is returned instead of a duplicate.
+  idempotencyKey?: string;
   payload?: Record<string, unknown>;
   summary: string;
   userId: string;
 }): Promise<MissionApproval> {
+  if (input.idempotencyKey && input.missionId) {
+    const [existing] = await db
+      .select()
+      .from(missionApproval)
+      .where(
+        and(
+          eq(missionApproval.missionId, input.missionId),
+          sql`${missionApproval.payload}->>'idempotencyKey' = ${input.idempotencyKey}`
+        )
+      )
+      .limit(1);
+    if (existing) {
+      return existing;
+    }
+  }
   const [row] = await db
     .insert(missionApproval)
     .values({
       action: input.action,
       missionId: input.missionId,
-      payload: input.payload ?? null,
+      payload: input.idempotencyKey
+        ? { ...input.payload, idempotencyKey: input.idempotencyKey }
+        : (input.payload ?? null),
       summary: input.summary.slice(0, 2000),
       userId: input.userId,
     })
@@ -290,6 +322,35 @@ export async function decideApproval(
     )
     .returning();
   return row;
+}
+
+// Moves an approved action to "sending" before it is sent. Only one caller can win,
+// so a repeated run cannot send the same action twice.
+export async function claimApprovalForSend(id: string): Promise<boolean> {
+  const rows = await db
+    .update(missionApproval)
+    .set({ status: "sending" })
+    .where(
+      and(eq(missionApproval.id, id), eq(missionApproval.status, "approved"))
+    )
+    .returning({ id: missionApproval.id });
+  return rows.length > 0;
+}
+
+// Records the outcome of a send. "unknown" means the send may or may not have happened.
+export async function finishApprovalSend(
+  id: string,
+  status: "sent" | "failed" | "unknown",
+  note?: string
+): Promise<void> {
+  await db
+    .update(missionApproval)
+    .set(
+      note === undefined
+        ? { status }
+        : { decisionNote: note.slice(0, 1000), status }
+    )
+    .where(eq(missionApproval.id, id));
 }
 
 // Records what happened after an approval, such as a payment that was carried out.
@@ -408,18 +469,67 @@ export async function claimRunId(id: string, runId: string): Promise<boolean> {
 
 // Active missions with a run, and the time of their last recorded progress. The
 // watchdog reads this to find missions that have stopped moving.
+// How many "started" events this run wrote, and how many older ones carry no run id
+// (written before runs recorded their run id). A run with none is one that never began.
+export async function runStartState(
+  missionId: string,
+  runId: string
+): Promise<{ legacyStarts: number; ownStarts: number }> {
+  const [row] = await db
+    .select({
+      legacy: sql<number>`count(*) filter (where ${missionEvent.data}->>'runId' is null)::int`,
+      own: sql<number>`count(*) filter (where ${missionEvent.data}->>'runId' = ${runId})::int`,
+    })
+    .from(missionEvent)
+    .where(
+      and(
+        eq(missionEvent.missionId, missionId),
+        eq(missionEvent.kind, "started")
+      )
+    );
+  return {
+    legacyStarts: Number(row?.legacy ?? 0),
+    ownStarts: Number(row?.own ?? 0),
+  };
+}
+
+// Replaces a run id that never began. Only one caller can win, because the run id
+// it expects must still be the one saved.
+export async function claimRunRestart(
+  id: string,
+  fromRunId: string,
+  toRunId: string,
+  now: Date
+): Promise<boolean> {
+  const rows = await db
+    .update(mission)
+    .set({ runId: toRunId, updatedAt: now })
+    .where(
+      and(
+        eq(mission.id, id),
+        eq(mission.runId, fromRunId),
+        eq(mission.status, "active")
+      )
+    )
+    .returning({ id: mission.id });
+  return rows.length > 0;
+}
+
 export function listMissionsForWatchdog(limit = 500) {
   const lastEventAt = sql<Date | null>`(select max(${missionEvent.createdAt}) from ${missionEvent} where ${missionEvent.missionId} = ${mission.id})`;
   return db
     .select({
       createdAt: mission.createdAt,
+      cycles: mission.cycles,
       id: mission.id,
       lastEventAt,
       rules: mission.rules,
+      runId: mission.runId,
       stallNotifiedAt: mission.stallNotifiedAt,
       startAt: mission.startAt,
       status: mission.status,
       title: mission.title,
+      updatedAt: mission.updatedAt,
       userId: mission.userId,
       waitKey: mission.waitKey,
     })

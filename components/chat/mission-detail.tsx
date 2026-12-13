@@ -20,6 +20,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { SidebarTrigger } from "@/components/ui/sidebar";
 import {
+  APPROVAL_LABELS,
+  APPROVAL_NEEDS_ATTENTION,
   EVENT_LABELS,
   EVENT_TONE,
   isActiveStatus,
@@ -184,6 +186,9 @@ export function MissionDetail({ id }: { id: string }) {
   const events = mergeEvents(data.events, older);
   const ended = !isActiveStatus(mission.status);
   const pending = approvals.filter((approval) => approval.status === "pending");
+  const needsAttention = approvals.filter((approval) =>
+    APPROVAL_NEEDS_ATTENTION.includes(approval.status)
+  );
 
   return (
     <div className="mx-auto flex w-full max-w-4xl flex-col gap-6 px-4 py-6 md:px-8">
@@ -304,6 +309,26 @@ export function MissionDetail({ id }: { id: string }) {
         </Card>
       ) : null}
 
+      {needsAttention.length > 0 ? (
+        <Card title="Needs your attention" tone="red">
+          <ul className="flex flex-col gap-3">
+            {needsAttention.map((approval) => (
+              <li className="flex flex-col gap-1" key={approval.id}>
+                <p className="break-words font-medium text-sm">
+                  {approval.summary}
+                </p>
+                <p className="text-muted-foreground text-xs">
+                  {APPROVAL_LABELS[approval.status] ?? approval.status}
+                  {approval.status === "unknown"
+                    ? ". It may or may not have been sent. Check before you act again."
+                    : ". It was not sent."}
+                </p>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      ) : null}
+
       {ended ? null : <RulesEditor id={id} rules={mission.rules} />}
 
       <Card title="Timeline">
@@ -403,13 +428,14 @@ function Card({
 }: {
   children: React.ReactNode;
   title: string;
-  tone?: "amber";
+  tone?: "amber" | "red";
 }) {
   return (
     <section
       className={cn(
         "flex flex-col gap-4 rounded-2xl border border-border/60 bg-card p-5",
-        tone === "amber" && "border-amber-500/50"
+        tone === "amber" && "border-amber-500/50",
+        tone === "red" && "border-red-500/50"
       )}
     >
       <h2 className="font-semibold text-base tracking-tight">{title}</h2>

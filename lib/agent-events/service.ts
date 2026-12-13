@@ -1,13 +1,21 @@
 import "server-only";
 
 import { Client } from "@upstash/qstash";
-import { eq } from "drizzle-orm";
+import { and, eq, lt, or } from "drizzle-orm";
 import type { ParsedTriggerEvent } from "@/lib/agent-events/parse";
 import { getPublicWebhookUrl } from "@/lib/app-events";
 import { db } from "@/lib/db/queries";
 import { composioTriggerEvent } from "@/lib/db/schema";
 
 let qstash: Client | undefined;
+
+// A trigger event is tried this many times before it stays failed.
+export const MAX_EVENT_ATTEMPTS = 5;
+// A pending, queued or failed event that has not moved for this long is queued
+// again by the sweeper. Shorter than the claim window in the worker route so a
+// retry never overlaps a run that is still starting.
+export const SWEEP_AFTER_MS = 10 * 60 * 1000;
+const SWEEP_BATCH = 50;
 
 function getQStash() {
   if (!process.env.QSTASH_TOKEN) {
@@ -70,4 +78,61 @@ export async function queueTriggerEvent(event: ParsedTriggerEvent) {
     })
     .where(eq(composioTriggerEvent.id, event.id));
   return { duplicate: false as const };
+}
+
+// Queues again the events that stopped moving: a pending row whose publish
+// never happened, a queued row whose QStash message was lost, or a failed row
+// with attempts left. The worker route claims each row, so a re-queued event
+// that is already running is skipped, not run twice.
+export async function requeueStaleTriggerEvents(now = new Date()) {
+  const staleBefore = new Date(now.getTime() - SWEEP_AFTER_MS);
+  const rows = await db
+    .select({
+      attempts: composioTriggerEvent.attempts,
+      id: composioTriggerEvent.id,
+    })
+    .from(composioTriggerEvent)
+    .where(
+      and(
+        or(
+          eq(composioTriggerEvent.status, "pending"),
+          eq(composioTriggerEvent.status, "queued"),
+          eq(composioTriggerEvent.status, "failed")
+        ),
+        lt(composioTriggerEvent.updatedAt, staleBefore),
+        lt(composioTriggerEvent.attempts, MAX_EVENT_ATTEMPTS)
+      )
+    )
+    .limit(SWEEP_BATCH);
+
+  const results = await Promise.allSettled(
+    rows.map(async (row) => {
+      const response = await getQStash().publishJSON({
+        body: { eventId: row.id },
+        deduplicationId: `${row.id}:${row.attempts}:${Math.floor(
+          now.getTime() / SWEEP_AFTER_MS
+        )}`,
+        url: getWorkerUrl(),
+      });
+      await db
+        .update(composioTriggerEvent)
+        .set({
+          qstashMessageId: response.messageId,
+          status: "queued",
+          updatedAt: now,
+        })
+        .where(eq(composioTriggerEvent.id, row.id));
+    })
+  );
+  const requeued = results.filter((r) => r.status === "fulfilled").length;
+  const failed = results.length - requeued;
+  for (const [index, result] of results.entries()) {
+    if (result.status === "rejected") {
+      console.error("[agent-event] sweep could not queue event", {
+        error: result.reason,
+        eventId: rows[index]?.id,
+      });
+    }
+  }
+  return { checked: rows.length, failed, requeued };
 }
