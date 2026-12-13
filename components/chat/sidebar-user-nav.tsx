@@ -25,6 +25,7 @@ import {
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
+  useSidebar,
 } from "@/components/ui/sidebar";
 import { guestRegex } from "@/lib/constants";
 import { LoaderIcon } from "./icons";
@@ -42,6 +43,12 @@ export function SidebarUserNav({ user }: { user: User }) {
   const router = useRouter();
   const { data, status } = useSession();
   const { setTheme, resolvedTheme } = useTheme();
+  const { setOpen, setOpenMobile } = useSidebar();
+  // Same as the other sidebar links: opening a page closes the sidebar or drawer.
+  const closeSidebar = useCallback(() => {
+    setOpen(false);
+    setOpenMobile(false);
+  }, [setOpen, setOpenMobile]);
 
   const isGuest = guestRegex.test(data?.user?.email ?? "");
   // Signup stores "First Last"; show the name, and fall back to the email.
@@ -60,6 +67,7 @@ export function SidebarUserNav({ user }: { user: User }) {
       return;
     }
 
+    closeSidebar();
     if (isGuest) {
       router.push("/login");
     } else {
@@ -67,7 +75,7 @@ export function SidebarUserNav({ user }: { user: User }) {
         redirectTo: "/",
       });
     }
-  }, [isGuest, router, status]);
+  }, [closeSidebar, isGuest, router, status]);
 
   return (
     <SidebarMenu>
@@ -141,6 +149,7 @@ export function SidebarUserNav({ user }: { user: User }) {
                 <Link
                   className="w-full cursor-pointer text-[13px]"
                   href="/usage"
+                  onClick={closeSidebar}
                 >
                   <WalletCardsIcon className="size-4" />
                   Usage &amp; billing
@@ -156,6 +165,7 @@ export function SidebarUserNav({ user }: { user: User }) {
                 <Link
                   className="w-full cursor-pointer text-[13px]"
                   href="/settings"
+                  onClick={closeSidebar}
                 >
                   <SettingsIcon className="size-4" />
                   Settings
