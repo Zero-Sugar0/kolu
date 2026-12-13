@@ -1,10 +1,12 @@
 "use client";
+
 import type { UseChatHelpers } from "@ai-sdk/react";
 import { format, isToday } from "date-fns";
 import { useCallback, useState } from "react";
 import type { DashboardData } from "@/lib/dashboard/types";
 import type { Vote } from "@/lib/db/schema";
 import { agentFileName, isImageFile } from "@/lib/files/agent-file-view";
+import { MISSION_UPDATE_PART } from "@/lib/missions/card-rules";
 import type { ChatMessage } from "@/lib/types";
 import { cn, sanitizeText } from "@/lib/utils";
 import { MessageContent, MessageResponse } from "../ai-elements/message";
@@ -31,6 +33,7 @@ import { DocumentToolResult } from "./document";
 import { DocumentPreview } from "./document-preview";
 import { MessageActions } from "./message-actions";
 import { MessageReasoning } from "./message-reasoning";
+import { MissionCard } from "./mission-card";
 import { OwnerApprovalCard } from "./owner-approval";
 import { PreviewAttachment } from "./preview-attachment";
 import { type SubagentPart, SubagentRun } from "./subagent-run";
@@ -168,6 +171,7 @@ const PurePreviewMessage = ({
   isReadonly,
   requiresScrollPadding: _requiresScrollPadding,
   onEdit,
+  isLatestMissionUpdate = false,
 }: {
   addToolApprovalResponse: UseChatHelpers<ChatMessage>["addToolApprovalResponse"];
   sendMessage?: UseChatHelpers<ChatMessage>["sendMessage"];
@@ -180,6 +184,7 @@ const PurePreviewMessage = ({
   isReadonly: boolean;
   requiresScrollPadding: boolean;
   onEdit?: (message: ChatMessage) => void;
+  isLatestMissionUpdate?: boolean;
 }) => {
   const [firstSeenAt] = useState(() => new Date().toISOString());
   const timestamp = message.metadata?.createdAt ?? firstSeenAt;
@@ -625,6 +630,24 @@ const PurePreviewMessage = ({
       </div>
     </>
   );
+
+  // A mission's update is a card, not a bubble. Only the latest update for a mission shows it.
+  const missionUpdate = message.parts.find(
+    (part) => (part as { type?: unknown }).type === MISSION_UPDATE_PART
+  ) as { missionId?: string; summary?: string } | undefined;
+  if (missionUpdate?.missionId) {
+    if (!isLatestMissionUpdate) {
+      return null;
+    }
+    return (
+      <div className="flex w-full min-w-0 flex-col">
+        <MissionCard
+          fallbackSummary={missionUpdate.summary ?? ""}
+          missionId={missionUpdate.missionId}
+        />
+      </div>
+    );
+  }
 
   return (
     <div

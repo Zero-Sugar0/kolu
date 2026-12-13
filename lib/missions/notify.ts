@@ -29,7 +29,12 @@ export async function notifyOwner({
             chatId: mission.chatId,
             createdAt: new Date(),
             id: randomUUID(),
-            parts: [{ text: `**${mission.title}**\n\n${text}`, type: "text" }],
+            // The text stays for search, history and the channels. The structured part lets
+            // the chat show one live card for the mission instead of a bubble per update.
+            parts: [
+              { text: `**${mission.title}**\n\n${text}`, type: "text" },
+              { missionId, summary: text, type: "mission-update" },
+            ],
             role: "assistant",
           },
         ],
