@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";
 import { eq, sql } from "drizzle-orm";
 import { db } from "@/lib/db/queries";
-import { mission } from "@/lib/db/schema";
+import { mission, missionApproval } from "@/lib/db/schema";
 import {
   beginCycleStep,
   executeApprovedActionStep,
@@ -39,6 +39,9 @@ describe("mission run ownership", { skip: !hasDatabase }, () => {
   });
 
   after(async () => {
+    await db
+      .delete(missionApproval)
+      .where(eq(missionApproval.missionId, missionId));
     await db.delete(mission).where(eq(mission.id, missionId));
     await db.execute(sql`DELETE FROM "User" WHERE id = ${userId}`);
   });
@@ -73,6 +76,11 @@ describe("mission run ownership", { skip: !hasDatabase }, () => {
       summary: "Test send",
       userId,
     });
+    // Only an approved action can be claimed for sending. The owner approves first.
+    await db
+      .update(missionApproval)
+      .set({ status: "approved" })
+      .where(eq(missionApproval.id, approval.id));
     assert.equal(await claimApprovalForSend(approval.id), true);
     const outcome = await executeApprovedActionStep(approval.id);
     assert.equal(outcome.status, "unknown");
