@@ -41,8 +41,9 @@ export function isAlwaysOn(name: string) {
   );
 }
 
-const MAX_MATCHES = 12;
-const MAX_LISTED_MORE = 30;
+// Keyword searches load at most this many tools. Exact names always all load.
+export const MAX_MATCHES = 12;
+export const MAX_LISTED_MORE = 30;
 // A hint is the name plus one short sentence. The full description and parameters
 // load with findTools, so the standing prompt stays small for every tool.
 const MAX_HINT_LENGTH = 120;
@@ -302,8 +303,7 @@ function matchTools(tools: ToolSet, query: string) {
 // findTools is itself always on. `tools` must not contain findTools.
 export function withToolFinder(tools: ToolSet): ToolSet {
   const findTools = tool({
-    description:
-      "Load the full parameters of tools from the hint list. The hints already name every tool, so this does not reveal a hidden catalog. Call it with tool names or keywords. One call loads up to 40 tools, then call those tools. Browser tools are named chusky_*. Forge and Reach are the credit catalogs for leads and enrichment. The computer tools are sandbox* and computer*.",
+    description: `Load the full parameters of tools from the hint list. The hints already name every tool, so this does not reveal a hidden catalog. Call it with tool names or keywords. Exact tool names all load. A keyword search loads up to ${MAX_MATCHES} tools, and up to ${MAX_LISTED_MORE} more matches are listed in moreMatches to load next. Then call those tools. Browser tools are named chusky_*. Forge and Reach are the credit catalogs for leads and enrichment. The computer tools are sandbox* and computer*.`,
     execute: ({ query }) => {
       const { matches, more } = matchTools(tools, query);
       if (matches.length === 0) {
