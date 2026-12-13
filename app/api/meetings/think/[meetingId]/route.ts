@@ -71,10 +71,11 @@ export async function POST(
   ]
     .filter(Boolean)
     .join("\n\n");
+  // No agent means no app tools. An empty list is never "all apps".
   const tools = await meetingThinkTools(
     row.userId,
     row.id,
-    agent ? agent.apps.map((app) => app.slug) : undefined
+    agent ? agent.apps.map((app) => app.slug) : []
   );
   const model = getLanguageModel(row.aiModel);
   const id = `chatcmpl-${meetingId}-${Date.now()}`;
