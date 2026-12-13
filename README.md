@@ -57,7 +57,7 @@ The following describes the product direction. Items marked **In progress** or *
 | Generated documents | Create and work with documents from a conversation | Available |
 | Business memory | Save, retrieve, update, and forget business context | Available |
 | Planning | Turn goals into structured plans and actionable steps | Available |
-| Task management | Create, prioritise, update, and track tasks | In progress |
+| Task management | Create, prioritise, update, and track tasks; overdue tasks are reviewed by the daily check | Available |
 | Time intelligence | Current time, time-zone conversion, and date calculations | Available |
 | Reminders | One-time and recurring timers that wake the agent and post the result to the chat. Needs QStash | Built; needs `QSTASH_TOKEN` configured |
 | Research | Reads the business's own tasks, plans, report, and memory. No Forge or Reach | Available |
