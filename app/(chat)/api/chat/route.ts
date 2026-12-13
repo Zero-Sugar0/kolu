@@ -31,12 +31,12 @@ import {
 import { toPersistedParts } from "@/lib/ai/persisted-parts";
 import { type RequestHints, systemPrompt } from "@/lib/ai/prompts";
 import { getLanguageModel } from "@/lib/ai/providers";
+import { toolApprovalRules } from "@/lib/ai/tool-approvals";
 import { poolPrepareStep, toolHintsPrompt } from "@/lib/ai/tool-pool";
 import { getAppsAgentTools } from "@/lib/ai/tools/apps";
 import {
   CHUSKY_ENABLED,
   CHUSKY_GUIDE,
-  chuskyApprovalRules,
 } from "@/lib/ai/tools/chuskybrowser/for-user";
 import {
   ensureDefaultMemoryFiles,
@@ -648,7 +648,7 @@ export async function POST(request: Request) {
             functionId: "stream-text",
             isEnabled: isProductionEnvironment,
           },
-          toolApproval: chuskyApprovalRules,
+          toolApproval: toolApprovalRules,
           tools,
         });
 

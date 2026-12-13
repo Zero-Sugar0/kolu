@@ -17,14 +17,14 @@ import {
 } from "@/lib/meetings/think-actions";
 import { getBusinessFacts } from "@/lib/voice/store";
 
-// What the meeting agent can do while it speaks: everything the owner has
-// connected, plus the business tools and the meeting's own chat and leave.
-// With appSlugs (the meeting agent's apps) only those connected apps are given.
-// Without them, every connected app is.
+// What the meeting agent can do while it speaks: the business tools, the
+// meeting's own chat and leave, and only the connected apps the meeting's agent
+// was given. A meeting with no agent gets no app tools (an empty list), never
+// every connected app.
 export async function meetingThinkTools(
   userId: string,
   meetingId: string,
-  appSlugs?: string[]
+  appSlugs: string[]
 ): Promise<ToolSet> {
   const apps = await getAppsAgentTools(userId, appSlugs);
   const tools: ToolSet = {
