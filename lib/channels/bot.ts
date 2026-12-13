@@ -1,3 +1,4 @@
+import { repairInvalidToolInput } from "@/lib/ai/tool-repair";
 import "server-only";
 
 import { createSlackAdapter } from "@chat-adapter/slack";
@@ -478,6 +479,7 @@ async function runLegacyChannelTurn(
     instructions: input.instructions,
     messages: input.messages,
     model: getLanguageModel(DEFAULT_CHAT_MODEL),
+    repairToolCall: repairInvalidToolInput,
     stopWhen: stepCountIs(12),
     tools: {
       ...(await buildEventTools({

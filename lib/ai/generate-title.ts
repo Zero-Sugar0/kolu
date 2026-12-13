@@ -1,3 +1,4 @@
+import { repairInvalidToolInput } from "@/lib/ai/tool-repair";
 import "server-only";
 
 import { generateText, type UIMessage } from "ai";
@@ -20,6 +21,7 @@ export async function generateTitleFromUserMessage({
     providerOptions: {
       gateway: { order: titleModel.gatewayOrder },
     },
+    repairToolCall: repairInvalidToolInput,
   });
   return text
     .replace(/^[#*"\s]+/, "")
