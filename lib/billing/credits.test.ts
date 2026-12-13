@@ -20,7 +20,9 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 
 async function makeUser(plan: string | null) {
   const now = Date.now();
-  const rows = (await db.execute(sql`
+  const rows = await insertUser(
+    () =>
+      db.execute(sql`
     INSERT INTO "User" (email, "subscriptionPlan", "subscriptionStatus",
       "subscriptionPeriodStartsAt", "subscriptionPeriodEndsAt")
     VALUES (
@@ -31,8 +33,20 @@ async function makeUser(plan: string | null) {
       ${new Date(now + 20 * DAY_MS)}
     )
     RETURNING id
-  `)) as unknown as { id: string }[];
+  `) as unknown as Promise<{ id: string }[]>
+  );
   return rows[0].id;
+}
+
+// Runs an insert and reports the database's own error text, not drizzle's wrapper.
+async function insertUser(run: () => Promise<{ id: string }[]>) {
+  try {
+    return await run();
+  } catch (error) {
+    const { cause } = error as { cause?: { message?: string } };
+    const detail = cause?.message ?? String(error);
+    throw new Error(`test user insert failed: ${detail}`, { cause: error });
+  }
 }
 
 async function removeUsers(userIds: string[]) {
