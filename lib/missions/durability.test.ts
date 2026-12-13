@@ -20,6 +20,11 @@ import {
 // skip without one.
 const hasDatabase = Boolean(process.env.POSTGRES_URL);
 
+// Close the pool, or the process waits for idle connections before it exits.
+after(async () => {
+  await db.$client.end({ timeout: 5 });
+});
+
 describe("mission run ownership", { skip: !hasDatabase }, () => {
   let userId: string;
   let missionId: string;
