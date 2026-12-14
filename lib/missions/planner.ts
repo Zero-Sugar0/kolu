@@ -1,3 +1,4 @@
+import { repairInvalidToolInput } from "@/lib/ai/tool-repair";
 import "server-only";
 
 import { createHash } from "node:crypto";
@@ -403,6 +404,7 @@ export async function planCycle({
       describeHistory(events) || "- (none yet)",
       "Decide the next useful steps and take them with the tools.",
     ].join("\n"),
+    repairToolCall: repairInvalidToolInput,
     stopWhen: stepCountIs(MAX_MODEL_STEPS),
     system: systemPrompt,
     tools: cycleTools,
@@ -424,6 +426,7 @@ export async function planCycle({
         "If you finished a step, mark it done with updatePlanStep and say what you did.",
         "If it is not finished, say in one sentence what is blocking it. Do not start later steps.",
       ].join("\n"),
+      repairToolCall: repairInvalidToolInput,
       stopWhen: stepCountIs(4),
       system: systemPrompt,
       tools: cycleTools,

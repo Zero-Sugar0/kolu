@@ -76,6 +76,8 @@ export async function durableChatTurn(input: DurableChatInput) {
       };
     },
     providerOptions: input.context.providerOptions as never,
+    // No repairToolCall here: the durable agent stores its options as step arguments,
+    // and a function cannot be stored. Invalid tool input fails as it would without repair.
     // Purchases wait for the user. The run stops at the request, and the answer
     // comes back as a new turn (see the chat route).
     stopWhen: isStepCount(input.maxSteps),
