@@ -52,3 +52,59 @@ export function allToolkitSlugs(): string[] {
     ),
   ];
 }
+
+export const RECIPE_PAGE_SIZE = 12;
+
+export type RecipePage<T> = {
+  from: number;
+  items: T[];
+  page: number;
+  pageCount: number;
+  to: number;
+  total: number;
+};
+
+// One page of items, with the page clamped to the range that exists. Pure, so it is tested.
+export function paginate<T>(
+  items: T[],
+  requestedPage: number,
+  size = RECIPE_PAGE_SIZE
+): RecipePage<T> {
+  const pageCount = Math.max(1, Math.ceil(items.length / size));
+  const page = Math.min(Math.max(1, Math.floor(requestedPage) || 1), pageCount);
+  const start = (page - 1) * size;
+  const pageItems = items.slice(start, start + size);
+  return {
+    from: items.length === 0 ? 0 : start + 1,
+    items: pageItems,
+    page,
+    pageCount,
+    to: start + pageItems.length,
+    total: items.length,
+  };
+}
+
+// The page numbers to show. A gap is named by the page number that follows it, so each gap has a key
+// that is unique and stable: 1 … 4 5 6 … 12 is [1, "gap-before-4", 4, 5, 6, "gap-before-12", 12].
+export function pageNumbers(
+  page: number,
+  pageCount: number
+): (number | string)[] {
+  if (pageCount <= 7) {
+    return Array.from({ length: pageCount }, (_, index) => index + 1);
+  }
+  const shown = new Set(
+    [1, pageCount, page - 1, page, page + 1].filter(
+      (n) => n >= 1 && n <= pageCount
+    )
+  );
+  const sorted = [...shown].sort((a, b) => a - b);
+  const result: (number | string)[] = [];
+  for (const [index, number] of sorted.entries()) {
+    if (index > 0 && number - sorted[index - 1] > 1) {
+      result.push(`gap-before-${number}`);
+    }
+    result.push(number);
+  }
+  return result;
+}

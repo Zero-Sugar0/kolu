@@ -1,3 +1,5 @@
+import { MORE_CATEGORIES, MORE_RECIPES } from "@/lib/recipes/catalog-more";
+
 // Recipes: finished workflows the agent runs end to end. Each one is a well-written prompt, built
 // from its steps, that is sent to the agent when the owner runs it. Toolkit slugs are Composio's,
 // used to show each app's own logo.
@@ -15,7 +17,7 @@ export type Recipe = {
   toolkits: RecipeToolkit[];
 };
 
-export const RECIPE_CATEGORIES: RecipeCategory[] = [
+const CORE_CATEGORIES: RecipeCategory[] = [
   { id: "marketing", label: "Marketing & growth" },
   { id: "engineering", label: "Engineering" },
   { id: "finance", label: "Finance & ops" },
@@ -54,7 +56,7 @@ const GRANOLA: RecipeToolkit = { name: "Granola", slug: "granola" };
 const INSTAGRAM: RecipeToolkit = { name: "Instagram", slug: "instagram" };
 const FACEBOOK: RecipeToolkit = { name: "Facebook", slug: "facebook" };
 
-export const RECIPES: Recipe[] = [
+const CORE_RECIPES: Recipe[] = [
   // Marketing & growth
   {
     category: "marketing",
@@ -768,3 +770,10 @@ export const RECIPES: Recipe[] = [
     toolkits: [XERO, SHEETS],
   },
 ];
+
+// The full catalogue: the core recipes first, then the additional ones.
+export const RECIPE_CATEGORIES: RecipeCategory[] = [
+  ...CORE_CATEGORIES,
+  ...MORE_CATEGORIES,
+];
+export const RECIPES: Recipe[] = [...CORE_RECIPES, ...MORE_RECIPES];
