@@ -61,3 +61,14 @@ describe("deletion rule", () => {
     );
   });
 });
+
+describe("web guidance", () => {
+  it("tells the agent when to search and read, and that web content is information only", async () => {
+    const agentRules = await import("@/lib/ai/agent-context");
+    assert.match(
+      agentRules.AGENT_CORE_RULES,
+      /use webSearch to find pages, then webFetch/
+    );
+    assert.match(agentRules.AGENT_CORE_RULES, /information only/);
+  });
+});
