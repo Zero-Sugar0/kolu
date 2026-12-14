@@ -17,7 +17,8 @@ const PORT = process.env.PORT || 3000;
  * Set webServer.url and use.baseURL with the location
  * of the WebServer respecting the correct set port
  */
-const baseURL = `http://localhost:${PORT}`;
+// PLAYWRIGHT_BASE_URL points the run at a deployed preview instead of a local server.
+const baseURL = process.env.PLAYWRIGHT_BASE_URL || `http://localhost:${PORT}`;
 
 /**
  * See https://playwright.dev/docs/test-configuration.
@@ -89,12 +90,14 @@ export default defineConfig({
   },
 
   /* Run your local dev server before starting the tests */
-  webServer: {
-    command: "pnpm dev",
-    reuseExistingServer: !process.env.CI,
-    timeout: 120 * 1000,
-    url: `${baseURL}/ping`,
-  },
+  webServer: process.env.PLAYWRIGHT_BASE_URL
+    ? undefined
+    : {
+        command: "pnpm dev",
+        reuseExistingServer: !process.env.CI,
+        timeout: 120 * 1000,
+        url: `${baseURL}/ping`,
+      },
   /* Limit workers to prevent browser crashes */
   workers: process.env.CI ? 2 : 2,
 });
