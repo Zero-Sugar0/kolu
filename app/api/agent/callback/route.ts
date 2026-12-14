@@ -9,6 +9,7 @@ import {
   toolHintsPrompt,
   withToolFinder,
 } from "@/lib/ai/tool-pool";
+import { repairInvalidToolInput } from "@/lib/ai/tool-repair";
 import { createBusinessTools } from "@/lib/ai/tools/business";
 import { createMemoryFileTools } from "@/lib/ai/tools/memory-files";
 import { createSandboxTools } from "@/lib/ai/tools/sandbox";
@@ -45,6 +46,7 @@ async function runCheck(timer: AgentTimer): Promise<string> {
     model: getLanguageModel(DEFAULT_CHAT_MODEL),
     prepareStep: poolPrepareStep(tools),
     prompt: `Check on this: ${timer.payload}`,
+    repairToolCall: repairInvalidToolInput,
     stopWhen: stepCountIs(8),
     tools,
   });

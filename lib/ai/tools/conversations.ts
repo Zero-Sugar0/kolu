@@ -26,6 +26,16 @@ export function createConversationTools(userId: string) {
       description:
         "Search the owner's past conversations, across web chats and channel threads, for a word or phrase. Returns the best recent matches with a short snippet, the chat, and the date. Use it when something was said or agreed earlier and you need to find it.",
       execute: async ({ limit, query }) => {
+        // A search needs at least two characters. Say so, rather than failing the
+        // call, so the model can try again with a real term.
+        if (query.length < 2) {
+          return {
+            matches: [],
+            message:
+              "Search for at least two characters, such as a name or a word.",
+            query,
+          };
+        }
         const matches = await searchOwnerConversations({
           limit,
           query,
@@ -35,7 +45,7 @@ export function createConversationTools(userId: string) {
       },
       inputSchema: z.object({
         limit: z.number().int().min(1).max(8).optional(),
-        query: z.string().trim().min(2).max(200),
+        query: z.string().trim().max(200),
       }),
     }),
   };

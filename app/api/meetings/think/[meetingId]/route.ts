@@ -1,6 +1,7 @@
 import { generateText, type ModelMessage, stepCountIs, streamText } from "ai";
 import { eq } from "drizzle-orm";
 import { getLanguageModel } from "@/lib/ai/providers";
+import { repairInvalidToolInput } from "@/lib/ai/tool-repair";
 import { db } from "@/lib/db/queries";
 import { meeting } from "@/lib/db/schema";
 import { agentBrief } from "@/lib/meetings/agent-brief";
@@ -87,6 +88,7 @@ export async function POST(
     const { text } = await generateText({
       messages,
       model,
+      repairToolCall: repairInvalidToolInput,
       stopWhen: stepCountIs(6),
       system,
       tools,
@@ -97,6 +99,7 @@ export async function POST(
   const result = streamText({
     messages,
     model,
+    repairToolCall: repairInvalidToolInput,
     stopWhen: stepCountIs(6),
     system,
     tools,
