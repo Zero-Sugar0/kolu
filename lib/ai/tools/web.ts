@@ -44,7 +44,7 @@ export function createWebTools() {
   return {
     webFetch: tool({
       description:
-        "Read up to 10 public web pages in one call and return their title, date and text in Markdown. Use it when you have a URL, or after webSearch, to read a page in full." +
+        "Read up to 10 public web pages in one call (through TinyFish) and return their title, date and text in Markdown. Use it when you have a URL, or after webSearch, to read a page in full." +
         UNTRUSTED,
       execute: async ({ purpose, urls }) => {
         try {
@@ -79,7 +79,7 @@ export function createWebTools() {
     }),
     webSearch: tool({
       description:
-        "Search the public web and return the best matching results, each with a title, a short snippet, the site, and the URL. Use it to find pages on a topic. Use webFetch to read a result in full." +
+        "Search the public web (through TinyFish) and return the best matching results, each with a title, a short snippet, the site, and the URL. Use it to find pages on a topic. Use webFetch to read a result in full." +
         UNTRUSTED,
       execute: async ({
         domainType,
