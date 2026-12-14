@@ -1,4 +1,4 @@
-import { EraserIcon } from "lucide-react";
+import { DownloadIcon, EraserIcon } from "lucide-react";
 import { parse, unparse } from "papaparse";
 import { toast } from "sonner";
 import { Artifact } from "@/components/chat/create-artifact";
@@ -9,6 +9,7 @@ import {
   UndoIcon,
 } from "@/components/chat/icons";
 import { SpreadsheetEditor } from "@/components/chat/sheet-editor";
+import { cleanSheetCsv } from "@/lib/sheet/csv";
 
 type Metadata = Record<string, never>;
 
@@ -43,19 +44,46 @@ export const sheetArtifact = new Artifact<"sheet", Metadata>({
       },
     },
     {
-      description: "Copy as .csv",
+      description: "Download .csv",
+      icon: <DownloadIcon size={18} />,
+      onClick: ({ content, title }) => {
+        const blob = new Blob([cleanSheetCsv(content)], {
+          type: "text/csv;charset=utf-8",
+        });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = `${(title || "sheet").replace(/[^a-zA-Z0-9 _-]+/g, "").trim() || "sheet"}.csv`;
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        URL.revokeObjectURL(url);
+        toast.success("CSV downloaded");
+      },
+    },
+    {
+      description: "Copy CSV text",
       icon: <CopyIcon />,
       onClick: ({ content }) => {
         const parsed = parse<string[]>(content, { skipEmptyLines: true });
-
         const nonEmptyRows = parsed.data.filter((row) =>
           row.some((cell) => cell.trim() !== "")
         );
-
-        const cleanedCsv = unparse(nonEmptyRows);
-
-        navigator.clipboard.writeText(cleanedCsv);
-        toast.success("Copied csv to clipboard!");
+        navigator.clipboard.writeText(unparse(nonEmptyRows));
+        toast.success("Copied CSV text to clipboard");
+      },
+    },
+    {
+      description: "Clean up data: trim spaces and remove empty rows",
+      icon: <EraserIcon size={18} />,
+      onClick: ({ content, onSaveContent }) => {
+        const cleaned = cleanSheetCsv(content);
+        if (cleaned === content) {
+          toast.success("The data is already clean");
+          return;
+        }
+        onSaveContent(cleaned, false);
+        toast.success("Cleaned the data");
       },
     },
   ],
@@ -82,18 +110,6 @@ export const sheetArtifact = new Artifact<"sheet", Metadata>({
     }
   },
   toolbar: [
-    {
-      description: "Format and clean data",
-      icon: <EraserIcon size={16} />,
-      onClick: ({ sendMessage }) => {
-        sendMessage({
-          parts: [
-            { text: "Can you please format and clean the data?", type: "text" },
-          ],
-          role: "user",
-        });
-      },
-    },
     {
       description: "Analyze and visualize data",
       icon: <LineChartIcon />,

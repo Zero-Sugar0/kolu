@@ -1,0 +1,51 @@
+// Rules for the event card in the chat. Pure, so they are tested.
+
+export const EVENT_UPDATE_PART = "event-update";
+
+export const EVENT_STATUS_LABEL: Record<string, string> = {
+  failed: "Failed",
+  halted: "Needs you",
+  pending: "Received",
+  processed: "Done",
+  processing: "Handling",
+  queued: "Queued",
+};
+
+export const EVENT_STATUS_TONE: Record<string, string> = {
+  failed: "bg-rose-500/15 text-rose-700 dark:text-rose-300",
+  halted: "bg-amber-500/15 text-amber-800 dark:text-amber-300",
+  pending: "bg-muted text-muted-foreground",
+  processed: "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300",
+  processing: "bg-sky-500/15 text-sky-700 dark:text-sky-300",
+  queued: "bg-muted text-muted-foreground",
+};
+
+// The app a trigger belongs to, as a short label: "GMAIL_NEW_GMAIL_MESSAGE" becomes "Gmail".
+export function appLabelFromTrigger(slug: string): string {
+  const [first = ""] = slug.toLowerCase().split("_").filter(Boolean);
+  return first.charAt(0).toUpperCase() + first.slice(1);
+}
+
+// The toolkit slugs a trigger may belong to, longest first. Toolkit slugs are lowercase and have no
+// underscores ("googlesheets"), so "GOOGLE_SHEETS_NEW_ROW" tries "googlesheets", then "google".
+export function toolkitCandidates(slug: string): string[] {
+  const parts = slug.toLowerCase().split("_").filter(Boolean);
+  const candidates: string[] = [];
+  for (const count of [2, 1]) {
+    if (parts.length > count) {
+      candidates.push(parts.slice(0, count).join(""));
+    }
+  }
+  return [...new Set(candidates)];
+}
+
+// Processed and failed are final. Halted waits for the owner, so it is still followed.
+export function isFinishedEventStatus(status: string): boolean {
+  return status === "processed" || status === "failed";
+}
+
+export const EVENT_POLL_MS = 15_000;
+
+export function eventPollMs(status: string): number {
+  return isFinishedEventStatus(status) ? 0 : EVENT_POLL_MS;
+}

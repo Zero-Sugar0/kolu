@@ -5,6 +5,7 @@ import { format, isToday } from "date-fns";
 import { useCallback, useState } from "react";
 import type { DashboardData } from "@/lib/dashboard/types";
 import type { Vote } from "@/lib/db/schema";
+import { EVENT_UPDATE_PART } from "@/lib/events/card-rules";
 import { agentFileName, isImageFile } from "@/lib/files/agent-file-view";
 import { MISSION_UPDATE_PART } from "@/lib/missions/card-rules";
 import type { ChatMessage } from "@/lib/types";
@@ -31,6 +32,7 @@ import { DashboardRefreshable } from "./dashboard-refresh";
 import { useDataStream } from "./data-stream-provider";
 import { DocumentToolResult } from "./document";
 import { DocumentPreview } from "./document-preview";
+import { EventCard } from "./event-card";
 import { MessageActions } from "./message-actions";
 import { MessageReasoning } from "./message-reasoning";
 import { MissionCard } from "./mission-card";
@@ -257,6 +259,14 @@ const PurePreviewMessage = ({
     { isStreaming: false, rendered: false, text: "" }
   ) ?? { isStreaming: false, rendered: false, text: "" };
 
+  // An event's reply is shown as a card; the first text part is replaced by it. Approvals beside it
+  // are rendered as before.
+  const eventUpdate = message.parts.find(
+    (part) => (part as { type?: unknown }).type === EVENT_UPDATE_PART
+  ) as { eventId?: string; summary?: string; triggerSlug?: string } | undefined;
+  const firstTextIndex = message.parts.findIndex(
+    (part) => (part as { type?: unknown }).type === "text"
+  );
   const parts = message.parts?.map((part, index) => {
     const { type } = part;
     const key = `message-${message.id}-part-${index}`;
@@ -273,6 +283,20 @@ const PurePreviewMessage = ({
         );
       }
       return null;
+    }
+
+    if (type === "text" && eventUpdate?.eventId) {
+      if (index !== firstTextIndex) {
+        return null;
+      }
+      return (
+        <EventCard
+          eventId={eventUpdate.eventId}
+          fallbackSummary={eventUpdate.summary ?? ""}
+          key={key}
+          triggerSlug={eventUpdate.triggerSlug ?? ""}
+        />
+      );
     }
 
     if (type === "text") {
