@@ -24,7 +24,8 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - name: Check the preview variable is visible
-        run: echo "PLAYWRIGHT_PREVIEW_URL visible: ${{ vars.PLAYWRIGHT_PREVIEW_URL != '' }}"
+        run: |
+          echo "PLAYWRIGHT_PREVIEW_URL visible = ${{ vars.PLAYWRIGHT_PREVIEW_URL != '' }}"
       - run: pnpm test:computer
       - run: pnpm test:meetings
       - run: pnpm test:business
