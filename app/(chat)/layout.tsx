@@ -29,10 +29,6 @@ export default function Layout({ children }: { children: React.ReactNode }) {
 
 async function SidebarShell({ children }: { children: React.ReactNode }) {
   const [session, cookieStore] = await Promise.all([auth(), cookies()]);
-  const onboarding =
-    session?.user?.id && session.user.type !== "guest"
-      ? await loadOnboardingState(session.user.id)
-      : null;
   const isCollapsed = cookieStore.get("sidebar_state")?.value !== "true";
   const viewer = session?.user
     ? session.user.type === "guest"
@@ -42,6 +38,13 @@ async function SidebarShell({ children }: { children: React.ReactNode }) {
           type: "regular" as const,
         }
     : null;
+  // Setup saves through the plan-gated onboarding route, so it is shown only to
+  // owners with an active plan. Until then the owner subscribes first; setup
+  // resumes on the next page load, because it is saved per user.
+  const onboarding =
+    viewer?.type === "regular" && viewer.plan && session?.user?.id
+      ? await loadOnboardingState(session.user.id)
+      : null;
 
   return (
     <SidebarProvider defaultOpen={!isCollapsed}>
