@@ -1,7 +1,18 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { VOICE_OPTIONS } from "@/lib/voice/options";
+import { VOICE_OPTIONS, type VoiceAccent } from "@/lib/voice/options";
 import { groupVoices } from "@/lib/voice/voice-groups";
+
+const ACCENTS_BY_HEADING: Record<string, VoiceAccent[]> = {
+  "Accented English": ["accented"],
+  American: ["american"],
+  Australian: ["australian"],
+  British: ["british"],
+  Canadian: ["canadian"],
+  Indian: ["indian"],
+  Irish: ["irish"],
+  "Other English": ["south-african", "singaporean", "filipino", "sri-lankan"],
+};
 
 describe("voice catalog", () => {
   it("has no duplicate ids", () => {
@@ -15,16 +26,29 @@ describe("voice catalog", () => {
     }
   });
 
-  it("lists more than the original eight voices", () => {
-    assert.ok(
-      VOICE_OPTIONS.length >= 50,
-      `only ${VOICE_OPTIONS.length} voices`
-    );
+  it("lists every English voice in the catalog", () => {
+    assert.equal(VOICE_OPTIONS.length, 126);
   });
 
   it("has a featured set the picker can lead with", () => {
-    const featured = VOICE_OPTIONS.filter((voice) => voice.featured);
-    assert.ok(featured.length >= 12);
+    assert.ok(VOICE_OPTIONS.filter((voice) => voice.featured).length >= 12);
+  });
+
+  it("gives every accent other than the six flagged ones a label", () => {
+    for (const voice of VOICE_OPTIONS) {
+      if (
+        ![
+          "american",
+          "british",
+          "australian",
+          "canadian",
+          "irish",
+          "indian",
+        ].includes(voice.accent)
+      ) {
+        assert.ok(voice.accentLabel, `${voice.id} has no accent label`);
+      }
+    }
   });
 });
 
@@ -37,27 +61,34 @@ describe("groupVoices", () => {
 
   it("then groups by accent, in a fixed order", () => {
     const headings = groupVoices(VOICE_OPTIONS).map((group) => group.heading);
-    assert.deepEqual(
-      headings.slice(1),
-      [
-        "American",
-        "British",
-        "Australian",
-        "Canadian",
-        "Irish",
-        "Indian",
-      ].filter((h) => headings.includes(h))
-    );
+    assert.deepEqual(headings, [
+      "Featured",
+      "American",
+      "British",
+      "Australian",
+      "Canadian",
+      "Irish",
+      "Indian",
+      "Other English",
+      "Accented English",
+    ]);
   });
 
-  it("keeps every voice inside its accent group", () => {
+  it("puts each voice in the group for its accent", () => {
     for (const group of groupVoices(VOICE_OPTIONS).slice(1)) {
-      const { accent } = group.voices[0];
+      const allowed = ACCENTS_BY_HEADING[group.heading];
       assert.ok(
-        group.voices.every((voice) => voice.accent === accent),
+        group.voices.every((voice) => allowed.includes(voice.accent)),
         group.heading
       );
     }
+  });
+
+  it("shows every English voice once in the accent groups", () => {
+    const total = groupVoices(VOICE_OPTIONS)
+      .slice(1)
+      .reduce((sum, group) => sum + group.voices.length, 0);
+    assert.equal(total, VOICE_OPTIONS.length);
   });
 
   it("omits a group when no voice has that accent", () => {
