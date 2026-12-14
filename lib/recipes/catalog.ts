@@ -1,3 +1,4 @@
+import { EXTRA_CATEGORIES, EXTRA_RECIPES } from "@/lib/recipes/catalog-extra";
 import { MORE_CATEGORIES, MORE_RECIPES } from "@/lib/recipes/catalog-more";
 
 // Recipes: finished workflows the agent runs end to end. Each one is a well-written prompt, built
@@ -775,5 +776,10 @@ const CORE_RECIPES: Recipe[] = [
 export const RECIPE_CATEGORIES: RecipeCategory[] = [
   ...CORE_CATEGORIES,
   ...MORE_CATEGORIES,
+  ...EXTRA_CATEGORIES,
 ];
-export const RECIPES: Recipe[] = [...CORE_RECIPES, ...MORE_RECIPES];
+export const RECIPES: Recipe[] = [
+  ...CORE_RECIPES,
+  ...MORE_RECIPES,
+  ...EXTRA_RECIPES,
+];
