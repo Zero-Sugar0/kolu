@@ -31,7 +31,7 @@
     "test:editor": "tsx --test lib/editor/*.test.ts",
     "test:artifacts": "tsx --conditions=react-server --test lib/artifacts/*.test.ts artifacts/report/*.test.ts",
     "test:missions": "tsx --conditions=react-server --test lib/missions/*.test.ts",
-    "test:tools": "tsx --conditions=react-server --test lib/ai/tool-pool.test.ts lib/ai/tools/*.test.ts"
+    "test:tools": "tsx --conditions=react-server --test lib/ai/tool-pool.test.ts lib/ai/tools/*.test.ts lib/tinyfish/*.test.ts"
   },
   "dependencies": {
     "@ai-sdk/otel": "1.0.187",

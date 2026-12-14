@@ -35,10 +35,12 @@ import { createTimerTools } from "@/lib/ai/tools/timers";
 import { updateDocument } from "@/lib/ai/tools/update-document";
 import { renderChart, renderDiagram } from "@/lib/ai/tools/visualizations";
 import { createVoiceCallTools } from "@/lib/ai/tools/voice-calls";
+import { createWebTools } from "@/lib/ai/tools/web";
 import { withStoredFileRefs } from "@/lib/files/body-files";
 import { forgeEnabled } from "@/lib/forge/sdk";
 import { createProactiveTools } from "@/lib/proactive/tools";
 import { reachEnabled } from "@/lib/reach/sdk";
+import { tinyfishEnabled } from "@/lib/tinyfish/client";
 import type { ChatMessage } from "@/lib/types";
 
 // Everything a tool needs to be rebuilt from scratch. It must stay
@@ -104,6 +106,7 @@ export function buildChatTools({
         }
       : {}),
     ...(reachEnabled() ? createReachTools(userId) : {}),
+    ...(supportsTools && tinyfishEnabled() ? createWebTools() : {}),
     ...(supportsTools
       ? createSubagentTools({ apps, chatId, modelId, providerOptions, userId })
       : {}),
