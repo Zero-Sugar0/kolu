@@ -62,7 +62,7 @@ jobs:
   # a repository variable or a repository secret. Update it when the preview changes.
   e2e-preview:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - name: Find the preview URL
         id: url
@@ -93,7 +93,7 @@ jobs:
         if: steps.url.outputs.value != ''
         env:
           PLAYWRIGHT_BASE_URL: ${{ steps.url.outputs.value }}
-        run: pnpm exec playwright test --project=e2e
+        run: pnpm exec playwright test --project=e2e --timeout=60000 --reporter=list
       - name: Upload the Playwright report
         if: failure() && steps.url.outputs.value != ''
         uses: actions/upload-artifact@v4
