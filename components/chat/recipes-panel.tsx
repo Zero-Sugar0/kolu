@@ -1,0 +1,275 @@
+"use client";
+
+import { ArrowLeftIcon, SearchIcon } from "lucide-react";
+import Image from "next/image";
+import { useRouter } from "next/navigation";
+import { useCallback, useMemo, useState } from "react";
+import useSWR from "swr";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { RECIPE_CATEGORIES, RECIPES, type Recipe } from "@/lib/recipes/catalog";
+import {
+  allToolkitSlugs,
+  buildRecipePrompt,
+  filterRecipes,
+  recipeStats,
+} from "@/lib/recipes/rules";
+
+// Recipes: finished workflows the agent runs end to end. Running one opens a chat and sends its
+// prompt to the agent, which asks before it changes anything in a connected app.
+
+type AppsView = "all" | "connected" | "events" | "recipes";
+
+const fetchLogos = async (url: string): Promise<Record<string, string>> => {
+  const response = await fetch(url, { cache: "no-store" });
+  return response.ok ? ((await response.json()) as Record<string, string>) : {};
+};
+
+function AppStack({
+  logos,
+  recipe,
+}: {
+  logos: Record<string, string>;
+  recipe: Recipe;
+}) {
+  return (
+    <ul aria-label="Apps used" className="flex items-center">
+      {recipe.toolkits.map((toolkit, index) => {
+        const logo = logos[toolkit.slug];
+        return (
+          <li
+            className={`flex size-8 items-center justify-center overflow-hidden rounded-full border border-border/70 bg-background p-1.5 ${index > 0 ? "-ml-2" : ""}`}
+            key={toolkit.slug}
+            title={toolkit.name}
+          >
+            {logo ? (
+              <Image
+                alt={toolkit.name}
+                className="size-full object-contain"
+                height={20}
+                src={logo}
+                unoptimized
+                width={20}
+              />
+            ) : (
+              <span
+                aria-hidden="true"
+                className="font-semibold text-[11px] text-muted-foreground"
+              >
+                {toolkit.name.slice(0, 1)}
+              </span>
+            )}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+export function RecipesPanel({
+  onNavigate,
+}: {
+  onNavigate: (view: AppsView) => void;
+}) {
+  const router = useRouter();
+  const [category, setCategory] = useState("");
+  const [query, setQuery] = useState("");
+  const { data: logos = {} } = useSWR(
+    `/api/apps/logos?slugs=${encodeURIComponent(allToolkitSlugs().join(","))}`,
+    fetchLogos
+  );
+
+  const recipes = useMemo(
+    () => filterRecipes({ category, query }),
+    [category, query]
+  );
+  const counts = useMemo(
+    () =>
+      new Map(
+        RECIPE_CATEGORIES.map((item) => [
+          item.id,
+          RECIPES.filter((recipe) => recipe.category === item.id).length,
+        ])
+      ),
+    []
+  );
+
+  const onRunClick = useCallback(
+    (event: React.MouseEvent<HTMLButtonElement>) => {
+      const recipe = RECIPES.find(
+        (item) => item.id === event.currentTarget.dataset.recipeId
+      );
+      if (recipe) {
+        router.push(
+          `/chat?prompt=${encodeURIComponent(buildRecipePrompt(recipe))}`
+        );
+      }
+    },
+    [router]
+  );
+
+  const onAppsClick = useCallback(() => onNavigate("all"), [onNavigate]);
+
+  const onViewClick = useCallback(
+    (event: React.MouseEvent<HTMLButtonElement>) => {
+      const view = event.currentTarget.dataset.view as AppsView | undefined;
+      if (view) {
+        onNavigate(view);
+      }
+    },
+    [onNavigate]
+  );
+
+  const onCategoryClick = useCallback(
+    (event: React.MouseEvent<HTMLButtonElement>) => {
+      setCategory(event.currentTarget.dataset.category ?? "");
+    },
+    []
+  );
+
+  const onQueryChange = useCallback(
+    (event: React.ChangeEvent<HTMLInputElement>) => {
+      setQuery(event.target.value);
+    },
+    []
+  );
+
+  return (
+    <main className="h-dvh min-h-0 min-w-0 overflow-y-auto bg-background">
+      <div className="mx-auto flex w-full max-w-5xl flex-col gap-5 px-3 py-3 sm:gap-6 sm:px-5 sm:py-5 lg:px-8">
+        <header className="flex min-w-0 flex-col gap-3 border-b border-border/70 pb-4">
+          <div className="flex min-w-0 flex-wrap items-center gap-2 text-xs text-muted-foreground">
+            <button
+              className="inline-flex items-center gap-1 hover:text-foreground"
+              onClick={onAppsClick}
+              type="button"
+            >
+              <ArrowLeftIcon className="size-3.5" /> Apps
+            </button>
+            <span aria-hidden="true">/</span>
+            <span>Recipes</span>
+          </div>
+          <h1 className="text-2xl font-semibold tracking-[-0.04em] sm:text-3xl">
+            Recipes
+          </h1>
+          <p className="max-w-2xl text-xs leading-5 text-muted-foreground sm:text-sm sm:leading-6">
+            Finished workflows the agent runs from start to finish. Run one and
+            it asks before it changes anything in a connected app.
+          </p>
+          <div
+            aria-label="Apps sections"
+            className="flex w-max max-w-full gap-1 overflow-x-auto rounded-xl border border-border/70 p-1"
+            role="tablist"
+          >
+            {(["all", "connected", "events", "recipes"] as AppsView[]).map(
+              (view) => (
+                <button
+                  aria-selected={view === "recipes"}
+                  className={`rounded-lg px-3 py-1.5 text-xs font-medium transition-colors ${view === "recipes" ? "bg-muted text-foreground" : "text-muted-foreground hover:text-foreground"}`}
+                  data-view={view}
+                  key={view}
+                  onClick={onViewClick}
+                  role="tab"
+                  type="button"
+                >
+                  {view === "all"
+                    ? "All apps"
+                    : view === "connected"
+                      ? "Connected"
+                      : view === "events"
+                        ? "Events"
+                        : "Recipes"}
+                </button>
+              )
+            )}
+          </div>
+        </header>
+
+        <div className="flex min-w-0 flex-col gap-3">
+          <div className="relative">
+            <SearchIcon className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              aria-label="Search recipes"
+              className="pl-9"
+              onChange={onQueryChange}
+              placeholder="Search recipes"
+              value={query}
+            />
+          </div>
+          <fieldset className="flex min-w-0 gap-1.5 overflow-x-auto pb-1">
+            <legend className="sr-only">Categories</legend>
+            <button
+              aria-pressed={category === ""}
+              className={`shrink-0 rounded-full border px-3 py-1 text-xs transition-colors ${category === "" ? "border-foreground bg-foreground text-background" : "border-border/70 text-muted-foreground hover:text-foreground"}`}
+              data-category=""
+              onClick={onCategoryClick}
+              type="button"
+            >
+              All ({RECIPES.length})
+            </button>
+            {RECIPE_CATEGORIES.map((item) => (
+              <button
+                aria-pressed={category === item.id}
+                className={`shrink-0 rounded-full border px-3 py-1 text-xs transition-colors ${category === item.id ? "border-foreground bg-foreground text-background" : "border-border/70 text-muted-foreground hover:text-foreground"}`}
+                data-category={item.id}
+                key={item.id}
+                onClick={onCategoryClick}
+                type="button"
+              >
+                {item.label} ({counts.get(item.id) ?? 0})
+              </button>
+            ))}
+          </fieldset>
+        </div>
+
+        {recipes.length === 0 ? (
+          <p className="py-10 text-center text-muted-foreground text-sm">
+            No recipes match. Try another search.
+          </p>
+        ) : (
+          <ul className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+            {recipes.map((recipe) => {
+              const stats = recipeStats(recipe);
+              const categoryLabel =
+                RECIPE_CATEGORIES.find((item) => item.id === recipe.category)
+                  ?.label ?? "";
+              return (
+                <li className="flex min-w-0" key={recipe.id}>
+                  <article className="flex w-full min-w-0 flex-col gap-3 rounded-2xl border border-border/70 bg-card p-4">
+                    <div className="flex min-w-0 items-center justify-between gap-2">
+                      <span className="truncate text-[11px] text-muted-foreground uppercase tracking-wide">
+                        {categoryLabel}
+                      </span>
+                      <span className="shrink-0 text-[11px] text-muted-foreground tabular-nums">
+                        {stats.steps} steps · {stats.apps}{" "}
+                        {stats.apps === 1 ? "app" : "apps"}
+                      </span>
+                    </div>
+                    <h2 className="break-words font-medium text-sm leading-snug">
+                      {recipe.title}
+                    </h2>
+                    <p className="line-clamp-3 break-words text-muted-foreground text-xs leading-5">
+                      {recipe.summary}
+                    </p>
+                    <div className="mt-auto flex min-w-0 items-center justify-between gap-2 pt-1">
+                      <AppStack logos={logos} recipe={recipe} />
+                      <Button
+                        data-recipe-id={recipe.id}
+                        onClick={onRunClick}
+                        size="sm"
+                        type="button"
+                        variant="outline"
+                      >
+                        Run recipe
+                      </Button>
+                    </div>
+                  </article>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </div>
+    </main>
+  );
+}
