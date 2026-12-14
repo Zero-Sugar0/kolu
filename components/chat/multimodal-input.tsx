@@ -38,12 +38,14 @@ import {
   ModelSelectorName,
   ModelSelectorTrigger,
 } from "@/components/ai-elements/model-selector";
+import { useViewerType } from "@/hooks/use-viewer-type";
 import {
   type ChatModel,
   chatModels,
   DEFAULT_CHAT_MODEL,
   type ModelCapabilities,
 } from "@/lib/ai/models";
+import { viewerCanUseModel } from "@/lib/billing/access-rules";
 import { creditMultiplierLabel } from "@/lib/billing/credit-rules";
 import { drainLeftoverSteers, sendSteer } from "@/lib/chat/steer-client";
 import type { Attachment, ChatMessage } from "@/lib/types";
@@ -882,6 +884,7 @@ function PureAttachmentsButton({
 const AttachmentsButton = memo(PureAttachmentsButton);
 
 function ModelSelectorOption({
+  available,
   capabilities,
   curated,
   model,
@@ -891,12 +894,15 @@ function ModelSelectorOption({
 }: {
   capabilities: Record<string, ModelCapabilities> | undefined;
   curated: boolean;
+  // False when the viewer's plan or guest access does not include this model.
+  available: boolean;
   model: ChatModel;
   onModelChange?: (modelId: string) => void;
   selectedModelId: string;
   setOpen: Dispatch<SetStateAction<boolean>>;
 }) {
   const [logoProvider] = model.id.split("/");
+  const enabled = curated && available;
   const maybeWithTooltip = (icon: ReactNode, label: string) => {
     if (!curated) {
       return icon;
@@ -914,7 +920,7 @@ function ModelSelectorOption({
     );
   };
   const handleSelect = useCallback(() => {
-    if (!curated) {
+    if (!enabled) {
       return;
     }
     onModelChange?.(model.id);
@@ -925,16 +931,16 @@ function ModelSelectorOption({
         .querySelector<HTMLTextAreaElement>("[data-testid='multimodal-input']")
         ?.focus();
     }, 50);
-  }, [curated, model.id, onModelChange, setOpen]);
+  }, [enabled, model.id, onModelChange, setOpen]);
 
   const option = (
     <ModelSelectorItem
-      aria-disabled={!curated}
+      aria-disabled={!enabled}
       className={cn(
         "flex w-full transition-colors",
         model.id === selectedModelId &&
           "border-b border-dashed border-foreground/50",
-        curated
+        enabled
           ? "data-[selected=true]:bg-muted data-[selected=true]:text-foreground"
           : "cursor-not-allowed opacity-40 data-[selected=true]:bg-transparent data-[selected=true]:opacity-60 data-[selected=true]:ring-1 data-[selected=true]:ring-muted-foreground/30 data-[selected=true]:ring-inset"
       )}
@@ -1008,6 +1014,7 @@ function PureModelSelectorCompact({
   const capabilities: Record<string, ModelCapabilities> | undefined =
     modelsData?.capabilities ?? modelsData;
   const dynamicModels: ChatModel[] | undefined = modelsData?.models;
+  const viewer = useViewerType();
   const activeModels = dynamicModels ?? chatModels;
 
   const selectedModel =
@@ -1100,6 +1107,9 @@ function PureModelSelectorCompact({
               >
                 {grouped[key].map(({ model, curated }) => (
                   <ModelSelectorOption
+                    available={
+                      viewer ? viewerCanUseModel(viewer, model.id) : true
+                    }
                     capabilities={capabilities}
                     curated={curated}
                     key={model.id}

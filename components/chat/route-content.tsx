@@ -8,10 +8,10 @@ import { ChatShell } from "./shell";
 
 export function ChatRouteContent({
   children,
-  viewerType,
+  viewer,
 }: {
   children: ReactNode;
-  viewerType: ViewerType;
+  viewer: ViewerType;
 }) {
   const pathname = usePathname();
   const normalizedPath = pathname.replace(/\/$/, "") || "/";
@@ -29,7 +29,7 @@ export function ChatRouteContent({
   }
 
   return (
-    <ViewerTypeProvider value={viewerType}>
+    <ViewerTypeProvider value={viewer}>
       <ActiveChatProvider>
         <ChatShell />
       </ActiveChatProvider>

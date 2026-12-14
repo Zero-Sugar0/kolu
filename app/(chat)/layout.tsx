@@ -7,6 +7,7 @@ import { DataStreamProvider } from "@/components/chat/data-stream-provider";
 import { OnboardingDialog } from "@/components/chat/onboarding-dialog";
 import { ChatRouteContent } from "@/components/chat/route-content";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
+import { entitledPlanFor } from "@/lib/billing/subscriptions";
 import { loadOnboardingState } from "@/lib/onboarding/state";
 import { auth } from "../(auth)/auth";
 
@@ -33,10 +34,13 @@ async function SidebarShell({ children }: { children: React.ReactNode }) {
       ? await loadOnboardingState(session.user.id)
       : null;
   const isCollapsed = cookieStore.get("sidebar_state")?.value !== "true";
-  const viewerType = session?.user
+  const viewer = session?.user
     ? session.user.type === "guest"
-      ? "guest"
-      : "regular"
+      ? { plan: null, type: "guest" as const }
+      : {
+          plan: await entitledPlanFor(session.user.id),
+          type: "regular" as const,
+        }
     : null;
 
   return (
@@ -52,9 +56,7 @@ async function SidebarShell({ children }: { children: React.ReactNode }) {
           }}
         />
         <Suspense fallback={<div className="flex h-dvh" />}>
-          <ChatRouteContent viewerType={viewerType}>
-            {children}
-          </ChatRouteContent>
+          <ChatRouteContent viewer={viewer}>{children}</ChatRouteContent>
         </Suspense>
         {onboarding ? <OnboardingDialog initial={onboarding} /> : null}
       </SidebarInset>

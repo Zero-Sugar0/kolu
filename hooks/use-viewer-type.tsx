@@ -1,9 +1,10 @@
 "use client";
 
 import { createContext, type ReactNode, useContext } from "react";
+import type { ChatViewer } from "@/lib/billing/access-rules";
 
-// Who is viewing the chat: a guest, a signed-in owner, or nobody (signed out).
-export type ViewerType = "guest" | "regular" | null;
+// Who is viewing the chat: a guest, a signed-in owner with their plan, or nobody.
+export type ViewerType = ChatViewer | null;
 
 const ViewerTypeContext = createContext<ViewerType>(null);
 

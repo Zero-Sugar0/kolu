@@ -7,6 +7,7 @@ import {
   GUEST_MODEL_IDS,
   refusesWithoutPlan,
   resolveChatModel,
+  viewerCanUseModel,
 } from "@/lib/billing/access-rules";
 
 const CHEAP = "mistral/mistral-large-4";
@@ -213,5 +214,42 @@ describe("resolveChatModel", () => {
       modelId: "anthropic/claude-sonnet-5.5",
       ok: true,
     });
+  });
+});
+
+describe("viewerCanUseModel", () => {
+  it("lets a guest use only the guest models", () => {
+    for (const modelId of GUEST_MODEL_IDS) {
+      assert.equal(
+        viewerCanUseModel({ plan: null, type: "guest" }, modelId),
+        true
+      );
+    }
+    assert.equal(
+      viewerCanUseModel({ plan: null, type: "guest" }, "openai/gpt-6.1-sol"),
+      false
+    );
+  });
+
+  it("lets an owner use models on their plan only", () => {
+    assert.equal(
+      viewerCanUseModel({ plan: "starter", type: "regular" }, CHEAP),
+      true
+    );
+    assert.equal(
+      viewerCanUseModel({ plan: "starter", type: "regular" }, MID),
+      false
+    );
+    assert.equal(
+      viewerCanUseModel({ plan: "business", type: "regular" }, FRONTIER),
+      true
+    );
+  });
+
+  it("lets an owner with no plan use no model", () => {
+    assert.equal(
+      viewerCanUseModel({ plan: null, type: "regular" }, CHEAP),
+      false
+    );
   });
 });
