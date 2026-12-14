@@ -1,3 +1,5 @@
+import { VOICE_OPTIONS } from "@/lib/voice/options";
+
 export const MEETING_MODELS = [
   { id: "openai/gpt-6-luna", label: "GPT-6 Luna", provider: "open_ai" },
   {
@@ -10,63 +12,17 @@ export const MEETING_MODELS = [
   { id: "deepseek/deepseek-v3.2", label: "DeepSeek V3.2", provider: "open_ai" },
 ] as const;
 
-export const MEETING_VOICES = [
-  {
-    detail: "American · Professional and calm",
-    id: "flux-alexis-en",
-    label: "Alexis",
-  },
-  {
-    detail: "American · Clear and thoughtful",
-    id: "flux-hannah-en",
-    label: "Hannah",
-  },
-  {
-    detail: "British · Friendly and composed",
-    id: "flux-kit-en",
-    label: "Kit",
-  },
-  {
-    detail: "American · Deep and confident",
-    id: "flux-cliff-en",
-    label: "Cliff",
-  },
-  {
-    detail: "American · Warm and professional",
-    id: "flux-sienna-en",
-    label: "Sienna",
-  },
-  {
-    detail: "American · Friendly and energetic",
-    id: "flux-cole-en",
-    label: "Cole",
-  },
-  {
-    detail: "American · Intelligent and upbeat",
-    id: "flux-brooke-en",
-    label: "Brooke",
-  },
-  {
-    detail: "British · Clear and measured",
-    id: "flux-colin-en",
-    label: "Colin",
-  },
-  {
-    detail: "British · Warm and articulate",
-    id: "flux-gemma-en",
-    label: "Gemma",
-  },
-  {
-    detail: "American · Bright and conversational",
-    id: "flux-haley-en",
-    label: "Haley",
-  },
-  {
-    detail: "American · Relaxed and natural",
-    id: "flux-miles-en",
-    label: "Miles",
-  },
-] as const;
+// The meeting voices are the same Deepgram Flux voices as the calls, so a voice sounds the
+// same in a meeting as on a call. "detail" is the line the voice picker shows under a name.
+export const MEETING_VOICES = VOICE_OPTIONS.map((voice) => ({
+  detail: [
+    voice.accentLabel ?? voice.accent.replace(/^\w/, (c) => c.toUpperCase()),
+    voice.description ??
+      `${voice.gender === "female" ? "Female" : "Male"} voice`,
+  ].join(" · "),
+  id: voice.id,
+  label: voice.label,
+}));
 
 export type MeetingModelId = (typeof MEETING_MODELS)[number]["id"];
 export type MeetingVoiceId = (typeof MEETING_VOICES)[number]["id"];
