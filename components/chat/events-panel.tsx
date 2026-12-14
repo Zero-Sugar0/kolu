@@ -158,37 +158,26 @@ function EventRow({
   );
   return (
     <article className="flex flex-col gap-4 rounded-2xl border border-border/70 bg-card p-4 sm:flex-row sm:items-center sm:gap-5 sm:p-5">
-      <EventLogo event={event} size={44} />
-      <div className="min-w-0 flex-1">
-        <div className="flex flex-wrap items-center gap-2">
+      <div className="flex min-w-0 flex-1 items-center gap-3">
+        <EventLogo event={event} size={44} />
+        <div className="min-w-0 flex-1">
           <h3 className="truncate text-sm font-semibold">
             {event?.name ?? titleCase(trigger.triggerName)}
           </h3>
-          {event ? <Badge variant="outline">{event.toolkit.name}</Badge> : null}
-          <Badge className="gap-1" variant={disabled ? "outline" : "secondary"}>
-            <span
-              className={cn(
-                "size-1.5 rounded-full",
-                disabled ? "bg-muted-foreground" : "bg-primary"
-              )}
-            />
-            {disabled ? "Paused" : "Listening"}
-          </Badge>
-          {trigger.type ? (
-            <span className="text-xs text-muted-foreground">
-              {trigger.type === "poll" ? "Polling" : "Webhook"}
-            </span>
-          ) : null}
-        </div>
-        <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
-          {trigger.createdAt ? (
-            <span>
-              Added {new Date(trigger.createdAt).toLocaleDateString()}
-            </span>
-          ) : null}
-          {trigger.pollingInterval ? (
-            <span>Checks every {trigger.pollingInterval} min</span>
-          ) : null}
+          <div className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+            {disabled ? <span className="font-medium">Paused</span> : null}
+            {trigger.type ? (
+              <span>{trigger.type === "poll" ? "Polling" : "Webhook"}</span>
+            ) : null}
+            {trigger.createdAt ? (
+              <span>
+                Added {new Date(trigger.createdAt).toLocaleDateString()}
+              </span>
+            ) : null}
+            {trigger.pollingInterval ? (
+              <span>Checks every {trigger.pollingInterval} min</span>
+            ) : null}
+          </div>
         </div>
       </div>
       <div className="flex shrink-0 items-center gap-2">

@@ -10,6 +10,7 @@ import {
   ShieldCheckIcon,
   SlidersHorizontalIcon,
   WrenchIcon,
+  XIcon,
 } from "lucide-react";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
@@ -106,8 +107,16 @@ function AppLogo({ app }: { app: AppCatalogItem }) {
   );
 }
 
-function AppCard({ app }: { app: AppCatalogItem }) {
+function AppCard({
+  app,
+  onChanged,
+}: {
+  app: AppCatalogItem;
+  onChanged: () => void;
+}) {
   const [connecting, setConnecting] = useState(false);
+  const [removing, setRemoving] = useState<string | null>(null);
+  const [removeError, setRemoveError] = useState<string | null>(null);
   const [formOpen, setFormOpen] = useState(false);
   const [name, setName] = useState("");
   const [nameError, setNameError] = useState<string | null>(null);
@@ -115,6 +124,43 @@ function AppCard({ app }: { app: AppCatalogItem }) {
   const { connected } = app;
   const noAccountRequired = app.requiresConnection === false;
   const atLimit = app.accounts.length >= MAX_ACCOUNTS_PER_APP;
+
+  // Removes one connected account, then refreshes the list. The account stays shown if it fails.
+  const disconnectAccount = useCallback(
+    async (accountId: string, label: string) => {
+      setRemoving(accountId);
+      setRemoveError(null);
+      try {
+        const response = await fetch(
+          `${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/api/apps/connections/${encodeURIComponent(accountId)}`,
+          { method: "DELETE" }
+        );
+        if (!response.ok) {
+          throw new Error(`The account "${label}" could not be disconnected.`);
+        }
+        onChanged();
+      } catch (cause) {
+        setRemoveError(
+          cause instanceof Error
+            ? cause.message
+            : "The account could not be disconnected."
+        );
+      } finally {
+        setRemoving(null);
+      }
+    },
+    [onChanged]
+  );
+
+  const onDisconnectClick = useCallback(
+    (event: React.MouseEvent<HTMLButtonElement>) => {
+      const { accountId, accountLabel } = event.currentTarget.dataset;
+      if (accountId) {
+        disconnectAccount(accountId, accountLabel ?? "account");
+      }
+    },
+    [disconnectAccount]
+  );
 
   const connectApp = useCallback(
     async (alias: string | undefined) => {
@@ -291,12 +337,36 @@ function AppCard({ app }: { app: AppCatalogItem }) {
         >
           {app.accounts.map((account) => (
             <li key={account.id}>
-              <Badge className="px-2 py-0.5 text-[11px]" variant="outline">
+              <Badge
+                className="gap-1 pr-0.5 py-0.5 pl-2 text-[11px]"
+                variant="outline"
+              >
                 {account.label}
+                <button
+                  aria-label={`Disconnect ${account.label}`}
+                  className="flex size-4 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:opacity-50"
+                  data-account-id={account.id}
+                  data-account-label={account.label}
+                  disabled={removing !== null}
+                  onClick={onDisconnectClick}
+                  type="button"
+                >
+                  {removing === account.id ? (
+                    <LoaderCircleIcon className="size-3 animate-spin" />
+                  ) : (
+                    <XIcon className="size-3" />
+                  )}
+                </button>
               </Badge>
             </li>
           ))}
         </ul>
+      ) : null}
+
+      {removeError ? (
+        <p className="text-rose-700 text-xs dark:text-rose-400" role="alert">
+          {removeError}
+        </p>
       ) : null}
 
       {formOpen && !noAccountRequired ? (
@@ -393,6 +463,9 @@ export function AppsPage() {
     keepPreviousData: true,
     revalidateOnFocus: false,
   });
+  const onAppsChanged = useCallback(() => {
+    mutate();
+  }, [mutate]);
 
   const updateSearch = useCallback((value: string) => {
     setSearch(value);
@@ -686,7 +759,7 @@ export function AppsPage() {
           <>
             <div aria-live="polite" className="flex flex-col gap-2">
               {data.items.map((app) => (
-                <AppCard app={app} key={app.slug} />
+                <AppCard app={app} key={app.slug} onChanged={onAppsChanged} />
               ))}
             </div>
             <nav
