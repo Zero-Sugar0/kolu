@@ -8,7 +8,7 @@ const valid = {
   mayDo: "Book repairs",
   mayNotDo: "Quote prices",
   name: "Ama",
-  think: "anthropic:claude-haiku-4-5",
+  think: "anthropic:claude-haiku-5-5",
   transferNumber: "",
   voice: "flux-alexis-en",
 };
@@ -18,7 +18,7 @@ describe("agentInputSchema", () => {
     const parsed = agentInputSchema.parse(valid);
     const columns = agentColumns(parsed);
     assert.equal(columns.thinkProvider, "anthropic");
-    assert.equal(columns.thinkModel, "claude-haiku-4-5");
+    assert.equal(columns.thinkModel, "claude-haiku-5-5");
     assert.equal(columns.transferNumber, null);
   });
 
