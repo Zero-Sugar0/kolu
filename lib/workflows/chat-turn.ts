@@ -6,6 +6,7 @@ import { withToolFinderFor } from "@/lib/ai/guest-tools";
 import { formatModelError } from "@/lib/ai/model-errors";
 import { toolApprovalRules } from "@/lib/ai/tool-approvals";
 import { creditCheckStep } from "@/lib/workflows/credit-steps";
+import { repairDurableToolCall } from "@/lib/workflows/repair-step";
 import { takeSteersStep } from "@/lib/workflows/steer-steps";
 import {
   bridgeToolManifest,
@@ -51,9 +52,8 @@ export async function durableChatTurn(input: DurableChatInput) {
     // the AI gateway, the same as getLanguageModel does.
     model: input.context.modelId,
     // Every tool is active on a durable turn. A tool the model has not loaded
-    // would otherwise fail with NoSuchToolError, and the SDK cannot repair that
-    // call from inside a workflow: a repair callback is not serializable. The
-    // cost is larger tool schemas on each step.
+    // would otherwise fail with NoSuchToolError. The cost is larger tool schemas
+    // on each step.
     // Messages the person sent during this turn are added here, at the start of
     // the next model step, the same as on the legacy path.
     // Each model step is checked against the credits left. A step that finds none
@@ -84,8 +84,9 @@ export async function durableChatTurn(input: DurableChatInput) {
       };
     },
     providerOptions: input.context.providerOptions as never,
-    // No repairToolCall here: the durable agent stores its options as step arguments,
-    // and a function cannot be stored. Invalid tool input fails as it would without repair.
+    // Invalid tool input is repaired inside a step (see repair-step.ts), the same
+    // safe fixes as on the standard path.
+    repairToolCall: repairDurableToolCall,
     // Purchases wait for the user. The run stops at the request, and the answer
     // comes back as a new turn (see the chat route).
     stopWhen: isStepCount(input.maxSteps),

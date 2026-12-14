@@ -16,7 +16,7 @@ export default async function Page({
   searchParams: Promise<{ checkout?: string; tab?: string }>;
 }) {
   const session = await auth();
-  if (!session?.user?.id) {
+  if (!session?.user?.id || session.user.type === "guest") {
     redirect("/login");
   }
   const { checkout, tab } = await searchParams;
