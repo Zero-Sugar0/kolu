@@ -12,6 +12,7 @@ type ArtifactActionsProps = {
   isCurrentVersion: boolean;
   mode: "edit" | "diff";
   metadata: ArtifactActionContext["metadata"];
+  onSaveContent: ArtifactActionContext["onSaveContent"];
   setMetadata: ArtifactActionContext["setMetadata"];
 };
 
@@ -80,6 +81,7 @@ function PureArtifactActions({
   isCurrentVersion,
   mode,
   metadata,
+  onSaveContent,
   setMetadata,
 }: ArtifactActionsProps) {
   const [isLoading, setIsLoading] = useState(false);
@@ -99,7 +101,9 @@ function PureArtifactActions({
     isCurrentVersion,
     metadata,
     mode,
+    onSaveContent,
     setMetadata,
+    title: artifact.title,
   };
 
   return (
