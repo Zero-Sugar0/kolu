@@ -254,9 +254,10 @@ function buildCreateBotPayload(
             language: "en",
             listen: {
               provider: {
+                // Turn-taking for a group: answer after 2.5 seconds of silence at most.
                 eager_eot_threshold: 0.5,
                 eot_threshold: 0.7,
-                eot_timeout_ms: 4000,
+                eot_timeout_ms: 2500,
                 keyterms: KOLO_KEYTERMS,
                 model: "flux-general-en",
                 type: "deepgram",
@@ -265,7 +266,7 @@ function buildCreateBotPayload(
             },
             speak: {
               provider: {
-                expressivity: 0,
+                expressivity: 1,
                 model: options.voiceModel,
                 speed: 1.05,
                 type: "deepgram",

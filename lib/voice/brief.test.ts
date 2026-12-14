@@ -28,7 +28,7 @@ const agent = {
   mayDo: "",
   mayNotDo: "",
   name: "Reminder",
-  thinkModel: "claude-haiku-4-5",
+  thinkModel: "claude-haiku-5-5",
   thinkProvider: "anthropic",
   transferNumber: null,
   voice: "flux-alexis-en",

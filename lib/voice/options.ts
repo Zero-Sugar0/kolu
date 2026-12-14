@@ -423,31 +423,50 @@ export const VOICE_OPTIONS: readonly VoiceOption[] = [
 export const THINK_OPTIONS = [
   {
     description: "Fast and steady on the phone. Recommended.",
-    label: "Claude Haiku 4.5",
-    model: "claude-haiku-4-5",
+    label: "Claude Haiku 5.5",
+    model: "claude-haiku-5-5",
     provider: "anthropic",
   },
   {
-    description: "Fast, low latency.",
-    label: "GPT-4.1 mini",
-    model: "gpt-4.1-mini",
+    description: "Balanced quality and speed for longer calls.",
+    label: "Claude Sonnet 4.6",
+    model: "anthropic/claude-sonnet-4.6",
     provider: "open_ai",
   },
   {
-    description: "Fastest and simplest answers.",
-    label: "GPT-4.1 nano",
-    model: "gpt-4.1-nano",
+    description: "Stronger reasoning for complex calls.",
+    label: "Claude Sonnet 5.5",
+    model: "anthropic/claude-sonnet-5.5",
     provider: "open_ai",
   },
   {
-    description: "Google's fast model.",
-    label: "Gemini 2.5 Flash",
-    model: "gemini-2.5-flash",
-    provider: "google",
+    description: "Reasoning model with tool calling for calls.",
+    label: "DeepSeek V4.1 Flash",
+    model: "deepseek/deepseek-v4.1-flash-1017",
+    provider: "open_ai",
+  },
+  {
+    description: "Google's lightweight, fast model.",
+    label: "Gemini 3.5 Flash Lite",
+    model: "google/gemini-3.5-flash-lite",
+    provider: "open_ai",
+  },
+  {
+    description: "OpenAI's efficient model for focused tasks.",
+    label: "GPT-6 Luna",
+    model: "openai/gpt-6-luna",
+    provider: "open_ai",
+  },
+  {
+    description: "OpenAI's model for capable everyday calls.",
+    label: "GPT-6.1 Terra",
+    model: "openai/gpt-6.1-terra",
+    provider: "open_ai",
   },
 ] as const;
 
 export const DEFAULT_VOICE = "flux-alexis-en";
+
 export const [DEFAULT_THINK] = THINK_OPTIONS;
 
 export function thinkKey({
