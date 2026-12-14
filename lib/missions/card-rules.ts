@@ -1,0 +1,41 @@
+// Rules for the mission card in the chat. Pure, so they are tested. A mission posts one update per
+// notice; the chat shows a single card for each mission, at its latest update.
+
+export const MISSION_UPDATE_PART = "mission-update";
+
+type PartLike = { missionId?: unknown; type?: unknown };
+type MessageLike = { id: string; parts: PartLike[] };
+
+// The message that holds the latest update for each mission. Older updates for the same mission
+// are not shown: the card at the latest one reads the live mission.
+export function latestMissionUpdateIds(messages: MessageLike[]): Set<string> {
+  const latest = new Map<string, string>();
+  for (const message of messages) {
+    for (const part of message.parts) {
+      if (
+        part.type === MISSION_UPDATE_PART &&
+        typeof part.missionId === "string"
+      ) {
+        latest.set(part.missionId, message.id);
+      }
+    }
+  }
+  return new Set(latest.values());
+}
+
+export const TERMINAL_MISSION_STATUSES = [
+  "completed",
+  "failed",
+  "stopped",
+] as const;
+
+export function isTerminalMissionStatus(status: string): boolean {
+  return (TERMINAL_MISSION_STATUSES as readonly string[]).includes(status);
+}
+
+// How often the card refreshes while the mission is still moving. A finished mission is not polled.
+export const CARD_POLL_MS = 15_000;
+
+export function missionPollMs(status: string): number {
+  return isTerminalMissionStatus(status) ? 0 : CARD_POLL_MS;
+}

@@ -33,6 +33,7 @@ import { type RequestHints, systemPrompt } from "@/lib/ai/prompts";
 import { getLanguageModel } from "@/lib/ai/providers";
 import { toolApprovalRules } from "@/lib/ai/tool-approvals";
 import { poolPrepareStep, toolHintsPrompt } from "@/lib/ai/tool-pool";
+import { repairInvalidToolInput } from "@/lib/ai/tool-repair";
 import { getAppsAgentTools } from "@/lib/ai/tools/apps";
 import {
   CHUSKY_ENABLED,
@@ -707,6 +708,7 @@ export async function POST(request: Request) {
             };
           },
           providerOptions,
+          repairToolCall: repairInvalidToolInput,
           stopWhen: [isStepCount(12)],
           telemetry: {
             functionId: "stream-text",

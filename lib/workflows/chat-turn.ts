@@ -5,6 +5,7 @@ import type { ChatToolContext } from "@/lib/ai/chat-tools";
 import { withToolFinderFor } from "@/lib/ai/guest-tools";
 import { formatModelError } from "@/lib/ai/model-errors";
 import { toolApprovalRules } from "@/lib/ai/tool-approvals";
+import { repairInvalidToolInput } from "@/lib/ai/tool-repair";
 import { creditCheckStep } from "@/lib/workflows/credit-steps";
 import { takeSteersStep } from "@/lib/workflows/steer-steps";
 import {
@@ -84,6 +85,7 @@ export async function durableChatTurn(input: DurableChatInput) {
       };
     },
     providerOptions: input.context.providerOptions as never,
+    repairToolCall: repairInvalidToolInput,
     // Purchases wait for the user. The run stops at the request, and the answer
     // comes back as a new turn (see the chat route).
     stopWhen: isStepCount(input.maxSteps),
