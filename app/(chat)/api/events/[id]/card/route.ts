@@ -1,7 +1,12 @@
 import { and, eq } from "drizzle-orm";
 import { auth } from "@/app/(auth)/auth";
+import { getToolkitLogos } from "@/lib/apps";
 import { db } from "@/lib/db/queries";
 import { composioTriggerEvent } from "@/lib/db/schema";
+import {
+  appLabelFromTrigger,
+  toolkitCandidates,
+} from "@/lib/events/card-rules";
 
 // The live status of an event shown in the chat. Owner only: another owner's event is not found.
 export async function GET(
@@ -32,9 +37,15 @@ export async function GET(
   if (!row) {
     return Response.json({ error: "not found" }, { status: 404 });
   }
+  // The app's own logo, the same one the apps page shows. Missing when the app has none.
+  const candidates = toolkitCandidates(row.triggerSlug);
+  const logos = await getToolkitLogos(candidates);
+  const toolkit = candidates.find((candidate) => logos[candidate]);
   return Response.json({
+    appLabel: appLabelFromTrigger(row.triggerSlug),
     createdAt: row.createdAt.toISOString(),
     id: row.id,
+    logoUrl: toolkit ? logos[toolkit] : null,
     status: row.status,
     triggerSlug: row.triggerSlug,
     updatedAt: row.updatedAt.toISOString(),

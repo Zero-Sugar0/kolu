@@ -1,15 +1,29 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
+  appLabelFromTrigger,
   eventPollMs,
-  humanTriggerName,
   isFinishedEventStatus,
+  toolkitCandidates,
 } from "@/lib/events/card-rules";
 
-describe("humanTriggerName", () => {
-  it("turns a trigger slug into a readable label", () => {
-    assert.equal(humanTriggerName("GMAIL_NEW_MESSAGE"), "Gmail new message");
-    assert.equal(humanTriggerName("slack_message"), "Slack message");
+describe("appLabelFromTrigger", () => {
+  it("shows only the app name", () => {
+    assert.equal(appLabelFromTrigger("GMAIL_NEW_GMAIL_MESSAGE"), "Gmail");
+    assert.equal(appLabelFromTrigger("slack_message"), "Slack");
+  });
+});
+
+describe("toolkitCandidates", () => {
+  it("tries the longest toolkit name first, without underscores", () => {
+    assert.deepEqual(toolkitCandidates("GOOGLE_SHEETS_NEW_ROW"), [
+      "googlesheets",
+      "google",
+    ]);
+    assert.deepEqual(toolkitCandidates("GMAIL_NEW_GMAIL_MESSAGE"), [
+      "gmailnew",
+      "gmail",
+    ]);
   });
 });
 

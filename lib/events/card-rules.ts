@@ -20,10 +20,23 @@ export const EVENT_STATUS_TONE: Record<string, string> = {
   queued: "bg-muted text-muted-foreground",
 };
 
-// "gmail_new_message" becomes "Gmail new message". The slug is only a label, never parsed further.
-export function humanTriggerName(slug: string): string {
-  const words = slug.toLowerCase().split("_").filter(Boolean).join(" ");
-  return words.charAt(0).toUpperCase() + words.slice(1);
+// The app a trigger belongs to, as a short label: "GMAIL_NEW_GMAIL_MESSAGE" becomes "Gmail".
+export function appLabelFromTrigger(slug: string): string {
+  const [first = ""] = slug.toLowerCase().split("_").filter(Boolean);
+  return first.charAt(0).toUpperCase() + first.slice(1);
+}
+
+// The toolkit slugs a trigger may belong to, longest first. Toolkit slugs are lowercase and have no
+// underscores ("googlesheets"), so "GOOGLE_SHEETS_NEW_ROW" tries "googlesheets", then "google".
+export function toolkitCandidates(slug: string): string[] {
+  const parts = slug.toLowerCase().split("_").filter(Boolean);
+  const candidates: string[] = [];
+  for (const count of [2, 1]) {
+    if (parts.length > count) {
+      candidates.push(parts.slice(0, count).join(""));
+    }
+  }
+  return [...new Set(candidates)];
 }
 
 // Processed and failed are final. Halted waits for the owner, so it is still followed.
