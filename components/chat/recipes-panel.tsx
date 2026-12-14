@@ -12,6 +12,8 @@ import {
   allToolkitSlugs,
   buildRecipePrompt,
   filterRecipes,
+  pageNumbers,
+  paginate,
   recipeStats,
 } from "@/lib/recipes/rules";
 
@@ -83,6 +85,8 @@ export function RecipesPanel({
     () => filterRecipes({ category, query }),
     [category, query]
   );
+  const [page, setPage] = useState(1);
+  const pageData = useMemo(() => paginate(recipes, page), [recipes, page]);
   const counts = useMemo(
     () =>
       new Map(
@@ -120,9 +124,20 @@ export function RecipesPanel({
     [onNavigate]
   );
 
+  const onPageClick = useCallback(
+    (event: React.MouseEvent<HTMLButtonElement>) => {
+      const target = Number(event.currentTarget.dataset.page);
+      if (Number.isFinite(target)) {
+        setPage(target);
+      }
+    },
+    []
+  );
+
   const onCategoryClick = useCallback(
     (event: React.MouseEvent<HTMLButtonElement>) => {
       setCategory(event.currentTarget.dataset.category ?? "");
+      setPage(1);
     },
     []
   );
@@ -130,6 +145,7 @@ export function RecipesPanel({
   const onQueryChange = useCallback(
     (event: React.ChangeEvent<HTMLInputElement>) => {
       setQuery(event.target.value);
+      setPage(1);
     },
     []
   );
@@ -222,13 +238,13 @@ export function RecipesPanel({
           </fieldset>
         </div>
 
-        {recipes.length === 0 ? (
+        {pageData.items.length === 0 ? (
           <p className="py-10 text-center text-muted-foreground text-sm">
             No recipes match. Try another search.
           </p>
         ) : (
           <ul className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
-            {recipes.map((recipe) => {
+            {pageData.items.map((recipe) => {
               const stats = recipeStats(recipe);
               const categoryLabel =
                 RECIPE_CATEGORIES.find((item) => item.id === recipe.category)
@@ -269,6 +285,61 @@ export function RecipesPanel({
             })}
           </ul>
         )}
+        {pageData.pageCount > 1 ? (
+          <nav
+            aria-label="Pages"
+            className="flex min-w-0 flex-wrap items-center justify-between gap-3 pt-1"
+          >
+            <p className="text-muted-foreground text-xs tabular-nums">
+              Showing {pageData.from}–{pageData.to} of {pageData.total}
+            </p>
+            <div className="flex items-center gap-1">
+              <Button
+                data-page={pageData.page - 1}
+                disabled={pageData.page === 1}
+                onClick={onPageClick}
+                size="sm"
+                type="button"
+                variant="ghost"
+              >
+                Previous
+              </Button>
+              {pageNumbers(pageData.page, pageData.pageCount).map((number) =>
+                typeof number === "string" ? (
+                  <span
+                    aria-hidden="true"
+                    className="px-1 text-muted-foreground text-xs"
+                    key={number}
+                  >
+                    …
+                  </span>
+                ) : (
+                  <Button
+                    aria-current={number === pageData.page ? "page" : undefined}
+                    data-page={number}
+                    key={number}
+                    onClick={onPageClick}
+                    size="sm"
+                    type="button"
+                    variant={number === pageData.page ? "secondary" : "ghost"}
+                  >
+                    {number}
+                  </Button>
+                )
+              )}
+              <Button
+                data-page={pageData.page + 1}
+                disabled={pageData.page === pageData.pageCount}
+                onClick={onPageClick}
+                size="sm"
+                type="button"
+                variant="ghost"
+              >
+                Next
+              </Button>
+            </div>
+          </nav>
+        ) : null}
       </div>
     </main>
   );
