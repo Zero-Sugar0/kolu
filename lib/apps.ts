@@ -534,3 +534,21 @@ export async function getToolkitLogos(
     entries.filter((entry): entry is readonly [string, string] => !!entry[1])
   );
 }
+
+// Disconnects one of the owner's connected accounts. The account must belong to the owner, so one
+// owner can never remove another's connection. Returns false when the account is not the owner's.
+export async function disconnectConnectedAccount(
+  userId: string,
+  accountId: string
+): Promise<boolean> {
+  const byToolkit = await getConnectedAccountsByToolkit(userId);
+  const owned = [...byToolkit.values()].some((accounts) =>
+    accounts.some((account) => account.id === accountId)
+  );
+  if (!owned) {
+    return false;
+  }
+  const composio = new Composio({ apiKey: getApiKey() });
+  await composio.connectedAccounts.delete(accountId);
+  return true;
+}
