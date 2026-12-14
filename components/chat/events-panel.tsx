@@ -216,7 +216,7 @@ function EventRow({
 export function EventsPanel({
   onNavigate,
 }: {
-  onNavigate: (view: "all" | "connected") => void;
+  onNavigate: (view: "all" | "connected" | "recipes") => void;
 }) {
   const [search, setSearch] = useState("");
   const [selectedSlug, setSelectedSlug] = useState("");
@@ -466,6 +466,14 @@ export function EventsPanel({
             type="button"
           >
             Connected
+          </button>
+          <button
+            className="rounded-lg px-3 py-1.5 text-xs font-medium text-muted-foreground hover:text-foreground"
+            onClick={() => onNavigate("recipes")}
+            role="tab"
+            type="button"
+          >
+            Recipes
           </button>
           <button
             aria-selected="true"
