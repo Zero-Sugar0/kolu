@@ -6,6 +6,8 @@ import {
   allToolkitSlugs,
   buildRecipePrompt,
   filterRecipes,
+  pageNumbers,
+  paginate,
   recipeStats,
 } from "@/lib/recipes/rules";
 
@@ -64,5 +66,35 @@ describe("recipeStats and allToolkitSlugs", () => {
     assert.equal(stats.steps, first.steps.length);
     const slugs = allToolkitSlugs();
     assert.equal(new Set(slugs).size, slugs.length);
+  });
+});
+
+describe("paginate", () => {
+  it("gives one page of items, and clamps the page to the range", () => {
+    const items = Array.from({ length: 30 }, (_, index) => index);
+    const second = paginate(items, 2, 12);
+    assert.equal(second.pageCount, 3);
+    assert.equal(second.page, 2);
+    assert.equal(second.items[0], 12);
+    assert.equal(second.from, 13);
+    assert.equal(second.to, 24);
+    assert.equal(paginate(items, 99, 12).page, 3);
+    assert.equal(paginate([], 1, 12).pageCount, 1);
+  });
+});
+
+describe("pageNumbers", () => {
+  it("shows every page when there are few, and gaps when there are many", () => {
+    assert.deepEqual(pageNumbers(2, 4), [1, 2, 3, 4]);
+    assert.deepEqual(pageNumbers(5, 10), [
+      1,
+      "gap-before-4",
+      4,
+      5,
+      6,
+      "gap-before-10",
+      10,
+    ]);
+    assert.deepEqual(pageNumbers(1, 10), [1, 2, "gap-before-10", 10]);
   });
 });
