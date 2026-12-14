@@ -116,7 +116,7 @@ export function getMessageByErrorCode(errorCode: ErrorCode): string {
     case "plan:chat":
       return "Choose a plan to use chat.";
     case "model:chat":
-      return "This model isn't included in your plan. Choose a different model or upgrade.";
+      return "This model isn't available for your account. Choose a model from the list.";
     case "offline:chat":
       return "We're having trouble sending your message. Please check your internet connection and try again.";
 

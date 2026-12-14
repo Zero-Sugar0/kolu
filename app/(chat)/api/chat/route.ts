@@ -23,7 +23,6 @@ import { formatModelError } from "@/lib/ai/model-errors";
 import {
   allowedModelIds,
   chatModels,
-  DEFAULT_CHAT_MODEL,
   getCapabilities,
   getModelAvailability,
   getReasoningProviderOptions,
@@ -39,7 +38,7 @@ import {
   CHUSKY_ENABLED,
   CHUSKY_GUIDE,
 } from "@/lib/ai/tools/chuskybrowser/for-user";
-import { GUEST_MODEL_IDS } from "@/lib/billing/access-rules";
+import { resolveChatModel } from "@/lib/billing/access-rules";
 import {
   checkChatCredits,
   releaseCredits,
@@ -135,16 +134,16 @@ export async function POST(request: Request) {
     }
 
     const userType: UserType = session.user.type;
-    // Guests choose only from the guest list. Anything else falls back to the first
-    // guest model, so a guest is never sent to a model the gate refuses.
-    let chatModel = DEFAULT_CHAT_MODEL;
-    if (userType === "guest") {
-      chatModel = GUEST_MODEL_IDS.includes(selectedChatModel)
-        ? selectedChatModel
-        : GUEST_MODEL_IDS[0];
-    } else if (allowedModelIds.has(selectedChatModel)) {
-      chatModel = selectedChatModel;
+    // A model the user may not use is refused, never swapped for another one.
+    const modelChoice = resolveChatModel({
+      allowedModelIds,
+      selectedChatModel,
+      userType,
+    });
+    if (!modelChoice.ok) {
+      return new YedError(modelChoice.code).toResponse();
     }
+    const chatModel = modelChoice.modelId;
 
     const plan =
       userType === "regular" ? await entitledPlanFor(session.user.id) : null;

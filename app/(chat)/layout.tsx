@@ -33,6 +33,11 @@ async function SidebarShell({ children }: { children: React.ReactNode }) {
       ? await loadOnboardingState(session.user.id)
       : null;
   const isCollapsed = cookieStore.get("sidebar_state")?.value !== "true";
+  const viewerType = session?.user
+    ? session.user.type === "guest"
+      ? "guest"
+      : "regular"
+    : null;
 
   return (
     <SidebarProvider defaultOpen={!isCollapsed}>
@@ -47,7 +52,9 @@ async function SidebarShell({ children }: { children: React.ReactNode }) {
           }}
         />
         <Suspense fallback={<div className="flex h-dvh" />}>
-          <ChatRouteContent>{children}</ChatRouteContent>
+          <ChatRouteContent viewerType={viewerType}>
+            {children}
+          </ChatRouteContent>
         </Suspense>
         {onboarding ? <OnboardingDialog initial={onboarding} /> : null}
       </SidebarInset>

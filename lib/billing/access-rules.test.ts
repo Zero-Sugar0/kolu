@@ -6,6 +6,7 @@ import {
   GUEST_MESSAGES_PER_HOUR,
   GUEST_MODEL_IDS,
   refusesWithoutPlan,
+  resolveChatModel,
 } from "@/lib/billing/access-rules";
 
 const CHEAP = "mistral/mistral-large-4";
@@ -169,5 +170,48 @@ describe("refusesWithoutPlan", () => {
   it("leaves guests and signed-out requests to the route", () => {
     assert.equal(refusesWithoutPlan({ id: "g1", type: "guest" }, null), false);
     assert.equal(refusesWithoutPlan(undefined, null), false);
+  });
+});
+
+describe("resolveChatModel", () => {
+  const curated = new Set(["openai/gpt-6-luna", "anthropic/claude-sonnet-5.5"]);
+
+  it("uses the picked model when a guest picks a guest model", () => {
+    const choice = resolveChatModel({
+      allowedModelIds: curated,
+      selectedChatModel: "openai/gpt-oss-120b",
+      userType: "guest",
+    });
+    assert.deepEqual(choice, { modelId: "openai/gpt-oss-120b", ok: true });
+  });
+
+  it("refuses a guest's non-guest model instead of swapping it", () => {
+    const choice = resolveChatModel({
+      allowedModelIds: curated,
+      selectedChatModel: "anthropic/claude-sonnet-5.5",
+      userType: "guest",
+    });
+    assert.deepEqual(choice, { code: "model:chat", ok: false });
+  });
+
+  it("refuses a signed-in user's unknown model instead of falling back", () => {
+    const choice = resolveChatModel({
+      allowedModelIds: curated,
+      selectedChatModel: "made-up/model",
+      userType: "regular",
+    });
+    assert.deepEqual(choice, { code: "model:chat", ok: false });
+  });
+
+  it("uses a curated model for a signed-in user, and never a different one", () => {
+    const choice = resolveChatModel({
+      allowedModelIds: curated,
+      selectedChatModel: "anthropic/claude-sonnet-5.5",
+      userType: "regular",
+    });
+    assert.deepEqual(choice, {
+      modelId: "anthropic/claude-sonnet-5.5",
+      ok: true,
+    });
   });
 });

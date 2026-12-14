@@ -23,7 +23,9 @@ import { getChatHistoryPaginationKey } from "@/components/chat/sidebar-history";
 import { toast } from "@/components/chat/toast";
 import type { VisibilityType } from "@/components/chat/visibility-selector";
 import { useAutoResume } from "@/hooks/use-auto-resume";
+import { useViewerType } from "@/hooks/use-viewer-type";
 import { DEFAULT_CHAT_MODEL } from "@/lib/ai/models";
+import { GUEST_MODEL_IDS } from "@/lib/billing/access-rules";
 import { billingRefusalFrom } from "@/lib/billing/chat-refusal";
 import type { Vote } from "@/lib/db/schema";
 import { YedError } from "@/lib/errors";
@@ -77,7 +79,11 @@ export function ActiveChatProvider({ children }: { children: ReactNode }) {
 
   const chatId = chatIdFromUrl ?? newChatIdRef.current;
 
-  const [currentModelId, setCurrentModelId] = useState(DEFAULT_CHAT_MODEL);
+  // A guest starts on a guest model, so the first message is never refused.
+  const viewerType = useViewerType();
+  const [currentModelId, setCurrentModelId] = useState(() =>
+    viewerType === "guest" ? GUEST_MODEL_IDS[0] : DEFAULT_CHAT_MODEL
+  );
   const currentModelIdRef = useRef(currentModelId);
   useEffect(() => {
     currentModelIdRef.current = currentModelId;

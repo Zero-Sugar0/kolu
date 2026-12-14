@@ -58,3 +58,23 @@ export function refusesWithoutPlan(
 ): boolean {
   return Boolean(user?.id) && user?.type === "regular" && !plan;
 }
+
+export type ChatModelChoice =
+  | { modelId: string; ok: true }
+  | { code: "model:chat"; ok: false };
+
+// The model a chat turn runs on. A model the user may not use is refused, never replaced:
+// the chat header shows the picked model, so the reply has to come from that model.
+export function resolveChatModel(input: {
+  allowedModelIds: ReadonlySet<string>;
+  selectedChatModel: string;
+  userType: "guest" | "regular";
+}): ChatModelChoice {
+  const allowed =
+    input.userType === "guest"
+      ? GUEST_MODEL_IDS.includes(input.selectedChatModel)
+      : input.allowedModelIds.has(input.selectedChatModel);
+  return allowed
+    ? { modelId: input.selectedChatModel, ok: true }
+    : { code: "model:chat", ok: false };
+}

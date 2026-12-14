@@ -3,9 +3,16 @@
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
 import { ActiveChatProvider } from "@/hooks/use-active-chat";
+import { type ViewerType, ViewerTypeProvider } from "@/hooks/use-viewer-type";
 import { ChatShell } from "./shell";
 
-export function ChatRouteContent({ children }: { children: ReactNode }) {
+export function ChatRouteContent({
+  children,
+  viewerType,
+}: {
+  children: ReactNode;
+  viewerType: ViewerType;
+}) {
   const pathname = usePathname();
   const normalizedPath = pathname.replace(/\/$/, "") || "/";
   const isStandaloneRoute =
@@ -22,11 +29,11 @@ export function ChatRouteContent({ children }: { children: ReactNode }) {
   }
 
   return (
-    <>
+    <ViewerTypeProvider value={viewerType}>
       <ActiveChatProvider>
         <ChatShell />
       </ActiveChatProvider>
       {children}
-    </>
+    </ViewerTypeProvider>
   );
 }
