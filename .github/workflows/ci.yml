@@ -23,9 +23,6 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - name: Check the preview variable is visible
-        run: |
-          echo "PLAYWRIGHT_PREVIEW_URL visible = ${{ vars.PLAYWRIGHT_PREVIEW_URL != '' }}"
       - run: pnpm test:computer
       - run: pnpm test:meetings
       - run: pnpm test:business
@@ -61,30 +58,44 @@ jobs:
         env:
           POSTGRES_URL: postgres://postgres:postgres@localhost:5432/yed
 
-  # Playwright e2e against a deployed preview. Runs only when the repository variable
-  # PLAYWRIGHT_PREVIEW_URL is set (Settings > Secrets and variables > Actions > Variables).
-  # Update it to the latest preview URL when the preview changes.
+  # Playwright e2e against a deployed preview. Runs when PLAYWRIGHT_PREVIEW_URL is set as
+  # a repository variable or a repository secret. Update it when the preview changes.
   e2e-preview:
-    if: vars.PLAYWRIGHT_PREVIEW_URL != ''
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
+      - name: Find the preview URL
+        id: url
+        env:
+          PREVIEW_URL: ${{ vars.PLAYWRIGHT_PREVIEW_URL || secrets.PLAYWRIGHT_PREVIEW_URL }}
+        run: |
+          if [ -n "$PREVIEW_URL" ]; then
+            echo "value=$PREVIEW_URL" >> "$GITHUB_OUTPUT"
+          else
+            echo "No PLAYWRIGHT_PREVIEW_URL variable or secret set; skipping."
+          fi
       - uses: actions/checkout@v4
+        if: steps.url.outputs.value != ''
       - uses: pnpm/action-setup@v4
+        if: steps.url.outputs.value != ''
         with:
           version: 12.17.0
       - uses: actions/setup-node@v4
+        if: steps.url.outputs.value != ''
         with:
           node-version: 22
           cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm exec playwright install --with-deps chromium
+      - if: steps.url.outputs.value != ''
+        run: pnpm install --frozen-lockfile
+      - if: steps.url.outputs.value != ''
+        run: pnpm exec playwright install --with-deps chromium
       - name: Run e2e tests against the preview
+        if: steps.url.outputs.value != ''
         env:
-          PLAYWRIGHT_BASE_URL: ${{ vars.PLAYWRIGHT_PREVIEW_URL }}
+          PLAYWRIGHT_BASE_URL: ${{ steps.url.outputs.value }}
         run: pnpm exec playwright test --project=e2e
       - name: Upload the Playwright report
-        if: failure()
+        if: failure() && steps.url.outputs.value != ''
         uses: actions/upload-artifact@v4
         with:
           name: playwright-report
