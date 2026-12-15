@@ -146,9 +146,9 @@ export function MissionCard({
       <header className="flex min-w-0 items-start justify-between gap-2">
         <div className="min-w-0">
           <h3 className="truncate font-medium text-sm">{card.title}</h3>
-          <p className="line-clamp-2 break-words text-muted-foreground text-xs">
-            {card.goal}
-          </p>
+          <div className="prose prose-sm dark:prose-invert max-w-none break-words text-muted-foreground text-xs">
+            <MessageResponse>{card.goal}</MessageResponse>
+          </div>
         </div>
         <span
           className={`shrink-0 rounded-full px-2 py-0.5 font-medium text-[11px] ${STATUS_TONE[card.status] ?? "bg-muted"}`}
@@ -175,7 +175,9 @@ export function MissionCard({
               <span className="mt-0.5 shrink-0">
                 <StepIcon status={step.status} />
               </span>
-              <span className="min-w-0 break-words">{step.title}</span>
+              <div className="prose prose-sm dark:prose-invert min-w-0 max-w-none break-words">
+                <MessageResponse>{step.title}</MessageResponse>
+              </div>
             </li>
           ))}
         </ol>
@@ -199,9 +201,9 @@ export function MissionCard({
       ) : null}
 
       {card.status === "failed" && card.lastError ? (
-        <p className="break-words rounded-lg bg-rose-500/10 px-3 py-2 text-rose-800 text-xs dark:text-rose-300">
-          Stopped: {card.lastError}
-        </p>
+        <div className="prose prose-sm dark:prose-invert max-w-none break-words rounded-lg bg-rose-500/10 px-3 py-2 text-rose-800 text-xs dark:text-rose-300">
+          <MessageResponse>{`**Stopped:** ${card.lastError}`}</MessageResponse>
+        </div>
       ) : null}
 
       <div className="flex min-w-0 flex-col gap-2">
@@ -224,7 +226,9 @@ export function MissionCard({
                 <span className="block text-muted-foreground tabular-nums">
                   {new Date(event.createdAt).toLocaleString()}
                 </span>
-                <span className="block break-words">{event.summary}</span>
+                <div className="prose prose-sm dark:prose-invert max-w-none break-words">
+                  <MessageResponse>{event.summary}</MessageResponse>
+                </div>
               </li>
             ))}
           </ul>
