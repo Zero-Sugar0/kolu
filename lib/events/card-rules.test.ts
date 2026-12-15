@@ -17,12 +17,19 @@ describe("appLabelFromTrigger", () => {
 describe("toolkitCandidates", () => {
   it("tries the longest toolkit name first, without underscores", () => {
     assert.deepEqual(toolkitCandidates("GOOGLE_SHEETS_NEW_ROW"), [
+      "google_sheets",
       "googlesheets",
       "google",
     ]);
     assert.deepEqual(toolkitCandidates("GMAIL_NEW_GMAIL_MESSAGE"), [
+      "gmail_new",
       "gmailnew",
       "gmail",
+    ]);
+    assert.deepEqual(toolkitCandidates("GRANOLA_MCP_NEW_NOTE"), [
+      "granola_mcp",
+      "granolamcp",
+      "granola",
     ]);
   });
 });

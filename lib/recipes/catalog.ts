@@ -52,7 +52,7 @@ const JIRA: RecipeToolkit = { name: "Jira", slug: "jira" };
 const CONFLUENCE: RecipeToolkit = { name: "Confluence", slug: "confluence" };
 const CALENDLY: RecipeToolkit = { name: "Calendly", slug: "calendly" };
 const SALESFORCE: RecipeToolkit = { name: "Salesforce", slug: "salesforce" };
-const GRANOLA: RecipeToolkit = { name: "Granola", slug: "granola" };
+const GRANOLA: RecipeToolkit = { name: "Granola", slug: "granola_mcp" };
 const INSTAGRAM: RecipeToolkit = { name: "Instagram", slug: "instagram" };
 const FACEBOOK: RecipeToolkit = { name: "Facebook", slug: "facebook" };
 
