@@ -41,6 +41,20 @@ export const MISSION_CYCLES: Record<PlanId, number> = {
   starter: 20,
 };
 
+// Shown on the pricing page. Not enforced yet: automation runs and Composio tool calls
+// are not counted or capped. Growth and Business numbers are provisional.
+export const AUTOMATIONS_PER_MONTH: Record<PlanId, number> = {
+  business: 2000,
+  growth: 1000,
+  starter: 300,
+};
+
+export const COMPOSIO_TOOL_CALLS_PER_MONTH: Record<PlanId, number> = {
+  business: 100_000,
+  growth: 30_000,
+  starter: 10_000,
+};
+
 // Until a subscription is stored, the included amounts are Starter's.
 export function includedChatMessages(plan: PlanId | null) {
   return CHAT_MESSAGES[plan ?? "starter"];

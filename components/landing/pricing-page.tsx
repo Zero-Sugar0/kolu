@@ -8,7 +8,9 @@ const included = [
   "Built-in browser for research",
   "Voice calls and live meeting participation",
   "Long-running missions that keep working toward a goal",
-  "Lead finding, enrichment, and SEO research capabilities",
+  "Automations that act when something happens in your connected apps",
+  "Connected apps through Composio, with many actions in each app",
+  "Forge and Reach: enrichment, SEO, people and job search, and advertising research",
 ];
 
 export function PricingPage({
@@ -69,26 +71,38 @@ export function PricingPage({
               </p>
               <ul className="pricing-allowance-list">
                 <li className="pricing-credit">
-                  <span>Browser credit</span>
-                  <strong>${plan.browserCredit} included</strong>
+                  <strong>{plan.chatCredits.toLocaleString("en-US")}</strong>
+                  <span>chat credits a month</span>
                 </li>
                 <li className="pricing-credit">
-                  <span>Calls</span>
-                  <strong>{plan.calls} min included</strong>
+                  <strong>{plan.missions}</strong>
+                  <span>mission cycles a month</span>
                 </li>
                 <li className="pricing-credit">
-                  <span>Meetings</span>
-                  <strong>{plan.meetings} hours included</strong>
+                  <strong>{plan.automations.toLocaleString("en-US")}</strong>
+                  <span>automations a month</span>
                 </li>
                 <li className="pricing-credit">
-                  <span>Chat credits</span>
-                  <strong>
-                    {plan.chatCredits.toLocaleString("en-US")} a month
-                  </strong>
+                  <strong>${plan.browserCredit}</strong>
+                  <span>browser credit</span>
                 </li>
                 <li className="pricing-credit">
-                  <span>Models</span>
-                  <strong>{plan.models}</strong>
+                  <strong>{plan.calls}</strong>
+                  <span>call minutes</span>
+                </li>
+                <li className="pricing-credit">
+                  <strong>{plan.meetings}</strong>
+                  <span>meeting hours</span>
+                </li>
+                <li className="pricing-credit">
+                  <strong>${plan.catalogCredit}</strong>
+                  <span>
+                    catalog credit for 8,600+ endpoints across Forge and Reach
+                  </span>
+                </li>
+                <li className="pricing-credit">
+                  <strong>{plan.composioCalls.toLocaleString("en-US")}</strong>
+                  <span>Composio tool calls a month</span>
                 </li>
               </ul>
               <p className="pricing-overage">Then $0.10 a minute for calls.</p>
@@ -141,14 +155,13 @@ export function PricingPage({
             K
           </span>
           <p>
-            Each plan includes browser credit, call minutes, meeting time and
-            chat credits. Calls after the included minutes are $0.10 a minute,
-            browser time after the included credit is $0.10 an hour, and meeting
-            time after the included hours is $1.80 an hour. Meeting time is 2
-            hours on Starter, 6 on Growth, and 12 on Business. Chat credits
-            reset each month: a cheap model uses 1 credit a message, a mid-tier
-            model 7, a premium model 14, and Astra 27. Missions use chat credits
-            too, at 12 credits a cycle toward a goal you set.
+            Calls after the included minutes are $0.10 a minute, browser time
+            after the included credit is $0.10 an hour, and meeting time after
+            the included hours is $1.80 an hour. Meeting time is 2 hours on
+            Starter, 6 on Growth, and 12 on Business. Chat credits reset each
+            month: a cheap model uses 1 credit a message, a mid-tier model 7, a
+            premium model 14, and Astra 27. Missions use chat credits too, at 12
+            credits a cycle toward a goal you set.
           </p>
           <Link href="/register">
             Meet Yed <ArrowUpRightIcon aria-hidden="true" size={14} />
