@@ -317,7 +317,8 @@ export function createBusinessTools(userId: string, userTimeZone?: string) {
     }),
 
     updatePlanStep: tool({
-      description: "Mark a plan step as pending, in progress, done or skipped.",
+      description:
+        "Mark a plan step as pending, in progress, done or skipped. Call it as you work: in_progress when you start a step, done when it is finished, in the same turn. Returns the step so you can see what is next.",
       execute: async ({ stepId, status }) => {
         const updated = await updatePlanStep({ status, stepId, userId });
         return updated
