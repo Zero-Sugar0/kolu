@@ -9,7 +9,8 @@ import {
 import { useCallback, useEffect, useState } from "react";
 import { MessageResponse } from "@/components/ai-elements/message";
 import { Button } from "@/components/ui/button";
-import { missionPollMs } from "@/lib/missions/card-rules";
+import { missionOutcome, missionPollMs } from "@/lib/missions/card-rules";
+import { STATUS_LABELS } from "@/lib/missions/format";
 
 // One card per mission in the web chat. It shows the mission's live state, read from the server,
 // and refreshes while the mission is still moving. Older updates for the same mission are not
@@ -27,15 +28,6 @@ type Card = {
   status: string;
   steps: Step[];
   title: string;
-};
-
-const STATUS_LABEL: Record<string, string> = {
-  active: "Running",
-  completed: "Completed",
-  failed: "Stopped",
-  paused: "Paused",
-  stopped: "Stopped",
-  waiting: "Waiting for you",
 };
 
 const STATUS_TONE: Record<string, string> = {
@@ -146,16 +138,17 @@ export function MissionCard({
   }
 
   const done = card.steps.filter((step) => step.status === "done").length;
-  const label = STATUS_LABEL[card.status] ?? card.status;
+  const label = STATUS_LABELS[card.status] ?? card.status;
+  const outcome = missionOutcome(card.status, card.events, card.steps);
 
   return (
     <section className="flex w-full min-w-0 max-w-full flex-col gap-3 overflow-hidden rounded-xl border bg-card p-3 sm:p-4">
       <header className="flex min-w-0 items-start justify-between gap-2">
         <div className="min-w-0">
           <h3 className="truncate font-medium text-sm">{card.title}</h3>
-          <p className="line-clamp-2 break-words text-muted-foreground text-xs">
-            {card.goal}
-          </p>
+          <div className="prose prose-sm dark:prose-invert max-w-none break-words text-muted-foreground text-xs">
+            <MessageResponse>{card.goal}</MessageResponse>
+          </div>
         </div>
         <span
           className={`shrink-0 rounded-full px-2 py-0.5 font-medium text-[11px] ${STATUS_TONE[card.status] ?? "bg-muted"}`}
@@ -182,7 +175,9 @@ export function MissionCard({
               <span className="mt-0.5 shrink-0">
                 <StepIcon status={step.status} />
               </span>
-              <span className="min-w-0 break-words">{step.title}</span>
+              <div className="prose prose-sm dark:prose-invert min-w-0 max-w-none break-words">
+                <MessageResponse>{step.title}</MessageResponse>
+              </div>
             </li>
           ))}
         </ol>
@@ -192,10 +187,23 @@ export function MissionCard({
         <MessageResponse>{fallbackSummary}</MessageResponse>
       </div>
 
-      {card.status === "failed" && card.lastError ? (
-        <p className="break-words rounded-lg bg-rose-500/10 px-3 py-2 text-rose-800 text-xs dark:text-rose-300">
-          Stopped: {card.lastError}
+      {outcome ? (
+        <p
+          className={`break-words rounded-lg px-3 py-2 text-xs ${
+            outcome.tone === "done"
+              ? "bg-emerald-500/10 text-emerald-800 dark:text-emerald-300"
+              : "bg-muted text-muted-foreground"
+          }`}
+        >
+          {outcome.tone === "done" ? "Result: " : "Stopped: "}
+          {outcome.text}
         </p>
+      ) : null}
+
+      {card.status === "failed" && card.lastError ? (
+        <div className="prose prose-sm dark:prose-invert max-w-none break-words rounded-lg bg-rose-500/10 px-3 py-2 text-rose-800 text-xs dark:text-rose-300">
+          <MessageResponse>{`**Stopped:** ${card.lastError}`}</MessageResponse>
+        </div>
       ) : null}
 
       <div className="flex min-w-0 flex-col gap-2">
@@ -218,7 +226,9 @@ export function MissionCard({
                 <span className="block text-muted-foreground tabular-nums">
                   {new Date(event.createdAt).toLocaleString()}
                 </span>
-                <span className="block break-words">{event.summary}</span>
+                <div className="prose prose-sm dark:prose-invert max-w-none break-words">
+                  <MessageResponse>{event.summary}</MessageResponse>
+                </div>
               </li>
             ))}
           </ul>
