@@ -1,74 +1,40 @@
-export const MEETING_MODELS = [
-  { id: "openai/gpt-6-luna", label: "GPT-6 Luna", provider: "open_ai" },
-  {
-    id: "anthropic/claude-haiku-5.5",
-    label: "Claude Haiku 5.5",
-    provider: "open_ai",
-  },
-  { id: "google/gemini-4-neon", label: "Gemini Neon", provider: "open_ai" },
-  { id: "spacexai/grok-4.7", label: "Grok 4.7", provider: "open_ai" },
-  { id: "deepseek/deepseek-v3.2", label: "DeepSeek V3.2", provider: "open_ai" },
-] as const;
+import {
+  DEFAULT_THINK,
+  THINK_OPTIONS,
+  VOICE_OPTIONS,
+} from "@/lib/voice/options";
 
-export const MEETING_VOICES = [
-  {
-    detail: "American · Professional and calm",
-    id: "flux-alexis-en",
-    label: "Alexis",
-  },
-  {
-    detail: "American · Clear and thoughtful",
-    id: "flux-hannah-en",
-    label: "Hannah",
-  },
-  {
-    detail: "British · Friendly and composed",
-    id: "flux-kit-en",
-    label: "Kit",
-  },
-  {
-    detail: "American · Deep and confident",
-    id: "flux-cliff-en",
-    label: "Cliff",
-  },
-  {
-    detail: "American · Warm and professional",
-    id: "flux-sienna-en",
-    label: "Sienna",
-  },
-  {
-    detail: "American · Friendly and energetic",
-    id: "flux-cole-en",
-    label: "Cole",
-  },
-  {
-    detail: "American · Intelligent and upbeat",
-    id: "flux-brooke-en",
-    label: "Brooke",
-  },
-  {
-    detail: "British · Clear and measured",
-    id: "flux-colin-en",
-    label: "Colin",
-  },
-  {
-    detail: "British · Warm and articulate",
-    id: "flux-gemma-en",
-    label: "Gemma",
-  },
-  {
-    detail: "American · Bright and conversational",
-    id: "flux-haley-en",
-    label: "Haley",
-  },
-  {
-    detail: "American · Relaxed and natural",
-    id: "flux-miles-en",
-    label: "Miles",
-  },
-] as const;
+// The meeting models are the call models: Deepgram runs them, so a meeting and a call use the
+// same models and the same tools. A model saved before this list resolves to the default.
+export const MEETING_MODELS = THINK_OPTIONS.map((option) => ({
+  id: option.model,
+  label: option.label,
+  provider: option.provider,
+}));
 
-export type MeetingModelId = (typeof MEETING_MODELS)[number]["id"];
+export function resolveMeetingModel(value: unknown): {
+  model: string;
+  provider: string;
+} {
+  const option =
+    THINK_OPTIONS.find((candidate) => candidate.model === value) ??
+    DEFAULT_THINK;
+  return { model: option.model, provider: option.provider };
+}
+
+// The meeting voices are the same Deepgram Flux voices as the calls, so a voice sounds the
+// same in a meeting as on a call. "detail" is the line the voice picker shows under a name.
+export const MEETING_VOICES = VOICE_OPTIONS.map((voice) => ({
+  detail: [
+    voice.accentLabel ?? voice.accent.replace(/^\w/, (c) => c.toUpperCase()),
+    voice.description ??
+      `${voice.gender === "female" ? "Female" : "Male"} voice`,
+  ].join(" · "),
+  id: voice.id,
+  label: voice.label,
+}));
+
+export type MeetingModelId = string;
 export type MeetingVoiceId = (typeof MEETING_VOICES)[number]["id"];
 
 export function isMeetingModel(value: unknown): value is MeetingModelId {
