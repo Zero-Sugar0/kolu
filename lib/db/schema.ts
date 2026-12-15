@@ -1253,6 +1253,85 @@ export const chatCreditPeriod = pgTable(
   })
 );
 
+// One-time links sent by email: confirm an address, or reset a password. Only a
+// SHA-256 hash of the link's token is stored, so a leaked row cannot be used.
+export const authToken = pgTable(
+  "AuthToken",
+  {
+    createdAt: timestamp("createdAt", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    expiresAt: timestamp("expiresAt", { withTimezone: true }).notNull(),
+    id: uuid("id").primaryKey().notNull().defaultRandom(),
+    purpose: varchar("purpose", { length: 24 }).notNull(),
+    tokenHash: varchar("tokenHash", { length: 64 }).notNull(),
+    usedAt: timestamp("usedAt", { withTimezone: true }),
+    userId: uuid("userId")
+      .notNull()
+      .references(() => user.id),
+  },
+  (table) => ({
+    tokenHashIdx: uniqueIndex("AuthToken_tokenHash_idx").on(table.tokenHash),
+    userIdx: index("AuthToken_userId_idx").on(table.userId),
+  })
+);
+
+// A person who works in another account's workspace. `workspaceId` is the
+// account that owns the data and the plan; the member sees and uses that data.
+export const workspaceMember = pgTable(
+  "WorkspaceMember",
+  {
+    createdAt: timestamp("createdAt", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    invitedById: uuid("invitedById").references(() => user.id),
+    role: varchar("role", { length: 16 }).notNull(),
+    userId: uuid("userId")
+      .primaryKey()
+      .notNull()
+      .references(() => user.id),
+    workspaceId: uuid("workspaceId")
+      .notNull()
+      .references(() => user.id),
+  },
+  (table) => ({
+    workspaceIdx: index("WorkspaceMember_workspaceId_idx").on(
+      table.workspaceId
+    ),
+  })
+);
+
+// An invitation to join a workspace. Like auth tokens, only the hash is stored.
+export const workspaceInvite = pgTable(
+  "WorkspaceInvite",
+  {
+    acceptedAt: timestamp("acceptedAt", { withTimezone: true }),
+    createdAt: timestamp("createdAt", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    email: varchar("email", { length: 254 }).notNull(),
+    expiresAt: timestamp("expiresAt", { withTimezone: true }).notNull(),
+    id: uuid("id").primaryKey().notNull().defaultRandom(),
+    invitedById: uuid("invitedById")
+      .notNull()
+      .references(() => user.id),
+    revokedAt: timestamp("revokedAt", { withTimezone: true }),
+    role: varchar("role", { length: 16 }).notNull(),
+    tokenHash: varchar("tokenHash", { length: 64 }).notNull(),
+    workspaceId: uuid("workspaceId")
+      .notNull()
+      .references(() => user.id),
+  },
+  (table) => ({
+    tokenHashIdx: uniqueIndex("WorkspaceInvite_tokenHash_idx").on(
+      table.tokenHash
+    ),
+    workspaceIdx: index("WorkspaceInvite_workspaceId_idx").on(
+      table.workspaceId
+    ),
+  })
+);
+
 export const usageEvent = pgTable(
   "UsageEvent",
   {

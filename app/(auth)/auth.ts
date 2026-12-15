@@ -4,6 +4,8 @@ import type { DefaultJWT } from "next-auth/jwt";
 import Credentials from "next-auth/providers/credentials";
 import { DUMMY_PASSWORD } from "@/lib/constants";
 import { createGuestUser, getUser } from "@/lib/db/queries";
+import { resolveWorkspace } from "@/lib/workspace/queries";
+import type { WorkspaceRole } from "@/lib/workspace/rules";
 import { authConfig } from "./auth.config";
 
 export type UserType = "guest" | "regular";
@@ -11,7 +13,13 @@ export type UserType = "guest" | "regular";
 declare module "next-auth" {
   interface Session extends DefaultSession {
     user: {
+      // The workspace this session works in: the account's own id, or the id of
+      // the team owner it belongs to. Data queries use this id.
       id: string;
+      // The signed-in account itself. Personal actions (password, name, leaving
+      // a team) use this id.
+      actorId: string;
+      role: WorkspaceRole;
       type: UserType;
     } & DefaultSession["user"];
   }
@@ -47,10 +55,18 @@ export const {
 
       return token;
     },
-    session({ session, token }) {
+    async session({ session, token }) {
       if (session.user) {
-        session.user.id = token.id;
+        session.user.actorId = token.id;
         session.user.type = token.type;
+        if (token.type === "guest") {
+          session.user.id = token.id;
+          session.user.role = "owner";
+        } else {
+          const workspace = await resolveWorkspace(token.id);
+          session.user.id = workspace.workspaceId;
+          session.user.role = workspace.role;
+        }
       }
 
       return session;
@@ -84,6 +100,11 @@ export const {
         const passwordsMatch = await compare(password, user.password);
 
         if (!passwordsMatch) {
+          return null;
+        }
+
+        // Sign-up sends a link to confirm the address. Until it is used, no session.
+        if (!user.emailVerified) {
           return null;
         }
 

@@ -41,8 +41,12 @@ async function SidebarShell({ children }: { children: React.ReactNode }) {
   // Setup saves through the plan-gated onboarding route, so it is shown only to
   // owners with an active plan. Until then the owner subscribes first; setup
   // resumes on the next page load, because it is saved per user.
+  // Setup belongs to the team owner. Members of a team skip it.
   const onboarding =
-    viewer?.type === "regular" && viewer.plan && session?.user?.id
+    viewer?.type === "regular" &&
+    viewer.plan &&
+    session?.user?.id &&
+    session.user.role === "owner"
       ? await loadOnboardingState(session.user.id)
       : null;
 

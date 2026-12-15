@@ -12,12 +12,13 @@ export default async function Page({
 }) {
   const { tab } = await searchParams;
   const session = await auth();
-  if (!session?.user?.id || session.user.type === "guest") {
+  if (!session?.user?.actorId || session.user.type === "guest") {
     redirect("/login");
   }
 
+  // The profile is the person's own. Connections belong to the workspace.
   const [account, connections, channelStatus] = await Promise.all([
-    getUserById(session.user.id),
+    getUserById(session.user.actorId),
     listChannelConnectionsForUser(session.user.id),
     getChannelStatus(),
   ]);

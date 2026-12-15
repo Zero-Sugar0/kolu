@@ -32,7 +32,8 @@
     "test:artifacts": "tsx --conditions=react-server --test lib/artifacts/*.test.ts artifacts/report/*.test.ts",
     "test:missions": "tsx --conditions=react-server --test lib/missions/*.test.ts",
     "test:tools": "tsx --conditions=react-server --test lib/ai/tool-pool.test.ts lib/ai/tools/*.test.ts lib/ai/tool-repair.test.ts lib/tinyfish/*.test.ts",
-    "test:billing": "tsx --conditions=react-server --test lib/billing/*.test.ts lib/ai/entitlements.test.ts lib/ai/tool-approvals.test.ts"
+    "test:billing": "tsx --conditions=react-server --test lib/billing/*.test.ts lib/ai/entitlements.test.ts lib/ai/tool-approvals.test.ts",
+    "test:auth": "tsx --test lib/auth/*.test.ts lib/workspace/*.test.ts lib/email/*.test.ts"
   },
   "dependencies": {
     "@ai-sdk/otel": "1.0.187",
@@ -110,6 +111,7 @@
     "react-dom": "19.2.7",
     "recharts": "3.8.0",
     "redis": "^6.1.0",
+    "resend": "^6.44.0",
     "resumable-stream": "^2.2.12",
     "server-only": "^0.0.1",
     "shiki": "^3.21.0",

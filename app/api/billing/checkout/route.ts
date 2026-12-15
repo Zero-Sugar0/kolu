@@ -8,6 +8,7 @@ import {
 } from "@/lib/billing/checkout";
 import { findPlan } from "@/lib/billing/plans";
 import { guestRegex } from "@/lib/constants";
+import { canManageBilling } from "@/lib/workspace/rules";
 
 export async function POST(request: Request) {
   const session = await auth();
@@ -21,6 +22,13 @@ export async function POST(request: Request) {
   if (guestRegex.test(session.user.email)) {
     return NextResponse.json(
       { error: "Sign in to choose a plan." },
+      { status: 403 }
+    );
+  }
+
+  if (!canManageBilling(session.user.role)) {
+    return NextResponse.json(
+      { error: "Ask the team owner to choose a plan." },
       { status: 403 }
     );
   }

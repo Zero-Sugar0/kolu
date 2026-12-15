@@ -134,6 +134,12 @@ export function SettingsForm({
           Account
         </Link>
         <Link
+          className="shrink-0 whitespace-nowrap rounded-lg px-3 py-2 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground sm:px-4"
+          href="/settings/team"
+        >
+          Team
+        </Link>
+        <Link
           aria-current={activeTab === "channels" ? "page" : undefined}
           className={`shrink-0 whitespace-nowrap rounded-lg px-3 py-2 text-sm font-medium transition-colors sm:px-4 ${
             activeTab === "channels"

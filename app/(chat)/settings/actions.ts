@@ -33,13 +33,14 @@ export type SettingsActionState = {
   message?: string;
 };
 
-// Returns the signed-in user's id, or null for guests and signed-out visitors.
+// Returns the signed-in person's own account id, or null for guests and
+// signed-out visitors. Password and name belong to the person, not the workspace.
 async function requireRegisteredUserId(): Promise<string | null> {
   const session = await auth();
-  if (!session?.user?.id || session.user.type === "guest") {
+  if (!session?.user?.actorId || session.user.type === "guest") {
     return null;
   }
-  return session.user.id;
+  return session.user.actorId;
 }
 
 export async function updateProfileName(
