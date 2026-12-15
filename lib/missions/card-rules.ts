@@ -39,3 +39,37 @@ export const CARD_POLL_MS = 15_000;
 export function missionPollMs(status: string): number {
   return isTerminalMissionStatus(status) ? 0 : CARD_POLL_MS;
 }
+
+export type MissionOutcome = {
+  text: string;
+  tone: "done" | "stopped";
+};
+
+// The line that says how a finished mission ended, shown in the card. Completed says
+// what it reached and how many steps are still open. Stopped says why. Failed is not
+// handled here: the card shows the error for it. Null while the mission is still going.
+export function missionOutcome(
+  status: string,
+  events: { kind: string; summary: string }[],
+  steps: { status: string }[]
+): MissionOutcome | null {
+  const lastOf = (kind: string) =>
+    [...events].reverse().find((event) => event.kind === kind)?.summary;
+
+  if (status === "completed") {
+    const open = steps.filter(
+      (step) => step.status !== "done" && step.status !== "skipped"
+    ).length;
+    const base = lastOf("completed") ?? "The mission finished.";
+    const note =
+      open > 0 ? ` ${open} ${open === 1 ? "step" : "steps"} still open.` : "";
+    return { text: `${base}${note}`, tone: "done" };
+  }
+  if (status === "stopped") {
+    return {
+      text: lastOf("stopped") ?? "Stopped by the owner.",
+      tone: "stopped",
+    };
+  }
+  return null;
+}

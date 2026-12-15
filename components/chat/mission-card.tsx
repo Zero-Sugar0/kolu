@@ -9,7 +9,8 @@ import {
 import { useCallback, useEffect, useState } from "react";
 import { MessageResponse } from "@/components/ai-elements/message";
 import { Button } from "@/components/ui/button";
-import { missionPollMs } from "@/lib/missions/card-rules";
+import { missionOutcome, missionPollMs } from "@/lib/missions/card-rules";
+import { STATUS_LABELS } from "@/lib/missions/format";
 
 // One card per mission in the web chat. It shows the mission's live state, read from the server,
 // and refreshes while the mission is still moving. Older updates for the same mission are not
@@ -27,15 +28,6 @@ type Card = {
   status: string;
   steps: Step[];
   title: string;
-};
-
-const STATUS_LABEL: Record<string, string> = {
-  active: "Running",
-  completed: "Completed",
-  failed: "Stopped",
-  paused: "Paused",
-  stopped: "Stopped",
-  waiting: "Waiting for you",
 };
 
 const STATUS_TONE: Record<string, string> = {
@@ -146,7 +138,8 @@ export function MissionCard({
   }
 
   const done = card.steps.filter((step) => step.status === "done").length;
-  const label = STATUS_LABEL[card.status] ?? card.status;
+  const label = STATUS_LABELS[card.status] ?? card.status;
+  const outcome = missionOutcome(card.status, card.events, card.steps);
 
   return (
     <section className="flex w-full min-w-0 max-w-full flex-col gap-3 overflow-hidden rounded-xl border bg-card p-3 sm:p-4">
@@ -191,6 +184,19 @@ export function MissionCard({
       <div className="min-w-0 border-border/60 border-t pt-3 text-sm">
         <MessageResponse>{fallbackSummary}</MessageResponse>
       </div>
+
+      {outcome ? (
+        <p
+          className={`break-words rounded-lg px-3 py-2 text-xs ${
+            outcome.tone === "done"
+              ? "bg-emerald-500/10 text-emerald-800 dark:text-emerald-300"
+              : "bg-muted text-muted-foreground"
+          }`}
+        >
+          {outcome.tone === "done" ? "Result: " : "Stopped: "}
+          {outcome.text}
+        </p>
+      ) : null}
 
       {card.status === "failed" && card.lastError ? (
         <p className="break-words rounded-lg bg-rose-500/10 px-3 py-2 text-rose-800 text-xs dark:text-rose-300">
