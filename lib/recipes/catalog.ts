@@ -1,4 +1,9 @@
+import { EXTRA_CATEGORIES, EXTRA_RECIPES } from "@/lib/recipes/catalog-extra";
 import { MORE_CATEGORIES, MORE_RECIPES } from "@/lib/recipes/catalog-more";
+import {
+  SERVICE_CATEGORIES,
+  SERVICE_RECIPES,
+} from "@/lib/recipes/catalog-service";
 
 // Recipes: finished workflows the agent runs end to end. Each one is a well-written prompt, built
 // from its steps, that is sent to the agent when the owner runs it. Toolkit slugs are Composio's,
@@ -52,7 +57,7 @@ const JIRA: RecipeToolkit = { name: "Jira", slug: "jira" };
 const CONFLUENCE: RecipeToolkit = { name: "Confluence", slug: "confluence" };
 const CALENDLY: RecipeToolkit = { name: "Calendly", slug: "calendly" };
 const SALESFORCE: RecipeToolkit = { name: "Salesforce", slug: "salesforce" };
-const GRANOLA: RecipeToolkit = { name: "Granola", slug: "granola" };
+const GRANOLA: RecipeToolkit = { name: "Granola", slug: "granola_mcp" };
 const INSTAGRAM: RecipeToolkit = { name: "Instagram", slug: "instagram" };
 const FACEBOOK: RecipeToolkit = { name: "Facebook", slug: "facebook" };
 
@@ -775,5 +780,12 @@ const CORE_RECIPES: Recipe[] = [
 export const RECIPE_CATEGORIES: RecipeCategory[] = [
   ...CORE_CATEGORIES,
   ...MORE_CATEGORIES,
+  ...EXTRA_CATEGORIES,
+  ...SERVICE_CATEGORIES,
 ];
-export const RECIPES: Recipe[] = [...CORE_RECIPES, ...MORE_RECIPES];
+export const RECIPES: Recipe[] = [
+  ...CORE_RECIPES,
+  ...MORE_RECIPES,
+  ...EXTRA_RECIPES,
+  ...SERVICE_RECIPES,
+];

@@ -1,3 +1,4 @@
+import { isSameMissionRun } from "@/lib/missions/run-id";
 import "server-only";
 
 import {
@@ -137,7 +138,7 @@ export async function beginCycle(
   if (!current) {
     return;
   }
-  return current.runId === runId ? current.status : "superseded";
+  return isSameMissionRun(current.runId, runId) ? current.status : "superseded";
 }
 
 export async function setRunId(id: string, runId: string) {

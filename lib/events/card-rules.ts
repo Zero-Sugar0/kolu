@@ -26,14 +26,16 @@ export function appLabelFromTrigger(slug: string): string {
   return first.charAt(0).toUpperCase() + first.slice(1);
 }
 
-// The toolkit slugs a trigger may belong to, longest first. Toolkit slugs are lowercase and have no
-// underscores ("googlesheets"), so "GOOGLE_SHEETS_NEW_ROW" tries "googlesheets", then "google".
+// The toolkit slugs a trigger may belong to, longest first. Composio slugs are lowercase and may hold
+// underscores (granola_mcp, one_drive, google_maps), so each prefix is tried both ways:
+// "GRANOLA_MCP_NEW_NOTE" tries "granola_mcp", then "granolamcp", then "granola".
 export function toolkitCandidates(slug: string): string[] {
   const parts = slug.toLowerCase().split("_").filter(Boolean);
   const candidates: string[] = [];
   for (const count of [2, 1]) {
     if (parts.length > count) {
-      candidates.push(parts.slice(0, count).join(""));
+      const prefix = parts.slice(0, count);
+      candidates.push(prefix.join("_"), prefix.join(""));
     }
   }
   return [...new Set(candidates)];

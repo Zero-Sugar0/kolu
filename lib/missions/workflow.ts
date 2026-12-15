@@ -1,4 +1,5 @@
 // biome-ignore-all lint/performance/noAwaitInLoops: durable steps run one at a time by design
+
 import type { WorkflowContext } from "@upstash/workflow";
 import { resolveStepBudget } from "@/lib/missions/budget";
 import {
@@ -9,6 +10,7 @@ import {
   missionSignalToken,
   parseMissionRules,
 } from "@/lib/missions/rules";
+import { isSameMissionRun } from "@/lib/missions/run-id";
 import {
   beginCycleStep,
   clearanceStep,
@@ -109,7 +111,7 @@ export async function runMission(context: WorkflowContext<MissionPayload>) {
       return { missionId, status: "missing" as const };
     }
     // A run that was replaced (the watchdog started it again) must not keep working.
-    if (current.runId !== ownRunId) {
+    if (!isSameMissionRun(current.runId, ownRunId)) {
       return { missionId, status: "superseded" as const };
     }
     if (isTerminal(current.status)) {

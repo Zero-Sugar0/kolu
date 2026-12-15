@@ -1085,6 +1085,8 @@ export type VoiceTurn = {
   text: string;
 };
 export type VoiceBrief = {
+  // Optional. The apps this call may use. Only narrows the agent's own apps.
+  appSlugs?: string[];
   endWhen: string;
   mustCollect: string[];
   mustNotSay: string[];

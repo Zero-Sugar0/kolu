@@ -9,7 +9,8 @@ import {
 import { useCallback, useEffect, useState } from "react";
 import { MessageResponse } from "@/components/ai-elements/message";
 import { Button } from "@/components/ui/button";
-import { missionPollMs } from "@/lib/missions/card-rules";
+import { missionOutcome, missionPollMs } from "@/lib/missions/card-rules";
+import { STATUS_LABELS } from "@/lib/missions/format";
 import { cn } from "@/lib/utils";
 
 // One card per mission in the web chat. It shows the mission's live state, read from the server,
@@ -28,15 +29,6 @@ type Card = {
   status: string;
   steps: Step[];
   title: string;
-};
-
-const STATUS_LABEL: Record<string, string> = {
-  active: "Running",
-  completed: "Completed",
-  failed: "Stopped",
-  paused: "Paused",
-  stopped: "Stopped",
-  waiting: "Waiting for you",
 };
 
 const STATUS_TONE: Record<string, string> = {
@@ -168,7 +160,8 @@ export function MissionCard({
   }
 
   const done = card.steps.filter((step) => step.status === "done").length;
-  const label = STATUS_LABEL[card.status] ?? card.status;
+  const label = STATUS_LABELS[card.status] ?? card.status;
+  const outcome = missionOutcome(card.status, card.events, card.steps);
   const meta = [
     `Cycle ${card.cycles}${card.maxCycles ? ` of ${card.maxCycles}` : ""}`,
     card.steps.length > 0 ? `${done} of ${card.steps.length} steps` : null,
@@ -215,6 +208,19 @@ export function MissionCard({
       <Markdown className="border-border/60 border-t pt-2.5 text-sm">
         {fallbackSummary}
       </Markdown>
+
+      {outcome ? (
+        <p
+          className={`break-words rounded-lg px-2.5 py-1.5 text-xs ${
+            outcome.tone === "done"
+              ? "bg-emerald-500/10 text-emerald-800 dark:text-emerald-300"
+              : "bg-muted text-muted-foreground"
+          }`}
+        >
+          {outcome.tone === "done" ? "Result: " : "Stopped: "}
+          {outcome.text}
+        </p>
+      ) : null}
 
       {card.status === "failed" && card.lastError ? (
         <Markdown className="rounded-lg bg-rose-500/10 px-2.5 py-1.5 text-rose-800 text-xs dark:text-rose-300">

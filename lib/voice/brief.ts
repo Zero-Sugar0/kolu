@@ -11,6 +11,9 @@ export const BRIEF_LIMITS = {
 } as const;
 
 export const briefSchema = z.object({
+  // The apps this call may use. Optional: without it the call uses all of the
+  // agent's apps. It can only narrow them, never add to them.
+  appSlugs: z.array(z.string().trim().min(1).max(100)).max(20).optional(),
   endWhen: z.string().trim().max(BRIEF_LIMITS.endWhen).default(""),
   mustCollect: z
     .array(z.string().trim().min(1).max(BRIEF_LIMITS.item))
@@ -26,6 +29,19 @@ export const briefSchema = z.object({
     .default([]),
   purpose: z.string().trim().min(1).max(BRIEF_LIMITS.purpose),
 });
+
+// The apps a call may use: the agent's apps, narrowed by the call's brief when the
+// brief names some. A slug the agent does not have is never allowed.
+export function appSlugsForCall(
+  agentApps: { slug: string }[],
+  brief: { appSlugs?: string[] } | null | undefined
+): string[] {
+  const agentSlugs = agentApps.map((app) => app.slug);
+  if (!brief?.appSlugs) {
+    return agentSlugs;
+  }
+  return agentSlugs.filter((slug) => brief.appSlugs?.includes(slug));
+}
 
 export function parseBrief(input: unknown): VoiceBrief {
   return briefSchema.parse(input);

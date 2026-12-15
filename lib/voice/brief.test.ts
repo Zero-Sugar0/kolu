@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
+  appSlugsForCall,
   BRIEF_LIMITS,
   outboundDisclosure,
   parseBrief,
@@ -28,7 +29,7 @@ const agent = {
   mayDo: "",
   mayNotDo: "",
   name: "Reminder",
-  thinkModel: "claude-haiku-4-5",
+  thinkModel: "claude-haiku-5-5",
   thinkProvider: "anthropic",
   transferNumber: null,
   voice: "flux-alexis-en",
@@ -114,5 +115,60 @@ describe("calling hours and caps", () => {
       open: 0,
     });
     assert.equal(decision.ok, false);
+  });
+});
+
+describe("appSlugsForCall", () => {
+  const agentApps = [
+    { name: "Gmail", slug: "gmail" },
+    { name: "Calendar", slug: "googlecalendar" },
+    { name: "Slack", slug: "slack" },
+  ];
+
+  it("uses all of the agent's apps when the brief names none", () => {
+    assert.deepEqual(appSlugsForCall(agentApps, undefined), [
+      "gmail",
+      "googlecalendar",
+      "slack",
+    ]);
+    assert.deepEqual(appSlugsForCall(agentApps, { appSlugs: undefined }), [
+      "gmail",
+      "googlecalendar",
+      "slack",
+    ]);
+  });
+
+  it("narrows to the chosen apps", () => {
+    assert.deepEqual(appSlugsForCall(agentApps, { appSlugs: ["slack"] }), [
+      "slack",
+    ]);
+  });
+
+  it("never adds an app the agent does not have", () => {
+    assert.deepEqual(
+      appSlugsForCall(agentApps, { appSlugs: ["slack", "github"] }),
+      ["slack"]
+    );
+  });
+
+  it("allows no apps when the brief names an empty list", () => {
+    assert.deepEqual(appSlugsForCall(agentApps, { appSlugs: [] }), []);
+  });
+});
+
+describe("briefSchema appSlugs", () => {
+  it("accepts an optional list of app slugs", () => {
+    const brief = parseBrief({
+      appSlugs: ["gmail"],
+      purpose: "Confirm a booking.",
+    });
+    assert.deepEqual(brief.appSlugs, ["gmail"]);
+  });
+
+  it("stays valid without app slugs", () => {
+    assert.equal(
+      parseBrief({ purpose: "Confirm a booking." }).appSlugs,
+      undefined
+    );
   });
 });

@@ -4,6 +4,7 @@ import {
   CARD_POLL_MS,
   isTerminalMissionStatus,
   latestMissionUpdateIds,
+  missionOutcome,
   missionPollMs,
 } from "@/lib/missions/card-rules";
 
@@ -38,5 +39,41 @@ describe("mission status", () => {
     assert.equal(isTerminalMissionStatus("active"), false);
     assert.equal(missionPollMs("failed"), 0);
     assert.equal(missionPollMs("waiting"), CARD_POLL_MS);
+  });
+});
+
+describe("missionOutcome", () => {
+  it("says what a completed mission reached, and how many steps are still open", () => {
+    const outcome = missionOutcome(
+      "completed",
+      [
+        {
+          kind: "completed",
+          summary: "Goal reached. Notes A and B are in tasks.",
+        },
+      ],
+      [{ status: "done" }, { status: "pending" }]
+    );
+    assert.deepEqual(outcome, {
+      text: "Goal reached. Notes A and B are in tasks. 1 step still open.",
+      tone: "done",
+    });
+  });
+
+  it("says why a stopped mission stopped", () => {
+    const outcome = missionOutcome(
+      "stopped",
+      [{ kind: "stopped", summary: "Stopped by the owner." }],
+      []
+    );
+    assert.deepEqual(outcome, {
+      text: "Stopped by the owner.",
+      tone: "stopped",
+    });
+  });
+
+  it("shows nothing while a mission is still going", () => {
+    assert.equal(missionOutcome("active", [], []), null);
+    assert.equal(missionOutcome("waiting", [], []), null);
   });
 });

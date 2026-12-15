@@ -12,6 +12,7 @@ import {
   deleteAgentNamed,
   deleteVoiceAccount,
   findNumberByE164,
+  getAgent,
   getVoiceAccount,
   insertAgent,
   insertCall,
@@ -64,7 +65,7 @@ export async function cleanupTestRows(userId: string): Promise<void> {
 
 export async function placeTestCall(
   userId: string,
-  input: { from: string; to: string }
+  input: { agentId?: string; appSlugs?: string[]; from: string; to: string }
 ): Promise<{ callId: string }> {
   if (!testCallEnabled()) {
     throw new Error("Test calls are not enabled.");
@@ -99,9 +100,19 @@ export async function placeTestCall(
     });
   }
 
-  let agent = (await listAgents(userId)).find(
-    (item) => item.name === TEST_AGENT_NAME
-  );
+  // The owner can pick the agent that makes the call. Without a pick, the call uses
+  // the temporary test agent, as before.
+  let agent = input.agentId
+    ? await getAgent(userId, input.agentId)
+    : (await listAgents(userId)).find((item) => item.name === TEST_AGENT_NAME);
+  if (input.agentId && !agent) {
+    throw new Error("That agent does not exist on this account.");
+  }
+  const agentSlugs = new Set((agent?.apps ?? []).map((app) => app.slug));
+  const chosenApps = input.appSlugs ?? [];
+  if (chosenApps.some((slug) => !agentSlugs.has(slug))) {
+    throw new Error("A chosen app is not one of that agent's apps.");
+  }
   if (!agent) {
     const template = templateById("customer-support");
     if (!template) {
@@ -115,6 +126,7 @@ export async function placeTestCall(
   }
 
   const brief = parseBrief({
+    appSlugs: input.agentId && input.appSlugs ? chosenApps : undefined,
     endWhen: "The owner says goodbye, or after about two minutes.",
     mustNotSay: ["Do not promise prices, bookings, or availability."],
     mustSay: [

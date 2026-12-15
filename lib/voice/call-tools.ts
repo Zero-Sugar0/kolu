@@ -5,6 +5,7 @@ import { z } from "zod";
 import { getAppsAgentTools } from "@/lib/ai/tools/apps";
 import { createTask } from "@/lib/business/store";
 import type { VoiceCall } from "@/lib/db/schema";
+import { appSlugsForCall } from "@/lib/voice/brief";
 import {
   type CallToolDefinition,
   callToolDefinitions,
@@ -137,7 +138,7 @@ async function callTools(call: VoiceCall): Promise<ToolSet> {
   const agent = call.agentId ? await getAgentById(call.agentId) : undefined;
   const apps = await getAppsAgentTools(
     call.userId,
-    (agent?.apps ?? []).map((app) => app.slug)
+    appSlugsForCall(agent?.apps ?? [], call.brief)
   );
   const tools: ToolSet = { ...apps, ...nativeTools(call) };
   console.info("[voice] call tools ready", {
