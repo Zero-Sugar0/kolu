@@ -1001,20 +1001,11 @@ export const VOICE_OPTIONS: readonly VoiceOption[] = [
   },
 ];
 
-// The brains a call can use. Each model name and provider type must match Deepgram's
-// managed list (GET /v1/agent/settings/think/models). Deepgram hosts these models, so
-// no provider key is sent with a call. Checked by lib/voice/think-options.test.ts.
 export const THINK_OPTIONS = [
   {
     description: "Fast and steady on the phone. Recommended.",
     label: "Claude Haiku 5.5",
     model: "claude-haiku-5-5",
-    provider: "anthropic",
-  },
-  {
-    description: "Fast, and already proven on calls.",
-    label: "Claude Haiku 4.5",
-    model: "claude-haiku-4-5",
     provider: "anthropic",
   },
   {
@@ -1030,13 +1021,19 @@ export const THINK_OPTIONS = [
     provider: "anthropic",
   },
   {
-    description: "Fast, low latency.",
-    label: "GPT-4.1 mini",
-    model: "gpt-4.1-mini",
-    provider: "open_ai",
+    description: "NVIDIA's Nemotron model for fast, capable calls.",
+    label: "Nemotron 3.5 Lightning",
+    model: "nvidia/nemotron-3.5-lightning-30b-a3b",
+    provider: "nvidia",
   },
   {
-    description: "OpenAI's efficient model for focused calls.",
+    description: "Google's lightweight, fast model.",
+    label: "Gemini 3.5 Flash Lite",
+    model: "gemini-3.5-flash-lite",
+    provider: "google",
+  },
+  {
+    description: "OpenAI's efficient model for focused tasks.",
     label: "GPT-6 Luna",
     model: "gpt-6-luna",
     provider: "open_ai",
@@ -1046,18 +1043,6 @@ export const THINK_OPTIONS = [
     label: "GPT-6.1 Terra",
     model: "gpt-6.1-terra",
     provider: "open_ai",
-  },
-  {
-    description: "Google's lightweight, fast model.",
-    label: "Gemini 3.5 Flash Lite",
-    model: "gemini-3.5-flash-lite",
-    provider: "google",
-  },
-  {
-    description: "NVIDIA's lightweight model.",
-    label: "Nemotron 3.5 Lightning",
-    model: "nvidia/nemotron-3.5-lightning-30b-a3b",
-    provider: "nvidia",
   },
 ] as const;
 

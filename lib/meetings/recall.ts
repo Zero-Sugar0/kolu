@@ -11,18 +11,27 @@ import {
   type MeetingUtterance,
   meeting,
 } from "@/lib/db/schema";
+import { agentBrief } from "@/lib/meetings/agent-brief";
+import { getMeetingAgent } from "@/lib/meetings/agents";
 import { meetingHours } from "@/lib/meetings/duration";
+import { MEETING_GUIDE } from "@/lib/meetings/meeting-guide";
 import {
-  isMeetingModel,
   isMeetingVoice,
   MEETING_THINK_LIVE_PROVIDER,
   type MeetingModelId,
   type MeetingVoiceId,
+  resolveMeetingModel,
 } from "@/lib/meetings/options";
 import { applyParticipantEvent } from "@/lib/meetings/roster";
 import { meetingThinkToken } from "@/lib/meetings/think-auth";
+import {
+  type ServerFunction,
+  withServerEndpoints,
+} from "@/lib/meetings/think-function-config";
+import { meetingThinkTools } from "@/lib/meetings/think-tools";
 import { transcriptTextFromWords } from "@/lib/meetings/transcript";
 import { recordMeetingUsage } from "@/lib/usage/usage";
+import { callToolDefinitions } from "@/lib/voice/call-tool-schema";
 
 export type RecallRegion =
   | "us-west-2"
@@ -173,6 +182,42 @@ export function validMeetingUrl(value: string): boolean {
   }
 }
 
+// What the bot's thinking step needs: the model, the prompt, and the tools as server functions.
+type MeetingTools = {
+  functions: ServerFunction[];
+  prompt: string;
+  think: { model: string; provider: string };
+};
+
+// Loads the owner's tools for this meeting and turns them into server functions. The prompt is
+// the meeting's own prompt, the meeting guidance, and the agent's business brief.
+async function buildMeetingTools(
+  userId: string,
+  meetingId: string,
+  options: CreateMeetingOptions,
+  agent: Awaited<ReturnType<typeof getMeetingAgent>>,
+  publicUrl: string
+): Promise<MeetingTools> {
+  const appSlugs = (agent?.apps ?? []).map((app) => app.slug);
+  const definitions = callToolDefinitions(
+    await meetingThinkTools(userId, meetingId, appSlugs)
+  );
+  const think = resolveMeetingModel(options.aiModel);
+  return {
+    functions: withServerEndpoints(definitions, {
+      meetingId,
+      publicUrl,
+      token: meetingThinkToken(meetingId),
+    }),
+    prompt: [
+      buildYedPrompt(options.meetingContext),
+      MEETING_GUIDE,
+      agentBrief(agent ?? null),
+    ].join("\n\n"),
+    think,
+  };
+}
+
 export type CreateMeetingOptions = {
   meetingUrl: string;
   botName?: string;
@@ -200,7 +245,7 @@ function buildYedPrompt(meetingContext?: string): string {
 function buildCreateBotPayload(
   options: CreateMeetingOptions,
   publicUrl: string,
-  meetingId: string
+  tools: MeetingTools
 ): Record<string, unknown> {
   const recordingConfig: Record<string, unknown> = {
     include_bot_in_recording: { audio: true },
@@ -274,16 +319,15 @@ function buildCreateBotPayload(
               },
             },
             think: {
-              // Our own endpoint answers with the owner's tools, so the agent can
-              // act during the meeting. It is bound to this meeting by its token.
-              endpoint: {
-                headers: {
-                  authorization: `Bearer ${meetingThinkToken(meetingId)}`,
-                },
-                url: `${publicUrl}/api/meetings/think/${meetingId}`,
+              // The same model path as calls: Deepgram runs the model. The tools are server
+              // functions that Deepgram calls on our server, each bound to this meeting by
+              // its token.
+              functions: tools.functions,
+              prompt: tools.prompt,
+              provider: {
+                model: tools.think.model,
+                type: tools.think.provider,
               },
-              prompt: buildYedPrompt(options.meetingContext),
-              provider: { model: options.aiModel, type: "open_ai" },
             },
             // Think Live manages conversational timing without replacing the
             // selected AI Gateway reasoning model.
@@ -329,22 +373,21 @@ export async function createMeeting(
       "Enter a supported HTTPS Zoom, Google Meet, Teams, Webex, or GoTo Meeting link."
     );
   }
-  if (!isMeetingModel(options.aiModel)) {
-    throw new Error("Choose a supported meeting AI model.");
-  }
+  // A model saved before the list changed falls back to the current default, not an error.
   if (!isMeetingVoice(options.voiceModel)) {
     throw new Error("Choose a supported Deepgram voice.");
   }
   const id = randomUUID();
   const botName =
     options.botName?.trim().slice(0, 100) || "Yed — Business Teammate";
+  const publicUrl = getPublicApiBaseUrl();
+  const agent = options.agentId
+    ? await getMeetingAgent(userId, options.agentId)
+    : undefined;
+  const tools = await buildMeetingTools(userId, id, options, agent, publicUrl);
   const bot = await recall<{ id: string }>("/bot/", {
     body: JSON.stringify({
-      ...buildCreateBotPayload(
-        { ...options, botName },
-        getPublicApiBaseUrl(),
-        id
-      ),
+      ...buildCreateBotPayload({ ...options, botName }, publicUrl, tools),
       metadata: { yed_meeting_id: id, yed_user_id: userId },
     }),
     method: "POST",

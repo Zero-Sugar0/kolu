@@ -33,21 +33,52 @@ export function TestCallButton() {
   const { data: numbersData } = useSWR<{
     numbers: { agentId: string | null; e164: string; id: string }[];
   }>(data?.enabled ? "/api/voice/numbers" : null, fetcher);
+  const { data: agentsData } = useSWR<{
+    agents: {
+      apps: { name: string; slug: string }[];
+      id: string;
+      name: string;
+    }[];
+  }>(data?.enabled ? "/api/voice/agents" : null, fetcher);
   const [open, setOpen] = useState(false);
   const [direction, setDirection] = useState<Direction>("outbound");
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
+  // The agent that makes an outbound call. Empty means the temporary test agent.
+  const [agentId, setAgentId] = useState("");
+  // The apps the call may use, from the chosen agent's apps. Starts with all of them.
+  const [appSlugs, setAppSlugs] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   if (!data?.enabled) {
     return null;
   }
   const numbers = numbersData?.numbers ?? [];
+  const agents = agentsData?.agents ?? [];
+  const chosenAgent = agents.find((agent) => agent.id === agentId);
+
+  function pickAgent(id: string) {
+    setAgentId(id);
+    const picked = agents.find((agent) => agent.id === id);
+    setAppSlugs(picked ? picked.apps.map((app) => app.slug) : []);
+  }
+
+  function toggleApp(slug: string) {
+    setAppSlugs((current) =>
+      current.includes(slug)
+        ? current.filter((item) => item !== slug)
+        : [...current, slug]
+    );
+  }
 
   async function run() {
     setBusy(true);
     try {
       const response = await fetch("/api/voice/test-call", {
-        body: JSON.stringify({ direction, from, to }),
+        body: JSON.stringify(
+          direction === "outbound" && chosenAgent
+            ? { agentId: chosenAgent.id, appSlugs, direction, from, to }
+            : { direction, from, to }
+        ),
         headers: { "Content-Type": "application/json" },
         method: "POST",
       });
@@ -133,6 +164,50 @@ export function TestCallButton() {
                 value={from}
               />
             </div>
+            {direction === "outbound" ? (
+              <div className="flex flex-col gap-1.5 text-sm">
+                <span className="font-medium">Agent that makes the call</span>
+                <select
+                  className={SELECT}
+                  onChange={(event) => pickAgent(event.target.value)}
+                  value={agentId}
+                >
+                  <option value="">Temporary test agent</option>
+                  {agents.map((agent) => (
+                    <option key={agent.id} value={agent.id}>
+                      {agent.name}
+                    </option>
+                  ))}
+                </select>
+                {chosenAgent ? (
+                  <fieldset className="flex flex-col gap-2 rounded-lg border border-border/70 p-3">
+                    <legend className="px-1 text-xs text-muted-foreground">
+                      Apps this call may use
+                    </legend>
+                    {chosenAgent.apps.length ? (
+                      chosenAgent.apps.map((app) => (
+                        <label
+                          className="flex min-h-11 cursor-pointer items-center gap-2"
+                          key={app.slug}
+                        >
+                          <input
+                            checked={appSlugs.includes(app.slug)}
+                            onChange={() => toggleApp(app.slug)}
+                            type="checkbox"
+                          />
+                          <span>{app.name}</span>
+                        </label>
+                      ))
+                    ) : (
+                      <p className="text-xs text-muted-foreground">
+                        This agent has no apps. The call uses its business tools
+                        only.
+                      </p>
+                    )}
+                  </fieldset>
+                ) : null}
+              </div>
+            ) : null}
             <div className="flex flex-col gap-1.5 text-sm">
               <span className="font-medium">{toLabel}</span>
               {direction === "inbound" ? (
