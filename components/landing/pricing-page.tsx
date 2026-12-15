@@ -9,7 +9,7 @@ const included = [
   "Voice calls and live meeting participation",
   "Long-running missions that keep working toward a goal",
   "Automations that act when something happens in your connected apps",
-  "Connected apps through Composio, with many actions in each app",
+  "Connected apps, with many actions in each app",
   "Forge and Reach: enrichment, SEO, people and job search, and advertising research",
 ];
 
@@ -72,15 +72,15 @@ export function PricingPage({
               <ul className="pricing-allowance-list">
                 <li className="pricing-credit">
                   <strong>{plan.chatCredits.toLocaleString("en-US")}</strong>
-                  <span>chat credits a month</span>
+                  <span>chat credits</span>
                 </li>
                 <li className="pricing-credit">
                   <strong>{plan.missions}</strong>
-                  <span>mission cycles a month</span>
+                  <span>mission cycles</span>
                 </li>
                 <li className="pricing-credit">
                   <strong>{plan.automations.toLocaleString("en-US")}</strong>
-                  <span>automations a month</span>
+                  <span>automations</span>
                 </li>
                 <li className="pricing-credit">
                   <strong>${plan.browserCredit}</strong>
@@ -95,14 +95,24 @@ export function PricingPage({
                   <span>meeting hours</span>
                 </li>
                 <li className="pricing-credit">
+                  <strong>1</strong>
+                  <span>free phone number</span>
+                </li>
+                <li className="pricing-credit">
+                  <strong>1</strong>
+                  <span>agent computer</span>
+                </li>
+                <li className="pricing-credit">
                   <strong>${plan.catalogCredit}</strong>
-                  <span>
-                    catalog credit for 8,600+ endpoints across Forge and Reach
-                  </span>
+                  <span>catalog credit, 8,600+ endpoints</span>
                 </li>
                 <li className="pricing-credit">
                   <strong>{plan.composioCalls.toLocaleString("en-US")}</strong>
-                  <span>Composio tool calls a month</span>
+                  <span>app tool calls</span>
+                </li>
+                <li className="pricing-credit">
+                  <strong>Unlimited</strong>
+                  <span>recipes</span>
                 </li>
               </ul>
               <p className="pricing-overage">Then $0.10 a minute for calls.</p>
