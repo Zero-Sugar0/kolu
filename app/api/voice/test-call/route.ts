@@ -11,6 +11,9 @@ import {
 // Temporary: works only while VOICE_TEST_CALL_ENABLED is "true". "outbound" calls
 // a phone the owner types in; "inbound" calls one of the owner's Yed numbers.
 const bodySchema = z.object({
+  // Outbound only: the agent that makes the call, and which of its apps it may use.
+  agentId: z.uuid().optional(),
+  appSlugs: z.array(z.string().max(100)).max(20).optional(),
   direction: z.enum(["outbound", "inbound"]).default("outbound"),
   from: z.string().min(1).max(20),
   to: z.string().min(1).max(20),
@@ -45,7 +48,11 @@ export async function POST(request: Request) {
     const result =
       parsed.data.direction === "inbound"
         ? await placeInboundTestCall(userId, numbers)
-        : await placeTestCall(userId, numbers);
+        : await placeTestCall(userId, {
+            ...numbers,
+            agentId: parsed.data.agentId,
+            appSlugs: parsed.data.appSlugs,
+          });
     return Response.json(result, { status: 201 });
   } catch (error) {
     return Response.json(
