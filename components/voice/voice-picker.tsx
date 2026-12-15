@@ -28,6 +28,31 @@ type Voice = VoiceOption;
 // The picker shows the Deepgram voices. Each sample is played from the server,
 // which keeps the audio after the first request, so the same voice sounds the same
 // every time.
+// The accents the component draws a flag for. Other accents are shown as their label.
+const FLAGGED_ACCENTS = [
+  "american",
+  "australian",
+  "british",
+  "canadian",
+  "indian",
+  "irish",
+] as const;
+
+function AccentMark({ voice }: { voice: Voice }) {
+  if ((FLAGGED_ACCENTS as readonly string[]).includes(voice.accent)) {
+    return (
+      <VoiceSelectorAccent
+        value={voice.accent as (typeof FLAGGED_ACCENTS)[number]}
+      />
+    );
+  }
+  return (
+    <span className="text-muted-foreground text-xs">
+      {voice.accentLabel ?? voice.accent}
+    </span>
+  );
+}
+
 export function VoicePicker({
   id,
   onChange,
@@ -114,7 +139,7 @@ export function VoicePicker({
           {selected ? (
             <>
               <VoiceSelectorName>{selected.label}</VoiceSelectorName>
-              <VoiceSelectorAccent value={selected.accent} />
+              <AccentMark voice={selected} />
               <VoiceSelectorBullet />
               <VoiceSelectorAge>{selected.age}</VoiceSelectorAge>
               <VoiceSelectorBullet />
@@ -191,7 +216,7 @@ const VoicePickerItem = memo(
           <div className="flex min-w-0 items-center gap-1.5">
             <VoiceSelectorName>{voice.label}</VoiceSelectorName>
             <span className="flex shrink-0 items-center gap-1.5 text-xs text-muted-foreground">
-              <VoiceSelectorAccent value={voice.accent} />
+              <AccentMark voice={voice} />
               <VoiceSelectorBullet />
               <VoiceSelectorGender value={voice.gender} />
               {voice.age ? (

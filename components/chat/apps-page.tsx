@@ -22,10 +22,26 @@ import {
 } from "react";
 import useSWR from "swr";
 import { EventsPanel } from "@/components/chat/events-panel";
+import { RecipesPanel } from "@/components/chat/recipes-panel";
 import { toast } from "@/components/chat/toast";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
 import {
   Sheet,
   SheetContent,
@@ -55,12 +71,13 @@ const APP_SKELETON_KEYS = [
   "apps-loading-9",
 ];
 
-type AppsTab = "all" | "connected" | "events";
+type AppsTab = "all" | "connected" | "events" | "recipes";
 
 const APP_TABS: Array<{ label: string; value: AppsTab }> = [
   { label: "All", value: "all" },
   { label: "Connected", value: "connected" },
   { label: "Events", value: "events" },
+  { label: "Recipes", value: "recipes" },
 ];
 
 const SORT_OPTIONS: Array<{ label: string; value: AppSort }> = [
@@ -106,8 +123,21 @@ function AppLogo({ app }: { app: AppCatalogItem }) {
   );
 }
 
-function AppCard({ app }: { app: AppCatalogItem }) {
+function AppCard({
+  app,
+  onChanged,
+}: {
+  app: AppCatalogItem;
+  onChanged: () => void;
+}) {
   const [connecting, setConnecting] = useState(false);
+  const [removing, setRemoving] = useState<string | null>(null);
+  const [removeError, setRemoveError] = useState<string | null>(null);
+  const [unlinkOpen, setUnlinkOpen] = useState(false);
+  const [unlinkTarget, setUnlinkTarget] = useState<{
+    id: string;
+    label: string;
+  } | null>(null);
   const [formOpen, setFormOpen] = useState(false);
   const [name, setName] = useState("");
   const [nameError, setNameError] = useState<string | null>(null);
@@ -115,6 +145,75 @@ function AppCard({ app }: { app: AppCatalogItem }) {
   const { connected } = app;
   const noAccountRequired = app.requiresConnection === false;
   const atLimit = app.accounts.length >= MAX_ACCOUNTS_PER_APP;
+
+  // Removes one connected account, then refreshes the list. The account stays shown if it fails.
+  const disconnectAccount = useCallback(
+    async (accountId: string, label: string) => {
+      setRemoving(accountId);
+      setRemoveError(null);
+      try {
+        const response = await fetch(
+          `${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/api/apps/connections/${encodeURIComponent(accountId)}`,
+          { method: "DELETE" }
+        );
+        if (!response.ok) {
+          throw new Error(`The account "${label}" could not be disconnected.`);
+        }
+        onChanged();
+      } catch (cause) {
+        setRemoveError(
+          cause instanceof Error
+            ? cause.message
+            : "The account could not be disconnected."
+        );
+      } finally {
+        setRemoving(null);
+      }
+    },
+    [onChanged]
+  );
+
+  // Unlink: one connected account goes straight to the confirmation; several open a list first.
+  const { accounts } = app;
+  const onUnlinkTrigger = useCallback(() => {
+    const [only] = accounts;
+    if (accounts.length === 1 && only) {
+      setUnlinkTarget({ id: only.id, label: only.label });
+    }
+  }, [accounts]);
+
+  const onUnlinkOpenChange = useCallback(
+    (next: boolean) => {
+      setUnlinkOpen(next && accounts.length > 1);
+    },
+    [accounts.length]
+  );
+
+  const onPickAccount = useCallback(
+    (event: React.MouseEvent<HTMLButtonElement>) => {
+      const { accountId, accountLabel } = event.currentTarget.dataset;
+      if (accountId) {
+        setUnlinkOpen(false);
+        setUnlinkTarget({ id: accountId, label: accountLabel ?? "account" });
+      }
+    },
+    []
+  );
+
+  const onConfirmUnlink = useCallback(() => {
+    const target = unlinkTarget;
+    setUnlinkTarget(null);
+    if (target) {
+      const { id, label } = target;
+      disconnectAccount(id, label);
+    }
+  }, [disconnectAccount, unlinkTarget]);
+
+  const onUnlinkDialogChange = useCallback((open: boolean) => {
+    if (!open) {
+      setUnlinkTarget(null);
+    }
+  }, []);
 
   const connectApp = useCallback(
     async (alias: string | undefined) => {
@@ -285,6 +384,78 @@ function AppCard({ app }: { app: AppCatalogItem }) {
       </div>
 
       {connected && app.accounts.length > 0 ? (
+        <div className="flex flex-col gap-2">
+          <Popover onOpenChange={onUnlinkOpenChange} open={unlinkOpen}>
+            <PopoverTrigger asChild>
+              <Button
+                className="self-start text-muted-foreground"
+                disabled={removing !== null}
+                onClick={onUnlinkTrigger}
+                size="sm"
+                type="button"
+                variant="ghost"
+              >
+                Unlink
+              </Button>
+            </PopoverTrigger>
+            <PopoverContent align="start" className="w-72 p-2">
+              <p className="px-2 pt-1 pb-2 text-muted-foreground text-xs">
+                Choose the account to unlink
+              </p>
+              <ul
+                aria-label={`${app.name} accounts`}
+                className="flex flex-col gap-1"
+              >
+                {accounts.map((account) => (
+                  <li
+                    className="flex items-center justify-between gap-2 rounded-lg px-2 py-1.5"
+                    key={account.id}
+                  >
+                    <span className="min-w-0 truncate text-sm">
+                      {account.label}
+                    </span>
+                    <Button
+                      data-account-id={account.id}
+                      data-account-label={account.label}
+                      onClick={onPickAccount}
+                      size="sm"
+                      type="button"
+                      variant="outline"
+                    >
+                      Unlink
+                    </Button>
+                  </li>
+                ))}
+              </ul>
+            </PopoverContent>
+          </Popover>
+        </div>
+      ) : null}
+
+      <AlertDialog
+        onOpenChange={onUnlinkDialogChange}
+        open={unlinkTarget !== null}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              Disconnect {unlinkTarget?.label}?
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              {app.name} stops working for this account. Your assistant can no
+              longer use it until you connect it again.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Keep connected</AlertDialogCancel>
+            <AlertDialogAction onClick={onConfirmUnlink} variant="destructive">
+              Disconnect
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      {connected && app.accounts.length > 0 ? (
         <ul
           aria-label={`${app.name} accounts`}
           className="flex flex-wrap gap-1.5"
@@ -297,6 +468,12 @@ function AppCard({ app }: { app: AppCatalogItem }) {
             </li>
           ))}
         </ul>
+      ) : null}
+
+      {removeError ? (
+        <p className="text-rose-700 text-xs dark:text-rose-400" role="alert">
+          {removeError}
+        </p>
       ) : null}
 
       {formOpen && !noAccountRequired ? (
@@ -393,6 +570,9 @@ export function AppsPage() {
     keepPreviousData: true,
     revalidateOnFocus: false,
   });
+  const onAppsChanged = useCallback(() => {
+    mutate();
+  }, [mutate]);
 
   const updateSearch = useCallback((value: string) => {
     setSearch(value);
@@ -476,6 +656,10 @@ export function AppsPage() {
 
   if (tab === "events") {
     return <EventsPanel onNavigate={selectTab} />;
+  }
+
+  if (tab === "recipes") {
+    return <RecipesPanel onNavigate={selectTab} />;
   }
 
   return (
@@ -686,7 +870,7 @@ export function AppsPage() {
           <>
             <div aria-live="polite" className="flex flex-col gap-2">
               {data.items.map((app) => (
-                <AppCard app={app} key={app.slug} />
+                <AppCard app={app} key={app.slug} onChanged={onAppsChanged} />
               ))}
             </div>
             <nav

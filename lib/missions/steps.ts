@@ -14,6 +14,7 @@ import {
   parseMissionRules,
   quietMinutesRemaining,
 } from "@/lib/missions/rules";
+import { isSameMissionRun } from "@/lib/missions/run-id";
 import { startMissionRun } from "@/lib/missions/signals";
 import {
   beginCycle,
@@ -383,7 +384,7 @@ export async function failMissionStep(
   if (!row || isTerminal(row.status)) {
     return;
   }
-  if (row.runId !== failedRunId) {
+  if (!isSameMissionRun(row.runId, failedRunId)) {
     console.warn("[mission] ignored failure from a replaced run", {
       failedRunId,
       missionId,

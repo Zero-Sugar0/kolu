@@ -192,7 +192,17 @@ export async function finishEventStep({
         parts: [
           ...(reply === undefined
             ? []
-            : [{ text: `**${triggerSlug}**\n\n${reply}`, type: "text" }]),
+            : [
+                { text: `**${triggerSlug}**\n\n${reply}`, type: "text" },
+                // The structured part lets the chat show this event as a card. The text stays for
+                // search, history and the channels.
+                {
+                  eventId,
+                  summary: reply,
+                  triggerSlug,
+                  type: "event-update",
+                },
+              ]),
           ...approvalParts,
         ] as never,
         role: "assistant",

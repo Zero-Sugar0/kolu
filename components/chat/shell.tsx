@@ -49,6 +49,28 @@ export function ChatShell() {
     responseErrorMessage,
   } = useActiveChat();
 
+  // A recipe opens /chat with its prompt in the address. The prompt is sent once, to the new chat.
+  const promptSent = useRef(false);
+  useEffect(() => {
+    if (promptSent.current || messages.length > 0 || status !== "ready") {
+      return;
+    }
+    const prompt = new URLSearchParams(window.location.search).get("prompt");
+    if (!prompt) {
+      return;
+    }
+    promptSent.current = true;
+    window.history.pushState(
+      {},
+      "",
+      `${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/chat/${chatId}`
+    );
+    sendMessage({
+      parts: [{ text: prompt.slice(0, 8000), type: "text" }],
+      role: "user",
+    });
+  }, [chatId, messages.length, sendMessage, status]);
+
   const [editingMessage, setEditingMessage] = useState<ChatMessage | null>(
     null
   );

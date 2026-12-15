@@ -1,3 +1,4 @@
+import { workflowIdFor } from "@/lib/missions/run-id";
 import "server-only";
 
 import { Client } from "@upstash/workflow";
@@ -79,5 +80,5 @@ export async function cancelMissionRun(runId: string | null) {
   if (!runId) {
     return;
   }
-  await client().cancel({ ids: runId });
+  await client().cancel({ ids: workflowIdFor(runId) });
 }
