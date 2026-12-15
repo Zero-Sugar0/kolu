@@ -1,0 +1,51 @@
+import { eq } from "drizzle-orm";
+import { db } from "@/lib/db/queries";
+import { meeting } from "@/lib/db/schema";
+import { getMeetingAgent } from "@/lib/meetings/agents";
+import { verifyMeetingThinkToken } from "@/lib/meetings/think-auth";
+import { meetingToolSet } from "@/lib/meetings/tool-set-cache";
+import { runTool } from "@/lib/voice/call-tool-run";
+
+// One function the meeting agent asked for. Deepgram calls this endpoint with the arguments as
+// the request body. The request must carry this meeting's token, so a caller cannot run another
+// meeting's tools. The result is text the agent can say.
+export const maxDuration = 60;
+
+const ENDED = ["done", "fatal", "call_ended", "left"];
+
+export async function POST(
+  request: Request,
+  { params }: { params: Promise<{ meetingId: string; name: string }> }
+) {
+  const { meetingId, name } = await params;
+  if (
+    !verifyMeetingThinkToken(meetingId, request.headers.get("authorization"))
+  ) {
+    return new Response("Unauthorized", { status: 401 });
+  }
+
+  const [row] = await db
+    .select()
+    .from(meeting)
+    .where(eq(meeting.id, meetingId))
+    .limit(1);
+  if (!row) {
+    return new Response("Not found", { status: 404 });
+  }
+  if (ENDED.includes(row.status)) {
+    return new Response("Meeting has ended", { status: 409 });
+  }
+
+  const agent = row.agentId
+    ? await getMeetingAgent(row.userId, row.agentId)
+    : undefined;
+  const tools = await meetingToolSet(
+    row.userId,
+    meetingId,
+    (agent?.apps ?? []).map((app) => app.slug)
+  );
+  const text = await runTool(tools, meetingId, name, await request.text());
+  return new Response(text, {
+    headers: { "content-type": "text/plain; charset=utf-8" },
+  });
+}
