@@ -16,15 +16,38 @@ import {
   paginate,
   recipeStats,
 } from "@/lib/recipes/rules";
+import {
+  buildMissionPrompt,
+  buildScheduledPrompt,
+  SCHEDULE_OPTIONS,
+  scheduleOption,
+} from "@/lib/recipes/schedule";
 
 // Recipes: finished workflows the agent runs end to end. Running one opens a chat and sends its
 // prompt to the agent, which asks before it changes anything in a connected app.
 
 type AppsView = "all" | "connected" | "events" | "recipes";
 
-const fetchLogos = async (url: string): Promise<Record<string, string>> => {
-  const response = await fetch(url, { cache: "no-store" });
-  return response.ok ? ((await response.json()) as Record<string, string>) : {};
+// The logo route returns at most 40 apps per request, so the apps are asked for in batches.
+const LOGO_BATCH = 40;
+
+const fetchLogos = async (slugs: string[]): Promise<Record<string, string>> => {
+  const batches: string[][] = [];
+  for (let index = 0; index < slugs.length; index += LOGO_BATCH) {
+    batches.push(slugs.slice(index, index + LOGO_BATCH));
+  }
+  const results = await Promise.all(
+    batches.map(async (batch) => {
+      const response = await fetch(
+        `/api/apps/logos?slugs=${encodeURIComponent(batch.join(","))}`,
+        { cache: "no-store" }
+      );
+      return response.ok
+        ? ((await response.json()) as Record<string, string>)
+        : {};
+    })
+  );
+  return Object.assign({}, ...results);
 };
 
 function AppStack({
@@ -76,10 +99,10 @@ export function RecipesPanel({
   const router = useRouter();
   const [category, setCategory] = useState("");
   const [query, setQuery] = useState("");
-  const { data: logos = {} } = useSWR(
-    `/api/apps/logos?slugs=${encodeURIComponent(allToolkitSlugs().join(","))}`,
-    fetchLogos
+  const { data: logos = {} } = useSWR(`logos:${allToolkitSlugs().length}`, () =>
+    fetchLogos(allToolkitSlugs())
   );
+  const [openOptions, setOpenOptions] = useState<string | null>(null);
 
   const recipes = useMemo(
     () => filterRecipes({ category, query }),
@@ -100,14 +123,19 @@ export function RecipesPanel({
 
   const onRunClick = useCallback(
     (event: React.MouseEvent<HTMLButtonElement>) => {
-      const recipe = RECIPES.find(
-        (item) => item.id === event.currentTarget.dataset.recipeId
-      );
-      if (recipe) {
-        router.push(
-          `/chat?prompt=${encodeURIComponent(buildRecipePrompt(recipe))}`
-        );
+      const { recipeId, option } = event.currentTarget.dataset;
+      const recipe = RECIPES.find((item) => item.id === recipeId);
+      if (!recipe) {
+        return;
       }
+      const schedule = option ? scheduleOption(option) : null;
+      const prompt =
+        option === "mission"
+          ? buildMissionPrompt(recipe)
+          : schedule
+            ? buildScheduledPrompt(recipe, schedule)
+            : buildRecipePrompt(recipe);
+      router.push(`/chat?prompt=${encodeURIComponent(prompt)}`);
     },
     [router]
   );
@@ -130,6 +158,14 @@ export function RecipesPanel({
       if (Number.isFinite(target)) {
         setPage(target);
       }
+    },
+    []
+  );
+
+  const onOptionsToggle = useCallback(
+    (event: React.MouseEvent<HTMLButtonElement>) => {
+      const id = event.currentTarget.dataset.recipeId ?? "";
+      setOpenOptions((current) => (current === id ? null : id));
     },
     []
   );
@@ -269,16 +305,64 @@ export function RecipesPanel({
                     </p>
                     <div className="mt-auto flex min-w-0 items-center justify-between gap-2 pt-1">
                       <AppStack logos={logos} recipe={recipe} />
-                      <Button
-                        data-recipe-id={recipe.id}
-                        onClick={onRunClick}
-                        size="sm"
-                        type="button"
-                        variant="outline"
-                      >
-                        Run recipe
-                      </Button>
+                      <div className="flex shrink-0 items-center gap-1.5">
+                        <Button
+                          aria-expanded={openOptions === recipe.id}
+                          data-recipe-id={recipe.id}
+                          onClick={onOptionsToggle}
+                          size="sm"
+                          type="button"
+                          variant="ghost"
+                        >
+                          More
+                        </Button>
+                        <Button
+                          data-option="once"
+                          data-recipe-id={recipe.id}
+                          onClick={onRunClick}
+                          size="sm"
+                          type="button"
+                          variant="outline"
+                        >
+                          Run recipe
+                        </Button>
+                      </div>
                     </div>
+                    {openOptions === recipe.id ? (
+                      <div className="flex flex-col gap-2 border-border/60 border-t pt-3">
+                        <p className="text-muted-foreground text-[11px] uppercase tracking-wide">
+                          Run on a schedule
+                        </p>
+                        <div className="flex flex-wrap gap-1.5">
+                          {SCHEDULE_OPTIONS.map((option) => (
+                            <Button
+                              data-option={option.id}
+                              data-recipe-id={recipe.id}
+                              key={option.id}
+                              onClick={onRunClick}
+                              size="sm"
+                              type="button"
+                              variant="outline"
+                            >
+                              {option.label}
+                            </Button>
+                          ))}
+                        </div>
+                        <p className="text-muted-foreground text-[11px] uppercase tracking-wide">
+                          Or as a mission
+                        </p>
+                        <Button
+                          data-option="mission"
+                          data-recipe-id={recipe.id}
+                          onClick={onRunClick}
+                          size="sm"
+                          type="button"
+                          variant="outline"
+                        >
+                          Run as a mission
+                        </Button>
+                      </div>
+                    ) : null}
                   </article>
                 </li>
               );
