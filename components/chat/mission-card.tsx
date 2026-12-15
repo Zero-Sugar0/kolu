@@ -11,6 +11,7 @@ import { MessageResponse } from "@/components/ai-elements/message";
 import { Button } from "@/components/ui/button";
 import { missionOutcome, missionPollMs } from "@/lib/missions/card-rules";
 import { STATUS_LABELS } from "@/lib/missions/format";
+import { cn } from "@/lib/utils";
 
 // One card per mission in the web chat. It shows the mission's live state, read from the server,
 // and refreshes while the mission is still moving. Older updates for the same mission are not
@@ -38,6 +39,27 @@ const STATUS_TONE: Record<string, string> = {
   stopped: "bg-muted text-muted-foreground",
   waiting: "bg-amber-500/15 text-amber-800 dark:text-amber-300",
 };
+
+// Markdown in a compact form: paragraphs and lists sit close together, headings stay at body size,
+// and code can scroll sideways inside the card rather than widen it.
+function Markdown({
+  children,
+  className,
+}: {
+  children: string;
+  className?: string;
+}) {
+  return (
+    <div
+      className={cn(
+        "min-w-0 break-words leading-snug [&_h1]:text-sm [&_h2]:text-sm [&_h3]:text-sm [&_h1]:font-semibold [&_h2]:font-semibold [&_h3]:font-semibold [&_li]:my-0 [&_ol]:my-0 [&_p]:my-0 [&_pre]:overflow-x-auto [&_pre]:text-xs [&_ul]:my-0",
+        className
+      )}
+    >
+      <MessageResponse>{children}</MessageResponse>
+    </div>
+  );
+}
 
 function StepIcon({ status }: { status: string }) {
   if (status === "done") {
@@ -140,56 +162,56 @@ export function MissionCard({
   const done = card.steps.filter((step) => step.status === "done").length;
   const label = STATUS_LABELS[card.status] ?? card.status;
   const outcome = missionOutcome(card.status, card.events, card.steps);
+  const meta = [
+    `Cycle ${card.cycles}${card.maxCycles ? ` of ${card.maxCycles}` : ""}`,
+    card.steps.length > 0 ? `${done} of ${card.steps.length} steps` : null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
 
   return (
-    <section className="flex w-full min-w-0 max-w-full flex-col gap-3 overflow-hidden rounded-xl border bg-card p-3 sm:p-4">
+    <section className="flex w-full min-w-0 max-w-full flex-col gap-2.5 overflow-hidden rounded-xl border bg-card p-3">
       <header className="flex min-w-0 items-start justify-between gap-2">
         <div className="min-w-0">
-          <h3 className="truncate font-medium text-sm">{card.title}</h3>
-          <div className="prose prose-sm dark:prose-invert max-w-none break-words text-muted-foreground text-xs">
-            <MessageResponse>{card.goal}</MessageResponse>
-          </div>
+          <h3 className="truncate font-medium text-sm leading-tight">
+            {card.title}
+          </h3>
+          <Markdown className="line-clamp-2 text-muted-foreground text-xs">
+            {card.goal}
+          </Markdown>
         </div>
         <span
-          className={`shrink-0 rounded-full px-2 py-0.5 font-medium text-[11px] ${STATUS_TONE[card.status] ?? "bg-muted"}`}
+          className={`shrink-0 rounded-full px-2 py-0.5 font-medium text-[11px] leading-4 ${STATUS_TONE[card.status] ?? "bg-muted"}`}
         >
           {label}
         </span>
       </header>
 
-      <p className="text-muted-foreground text-xs tabular-nums">
-        Cycle {card.cycles}
-        {card.maxCycles ? ` of ${card.maxCycles}` : ""}
-        {card.steps.length > 0
-          ? ` · ${done} of ${card.steps.length} steps done`
-          : ""}
-      </p>
+      <p className="text-muted-foreground text-xs tabular-nums">{meta}</p>
 
       {card.steps.length > 0 ? (
-        <ol className="flex min-w-0 flex-col gap-1.5 border-border/60 border-t pt-3">
+        <ol className="flex max-h-48 min-w-0 flex-col gap-1 overflow-y-auto border-border/60 border-t pt-2.5">
           {card.steps.map((step) => (
             <li
-              className={`flex min-w-0 items-start gap-2 text-sm ${step.status === "done" ? "text-muted-foreground line-through" : ""}`}
+              className={`flex min-w-0 items-start gap-2 text-sm leading-snug ${step.status === "done" ? "text-muted-foreground line-through" : ""}`}
               key={step.position}
             >
-              <span className="mt-0.5 shrink-0">
+              <span className="mt-[3px] shrink-0">
                 <StepIcon status={step.status} />
               </span>
-              <div className="prose prose-sm dark:prose-invert min-w-0 max-w-none break-words">
-                <MessageResponse>{step.title}</MessageResponse>
-              </div>
+              <Markdown className="min-w-0 flex-1">{step.title}</Markdown>
             </li>
           ))}
         </ol>
       ) : null}
 
-      <div className="min-w-0 border-border/60 border-t pt-3 text-sm">
-        <MessageResponse>{fallbackSummary}</MessageResponse>
-      </div>
+      <Markdown className="border-border/60 border-t pt-2.5 text-sm">
+        {fallbackSummary}
+      </Markdown>
 
       {outcome ? (
         <p
-          className={`break-words rounded-lg px-3 py-2 text-xs ${
+          className={`break-words rounded-lg px-2.5 py-1.5 text-xs ${
             outcome.tone === "done"
               ? "bg-emerald-500/10 text-emerald-800 dark:text-emerald-300"
               : "bg-muted text-muted-foreground"
@@ -201,14 +223,14 @@ export function MissionCard({
       ) : null}
 
       {card.status === "failed" && card.lastError ? (
-        <div className="prose prose-sm dark:prose-invert max-w-none break-words rounded-lg bg-rose-500/10 px-3 py-2 text-rose-800 text-xs dark:text-rose-300">
-          <MessageResponse>{`**Stopped:** ${card.lastError}`}</MessageResponse>
-        </div>
+        <Markdown className="rounded-lg bg-rose-500/10 px-2.5 py-1.5 text-rose-800 text-xs dark:text-rose-300">
+          {`**Stopped:** ${card.lastError}`}
+        </Markdown>
       ) : null}
 
       <div className="flex min-w-0 flex-col gap-2">
         <Button
-          className="self-start"
+          className="h-7 self-start px-2 text-xs"
           onClick={toggleHistory}
           size="sm"
           type="button"
@@ -217,21 +239,24 @@ export function MissionCard({
           {showHistory ? "Hide history" : "View history"}
         </Button>
         {showHistory ? (
-          <ul className="flex max-h-60 min-w-0 flex-col gap-2 overflow-y-auto overflow-x-hidden border-border/60 border-t pt-2">
+          <ol className="flex max-h-56 min-w-0 flex-col gap-2 overflow-y-auto overflow-x-hidden border-border/60 border-t pt-2">
             {card.events.map((event) => (
               <li
-                className="min-w-0 text-xs"
+                className="grid min-w-0 gap-0.5 text-xs sm:grid-cols-[9rem_1fr] sm:gap-3"
                 key={`${event.createdAt}-${event.kind}`}
               >
-                <span className="block text-muted-foreground tabular-nums">
-                  {new Date(event.createdAt).toLocaleString()}
-                </span>
-                <div className="prose prose-sm dark:prose-invert max-w-none break-words">
-                  <MessageResponse>{event.summary}</MessageResponse>
-                </div>
+                <time className="text-muted-foreground tabular-nums">
+                  {new Date(event.createdAt).toLocaleString(undefined, {
+                    day: "numeric",
+                    hour: "2-digit",
+                    minute: "2-digit",
+                    month: "short",
+                  })}
+                </time>
+                <Markdown className="min-w-0 text-xs">{event.summary}</Markdown>
               </li>
             ))}
-          </ul>
+          </ol>
         ) : null}
       </div>
     </section>
