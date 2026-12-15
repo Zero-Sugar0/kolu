@@ -335,20 +335,6 @@ export const MORE_RECIPES: Recipe[] = [
     title: "Performance review reminders",
     toolkits: [SHEETS, GMAIL, SLACK, CAL],
   },
-  {
-    category: "hr",
-    id: "benefits-faq",
-    steps: [
-      "Read the benefits policy documents in Drive and Notion",
-      "For each question in the team channel, answer from the policy with the section",
-      "Mark any question the policy does not answer for a person to handle",
-      "Post the answers in the thread, and the open questions to the people lead",
-    ],
-    summary:
-      "Answers common benefits questions from the policy documents, and tells you which need a person.",
-    title: "Benefits questions from policy",
-    toolkits: [DRIVE, NOTION, SLACK],
-  },
 
   // Office & productivity
   {
@@ -865,20 +851,6 @@ export const MORE_RECIPES: Recipe[] = [
     toolkits: [ZENDESK, JIRA, SLACK, GMAIL, SHEETS],
   },
   // E-commerce
-  {
-    category: "ecommerce",
-    id: "shopify-stock",
-    steps: [
-      "Read the stock levels for each product from Shopify",
-      "Compare them with the sales rate over the last 30 days",
-      "Flag products that will run out within two weeks",
-      "Draft the reorder email to each supplier, for your approval",
-    ],
-    summary:
-      "Flags products running low, and drafts the reorder for your approval.",
-    title: "Low stock and reorder",
-    toolkits: [SHOPIFY, SHEETS, GMAIL, SLACK],
-  },
   {
     category: "ecommerce",
     id: "abandoned-carts",
