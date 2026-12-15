@@ -1,16 +1,26 @@
-import { VOICE_OPTIONS } from "@/lib/voice/options";
+import {
+  DEFAULT_THINK,
+  THINK_OPTIONS,
+  VOICE_OPTIONS,
+} from "@/lib/voice/options";
 
-export const MEETING_MODELS = [
-  { id: "openai/gpt-6-luna", label: "GPT-6 Luna", provider: "open_ai" },
-  {
-    id: "anthropic/claude-haiku-5.5",
-    label: "Claude Haiku 5.5",
-    provider: "open_ai",
-  },
-  { id: "google/gemini-4-neon", label: "Gemini Neon", provider: "open_ai" },
-  { id: "spacexai/grok-4.7", label: "Grok 4.7", provider: "open_ai" },
-  { id: "deepseek/deepseek-v3.2", label: "DeepSeek V3.2", provider: "open_ai" },
-] as const;
+// The meeting models are the call models: Deepgram runs them, so a meeting and a call use the
+// same models and the same tools. A model saved before this list resolves to the default.
+export const MEETING_MODELS = THINK_OPTIONS.map((option) => ({
+  id: option.model,
+  label: option.label,
+  provider: option.provider,
+}));
+
+export function resolveMeetingModel(value: unknown): {
+  model: string;
+  provider: string;
+} {
+  const option =
+    THINK_OPTIONS.find((candidate) => candidate.model === value) ??
+    DEFAULT_THINK;
+  return { model: option.model, provider: option.provider };
+}
 
 // The meeting voices are the same Deepgram Flux voices as the calls, so a voice sounds the
 // same in a meeting as on a call. "detail" is the line the voice picker shows under a name.
@@ -24,7 +34,7 @@ export const MEETING_VOICES = VOICE_OPTIONS.map((voice) => ({
   label: voice.label,
 }));
 
-export type MeetingModelId = (typeof MEETING_MODELS)[number]["id"];
+export type MeetingModelId = string;
 export type MeetingVoiceId = (typeof MEETING_VOICES)[number]["id"];
 
 export function isMeetingModel(value: unknown): value is MeetingModelId {
