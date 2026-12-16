@@ -3,13 +3,12 @@ import "server-only";
 import type { UIMessageStreamWriter } from "ai";
 import { tool } from "ai";
 import { z } from "zod";
-import { renderDocumentHtml } from "@/lib/documents/html";
 import {
   type DocumentModel,
   LIMITS,
   validateDocument,
 } from "@/lib/documents/model";
-import { renderPdfWithBrowser } from "@/lib/documents/render-browser";
+import { renderDocumentPdf } from "@/lib/documents/pdf-engine";
 import { type StoredAgentFile, storeAgentFile } from "@/lib/files/agent-files";
 import type { ChatMessage } from "@/lib/types";
 
@@ -118,7 +117,7 @@ export function createPdfDocumentTool({
       if (errors.length > 0) {
         throw new Error(`The document is not valid: ${errors.join(" ")}`);
       }
-      const pdf = await renderPdfWithBrowser(renderDocumentHtml(doc));
+      const pdf = Buffer.from(await renderDocumentPdf(doc));
       const file = await storeAgentFile({
         content: pdf.toString("base64"),
         encoding: "base64",
