@@ -25,6 +25,7 @@ describe("autopilot store", { skip: !hasDatabase }, () => {
       channels: ["email"],
       deadline: null,
       goal: "Find 3 leads",
+      kind: "leads",
       name: "Leads",
       profile: { titles: ["Head of Growth"] },
       target: 3,

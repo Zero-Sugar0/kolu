@@ -5,6 +5,8 @@ import { summarizeAutopilot } from "@/lib/autopilot/status";
 const autopilot = {
   goal: "Find 15 leads",
   id: "a1",
+  kind: "leads",
+  lastReport: null,
   name: "Leads",
   status: "active",
   target: 15,

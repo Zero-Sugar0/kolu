@@ -1,0 +1,323 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useCallback, useState } from "react";
+import { MessageResponse } from "@/components/ai-elements/message";
+import { AutopilotCards } from "@/components/autopilot/autopilot-cards";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import {
+  AUTOPILOT_KINDS,
+  type AutopilotKind,
+  isWatchKind,
+  KIND_LABELS,
+} from "@/lib/autopilot/kinds";
+import type { AutopilotStatus } from "@/lib/autopilot/status";
+
+// The goals page in the workbook: set a new goal, and pause, resume or stop the ones in progress. A
+// watch also shows its latest report.
+
+const CHANNELS = ["email", "linkedin"] as const;
+
+export function AutopilotGoals({
+  autopilots,
+}: {
+  autopilots: AutopilotStatus[];
+}) {
+  const router = useRouter();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [kind, setKind] = useState<AutopilotKind>("leads");
+  const [name, setName] = useState("");
+  const [goal, setGoal] = useState("");
+  const [target, setTarget] = useState("15");
+  const [deadline, setDeadline] = useState("");
+  const [channels, setChannels] = useState<string[]>(["email"]);
+  const [titles, setTitles] = useState("");
+
+  const toggleChannel = useCallback((channel: string) => {
+    setChannels((current) =>
+      current.includes(channel)
+        ? current.filter((item) => item !== channel)
+        : [...current, channel]
+    );
+  }, []);
+
+  const onFieldChange = useCallback(
+    (
+      event: React.ChangeEvent<
+        HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement
+      >
+    ) => {
+      const { field } = event.currentTarget.dataset;
+      const { value } = event.target;
+      if (field === "kind") {
+        setKind(value as AutopilotKind);
+      }
+      if (field === "name") {
+        setName(value);
+      }
+      if (field === "goal") {
+        setGoal(value);
+      }
+      if (field === "target") {
+        setTarget(value);
+      }
+      if (field === "deadline") {
+        setDeadline(value);
+      }
+      if (field === "titles") {
+        setTitles(value);
+      }
+    },
+    []
+  );
+
+  const onChannelChange = useCallback(
+    (event: React.ChangeEvent<HTMLInputElement>) => {
+      const { channel } = event.currentTarget.dataset;
+      if (channel) {
+        toggleChannel(channel);
+      }
+    },
+    [toggleChannel]
+  );
+
+  const create = useCallback(
+    async (event: React.FormEvent<HTMLFormElement>) => {
+      event.preventDefault();
+      setBusy(true);
+      setError(null);
+      const response = await fetch("/api/autopilot", {
+        body: JSON.stringify({
+          channels,
+          deadline: deadline || null,
+          goal,
+          kind,
+          name,
+          profile: {
+            titles: titles
+              .split(",")
+              .map((item) => item.trim())
+              .filter(Boolean),
+          },
+          target: Number(target),
+        }),
+        headers: { "Content-Type": "application/json" },
+        method: "POST",
+      });
+      setBusy(false);
+      if (!response.ok) {
+        setError(
+          (
+            (await response.json().catch(() => null)) as {
+              error?: string;
+            } | null
+          )?.error ?? "The goal could not be saved."
+        );
+        return;
+      }
+      setName("");
+      setGoal("");
+      setTitles("");
+      router.refresh();
+    },
+    [channels, deadline, goal, kind, name, router, target, titles]
+  );
+
+  const setStatus = useCallback(
+    async (id: string, status: "active" | "paused" | "stopped") => {
+      setBusy(true);
+      await fetch(`/api/autopilot/${id}`, {
+        body: JSON.stringify({ status }),
+        headers: { "Content-Type": "application/json" },
+        method: "PATCH",
+      });
+      setBusy(false);
+      router.refresh();
+    },
+    [router]
+  );
+
+  const onStatusClick = useCallback(
+    (event: React.MouseEvent<HTMLButtonElement>) => {
+      const { id, status } = event.currentTarget.dataset;
+      if (
+        id &&
+        (status === "active" || status === "paused" || status === "stopped")
+      ) {
+        setStatus(id, status);
+      }
+    },
+    [setStatus]
+  );
+
+  return (
+    <div className="flex w-full min-w-0 flex-col gap-5">
+      <form
+        className="flex min-w-0 flex-col gap-3 rounded-xl border bg-card p-3 sm:p-4"
+        onSubmit={create}
+      >
+        <h3 className="font-medium text-sm">Set a goal</h3>
+        <div className="grid min-w-0 gap-3 sm:grid-cols-2">
+          <label className="flex min-w-0 flex-col gap-1 text-xs">
+            <span className="text-muted-foreground">Kind</span>
+            <select
+              className="h-9 min-w-0 rounded-md border bg-background px-2 text-sm"
+              data-field="kind"
+              onChange={onFieldChange}
+              value={kind}
+            >
+              {AUTOPILOT_KINDS.map((item) => (
+                <option key={item} value={item}>
+                  {KIND_LABELS[item]}
+                </option>
+              ))}
+            </select>
+          </label>
+          <div className="flex min-w-0 flex-col gap-1 text-xs">
+            <span className="text-muted-foreground">Name</span>
+            <Input
+              aria-label="Name"
+              data-field="name"
+              onChange={onFieldChange}
+              placeholder="Q1 enterprise leads"
+              required
+              value={name}
+            />
+          </div>
+        </div>
+        <label className="flex min-w-0 flex-col gap-1 text-xs">
+          <span className="text-muted-foreground">Goal</span>
+          <textarea
+            className="min-h-20 min-w-0 rounded-md border bg-background px-2 py-1.5 text-sm"
+            data-field="goal"
+            onChange={onFieldChange}
+            placeholder="Find 15 qualified leads by the end of the month, reach out, and follow up."
+            required
+            value={goal}
+          />
+        </label>
+        <div className="grid min-w-0 gap-3 sm:grid-cols-3">
+          <div className="flex min-w-0 flex-col gap-1 text-xs">
+            <span className="text-muted-foreground">Target</span>
+            <Input
+              aria-label="Target"
+              data-field="target"
+              max={500}
+              min={1}
+              onChange={onFieldChange}
+              type="number"
+              value={target}
+            />
+          </div>
+          <div className="flex min-w-0 flex-col gap-1 text-xs">
+            <span className="text-muted-foreground">Deadline</span>
+            <Input
+              aria-label="Deadline"
+              data-field="deadline"
+              onChange={onFieldChange}
+              type="date"
+              value={deadline}
+            />
+          </div>
+          <div className="flex min-w-0 flex-col gap-1 text-xs">
+            <span className="text-muted-foreground">
+              Job titles (comma separated)
+            </span>
+            <Input
+              aria-label="Job titles"
+              data-field="titles"
+              onChange={onFieldChange}
+              placeholder="Head of Growth, CMO"
+              value={titles}
+            />
+          </div>
+        </div>
+        <fieldset className="flex flex-wrap gap-3 text-xs">
+          <legend className="mb-1 text-muted-foreground">
+            Channels the business allows
+          </legend>
+          {CHANNELS.map((channel) => (
+            <label className="flex items-center gap-1.5" key={channel}>
+              <input
+                checked={channels.includes(channel)}
+                data-channel={channel}
+                onChange={onChannelChange}
+                type="checkbox"
+              />
+              {channel === "email" ? "Email" : "LinkedIn"}
+            </label>
+          ))}
+        </fieldset>
+        {error ? (
+          <p className="text-rose-700 text-xs dark:text-rose-400">{error}</p>
+        ) : null}
+        <Button className="self-start" disabled={busy} type="submit">
+          {busy ? "Saving…" : "Start this goal"}
+        </Button>
+      </form>
+
+      {autopilots.length === 0 ? (
+        <p className="text-muted-foreground text-sm">
+          No goals yet. Set one above, or ask the agent to take a goal end to
+          end.
+        </p>
+      ) : null}
+
+      {autopilots.map((item) => (
+        <div className="flex w-full min-w-0 flex-col gap-2" key={item.id}>
+          <AutopilotCards autopilots={[item]} detailed />
+          {isWatchKind(item.kind) && item.lastReport ? (
+            <div className="min-w-0 rounded-xl border bg-card p-3 text-sm">
+              <p className="mb-2 text-muted-foreground text-[11px] uppercase tracking-wide">
+                Latest report
+              </p>
+              <MessageResponse>{item.lastReport}</MessageResponse>
+            </div>
+          ) : null}
+          <div className="flex min-w-0 flex-wrap gap-2">
+            {item.status === "active" ? (
+              <Button
+                data-id={item.id}
+                data-status="paused"
+                disabled={busy}
+                onClick={onStatusClick}
+                size="sm"
+                type="button"
+                variant="outline"
+              >
+                Pause
+              </Button>
+            ) : (
+              <Button
+                data-id={item.id}
+                data-status="active"
+                disabled={busy}
+                onClick={onStatusClick}
+                size="sm"
+                type="button"
+                variant="outline"
+              >
+                Resume
+              </Button>
+            )}
+            {item.status !== "stopped" && item.status !== "completed" ? (
+              <Button
+                data-id={item.id}
+                data-status="stopped"
+                disabled={busy}
+                onClick={onStatusClick}
+                size="sm"
+                type="button"
+                variant="ghost"
+              >
+                Stop
+              </Button>
+            ) : null}
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
