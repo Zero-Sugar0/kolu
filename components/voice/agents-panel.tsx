@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { AgentSampleButton } from "@/components/voice/agent-sample-button";
 import { useVoiceRefresh } from "@/components/voice/use-voice-refresh";
 import { AgentGlyph } from "@/components/voice/voice-icons";
 import { VoicePicker } from "@/components/voice/voice-picker";
@@ -187,9 +188,9 @@ export function AgentsPanel() {
             (option) => option.model === agent.thinkModel
           );
           return (
-            <li key={agent.id}>
+            <li className="flex items-stretch gap-2" key={agent.id}>
               <button
-                className="flex w-full flex-col gap-3 rounded-2xl border border-border/70 p-4 text-left transition-colors hover:bg-accent/50"
+                className="flex min-w-0 flex-1 flex-col gap-3 rounded-2xl border border-border/70 p-4 text-left transition-colors hover:bg-accent/50"
                 onClick={() => setEditing(agent.id)}
                 type="button"
               >
@@ -211,6 +212,7 @@ export function AgentsPanel() {
                   {agent.mayDo || "No instructions yet."}
                 </span>
               </button>
+              <AgentSampleButton agentId={agent.id} agentName={agent.name} />
             </li>
           );
         })}
