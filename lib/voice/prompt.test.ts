@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { EMPTY_ADDRESS } from "./business";
-import { type AgentFields, buildCallConfig } from "./prompt";
+import { type AgentFields, buildCallConfig, THINK_LIVE } from "./prompt";
 
 const agent: AgentFields = {
   apps: [],
@@ -184,5 +184,20 @@ describe("speaking rules", () => {
       config.think.prompt,
       /Do not ask for information the caller has already given/
     );
+  });
+});
+
+describe("Think Live restricted terms", () => {
+  it("keeps tool names and markup out of the Think Live model's own lines", () => {
+    for (const term of [
+      "tool_call",
+      "wrapper",
+      "take_message",
+      "end_call",
+      "log_outcome",
+      "human",
+    ]) {
+      assert.ok(THINK_LIVE.restrictedTerms.includes(term as never), term);
+    }
   });
 });

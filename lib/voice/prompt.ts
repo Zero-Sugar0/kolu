@@ -46,14 +46,26 @@ export const TOOLS_GUIDE = [
   "Never say that an app is not connected or not set up. Say you do not have access to it here.",
 ].join(" ");
 
-// Think Live settings for a live call. restricted_terms keeps "human" out of its
-// own lines; "transfer" is not restricted because our agents offer transfers.
+// Think Live settings for a live call. The Think Live model speaks its own lines
+// (backchannels, presence checks, filler) without the call's tools, so it must never
+// write tool names or markup, which would be read aloud. restricted_terms keeps those
+// out of its lines. "transfer" is not restricted because our agents offer transfers.
 export const THINK_LIVE = {
   agentBackchannelSensitivity: 0.35,
   frustrationMaxCount: 2,
   presenceCheckIntervalMs: 5000,
   presenceCheckMaxCount: 2,
-  restrictedTerms: ["human"],
+  restrictedTerms: [
+    "human",
+    "tool_call",
+    "wrapper",
+    "function_call",
+    "take_message",
+    "end_call",
+    "log_outcome",
+    "get_business_facts",
+    "transfer_to_owner",
+  ],
 } as const;
 
 // Tuned for a live phone call. Turn-taking: the agent answers once the caller
