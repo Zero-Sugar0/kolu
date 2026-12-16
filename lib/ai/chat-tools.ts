@@ -26,6 +26,7 @@ import { createMeetingTools } from "@/lib/ai/tools/meetings";
 import { createMemoryFileTools } from "@/lib/ai/tools/memory-files";
 import { createMissionTools } from "@/lib/ai/tools/missions";
 import { createOwnerNotifyTools } from "@/lib/ai/tools/owner-notify";
+import { createPdfDocumentTool } from "@/lib/ai/tools/pdf-document";
 import { createReachTools } from "@/lib/ai/tools/reach";
 import { createReportTools } from "@/lib/ai/tools/report";
 import { requestSuggestions } from "@/lib/ai/tools/request-suggestions";
@@ -79,6 +80,7 @@ export function buildChatTools({
 
   const tools: ToolSet = {
     createDocument: createDocument({ dataStream, modelId, session }),
+    createPdfDocument: createPdfDocumentTool({ dataStream, userId }),
     editDocument: editDocument({ dataStream, session }),
     sendFile: createSendFileTool({ dataStream, userId }),
     sheetSetCells: sheetSetCells({ dataStream, session }),
