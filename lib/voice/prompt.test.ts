@@ -261,3 +261,18 @@ describe("prompt size", () => {
     assert.ok(outbound.think.prompt.includes("Never write a tool name"));
   });
 });
+
+describe("no false claims", () => {
+  it("forbids claiming an action no tool confirmed, and tool markup in replies", () => {
+    const config = buildCallConfig(
+      { ...agent, business: { ...agent.business } } as never,
+      { callerNumber: "", now }
+    );
+    assert.match(
+      config.think.prompt,
+      /Only say you did something after a tool has confirmed it/
+    );
+    assert.match(config.think.prompt, /Never write tool markup in your reply/);
+    assert.match(config.think.prompt, /Never guess that a tool is available/);
+  });
+});
