@@ -83,7 +83,11 @@ export const CALL_TUNING = {
 export const FALLBACK_GREETING =
   "Hello, thanks for calling. How can I help you today?";
 
-const MAX_FIELD_CHARS = 2000;
+// Deepgram caps a managed LLM prompt at 25,000 characters, and the speaking rules sit
+// near the end, so a cut-off prompt would lose them. Each owner-written field is capped
+// so the worst case, an outbound call with a full brief, stays under PROMPT_BUDGET.
+const MAX_FIELD_CHARS = 1500;
+export const PROMPT_BUDGET = 24_000;
 
 function clip(value: string): string {
   return value.trim().slice(0, MAX_FIELD_CHARS);
