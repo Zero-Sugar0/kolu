@@ -1325,6 +1325,7 @@ export const autopilot = pgTable(
     goal: text("goal").notNull(),
     id: uuid("id").primaryKey().notNull().defaultRandom(),
     kind: varchar("kind", { length: 40 }).notNull(),
+    lastRunAt: timestamp("lastRunAt", { withTimezone: true }),
     name: varchar("name", { length: 120 }).notNull(),
     profile: json("profile")
       .$type<Record<string, unknown>>()
