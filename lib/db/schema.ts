@@ -1325,3 +1325,122 @@ export const ownerSurfaced = pgTable(
   },
   (table) => [primaryKey({ columns: [table.userId, table.subject] })]
 );
+
+// Autopilots: a goal a business sets, which the agent works toward on its own. Each has a target
+// profile, the channels it may use, and a budget. The lead loop is the first kind.
+export const autopilot = pgTable(
+  "Autopilot",
+  {
+    budgetCents: integer("budgetCents").notNull().default(0),
+    channels: json("channels").$type<string[]>().notNull().default([]),
+    createdAt: timestamp("createdAt", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    deadline: timestamp("deadline", { withTimezone: true }),
+    goal: text("goal").notNull(),
+    id: uuid("id").primaryKey().notNull().defaultRandom(),
+    kind: varchar("kind", { length: 40 }).notNull(),
+    lastReport: text("lastReport"),
+    lastRunAt: timestamp("lastRunAt", { withTimezone: true }),
+    name: varchar("name", { length: 120 }).notNull(),
+    profile: json("profile")
+      .$type<Record<string, unknown>>()
+      .notNull()
+      .default({}),
+    status: varchar("status", {
+      enum: ["active", "paused", "stopped", "completed"],
+      length: 16,
+    })
+      .notNull()
+      .default("active"),
+    target: integer("target").notNull().default(0),
+    updatedAt: timestamp("updatedAt", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    userId: uuid("userId")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+  },
+  (table) => [index("Autopilot_userId_idx").on(table.userId)]
+);
+
+// A lead found for an autopilot. The key is how we recognise the same person again, so nobody is
+// contacted twice, across autopilots, by mistake.
+export const autopilotLead = pgTable(
+  "AutopilotLead",
+  {
+    autopilotId: uuid("autopilotId")
+      .notNull()
+      .references(() => autopilot.id, { onDelete: "cascade" }),
+    company: varchar("company", { length: 200 }),
+    createdAt: timestamp("createdAt", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    domain: varchar("domain", { length: 200 }),
+    email: varchar("email", { length: 320 }),
+    id: uuid("id").primaryKey().notNull().defaultRandom(),
+    leadKey: varchar("leadKey", { length: 400 }).notNull(),
+    name: varchar("name", { length: 200 }).notNull(),
+    profile: json("profile")
+      .$type<Record<string, unknown>>()
+      .notNull()
+      .default({}),
+    score: integer("score").notNull().default(0),
+    source: varchar("source", { length: 80 }).notNull(),
+    status: varchar("status", {
+      enum: [
+        "new",
+        "enriched",
+        "qualified",
+        "contacted",
+        "replied",
+        "not_interested",
+        "bounced",
+        "do_not_contact",
+        "won",
+      ],
+      length: 24,
+    })
+      .notNull()
+      .default("new"),
+    title: varchar("title", { length: 200 }),
+    updatedAt: timestamp("updatedAt", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    userId: uuid("userId")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+  },
+  (table) => [
+    uniqueIndex("AutopilotLead_autopilot_key_idx").on(
+      table.autopilotId,
+      table.leadKey
+    ),
+    index("AutopilotLead_userId_key_idx").on(table.userId, table.leadKey),
+  ]
+);
+
+// Every message the autopilot sends, and any reply it reads back, with the times.
+export const autopilotTouch = pgTable(
+  "AutopilotTouch",
+  {
+    body: text("body").notNull(),
+    channel: varchar("channel", { length: 40 }).notNull(),
+    createdAt: timestamp("createdAt", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    id: uuid("id").primaryKey().notNull().defaultRandom(),
+    leadId: uuid("leadId")
+      .notNull()
+      .references(() => autopilotLead.id, { onDelete: "cascade" }),
+    providerRef: varchar("providerRef", { length: 200 }),
+    replyAt: timestamp("replyAt", { withTimezone: true }),
+    replyText: text("replyText"),
+    sentAt: timestamp("sentAt", { withTimezone: true }).notNull(),
+    subject: varchar("subject", { length: 300 }),
+    userId: uuid("userId")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+  },
+  (table) => [index("AutopilotTouch_leadId_idx").on(table.leadId)]
+);
