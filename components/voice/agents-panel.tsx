@@ -9,6 +9,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { AgentSampleButton } from "@/components/voice/agent-sample-button";
+import { AgentTalkPanel } from "@/components/voice/agent-talk-panel";
 import { useVoiceRefresh } from "@/components/voice/use-voice-refresh";
 import { AgentGlyph } from "@/components/voice/voice-icons";
 import { VoicePicker } from "@/components/voice/voice-picker";
@@ -187,9 +189,9 @@ export function AgentsPanel() {
             (option) => option.model === agent.thinkModel
           );
           return (
-            <li key={agent.id}>
+            <li className="flex items-stretch gap-2" key={agent.id}>
               <button
-                className="flex w-full flex-col gap-3 rounded-2xl border border-border/70 p-4 text-left transition-colors hover:bg-accent/50"
+                className="flex min-w-0 flex-1 flex-col gap-3 rounded-2xl border border-border/70 p-4 text-left transition-colors hover:bg-accent/50"
                 onClick={() => setEditing(agent.id)}
                 type="button"
               >
@@ -211,6 +213,7 @@ export function AgentsPanel() {
                   {agent.mayDo || "No instructions yet."}
                 </span>
               </button>
+              <AgentSampleButton agentId={agent.id} agentName={agent.name} />
             </li>
           );
         })}
@@ -230,6 +233,7 @@ function AgentEditor({
   onClose: () => void;
   onSaved: () => void;
 }) {
+  const [talking, setTalking] = useState(false);
   const [draft, setDraft] = useState<Draft>(initial);
   const [saving, setSaving] = useState(false);
 
@@ -270,14 +274,26 @@ function AgentEditor({
     <form className="flex flex-col gap-6" onSubmit={save}>
       <div className="flex items-center justify-between gap-3">
         <h2 className="font-medium">{agentId ? "Edit agent" : "New agent"}</h2>
-        <Button
-          className="min-h-11"
-          onClick={onClose}
-          type="button"
-          variant="ghost"
-        >
-          Back
-        </Button>
+        <div className="flex items-center gap-2">
+          {agentId ? (
+            <Button
+              className="min-h-11"
+              onClick={() => setTalking(true)}
+              type="button"
+              variant="outline"
+            >
+              Talk to agent
+            </Button>
+          ) : null}
+          <Button
+            className="min-h-11"
+            onClick={onClose}
+            type="button"
+            variant="ghost"
+          >
+            Back
+          </Button>
+        </div>
       </div>
 
       <div className="flex flex-col gap-1.5">
@@ -405,6 +421,14 @@ function AgentEditor({
           Cancel
         </Button>
       </div>
+      {agentId ? (
+        <AgentTalkPanel
+          agentId={agentId}
+          agentName={draft.name || "this agent"}
+          onClose={() => setTalking(false)}
+          open={talking}
+        />
+      ) : null}
     </form>
   );
 }

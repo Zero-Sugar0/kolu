@@ -67,6 +67,10 @@ export const CALL_TUNING = {
   temperature: 0.5,
 } as const;
 
+// The greeting callers hear when the agent has none of its own.
+export const FALLBACK_GREETING =
+  "Hello, thanks for calling. How can I help you today?";
+
 const MAX_FIELD_CHARS = 2000;
 
 function clip(value: string): string {
@@ -171,8 +175,7 @@ export function buildCallConfig(
     functions: [],
     greeting: call.brief
       ? outboundDisclosure(agent.name, agent.business.name)
-      : clip(agent.greeting) ||
-        "Hello, thanks for calling. How can I help you today?",
+      : clip(agent.greeting) || FALLBACK_GREETING,
     listen: {
       provider: {
         eager_eot_threshold: CALL_TUNING.eagerEotThreshold,
