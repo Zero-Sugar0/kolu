@@ -20,10 +20,17 @@ import { createMemoryFileTools } from "@/lib/ai/tools/memory-files";
 import { createOwnerNotifyTools } from "@/lib/ai/tools/owner-notify";
 import { getConnectedToolkitSlugs } from "@/lib/apps";
 import { listTasks } from "@/lib/business/store";
+import { collectAttention } from "@/lib/dashboard/attention";
 import { db } from "@/lib/db/queries";
 import { user } from "@/lib/db/schema";
 import { listPendingApprovals } from "@/lib/missions/store";
 import { notifyOwnerNow } from "@/lib/owner/notify";
+import { loadSurfacedAt, markSurfaced } from "@/lib/owner/surfaced";
+import {
+  approvalSubject,
+  freshSubjects,
+  taskSubject,
+} from "@/lib/owner/surfaced-rules";
 
 const DUE_SOON_MS = 24 * 3_600_000;
 const PAGE_SIZE = 100;
@@ -35,6 +42,8 @@ What you can do:
 - Read the owner's connected apps with the app tools. Reads only: never send, change, pay or book anything. Find the right read action first.
 - Ask the owner for approval (approvalRequest) for anything else, including calls, meetings, the browser, paid lookups and any change in an app. Then stop.
 - Message the owner (notifyOwner) once, and only when something needs their attention now.
+
+Be specific: name the item, say what changed or why it matters, and give one next step. Never send a general summary such as 'you have some tasks'. Start from the 'Needs attention' list, which is already ranked.
 
 How to work:
 - Decide for yourself what is worth checking, based on the connected apps and the open work. Examples: a summary of recent messages, or the next few hours of the calendar. Pick a few checks that would help the owner most today, and do not check everything.
@@ -207,12 +216,43 @@ async function buildDigestText(userId: string, now: Date) {
   });
 }
 
+const ATTENTION_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
+
 async function reviewOwner(userId: string, now: Date, label: string) {
   const { approvals, dueSoon, overdue } = await openWork(userId, now);
+  const attention = await collectAttention({
+    now,
+    since: new Date(now.getTime() - ATTENTION_WINDOW_MS),
+    userId,
+  });
   const connected = [...(await getConnectedToolkitSlugs(userId))];
+
+  // Each item has a subject. Anything the owner was shown in the last day is not shown again,
+  // so a check-in only brings up what is new or still open after a day.
+  const keys = [
+    ...overdue.map((task) => taskSubject(task.id, "overdue")),
+    ...dueSoon.map((task) => taskSubject(task.id, "due-soon")),
+    ...approvals.map((approval) => approvalSubject(approval.id)),
+    ...attention.map((item) => item.subject),
+  ];
+  const fresh = freshSubjects(keys, await loadSurfacedAt(userId, keys), now);
+  const freshOverdue = overdue.filter((task) =>
+    fresh.has(taskSubject(task.id, "overdue"))
+  );
+  const freshDue = dueSoon.filter((task) =>
+    fresh.has(taskSubject(task.id, "due-soon"))
+  );
+  const freshApprovals = approvals.filter((approval) =>
+    fresh.has(approvalSubject(approval.id))
+  );
+  const freshAttention = attention.filter((item) => fresh.has(item.subject));
+
   const hasWork =
-    overdue.length > 0 || dueSoon.length > 0 || approvals.length > 0;
-  // Nothing open and no connected apps: there is nothing to review.
+    freshOverdue.length > 0 ||
+    freshDue.length > 0 ||
+    freshApprovals.length > 0 ||
+    freshAttention.length > 0;
+  // Nothing new and no connected apps: there is nothing to review.
   if (!(hasWork || connected.length > 0)) {
     return false;
   }
@@ -223,10 +263,20 @@ async function reviewOwner(userId: string, now: Date, label: string) {
     .where(eq(user.id, userId))
     .limit(1);
   const timeZone = row?.timeZone || "UTC";
-  const review = overdueForReview(overdue);
+  const review = overdueForReview(freshOverdue);
+  const shownApprovals = freshApprovals.slice(0, 10);
   const lines = [
     ...(connected.length > 0
       ? [`Connected apps: ${connected.sort().join(", ")}.`]
+      : []),
+    ...(freshAttention.length > 0
+      ? [
+          "Needs attention, most urgent first:",
+          ...freshAttention.map(
+            (item, index) =>
+              `${index + 1}. ${item.label}: ${item.detail}${item.href ? ` (open: ${item.href})` : ""}`
+          ),
+        ]
       : []),
     ...review.listed.map(
       (task) =>
@@ -237,24 +287,30 @@ async function reviewOwner(userId: string, now: Date, label: string) {
           `${review.hidden} more overdue tasks are not listed here. Use listTasks with overdueOnly to see them.`,
         ]
       : []),
-    ...dueSoon.map(
+    ...freshDue.map(
       (task) => `Due within a day, task ${task.id}: ${task.title}`
     ),
-    ...approvals
-      .slice(0, 10)
-      .map(
-        (approval) => `Waiting for the owner's approval: ${approval.summary}`
-      ),
+    ...shownApprovals.map(
+      (approval) => `Waiting for the owner's approval: ${approval.summary}`
+    ),
+  ];
+  // Only what was listed is marked as shown, so anything cut from the list comes up next time.
+  const shownKeys = [
+    ...freshAttention.map((item) => item.subject),
+    ...review.listed.map((task) => taskSubject(task.id, "overdue")),
+    ...freshDue.map((task) => taskSubject(task.id, "due-soon")),
+    ...shownApprovals.map((approval) => approvalSubject(approval.id)),
   ];
 
   const { text } = await generateText({
     instructions: `${CHECK_INSTRUCTIONS}\n\n${await loadAgentContext(userId, now)}`,
     model: getLanguageModel(DEFAULT_CHAT_MODEL),
-    prompt: `${label}. ${hasWork ? "Items to review" : "No open tasks, due items or approvals. Check the connected apps for anything the owner should know about"}:\n${lines.join("\n")}`,
+    prompt: `${label}. ${hasWork ? "Items to review" : "Nothing new to review. Check the connected apps for anything the owner should know about"}:\n${lines.join("\n")}`,
     repairToolCall: repairInvalidToolInput,
     stopWhen: stepCountIs(12),
     tools: await dailyCheckTools(userId, timeZone),
   });
+  await markSurfaced(userId, shownKeys, now);
   console.info("[proactive] review finished", {
     apps: connected.length,
     items: lines.length,

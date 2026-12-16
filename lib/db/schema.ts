@@ -1310,3 +1310,20 @@ export const interactionFollowup = pgTable(
   },
   (table) => [index("InteractionFollowup_userId_idx").on(table.userId)]
 );
+
+// One row per item the agent has reviewed for the owner, keyed by what the item was
+// and its state (for example "task:<id>:overdue"). A check-in skips anything
+// surfaced recently, so the owner is not sent the same nudge every few hours.
+export const ownerSurfaced = pgTable(
+  "OwnerSurfaced",
+  {
+    subject: text("subject").notNull(),
+    surfacedAt: timestamp("surfacedAt", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    userId: uuid("userId")
+      .notNull()
+      .references(() => user.id),
+  },
+  (table) => [primaryKey({ columns: [table.userId, table.subject] })]
+);
