@@ -6,6 +6,7 @@ import type { UserType } from "@/app/(auth)/auth";
 import { toolsForUserType } from "@/lib/ai/guest-tools";
 import type { SubagentProviderOptions } from "@/lib/ai/subagents/agents";
 import { createApprovalTools } from "@/lib/ai/tools/approvals";
+import { createAutopilotTools } from "@/lib/ai/tools/autopilot";
 import { createBusinessTools } from "@/lib/ai/tools/business";
 import { createCalendarTools } from "@/lib/ai/tools/calendar";
 import {
@@ -83,6 +84,7 @@ export function buildChatTools({
     sheetSetCells: sheetSetCells({ dataStream, session }),
     ...createKnowledgeTools(userId),
     ...createConversationTools(userId),
+    ...createAutopilotTools(userId),
     ...createDashboardTools(userId),
     ...createApprovalTools(userId),
     ...createFollowupTools(userId),
