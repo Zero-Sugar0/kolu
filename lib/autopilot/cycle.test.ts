@@ -16,6 +16,8 @@ const base: AutopilotStatus = {
   },
   goal: "Find 15 leads",
   id: "a1",
+  kind: "leads",
+  lastReport: null,
   name: "Leads",
   nextChecks: [],
   progress: 0,

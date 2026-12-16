@@ -25,3 +25,20 @@ export async function ensureAutopilotSchedule(
   });
   return { created: true, scheduleId };
 }
+
+// Creates the schedule at startup, from the same environment the daily check uses, so nothing is run by
+// hand after a deploy. A failure is logged and never stops the app from starting.
+export async function ensureAutopilotFromEnv(): Promise<void> {
+  const origin = (process.env.PUBLIC_API_BASE_URL ?? "").replace(/\/$/, "");
+  if (!(origin.startsWith("https://") && process.env.QSTASH_TOKEN)) {
+    return;
+  }
+  try {
+    await ensureAutopilotSchedule(origin);
+  } catch (error) {
+    console.error(
+      "[autopilot] could not ensure the schedule",
+      error instanceof Error ? error.message : error
+    );
+  }
+}

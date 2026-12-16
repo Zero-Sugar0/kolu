@@ -18,6 +18,7 @@ import { autopilot, autopilotLead, autopilotTouch } from "@/lib/db/schema";
 
 export type CreateAutopilotInput = {
   channels: string[];
+  kind: string;
   deadline: Date | null;
   goal: string;
   name: string;
@@ -35,7 +36,7 @@ export async function createAutopilot(
       channels: input.channels,
       deadline: input.deadline,
       goal: input.goal,
-      kind: "leads",
+      kind: input.kind,
       name: input.name,
       profile: input.profile,
       target: input.target,
@@ -106,6 +107,8 @@ export async function loadAutopilotStatuses(
       autopilot: {
         goal: row.goal,
         id: row.id,
+        kind: row.kind,
+        lastReport: row.lastReport,
         name: row.name,
         status: row.status,
         target: row.target,
@@ -284,11 +287,16 @@ export function leadsForCycle(userId: string, autopilotId: string) {
 export async function markAutopilotRun(
   userId: string,
   autopilotId: string,
-  at: Date
+  at: Date,
+  report?: string
 ) {
   await db
     .update(autopilot)
-    .set({ lastRunAt: at, updatedAt: at })
+    .set({
+      lastRunAt: at,
+      updatedAt: at,
+      ...(report === undefined ? {} : { lastReport: report }),
+    })
     .where(and(eq(autopilot.id, autopilotId), eq(autopilot.userId, userId)));
 }
 

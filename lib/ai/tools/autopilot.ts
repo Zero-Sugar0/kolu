@@ -1,5 +1,6 @@
 import { tool } from "ai";
 import { z } from "zod";
+import { AUTOPILOT_KINDS } from "@/lib/autopilot/kinds";
 import { createAutopilot, loadAutopilotStatuses } from "@/lib/autopilot/store";
 
 // Autopilot tools: the agent sets a goal for a business, and reports on the goals it is working toward.
@@ -26,6 +27,7 @@ export function createAutopilotTools(userId: string) {
             ? new Date(`${input.deadline}T23:59:59Z`)
             : null,
           goal: input.goal,
+          kind: input.kind ?? "leads",
           name: input.name,
           profile: input.profile ?? {},
           target: input.target,
@@ -44,6 +46,10 @@ export function createAutopilotTools(userId: string) {
           .optional()
           .describe("YYYY-MM-DD."),
         goal: z.string().min(1).max(1000),
+        kind: z
+          .enum(AUTOPILOT_KINDS)
+          .optional()
+          .describe("leads (default), competitor, seo or hiring."),
         name: z.string().min(1).max(120),
         profile: profileSchema
           .optional()

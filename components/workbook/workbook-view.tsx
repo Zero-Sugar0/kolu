@@ -19,12 +19,12 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { MessageResponse } from "@/components/ai-elements/message";
-import { AutopilotCards } from "@/components/autopilot/autopilot-cards";
 import { SidebarToggle } from "@/components/chat/sidebar-toggle";
 import { toast } from "@/components/chat/toast";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ListPager } from "@/components/ui/list-pager";
+import { AutopilotGoals } from "@/components/workbook/autopilot-goals";
 import {
   type CalendarEventView,
   CalendarPanel,
@@ -621,7 +621,7 @@ export function WorkbookView({
               text="The goals the agent works toward on its own: what it has found, contacted, and what is waiting."
               title="Autopilot"
             />
-            <AutopilotCards autopilots={autopilots ?? []} detailed />
+            <AutopilotGoals autopilots={autopilots ?? []} />
           </>
         ) : null}
         {activeTab === "knowledge" ? (

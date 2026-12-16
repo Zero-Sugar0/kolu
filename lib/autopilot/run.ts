@@ -11,6 +11,11 @@ import { createBusinessTools } from "@/lib/ai/tools/business";
 import { createForgeTools } from "@/lib/ai/tools/forge";
 import { createReachTools } from "@/lib/ai/tools/reach";
 import { type CycleState, nextStage } from "@/lib/autopilot/cycle";
+import {
+  type AutopilotKind,
+  buildWatchPrompt,
+  isWatchKind,
+} from "@/lib/autopilot/kinds";
 import { buildStagePrompt, type LeadStage } from "@/lib/autopilot/prompts";
 import { contactDecision, type LeadStatus } from "@/lib/autopilot/rules";
 import {
@@ -65,6 +70,28 @@ export async function runAutopilotCycle(input: {
     .where(eq(autopilot.id, input.autopilotId))
     .limit(1);
   const leads = await leadsForCycle(input.userId, input.autopilotId);
+
+  if (isWatchKind(status.kind)) {
+    const { text } = await generateText({
+      instructions: CYCLE_INSTRUCTIONS,
+      model: getLanguageModel(DEFAULT_CHAT_MODEL),
+      prompt: buildWatchPrompt(status.kind as Exclude<AutopilotKind, "leads">, {
+        goal: status.goal,
+        profile: row?.profile ?? {},
+        today: input.now.toISOString().slice(0, 10),
+      }),
+      repairToolCall: repairInvalidToolInput,
+      stopWhen: stepCountIs(15),
+      tools: await cycleTools(input.userId, input.autopilotId, "UTC"),
+    });
+    await markAutopilotRun(input.userId, input.autopilotId, input.now, text);
+    return {
+      ran: true as const,
+      report: text,
+      stage: "watch",
+      why: "Scheduled watch.",
+    };
+  }
 
   const state: CycleState = {
     contactable: leads.filter(

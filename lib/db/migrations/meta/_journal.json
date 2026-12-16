@@ -407,6 +407,13 @@
       "when": 1797405866220,
       "tag": "0057_autopilot_last_run",
       "breakpoints": true
+    },
+    {
+      "idx": 58,
+      "version": "7",
+      "when": 1797429059149,
+      "tag": "0058_autopilot_report",
+      "breakpoints": true
     }
   ]
 }

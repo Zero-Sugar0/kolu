@@ -19,6 +19,8 @@ export type StatusTouch = {
 };
 
 export type AutopilotStatus = {
+  kind: string;
+  lastReport: string | null;
   counts: {
     contacted: number;
     doNotContact: number;
@@ -51,6 +53,8 @@ export type AutopilotStatus = {
 // Works out the counts, the progress, the messages sent, the replies, and the next checks due.
 export function summarizeAutopilot(input: {
   autopilot: {
+    kind: string;
+    lastReport: string | null;
     goal: string;
     id: string;
     name: string;
@@ -113,6 +117,8 @@ export function summarizeAutopilot(input: {
     },
     goal: autopilot.goal,
     id: autopilot.id,
+    kind: autopilot.kind,
+    lastReport: autopilot.lastReport,
     name: autopilot.name,
     nextChecks: nextChecks.slice(0, 5),
     progress,
