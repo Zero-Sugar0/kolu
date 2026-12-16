@@ -164,7 +164,7 @@ export function MissionCard({
   const outcome = missionOutcome(card.status, card.events, card.steps);
   const meta = [
     `Cycle ${card.cycles}${card.maxCycles ? ` of ${card.maxCycles}` : ""}`,
-    card.steps.length > 0 ? `${done} of ${card.steps.length} steps` : null,
+    card.steps.length > 0 ? `${done} of ${card.steps.length} steps done` : null,
   ]
     .filter(Boolean)
     .join(" · ");
