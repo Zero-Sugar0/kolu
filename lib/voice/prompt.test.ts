@@ -1,7 +1,13 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
+import { parseBrief } from "./brief";
 import { EMPTY_ADDRESS } from "./business";
-import { type AgentFields, buildCallConfig, THINK_LIVE } from "./prompt";
+import {
+  type AgentFields,
+  buildCallConfig,
+  PROMPT_BUDGET,
+  THINK_LIVE,
+} from "./prompt";
 
 const agent: AgentFields = {
   apps: [],
@@ -199,6 +205,60 @@ describe("Think Live restricted terms", () => {
     ]) {
       assert.ok(THINK_LIVE.restrictedTerms.includes(term as never), term);
     }
+  });
+});
+
+describe("prompt size", () => {
+  it("keeps the longest possible outbound prompt under Deepgram's cap, with room to spare", () => {
+    const big = "x".repeat(5000);
+    const brief = parseBrief({
+      endWhen: "e".repeat(300),
+      mustCollect: Array.from({ length: 5 }, () => "c".repeat(200)),
+      mustNotSay: Array.from({ length: 5 }, () => "n".repeat(200)),
+      mustSay: Array.from({ length: 5 }, () => "s".repeat(200)),
+      purpose: "p".repeat(300),
+    });
+    const worst = {
+      apps: Array.from({ length: 20 }, (_, i) => ({
+        name: `App${i} ${"y".repeat(60)}`,
+        slug: `app${i}`,
+      })),
+      business: {
+        address: big,
+        description: big,
+        hours: "",
+        name: big,
+        phone: "",
+        policies: big,
+        timeZone: "UTC",
+      },
+      greeting: big,
+      mayDo: big,
+      mayNotDo: big,
+      name: big,
+      thinkModel: "claude-haiku-5-5",
+      thinkProvider: "anthropic",
+      voice: "flux-general-en",
+    } as never;
+    const outbound = buildCallConfig(worst, {
+      brief,
+      callerNumber: "+15550000000",
+      direction: "outbound",
+      now: new Date(),
+    });
+    const inbound = buildCallConfig(worst, {
+      callerNumber: "+15550000000",
+      now: new Date(),
+    });
+    assert.ok(
+      outbound.think.prompt.length <= PROMPT_BUDGET,
+      `outbound ${outbound.think.prompt.length}`
+    );
+    assert.ok(
+      inbound.think.prompt.length <= PROMPT_BUDGET,
+      `inbound ${inbound.think.prompt.length}`
+    );
+    assert.ok(outbound.think.prompt.includes("Never write a tool name"));
   });
 });
 
