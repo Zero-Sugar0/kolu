@@ -152,3 +152,37 @@ describe("buildPrompt direction and apps", () => {
     assert.match(none.think.prompt, /no access to any apps/);
   });
 });
+
+describe("speaking rules", () => {
+  it("tells the agent that its reply is read aloud, with no tags or tool syntax", () => {
+    const config = buildCallConfig(
+      {
+        ...agent,
+        business: { ...agent.business },
+      } as never,
+      { callerNumber: "", now }
+    );
+    assert.match(config.think.prompt, /read aloud word for word/);
+    assert.match(config.think.prompt, /Never write tags/);
+    assert.match(
+      config.think.prompt,
+      /Never write a tool name, a function call/
+    );
+  });
+
+  it("says phone numbers digit by digit and spells emails", () => {
+    const config = buildCallConfig(
+      { ...agent, business: { ...agent.business } } as never,
+      { callerNumber: "", now }
+    );
+    assert.match(config.think.prompt, /say each digit separately/);
+    assert.match(
+      config.think.prompt,
+      /spell the part before the at sign one character at a time/
+    );
+    assert.match(
+      config.think.prompt,
+      /Do not ask for information the caller has already given/
+    );
+  });
+});
