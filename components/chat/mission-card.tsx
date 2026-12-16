@@ -246,12 +246,7 @@ export function MissionCard({
                 key={`${event.createdAt}-${event.kind}`}
               >
                 <time className="text-muted-foreground tabular-nums">
-                  {new Date(event.createdAt).toLocaleString(undefined, {
-                    day: "numeric",
-                    hour: "2-digit",
-                    minute: "2-digit",
-                    month: "short",
-                  })}
+                  {new Date(event.createdAt).toLocaleString()}
                 </time>
                 <Markdown className="min-w-0 text-xs">{event.summary}</Markdown>
               </li>
