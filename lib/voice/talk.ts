@@ -8,11 +8,20 @@ import type { CallConfig } from "@/lib/voice/prompt";
 export const TALK_URL = "wss://agent.deepgram.com/v1/agent/converse";
 export const TALK_SAMPLE_RATE = 16_000;
 
+// The Settings message Deepgram's Voice Agent API expects (see "Configure the Voice
+// Agent"). Field names follow the API: snake_case, and tool definitions only under
+// agent.think.functions. The talk test has no tools, so it sends none.
 export type TalkSettings = {
-  agent: Record<string, unknown>;
+  agent: {
+    greeting: string;
+    listen: Record<string, unknown>;
+    speak: Record<string, unknown>;
+    think: { prompt: string; provider: Record<string, unknown> };
+    think_live: Record<string, unknown>;
+  };
   audio: {
     input: { encoding: "linear16"; sample_rate: number };
-    output: { container: "none"; encoding: "linear16"; sample_rate: number };
+    output: { encoding: "linear16"; sample_rate: number };
   };
   type: "Settings";
 };
@@ -20,20 +29,18 @@ export type TalkSettings = {
 export function buildTalkSettings(config: CallConfig): TalkSettings {
   return {
     agent: {
-      functions: [],
       greeting: config.greeting,
       listen: config.listen,
       speak: config.speak,
-      think: config.think,
-      thinkLive: config.thinkLive,
+      think: {
+        prompt: config.think.prompt,
+        provider: config.think.provider,
+      },
+      think_live: config.thinkLive,
     },
     audio: {
       input: { encoding: "linear16", sample_rate: TALK_SAMPLE_RATE },
-      output: {
-        container: "none",
-        encoding: "linear16",
-        sample_rate: TALK_SAMPLE_RATE,
-      },
+      output: { encoding: "linear16", sample_rate: TALK_SAMPLE_RATE },
     },
     type: "Settings",
   };
