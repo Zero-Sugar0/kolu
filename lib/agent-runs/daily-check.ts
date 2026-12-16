@@ -9,7 +9,6 @@ import {
   localHour,
   overdueForReview,
 } from "@/lib/agent-runs/daily-rules";
-import { formatDigest } from "@/lib/agent-runs/digest-rules";
 import { loadAgentContext } from "@/lib/ai/agent-context";
 import { DEFAULT_CHAT_MODEL } from "@/lib/ai/models";
 import { getLanguageModel } from "@/lib/ai/providers";
@@ -84,20 +83,12 @@ export async function dailyCheckTools(
 
 // Each pass keeps its own timestamp, so a check-in never blocks the morning
 // review or the digest. Each entry knows how to write its timestamp.
-export type PassKind = "dailyCheck" | "checkIn" | "digest";
+export type PassKind = "checkIn";
 
 const PASSES = {
   checkIn: {
     column: user.lastCheckInAt,
     set: (at: Date | null) => ({ lastCheckInAt: at }),
-  },
-  dailyCheck: {
-    column: user.lastDailyCheckAt,
-    set: (at: Date | null) => ({ lastDailyCheckAt: at }),
-  },
-  digest: {
-    column: user.lastDigestAt,
-    set: (at: Date | null) => ({ lastDigestAt: at }),
   },
 } as const;
 
@@ -164,31 +155,10 @@ async function runClaimed(
   }
 }
 
-// The review does nothing, and calls no model, when there is nothing to review.
-// A quiet run still counts as done. Returns whether a model run happened.
-export function runDailyCheck(userId: string, now = new Date()) {
-  return runClaimed(userId, "dailyCheck", now, () =>
-    reviewOwner(userId, now, "Morning review")
-  );
-}
-
 export function runCheckIn(userId: string, now = new Date()) {
   return runClaimed(userId, "checkIn", now, () =>
     reviewOwner(userId, now, "Check-in")
   );
-}
-
-// Sends one digest built from counts. No model is called. Returns whether a
-// message went out.
-export function runDigest(userId: string, now = new Date()) {
-  return runClaimed(userId, "digest", now, async () => {
-    const text = await buildDigestText(userId, now);
-    if (!text) {
-      return false;
-    }
-    const result = await notifyOwnerNow({ text, userId });
-    return result.delivered !== "none";
-  });
 }
 
 async function openWork(userId: string, now: Date) {
@@ -207,15 +177,6 @@ async function openWork(userId: string, now: Date) {
       task.dueAt.getTime() >= now.getTime()
   );
   return { approvals, dueSoon, overdue };
-}
-
-async function buildDigestText(userId: string, now: Date) {
-  const { approvals, dueSoon, overdue } = await openWork(userId, now);
-  return formatDigest({
-    dueSoon: dueSoon.map((task) => task.title),
-    overdue: overdue.map((task) => task.title),
-    waitingApproval: approvals.length,
-  });
 }
 
 const ATTENTION_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
@@ -364,12 +325,10 @@ async function reviewOwner(userId: string, now: Date, label: string) {
 export function ownersToReview(afterId?: string) {
   return db
     .select({
-      checkInFrequency: user.checkInFrequency,
-      digestFrequency: user.digestFrequency,
+      checkInDays: user.checkInDays,
+      checkInTimes: user.checkInTimes,
       id: user.id,
       lastCheckInAt: user.lastCheckInAt,
-      lastDailyCheckAt: user.lastDailyCheckAt,
-      lastDigestAt: user.lastDigestAt,
       proactiveFailedAt: user.proactiveFailedAt,
       proactiveFailures: user.proactiveFailures,
       timeZone: user.timeZone,
