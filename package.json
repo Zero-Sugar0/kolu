@@ -33,6 +33,7 @@
     "test:missions": "tsx --conditions=react-server --test lib/missions/*.test.ts",
     "test:proactive": "tsx --conditions=react-server --test lib/proactive/*.test.ts lib/agent-runs/*.test.ts lib/dashboard/trend-rules.test.ts lib/owner/*.test.ts",
     "test:audit": "tsx --conditions=react-server --test lib/audit/*.test.ts",
+    "test:documents": "tsx --test lib/documents/*.test.ts",
     "test:tools": "tsx --conditions=react-server --test lib/ai/tool-pool.test.ts lib/ai/plan-rules.test.ts lib/ai/tools/*.test.ts lib/ai/tool-repair.test.ts lib/tinyfish/*.test.ts"
   },
   "dependencies": {
@@ -57,6 +58,7 @@
     "@polar-sh/sdk": "^1.5.0",
     "@radix-ui/react-use-controllable-state": "^1.2.3",
     "@shadcn/react": "^0.3.1",
+    "@sparticuz/chromium": "^158.0.1",
     "@streamdown/cjk": "^1.0.3",
     "@streamdown/code": "^1.0.3",
     "@streamdown/math": "^1.0.2",
@@ -105,6 +107,7 @@
     "prosemirror-schema-list": "^1.5.1",
     "prosemirror-state": "^1.4.4",
     "prosemirror-view": "^1.42.0",
+    "puppeteer-core": "^24.43.1",
     "radix-ui": "^1.6.1",
     "react": "19.2.7",
     "react-data-grid": "7.0.0-beta.47",
@@ -128,6 +131,8 @@
   },
   "devDependencies": {
     "@biomejs/biome": "2.5.2",
+    "@fontsource/fraunces": "^5.3.2",
+    "@fontsource/inter": "^5.3.2",
     "@playwright/test": "^1.61.1",
     "@tailwindcss/postcss": "^4.3.2",
     "@tailwindcss/typography": "^0.5.20",
