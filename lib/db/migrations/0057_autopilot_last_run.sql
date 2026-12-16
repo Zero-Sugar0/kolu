@@ -1,0 +1,1 @@
+ALTER TABLE "Autopilot" ADD COLUMN "lastRunAt" timestamp with time zone;
