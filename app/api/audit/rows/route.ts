@@ -2,11 +2,12 @@ import { loadAuditRows } from "@/lib/audit/export";
 import { parseAuditRange } from "@/lib/audit/range";
 import { badInput, currentOwner, unauthorized } from "@/lib/voice/api-auth";
 
-const PAGE_ROWS = 50;
+// Rows per page. Each row can hold a rendered detail, so pages stay short enough to read.
+const PAGE_ROWS = 20;
 
-// One page of the audit record for the Settings page, newest first. Pass the
-// `nextBefore` of a page as `before` to load the page older than it. The full
-// record is the CSV download.
+// One page of the audit record for the Settings page, newest first. The screen keeps the
+// `nextBefore` of each page it has shown, so Previous can return to it. The full record is
+// the CSV download.
 export async function GET(request: Request) {
   const userId = await currentOwner();
   if (!userId) {
