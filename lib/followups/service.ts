@@ -30,6 +30,7 @@ import {
   followupKey,
   meetingNeedsFollowup,
 } from "@/lib/followups/rules";
+import { notifyOwnerNow } from "@/lib/owner/notify";
 
 // A follow-up that keeps failing is marked failed after this many tries, so a broken
 // job cannot retry forever.
@@ -304,6 +305,15 @@ export async function runInteractionFollowup(
     return "done";
   } catch (error) {
     const exhausted = row.attempts >= MAX_FOLLOWUP_ATTEMPTS;
+    if (exhausted) {
+      // Tell the owner straight away, with the reason, rather than leaving it in the list.
+      await notifyOwnerNow({
+        text: `A follow-up stopped after ${MAX_FOLLOWUP_ATTEMPTS} attempts: ${error instanceof Error ? error.message : "unknown error"}. Open Follow-ups to see which steps are left.`,
+        userId: row.userId,
+      }).catch((notifyError: unknown) =>
+        console.error("[followup] could not tell the owner", notifyError)
+      );
+    }
     await finishFollowup(
       key,
       exhausted ? "failed" : "queued",

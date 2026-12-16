@@ -16,6 +16,7 @@ import {
 } from "drizzle-orm";
 import { db } from "@/lib/db/queries";
 import {
+  businessMemory,
   type Mission,
   type MissionApproval,
   type MissionEvent,
@@ -322,6 +323,18 @@ export async function decideApproval(
       and(eq(missionApproval.id, id), eq(missionApproval.status, "pending"))
     )
     .returning();
+  if (row) {
+    // Remember the owner's decision, so the next review knows what they chose.
+    await db
+      .insert(businessMemory)
+      .values({
+        content: `The owner ${decision.decision} a proposed ${row.action}: ${row.summary.slice(0, 200)}${decision.note ? ` (note: ${decision.note.slice(0, 200)})` : ""}`,
+        key: `decision:${row.id}`,
+        kind: "fact",
+        userId: row.userId,
+      })
+      .onConflictDoNothing();
+  }
   return row;
 }
 

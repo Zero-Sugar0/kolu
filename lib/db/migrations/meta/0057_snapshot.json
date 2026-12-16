@@ -1,6 +1,6 @@
 {
-  "id": "7dcdffb6-128e-4f72-aef1-d85ef9b6bdf4",
-  "prevId": "d503e511-1d8a-4f9f-9489-0a526f37a181",
+  "id": "ed91dd27-8960-4eac-a385-bb2522fa4556",
+  "prevId": "a756e382-ff8f-4556-8f5b-22ab36438eda",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -446,424 +446,6 @@
           "columnsFrom": ["userId"],
           "columnsTo": ["id"],
           "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.Autopilot": {
-      "name": "Autopilot",
-      "schema": "",
-      "columns": {
-        "budgetCents": {
-          "name": "budgetCents",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "channels": {
-          "name": "channels",
-          "type": "json",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'[]'::json"
-        },
-        "createdAt": {
-          "name": "createdAt",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "deadline": {
-          "name": "deadline",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "goal": {
-          "name": "goal",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "kind": {
-          "name": "kind",
-          "type": "varchar(40)",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "lastRunAt": {
-          "name": "lastRunAt",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "name": {
-          "name": "name",
-          "type": "varchar(120)",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "profile": {
-          "name": "profile",
-          "type": "json",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'{}'::json"
-        },
-        "status": {
-          "name": "status",
-          "type": "varchar(16)",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'active'"
-        },
-        "target": {
-          "name": "target",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "updatedAt": {
-          "name": "updatedAt",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "userId": {
-          "name": "userId",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        }
-      },
-      "indexes": {
-        "Autopilot_userId_idx": {
-          "name": "Autopilot_userId_idx",
-          "columns": [
-            {
-              "expression": "userId",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "Autopilot_userId_User_id_fk": {
-          "name": "Autopilot_userId_User_id_fk",
-          "tableFrom": "Autopilot",
-          "tableTo": "User",
-          "columnsFrom": ["userId"],
-          "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.AutopilotLead": {
-      "name": "AutopilotLead",
-      "schema": "",
-      "columns": {
-        "autopilotId": {
-          "name": "autopilotId",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "company": {
-          "name": "company",
-          "type": "varchar(200)",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "createdAt": {
-          "name": "createdAt",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "domain": {
-          "name": "domain",
-          "type": "varchar(200)",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "email": {
-          "name": "email",
-          "type": "varchar(320)",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "leadKey": {
-          "name": "leadKey",
-          "type": "varchar(400)",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "name": {
-          "name": "name",
-          "type": "varchar(200)",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "profile": {
-          "name": "profile",
-          "type": "json",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'{}'::json"
-        },
-        "score": {
-          "name": "score",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "source": {
-          "name": "source",
-          "type": "varchar(80)",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "status": {
-          "name": "status",
-          "type": "varchar(24)",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'new'"
-        },
-        "title": {
-          "name": "title",
-          "type": "varchar(200)",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "updatedAt": {
-          "name": "updatedAt",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "userId": {
-          "name": "userId",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        }
-      },
-      "indexes": {
-        "AutopilotLead_autopilot_key_idx": {
-          "name": "AutopilotLead_autopilot_key_idx",
-          "columns": [
-            {
-              "expression": "autopilotId",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "leadKey",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "AutopilotLead_userId_key_idx": {
-          "name": "AutopilotLead_userId_key_idx",
-          "columns": [
-            {
-              "expression": "userId",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "leadKey",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "AutopilotLead_autopilotId_Autopilot_id_fk": {
-          "name": "AutopilotLead_autopilotId_Autopilot_id_fk",
-          "tableFrom": "AutopilotLead",
-          "tableTo": "Autopilot",
-          "columnsFrom": ["autopilotId"],
-          "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "AutopilotLead_userId_User_id_fk": {
-          "name": "AutopilotLead_userId_User_id_fk",
-          "tableFrom": "AutopilotLead",
-          "tableTo": "User",
-          "columnsFrom": ["userId"],
-          "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.AutopilotTouch": {
-      "name": "AutopilotTouch",
-      "schema": "",
-      "columns": {
-        "body": {
-          "name": "body",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "channel": {
-          "name": "channel",
-          "type": "varchar(40)",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "createdAt": {
-          "name": "createdAt",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "leadId": {
-          "name": "leadId",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "providerRef": {
-          "name": "providerRef",
-          "type": "varchar(200)",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "replyAt": {
-          "name": "replyAt",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "replyText": {
-          "name": "replyText",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "sentAt": {
-          "name": "sentAt",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "subject": {
-          "name": "subject",
-          "type": "varchar(300)",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "userId": {
-          "name": "userId",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        }
-      },
-      "indexes": {
-        "AutopilotTouch_leadId_idx": {
-          "name": "AutopilotTouch_leadId_idx",
-          "columns": [
-            {
-              "expression": "leadId",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "AutopilotTouch_leadId_AutopilotLead_id_fk": {
-          "name": "AutopilotTouch_leadId_AutopilotLead_id_fk",
-          "tableFrom": "AutopilotTouch",
-          "tableTo": "AutopilotLead",
-          "columnsFrom": ["leadId"],
-          "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "AutopilotTouch_userId_User_id_fk": {
-          "name": "AutopilotTouch_userId_User_id_fk",
-          "tableFrom": "AutopilotTouch",
-          "tableTo": "User",
-          "columnsFrom": ["userId"],
-          "columnsTo": ["id"],
-          "onDelete": "cascade",
           "onUpdate": "no action"
         }
       },
@@ -3328,6 +2910,53 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
+    "public.OwnerSurfaced": {
+      "name": "OwnerSurfaced",
+      "schema": "",
+      "columns": {
+        "subject": {
+          "name": "subject",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "surfacedAt": {
+          "name": "surfacedAt",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "userId": {
+          "name": "userId",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "OwnerSurfaced_userId_User_id_fk": {
+          "name": "OwnerSurfaced_userId_User_id_fk",
+          "tableFrom": "OwnerSurfaced",
+          "tableTo": "User",
+          "columnsFrom": ["userId"],
+          "columnsTo": ["id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "OwnerSurfaced_userId_subject_pk": {
+          "name": "OwnerSurfaced_userId_subject_pk",
+          "columns": ["userId", "subject"]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
     "public.Plan": {
       "name": "Plan",
       "schema": "",
@@ -3986,12 +3615,19 @@
       "name": "User",
       "schema": "",
       "columns": {
-        "checkInFrequency": {
-          "name": "checkInFrequency",
-          "type": "varchar(20)",
+        "checkInTimes": {
+          "name": "checkInTimes",
+          "type": "text[]",
           "primaryKey": false,
           "notNull": true,
-          "default": "'off'"
+          "default": "'{}'"
+        },
+        "checkInDays": {
+          "name": "checkInDays",
+          "type": "integer[]",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{1,2,3,4,5,6,7}'"
         },
         "createdAt": {
           "name": "createdAt",
@@ -4005,13 +3641,6 @@
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
-        },
-        "digestFrequency": {
-          "name": "digestFrequency",
-          "type": "varchar(20)",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'off'"
         },
         "email": {
           "name": "email",
@@ -4054,18 +3683,6 @@
         },
         "lastCheckInAt": {
           "name": "lastCheckInAt",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "lastDailyCheckAt": {
-          "name": "lastDailyCheckAt",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "lastDigestAt": {
-          "name": "lastDigestAt",
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false

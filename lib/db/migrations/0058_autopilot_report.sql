@@ -1,1 +1,0 @@
-ALTER TABLE "Autopilot" ADD COLUMN "lastReport" text;

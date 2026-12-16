@@ -1,10 +1,5 @@
 import { verifySignatureAppRouter } from "@upstash/qstash/nextjs";
-import {
-  ownersToReview,
-  runCheckIn,
-  runDailyCheck,
-  runDigest,
-} from "@/lib/agent-runs/daily-check";
+import { ownersToReview, runCheckIn } from "@/lib/agent-runs/daily-check";
 import {
   clearOwnerFailures,
   recordOwnerFailure,
@@ -50,7 +45,7 @@ async function anyDueAfter(
       return false;
     }
     const kinds = dueKinds(owner, now);
-    return kinds.morning || kinds.checkIn || kinds.digest;
+    return kinds.checkIn;
   });
 }
 
@@ -86,32 +81,21 @@ async function handler(): Promise<Response> {
       ) {
         continue;
       }
-      const kinds = dueKinds(owner, now);
-      if (!(kinds.morning || kinds.checkIn || kinds.digest)) {
+      if (!dueKinds(owner, now).checkIn) {
         continue;
       }
       checked += 1;
       let clean = true;
-      // One pass after another, so a failure does not start the next run early.
-      for (const [due, pass] of [
-        [kinds.morning, runDailyCheck],
-        [kinds.checkIn, runCheckIn],
-        [kinds.digest, runDigest],
-      ] as const) {
-        if (!due) {
-          continue;
+      try {
+        // biome-ignore lint/performance/noAwaitInLoops: owners are checked in turn
+        if (await runCheckIn(owner.id, now)) {
+          ran += 1;
         }
-        try {
-          // biome-ignore lint/performance/noAwaitInLoops: owners are checked in turn
-          if (await pass(owner.id, now)) {
-            ran += 1;
-          }
-        } catch (error) {
-          clean = false;
-          console.error("[proactive] pass failed", {
-            errorName: error instanceof Error ? error.name : "UnknownError",
-          });
-        }
+      } catch (error) {
+        clean = false;
+        console.error("[proactive] pass failed", {
+          errorName: error instanceof Error ? error.name : "UnknownError",
+        });
       }
       if (clean && owner.proactiveFailures > 0) {
         await clearOwnerFailures(owner.id);

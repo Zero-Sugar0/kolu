@@ -1,6 +1,6 @@
 {
-  "id": "98cdb2cc-b173-4811-af2c-f3e1e4109ef6",
-  "prevId": "7dcdffb6-128e-4f72-aef1-d85ef9b6bdf4",
+  "id": "f85c2518-8116-4371-ae1a-79513632a354",
+  "prevId": "ed91dd27-8960-4eac-a385-bb2522fa4556",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -3334,6 +3334,53 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
+    "public.OwnerSurfaced": {
+      "name": "OwnerSurfaced",
+      "schema": "",
+      "columns": {
+        "subject": {
+          "name": "subject",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "surfacedAt": {
+          "name": "surfacedAt",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "userId": {
+          "name": "userId",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "OwnerSurfaced_userId_User_id_fk": {
+          "name": "OwnerSurfaced_userId_User_id_fk",
+          "tableFrom": "OwnerSurfaced",
+          "tableTo": "User",
+          "columnsFrom": ["userId"],
+          "columnsTo": ["id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "OwnerSurfaced_userId_subject_pk": {
+          "name": "OwnerSurfaced_userId_subject_pk",
+          "columns": ["userId", "subject"]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
     "public.Plan": {
       "name": "Plan",
       "schema": "",
@@ -3992,12 +4039,19 @@
       "name": "User",
       "schema": "",
       "columns": {
-        "checkInFrequency": {
-          "name": "checkInFrequency",
-          "type": "varchar(20)",
+        "checkInDays": {
+          "name": "checkInDays",
+          "type": "integer[]",
           "primaryKey": false,
           "notNull": true,
-          "default": "'off'"
+          "default": "'{1,2,3,4,5,6,7}'"
+        },
+        "checkInTimes": {
+          "name": "checkInTimes",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'"
         },
         "createdAt": {
           "name": "createdAt",
@@ -4011,13 +4065,6 @@
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
-        },
-        "digestFrequency": {
-          "name": "digestFrequency",
-          "type": "varchar(20)",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'off'"
         },
         "email": {
           "name": "email",
@@ -4060,18 +4107,6 @@
         },
         "lastCheckInAt": {
           "name": "lastCheckInAt",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "lastDailyCheckAt": {
-          "name": "lastDailyCheckAt",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "lastDigestAt": {
-          "name": "lastDigestAt",
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false

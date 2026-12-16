@@ -1,8 +1,4 @@
-import type {
-  DashboardAttention,
-  DashboardRange,
-  DashboardTone,
-} from "@/lib/dashboard/types";
+import type { DashboardRange, DashboardTone } from "@/lib/dashboard/types";
 
 // Pure analysis for the dashboard's displays. No database, so every rule is tested.
 
@@ -61,9 +57,9 @@ const SEVERITY: Record<DashboardTone, number> = {
 // keeping the order given within the same tone. Capped, so the list stays short.
 export const ATTENTION_LIMIT = 8;
 
-export function rankAttention(
-  items: DashboardAttention["items"]
-): DashboardAttention["items"] {
+export function rankAttention<T extends { tone: DashboardTone }>(
+  items: T[]
+): T[] {
   return items
     .map((item, index) => ({ index, item }))
     .sort(
