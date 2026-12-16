@@ -6,9 +6,9 @@ import { and, asc, eq, gt, isNull } from "drizzle-orm";
 import {
   DAILY_CHECK_TOOL_NAMES,
   isDailyCheckTool,
+  localHour,
   overdueForReview,
 } from "@/lib/agent-runs/daily-rules";
-import { formatDigest } from "@/lib/agent-runs/digest-rules";
 import { loadAgentContext } from "@/lib/ai/agent-context";
 import { DEFAULT_CHAT_MODEL } from "@/lib/ai/models";
 import { getLanguageModel } from "@/lib/ai/providers";
@@ -20,10 +20,18 @@ import { createMemoryFileTools } from "@/lib/ai/tools/memory-files";
 import { createOwnerNotifyTools } from "@/lib/ai/tools/owner-notify";
 import { getConnectedToolkitSlugs } from "@/lib/apps";
 import { listTasks } from "@/lib/business/store";
+import { collectAttention, weeklyCallCounts } from "@/lib/dashboard/attention";
+import { weekKey } from "@/lib/dashboard/trend-rules";
 import { db } from "@/lib/db/queries";
 import { user } from "@/lib/db/schema";
 import { listPendingApprovals } from "@/lib/missions/store";
 import { notifyOwnerNow } from "@/lib/owner/notify";
+import { loadSurfacedAt, markSurfaced } from "@/lib/owner/surfaced";
+import {
+  approvalSubject,
+  freshSubjects,
+  taskSubject,
+} from "@/lib/owner/surfaced-rules";
 
 const DUE_SOON_MS = 24 * 3_600_000;
 const PAGE_SIZE = 100;
@@ -35,6 +43,8 @@ What you can do:
 - Read the owner's connected apps with the app tools. Reads only: never send, change, pay or book anything. Find the right read action first.
 - Ask the owner for approval (approvalRequest) for anything else, including calls, meetings, the browser, paid lookups and any change in an app. Then stop.
 - Message the owner (notifyOwner) once, and only when something needs their attention now.
+
+Be specific: name the item, say what changed or why it matters, and give one next step. Never send a general summary such as 'you have some tasks'. Start from the 'Needs attention' list, which is already ranked.
 
 How to work:
 - Decide for yourself what is worth checking, based on the connected apps and the open work. Examples: a summary of recent messages, or the next few hours of the calendar. Pick a few checks that would help the owner most today, and do not check everything.
@@ -73,20 +83,12 @@ export async function dailyCheckTools(
 
 // Each pass keeps its own timestamp, so a check-in never blocks the morning
 // review or the digest. Each entry knows how to write its timestamp.
-export type PassKind = "dailyCheck" | "checkIn" | "digest";
+export type PassKind = "checkIn";
 
 const PASSES = {
   checkIn: {
     column: user.lastCheckInAt,
     set: (at: Date | null) => ({ lastCheckInAt: at }),
-  },
-  dailyCheck: {
-    column: user.lastDailyCheckAt,
-    set: (at: Date | null) => ({ lastDailyCheckAt: at }),
-  },
-  digest: {
-    column: user.lastDigestAt,
-    set: (at: Date | null) => ({ lastDigestAt: at }),
   },
 } as const;
 
@@ -153,31 +155,10 @@ async function runClaimed(
   }
 }
 
-// The review does nothing, and calls no model, when there is nothing to review.
-// A quiet run still counts as done. Returns whether a model run happened.
-export function runDailyCheck(userId: string, now = new Date()) {
-  return runClaimed(userId, "dailyCheck", now, () =>
-    reviewOwner(userId, now, "Morning review")
-  );
-}
-
 export function runCheckIn(userId: string, now = new Date()) {
   return runClaimed(userId, "checkIn", now, () =>
     reviewOwner(userId, now, "Check-in")
   );
-}
-
-// Sends one digest built from counts. No model is called. Returns whether a
-// message went out.
-export function runDigest(userId: string, now = new Date()) {
-  return runClaimed(userId, "digest", now, async () => {
-    const text = await buildDigestText(userId, now);
-    if (!text) {
-      return false;
-    }
-    const result = await notifyOwnerNow({ text, userId });
-    return result.delivered !== "none";
-  });
 }
 
 async function openWork(userId: string, now: Date) {
@@ -198,21 +179,80 @@ async function openWork(userId: string, now: Date) {
   return { approvals, dueSoon, overdue };
 }
 
-async function buildDigestText(userId: string, now: Date) {
-  const { approvals, dueSoon, overdue } = await openWork(userId, now);
-  return formatDigest({
-    dueSoon: dueSoon.map((task) => task.title),
-    overdue: overdue.map((task) => task.title),
-    waitingApproval: approvals.length,
+const ATTENTION_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
+
+// Monday, from 8 in the morning in the owner's time zone: one summary of the week, sent once.
+async function weeklySummary(userId: string, now: Date, timeZone: string) {
+  const weekday = new Intl.DateTimeFormat("en-US", {
+    timeZone,
+    weekday: "long",
+  }).format(now);
+  if (weekday !== "Monday" || localHour(now, timeZone) < 8) {
+    return;
+  }
+  const key = `weekly:${weekKey(now)}`;
+  if ((await loadSurfacedAt(userId, [key])).has(key)) {
+    return;
+  }
+  const { current, previous } = await weeklyCallCounts(userId, now);
+  const [open, pending] = await Promise.all([
+    listTasks({ limit: 200, userId }),
+    listPendingApprovals(userId),
+  ]);
+  const trend =
+    current === previous
+      ? "the same as the week before"
+      : current > previous
+        ? `up from ${previous} the week before`
+        : `down from ${previous} the week before`;
+  await notifyOwnerNow({
+    text: `Week in review: ${current} calls, ${trend}. ${open.length} open tasks. ${pending.length} approvals waiting for you.`,
+    userId,
   });
+  await markSurfaced(userId, [key], now);
 }
 
 async function reviewOwner(userId: string, now: Date, label: string) {
+  const [zone] = await db
+    .select({ timeZone: user.timeZone })
+    .from(user)
+    .where(eq(user.id, userId))
+    .limit(1);
+  await weeklySummary(userId, now, zone?.timeZone || "UTC");
   const { approvals, dueSoon, overdue } = await openWork(userId, now);
+  const attention = await collectAttention({
+    now,
+    since: new Date(now.getTime() - ATTENTION_WINDOW_MS),
+    userId,
+  });
   const connected = [...(await getConnectedToolkitSlugs(userId))];
+
+  // Each item has a subject. Anything the owner was shown in the last day is not shown again,
+  // so a check-in only brings up what is new or still open after a day.
+  const keys = [
+    ...overdue.map((task) => taskSubject(task.id, "overdue")),
+    ...dueSoon.map((task) => taskSubject(task.id, "due-soon")),
+    ...approvals.map((approval) => approvalSubject(approval.id)),
+    ...attention.map((item) => item.subject),
+  ];
+  const fresh = freshSubjects(keys, await loadSurfacedAt(userId, keys), now);
+  const freshOverdue = overdue.filter((task) =>
+    fresh.has(taskSubject(task.id, "overdue"))
+  );
+  const freshDue = dueSoon.filter((task) =>
+    fresh.has(taskSubject(task.id, "due-soon"))
+  );
+  const freshApprovals = approvals.filter((approval) =>
+    fresh.has(approvalSubject(approval.id))
+  );
+  const freshAttention = attention.filter((item) => fresh.has(item.subject));
+
   const hasWork =
-    overdue.length > 0 || dueSoon.length > 0 || approvals.length > 0;
-  // Nothing open and no connected apps: there is nothing to review.
+    freshOverdue.length > 0 ||
+    freshDue.length > 0 ||
+    freshApprovals.length > 0 ||
+    freshAttention.length > 0;
+  // Nothing new and no connected apps: there is nothing to review.
   if (!(hasWork || connected.length > 0)) {
     return false;
   }
@@ -223,10 +263,20 @@ async function reviewOwner(userId: string, now: Date, label: string) {
     .where(eq(user.id, userId))
     .limit(1);
   const timeZone = row?.timeZone || "UTC";
-  const review = overdueForReview(overdue);
+  const review = overdueForReview(freshOverdue);
+  const shownApprovals = freshApprovals.slice(0, 10);
   const lines = [
     ...(connected.length > 0
       ? [`Connected apps: ${connected.sort().join(", ")}.`]
+      : []),
+    ...(freshAttention.length > 0
+      ? [
+          "Needs attention, most urgent first:",
+          ...freshAttention.map(
+            (item, index) =>
+              `${index + 1}. ${item.label}: ${item.detail}${item.href ? ` (open: ${item.href})` : ""}`
+          ),
+        ]
       : []),
     ...review.listed.map(
       (task) =>
@@ -237,24 +287,30 @@ async function reviewOwner(userId: string, now: Date, label: string) {
           `${review.hidden} more overdue tasks are not listed here. Use listTasks with overdueOnly to see them.`,
         ]
       : []),
-    ...dueSoon.map(
+    ...freshDue.map(
       (task) => `Due within a day, task ${task.id}: ${task.title}`
     ),
-    ...approvals
-      .slice(0, 10)
-      .map(
-        (approval) => `Waiting for the owner's approval: ${approval.summary}`
-      ),
+    ...shownApprovals.map(
+      (approval) => `Waiting for the owner's approval: ${approval.summary}`
+    ),
+  ];
+  // Only what was listed is marked as shown, so anything cut from the list comes up next time.
+  const shownKeys = [
+    ...freshAttention.map((item) => item.subject),
+    ...review.listed.map((task) => taskSubject(task.id, "overdue")),
+    ...freshDue.map((task) => taskSubject(task.id, "due-soon")),
+    ...shownApprovals.map((approval) => approvalSubject(approval.id)),
   ];
 
   const { text } = await generateText({
     instructions: `${CHECK_INSTRUCTIONS}\n\n${await loadAgentContext(userId, now)}`,
     model: getLanguageModel(DEFAULT_CHAT_MODEL),
-    prompt: `${label}. ${hasWork ? "Items to review" : "No open tasks, due items or approvals. Check the connected apps for anything the owner should know about"}:\n${lines.join("\n")}`,
+    prompt: `${label}. ${hasWork ? "Items to review" : "Nothing new to review. Check the connected apps for anything the owner should know about"}:\n${lines.join("\n")}`,
     repairToolCall: repairInvalidToolInput,
     stopWhen: stepCountIs(12),
     tools: await dailyCheckTools(userId, timeZone),
   });
+  await markSurfaced(userId, shownKeys, now);
   console.info("[proactive] review finished", {
     apps: connected.length,
     items: lines.length,
@@ -269,12 +325,10 @@ async function reviewOwner(userId: string, now: Date, label: string) {
 export function ownersToReview(afterId?: string) {
   return db
     .select({
-      checkInFrequency: user.checkInFrequency,
-      digestFrequency: user.digestFrequency,
+      checkInDays: user.checkInDays,
+      checkInTimes: user.checkInTimes,
       id: user.id,
       lastCheckInAt: user.lastCheckInAt,
-      lastDailyCheckAt: user.lastDailyCheckAt,
-      lastDigestAt: user.lastDigestAt,
       proactiveFailedAt: user.proactiveFailedAt,
       proactiveFailures: user.proactiveFailures,
       timeZone: user.timeZone,

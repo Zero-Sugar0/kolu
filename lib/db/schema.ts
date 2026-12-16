@@ -18,16 +18,16 @@ import {
 import { CHANNEL_PROVIDERS } from "@/lib/channels/providers";
 
 export const user = pgTable("User", {
-  // How often the agent checks on pending work, and how often the owner gets a digest.
-  checkInFrequency: varchar("checkInFrequency", { length: 20 })
+  checkInDays: integer("checkInDays")
+    .array()
     .notNull()
-    .default("off"),
+    .default([1, 2, 3, 4, 5, 6, 7]),
+  // When the agent checks on the owner's open work: the times of day, on a 15-minute grid,
+  // and the ISO weekdays they apply to (1 is Monday). No times means off.
+  checkInTimes: text("checkInTimes").array().notNull().default([]),
   createdAt: timestamp("createdAt").notNull().defaultNow(),
   // Set when the owner asks to delete the account. The account is closed and its data is removed by a follow-up purge.
   deletionRequestedAt: timestamp("deletionRequestedAt", { withTimezone: true }),
-  digestFrequency: varchar("digestFrequency", { length: 20 })
-    .notNull()
-    .default("off"),
   email: varchar("email", { length: 64 }).notNull(),
   emailVerified: boolean("emailVerified").notNull().default(false),
   id: uuid("id").primaryKey().notNull().defaultRandom(),
@@ -38,8 +38,6 @@ export const user = pgTable("User", {
   lastChatId: uuid("lastChatId"),
   lastCheckInAt: timestamp("lastCheckInAt", { withTimezone: true }),
   // When the daily check last ran for this owner. Keeps the check to once a day.
-  lastDailyCheckAt: timestamp("lastDailyCheckAt", { withTimezone: true }),
-  lastDigestAt: timestamp("lastDigestAt", { withTimezone: true }),
   name: text("name"),
   // Set when the owner finishes or skips onboarding; the setup dialog shows until then.
   onboardedAt: timestamp("onboardedAt", { withTimezone: true }),
@@ -1309,4 +1307,21 @@ export const interactionFollowup = pgTable(
       .references(() => user.id),
   },
   (table) => [index("InteractionFollowup_userId_idx").on(table.userId)]
+);
+
+// One row per item the agent has reviewed for the owner, keyed by what the item was
+// and its state (for example "task:<id>:overdue"). A check-in skips anything
+// surfaced recently, so the owner is not sent the same nudge every few hours.
+export const ownerSurfaced = pgTable(
+  "OwnerSurfaced",
+  {
+    subject: text("subject").notNull(),
+    surfacedAt: timestamp("surfacedAt", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    userId: uuid("userId")
+      .notNull()
+      .references(() => user.id),
+  },
+  (table) => [primaryKey({ columns: [table.userId, table.subject] })]
 );

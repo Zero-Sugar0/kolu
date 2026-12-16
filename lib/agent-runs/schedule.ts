@@ -2,9 +2,9 @@ import "server-only";
 
 import { Client } from "@upstash/qstash";
 
-// The daily check is started every hour. An owner stays due from 08:00 in their
-// own time zone until that day's check has run.
-export const DAILY_CHECK_CRON = "0 * * * *";
+// The check-in scheduler ticks every 15 minutes, so a time the owner picks on the quarter hour
+// runs within 15 minutes of that time. Each owner is due only at their own chosen times.
+export const DAILY_CHECK_CRON = "*/15 * * * *";
 
 function qstash() {
   const token = process.env.QSTASH_TOKEN;
@@ -49,8 +49,12 @@ export async function ensureDailyCheckSchedule(
   const destination = `${origin}/api/agent/daily-check`;
   const existing = await client.schedules.list();
   const found = existing.find((entry) => entry.destination === destination);
-  if (found) {
+  if (found && found.cron === DAILY_CHECK_CRON) {
     return { created: false, scheduleId: found.scheduleId };
+  }
+  // A schedule made with the old hourly cron is replaced, so every owner gets the 15-minute tick.
+  if (found) {
+    await client.schedules.delete(found.scheduleId);
   }
   const { scheduleId } = await client.schedules.create({
     cron: DAILY_CHECK_CRON,
