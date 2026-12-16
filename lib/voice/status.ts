@@ -72,7 +72,7 @@ export async function handleStatusCallback(input: {
   ) {
     await notifyOwner(
       call.userId,
-      `Missed call from ${call.fromNumber ?? "an unknown number"} (${mapped.endedReason}).`
+      `Missed call from ${call.fromNumber ?? "an unknown number"}${call.purpose ? ` about ${call.purpose}` : ""} (${mapped.endedReason}). Open Calls to call back or follow up.`
     );
   }
   if (changed && call.direction === "outbound") {

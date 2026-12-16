@@ -6,6 +6,7 @@ import { and, asc, eq, gt, isNull } from "drizzle-orm";
 import {
   DAILY_CHECK_TOOL_NAMES,
   isDailyCheckTool,
+  localHour,
   overdueForReview,
 } from "@/lib/agent-runs/daily-rules";
 import { formatDigest } from "@/lib/agent-runs/digest-rules";
@@ -20,7 +21,8 @@ import { createMemoryFileTools } from "@/lib/ai/tools/memory-files";
 import { createOwnerNotifyTools } from "@/lib/ai/tools/owner-notify";
 import { getConnectedToolkitSlugs } from "@/lib/apps";
 import { listTasks } from "@/lib/business/store";
-import { collectAttention } from "@/lib/dashboard/attention";
+import { collectAttention, weeklyCallCounts } from "@/lib/dashboard/attention";
+import { weekKey } from "@/lib/dashboard/trend-rules";
 import { db } from "@/lib/db/queries";
 import { user } from "@/lib/db/schema";
 import { listPendingApprovals } from "@/lib/missions/store";
@@ -218,7 +220,44 @@ async function buildDigestText(userId: string, now: Date) {
 
 const ATTENTION_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
 
+// Monday, from 8 in the morning in the owner's time zone: one summary of the week, sent once.
+async function weeklySummary(userId: string, now: Date, timeZone: string) {
+  const weekday = new Intl.DateTimeFormat("en-US", {
+    timeZone,
+    weekday: "long",
+  }).format(now);
+  if (weekday !== "Monday" || localHour(now, timeZone) < 8) {
+    return;
+  }
+  const key = `weekly:${weekKey(now)}`;
+  if ((await loadSurfacedAt(userId, [key])).has(key)) {
+    return;
+  }
+  const { current, previous } = await weeklyCallCounts(userId, now);
+  const [open, pending] = await Promise.all([
+    listTasks({ limit: 200, userId }),
+    listPendingApprovals(userId),
+  ]);
+  const trend =
+    current === previous
+      ? "the same as the week before"
+      : current > previous
+        ? `up from ${previous} the week before`
+        : `down from ${previous} the week before`;
+  await notifyOwnerNow({
+    text: `Week in review: ${current} calls, ${trend}. ${open.length} open tasks. ${pending.length} approvals waiting for you.`,
+    userId,
+  });
+  await markSurfaced(userId, [key], now);
+}
+
 async function reviewOwner(userId: string, now: Date, label: string) {
+  const [zone] = await db
+    .select({ timeZone: user.timeZone })
+    .from(user)
+    .where(eq(user.id, userId))
+    .limit(1);
+  await weeklySummary(userId, now, zone?.timeZone || "UTC");
   const { approvals, dueSoon, overdue } = await openWork(userId, now);
   const attention = await collectAttention({
     now,

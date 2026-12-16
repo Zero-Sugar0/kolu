@@ -2,10 +2,11 @@ import "server-only";
 
 import { and, desc, eq, gte } from "drizzle-orm";
 import { listTasks } from "@/lib/business/store";
-import { rankAttention } from "@/lib/dashboard/analysis";
+import { percentChange, rankAttention } from "@/lib/dashboard/analysis";
+import { isNotableDrop, weekKey } from "@/lib/dashboard/trend-rules";
 import type { DashboardTone } from "@/lib/dashboard/types";
 import { db } from "@/lib/db/queries";
-import { interactionFollowup } from "@/lib/db/schema";
+import { interactionFollowup, voiceCall } from "@/lib/db/schema";
 import { listMissions, listPendingApprovals } from "@/lib/missions/store";
 
 // What needs the owner, ranked most urgent first. The dashboard and the proactive review use
@@ -99,10 +100,51 @@ export async function collectAttention(input: {
           }
     );
 
+  const trend = await callTrendAttention(input.userId, input.now);
   return rankAttention([
     ...overdue,
     ...approvals,
     ...missions,
     ...followupItems,
+    ...(trend ? [trend] : []),
   ]);
+}
+
+const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
+
+// Calls in the last seven days, against the seven before.
+export async function weeklyCallCounts(
+  userId: string,
+  now: Date
+): Promise<{ current: number; previous: number }> {
+  const since = new Date(now.getTime() - 2 * WEEK_MS);
+  const rows = await db
+    .select({ startedAt: voiceCall.startedAt })
+    .from(voiceCall)
+    .where(and(eq(voiceCall.userId, userId), gte(voiceCall.startedAt, since)))
+    .limit(5000);
+  const weekStart = now.getTime() - WEEK_MS;
+  const current = rows.filter(
+    (row) => row.startedAt.getTime() >= weekStart
+  ).length;
+  return { current, previous: rows.length - current };
+}
+
+// A drop of 40% or more against a busy week is flagged, once per week.
+async function callTrendAttention(
+  userId: string,
+  now: Date
+): Promise<AttentionItem | null> {
+  const { current, previous } = await weeklyCallCounts(userId, now);
+  if (!isNotableDrop(current, previous)) {
+    return null;
+  }
+  const change = percentChange(current, previous);
+  return {
+    detail: `${current} calls in the last 7 days, ${previous} in the 7 days before (${change}%).`,
+    href: "/workbook",
+    label: "Calls are down",
+    subject: `trend:calls:${weekKey(now)}`,
+    tone: "warning",
+  };
 }
