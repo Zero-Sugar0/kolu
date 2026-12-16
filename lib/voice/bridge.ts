@@ -1,6 +1,6 @@
 import "server-only";
-import type { VoiceAgent, VoiceCall } from "@/lib/db/schema";
-import type { BusinessFacts } from "@/lib/voice/business";
+import type { VoiceCall } from "@/lib/db/schema";
+import { withBusiness } from "@/lib/voice/agent-config";
 import { callFunctions, runCallTool } from "@/lib/voice/call-tools";
 import { recordCallMinutes } from "@/lib/voice/charge";
 import { decryptSecret } from "@/lib/voice/crypto";
@@ -16,7 +16,6 @@ import {
   findNumberByE164,
   finishCall,
   getAgentById,
-  getBusinessFacts,
   getCallById,
   getVoiceAccount,
   insertCall,
@@ -67,14 +66,6 @@ async function withTools(
         : config.think.prompt,
     },
   };
-}
-
-// The agent with the owner's business profile, which every prompt reads from.
-async function withBusiness(
-  agent: VoiceAgent,
-  userId: string
-): Promise<VoiceAgent & { business: BusinessFacts }> {
-  return { ...agent, business: await getBusinessFacts(userId) };
 }
 
 export async function resolveCall(input: {
