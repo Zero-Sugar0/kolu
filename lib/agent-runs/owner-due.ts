@@ -1,39 +1,23 @@
-import {
-  isDueForCheckIn,
-  isDueForDailyCheck,
-  isDueForDigest,
-} from "@/lib/agent-runs/daily-rules";
+import { isCheckInDue } from "@/lib/agent-runs/check-in-slots";
 
-// Which passes an owner is due for, and when to stop trying. Pure, so it is testable.
+// Whether the owner's check-in is due now. Pure, so it is testable.
 
 export type OwnerSchedule = {
-  checkInFrequency: string;
-  digestFrequency: string;
+  checkInDays: number[];
+  checkInTimes: string[];
   lastCheckInAt: Date | null;
-  lastDailyCheckAt: Date | null;
-  lastDigestAt: Date | null;
   timeZone: string | null;
 };
 
 export function dueKinds(owner: OwnerSchedule, now: Date) {
-  const timeZone = owner.timeZone || "UTC";
   return {
-    checkIn: isDueForCheckIn({
-      checkInFrequency: owner.checkInFrequency,
+    checkIn: isCheckInDue({
+      days: owner.checkInDays,
       lastCheckInAt: owner.lastCheckInAt,
       now,
-      timeZone,
+      times: owner.checkInTimes,
+      timeZone: owner.timeZone || "UTC",
     }),
-    digest: isDueForDigest({
-      digestFrequency: owner.digestFrequency,
-      lastDigestAt: owner.lastDigestAt,
-      now,
-      timeZone,
-    }),
-    // "Once a day" is the morning review.
-    morning:
-      owner.checkInFrequency === "daily" &&
-      isDueForDailyCheck({ lastRunAt: owner.lastDailyCheckAt, now, timeZone }),
   };
 }
 
@@ -41,7 +25,7 @@ export const MAX_CONSECUTIVE_FAILURES = 3;
 const SUSPEND_MS = 24 * 3_600_000;
 
 // An owner whose passes failed several times in a row is left alone for a day, so one
-// broken owner does not cost a model run every hour.
+// broken owner does not cost a model run every time the schedule ticks.
 export function isSuspended(input: {
   failedAt: Date | null;
   failures: number;

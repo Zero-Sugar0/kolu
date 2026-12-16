@@ -3,17 +3,12 @@ import "server-only";
 import { and, desc, eq, gte, lt } from "drizzle-orm";
 import { loadAutopilotStatuses } from "@/lib/autopilot/store";
 import { listTasks } from "@/lib/business/store";
-import {
-  heatmapCounts,
-  previousNow,
-  rankAttention,
-  WEEKDAYS,
-} from "@/lib/dashboard/analysis";
+import { heatmapCounts, previousNow, WEEKDAYS } from "@/lib/dashboard/analysis";
+import { collectAttention } from "@/lib/dashboard/attention";
 import { buildSpendAndPerformance } from "@/lib/dashboard/extra-sections";
 import { bucketLabels, rangeStart } from "@/lib/dashboard/range";
 import {
   DASHBOARD_SECTIONS,
-  type DashboardAttention,
   type DashboardBlock,
   type DashboardData,
   type DashboardRange,
@@ -69,42 +64,6 @@ const PRIORITY_TONE = {
 
 function formatMinutes(seconds: number): string {
   return `${(seconds / 60).toFixed(seconds >= 600 ? 0 : 1)} min`;
-}
-
-// Attention items, each read from the owner's own records and linked to where it is dealt with.
-async function overdueAttention(userId: string, now: Date) {
-  const open = await listTasks({ limit: 200, userId });
-  return open
-    .filter((task) => task.dueAt && task.dueAt < now)
-    .slice(0, 3)
-    .map((task) => ({
-      detail: `${task.title.slice(0, 90)} · due ${task.dueAt?.toISOString().slice(0, 10)}`,
-      href: "/workbook?tab=tasks",
-      label: "Overdue task",
-      tone: "danger" as const,
-    }));
-}
-
-async function approvalAttention(userId: string) {
-  const pending = await listPendingApprovals(userId);
-  return pending.slice(0, 3).map((approval) => ({
-    detail: approval.summary.slice(0, 120),
-    href: "/missions",
-    label: "Waiting for your approval",
-    tone: "warning" as const,
-  }));
-}
-
-async function failedMissionAttention(userId: string, start: Date) {
-  const missions = (await listMissions(userId)).filter(
-    (mission) => mission.status === "failed" && mission.createdAt >= start
-  );
-  return missions.slice(0, 2).map((mission) => ({
-    detail: mission.goal.slice(0, 90),
-    href: "/missions",
-    label: "Mission failed",
-    tone: "danger" as const,
-  }));
 }
 
 // Builds the dashboard from the owner's own records. Only the sections asked for are read.
@@ -419,34 +378,11 @@ export async function buildDashboard(input: {
       });
     }
 
-    const followupAttention: DashboardAttention["items"] = followups
-      .filter(
-        (row) =>
-          row.status === "failed" || row.error?.startsWith("Could not confirm")
-      )
-      .slice(0, 3)
-      .map((row) =>
-        row.status === "failed"
-          ? {
-              detail: "The follow-up stopped. Open it to see why.",
-              href: "/workbook?tab=followups",
-              label: "Follow-up failed",
-              tone: "danger" as const,
-            }
-          : {
-              detail: "Some steps need a check.",
-              href: "/workbook?tab=followups",
-              label: "Follow-up needs a check",
-              tone: "warning" as const,
-            }
-      );
-
-    const attention = rankAttention([
-      ...(await overdueAttention(input.userId, now)),
-      ...(await approvalAttention(input.userId)),
-      ...(await failedMissionAttention(input.userId, start)),
-      ...followupAttention,
-    ]);
+    const attention = await collectAttention({
+      now,
+      since: start,
+      userId: input.userId,
+    });
     blocks.push({
       items: attention,
       kind: "attention",
