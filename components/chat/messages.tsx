@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef } from "react";
 import { useMessages } from "@/hooks/use-messages";
 import type { Vote } from "@/lib/db/schema";
 import { latestMissionUpdateIds } from "@/lib/missions/card-rules";
+import { supersededPageCallIds } from "@/lib/page/rules";
 import type { ChatMessage } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { useDataStream } from "./data-stream-provider";
@@ -69,6 +70,7 @@ function PureMessages({
   }, [scrollToBottom]);
 
   const latestMissionUpdates = latestMissionUpdateIds(messages);
+  const hiddenPageCallIds = supersededPageCallIds(messages);
   return (
     <div className="relative flex-1 bg-background">
       {messages.length === 0 && !isLoading && (
@@ -90,6 +92,7 @@ function PureMessages({
               addToolApprovalResponse={addToolApprovalResponse}
               addToolResult={addToolResult}
               chatId={chatId}
+              hiddenPageCallIds={hiddenPageCallIds}
               isLatestMissionUpdate={latestMissionUpdates.has(message.id)}
               isLoading={
                 status === "streaming" && messages.length - 1 === index

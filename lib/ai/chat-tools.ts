@@ -26,6 +26,7 @@ import { createMeetingTools } from "@/lib/ai/tools/meetings";
 import { createMemoryFileTools } from "@/lib/ai/tools/memory-files";
 import { createMissionTools } from "@/lib/ai/tools/missions";
 import { createOwnerNotifyTools } from "@/lib/ai/tools/owner-notify";
+import { createPageTools } from "@/lib/ai/tools/page";
 import { createPdfDocumentTool } from "@/lib/ai/tools/pdf-document";
 import { askQuestionnaireTool } from "@/lib/ai/tools/questionnaire";
 import { createReachTools } from "@/lib/ai/tools/reach";
@@ -90,6 +91,7 @@ export function buildChatTools({
     ...createAutopilotTools(userId),
     askQuestionnaire: askQuestionnaireTool,
     ...createDashboardTools(userId),
+    ...createPageTools(),
     ...createApprovalTools(userId),
     ...createFollowupTools(userId),
     ...createOwnerNotifyTools(userId),

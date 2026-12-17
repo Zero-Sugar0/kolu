@@ -89,13 +89,49 @@ export type DashboardAttention = {
   title: string;
 };
 
+// Visual blocks the agent can show: a table, bars, a callout and a stat.
+export type DashboardTableBlock = {
+  columns: string[];
+  kind: "table";
+  rows: string[][];
+  title: string;
+  tone?: DashboardTone;
+};
+
+export type DashboardBarBlock = {
+  bars: { label: string; value: number }[];
+  kind: "bar";
+  title: string;
+  tone?: DashboardTone;
+  unit?: string;
+};
+
+export type DashboardCalloutBlock = {
+  kind: "callout";
+  text: string;
+  title: string;
+  tone?: DashboardTone;
+};
+
+export type DashboardStatBlock = {
+  hint?: string;
+  kind: "stat";
+  title: string;
+  tone?: DashboardTone;
+  value: string;
+};
+
 export type DashboardBlock =
   | DashboardTrend
   | DashboardShare
   | DashboardProgress
   | DashboardFunnel
   | DashboardHeatmap
-  | DashboardAttention;
+  | DashboardAttention
+  | DashboardTableBlock
+  | DashboardBarBlock
+  | DashboardCalloutBlock
+  | DashboardStatBlock;
 
 export type DashboardData = {
   blocks?: DashboardBlock[];
