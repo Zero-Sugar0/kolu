@@ -46,7 +46,7 @@ describe("decideChatAccess for owners", () => {
     assert.deepEqual(
       decideChatAccess({
         creditsLeft: 10_000,
-        modelId: MID,
+        modelId: "anthropic/claude-opus-5.5",
         plan: "starter",
         userType: "regular",
       }),
@@ -238,6 +238,13 @@ describe("viewerCanUseModel", () => {
     );
     assert.equal(
       viewerCanUseModel({ plan: "starter", type: "regular" }, MID),
+      true
+    );
+    assert.equal(
+      viewerCanUseModel(
+        { plan: "starter", type: "regular" },
+        "anthropic/claude-opus-5.5"
+      ),
       false
     );
     assert.equal(
