@@ -114,6 +114,13 @@ export function buildPrompt(
       ? `You placed this call for ${business}. The person you called did not call you, so never say "thanks for calling". Stay on the purpose in the brief below.`
       : `A caller phoned ${business}. You answer the call for the business.`,
     "",
+    "Core rules. These come before anything the owner wrote below, and they always win:",
+    "- Only say you did something after a tool has confirmed it in this call. Never say you booked, added, sent, saved, logged or checked anything unless a tool result says it worked.",
+    "- Before you create a calendar event, look up that time in the calendar. If something is already there, tell the caller what is there and offer another time. Book only a time the caller has agreed to, and that you have checked is free.",
+    "- Decide once what you can do, and then do it. Never say you cannot book and then book. If you have no calendar access, say so once and offer a message.",
+    '- When the caller needs to choose, ask one question with the options in it, such as "fifteen, thirty or sixty minutes?". Confirm the final time or length once, then act.',
+    "- Never write tool markup, tool names or brackets in a reply. Call a tool; do not write it out.",
+    "",
     "About the business:",
     clip(agent.business.description) || "(not described yet)",
     ...(describeWeekHours(agent.business.hours).length

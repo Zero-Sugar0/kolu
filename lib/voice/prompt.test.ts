@@ -276,3 +276,22 @@ describe("no false claims", () => {
     assert.match(config.think.prompt, /Never guess that a tool is available/);
   });
 });
+
+describe("core rules come first", () => {
+  it("puts the core rules before anything the owner wrote, and includes the booking rules", () => {
+    const config = buildCallConfig(
+      { ...agent, business: { ...agent.business } } as never,
+      { callerNumber: "", now }
+    );
+    const { prompt } = config.think;
+    const core = prompt.indexOf("Core rules.");
+    const owner = prompt.indexOf("About the business:");
+    assert.ok(
+      core >= 0 && core < owner,
+      "core rules must come before the owner's text"
+    );
+    assert.match(prompt, /look up that time in the calendar/);
+    assert.match(prompt, /Never say you cannot book and then book/);
+    assert.match(prompt, /ask one question with the options in it/);
+  });
+});
