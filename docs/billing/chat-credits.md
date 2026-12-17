@@ -6,7 +6,7 @@ Chat and mission work draw from a monthly pool of credits. Each plan gets a pool
 
 | Plan | Credits / month | Models |
 |---|---|---|
-| Starter | 800 | Cheap tier only |
+| Starter | 800 | Cheap and mid |
 | Growth | 2,000 | Cheap, mid and premium |
 | Business | 5,000 | All tiers, including frontier |
 

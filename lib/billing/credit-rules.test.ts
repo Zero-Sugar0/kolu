@@ -23,13 +23,18 @@ describe("credit costs", () => {
 });
 
 describe("plan allowances", () => {
-  it("keeps Starter on cheap models only", () => {
+  it("gives Starter cheap and mid models, not premium or frontier", () => {
     assert.equal(modelAllowedOnPlan("openai/gpt-6-luna", "starter"), true);
-    assert.equal(modelAllowedOnPlan("spacexai/grok-4.7", "starter"), false);
+    assert.equal(modelAllowedOnPlan("spacexai/grok-4.7", "starter"), true);
+    assert.equal(
+      modelAllowedOnPlan("moonshotai/kimi-k3.1-pro", "starter"),
+      true
+    );
     assert.equal(
       modelAllowedOnPlan("anthropic/claude-opus-5.5", "starter"),
       false
     );
+    assert.equal(modelAllowedOnPlan("openai/gpt-6.2-astra", "starter"), false);
   });
 
   it("gives Growth and Business every priced tier", () => {

@@ -30,7 +30,7 @@ export const TIER_CREDITS: Record<ModelTier, number> = {
 export const PLAN_TIERS: Record<PlanId, ModelTier[]> = {
   business: ["cheap", "mid", "premium", "frontier"],
   growth: ["cheap", "mid", "premium"],
-  starter: ["cheap"],
+  starter: ["cheap", "mid"],
 };
 
 const TIER_OF: Record<string, ModelTier> = Object.fromEntries(
