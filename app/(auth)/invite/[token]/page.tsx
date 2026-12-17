@@ -5,6 +5,10 @@ import { lookupInvite } from "@/lib/workspace/queries";
 import { auth } from "../../auth";
 import { acceptInviteAction } from "../actions";
 
+// Each invitation is looked up by its token on every request, so the page is
+// never prerendered at build time.
+export const dynamic = "force-dynamic";
+
 const REASONS: Record<string, string> = {
   email_mismatch:
     "This invitation was sent to a different email address. Sign in with that address to join.",
