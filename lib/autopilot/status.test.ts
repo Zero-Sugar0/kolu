@@ -3,11 +3,13 @@ import { describe, it } from "node:test";
 import { summarizeAutopilot } from "@/lib/autopilot/status";
 
 const autopilot = {
+  budgetCents: 500,
   goal: "Find 15 leads",
   id: "a1",
   kind: "leads",
   lastReport: null,
   name: "Leads",
+  spentCents: 0,
   status: "active",
   target: 15,
 };

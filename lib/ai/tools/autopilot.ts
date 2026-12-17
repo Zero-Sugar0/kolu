@@ -1,6 +1,7 @@
 import { tool } from "ai";
 import { z } from "zod";
 import { AUTOPILOT_KINDS } from "@/lib/autopilot/kinds";
+import { normalizeSources } from "@/lib/autopilot/sources";
 import { createAutopilot, loadAutopilotStatuses } from "@/lib/autopilot/store";
 
 // Autopilot tools: the agent sets a goal for a business, and reports on the goals it is working toward.
@@ -12,6 +13,13 @@ const profileSchema = z.object({
   seniorities: z.array(z.string().max(40)).max(8).optional(),
   sizeMax: z.number().int().min(1).max(1_000_000).optional(),
   sizeMin: z.number().int().min(1).max(1_000_000).optional(),
+  sources: z
+    .array(z.string().max(40))
+    .max(10)
+    .optional()
+    .describe(
+      "Sources the goal may use: enrichment, company, people, seo, signals."
+    ),
   titles: z.array(z.string().max(80)).max(15).optional(),
 });
 
@@ -22,6 +30,7 @@ export function createAutopilotTools(userId: string) {
         "Set a goal for the business that the agent works toward on its own: for example, find 15 qualified leads by the end of the month, then reach out and follow up. Use it when the owner asks the agent to take a goal end to end. It returns the new autopilot's status.",
       execute: async (input) => {
         const id = await createAutopilot(userId, {
+          budgetCents: Math.round((input.budgetDollars ?? 5) * 100),
           channels: input.channels ?? [],
           deadline: input.deadline
             ? new Date(`${input.deadline}T23:59:59Z`)
@@ -29,12 +38,23 @@ export function createAutopilotTools(userId: string) {
           goal: input.goal,
           kind: input.kind ?? "leads",
           name: input.name,
-          profile: input.profile ?? {},
+          profile: {
+            ...(input.profile ?? {}),
+            sources: normalizeSources(input.profile?.sources),
+          },
           target: input.target,
         });
         return { autopilots: await loadAutopilotStatuses(userId, id) };
       },
       inputSchema: z.object({
+        budgetDollars: z
+          .number()
+          .positive()
+          .max(10_000)
+          .optional()
+          .describe(
+            "Spending limit for this autopilot, in dollars. Defaults to 5."
+          ),
         channels: z
           .array(z.string().max(40))
           .max(6)

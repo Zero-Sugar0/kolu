@@ -1448,6 +1448,7 @@ export const autopilot = pgTable(
       .$type<Record<string, unknown>>()
       .notNull()
       .default({}),
+    spentCents: integer("spentCents").notNull().default(0),
     status: varchar("status", {
       enum: ["active", "paused", "stopped", "completed"],
       length: 16,
