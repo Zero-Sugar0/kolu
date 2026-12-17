@@ -22,7 +22,9 @@ export async function PUT(request: Request) {
     await request.json().catch(() => null)
   );
   if (!parsed.success) {
-    return badInput("Choose one of the listed options.");
+    return badInput(
+      parsed.error.issues[0]?.message ?? "Check your schedule and try again."
+    );
   }
   await saveProactivePreferences(userId, parsed.data);
   return Response.json(parsed.data);

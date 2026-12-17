@@ -1,33 +1,45 @@
 import { z } from "zod";
+import {
+  normaliseCheckInDays,
+  normaliseCheckInTimes,
+} from "@/lib/agent-runs/check-in-slots";
 
-// How often the agent checks on open work, and how often the owner gets a
-// digest. Both start off: the owner turns them on, or asks the agent to.
-export const CHECK_IN_OPTIONS = [
-  { label: "Off", value: "off" },
-  { label: "Every 4 hours", value: "every-4-hours" },
-  { label: "Once a day", value: "daily" },
-] as const;
+// The owner's check-in schedule: the times of day the agent checks on open work, and the
+// weekdays they apply to. Any number of times up to twelve, on the quarter hour, in the
+// owner's time zone. No times means off. Shared by the settings screen and the server.
 
-export const DIGEST_OPTIONS = [
-  { label: "Off", value: "off" },
-  { label: "Every 4 hours", value: "every-4-hours" },
-  { label: "Once a day", value: "daily" },
-] as const;
-
-export type CheckInFrequency = (typeof CHECK_IN_OPTIONS)[number]["value"];
-export type DigestFrequency = (typeof DIGEST_OPTIONS)[number]["value"];
+export const ALL_DAYS = [1, 2, 3, 4, 5, 6, 7];
+export const MAX_TIMES = 12;
 
 export type ProactivePreferences = {
-  checkInFrequency: CheckInFrequency;
-  digestFrequency: DigestFrequency;
+  checkInDays: number[];
+  checkInTimes: string[];
 };
 
 export const DEFAULT_PREFERENCES: ProactivePreferences = {
-  checkInFrequency: "off",
-  digestFrequency: "off",
+  checkInDays: ALL_DAYS,
+  checkInTimes: [],
 };
 
+// Starting points. The owner can change any of them afterwards.
+export const SCHEDULE_PRESETS = [
+  { label: "Off", times: [] as string[] },
+  { label: "Morning", times: ["08:00"] },
+  { label: "Morning and evening", times: ["08:00", "17:00"] },
+  { label: "Every 4 hours", times: ["08:00", "12:00", "16:00", "20:00"] },
+];
+
 export const proactiveInputSchema = z.object({
-  checkInFrequency: z.enum(CHECK_IN_OPTIONS.map((o) => o.value)),
-  digestFrequency: z.enum(DIGEST_OPTIONS.map((o) => o.value)),
+  checkInDays: z
+    .array(z.number().int())
+    .refine(
+      (days) => normaliseCheckInDays(days) !== null,
+      "Choose at least one day, from Monday (1) to Sunday (7)."
+    ),
+  checkInTimes: z
+    .array(z.string())
+    .refine(
+      (times) => normaliseCheckInTimes(times) !== null,
+      "Choose up to 12 times on the quarter hour, like 08:00 or 13:15."
+    ),
 });

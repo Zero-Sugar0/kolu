@@ -18,16 +18,16 @@ import {
 import { CHANNEL_PROVIDERS } from "@/lib/channels/providers";
 
 export const user = pgTable("User", {
-  // How often the agent checks on pending work, and how often the owner gets a digest.
-  checkInFrequency: varchar("checkInFrequency", { length: 20 })
+  checkInDays: integer("checkInDays")
+    .array()
     .notNull()
-    .default("off"),
+    .default([1, 2, 3, 4, 5, 6, 7]),
+  // When the agent checks on the owner's open work: the times of day, on a 15-minute grid,
+  // and the ISO weekdays they apply to (1 is Monday). No times means off.
+  checkInTimes: text("checkInTimes").array().notNull().default([]),
   createdAt: timestamp("createdAt").notNull().defaultNow(),
   // Set when the owner asks to delete the account. The account is closed and its data is removed by a follow-up purge.
   deletionRequestedAt: timestamp("deletionRequestedAt", { withTimezone: true }),
-  digestFrequency: varchar("digestFrequency", { length: 20 })
-    .notNull()
-    .default("off"),
   email: varchar("email", { length: 64 }).notNull(),
   emailVerified: boolean("emailVerified").notNull().default(false),
   id: uuid("id").primaryKey().notNull().defaultRandom(),
@@ -38,8 +38,6 @@ export const user = pgTable("User", {
   lastChatId: uuid("lastChatId"),
   lastCheckInAt: timestamp("lastCheckInAt", { withTimezone: true }),
   // When the daily check last ran for this owner. Keeps the check to once a day.
-  lastDailyCheckAt: timestamp("lastDailyCheckAt", { withTimezone: true }),
-  lastDigestAt: timestamp("lastDigestAt", { withTimezone: true }),
   name: text("name"),
   // Set when the owner finishes or skips onboarding; the setup dialog shows until then.
   onboardedAt: timestamp("onboardedAt", { withTimezone: true }),
@@ -1408,4 +1406,140 @@ export const interactionFollowup = pgTable(
       .references(() => user.id),
   },
   (table) => [index("InteractionFollowup_userId_idx").on(table.userId)]
+);
+
+// One row per item the agent has reviewed for the owner, keyed by what the item was
+// and its state (for example "task:<id>:overdue"). A check-in skips anything
+// surfaced recently, so the owner is not sent the same nudge every few hours.
+export const ownerSurfaced = pgTable(
+  "OwnerSurfaced",
+  {
+    subject: text("subject").notNull(),
+    surfacedAt: timestamp("surfacedAt", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    userId: uuid("userId")
+      .notNull()
+      .references(() => user.id),
+  },
+  (table) => [primaryKey({ columns: [table.userId, table.subject] })]
+);
+
+// Autopilots: a goal a business sets, which the agent works toward on its own. Each has a target
+// profile, the channels it may use, and a budget. The lead loop is the first kind.
+export const autopilot = pgTable(
+  "Autopilot",
+  {
+    budgetCents: integer("budgetCents").notNull().default(0),
+    channels: json("channels").$type<string[]>().notNull().default([]),
+    createdAt: timestamp("createdAt", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    deadline: timestamp("deadline", { withTimezone: true }),
+    goal: text("goal").notNull(),
+    id: uuid("id").primaryKey().notNull().defaultRandom(),
+    kind: varchar("kind", { length: 40 }).notNull(),
+    lastReport: text("lastReport"),
+    lastRunAt: timestamp("lastRunAt", { withTimezone: true }),
+    name: varchar("name", { length: 120 }).notNull(),
+    profile: json("profile")
+      .$type<Record<string, unknown>>()
+      .notNull()
+      .default({}),
+    status: varchar("status", {
+      enum: ["active", "paused", "stopped", "completed"],
+      length: 16,
+    })
+      .notNull()
+      .default("active"),
+    target: integer("target").notNull().default(0),
+    updatedAt: timestamp("updatedAt", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    userId: uuid("userId")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+  },
+  (table) => [index("Autopilot_userId_idx").on(table.userId)]
+);
+
+// A lead found for an autopilot. The key is how we recognise the same person again, so nobody is
+// contacted twice, across autopilots, by mistake.
+export const autopilotLead = pgTable(
+  "AutopilotLead",
+  {
+    autopilotId: uuid("autopilotId")
+      .notNull()
+      .references(() => autopilot.id, { onDelete: "cascade" }),
+    company: varchar("company", { length: 200 }),
+    createdAt: timestamp("createdAt", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    domain: varchar("domain", { length: 200 }),
+    email: varchar("email", { length: 320 }),
+    id: uuid("id").primaryKey().notNull().defaultRandom(),
+    leadKey: varchar("leadKey", { length: 400 }).notNull(),
+    name: varchar("name", { length: 200 }).notNull(),
+    profile: json("profile")
+      .$type<Record<string, unknown>>()
+      .notNull()
+      .default({}),
+    score: integer("score").notNull().default(0),
+    source: varchar("source", { length: 80 }).notNull(),
+    status: varchar("status", {
+      enum: [
+        "new",
+        "enriched",
+        "qualified",
+        "contacted",
+        "replied",
+        "not_interested",
+        "bounced",
+        "do_not_contact",
+        "won",
+      ],
+      length: 24,
+    })
+      .notNull()
+      .default("new"),
+    title: varchar("title", { length: 200 }),
+    updatedAt: timestamp("updatedAt", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    userId: uuid("userId")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+  },
+  (table) => [
+    uniqueIndex("AutopilotLead_autopilot_key_idx").on(
+      table.autopilotId,
+      table.leadKey
+    ),
+    index("AutopilotLead_userId_key_idx").on(table.userId, table.leadKey),
+  ]
+);
+
+// Every message the autopilot sends, and any reply it reads back, with the times.
+export const autopilotTouch = pgTable(
+  "AutopilotTouch",
+  {
+    body: text("body").notNull(),
+    channel: varchar("channel", { length: 40 }).notNull(),
+    createdAt: timestamp("createdAt", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    id: uuid("id").primaryKey().notNull().defaultRandom(),
+    leadId: uuid("leadId")
+      .notNull()
+      .references(() => autopilotLead.id, { onDelete: "cascade" }),
+    providerRef: varchar("providerRef", { length: 200 }),
+    replyAt: timestamp("replyAt", { withTimezone: true }),
+    replyText: text("replyText"),
+    sentAt: timestamp("sentAt", { withTimezone: true }).notNull(),
+    subject: varchar("subject", { length: 300 }),
+    userId: uuid("userId")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+  },
+  (table) => [index("AutopilotTouch_leadId_idx").on(table.leadId)]
 );

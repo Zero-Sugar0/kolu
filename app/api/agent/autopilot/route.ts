@@ -1,0 +1,56 @@
+import { verifySignatureAppRouter } from "@upstash/qstash/nextjs";
+import { and, eq, isNull, lt, or } from "drizzle-orm";
+import { runAutopilotCycle } from "@/lib/autopilot/run";
+import { db } from "@/lib/db/queries";
+import { autopilot } from "@/lib/db/schema";
+
+// Called hourly by QStash, which signs each request. Each active autopilot that has not run in the last
+// twenty hours gets one cycle. A failure in one autopilot is logged and does not stop the others.
+export const maxDuration = 300;
+const BUDGET_MS = 240_000;
+const MIN_GAP_MS = 20 * 60 * 60 * 1000;
+
+async function handler(): Promise<Response> {
+  const started = Date.now();
+  const now = new Date();
+  const due = await db
+    .select({ id: autopilot.id, userId: autopilot.userId })
+    .from(autopilot)
+    .where(
+      and(
+        eq(autopilot.status, "active"),
+        or(
+          isNull(autopilot.lastRunAt),
+          lt(autopilot.lastRunAt, new Date(now.getTime() - MIN_GAP_MS))
+        )
+      )
+    )
+    .limit(20);
+
+  let ran = 0;
+  for (const item of due) {
+    if (Date.now() - started > BUDGET_MS) {
+      break;
+    }
+    try {
+      // biome-ignore lint/performance/noAwaitInLoops: cycles run one after another, within the time budget
+      const result = await runAutopilotCycle({
+        autopilotId: item.id,
+        now,
+        userId: item.userId,
+      });
+      if (result.ran) {
+        ran += 1;
+      }
+    } catch (error) {
+      console.error(
+        "[autopilot] cycle failed",
+        item.id,
+        error instanceof Error ? error.message : error
+      );
+    }
+  }
+  return Response.json({ due: due.length, ran });
+}
+
+export const POST = verifySignatureAppRouter(handler);

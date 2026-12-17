@@ -1,5 +1,5 @@
 {
-  "id": "2a7ebdb9-ad89-4073-a711-06a803b655f3",
+  "id": "a756e382-ff8f-4556-8f5b-22ab36438eda",
   "prevId": "dd503d0c-f7a4-4074-85a4-2a5b2b525236",
   "version": "7",
   "dialect": "postgresql",
@@ -1155,53 +1155,6 @@
         }
       },
       "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.ChatCreditPeriod": {
-      "name": "ChatCreditPeriod",
-      "schema": "",
-      "columns": {
-        "periodStart": {
-          "name": "periodStart",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "used": {
-          "name": "used",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "userId": {
-          "name": "userId",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "ChatCreditPeriod_userId_User_id_fk": {
-          "name": "ChatCreditPeriod_userId_User_id_fk",
-          "tableFrom": "ChatCreditPeriod",
-          "tableTo": "User",
-          "columnsFrom": ["userId"],
-          "columnsTo": ["id"],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "ChatCreditPeriod_userId_periodStart_pk": {
-          "name": "ChatCreditPeriod_userId_periodStart_pk",
-          "columns": ["userId", "periodStart"]
-        }
-      },
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
@@ -2957,6 +2910,53 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
+    "public.OwnerSurfaced": {
+      "name": "OwnerSurfaced",
+      "schema": "",
+      "columns": {
+        "subject": {
+          "name": "subject",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "surfacedAt": {
+          "name": "surfacedAt",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "userId": {
+          "name": "userId",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "OwnerSurfaced_userId_User_id_fk": {
+          "name": "OwnerSurfaced_userId_User_id_fk",
+          "tableFrom": "OwnerSurfaced",
+          "tableTo": "User",
+          "columnsFrom": ["userId"],
+          "columnsTo": ["id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "OwnerSurfaced_userId_subject_pk": {
+          "name": "OwnerSurfaced_userId_subject_pk",
+          "columns": ["userId", "subject"]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
     "public.Plan": {
       "name": "Plan",
       "schema": "",
@@ -3751,12 +3751,6 @@
         },
         "subscriptionPeriodEndsAt": {
           "name": "subscriptionPeriodEndsAt",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "subscriptionPeriodStartsAt": {
-          "name": "subscriptionPeriodStartsAt",
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false

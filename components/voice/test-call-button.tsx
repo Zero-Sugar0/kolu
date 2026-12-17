@@ -24,7 +24,14 @@ const SELECT =
 // Temporary. Shown only while VOICE_TEST_CALL_ENABLED is on. Outbound calls the
 // phone the owner types in. Inbound calls one of the owner's Yed numbers, so the
 // agent on that number answers as it would for a customer.
-export function TestCallButton() {
+// Opened from an agent's editor, the test starts with that agent, so its own apps
+// and tools are used. Opened from the calls page, it starts with the temporary test
+// agent, which has no apps.
+export function TestCallButton({
+  defaultAgentId,
+}: {
+  defaultAgentId?: string;
+}) {
   const refresh = useVoiceRefresh();
   const { data } = useSWR<{
     apps?: { composioConfigured: boolean; connected: string[] };
@@ -45,9 +52,10 @@ export function TestCallButton() {
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
   // The agent that makes an outbound call. Empty means the temporary test agent.
-  const [agentId, setAgentId] = useState("");
-  // The apps the call may use, from the chosen agent's apps. Starts with all of them.
-  const [appSlugs, setAppSlugs] = useState<string[]>([]);
+  const [agentId, setAgentId] = useState(defaultAgentId ?? "");
+  // Apps the owner has unticked. Every app of the chosen agent is used unless it is here,
+  // so the choice is right even when the agent list loads after the card opens.
+  const [unticked, setUnticked] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   if (!data?.enabled) {
     return null;
@@ -56,14 +64,17 @@ export function TestCallButton() {
   const agents = agentsData?.agents ?? [];
   const chosenAgent = agents.find((agent) => agent.id === agentId);
 
+  const appSlugs = (chosenAgent?.apps ?? [])
+    .map((app) => app.slug)
+    .filter((slug) => !unticked.includes(slug));
+
   function pickAgent(id: string) {
     setAgentId(id);
-    const picked = agents.find((agent) => agent.id === id);
-    setAppSlugs(picked ? picked.apps.map((app) => app.slug) : []);
+    setUnticked([]);
   }
 
   function toggleApp(slug: string) {
-    setAppSlugs((current) =>
+    setUnticked((current) =>
       current.includes(slug)
         ? current.filter((item) => item !== slug)
         : [...current, slug]
@@ -179,6 +190,13 @@ export function TestCallButton() {
                     </option>
                   ))}
                 </select>
+                {agentId === "" ? (
+                  <p className="rounded-lg bg-amber-500/10 px-3 py-2 text-amber-800 text-xs dark:text-amber-300">
+                    The temporary test agent has no apps, so this call cannot
+                    use your calendar or other apps. Pick your agent to test its
+                    tools.
+                  </p>
+                ) : null}
                 {chosenAgent ? (
                   <fieldset className="flex flex-col gap-2 rounded-lg border border-border/70 p-3">
                     <legend className="px-1 text-xs text-muted-foreground">
@@ -191,7 +209,7 @@ export function TestCallButton() {
                           key={app.slug}
                         >
                           <input
-                            checked={appSlugs.includes(app.slug)}
+                            checked={!unticked.includes(app.slug)}
                             onChange={() => toggleApp(app.slug)}
                             type="checkbox"
                           />

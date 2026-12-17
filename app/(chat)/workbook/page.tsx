@@ -4,6 +4,7 @@ import {
   type WorkbookTab,
   WorkbookView,
 } from "@/components/workbook/workbook-view";
+import { loadAutopilotStatuses } from "@/lib/autopilot/store";
 import { requirePlanPage } from "@/lib/billing/plan-denial";
 import { loadFollowupsTab } from "@/lib/followups/query";
 import { listKnowledge } from "@/lib/knowledge/store";
@@ -51,6 +52,11 @@ export default async function Page({
         })
       : undefined;
 
+  const autopilots =
+    activeTab === "autopilot"
+      ? await loadAutopilotStatuses(session.user.id)
+      : undefined;
+
   return (
     <WorkbookView
       activeTab={activeTab}
@@ -58,6 +64,7 @@ export default async function Page({
         ...event,
         createdAt: event.createdAt.toISOString(),
       }))}
+      autopilots={autopilots}
       events={data.events.map((event) => ({
         id: event.id,
         // A reminder further out than one timer is held by an internal step.

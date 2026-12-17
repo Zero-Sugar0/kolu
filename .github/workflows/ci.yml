@@ -29,6 +29,9 @@ jobs:
       - run: pnpm test:subagents
       - run: pnpm test:workflows
       - run: pnpm test:missions
+      - run: pnpm test:proactive
+      - run: pnpm test:audit
+      - run: pnpm test:documents
       - run: pnpm test:tools
       - run: pnpm test:billing
       - run: pnpm test:artifacts

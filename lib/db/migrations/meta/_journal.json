@@ -397,15 +397,36 @@
     {
       "idx": 56,
       "version": "7",
-      "when": 1797180764561,
-      "tag": "0056_chat_credit_period",
+      "when": 1797383478442,
+      "tag": "0056_owner_surfaced",
       "breakpoints": true
     },
     {
       "idx": 57,
       "version": "7",
-      "when": 1797300415067,
-      "tag": "0057_email_auth_and_workspaces",
+      "when": 1797408053045,
+      "tag": "0057_check_in_schedule",
+      "breakpoints": true
+    },
+    {
+      "idx": 58,
+      "version": "7",
+      "when": 1797446702415,
+      "tag": "0058_autopilot",
+      "breakpoints": true
+    },
+    {
+      "idx": 59,
+      "version": "7",
+      "when": 1797468763296,
+      "tag": "0059_chat_credit_period",
+      "breakpoints": true
+    },
+    {
+      "idx": 60,
+      "version": "7",
+      "when": 1797468763297,
+      "tag": "0060_email_auth_and_workspaces",
       "breakpoints": true
     }
   ]

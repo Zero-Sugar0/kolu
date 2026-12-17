@@ -3,11 +3,21 @@
 import type { UseChatHelpers } from "@ai-sdk/react";
 import { format, isToday } from "date-fns";
 import { useCallback, useState } from "react";
+import { AutopilotCards } from "@/components/autopilot/autopilot-cards";
+import {
+  AnsweredQuestionnaire,
+  PendingQuestionnaire,
+} from "@/components/chat/agent-questionnaire";
+import type { AutopilotStatus } from "@/lib/autopilot/status";
 import type { DashboardData } from "@/lib/dashboard/types";
 import type { Vote } from "@/lib/db/schema";
 import { EVENT_UPDATE_PART } from "@/lib/events/card-rules";
 import { agentFileName, isImageFile } from "@/lib/files/agent-file-view";
 import { MISSION_UPDATE_PART } from "@/lib/missions/card-rules";
+import type {
+  AgentQuestion,
+  QuestionAnswer,
+} from "@/lib/questionnaire/answers";
 import type { ChatMessage } from "@/lib/types";
 import { cn, sanitizeText } from "@/lib/utils";
 import { MessageContent, MessageResponse } from "../ai-elements/message";
@@ -163,6 +173,7 @@ function ToolApprovalActions({
 // Messages loaded from the database keep their stored time.
 const PurePreviewMessage = ({
   addToolApprovalResponse,
+  addToolResult,
   sendMessage,
   chatId,
   message,
@@ -176,6 +187,7 @@ const PurePreviewMessage = ({
   isLatestMissionUpdate = false,
 }: {
   addToolApprovalResponse: UseChatHelpers<ChatMessage>["addToolApprovalResponse"];
+  addToolResult: UseChatHelpers<ChatMessage>["addToolResult"];
   sendMessage?: UseChatHelpers<ChatMessage>["sendMessage"];
   chatId: string;
   message: ChatMessage;
@@ -314,10 +326,53 @@ const PurePreviewMessage = ({
       );
     }
 
+    if (type === "tool-askQuestionnaire") {
+      const questionnaire = part.input as {
+        questions: AgentQuestion[];
+        title?: string;
+      };
+      if (part.state === "output-available") {
+        const output = part.output as { answers: QuestionAnswer[] };
+        return (
+          <div className="w-full min-w-0 max-w-full" key={part.toolCallId}>
+            <AnsweredQuestionnaire
+              answers={output.answers}
+              title={questionnaire.title}
+            />
+          </div>
+        );
+      }
+      return (
+        <div className="w-full min-w-0 max-w-full" key={part.toolCallId}>
+          <PendingQuestionnaire
+            addToolResult={addToolResult}
+            questions={questionnaire.questions}
+            title={questionnaire.title}
+            toolCallId={part.toolCallId}
+          />
+        </div>
+      );
+    }
+
     if (type === "tool-delegate") {
       return (
         <div key={key}>
           <SubagentRun part={part as unknown as SubagentPart} />
+        </div>
+      );
+    }
+
+    if (
+      (type === "tool-autopilotStatus" || type === "tool-autopilotCreate") &&
+      part.state === "output-available"
+    ) {
+      return (
+        <div className="w-full min-w-0 max-w-full" key={part.toolCallId}>
+          <AutopilotCards
+            autopilots={
+              (part.output as { autopilots: AutopilotStatus[] }).autopilots
+            }
+          />
         </div>
       );
     }

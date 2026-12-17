@@ -11,6 +11,8 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { AgentSampleButton } from "@/components/voice/agent-sample-button";
 import { AgentTalkPanel } from "@/components/voice/agent-talk-panel";
+import { GreetingPlayButton } from "@/components/voice/greeting-play-button";
+import { TestCallButton } from "@/components/voice/test-call-button";
 import { useVoiceRefresh } from "@/components/voice/use-voice-refresh";
 import { AgentGlyph } from "@/components/voice/voice-icons";
 import { VoicePicker } from "@/components/voice/voice-picker";
@@ -337,7 +339,10 @@ function AgentEditor({
       </div>
 
       <div className="flex flex-col gap-1.5">
-        <Label htmlFor="agent-greeting">Greeting</Label>
+        <div className="flex items-center justify-between gap-2">
+          <Label htmlFor="agent-greeting">Greeting</Label>
+          <GreetingPlayButton greeting={draft.greeting} voice={draft.voice} />
+        </div>
         <Textarea
           id="agent-greeting"
           maxLength={500}
@@ -421,6 +426,14 @@ function AgentEditor({
           Cancel
         </Button>
       </div>
+      {agentId ? (
+        <div className="mt-4 flex flex-col gap-2">
+          <p className="text-muted-foreground text-xs">
+            Test this agent on a real phone call, with its own apps and tools.
+          </p>
+          <TestCallButton defaultAgentId={agentId} />
+        </div>
+      ) : null}
       {agentId ? (
         <AgentTalkPanel
           agentId={agentId}

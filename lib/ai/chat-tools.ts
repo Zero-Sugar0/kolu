@@ -6,6 +6,7 @@ import type { UserType } from "@/app/(auth)/auth";
 import { toolsForUserType } from "@/lib/ai/guest-tools";
 import type { SubagentProviderOptions } from "@/lib/ai/subagents/agents";
 import { createApprovalTools } from "@/lib/ai/tools/approvals";
+import { createAutopilotTools } from "@/lib/ai/tools/autopilot";
 import { createBusinessTools } from "@/lib/ai/tools/business";
 import { createCalendarTools } from "@/lib/ai/tools/calendar";
 import {
@@ -25,6 +26,8 @@ import { createMeetingTools } from "@/lib/ai/tools/meetings";
 import { createMemoryFileTools } from "@/lib/ai/tools/memory-files";
 import { createMissionTools } from "@/lib/ai/tools/missions";
 import { createOwnerNotifyTools } from "@/lib/ai/tools/owner-notify";
+import { createPdfDocumentTool } from "@/lib/ai/tools/pdf-document";
+import { askQuestionnaireTool } from "@/lib/ai/tools/questionnaire";
 import { createReachTools } from "@/lib/ai/tools/reach";
 import { createReportTools } from "@/lib/ai/tools/report";
 import { requestSuggestions } from "@/lib/ai/tools/request-suggestions";
@@ -78,11 +81,14 @@ export function buildChatTools({
 
   const tools: ToolSet = {
     createDocument: createDocument({ dataStream, modelId, session }),
+    createPdfDocument: createPdfDocumentTool({ dataStream, userId }),
     editDocument: editDocument({ dataStream, session }),
     sendFile: createSendFileTool({ dataStream, userId }),
     sheetSetCells: sheetSetCells({ dataStream, session }),
     ...createKnowledgeTools(userId),
     ...createConversationTools(userId),
+    ...createAutopilotTools(userId),
+    askQuestionnaire: askQuestionnaireTool,
     ...createDashboardTools(userId),
     ...createApprovalTools(userId),
     ...createFollowupTools(userId),

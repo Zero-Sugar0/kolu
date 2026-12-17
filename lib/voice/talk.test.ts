@@ -30,9 +30,17 @@ const config: CallConfig = {
 };
 
 describe("buildTalkSettings", () => {
-  it("never gives the talk test any tools", () => {
+  it("never gives the talk test any tools: no functions anywhere in the message", () => {
     const settings = buildTalkSettings(config);
-    assert.deepEqual(settings.agent.functions, []);
+    assert.equal("functions" in settings.agent, false);
+    assert.equal("functions" in settings.agent.think, false);
+    assert.doesNotMatch(JSON.stringify(settings), /"functions"/);
+  });
+
+  it("uses the API's field names: think_live, not thinkLive", () => {
+    const settings = buildTalkSettings(config);
+    assert.equal("thinkLive" in settings.agent, false);
+    assert.deepEqual(settings.agent.think_live, config.thinkLive);
   });
 
   it("drops the call-only transfer number", () => {
@@ -44,7 +52,8 @@ describe("buildTalkSettings", () => {
     const settings = buildTalkSettings(config);
     assert.equal(settings.agent.greeting, config.greeting);
     assert.deepEqual(settings.agent.speak, config.speak);
-    assert.deepEqual(settings.agent.think, config.think);
+    assert.equal(settings.agent.think.prompt, config.think.prompt);
+    assert.deepEqual(settings.agent.think.provider, config.think.provider);
   });
 
   it("uses 16 kHz linear audio both ways", () => {
@@ -54,8 +63,10 @@ describe("buildTalkSettings", () => {
       encoding: "linear16",
       sample_rate: TALK_SAMPLE_RATE,
     });
-    assert.equal(settings.audio.output.encoding, "linear16");
-    assert.equal(settings.audio.output.sample_rate, TALK_SAMPLE_RATE);
+    assert.deepEqual(settings.audio.output, {
+      encoding: "linear16",
+      sample_rate: TALK_SAMPLE_RATE,
+    });
   });
 });
 

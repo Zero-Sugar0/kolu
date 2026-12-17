@@ -109,6 +109,7 @@ export type DashboardData = {
 };
 
 export const DASHBOARD_SECTIONS = [
+  "autopilot",
   "spend",
   "calls",
   "conversations",
