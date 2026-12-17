@@ -11,15 +11,19 @@ import { listKnowledge } from "@/lib/knowledge/store";
 import { listPendingApprovals } from "@/lib/missions/store";
 import { getWorkbookData } from "@/lib/workbook/queries";
 
-const TABS: WorkbookTab[] = [
-  "tasks",
-  "plans",
-  "calendar",
-  "memory",
-  "knowledge",
-  "activity",
-  "followups",
-];
+// Every tab, checked against the WorkbookTab type: a tab missing here is a compile error, so a tab
+// link can never fall back to Tasks again.
+const TAB_IDS = {
+  activity: true,
+  autopilot: true,
+  calendar: true,
+  followups: true,
+  knowledge: true,
+  memory: true,
+  plans: true,
+  tasks: true,
+} as const satisfies Record<WorkbookTab, true>;
+const TABS = Object.keys(TAB_IDS) as WorkbookTab[];
 
 export default async function Page({
   searchParams,
