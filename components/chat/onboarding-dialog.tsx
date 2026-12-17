@@ -317,10 +317,13 @@ export function OnboardingDialog({ initial }: { initial: OnboardingInitial }) {
   const [week, setWeek] = useState<WeekHours>(() =>
     parseWeekHours(initial.hours)
   );
+  // The hours the server holds. Empty until the owner presses Next on the hours
+  // step, which confirms them; changing a day alone saves nothing.
+  const [hoursSaved, setHoursSaved] = useState(initial.hours);
   const missing = missingSetup({
     currency,
     description: businessDescription,
-    hours: serializeWeekHours(week),
+    hours: hoursSaved,
     industry,
     name: businessName,
     timeZone,
@@ -384,6 +387,9 @@ export function OnboardingDialog({ initial }: { initial: OnboardingInitial }) {
     if (ok) {
       if (step === "knowledge" && body) {
         setNotesSaved(true);
+      }
+      if (step === "hours") {
+        setHoursSaved(serializeWeekHours(week));
       }
       next();
     }
@@ -725,6 +731,12 @@ export function OnboardingDialog({ initial }: { initial: OnboardingInitial }) {
 
           {step === "hours" ? (
             <div className="flex flex-col gap-4">
+              {hoursSaved ? null : (
+                <p className="text-muted-foreground text-sm">
+                  These are starting hours. Change them or press Next to confirm
+                  them as your working hours.
+                </p>
+              )}
               <div className="flex flex-col gap-2">
                 <Label>Time zone</Label>
                 <Select onValueChange={setTimeZone} value={timeZone}>
