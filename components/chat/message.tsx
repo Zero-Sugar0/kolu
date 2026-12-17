@@ -50,6 +50,7 @@ import { MissionCard } from "./mission-card";
 import { OwnerApprovalCard } from "./owner-approval";
 import { PageMessage } from "./page-view";
 import { PreviewAttachment } from "./preview-attachment";
+import { RenderBoundary } from "./render-boundary";
 import { type SubagentPart, SubagentRun } from "./subagent-run";
 import { ChartResult, DiagramResult } from "./visualization-results";
 import { Weather } from "./weather";
@@ -388,10 +389,12 @@ const PurePreviewMessage = ({
       }
       return (
         <div className="w-full min-w-0 max-w-full" key={part.toolCallId}>
-          <PageMessage
-            page={part.output as PageData}
-            sendMessage={sendMessage}
-          />
+          <RenderBoundary label="This page">
+            <PageMessage
+              page={part.output as PageData}
+              sendMessage={sendMessage}
+            />
+          </RenderBoundary>
         </div>
       );
     }
