@@ -3,6 +3,7 @@ import "server-only";
 import type { UIMessageStreamWriter } from "ai";
 import { tool } from "ai";
 import { z } from "zod";
+import { parseAgentBlocks } from "@/lib/documents/block-schema";
 import {
   type DocumentModel,
   LIMITS,
@@ -11,76 +12,6 @@ import {
 import { renderDocumentPdf } from "@/lib/documents/pdf-engine";
 import { type StoredAgentFile, storeAgentFile } from "@/lib/files/agent-files";
 import type { ChatMessage } from "@/lib/types";
-
-const text = z.string().min(1).max(LIMITS.textChars);
-const align = z.enum(["left", "center", "right"]).optional();
-
-// The blocks a document can contain. This mirrors the document model exactly, so anything the
-// agent describes can be drawn.
-const blockSchema = z.discriminatedUnion("kind", [
-  z.object({
-    kind: z.literal("heading"),
-    level: z.union([z.literal(1), z.literal(2), z.literal(3)]),
-    text,
-  }),
-  z.object({ kind: z.literal("paragraph"), text }),
-  z.object({
-    items: z.array(text).min(1).max(100),
-    kind: z.literal("bullets"),
-  }),
-  z.object({
-    caption: z.string().max(200).optional(),
-    columns: z
-      .array(z.object({ align, label: z.string().min(1).max(80) }))
-      .min(1)
-      .max(LIMITS.columns),
-    kind: z.literal("table"),
-    rows: z.array(z.array(z.string().max(LIMITS.cellChars))).max(LIMITS.rows),
-  }),
-  z.object({
-    chart: z.enum(["bar", "line", "donut"]),
-    kind: z.literal("chart"),
-    points: z
-      .array(z.object({ label: z.string().max(80), value: z.number() }))
-      .min(1)
-      .max(LIMITS.points),
-    title: z.string().min(1).max(160),
-    unit: z.string().max(12).optional(),
-  }),
-  z.object({
-    kind: z.literal("callout"),
-    text,
-    tone: z.enum(["info", "warning", "success"]),
-  }),
-  z.object({
-    items: z
-      .array(
-        z.object({ label: z.string().max(80), value: z.string().max(400) })
-      )
-      .min(1)
-      .max(40),
-    kind: z.literal("keyValues"),
-  }),
-  z.object({
-    items: z
-      .array(
-        z.object({
-          label: z.string().max(80),
-          strong: z.boolean().optional(),
-          value: z.string().max(80),
-        })
-      )
-      .min(1)
-      .max(20),
-    kind: z.literal("totals"),
-  }),
-  z.object({
-    kind: z.literal("signature"),
-    name: z.string().min(1).max(120),
-    title: z.string().max(120).optional(),
-  }),
-  z.object({ kind: z.literal("pageBreak") }),
-]);
 
 function fileNameFor(title: string) {
   const base = title
@@ -104,12 +35,18 @@ export function createPdfDocumentTool({
 }) {
   return tool({
     description:
-      "Make a polished PDF document and send it to the person: a report, an invoice or a letter. Use it when the person asks for a document file to keep, print, email or share. Describe the document as blocks, in order: headings, paragraphs, bullet lists, tables (with column alignment), charts (bar, line or donut, drawn as vector graphics), callouts, key-value details (for example an invoice number and due date), totals, and a signature. Use kind 'report' for analysis, 'invoice' for billing (add keyValues for the details and totals for the amounts), and 'letter' for correspondence. accent is a hex colour such as #1e3a5f. Amounts and figures are text in the cells you write, so format them yourself. The PDF is attached to the reply, and the result includes its url.",
+      "Make a polished PDF document and send it to the person: a report, an invoice or a letter. Use it when the person asks for a document file to keep, print, email or share. The document is a list of blocks, drawn in order. Each block has a kind and these fields: heading (level 1, 2 or 3, and text); paragraph (text); bullets (items, a list of text); table (columns, each {label, align?} where align is left, center or right, rows, a list of rows with one cell per column, and an optional caption); chart (chart: bar, line or donut; points, each {label, value}; title; optional unit); callout (text and tone: info, warning or success); keyValues (items, each {label, value}, for example an invoice number and due date); totals (items, each {label, value, strong?}); signature (name and an optional title); pageBreak. Put the footer in the footer field, not as a block. Use kind 'report' for analysis, 'invoice' for billing and 'letter' for correspondence. accent is a hex colour such as #1e3a5f. Write amounts and figures as text, formatted as you want them shown. The PDF is attached to the reply, and the result includes its url.",
     execute: async (input) => {
+      const parsed = parseAgentBlocks(input.blocks, input.footer);
+      if (parsed.errors.length > 0) {
+        throw new Error(
+          `Fix these blocks and try again: ${parsed.errors.join(" ")}`
+        );
+      }
       const doc: DocumentModel = {
         accent: input.accent,
-        blocks: input.blocks,
-        footer: input.footer,
+        blocks: parsed.blocks,
+        footer: parsed.footer,
         kind: input.kind,
         title: input.title,
       };
@@ -137,7 +74,10 @@ export function createPdfDocumentTool({
       accent: z
         .string()
         .regex(/^#[0-9a-fA-F]{6}$/, "Use a hex colour such as #1e3a5f."),
-      blocks: z.array(blockSchema).min(1).max(LIMITS.blocks),
+      blocks: z
+        .array(z.record(z.string(), z.unknown()))
+        .min(1)
+        .max(LIMITS.blocks),
       footer: z.string().max(200).optional(),
       kind: z.enum(["report", "invoice", "letter"]),
       title: z.string().min(1).max(LIMITS.titleChars),
