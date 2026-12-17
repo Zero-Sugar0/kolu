@@ -19,6 +19,8 @@ export type StatusTouch = {
 };
 
 export type AutopilotStatus = {
+  budgetCents: number;
+  spentCents: number;
   kind: string;
   lastReport: string | null;
   counts: {
@@ -53,6 +55,8 @@ export type AutopilotStatus = {
 // Works out the counts, the progress, the messages sent, the replies, and the next checks due.
 export function summarizeAutopilot(input: {
   autopilot: {
+    budgetCents: number;
+    spentCents: number;
     kind: string;
     lastReport: string | null;
     goal: string;
@@ -105,6 +109,7 @@ export function summarizeAutopilot(input: {
       ? Math.min(100, Math.round((won / autopilot.target) * 100))
       : 0;
   return {
+    budgetCents: autopilot.budgetCents,
     counts: {
       contacted: byStatus("contacted"),
       doNotContact: byStatus("do_not_contact"),
@@ -125,6 +130,7 @@ export function summarizeAutopilot(input: {
     remaining: goalProgress(autopilot.target, won).remaining,
     replies: touches.filter((touch) => touch.replyAt).length,
     sent: touches.length,
+    spentCents: autopilot.spentCents,
     status: autopilot.status,
     target: autopilot.target,
     topLeads: [...leads]

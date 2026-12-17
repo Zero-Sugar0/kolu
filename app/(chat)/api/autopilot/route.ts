@@ -5,6 +5,7 @@ import { createAutopilot } from "@/lib/autopilot/store";
 
 // Creates an autopilot goal from the workbook. Owner only.
 const bodySchema = z.object({
+  budgetDollars: z.number().positive().max(10_000).default(5),
   channels: z.array(z.string().min(1).max(40)).max(6).default([]),
   deadline: z
     .string()
@@ -38,6 +39,7 @@ export async function POST(request: Request) {
   }
   const input = parsed.data;
   const id = await createAutopilot(session.user.id, {
+    budgetCents: Math.round(input.budgetDollars * 100),
     channels: input.channels,
     deadline: input.deadline ? new Date(`${input.deadline}T23:59:59Z`) : null,
     goal: input.goal,

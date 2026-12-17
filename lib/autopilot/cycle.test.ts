@@ -4,6 +4,7 @@ import { nextStage } from "@/lib/autopilot/cycle";
 import type { AutopilotStatus } from "@/lib/autopilot/status";
 
 const base: AutopilotStatus = {
+  budgetCents: 500,
   counts: {
     contacted: 0,
     doNotContact: 0,
@@ -24,6 +25,7 @@ const base: AutopilotStatus = {
   remaining: 15,
   replies: 0,
   sent: 0,
+  spentCents: 0,
   status: "active",
   target: 15,
   topLeads: [],

@@ -2,10 +2,12 @@ import { tool } from "ai";
 import { z } from "zod";
 import {
   addLeads,
+  recordReply,
   recordTouch,
   setLeadScore,
   setLeadStatus,
 } from "@/lib/autopilot/store";
+import { notifyOwnerNow } from "@/lib/owner/notify";
 
 // The tools a cycle of the lead loop uses to keep its own record: leads found, scored, their status,
 // and messages sent. A send is refused by the store if the contact rules forbid it.
@@ -30,6 +32,25 @@ export function createAutopilotCycleTools(userId: string, autopilotId: string) {
           )
           .min(1)
           .max(100),
+      }),
+    }),
+    autopilotRecordReply: tool({
+      description:
+        "Record a reply a lead sent to a message the autopilot sent. Give the reply's text. The lead is marked replied and the owner is told at once, so they can take the conversation from there.",
+      execute: async ({ leadId, text }) => {
+        const result = await recordReply(userId, { leadId, text });
+        if (!result.ok) {
+          return { error: result.reason };
+        }
+        await notifyOwnerNow({
+          text: `${result.name} replied to the autopilot's message.`,
+          userId,
+        });
+        return { recorded: true, status: "replied" };
+      },
+      inputSchema: z.object({
+        leadId: z.string().uuid(),
+        text: z.string().min(1).max(4000),
       }),
     }),
     autopilotRecordSend: tool({

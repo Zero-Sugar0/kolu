@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, desc, eq, inArray } from "drizzle-orm";
+import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import {
   contactDecision,
   type LeadStatus,
@@ -17,6 +17,7 @@ import { autopilot, autopilotLead, autopilotTouch } from "@/lib/db/schema";
 // the owner's own rows.
 
 export type CreateAutopilotInput = {
+  budgetCents?: number;
   channels: string[];
   kind: string;
   deadline: Date | null;
@@ -33,6 +34,7 @@ export async function createAutopilot(
   const [row] = await db
     .insert(autopilot)
     .values({
+      budgetCents: input.budgetCents ?? 0,
       channels: input.channels,
       deadline: input.deadline,
       goal: input.goal,
@@ -105,11 +107,13 @@ export async function loadAutopilotStatuses(
     const ownIds = new Set(own.map((lead) => lead.id));
     return summarizeAutopilot({
       autopilot: {
+        budgetCents: row.budgetCents,
         goal: row.goal,
         id: row.id,
         kind: row.kind,
         lastReport: row.lastReport,
         name: row.name,
+        spentCents: row.spentCents,
         status: row.status,
         target: row.target,
       },
@@ -303,10 +307,107 @@ export async function markAutopilotRun(
 export async function setAutopilotStatus(
   userId: string,
   autopilotId: string,
-  status: "active" | "paused" | "stopped"
+  status: "active" | "paused" | "stopped" | "completed"
 ) {
   await db
     .update(autopilot)
     .set({ status, updatedAt: new Date() })
     .where(and(eq(autopilot.id, autopilotId), eq(autopilot.userId, userId)));
+}
+
+// Adds the cost of a run to what the autopilot has spent so far.
+export async function addSpend(
+  userId: string,
+  autopilotId: string,
+  cents: number
+) {
+  if (cents <= 0) {
+    return;
+  }
+  await db
+    .update(autopilot)
+    .set({
+      spentCents: sql`${autopilot.spentCents} + ${cents}`,
+      updatedAt: new Date(),
+    })
+    .where(and(eq(autopilot.id, autopilotId), eq(autopilot.userId, userId)));
+}
+
+// Records a reply from a lead to the latest message sent to it, and marks the lead as replied.
+export async function recordReply(
+  userId: string,
+  input: { leadId: string; replyAt?: Date; text: string }
+): Promise<{ ok: true; name: string } | { ok: false; reason: string }> {
+  const [lead] = await db
+    .select({ id: autopilotLead.id, name: autopilotLead.name })
+    .from(autopilotLead)
+    .where(
+      and(eq(autopilotLead.id, input.leadId), eq(autopilotLead.userId, userId))
+    )
+    .limit(1);
+  if (!lead) {
+    return { ok: false, reason: "No lead has that id." };
+  }
+  const [latest] = await db
+    .select({ id: autopilotTouch.id })
+    .from(autopilotTouch)
+    .where(
+      and(eq(autopilotTouch.leadId, lead.id), eq(autopilotTouch.userId, userId))
+    )
+    .orderBy(desc(autopilotTouch.sentAt))
+    .limit(1);
+  if (!latest) {
+    return { ok: false, reason: "No message has been sent to this lead yet." };
+  }
+  const replyAt = input.replyAt ?? new Date();
+  await db
+    .update(autopilotTouch)
+    .set({ replyAt, replyText: input.text.slice(0, 4000) })
+    .where(eq(autopilotTouch.id, latest.id));
+  await db
+    .update(autopilotLead)
+    .set({ status: "replied", updatedAt: replyAt })
+    .where(eq(autopilotLead.id, lead.id));
+  return { name: lead.name, ok: true };
+}
+
+// Every lead of one autopilot, with the fields the owner can change.
+export function loadAutopilotLeads(userId: string, autopilotId: string) {
+  return db
+    .select({
+      company: autopilotLead.company,
+      email: autopilotLead.email,
+      id: autopilotLead.id,
+      name: autopilotLead.name,
+      score: autopilotLead.score,
+      source: autopilotLead.source,
+      status: autopilotLead.status,
+      title: autopilotLead.title,
+    })
+    .from(autopilotLead)
+    .where(
+      and(
+        eq(autopilotLead.userId, userId),
+        eq(autopilotLead.autopilotId, autopilotId)
+      )
+    )
+    .orderBy(desc(autopilotLead.score))
+    .limit(500);
+}
+
+// The owner's edits to a lead. Only the fields given are changed.
+export async function updateLeadDetails(
+  userId: string,
+  leadId: string,
+  fields: {
+    company?: string | null;
+    email?: string | null;
+    name?: string;
+    title?: string | null;
+  }
+) {
+  await db
+    .update(autopilotLead)
+    .set({ ...fields, updatedAt: new Date() })
+    .where(and(eq(autopilotLead.id, leadId), eq(autopilotLead.userId, userId)));
 }
