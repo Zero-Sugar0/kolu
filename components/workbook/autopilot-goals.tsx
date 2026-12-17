@@ -13,12 +13,15 @@ import {
   isWatchKind,
   KIND_LABELS,
 } from "@/lib/autopilot/kinds";
+import { AUTOPILOT_SOURCES, DEFAULT_SOURCES } from "@/lib/autopilot/sources";
 import type { AutopilotStatus } from "@/lib/autopilot/status";
 
 // The goals page in the workbook: set a goal with its budget, run an autopilot now, pause, resume or
 // stop it, see what it has spent, work its leads, and read a watch's latest report.
 
 const CHANNELS = ["email", "linkedin"] as const;
+// Only email sends today. LinkedIn is shown so the owner knows it is coming, but cannot be chosen yet.
+const USABLE_CHANNELS = new Set<string>(["email"]);
 
 function dollars(cents: number): string {
   return `$${(cents / 100).toFixed(2)}`;
@@ -40,6 +43,7 @@ export function AutopilotGoals({
   const [budget, setBudget] = useState("5");
   const [deadline, setDeadline] = useState("");
   const [channels, setChannels] = useState<string[]>(["email"]);
+  const [sources, setSources] = useState<string[]>([...DEFAULT_SOURCES]);
   const [titles, setTitles] = useState("");
 
   const onFieldChange = useCallback(
@@ -75,6 +79,21 @@ export function AutopilotGoals({
     []
   );
 
+  const onSourceChange = useCallback(
+    (event: React.ChangeEvent<HTMLInputElement>) => {
+      const { source } = event.currentTarget.dataset;
+      if (!source) {
+        return;
+      }
+      setSources((current) =>
+        current.includes(source)
+          ? current.filter((item) => item !== source)
+          : [...current, source]
+      );
+    },
+    []
+  );
+
   const onChannelChange = useCallback(
     (event: React.ChangeEvent<HTMLInputElement>) => {
       const { channel } = event.currentTarget.dataset;
@@ -104,6 +123,7 @@ export function AutopilotGoals({
           kind,
           name,
           profile: {
+            sources,
             titles: titles
               .split(",")
               .map((item) => item.trim())
@@ -130,7 +150,18 @@ export function AutopilotGoals({
       setTitles("");
       router.refresh();
     },
-    [budget, channels, deadline, goal, kind, name, router, target, titles]
+    [
+      budget,
+      channels,
+      deadline,
+      goal,
+      kind,
+      name,
+      router,
+      sources,
+      target,
+      titles,
+    ]
   );
 
   const setStatus = useCallback(
@@ -280,6 +311,28 @@ export function AutopilotGoals({
             />
           </div>
         </div>
+        <fieldset className="flex flex-col gap-2 text-xs">
+          <legend className="mb-1 text-muted-foreground">
+            What the goal may use to find and check information
+          </legend>
+          <div className="flex flex-wrap gap-x-4 gap-y-2">
+            {AUTOPILOT_SOURCES.map((source) => (
+              <label
+                className="flex items-center gap-1.5"
+                key={source.id}
+                title={source.description}
+              >
+                <input
+                  checked={sources.includes(source.id)}
+                  data-source={source.id}
+                  onChange={onSourceChange}
+                  type="checkbox"
+                />
+                {source.label}
+              </label>
+            ))}
+          </div>
+        </fieldset>
         <fieldset className="flex flex-wrap gap-3 text-xs">
           <legend className="mb-1 text-muted-foreground">
             Channels the business allows
@@ -289,10 +342,11 @@ export function AutopilotGoals({
               <input
                 checked={channels.includes(channel)}
                 data-channel={channel}
+                disabled={!USABLE_CHANNELS.has(channel)}
                 onChange={onChannelChange}
                 type="checkbox"
               />
-              {channel === "email" ? "Email" : "LinkedIn"}
+              {channel === "email" ? "Email" : "LinkedIn (coming soon)"}
             </label>
           ))}
         </fieldset>

@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { auth } from "@/app/(auth)/auth";
 import { AUTOPILOT_KINDS } from "@/lib/autopilot/kinds";
+import { normalizeSources } from "@/lib/autopilot/sources";
 import { createAutopilot } from "@/lib/autopilot/store";
 
 // Creates an autopilot goal from the workbook. Owner only.
@@ -19,6 +20,7 @@ const bodySchema = z.object({
     .object({
       industries: z.array(z.string().max(80)).max(10).optional(),
       locations: z.array(z.string().max(80)).max(10).optional(),
+      sources: z.array(z.string().max(40)).max(10).optional(),
       titles: z.array(z.string().max(80)).max(15).optional(),
     })
     .default({}),
@@ -45,7 +47,10 @@ export async function POST(request: Request) {
     goal: input.goal,
     kind: input.kind,
     name: input.name,
-    profile: input.profile,
+    profile: {
+      ...input.profile,
+      sources: normalizeSources(input.profile.sources),
+    },
     target: input.target,
   });
   return Response.json({ id }, { status: 201 });

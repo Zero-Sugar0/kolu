@@ -1,6 +1,7 @@
 import { tool } from "ai";
 import { z } from "zod";
 import { AUTOPILOT_KINDS } from "@/lib/autopilot/kinds";
+import { normalizeSources } from "@/lib/autopilot/sources";
 import { createAutopilot, loadAutopilotStatuses } from "@/lib/autopilot/store";
 
 // Autopilot tools: the agent sets a goal for a business, and reports on the goals it is working toward.
@@ -12,6 +13,13 @@ const profileSchema = z.object({
   seniorities: z.array(z.string().max(40)).max(8).optional(),
   sizeMax: z.number().int().min(1).max(1_000_000).optional(),
   sizeMin: z.number().int().min(1).max(1_000_000).optional(),
+  sources: z
+    .array(z.string().max(40))
+    .max(10)
+    .optional()
+    .describe(
+      "Sources the goal may use: enrichment, company, people, seo, signals."
+    ),
   titles: z.array(z.string().max(80)).max(15).optional(),
 });
 
@@ -30,7 +38,10 @@ export function createAutopilotTools(userId: string) {
           goal: input.goal,
           kind: input.kind ?? "leads",
           name: input.name,
-          profile: input.profile ?? {},
+          profile: {
+            ...(input.profile ?? {}),
+            sources: normalizeSources(input.profile?.sources),
+          },
           target: input.target,
         });
         return { autopilots: await loadAutopilotStatuses(userId, id) };
