@@ -1,6 +1,6 @@
 "use client";
 
-import { Mic, MicOff, PhoneOff } from "lucide-react";
+import { AlertTriangle, Mic, MicOff, PhoneOff } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import {
@@ -15,15 +15,16 @@ import {
   int16ToFloat,
   parseTalkEvent,
   TALK_SAMPLE_RATE,
+  type TalkFunctionCall,
 } from "@/lib/voice/talk";
 
-// Talk to an agent in the browser, with the microphone and speakers, before any call.
-// It runs the agent's own call configuration without tools, so nothing it says can
-// change the business's data. Audio goes to Deepgram over a WebSocket that uses a
-// short-lived token from the server, the same way voice input in chat does.
+// Talk to an agent in the browser, with the microphone and speakers. The agent runs
+// its own call configuration with its real tools, so its actions are real. The owner
+// confirms that before the test starts. Audio goes to Deepgram over a WebSocket that
+// uses a short-lived token from the server, the same way voice input in chat does.
 
 type Line = { role: "user" | "assistant"; text: string };
-type Status = "idle" | "starting" | "live";
+type Status = "idle" | "confirming" | "starting" | "live";
 
 // Turns microphone frames into messages for the page. Runs on the audio thread.
 const MIC_WORKLET = `
@@ -38,6 +39,7 @@ registerProcessor("mic-to-pcm", MicToPcm);
 `;
 
 type Session = {
+  callId: string;
   context: AudioContext;
   micTrack: MediaStreamTrack;
   nextStart: number;
@@ -63,11 +65,12 @@ export function AgentTalkPanel({
   const session = useRef<Session | null>(null);
   const mutedRef = useRef(false);
 
+  // Ends the test on the page, and closes its call record on the server.
   const stop = useCallback(() => {
     const { current } = session;
     session.current = null;
     if (current) {
-      const { context, micTrack, socket, sources } = current;
+      const { callId, context, micTrack, socket, sources } = current;
       socket.onclose = null;
       socket.onerror = null;
       socket.onmessage = null;
@@ -77,9 +80,14 @@ export function AgentTalkPanel({
         source.stop();
       }
       context.close().catch(() => undefined);
+      fetch(`/api/voice/agents/${agentId}/talk/end`, {
+        body: JSON.stringify({ callId }),
+        headers: { "Content-Type": "application/json" },
+        method: "POST",
+      }).catch(() => undefined);
     }
     setStatus("idle");
-  }, []);
+  }, [agentId]);
 
   // Closing the panel ends the test, and so does leaving the page.
   useEffect(() => {
@@ -88,6 +96,15 @@ export function AgentTalkPanel({
     }
   }, [open, stop]);
   useEffect(() => stop, [stop]);
+
+  const handleOpenChange = useCallback(
+    (value: boolean) => {
+      if (!value) {
+        onClose();
+      }
+    },
+    [onClose]
+  );
 
   const interrupt = useCallback(() => {
     const { current } = session;
@@ -106,18 +123,15 @@ export function AgentTalkPanel({
     if (!current) {
       return;
     }
+    const { context } = current;
     const usable = buffer.byteLength - (buffer.byteLength % 2);
     const samples = int16ToFloat(new Int16Array(buffer.slice(0, usable)));
-    const audio = current.context.createBuffer(
-      1,
-      samples.length,
-      TALK_SAMPLE_RATE
-    );
+    const audio = context.createBuffer(1, samples.length, TALK_SAMPLE_RATE);
     audio.copyToChannel(samples, 0);
-    const source = current.context.createBufferSource();
+    const source = context.createBufferSource();
     source.buffer = audio;
-    source.connect(current.context.destination);
-    const startAt = Math.max(current.context.currentTime, current.nextStart);
+    source.connect(context.destination);
+    const startAt = Math.max(context.currentTime, current.nextStart);
     source.start(startAt);
     current.nextStart = startAt + audio.duration;
     current.sources.push(source);
@@ -130,6 +144,54 @@ export function AgentTalkPanel({
     };
   }, []);
 
+  // Runs the agent's tool on the server, then returns the result to the agent. Every
+  // request gets an answer, even a failed one, so the agent is never left waiting.
+  const answerCalls = useCallback(
+    (calls: TalkFunctionCall[]) => {
+      const { current } = session;
+      if (!current) {
+        return;
+      }
+      const answer = async (call: TalkFunctionCall) => {
+        let content = "The tool could not run.";
+        try {
+          const response = await fetch(
+            `/api/voice/agents/${agentId}/talk/tool`,
+            {
+              body: JSON.stringify({
+                arguments: call.arguments,
+                callId: current.callId,
+                name: call.name,
+              }),
+              headers: { "Content-Type": "application/json" },
+              method: "POST",
+            }
+          );
+          const body = (await response.json().catch(() => null)) as {
+            message?: string;
+          } | null;
+          if (body?.message) {
+            content = body.message;
+          }
+        } catch {
+          content = "The tool could not run.";
+        }
+        if (current.socket.readyState === WebSocket.OPEN) {
+          current.socket.send(
+            JSON.stringify({
+              content,
+              id: call.id,
+              name: call.name,
+              type: "FunctionCallResponse",
+            })
+          );
+        }
+      };
+      Promise.all(calls.map(answer));
+    },
+    [agentId]
+  );
+
   const start = useCallback(async () => {
     setStatus("starting");
     setError(null);
@@ -139,12 +201,21 @@ export function AgentTalkPanel({
         method: "POST",
       });
       const body = (await response.json().catch(() => null)) as {
+        callId?: string;
         error?: string;
         settings?: unknown;
         token?: string;
         url?: string;
       } | null;
-      if (!(response.ok && body?.token && body.url && body.settings)) {
+      if (
+        !(
+          response.ok &&
+          body?.callId &&
+          body.token &&
+          body.url &&
+          body.settings
+        )
+      ) {
         throw new Error(body?.error ?? "The live test could not start.");
       }
 
@@ -185,6 +256,7 @@ export function AgentTalkPanel({
       const socket = new WebSocket(body.url, ["bearer", body.token]);
       socket.binaryType = "arraybuffer";
       const current: Session = {
+        callId: body.callId,
         context,
         micTrack,
         nextStart: 0,
@@ -219,6 +291,8 @@ export function AgentTalkPanel({
           ]);
         } else if (parsed.kind === "interrupt") {
           interrupt();
+        } else if (parsed.kind === "functionCall") {
+          answerCalls(parsed.calls);
         } else {
           setError(parsed.message);
         }
@@ -241,16 +315,10 @@ export function AgentTalkPanel({
           : "This browser cannot run a live test."
       );
     }
-  }, [agentId, interrupt, play, stop]);
+  }, [agentId, answerCalls, interrupt, play, stop]);
 
-  const handleOpenChange = useCallback(
-    (value: boolean) => {
-      if (!value) {
-        onClose();
-      }
-    },
-    [onClose]
-  );
+  const openConfirm = useCallback(() => setStatus("confirming"), []);
+  const cancelConfirm = useCallback(() => setStatus("idle"), []);
 
   const toggleMute = useCallback(() => {
     mutedRef.current = !mutedRef.current;
@@ -269,17 +337,45 @@ export function AgentTalkPanel({
           <DialogTitle>Talk to {agentName}</DialogTitle>
           <DialogDescription>
             Speak into your microphone and hear the agent answer, with its own
-            greeting, instructions and voice. Nothing it does here changes your
-            data: it has no tools during a live test.
+            greeting, instructions, voice and tools.
           </DialogDescription>
         </DialogHeader>
 
         {status === "idle" ? (
-          <Button className="min-h-11" onClick={start} type="button">
+          <Button className="min-h-11" onClick={openConfirm} type="button">
             <Mic className="mr-2 size-4" />
             Start talking
           </Button>
-        ) : (
+        ) : null}
+
+        {status === "confirming" ? (
+          <div className="flex flex-col gap-3 rounded-xl border border-amber-500/40 bg-amber-500/10 p-4">
+            <div className="flex items-start gap-2">
+              <AlertTriangle className="mt-0.5 size-4 shrink-0 text-amber-700 dark:text-amber-300" />
+              <p className="text-sm">
+                This test uses real tools. If the agent acts, the action happens
+                for real: it can create tasks, send notifications to you, and
+                act in your connected apps, such as your calendar. Ending the
+                test does not undo those actions.
+              </p>
+            </div>
+            <div className="flex gap-2">
+              <Button
+                className="min-h-11 flex-1"
+                onClick={cancelConfirm}
+                type="button"
+                variant="outline"
+              >
+                Cancel
+              </Button>
+              <Button className="min-h-11 flex-1" onClick={start} type="button">
+                Continue
+              </Button>
+            </div>
+          </div>
+        ) : null}
+
+        {status === "starting" || status === "live" ? (
           <div className="flex items-center gap-2">
             <Button
               aria-label={muted ? "Unmute microphone" : "Mute microphone"}
@@ -311,7 +407,7 @@ export function AgentTalkPanel({
               End
             </Button>
           </div>
-        )}
+        ) : null}
 
         {error ? (
           <p className="rounded-lg bg-destructive/10 px-3 py-2 text-destructive text-sm">

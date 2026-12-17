@@ -1,22 +1,27 @@
+import type { CallToolDefinition } from "@/lib/voice/call-tool-schema";
 import type { CallConfig } from "@/lib/voice/prompt";
 
-// The in-browser talk test. It runs the agent's own call configuration, so the owner
-// hears what callers will hear. It never gets tools: `functions` is always empty, so
-// a talk test cannot change the business's data. Pure, so it can be tested without a
-// browser or Deepgram.
+// The in-browser talk test. It runs the agent's own call configuration, with the same
+// tools a phone call gets, so the owner can try the agent end to end. Tool calls run
+// for real: a talk test creates tasks, sends notifications and acts in connected apps.
+// The browser asks the owner to confirm that before the test starts. Pure, so it can be
+// tested without a browser or Deepgram.
 
 export const TALK_URL = "wss://agent.deepgram.com/v1/agent/converse";
 export const TALK_SAMPLE_RATE = 16_000;
 
-// The Settings message Deepgram's Voice Agent API expects (see "Configure the Voice
-// Agent"). Field names follow the API: snake_case, and tool definitions only under
-// agent.think.functions. The talk test has no tools, so it sends none.
+// The Settings message Deepgram's Voice Agent API expects. Field names follow the API:
+// snake_case, and tool definitions under agent.think.functions.
 export type TalkSettings = {
   agent: {
     greeting: string;
     listen: Record<string, unknown>;
     speak: Record<string, unknown>;
-    think: { prompt: string; provider: Record<string, unknown> };
+    think: {
+      functions: CallToolDefinition[];
+      prompt: string;
+      provider: Record<string, unknown>;
+    };
     think_live: Record<string, unknown>;
   };
   audio: {
@@ -26,13 +31,17 @@ export type TalkSettings = {
   type: "Settings";
 };
 
-export function buildTalkSettings(config: CallConfig): TalkSettings {
+export function buildTalkSettings(
+  config: CallConfig,
+  functions: CallToolDefinition[]
+): TalkSettings {
   return {
     agent: {
       greeting: config.greeting,
       listen: config.listen,
       speak: config.speak,
       think: {
+        functions,
         prompt: config.think.prompt,
         provider: config.think.provider,
       },
@@ -66,7 +75,10 @@ export function int16ToFloat(samples: Int16Array): Float32Array {
   return out;
 }
 
+export type TalkFunctionCall = { arguments: string; id: string; name: string };
+
 export type TalkEvent =
+  | { calls: TalkFunctionCall[]; kind: "functionCall" }
   | { kind: "transcript"; role: "user" | "assistant"; text: string }
   | { kind: "interrupt" }
   | { kind: "error"; message: string };
@@ -96,6 +108,27 @@ export function parseTalkEvent(raw: string): TalkEvent | null {
     }
     case "UserStartedSpeaking":
       return { kind: "interrupt" };
+    case "FunctionCallRequest": {
+      // Only the client-side tools are run here. Each one must be answered.
+      const requests = Array.isArray(event.functions) ? event.functions : [];
+      const calls = requests.flatMap((item): TalkFunctionCall[] => {
+        const fn = item as Record<string, unknown>;
+        if (fn.client_side !== true) {
+          return [];
+        }
+        if (typeof fn.id !== "string" || typeof fn.name !== "string") {
+          return [];
+        }
+        return [
+          {
+            arguments: typeof fn.arguments === "string" ? fn.arguments : "{}",
+            id: fn.id,
+            name: fn.name,
+          },
+        ];
+      });
+      return calls.length ? { calls, kind: "functionCall" } : null;
+    }
     case "Error": {
       const message =
         typeof event.description === "string" && event.description

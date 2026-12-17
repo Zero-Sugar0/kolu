@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
+import type { CallToolDefinition } from "@/lib/voice/call-tool-schema";
 import type { CallConfig } from "@/lib/voice/prompt";
 import {
   buildTalkSettings,
@@ -10,14 +11,7 @@ import {
 } from "@/lib/voice/talk";
 
 const config: CallConfig = {
-  functions: [
-    {
-      description: "Books things",
-      name: "book",
-      parameters: {},
-      url: "https://x",
-    } as never,
-  ],
+  functions: [],
   greeting: "Hello, Dental office here.",
   listen: { provider: { model: "flux-general-en" } },
   speak: { provider: { model: "flux-alexis-en" } },
@@ -29,35 +23,41 @@ const config: CallConfig = {
   transferNumber: "+15550000000",
 };
 
+const tools: CallToolDefinition[] = [
+  {
+    description: "Take a message for the team.",
+    name: "take_message",
+    parameters: { properties: {}, type: "object" },
+  },
+];
+
 describe("buildTalkSettings", () => {
-  it("never gives the talk test any tools: no functions anywhere in the message", () => {
-    const settings = buildTalkSettings(config);
-    assert.equal("functions" in settings.agent, false);
-    assert.equal("functions" in settings.agent.think, false);
-    assert.doesNotMatch(JSON.stringify(settings), /"functions"/);
+  it("gives the agent its tools under agent.think.functions", () => {
+    const settings = buildTalkSettings(config, tools);
+    assert.deepEqual(settings.agent.think.functions, tools);
   });
 
-  it("uses the API's field names: think_live, not thinkLive", () => {
-    const settings = buildTalkSettings(config);
-    assert.equal("thinkLive" in settings.agent, false);
-    assert.deepEqual(settings.agent.think_live, config.thinkLive);
+  it("never puts functions at the top of the agent, which the API does not accept", () => {
+    const settings = buildTalkSettings(config, tools);
+    assert.equal("functions" in settings.agent, false);
   });
 
   it("drops the call-only transfer number", () => {
-    const settings = buildTalkSettings(config);
+    const settings = buildTalkSettings(config, tools);
     assert.equal("transferNumber" in settings.agent, false);
   });
 
-  it("keeps the agent's own greeting, speech and brain", () => {
-    const settings = buildTalkSettings(config);
+  it("keeps the agent's own greeting, speech, brain and Think Live", () => {
+    const settings = buildTalkSettings(config, tools);
     assert.equal(settings.agent.greeting, config.greeting);
     assert.deepEqual(settings.agent.speak, config.speak);
     assert.equal(settings.agent.think.prompt, config.think.prompt);
     assert.deepEqual(settings.agent.think.provider, config.think.provider);
+    assert.deepEqual(settings.agent.think_live, config.thinkLive);
   });
 
   it("uses 16 kHz linear audio both ways", () => {
-    const settings = buildTalkSettings(config);
+    const settings = buildTalkSettings(config, tools);
     assert.equal(settings.type, "Settings");
     assert.deepEqual(settings.audio.input, {
       encoding: "linear16",
@@ -124,6 +124,34 @@ describe("parseTalkEvent", () => {
       parseTalkEvent(JSON.stringify({ type: "UserStartedSpeaking" })),
       { kind: "interrupt" }
     );
+  });
+
+  it("reads a tool request from the agent, for the client-side tools only", () => {
+    const event = parseTalkEvent(
+      JSON.stringify({
+        functions: [
+          {
+            arguments: '{"name":"Ann"}',
+            client_side: true,
+            id: "fn-1",
+            name: "take_message",
+          },
+          {
+            arguments: "{}",
+            client_side: false,
+            id: "fn-2",
+            name: "server_only",
+          },
+        ],
+        type: "FunctionCallRequest",
+      })
+    );
+    assert.deepEqual(event, {
+      calls: [
+        { arguments: '{"name":"Ann"}', id: "fn-1", name: "take_message" },
+      ],
+      kind: "functionCall",
+    });
   });
 
   it("shows an error from the agent", () => {
