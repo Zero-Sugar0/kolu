@@ -1,3 +1,5 @@
+import { sourceInstruction } from "@/lib/autopilot/sources";
+
 // Stage prompts for the lead loop. Each stage tells the agent what to do, in what order, which source
 // to use first, when to stop, and what to report. The agent chooses the exact endpoints by searching
 // the catalogue by job, so the prompts name jobs, not vendors.
@@ -14,6 +16,7 @@ export type LeadStage = (typeof LEAD_STAGES)[number];
 
 export type StageContext = {
   channels: string[];
+  sources: string[];
   deadline: string | null;
   goal: string;
   profile: Record<string, unknown>;
@@ -92,6 +95,7 @@ export function buildStagePrompt(
     `Goal: ${context.goal}`,
     `Target: ${context.target} leads. Still needed: ${context.remaining}.${context.deadline ? ` Deadline: ${context.deadline}.` : ""}`,
     `Channels the business allows: ${context.channels.length > 0 ? context.channels.join(", ") : "none set"}.`,
+    sourceInstruction(context.sources),
     `Target profile: ${JSON.stringify(context.profile)}`,
     "",
     STAGE_PROMPTS[stage],

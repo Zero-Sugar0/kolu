@@ -1,3 +1,5 @@
+import { sourceInstruction } from "@/lib/autopilot/sources";
+
 // The autopilot kinds. Leads runs the lead loop. Competitor, SEO and hiring are watches: each run
 // looks at the market once, writes a report, and keeps the report for the owner. Pure, so the kinds
 // and their prompts are tested.
@@ -57,6 +59,7 @@ export function buildWatchPrompt(
     goal: string;
     previousReport?: string | null;
     profile: Record<string, unknown>;
+    sources?: string[];
     today: string;
   }
 ): string {
@@ -64,6 +67,7 @@ export function buildWatchPrompt(
     `Autopilot watch: ${KIND_LABELS[kind]}. Today is ${context.today}.`,
     `Goal: ${context.goal}`,
     `Profile: ${JSON.stringify(context.profile)}`,
+    sourceInstruction(context.sources ?? []),
     context.previousReport
       ? `Last report, from the previous run:\n${context.previousReport}\nCompare with it. Lead the report with what is new, what has gone, and what has moved since then.`
       : "There is no previous report. This is the first run, so report the current state.",

@@ -19,6 +19,7 @@ import {
 } from "@/lib/autopilot/kinds";
 import { buildStagePrompt, type LeadStage } from "@/lib/autopilot/prompts";
 import { contactDecision, type LeadStatus } from "@/lib/autopilot/rules";
+import { normalizeSources } from "@/lib/autopilot/sources";
 import {
   addSpend,
   leadsForCycle,
@@ -38,6 +39,15 @@ const CYCLE_INSTRUCTIONS = `You are the autopilot for a business. You work towar
 You do the stage you are given, fully, then stop. Record every lead you find, every score, every status
 and every message you send, so the next cycle knows where things stand. Never invent a fact about a
 lead or the business. If a step cannot be done, say so in your report and leave it for the next cycle.`;
+
+function profileSources(
+  profile: Record<string, unknown> | undefined
+): string[] {
+  const value = profile?.sources;
+  return Array.isArray(value)
+    ? value.filter((item): item is string => typeof item === "string")
+    : [];
+}
 
 export type ModelCall = (args: {
   instructions: string;
@@ -126,6 +136,7 @@ export async function runAutopilotCycle(options: CycleOptions) {
         goal: status.goal,
         previousReport: status.lastReport,
         profile: row?.profile ?? {},
+        sources: normalizeSources(profileSources(row?.profile)),
         today,
       }),
       stopWhen: stepCountIs(15),
@@ -181,6 +192,7 @@ export async function runAutopilotCycle(options: CycleOptions) {
       goal: status.goal,
       profile: row?.profile ?? {},
       remaining: status.remaining,
+      sources: normalizeSources(profileSources(row?.profile)),
       target: status.target,
       today,
     }),

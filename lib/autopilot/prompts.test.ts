@@ -8,6 +8,7 @@ const context = {
   goal: "Find 15 qualified leads",
   profile: { titles: ["Head of Growth"] },
   remaining: 15,
+  sources: ["enrichment", "people"],
   target: 15,
   today: "2026-12-20",
 };
