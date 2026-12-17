@@ -67,6 +67,36 @@ export const agentBlockSchema = z.discriminatedUnion("kind", [
     kind: z.literal("attention"),
     title: text,
   }),
+  z.object({
+    columns: z.array(z.string().max(60)).min(1).max(8),
+    kind: z.literal("table"),
+    rows: z.array(z.array(z.string().max(200)).max(8)).max(50),
+    title: text,
+    tone,
+  }),
+  z.object({
+    bars: z
+      .array(z.object({ label: text, value: amount }))
+      .min(1)
+      .max(12),
+    kind: z.literal("bar"),
+    title: text,
+    tone,
+    unit: z.string().max(12).optional(),
+  }),
+  z.object({
+    kind: z.literal("callout"),
+    text: z.string().max(400),
+    title: text,
+    tone,
+  }),
+  z.object({
+    hint: z.string().max(120).optional(),
+    kind: z.literal("stat"),
+    title: text,
+    tone,
+    value: z.string().max(40),
+  }),
 ]);
 
 export type AgentBlock = z.infer<typeof agentBlockSchema>;
@@ -77,6 +107,16 @@ export function normaliseAgentBlock(block: AgentBlock): DashboardBlock {
   if (block.kind === "trend") {
     const previous = block.points.map((_, index) => block.previous[index] ?? 0);
     return { ...block, previous };
+  }
+  if (block.kind === "table") {
+    // Every row gets one cell per column, so a short or long row cannot break the grid.
+    const width = block.columns.length;
+    return {
+      ...block,
+      rows: block.rows.map((row) =>
+        Array.from({ length: width }, (_, index) => row[index] ?? "")
+      ),
+    };
   }
   if (block.kind === "progress") {
     return {

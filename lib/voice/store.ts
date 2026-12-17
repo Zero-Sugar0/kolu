@@ -45,9 +45,11 @@ export async function getBusinessFacts(userId: string): Promise<BusinessFacts> {
   return {
     address: row.address,
     addressParts: addressPartsFrom(row.addressParts, row.address),
+    currency: row.currency,
     description: row.description,
     domain: row.domain,
     hours: row.hours,
+    industry: row.industry,
     name: row.name,
     policies: row.policies,
   };

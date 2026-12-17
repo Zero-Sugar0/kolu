@@ -10,7 +10,13 @@ const included = [
   "Long-running missions that keep working toward a goal",
   "Automations that act when something happens in your connected apps",
   "Connected apps, with many actions in each app",
-  "Forge and Reach: enrichment, SEO, people and job search, and advertising research",
+  "Forge and Reach: 8,600+ endpoints across data and search",
+  "Lead and company enrichment: verified emails, phones and company details",
+  "SEO: backlinks, domain authority and search data",
+  "People and contact search",
+  "Company and job search",
+  "Social media data",
+  "Web page data, plus Google and Bing search, maps and news",
 ];
 
 export function PricingPage({
@@ -104,7 +110,7 @@ export function PricingPage({
                 </li>
                 <li className="pricing-credit">
                   <strong>${plan.catalogCredit}</strong>
-                  <span>catalog credit, 8,600+ endpoints</span>
+                  <span>Forge and Reach credit, then pay as you go</span>
                 </li>
                 <li className="pricing-credit">
                   <strong>{plan.composioCalls.toLocaleString("en-US")}</strong>
@@ -115,7 +121,10 @@ export function PricingPage({
                   <span>recipes</span>
                 </li>
               </ul>
-              <p className="pricing-overage">Then $0.10 a minute for calls.</p>
+              <p className="pricing-overage">
+                Then $0.10 a minute for calls, $0.10 an hour for browser, and
+                $1.80 an hour for meetings.
+              </p>
               <PlanCta plan={plan.id} />
             </article>
           ))}

@@ -64,8 +64,10 @@ export async function loadOnboardingState(
     businessDescription: facts.description,
     businessName: facts.name,
     connectedApps,
+    currency: facts.currency,
     domain: facts.domain,
     hours: facts.hours,
+    industry: facts.industry,
     name: row.name ?? "",
     timeZone: row.timeZone ?? "",
   };

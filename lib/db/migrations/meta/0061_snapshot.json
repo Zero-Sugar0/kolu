@@ -1,5 +1,5 @@
 {
-  "id": "1e0dcc77-f6c9-4c4a-862d-b426e69df54e",
+  "id": "cf2c4ede-37a1-40c6-8a14-52a3057db510",
   "prevId": "a064c4ce-374d-412c-a80c-63e832084aee",
   "version": "7",
   "dialect": "postgresql",
@@ -627,13 +627,6 @@
           "primaryKey": false,
           "notNull": true,
           "default": "'{}'::json"
-        },
-        "spentCents": {
-          "name": "spentCents",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
         },
         "status": {
           "name": "status",
@@ -4565,6 +4558,13 @@
           "primaryKey": false,
           "notNull": false
         },
+        "currency": {
+          "name": "currency",
+          "type": "varchar(3)",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
         "description": {
           "name": "description",
           "type": "text",
@@ -4582,6 +4582,13 @@
         "hours": {
           "name": "hours",
           "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "industry": {
+          "name": "industry",
+          "type": "varchar(120)",
           "primaryKey": false,
           "notNull": true,
           "default": "''"

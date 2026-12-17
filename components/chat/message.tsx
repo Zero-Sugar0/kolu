@@ -14,6 +14,7 @@ import type { Vote } from "@/lib/db/schema";
 import { EVENT_UPDATE_PART } from "@/lib/events/card-rules";
 import { agentFileName, isImageFile } from "@/lib/files/agent-file-view";
 import { MISSION_UPDATE_PART } from "@/lib/missions/card-rules";
+import type { PageData } from "@/lib/page/schema";
 import type {
   AgentQuestion,
   QuestionAnswer,
@@ -47,6 +48,7 @@ import { MessageActions } from "./message-actions";
 import { MessageReasoning } from "./message-reasoning";
 import { MissionCard } from "./mission-card";
 import { OwnerApprovalCard } from "./owner-approval";
+import { PageMessage } from "./page-view";
 import { PreviewAttachment } from "./preview-attachment";
 import { type SubagentPart, SubagentRun } from "./subagent-run";
 import { ChartResult, DiagramResult } from "./visualization-results";
@@ -184,6 +186,7 @@ const PurePreviewMessage = ({
   isReadonly,
   requiresScrollPadding: _requiresScrollPadding,
   onEdit,
+  hiddenPageCallIds,
   isLatestMissionUpdate = false,
 }: {
   addToolApprovalResponse: UseChatHelpers<ChatMessage>["addToolApprovalResponse"];
@@ -198,6 +201,7 @@ const PurePreviewMessage = ({
   isReadonly: boolean;
   requiresScrollPadding: boolean;
   onEdit?: (message: ChatMessage) => void;
+  hiddenPageCallIds?: Set<string>;
   isLatestMissionUpdate?: boolean;
 }) => {
   const [firstSeenAt] = useState(() => new Date().toISOString());
@@ -372,6 +376,21 @@ const PurePreviewMessage = ({
             autopilots={
               (part.output as { autopilots: AutopilotStatus[] }).autopilots
             }
+          />
+        </div>
+      );
+    }
+
+    if (type === "tool-showPage" && part.state === "output-available") {
+      // A page replaced later in the conversation (same id) shows only its newest version.
+      if (hiddenPageCallIds?.has(part.toolCallId)) {
+        return null;
+      }
+      return (
+        <div className="w-full min-w-0 max-w-full" key={part.toolCallId}>
+          <PageMessage
+            page={part.output as PageData}
+            sendMessage={sendMessage}
           />
         </div>
       );

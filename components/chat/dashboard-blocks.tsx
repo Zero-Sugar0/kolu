@@ -1,3 +1,4 @@
+// biome-ignore-all lint/suspicious/noArrayIndexKey: the table rows, cells and bars are static lists that never reorder
 "use client";
 
 import {
@@ -12,11 +13,15 @@ import { percentChange } from "@/lib/dashboard/analysis";
 import { type ToneClasses, toneClasses } from "@/lib/dashboard/tone";
 import type {
   DashboardAttention,
+  DashboardBarBlock,
   DashboardBlock,
+  DashboardCalloutBlock,
   DashboardFunnel,
   DashboardHeatmap,
   DashboardProgress,
   DashboardShare,
+  DashboardStatBlock,
+  DashboardTableBlock,
   DashboardTrend,
 } from "@/lib/dashboard/types";
 
@@ -703,6 +708,153 @@ function AttentionRow({ item }: { item: DashboardAttention["items"][number] }) {
   );
 }
 
+// ---------- Table, bars, callout and stat: what the agent shows ----------
+
+// A table of rows. Its header stays in view while the rows scroll.
+export function TableBlock({ block }: { block: DashboardTableBlock }) {
+  const tone = toneClasses(block.tone);
+  return (
+    <BlockFrame title={block.title} tone={tone} wide>
+      <div className="max-h-96 overflow-auto rounded-lg border border-border/60">
+        <table className="w-full min-w-max text-left text-sm">
+          <thead className="sticky top-0 bg-card">
+            <tr>
+              {block.columns.map((column, index) => (
+                <th
+                  className="px-3 py-2 font-medium text-muted-foreground text-xs"
+                  key={`${column}-${index}`}
+                  scope="col"
+                >
+                  {column}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {block.rows.map((row, rowIndex) => (
+              <tr
+                className="border-border/60 border-t transition-colors hover:bg-muted/40"
+                key={`row-${rowIndex}`}
+              >
+                {row.map((cell, cellIndex) => (
+                  <td
+                    className="px-3 py-2 align-top"
+                    key={`cell-${rowIndex}-${cellIndex}`}
+                  >
+                    {cell}
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </BlockFrame>
+  );
+}
+
+// Horizontal bars that grow in turn. A native tooltip shows each exact value.
+export function BarBlock({ block }: { block: DashboardBarBlock }) {
+  const tone = toneClasses(block.tone);
+  const motion = usePrefersMotion();
+  const [drawn, setDrawn] = useState(!motion);
+  const max = Math.max(1, ...block.bars.map((bar) => bar.value));
+
+  useEffect(() => {
+    if (!motion) {
+      return;
+    }
+    const frame = window.requestAnimationFrame(() => setDrawn(true));
+    return () => window.cancelAnimationFrame(frame);
+  }, [motion]);
+
+  return (
+    <BlockFrame title={block.title} tone={tone} wide={block.bars.length > 6}>
+      <ul className="flex flex-col gap-2.5">
+        {block.bars.map((bar, index) => {
+          const width = (bar.value / max) * 100;
+          return (
+            <li
+              className="grid grid-cols-[minmax(0,7rem)_minmax(0,1fr)_auto] items-center gap-3 text-xs"
+              key={`bar-${index}`}
+              title={`${bar.label}: ${bar.value}${block.unit ? ` ${block.unit}` : ""}`}
+            >
+              <span className="truncate text-muted-foreground">
+                {bar.label}
+              </span>
+              <span className="h-2.5 overflow-hidden rounded-full bg-muted/60">
+                <span
+                  className={`block h-full rounded-full ${tone.bar}`}
+                  style={{
+                    transition: motion
+                      ? "width 700ms cubic-bezier(0.22, 1, 0.36, 1), opacity 200ms"
+                      : undefined,
+                    transitionDelay: motion ? `${index * 60}ms` : undefined,
+                    width: `${drawn ? width : 0}%`,
+                  }}
+                />
+              </span>
+              <span className="whitespace-nowrap font-medium tabular-nums">
+                {bar.value}
+                {block.unit ? ` ${block.unit}` : ""}
+              </span>
+            </li>
+          );
+        })}
+      </ul>
+    </BlockFrame>
+  );
+}
+
+// A highlighted note: the one thing the agent wants the owner to see.
+export function CalloutBlock({ block }: { block: DashboardCalloutBlock }) {
+  const tone = toneClasses(block.tone);
+  const motion = usePrefersMotion();
+  const [shown, setShown] = useState(!motion);
+
+  useEffect(() => {
+    if (!motion) {
+      return;
+    }
+    const frame = window.requestAnimationFrame(() => setShown(true));
+    return () => window.cancelAnimationFrame(frame);
+  }, [motion]);
+
+  return (
+    <section
+      className={`flex min-w-0 flex-col gap-2 rounded-xl border ${tone.border} ${tone.tint} p-4 transition-all duration-500 md:col-span-2 ${shown ? "translate-y-0 opacity-100" : "translate-y-1 opacity-0"}`}
+    >
+      <h3
+        className={`flex min-w-0 items-center gap-2 font-semibold text-sm ${tone.text}`}
+      >
+        <span
+          aria-hidden="true"
+          className={`size-2 shrink-0 rounded-full ${tone.dot}`}
+        />
+        <span className="truncate">{block.title}</span>
+      </h3>
+      <p className="text-sm leading-relaxed">{block.text}</p>
+    </section>
+  );
+}
+
+// One number with its name, such as the count of open leads.
+export function StatBlock({ block }: { block: DashboardStatBlock }) {
+  const tone = toneClasses(block.tone);
+  return (
+    <BlockFrame title={block.title} tone={tone}>
+      <p
+        className={`font-semibold text-3xl tabular-nums tracking-tight ${tone.text}`}
+      >
+        {block.value}
+      </p>
+      {block.hint ? (
+        <p className="text-muted-foreground text-xs">{block.hint}</p>
+      ) : null}
+    </BlockFrame>
+  );
+}
+
 // Draws any block by its kind.
 export function DashboardBlockView({ block }: { block: DashboardBlock }) {
   switch (block.kind) {
@@ -718,6 +870,14 @@ export function DashboardBlockView({ block }: { block: DashboardBlock }) {
       return <HeatmapBlock block={block} />;
     case "attention":
       return <AttentionBlock block={block} />;
+    case "table":
+      return <TableBlock block={block} />;
+    case "bar":
+      return <BarBlock block={block} />;
+    case "callout":
+      return <CalloutBlock block={block} />;
+    case "stat":
+      return <StatBlock block={block} />;
     default:
       return null;
   }
