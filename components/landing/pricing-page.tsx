@@ -10,9 +10,13 @@ const included = [
   "Long-running missions that keep working toward a goal",
   "Automations that act when something happens in your connected apps",
   "Connected apps, with many actions in each app",
+  "Forge and Reach: 8,600+ endpoints across data and search",
   "Lead and company enrichment: verified emails, phones and company details",
   "SEO: backlinks, domain authority and search data",
-  "People and job search",
+  "People and contact search",
+  "Company and job search",
+  "Social media data",
+  "Web page data, plus Google and Bing search, maps and news",
 ];
 
 export function PricingPage({
