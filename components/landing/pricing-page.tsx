@@ -106,7 +106,7 @@ export function PricingPage({
                 </li>
                 <li className="pricing-credit">
                   <strong>${plan.catalogCredit}</strong>
-                  <span>catalog credit, 8,600+ endpoints</span>
+                  <span>Forge and Reach credit, then pay as you go</span>
                 </li>
                 <li className="pricing-credit">
                   <strong>{plan.composioCalls.toLocaleString("en-US")}</strong>
