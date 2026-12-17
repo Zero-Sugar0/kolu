@@ -4,7 +4,8 @@ import { and, eq, gte, lt, sql } from "drizzle-orm";
 import { includedMeetingHours, splitIncluded } from "@/lib/billing/allowances";
 import { reportOverageMinutes } from "@/lib/billing/overage";
 import type { PlanId } from "@/lib/billing/plans";
-import { entitledPlanFor } from "@/lib/billing/subscriptions";
+import { entitledPlan } from "@/lib/billing/subscription-events";
+import { entitledPlanFor, getSubscription } from "@/lib/billing/subscriptions";
 import { db } from "@/lib/db/queries";
 import { usageEvent } from "@/lib/db/schema";
 import {
@@ -12,6 +13,7 @@ import {
   USAGE_KINDS,
   type UsageKind,
 } from "@/lib/usage/rates";
+import { usageWindowStart } from "@/lib/usage/window";
 
 // Records usage without ever failing the action that caused it. A lost row only
 // understates usage, so it is logged rather than thrown.
@@ -42,7 +44,10 @@ export type UsageSummaryRow = {
   quantity: number;
 };
 
-// Usage since the start of the current month (UTC), one row per kind.
+// Usage since the start of the current month (UTC), or since the current
+// subscription began if that is later, one row per kind. Included amounts and
+// the estimate use this window, so usage from before a subscription does not
+// count against the plan.
 export async function monthlyUsage(
   userId: string,
   now: Date = new Date()
@@ -50,6 +55,12 @@ export async function monthlyUsage(
   const monthStart = new Date(
     Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1)
   );
+  const subscription = await getSubscription(userId);
+  const since = usageWindowStart({
+    monthStart,
+    periodStartsAt: subscription.periodStartsAt ?? null,
+    plan: entitledPlan(subscription.plan, subscription.status),
+  });
   const rows = await db
     .select({
       cost: sql<number>`coalesce(sum(${usageEvent.costUsd}), 0)::float`,
@@ -57,9 +68,7 @@ export async function monthlyUsage(
       quantity: sql<number>`coalesce(sum(${usageEvent.quantity}), 0)::float`,
     })
     .from(usageEvent)
-    .where(
-      and(eq(usageEvent.userId, userId), gte(usageEvent.createdAt, monthStart))
-    )
+    .where(and(eq(usageEvent.userId, userId), gte(usageEvent.createdAt, since)))
     .groupBy(usageEvent.kind);
   return summaryRows(rows);
 }
