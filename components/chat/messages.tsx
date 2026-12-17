@@ -12,6 +12,7 @@ import { PreviewMessage, ThinkingMessage } from "./message";
 
 type MessagesProps = {
   addToolApprovalResponse: UseChatHelpers<ChatMessage>["addToolApprovalResponse"];
+  addToolResult: UseChatHelpers<ChatMessage>["addToolResult"];
   sendMessage?: UseChatHelpers<ChatMessage>["sendMessage"];
   chatId: string;
   status: UseChatHelpers<ChatMessage>["status"];
@@ -28,6 +29,7 @@ type MessagesProps = {
 
 function PureMessages({
   addToolApprovalResponse,
+  addToolResult,
   sendMessage,
   chatId,
   status,
@@ -86,6 +88,7 @@ function PureMessages({
           {messages.map((message, index) => (
             <PreviewMessage
               addToolApprovalResponse={addToolApprovalResponse}
+              addToolResult={addToolResult}
               chatId={chatId}
               isLatestMissionUpdate={latestMissionUpdates.has(message.id)}
               isLoading={

@@ -73,6 +73,7 @@ function PureArtifact({
   selectedModelId: _selectedModelId,
 }: {
   addToolApprovalResponse: UseChatHelpers<ChatMessage>["addToolApprovalResponse"];
+  addToolResult: UseChatHelpers<ChatMessage>["addToolResult"];
   chatId: string;
   input: string;
   setInput: Dispatch<SetStateAction<string>>;

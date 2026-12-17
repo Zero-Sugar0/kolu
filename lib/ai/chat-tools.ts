@@ -27,6 +27,7 @@ import { createMemoryFileTools } from "@/lib/ai/tools/memory-files";
 import { createMissionTools } from "@/lib/ai/tools/missions";
 import { createOwnerNotifyTools } from "@/lib/ai/tools/owner-notify";
 import { createPdfDocumentTool } from "@/lib/ai/tools/pdf-document";
+import { askQuestionnaireTool } from "@/lib/ai/tools/questionnaire";
 import { createReachTools } from "@/lib/ai/tools/reach";
 import { createReportTools } from "@/lib/ai/tools/report";
 import { requestSuggestions } from "@/lib/ai/tools/request-suggestions";
@@ -87,6 +88,7 @@ export function buildChatTools({
     ...createKnowledgeTools(userId),
     ...createConversationTools(userId),
     ...createAutopilotTools(userId),
+    askQuestionnaire: askQuestionnaireTool,
     ...createDashboardTools(userId),
     ...createApprovalTools(userId),
     ...createFollowupTools(userId),

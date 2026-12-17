@@ -39,6 +39,7 @@ type ActiveChatContextValue = {
   stop: UseChatHelpers<ChatMessage>["stop"];
   regenerate: UseChatHelpers<ChatMessage>["regenerate"];
   addToolApprovalResponse: UseChatHelpers<ChatMessage>["addToolApprovalResponse"];
+  addToolResult: UseChatHelpers<ChatMessage>["addToolResult"];
   input: string;
   setInput: Dispatch<SetStateAction<string>>;
   visibilityType: VisibilityType;
@@ -122,6 +123,7 @@ export function ActiveChatProvider({ children }: { children: ReactNode }) {
     regenerate,
     resumeStream,
     addToolApprovalResponse,
+    addToolResult,
   } = useChat<ChatMessage>({
     generateId: generateUUID,
     id: chatId,
@@ -184,10 +186,14 @@ export function ActiveChatProvider({ children }: { children: ReactNode }) {
       return (
         lastMessage?.parts?.some(
           (part) =>
-            "state" in part &&
-            part.state === "approval-responded" &&
-            "approval" in part &&
-            (part.approval as { approved?: boolean })?.approved === true
+            // Answers to the agent's questions continue the run straight away.
+            (part.type === "tool-askQuestionnaire" &&
+              "state" in part &&
+              part.state === "output-available") ||
+            ("state" in part &&
+              part.state === "approval-responded" &&
+              "approval" in part &&
+              (part.approval as { approved?: boolean })?.approved === true)
         ) ?? false
       );
     },
@@ -347,6 +353,7 @@ export function ActiveChatProvider({ children }: { children: ReactNode }) {
   const value = useMemo<ActiveChatContextValue>(
     () => ({
       addToolApprovalResponse,
+      addToolResult,
       chatId,
       currentModelId,
       input,
@@ -375,6 +382,7 @@ export function ActiveChatProvider({ children }: { children: ReactNode }) {
       stop,
       regenerate,
       addToolApprovalResponse,
+      addToolResult,
       input,
       visibility,
       isReadonly,
