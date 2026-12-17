@@ -13,10 +13,14 @@ export type BusinessFacts = {
   // One line, formatted from addressParts. Voice agents read this.
   address: string;
   addressParts: AddressParts;
+  // ISO 4217 code, such as USD. Every money figure the business sees uses it.
+  currency: string;
   description: string;
   // The business's website domain, such as example.com. Research starts there.
   domain: string;
   hours: string;
+  // What the business does, in a few words, such as "Bicycle repair".
+  industry: string;
   name: string;
   policies: string;
 };
@@ -33,12 +37,23 @@ export const EMPTY_ADDRESS: AddressParts = {
 export const EMPTY_BUSINESS: BusinessFacts = {
   address: "",
   addressParts: EMPTY_ADDRESS,
+  currency: "",
   description: "",
   domain: "",
   hours: "",
+  industry: "",
   name: "",
   policies: "",
 };
+
+// Every currency code the runtime knows, such as USD or GHS.
+export function isCurrencyCode(value: string): boolean {
+  try {
+    return Intl.supportedValuesOf("currency").includes(value);
+  } catch {
+    return false;
+  }
+}
 
 // One readable line: "1 Main St, Suite 4, Austin, TX 78701, United States".
 export function formatAddress(parts: AddressParts): string {

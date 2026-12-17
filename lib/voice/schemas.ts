@@ -1,7 +1,7 @@
 // Input rules for the Calls page API. Pure, so they can be tested directly.
 import { z } from "zod";
 import { briefSchema } from "@/lib/voice/brief";
-import { normalizeDomain } from "@/lib/voice/business";
+import { isCurrencyCode, normalizeDomain } from "@/lib/voice/business";
 import { THINK_OPTIONS, thinkKey, VOICE_OPTIONS } from "@/lib/voice/options";
 
 const E164 = /^\+[1-9]\d{6,14}$/;
@@ -27,6 +27,14 @@ export const businessInputSchema = z.object({
       state: "",
       zip: "",
     }),
+  currency: z
+    .string()
+    .trim()
+    .toUpperCase()
+    .default("")
+    .refine((value) => value === "" || isCurrencyCode(value), {
+      message: "Choose a currency from the list",
+    }),
   description: z.string().trim().max(2000).default(""),
   domain: z
     .string()
@@ -38,6 +46,7 @@ export const businessInputSchema = z.object({
     })
     .transform((value) => normalizeDomain(value) ?? ""),
   hours: z.string().trim().max(500).default(""),
+  industry: z.string().trim().max(120).default(""),
   name: z
     .string()
     .trim()

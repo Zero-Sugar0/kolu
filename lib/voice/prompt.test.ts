@@ -14,9 +14,11 @@ const agent: AgentFields = {
   business: {
     address: "",
     addressParts: EMPTY_ADDRESS,
+    currency: "",
     description: "We repair bicycles in Accra.",
     domain: "",
     hours: "",
+    industry: "",
     name: "Pedal Works",
     policies: "",
   },

@@ -27,6 +27,7 @@ import {
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import type { ChannelProvider } from "@/lib/channels/providers";
+import { missingSetup } from "@/lib/onboarding/completeness";
 import { buildFirstMessage } from "@/lib/onboarding/first-message";
 import {
   parseWeekHours,
@@ -41,11 +42,22 @@ export type OnboardingInitial = {
   businessDescription: string;
   businessName: string;
   connectedApps: string[];
+  currency: string;
   domain: string;
   hours: string;
+  industry: string;
   name: string;
   timeZone: string;
 };
+
+function currencyOptions(current: string): string[] {
+  const supported =
+    typeof Intl.supportedValuesOf === "function"
+      ? Intl.supportedValuesOf("currency")
+      : [];
+  const codes = supported.length > 0 ? [...supported] : ["USD"];
+  return current && !codes.includes(current) ? [current, ...codes] : codes;
+}
 
 // The setup steps, in order. App steps come back here after an app signs in.
 const STEPS = [
@@ -297,12 +309,25 @@ export function OnboardingDialog({ initial }: { initial: OnboardingInitial }) {
   const [businessDescription, setBusinessDescription] = useState(
     initial.businessDescription
   );
+  const [industry, setIndustry] = useState(initial.industry);
+  const [currency, setCurrency] = useState(initial.currency);
   const [timeZone, setTimeZone] = useState(
     initial.timeZone || detectedTimeZone()
   );
   const [week, setWeek] = useState<WeekHours>(() =>
     parseWeekHours(initial.hours)
   );
+  // The hours the server holds. Empty until the owner presses Next on the hours
+  // step, which confirms them; changing a day alone saves nothing.
+  const [hoursSaved, setHoursSaved] = useState(initial.hours);
+  const missing = missingSetup({
+    currency,
+    description: businessDescription,
+    hours: hoursSaved,
+    industry,
+    name: businessName,
+    timeZone,
+  });
   // Connecting an app leaves for the app's sign-in page, and the owner comes back
   // to a fresh load, so the list only needs the server's copy.
   const connected = new Set(initial.connectedApps);
@@ -362,6 +387,9 @@ export function OnboardingDialog({ initial }: { initial: OnboardingInitial }) {
     if (ok) {
       if (step === "knowledge" && body) {
         setNotesSaved(true);
+      }
+      if (step === "hours") {
+        setHoursSaved(serializeWeekHours(week));
       }
       next();
     }
@@ -485,8 +513,10 @@ export function OnboardingDialog({ initial }: { initial: OnboardingInitial }) {
     if (current === "business") {
       return {
         business: {
+          currency: currency || undefined,
           description: businessDescription.trim() || undefined,
           domain: domain.trim() || undefined,
+          industry: industry.trim() || undefined,
           name: businessName.trim() || undefined,
         },
       };
@@ -645,6 +675,38 @@ export function OnboardingDialog({ initial }: { initial: OnboardingInitial }) {
                 />
               </div>
               <div className="flex flex-col gap-2">
+                <Label htmlFor="onboarding-industry">Industry</Label>
+                <Input
+                  className="h-10 text-base sm:text-sm"
+                  id="onboarding-industry"
+                  maxLength={120}
+                  onChange={(event) => setIndustry(event.target.value)}
+                  placeholder="e.g. Bicycle repair and retail"
+                  value={industry}
+                />
+              </div>
+              <div className="flex flex-col gap-2">
+                <Label htmlFor="onboarding-currency">Currency</Label>
+                <Select
+                  onValueChange={setCurrency}
+                  value={currency || undefined}
+                >
+                  <SelectTrigger
+                    className="h-10 w-full text-base sm:text-sm"
+                    id="onboarding-currency"
+                  >
+                    <SelectValue placeholder="Choose a currency" />
+                  </SelectTrigger>
+                  <SelectContent className="max-h-72">
+                    {currencyOptions(currency).map((code) => (
+                      <SelectItem key={code} value={code}>
+                        {code}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="flex flex-col gap-2">
                 <Label htmlFor="onboarding-description">
                   What does the business do?
                 </Label>
@@ -669,6 +731,12 @@ export function OnboardingDialog({ initial }: { initial: OnboardingInitial }) {
 
           {step === "hours" ? (
             <div className="flex flex-col gap-4">
+              {hoursSaved ? null : (
+                <p className="text-muted-foreground text-sm">
+                  These are starting hours. Change them or press Next to confirm
+                  them as your working hours.
+                </p>
+              )}
               <div className="flex flex-col gap-2">
                 <Label>Time zone</Label>
                 <Select onValueChange={setTimeZone} value={timeZone}>
@@ -931,30 +999,44 @@ export function OnboardingDialog({ initial }: { initial: OnboardingInitial }) {
           {step === "proactive" ? <ProactiveSettings /> : null}
 
           {step === "done" ? (
-            <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 rounded-lg border border-border/60 px-4 py-3 text-sm">
-              <dt className="text-muted-foreground">Name</dt>
-              <dd className="truncate">{name.trim() || "Not set"}</dd>
-              <dt className="text-muted-foreground">Business</dt>
-              <dd className="truncate">{businessName.trim() || "Not set"}</dd>
-              {businessDescription.trim() ? (
-                <>
-                  <dt className="text-muted-foreground">About</dt>
-                  <dd className="line-clamp-2">{businessDescription.trim()}</dd>
-                </>
+            <>
+              <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 rounded-lg border border-border/60 px-4 py-3 text-sm">
+                <dt className="text-muted-foreground">Name</dt>
+                <dd className="truncate">{name.trim() || "Not set"}</dd>
+                <dt className="text-muted-foreground">Business</dt>
+                <dd className="truncate">{businessName.trim() || "Not set"}</dd>
+                <dt className="text-muted-foreground">Industry</dt>
+                <dd className="truncate">{industry.trim() || "Not set"}</dd>
+                <dt className="text-muted-foreground">Currency</dt>
+                <dd>{currency || "Not set"}</dd>
+                {businessDescription.trim() ? (
+                  <>
+                    <dt className="text-muted-foreground">About</dt>
+                    <dd className="line-clamp-2">
+                      {businessDescription.trim()}
+                    </dd>
+                  </>
+                ) : null}
+                <dt className="text-muted-foreground">Website</dt>
+                <dd className="truncate">{domain.trim() || "Not set"}</dd>
+                <dt className="text-muted-foreground">Knowledge</dt>
+                <dd>{knowledgeSummary(notesSaved, uploadedCount)}</dd>
+                <dt className="text-muted-foreground">Time zone</dt>
+                <dd className="truncate">{timeZone.replaceAll("_", " ")}</dd>
+                <dt className="text-muted-foreground">Working hours</dt>
+                <dd>{hoursSummary(week)}</dd>
+                <dt className="text-muted-foreground">Apps</dt>
+                <dd>{appsSummary(connected)}</dd>
+                <dt className="text-muted-foreground">Channels</dt>
+                <dd>{channelsSummary(codes)}</dd>
+              </dl>
+              {missing.length > 0 ? (
+                <p className="text-muted-foreground text-sm">
+                  Still missing: {missing.join(", ")}. You can add these later
+                  in settings, and Yed will ask for them when it needs them.
+                </p>
               ) : null}
-              <dt className="text-muted-foreground">Website</dt>
-              <dd className="truncate">{domain.trim() || "Not set"}</dd>
-              <dt className="text-muted-foreground">Knowledge</dt>
-              <dd>{knowledgeSummary(notesSaved, uploadedCount)}</dd>
-              <dt className="text-muted-foreground">Time zone</dt>
-              <dd className="truncate">{timeZone.replaceAll("_", " ")}</dd>
-              <dt className="text-muted-foreground">Working hours</dt>
-              <dd>{hoursSummary(week)}</dd>
-              <dt className="text-muted-foreground">Apps</dt>
-              <dd>{appsSummary(connected)}</dd>
-              <dt className="text-muted-foreground">Channels</dt>
-              <dd>{channelsSummary(codes)}</dd>
-            </dl>
+            </>
           ) : null}
         </div>
 

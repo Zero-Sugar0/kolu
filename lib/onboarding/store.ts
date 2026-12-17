@@ -10,6 +10,7 @@ import { createKnowledge } from "@/lib/knowledge/store";
 import {
   type BusinessFacts,
   EMPTY_BUSINESS,
+  isCurrencyCode,
   normalizeDomain,
 } from "@/lib/voice/business";
 import { getBusinessFacts, saveBusinessFacts } from "@/lib/voice/store";
@@ -17,6 +18,12 @@ import { getBusinessFacts, saveBusinessFacts } from "@/lib/voice/store";
 // Each step sends only its own fields, so every business field is optional and
 // an empty value leaves the saved one unchanged.
 const businessStepSchema = z.object({
+  currency: z
+    .string()
+    .trim()
+    .toUpperCase()
+    .refine(isCurrencyCode, "Choose a currency from the list.")
+    .optional(),
   description: z.string().trim().max(2000).optional(),
   domain: z
     .string()
@@ -28,6 +35,7 @@ const businessStepSchema = z.object({
     )
     .optional(),
   hours: z.string().trim().max(500).optional(),
+  industry: z.string().trim().max(120).optional(),
   name: z.string().trim().max(120).optional(),
 });
 

@@ -432,8 +432,15 @@
     {
       "idx": 61,
       "version": "7",
-      "when": 1797493930144,
-      "tag": "0061_autopilot_spend",
+      "when": 1797508887258,
+      "tag": "0061_business_profile_currency",
+      "breakpoints": true
+    },
+    {
+      "idx": 62,
+      "version": "7",
+      "when": 1797514061465,
+      "tag": "0062_autopilot_spend",
       "breakpoints": true
     }
   ]

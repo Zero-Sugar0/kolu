@@ -61,7 +61,14 @@ function BusinessForm({
   const [saving, setSaving] = useState(false);
 
   function set<
-    K extends "name" | "description" | "hours" | "policies" | "domain",
+    K extends
+      | "name"
+      | "description"
+      | "hours"
+      | "policies"
+      | "domain"
+      | "industry"
+      | "currency",
   >(key: K, value: string) {
     setDraft((prev) => ({ ...prev, [key]: value }));
   }
@@ -134,6 +141,33 @@ function BusinessForm({
           <p className="text-muted-foreground text-xs">
             Research about the business starts at this domain. Enter the domain
             only, such as example.com.
+          </p>
+        </div>
+
+        <div className="flex flex-col gap-2">
+          <Label htmlFor="business-industry">Industry</Label>
+          <Input
+            id="business-industry"
+            maxLength={120}
+            onChange={(event) => set("industry", event.target.value)}
+            placeholder="e.g. Bicycle repair and retail"
+            value={draft.industry}
+          />
+        </div>
+
+        <div className="flex flex-col gap-2">
+          <Label htmlFor="business-currency">Currency</Label>
+          <Input
+            autoCapitalize="characters"
+            id="business-currency"
+            maxLength={3}
+            onChange={(event) => set("currency", event.target.value)}
+            placeholder="USD"
+            value={draft.currency}
+          />
+          <p className="text-muted-foreground text-xs">
+            The three-letter code for the currency you invoice and price in,
+            such as USD or GHS.
           </p>
         </div>
 
