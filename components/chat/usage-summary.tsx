@@ -2,6 +2,7 @@ import { SidebarToggle } from "@/components/chat/sidebar-toggle";
 import {
   includedChatMessages,
   includedMissionCycles,
+  type PlanId,
 } from "@/lib/billing/allowances";
 import { formatBrowserTime } from "@/lib/browser/allowance";
 import { formatMeetingTime } from "@/lib/meetings/duration";
@@ -51,12 +52,12 @@ function shownQuantity(kind: UsageKind, quantity: number, digits: number) {
 }
 
 // The monthly allowance for a line, when the plan has one.
-function allowanceFor(kind: UsageKind): number | null {
+function allowanceFor(kind: UsageKind, plan: PlanId | null): number | null {
   if (kind === "chat_message") {
-    return includedChatMessages(null);
+    return includedChatMessages(plan);
   }
   if (kind === "mission_cycle") {
-    return includedMissionCycles(null);
+    return includedMissionCycles(plan);
   }
   return null;
 }
@@ -89,9 +90,11 @@ export function UsageHeader({ description }: { description: string }) {
 
 export function UsageSummary({
   rows,
+  plan = null,
   now = new Date(),
 }: {
   rows: UsageSummaryRow[];
+  plan?: PlanId | null;
   now?: Date;
 }) {
   const credit = rows.find((row) => row.kind === "catalog_call");
@@ -144,8 +147,8 @@ export function UsageSummary({
                 {timed ? null : (
                   <span className="ml-1 font-normal text-muted-foreground text-xs">
                     {meta.unit}
-                    {allowanceFor(row.kind)
-                      ? ` of ${allowanceFor(row.kind)?.toLocaleString("en-US")}`
+                    {allowanceFor(row.kind, plan)
+                      ? ` of ${allowanceFor(row.kind, plan)?.toLocaleString("en-US")}`
                       : ""}
                   </span>
                 )}

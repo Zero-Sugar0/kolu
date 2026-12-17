@@ -4,7 +4,10 @@ export type ErrorType =
   | "forbidden"
   | "not_found"
   | "rate_limit"
-  | "offline";
+  | "offline"
+  | "credits"
+  | "plan"
+  | "model";
 
 export type Surface =
   | "chat"
@@ -108,6 +111,12 @@ export function getMessageByErrorCode(errorCode: ErrorCode): string {
       return "This chat belongs to another user. Please check the chat ID and try again.";
     case "unauthorized:chat":
       return "You need to sign in to view this chat. Please sign in and try again.";
+    case "credits:chat":
+      return "You've used this month's chat credits. They reset when your plan renews.";
+    case "plan:chat":
+      return "Choose a plan to use chat.";
+    case "model:chat":
+      return "This model isn't available for your account. Choose a model from the list.";
     case "offline:chat":
       return "We're having trouble sending your message. Please check your internet connection and try again.";
 
@@ -139,6 +148,11 @@ function getStatusCodeByType(type: ErrorType) {
       return 429;
     case "offline":
       return 503;
+    case "credits":
+    case "plan":
+      return 402;
+    case "model":
+      return 403;
     default:
       return 500;
   }

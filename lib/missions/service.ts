@@ -5,6 +5,7 @@ import type { ToolSet } from "ai";
 import { getAppsAgentTools } from "@/lib/ai/tools/apps";
 import { createMeetingTools } from "@/lib/ai/tools/meetings";
 import { createVoiceCallTools } from "@/lib/ai/tools/voice-calls";
+import { entitledPlanFor } from "@/lib/billing/subscriptions";
 import type { MissionApproval } from "@/lib/db/schema";
 import { applyKnowledgeProposal } from "@/lib/knowledge/store";
 
@@ -39,6 +40,10 @@ export async function startMission(input: {
   title: string;
   userId: string;
 }) {
+  // No plan, no missions. Agent tools reach this path too, so it is checked here.
+  if (!(await entitledPlanFor(input.userId))) {
+    throw new Error("Choose a plan to start a mission.");
+  }
   const row = await createMission(input);
   await notifyOwner({
     missionId: row.id,

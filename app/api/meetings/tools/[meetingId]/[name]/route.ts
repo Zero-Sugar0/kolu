@@ -1,4 +1,5 @@
 import { eq } from "drizzle-orm";
+import { entitledPlanFor } from "@/lib/billing/subscriptions";
 import { db } from "@/lib/db/queries";
 import { meeting } from "@/lib/db/schema";
 import { getMeetingAgent } from "@/lib/meetings/agents";
@@ -34,6 +35,10 @@ export async function POST(
   }
   if (ENDED.includes(row.status)) {
     return new Response("Meeting has ended", { status: 409 });
+  }
+  // The agent runs on the owner's plan, so a meeting without one cannot call tools.
+  if (!(await entitledPlanFor(row.userId))) {
+    return new Response("Choose a plan to use the agent", { status: 402 });
   }
 
   const agent = row.agentId

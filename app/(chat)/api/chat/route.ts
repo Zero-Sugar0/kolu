@@ -15,7 +15,7 @@ import { start } from "workflow/api";
 import { auth, type UserType } from "@/app/(auth)/auth";
 import { loadAgentContextParts } from "@/lib/ai/agent-context";
 import { buildChatTools, type ChatToolContext } from "@/lib/ai/chat-tools";
-import { entitlementsByUserType } from "@/lib/ai/entitlements";
+import { maxMessagesPerHour } from "@/lib/ai/entitlements";
 import { generateTitleFromUserMessage } from "@/lib/ai/generate-title";
 import { withToolFinderFor } from "@/lib/ai/guest-tools";
 import { trimHistory } from "@/lib/ai/history";
@@ -23,7 +23,6 @@ import { formatModelError } from "@/lib/ai/model-errors";
 import {
   allowedModelIds,
   chatModels,
-  DEFAULT_CHAT_MODEL,
   getCapabilities,
   getModelAvailability,
   getReasoningProviderOptions,
@@ -39,6 +38,14 @@ import {
   CHUSKY_ENABLED,
   CHUSKY_GUIDE,
 } from "@/lib/ai/tools/chuskybrowser/for-user";
+import { resolveChatModel } from "@/lib/billing/access-rules";
+import {
+  checkChatCredits,
+  releaseCredits,
+  reserveCredits,
+  stepCreditsFor,
+} from "@/lib/billing/credits";
+import { entitledPlanFor } from "@/lib/billing/subscriptions";
 import {
   ensureDefaultMemoryFiles,
   listMemoryFiles,
@@ -126,24 +133,44 @@ export async function POST(request: Request) {
       return new YedError("unauthorized:chat").toResponse();
     }
 
-    const chatModel = allowedModelIds.has(selectedChatModel)
-      ? selectedChatModel
-      : DEFAULT_CHAT_MODEL;
-
     const userType: UserType = session.user.type;
-    const { maxMessagesPerHour } = entitlementsByUserType[userType];
+    // A model the user may not use is refused, never swapped for another one.
+    const modelChoice = resolveChatModel({
+      allowedModelIds,
+      selectedChatModel,
+      userType,
+    });
+    if (!modelChoice.ok) {
+      return new YedError(modelChoice.code).toResponse();
+    }
+    const chatModel = modelChoice.modelId;
 
-    await checkIpRateLimit(ipAddress(request), maxMessagesPerHour);
+    const plan =
+      userType === "regular" ? await entitledPlanFor(session.user.id) : null;
+    const hourlyLimit = maxMessagesPerHour(userType, plan);
+
+    await checkIpRateLimit(ipAddress(request), hourlyLimit);
 
     const messageCount = await getMessageCountByUserId({
       differenceInHours: 1,
       id: session.user.id,
     });
 
-    if (messageCount > entitlementsByUserType[userType].maxMessagesPerHour) {
+    if (messageCount > hourlyLimit) {
       return new YedError(
         userType === "guest" ? "rate_limit:guest" : "rate_limit:chat"
       ).toResponse();
+    }
+
+    // Guests get only the guest model list. Owners need an active plan, a model on it,
+    // and credits. This runs for every chat, so no path skips it.
+    const gate = await checkChatCredits({
+      modelId: chatModel,
+      userId: session.user.id,
+      userType,
+    });
+    if (!gate.ok) {
+      return new YedError(gate.code).toResponse();
     }
 
     const isToolApprovalFlow = Boolean(messages);
@@ -535,6 +562,10 @@ export async function POST(request: Request) {
         });
         const tools = withToolFinderFor(registeredTools, userType);
 
+        // Credits reserved for the step about to run. Released if that step errors, so a
+        // failed step is not charged.
+        let pendingReservation: { credits: number; periodStart: Date } | null =
+          null;
         const result = streamText({
           // The client's Stop aborts this request, which stops the model call.
           abortSignal: request.signal,
@@ -598,6 +629,18 @@ export async function POST(request: Request) {
           onError({ error }) {
             stopWaitingStatus();
 
+            if (pendingReservation) {
+              const failed = pendingReservation;
+              pendingReservation = null;
+              releaseCredits({
+                credits: failed.credits,
+                periodStart: failed.periodStart,
+                userId: session.user.id,
+              }).catch((releaseError) =>
+                console.error("[chat] could not release credits", releaseError)
+              );
+            }
+
             const errorDetails =
               error && typeof error === "object"
                 ? (error as Record<string, unknown>)
@@ -616,7 +659,27 @@ export async function POST(request: Request) {
               url: errorDetails.url,
             });
           },
+          // A step that finishes keeps its reserved credits. Every step is reserved
+          // before it runs, including steps that call tools.
+          onStepFinish: () => {
+            pendingReservation = null;
+          },
           prepareStep: async (step) => {
+            if (userType === "regular") {
+              const credits = stepCreditsFor(chatModel);
+              const reservation = await reserveCredits({
+                credits,
+                userId: session.user.id,
+              });
+              if (!reservation.ok) {
+                // Throwing ends the reply before the model runs, so no step goes unpaid.
+                throw new Error(reservation.code);
+              }
+              pendingReservation = {
+                credits,
+                periodStart: reservation.periodStart,
+              };
+            }
             // Messages the person sent during this reply join the conversation
             // here, at the start of the next model step.
             const steered = await takeSteers({
@@ -645,7 +708,7 @@ export async function POST(request: Request) {
           },
           providerOptions,
           repairToolCall: repairInvalidToolInput,
-          stopWhen: isStepCount(12),
+          stopWhen: [isStepCount(12)],
           telemetry: {
             functionId: "stream-text",
             isEnabled: isProductionEnvironment,

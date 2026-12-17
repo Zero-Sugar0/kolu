@@ -14,7 +14,7 @@ const OVERAGE_EVENT = {
 export type OverageMeter = keyof typeof OVERAGE_EVENT;
 
 // Sends minutes past the plan's included amount to Polar, which bills them on
-// the subscription. Only owners with an active plan are billed. Trial usage
+// the subscription. Only owners with an active plan are billed. Usage
 // stays in the app. Never throws: a failed report is logged, and the usage row
 // in the app is still written.
 export async function reportOverageMinutes(input: {

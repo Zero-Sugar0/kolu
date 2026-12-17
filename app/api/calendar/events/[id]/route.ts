@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { cancelEvent } from "@/lib/calendar/service";
-import { badInput, currentOwner, unauthorized } from "@/lib/voice/api-auth";
+import { badInput, currentPlanOwner, unauthorized } from "@/lib/voice/api-auth";
 
 // The owner can only cancel an event from the calendar. Editing and deleting stay
 // with the agent, which asks before it changes anything.
@@ -10,7 +10,7 @@ export async function PATCH(
   request: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
-  const userId = await currentOwner();
+  const userId = await currentPlanOwner();
   if (!userId) {
     return unauthorized();
   }

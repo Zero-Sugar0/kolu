@@ -36,8 +36,9 @@ Set these per environment in Vercel. Do not copy values into this file.
 - Subscribe to all events, or at least every `subscription.*` event.
 - The route verifies each request with `POLAR_WEBHOOK_SECRET`. A bad signature returns 403. A valid request returns 202, including events we do not use.
 - Only `subscription.*` events change the plan (`lib/billing/subscription-events.ts`). Events older than the last one applied are ignored, so retries cannot roll a plan back.
-- Stored on the owner: plan, status, Polar subscription ID, period end, trial end and cancel-at-period-end.
-- Access is kept only while the status is `active` or `trialing`. Any other status removes plan access.
+- Stored on the owner: plan, status, Polar subscription ID, the current billing period (start and end) and cancel-at-period-end.
+- Access is kept only while the status is `active`. There are no trials, so a `trialing` status grants nothing. Any other status removes plan access.
+- Chat credits reset on the billing period. Polar's `current_period_start` and `current_period_end` are used as they are, so a subscriber who starts on the 20th is billed and reset on the 20th.
 
 **Preview deployments must be reachable by Polar.** If Vercel Deployment Protection is on for the preview, Polar gets a 401 and nothing is stored. Allow it in Vercel, or point the sandbox webhook at an address that is not protected.
 
@@ -45,8 +46,8 @@ Set these per environment in Vercel. Do not copy values into this file.
 
 - Pricing page: each plan's button calls `POST /api/billing/checkout`. Signed-in owners are sent to Polar's hosted checkout. Everyone else is sent to sign-up.
 - After payment, Polar sends the webhook and the billing tab shows the plan.
-- Billing tab: current plan, status, renewal or trial end, a Manage subscription link for subscribers (Polar's customer portal, where they can cancel or change plan), and invoices.
-- Trial: 7 days from sign-up, before any subscription.
+- Billing tab: current plan, status, renewal date, a Manage subscription link for subscribers (Polar's customer portal, where they can cancel or change plan), and invoices.
+- There is no trial. Billing starts the day the subscription starts (Polar product set to charge immediately on subscribe).
 
 ## Usage
 
@@ -54,9 +55,9 @@ Minutes past a plan's included amount are sent to Polar as events:
 
 - `yed.call_minutes` for calls past the included call minutes
 - `yed.meeting_minutes` for meeting time past the included hours
-- `yed.browser_minutes` for browser time past the included hours, charged at $0.07/min
+- `yed.browser_minutes` for browser time past the included hours, charged at $0.10 an hour ($0.10 / 60 per minute)
 
-Only owners with an active plan are billed. Trial usage stays in the app. A failed report is logged and does not fail the call, meeting or browser action.
+Only owners with an active plan are billed. A failed report is logged and does not fail the call, meeting or browser action.
 
 ## Testing
 

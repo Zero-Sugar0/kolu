@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { auth } from "@/app/(auth)/auth";
+import { planDenial } from "@/lib/billing/plan-denial";
 import { deleteKnowledge, updateKnowledge } from "@/lib/knowledge/store";
 
 const updateSchema = z.object({
@@ -13,6 +14,10 @@ export async function PATCH(
   { params }: { params: Promise<{ id: string }> }
 ) {
   const session = await auth();
+  const denial = await planDenial(session);
+  if (denial) {
+    return denial;
+  }
   if (!session?.user?.id || session.user.type === "guest") {
     return Response.json({ error: "unauthorized" }, { status: 401 });
   }
@@ -45,6 +50,10 @@ export async function DELETE(
   { params }: { params: Promise<{ id: string }> }
 ) {
   const session = await auth();
+  const denial = await planDenial(session);
+  if (denial) {
+    return denial;
+  }
   if (!session?.user?.id || session.user.type === "guest") {
     return Response.json({ error: "unauthorized" }, { status: 401 });
   }

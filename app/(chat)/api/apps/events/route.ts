@@ -9,6 +9,7 @@ import {
   updateUserTrigger,
 } from "@/lib/app-events";
 import { AppsServiceError, getConnectedToolkitSlugs } from "@/lib/apps";
+import { planDenial } from "@/lib/billing/plan-denial";
 
 function errorResponse(error: unknown) {
   if (error instanceof AppsServiceError) {
@@ -25,6 +26,10 @@ function errorResponse(error: unknown) {
 
 export async function GET() {
   const session = await auth();
+  const denial = await planDenial(session);
+  if (denial) {
+    return denial;
+  }
   if (!session?.user?.id) {
     return Response.json({ error: "Sign in to view Events." }, { status: 401 });
   }
@@ -65,6 +70,10 @@ const operationSchema = z.object({
 
 export async function POST(request: Request) {
   const session = await auth();
+  const denial = await planDenial(session);
+  if (denial) {
+    return denial;
+  }
   if (!session?.user?.id) {
     return Response.json(
       { error: "Sign in to create Events." },
@@ -126,6 +135,10 @@ export async function POST(request: Request) {
 
 export async function PATCH(request: Request) {
   const session = await auth();
+  const denial = await planDenial(session);
+  if (denial) {
+    return denial;
+  }
   if (!session?.user?.id) {
     return Response.json(
       { error: "Sign in to manage Events." },

@@ -1,8 +1,12 @@
 "use server";
 
+import { compare } from "bcrypt-ts";
 import { z } from "zod";
-
+import { safeNextPath } from "@/lib/auth/redirects";
+import { normalizeEmail } from "@/lib/auth/token-core";
+import { sendVerificationEmail } from "@/lib/auth/verification";
 import { createUser, getUser } from "@/lib/db/queries";
+import type { User } from "@/lib/db/schema";
 
 import { signIn } from "./auth";
 
@@ -12,8 +16,28 @@ const authFormSchema = z.object({
 });
 
 export type LoginActionState = {
-  status: "idle" | "in_progress" | "success" | "failed" | "invalid_data";
+  status:
+    | "idle"
+    | "in_progress"
+    | "success"
+    | "failed"
+    | "invalid_data"
+    | "unverified";
+  email?: string;
 };
+
+// An account that has not confirmed its address yet, with the right password.
+// Such an account gets no session, and the sign-in page offers a new link.
+async function unconfirmedAccountFor(
+  email: string,
+  password: string
+): Promise<User | null> {
+  const [found] = await getUser(email);
+  if (!found || found.emailVerified || !found.password) {
+    return null;
+  }
+  return (await compare(password, found.password)) ? found : null;
+}
 
 export const login = async (
   _: LoginActionState,
@@ -24,6 +48,12 @@ export const login = async (
       email: formData.get("email"),
       password: formData.get("password"),
     });
+
+    if (
+      await unconfirmedAccountFor(validatedData.email, validatedData.password)
+    ) {
+      return { email: validatedData.email, status: "unverified" };
+    }
 
     await signIn("credentials", {
       email: validatedData.email,
@@ -51,11 +81,18 @@ export type RegisterActionState = {
     | "idle"
     | "in_progress"
     | "success"
+    | "verify_email"
     | "failed"
     | "user_exists"
     | "invalid_data";
+  email?: string;
+  // False when the account was created but the confirmation email could not be
+  // sent. The sign-in page can send a new link.
+  emailSent?: boolean;
 };
 
+// Creates the account and emails a confirmation link. No session is opened until
+// the address is confirmed.
 export const register = async (
   _: RegisterActionState,
   formData: FormData
@@ -67,24 +104,35 @@ export const register = async (
       lastName: formData.get("lastName"),
       password: formData.get("password"),
     });
+    const email = normalizeEmail(validatedData.email);
 
-    const [user] = await getUser(validatedData.email);
+    const [existing] = await getUser(email);
 
-    if (user) {
+    if (existing) {
       return { status: "user_exists" } as RegisterActionState;
     }
     await createUser(
-      validatedData.email,
+      email,
       validatedData.password,
       `${validatedData.firstName} ${validatedData.lastName}`
     );
-    await signIn("credentials", {
-      email: validatedData.email,
-      password: validatedData.password,
-      redirect: false,
-    });
 
-    return { status: "success" };
+    const [created] = await getUser(email);
+    let emailSent = false;
+    if (created) {
+      try {
+        await sendVerificationEmail(
+          created,
+          safeNextPath(formData.get("next"))
+        );
+        emailSent = true;
+      } catch (error) {
+        // The account exists already, so a failure here must not look like a failed sign-up.
+        console.error("[auth] confirmation email failed", error);
+      }
+    }
+
+    return { email, emailSent, status: "verify_email" };
   } catch (error) {
     if (error instanceof z.ZodError) {
       return { status: "invalid_data" };

@@ -1,5 +1,11 @@
 import { randomUUID } from "node:crypto";
 import { getAppsAgentTools } from "@/lib/ai/tools/apps";
+import { MISSION_CYCLE_CREDITS } from "@/lib/billing/credit-rules";
+import {
+  creditStatus,
+  releaseCredits,
+  reserveCredits,
+} from "@/lib/billing/credits";
 import { notifyOwner } from "@/lib/missions/notify";
 import { type CycleResult, planCycle } from "@/lib/missions/planner";
 import {
@@ -104,19 +110,61 @@ export async function markWaitingStep(missionId: string) {
   await markWaiting(missionId);
 }
 
+// A cycle that could not run for lack of credits or a plan. The workflow waits for
+// resetsAt (null without a plan) and then runs the cycle again.
+export type CycleStepResult = CycleResult & {
+  blocked?: true;
+  resetsAt?: string | null;
+};
+
 // Runs one planning cycle. A model or tool error is recorded and the mission
 // carries on at the next cycle, instead of failing the run.
 export async function runCycleStep(
   missionId: string,
   cycle: number
-): Promise<CycleResult> {
+): Promise<CycleStepResult> {
   const mission = await getMission(missionId);
   if (!mission) {
     return { approvalIds: [], done: true, summary: "Mission not found." };
   }
   try {
     const { events } = await listMissionEvents(missionId, { limit: 15 });
-    const result = await planCycle({ cycle, events, mission });
+    // Reserved before the plan runs, atomically, so cycles cannot overspend. Refused
+    // without an active plan or with no credits left. The workflow waits for the reset
+    // (or a daily look, without a plan) and then runs this cycle again.
+    const reservation = await reserveCredits({
+      credits: MISSION_CYCLE_CREDITS,
+      userId: mission.userId,
+    });
+    if (!reservation.ok) {
+      const status = await creditStatus(mission.userId);
+      await recordMissionEvent({
+        kind: "error",
+        missionId,
+        summary: status.plan
+          ? `Cycle ${cycle} paused: chat credits are used up. It resumes when they reset.`
+          : `Cycle ${cycle} paused: there is no active plan. It resumes once you subscribe.`,
+      });
+      return {
+        approvalIds: [],
+        blocked: true,
+        done: false,
+        resetsAt: status.resetsAt?.toISOString() ?? null,
+        summary: "",
+      };
+    }
+    let result: CycleResult;
+    try {
+      result = await planCycle({ cycle, events, mission });
+    } catch (error) {
+      // A cycle that never ran planning is not charged. Its error is handled below.
+      await releaseCredits({
+        credits: MISSION_CYCLE_CREDITS,
+        periodStart: reservation.periodStart,
+        userId: mission.userId,
+      });
+      throw error;
+    }
     await recordUsage({
       kind: "mission_cycle",
       quantity: 1,

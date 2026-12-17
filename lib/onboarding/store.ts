@@ -1,23 +1,44 @@
 import "server-only";
 
-import { eq } from "drizzle-orm";
+import { and, eq, ne } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/lib/db/queries";
-import { user } from "@/lib/db/schema";
-import { type BusinessFacts, EMPTY_BUSINESS } from "@/lib/voice/business";
+import { knowledgeEntry, user } from "@/lib/db/schema";
+import { syncBusinessProfile } from "@/lib/knowledge/business-profile";
+import { KNOWLEDGE_CONTENT_MAX } from "@/lib/knowledge/rules";
+import { createKnowledge } from "@/lib/knowledge/store";
+import {
+  type BusinessFacts,
+  EMPTY_BUSINESS,
+  normalizeDomain,
+} from "@/lib/voice/business";
 import { getBusinessFacts, saveBusinessFacts } from "@/lib/voice/store";
 
 // Each step sends only its own fields, so every business field is optional and
 // an empty value leaves the saved one unchanged.
 const businessStepSchema = z.object({
   description: z.string().trim().max(2000).optional(),
+  domain: z
+    .string()
+    .trim()
+    .max(253)
+    .refine(
+      (value) => normalizeDomain(value) !== null,
+      "Enter a website like example.com."
+    )
+    .optional(),
   hours: z.string().trim().max(500).optional(),
   name: z.string().trim().max(120).optional(),
 });
 
+// Title of the entry that holds notes pasted during onboarding. Saving again
+// replaces it, so going back and forth never duplicates notes.
+export const ONBOARDING_NOTES_TITLE = "Onboarding notes";
+
 export const onboardingInputSchema = z.object({
   business: businessStepSchema.optional(),
   complete: z.boolean().optional(),
+  knowledge: z.string().trim().max(KNOWLEDGE_CONTENT_MAX).optional(),
   name: z.string().trim().max(80).optional(),
   timeZone: z
     .string()
@@ -60,17 +81,43 @@ export async function saveOnboarding(
     await db.update(user).set(changes).where(eq(user.id, userId));
   }
 
+  if (input.knowledge) {
+    const created = await createKnowledge(
+      userId,
+      {
+        content: input.knowledge,
+        tags: ["onboarding"],
+        title: ONBOARDING_NOTES_TITLE,
+      },
+      "owner"
+    );
+    await db
+      .delete(knowledgeEntry)
+      .where(
+        and(
+          eq(knowledgeEntry.userId, userId),
+          eq(knowledgeEntry.title, ONBOARDING_NOTES_TITLE),
+          ne(knowledgeEntry.id, created.id)
+        )
+      );
+  }
+
   if (input.business) {
     const current: BusinessFacts =
       (await getBusinessFacts(userId)) ?? EMPTY_BUSINESS;
-    const provided = Object.entries(input.business).filter(
-      ([, value]) => value !== undefined && value !== ""
-    );
+    const provided = Object.entries(input.business)
+      .filter(([, value]) => value !== undefined && value !== "")
+      .map(([key, value]) =>
+        key === "domain" ? [key, normalizeDomain(String(value))] : [key, value]
+      );
     const merged: BusinessFacts = {
       ...current,
       ...Object.fromEntries(provided),
     };
     await saveBusinessFacts(userId, merged);
+    await syncBusinessProfile(userId, merged).catch((error) =>
+      console.error("[knowledge] could not sync business settings", error)
+    );
   }
 }
 

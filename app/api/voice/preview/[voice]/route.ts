@@ -1,4 +1,5 @@
 import { auth } from "@/app/(auth)/auth";
+import { planDenial } from "@/lib/billing/plan-denial";
 import { VOICE_OPTIONS } from "@/lib/voice/options";
 import { getVoicePreview } from "@/lib/voice/previews";
 
@@ -9,6 +10,10 @@ export async function GET(
   { params }: { params: Promise<{ voice: string }> }
 ) {
   const session = await auth();
+  const denial = await planDenial(session);
+  if (denial) {
+    return denial;
+  }
   if (!session?.user) {
     return new Response("Unauthorized", { status: 401 });
   }

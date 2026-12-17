@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { auth } from "@/app/(auth)/auth";
+import { planDenial } from "@/lib/billing/plan-denial";
 import { queueSteer, STEER_MAX_CHARS } from "@/lib/chat/steer";
 import { YedError } from "@/lib/errors";
 
@@ -11,6 +12,10 @@ const steerSchema = z.object({
 // Queues a message for a reply that is still running on this chat.
 export async function POST(request: Request) {
   const session = await auth();
+  const denial = await planDenial(session);
+  if (denial) {
+    return denial;
+  }
   if (!session?.user) {
     return new YedError("unauthorized:vote").toResponse();
   }

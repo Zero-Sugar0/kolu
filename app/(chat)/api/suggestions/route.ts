@@ -1,4 +1,5 @@
 import { auth } from "@/app/(auth)/auth";
+import { planDenial } from "@/lib/billing/plan-denial";
 import { getSuggestionsByDocumentId } from "@/lib/db/queries";
 import { YedError } from "@/lib/errors";
 
@@ -14,6 +15,10 @@ export async function GET(request: Request) {
   }
 
   const session = await auth();
+  const denial = await planDenial(session);
+  if (denial) {
+    return denial;
+  }
 
   if (!session?.user) {
     return new YedError("unauthorized:suggestions").toResponse();

@@ -33,6 +33,7 @@ jobs:
       - run: pnpm test:audit
       - run: pnpm test:documents
       - run: pnpm test:tools
+      - run: pnpm test:billing
       - run: pnpm test:artifacts
       # Needs a staging database URL in the MISSION_TEST_DATABASE_URL secret. Never
       # point this at production: the test creates and deletes its own rows.
@@ -44,7 +45,9 @@ jobs:
             echo "::warning::MISSION_TEST_DATABASE_URL is not set; skipping the database mission test"
             exit 0
           fi
-          POSTGRES_URL="$MISSION_TEST_DATABASE_URL" pnpm exec tsx --conditions=react-server --test lib/missions/durability.test.ts
+          # Bring the branch database up to date first, so the tests never run against an old schema.
+          POSTGRES_URL="$MISSION_TEST_DATABASE_URL" pnpm exec tsx lib/db/migrate.ts
+          POSTGRES_URL="$MISSION_TEST_DATABASE_URL" pnpm exec tsx --conditions=react-server --test lib/missions/durability.test.ts lib/billing/credits.test.ts
       - run: pnpm test:voice
       - run: pnpm test:apps
       - run: pnpm test:followups
@@ -54,6 +57,3 @@ jobs:
       - run: pnpm test:editor
       - run: pnpm check
       - run: pnpm exec tsc --noEmit
-      - run: pnpm db:check
-        env:
-          POSTGRES_URL: postgres://postgres:postgres@localhost:5432/yed

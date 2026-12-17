@@ -19,6 +19,7 @@ import { createBusinessTools } from "@/lib/ai/tools/business";
 import { createMemoryFileTools } from "@/lib/ai/tools/memory-files";
 import { createOwnerNotifyTools } from "@/lib/ai/tools/owner-notify";
 import { getConnectedToolkitSlugs } from "@/lib/apps";
+import { entitledPlanFor } from "@/lib/billing/subscriptions";
 import { listTasks } from "@/lib/business/store";
 import { collectAttention, weeklyCallCounts } from "@/lib/dashboard/attention";
 import { weekKey } from "@/lib/dashboard/trend-rules";
@@ -213,6 +214,9 @@ async function weeklySummary(userId: string, now: Date, timeZone: string) {
 }
 
 async function reviewOwner(userId: string, now: Date, label: string) {
+  if (!(await entitledPlanFor(userId))) {
+    return false;
+  }
   const [zone] = await db
     .select({ timeZone: user.timeZone })
     .from(user)

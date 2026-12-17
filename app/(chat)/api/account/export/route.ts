@@ -4,7 +4,11 @@ import { buildAccountExport } from "@/lib/account/export";
 // Downloads everything Yed holds about the signed-in owner, as JSON.
 export async function GET() {
   const session = await auth();
-  if (!session?.user?.id || session.user.type === "guest") {
+  if (
+    !session?.user?.id ||
+    session.user.type === "guest" ||
+    session.user.role !== "owner"
+  ) {
     return Response.json(
       { error: "Sign in to export your data." },
       { status: 401 }

@@ -50,7 +50,7 @@ async function browserMinuteState(userId: string, now: Date) {
 }
 
 // Counts one active browser minute. Minutes inside the plan's browser hours
-// are included. Minutes past them are charged at $0.07 and sent to Polar. A
+// are included. Minutes past them are charged at $0.10 an hour and sent to Polar. A
 // burst of tool calls inside the same minute counts once. Never throws.
 export async function recordBrowserMinute(userId: string, now = new Date()) {
   try {

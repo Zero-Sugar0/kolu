@@ -23,7 +23,7 @@ Yed's goal is to become an efficient, highly proactive, customised agent for eac
 
 Most AI tools are useful in a single conversation but lose momentum when the conversation ends. Yed is designed around continuity.
 
-This template uses the [Vercel AI Gateway](https://vercel.com/docs/ai-gateway) to access multiple AI models through a unified interface. Models are configured in `lib/ai/models.ts` with per-model provider routing. The default is a free-tier NVIDIA Nemotron model; paid options include Moonshot, DeepSeek, OpenAI, Google, Anthropic, and xAI.
+This template uses the [Vercel AI Gateway](https://vercel.com/docs/ai-gateway) to access multiple AI models through a unified interface. Models are configured in `lib/ai/models.ts` with per-model provider routing. The default is a free-tier NVIDIA Nemotron model; paid options include Moonshot, OpenAI, Google, Anthropic, and xAI.
 
 Yed's intended capabilities include:
 

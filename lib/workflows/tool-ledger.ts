@@ -4,7 +4,7 @@ import { eq } from "drizzle-orm";
 import { getStepMetadata } from "workflow";
 import { db } from "@/lib/db/queries";
 import { workflowToolCall } from "@/lib/db/schema";
-import { isMutatingTool } from "@/lib/meetings/think-actions";
+import { isReadOnlyTool } from "@/lib/workflows/read-only-tool";
 import { logStepEvent } from "@/lib/workflows/step-errors";
 
 // A tool that changes something outside the app (sends, creates, pays) must not
@@ -20,7 +20,7 @@ export async function runToolOnce(
   toolName: string,
   execute: () => Promise<unknown>
 ): Promise<unknown> {
-  if (!isMutatingTool(toolName)) {
+  if (isReadOnlyTool(toolName)) {
     return await execute();
   }
 

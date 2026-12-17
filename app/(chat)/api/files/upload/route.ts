@@ -1,8 +1,8 @@
 import { put } from "@vercel/blob";
 import { NextResponse } from "next/server";
 import { z } from "zod";
-
 import { auth } from "@/app/(auth)/auth";
+import { planDenial } from "@/lib/billing/plan-denial";
 import { ownedFileUrl, uploadFolder } from "@/lib/files/uploads";
 
 const FileSchema = z.object({
@@ -18,6 +18,10 @@ const FileSchema = z.object({
 
 export async function POST(request: Request) {
   const session = await auth();
+  const denial = await planDenial(session);
+  if (denial) {
+    return denial;
+  }
 
   if (!session) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });

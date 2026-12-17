@@ -1,4 +1,5 @@
 import { auth } from "@/app/(auth)/auth";
+import { entitledPlanFor } from "@/lib/billing/subscriptions";
 import { meetingAgentInputSchema } from "@/lib/meetings/agent-input";
 import { deleteMeetingAgent, updateMeetingAgent } from "@/lib/meetings/agents";
 
@@ -7,7 +8,7 @@ async function ownerId(): Promise<string | null> {
   if (!session?.user?.id || session.user.type === "guest") {
     return null;
   }
-  return session.user.id;
+  return (await entitledPlanFor(session.user.id)) ? session.user.id : null;
 }
 
 export async function PATCH(

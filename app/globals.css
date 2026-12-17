@@ -2265,6 +2265,19 @@ textarea:focus-visible {
   line-height: 1.55;
   color: var(--marketing-muted);
 }
+.pricing-launch {
+  display: flex;
+  gap: 0.35rem;
+  align-items: baseline;
+  margin: 1rem 0 0;
+  font-size: 0.95rem;
+  color: var(--marketing-muted);
+}
+.pricing-launch span {
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
 .pricing-price {
   display: flex;
   gap: 0.35rem;

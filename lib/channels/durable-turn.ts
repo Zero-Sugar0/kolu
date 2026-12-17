@@ -5,6 +5,7 @@ import { eq } from "drizzle-orm";
 import { start } from "workflow/api";
 import type { ChatToolContext } from "@/lib/ai/chat-tools";
 import { DEFAULT_CHAT_MODEL } from "@/lib/ai/models";
+import { entitledPlanFor } from "@/lib/billing/subscriptions";
 import { db } from "@/lib/db/queries";
 import { message } from "@/lib/db/schema";
 import type { StoredAgentFile } from "@/lib/files/agent-files";
@@ -63,6 +64,9 @@ function nameOf(part: SavedPart, pathname: string): string {
 export async function runDurableChannelTurn(
   input: ChannelTurnInput
 ): Promise<ChannelTurn> {
+  if (!(await entitledPlanFor(input.userId))) {
+    throw new Error("Choose a plan to use the agent.");
+  }
   const context: ChatToolContext = {
     channel: true,
     chatId: input.chatId,

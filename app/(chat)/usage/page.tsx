@@ -2,8 +2,11 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { auth } from "@/app/(auth)/auth";
 import { BillingPanel } from "@/components/chat/billing-panel";
+import { ChatCredits } from "@/components/chat/chat-credits";
 import { UsageHeader, UsageSummary } from "@/components/chat/usage-summary";
 import { Button } from "@/components/ui/button";
+import { creditStatus } from "@/lib/billing/credits";
+import { entitledPlanFor } from "@/lib/billing/subscriptions";
 import { monthlyUsage } from "@/lib/usage/usage";
 
 // One page for usage and billing. The Billing tab is ?tab=billing.
@@ -13,11 +16,12 @@ export default async function Page({
   searchParams: Promise<{ checkout?: string; tab?: string }>;
 }) {
   const session = await auth();
-  if (!session?.user?.id) {
+  if (!session?.user?.id || session.user.type === "guest") {
     redirect("/login");
   }
   const { checkout, tab } = await searchParams;
   const onBilling = tab === "billing";
+  const credits = onBilling ? null : await creditStatus(session.user.id);
 
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-4 px-4 py-4 sm:gap-5 sm:py-6">
@@ -69,7 +73,17 @@ export default async function Page({
               <Link href="/pricing">See pricing</Link>
             </Button>
           </div>
-          <UsageSummary rows={await monthlyUsage(session.user.id)} />
+          {credits?.plan ? (
+            <ChatCredits
+              left={credits.left}
+              resetsAt={credits.resetsAt}
+              total={credits.total}
+            />
+          ) : null}
+          <UsageSummary
+            plan={await entitledPlanFor(session.user.id)}
+            rows={await monthlyUsage(session.user.id)}
+          />
         </>
       )}
     </div>

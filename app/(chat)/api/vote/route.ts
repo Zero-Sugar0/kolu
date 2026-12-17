@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { auth } from "@/app/(auth)/auth";
+import { planDenial } from "@/lib/billing/plan-denial";
 import {
   getChatById,
   getMessageById,
@@ -26,6 +27,10 @@ export async function GET(request: Request) {
   }
 
   const session = await auth();
+  const denial = await planDenial(session);
+  if (denial) {
+    return denial;
+  }
 
   if (!session?.user) {
     return new YedError("unauthorized:vote").toResponse();
@@ -61,6 +66,10 @@ export async function PATCH(request: Request) {
   }
 
   const session = await auth();
+  const denial = await planDenial(session);
+  if (denial) {
+    return denial;
+  }
 
   if (!session?.user) {
     return new YedError("unauthorized:vote").toResponse();

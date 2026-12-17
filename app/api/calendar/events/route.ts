@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { CalendarError, createEvent } from "@/lib/calendar/service";
-import { badInput, currentOwner, unauthorized } from "@/lib/voice/api-auth";
+import { badInput, currentPlanOwner, unauthorized } from "@/lib/voice/api-auth";
 
 const bodySchema = z.object({
   notes: z.string().max(2000).optional(),
@@ -13,7 +13,7 @@ const bodySchema = z.object({
 // The owner adds an event from the Workbook calendar. It is recorded as made by
 // the owner, so the calendar can tell it apart from the agent's events.
 export async function POST(request: Request) {
-  const userId = await currentOwner();
+  const userId = await currentPlanOwner();
   if (!userId) {
     return unauthorized();
   }

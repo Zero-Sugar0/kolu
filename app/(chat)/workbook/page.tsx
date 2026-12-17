@@ -5,6 +5,7 @@ import {
   WorkbookView,
 } from "@/components/workbook/workbook-view";
 import { loadAutopilotStatuses } from "@/lib/autopilot/store";
+import { requirePlanPage } from "@/lib/billing/plan-denial";
 import { loadFollowupsTab } from "@/lib/followups/query";
 import { listKnowledge } from "@/lib/knowledge/store";
 import { listPendingApprovals } from "@/lib/missions/store";
@@ -27,6 +28,7 @@ export default async function Page({
 }) {
   const { item: itemKey, page: pageParam, tab } = await searchParams;
   const session = await auth();
+  await requirePlanPage(session);
   if (!session?.user?.id || session.user.type === "guest") {
     redirect("/login");
   }

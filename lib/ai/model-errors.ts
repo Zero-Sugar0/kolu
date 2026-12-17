@@ -1,8 +1,13 @@
+import { billingRefusalFrom } from "@/lib/billing/chat-refusal";
 // Turns a model call error into a sentence the chat can show. Shared by the
 // legacy route and the durable workflow, so both report the same reasons.
 
 export function formatModelError(error: unknown, modelName: string) {
   const detail = error instanceof Error ? error.message : String(error);
+  const billing = billingRefusalFrom(detail);
+  if (billing) {
+    return billing.message;
+  }
   if (
     detail.includes(
       "AI Gateway requires a valid credit card on file to service requests"

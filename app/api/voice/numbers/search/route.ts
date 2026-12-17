@@ -1,4 +1,4 @@
-import { badInput, currentOwner, unauthorized } from "@/lib/voice/api-auth";
+import { badInput, currentPlanOwner, unauthorized } from "@/lib/voice/api-auth";
 import { ensureVoiceAccount, quotePhoneNumber } from "@/lib/voice/service";
 import {
   describeVoiceError,
@@ -7,7 +7,7 @@ import {
 } from "@/lib/voice/twilio";
 
 export async function GET(request: Request) {
-  const userId = await currentOwner();
+  const userId = await currentPlanOwner();
   if (!userId) {
     return unauthorized();
   }

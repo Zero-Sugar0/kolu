@@ -1,11 +1,11 @@
-import { badInput, currentOwner, unauthorized } from "@/lib/voice/api-auth";
+import { badInput, currentPlanOwner, unauthorized } from "@/lib/voice/api-auth";
 import { buyNumberSchema } from "@/lib/voice/schemas";
 import { buyPhoneNumber, quotePhoneNumber } from "@/lib/voice/service";
 import { listPhoneNumbers } from "@/lib/voice/store";
 import { describeVoiceError } from "@/lib/voice/twilio";
 
 export async function GET() {
-  const userId = await currentOwner();
+  const userId = await currentPlanOwner();
   if (!userId) {
     return unauthorized();
   }
@@ -17,7 +17,7 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
-  const userId = await currentOwner();
+  const userId = await currentPlanOwner();
   if (!userId) {
     return unauthorized();
   }

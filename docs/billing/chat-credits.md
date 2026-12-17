@@ -1,0 +1,62 @@
+# Chat credits
+
+Chat and mission work draw from a monthly pool of credits. Each plan gets a pool. The pool opens on the day the subscription starts and resets on the same day each month (the billing cycle from Polar).
+
+## Plans
+
+| Plan | Credits / month | Models |
+|---|---|---|
+| Starter | 800 | Cheap tier only |
+| Growth | 2,000 | Cheap, mid and premium |
+| Business | 5,000 | All tiers, including frontier |
+
+Source: `PLAN_CREDITS` and `PLAN_TIERS` in `lib/billing/credit-rules.ts`.
+
+## Tiers and costs
+
+| Tier | Credits per message or model step | Selector label |
+|---|---|---|
+| cheap | 1 | none |
+| mid | 7 | 7× |
+| premium | 14 | 14× |
+| frontier | 27 | 27× |
+
+A mission cycle costs 12 credits, whichever model it uses.
+
+Tiers are set in `lib/ai/models.ts`. A model with no tier is not on any plan, and chat refuses it. This is deliberate: a new model is off until someone prices it.
+
+## When credits are charged
+
+- **Chat, standard path:** each model step is charged when it finishes, including steps that call tools. A step that fails is not charged. Before each step the owner must have enough credits for it; if not, the reply stops after the step it has.
+- **Chat, durable path (`DURABLE_CHAT=1`):** each model step is checked before it runs and charged after it succeeds. A step that fails is not charged.
+- **Missions:** a cycle is charged once its plan has run. A cycle that fails before planning is not charged. A cycle that already acted is charged, even if a later step errors.
+
+## Adding a model
+
+1. Add an entry to `chatModels` in `lib/ai/models.ts`, with `id`, `name`, `provider`, `description` and `tier`.
+2. Pick the tier by its cost. If you're not sure, use the tier of the nearest priced model, and check its price against the table above.
+3. If the model's price is not known, leave out `tier`. It will be listed but not usable until priced.
+4. Run `pnpm test:workflows` and `lib/billing/credit-rules.test.ts`. Add a test if the model is a new kind of case.
+
+No other file needs to change. The selector shows the label, and the gate enforces the plan.
+
+## Where the code lives
+
+- `lib/billing/credit-rules.ts`: plan credits, tier costs, plan access, period dates. Pure, with tests.
+- `lib/billing/credits.ts`: reads the period counter and adds to it. Server-only.
+- `lib/db/schema.ts` and migration `0055_chat_credit_period.sql`: the counter table.
+- `lib/workflows/credit-steps.ts`: the per-step check and charge used by durable chat.
+- `lib/workflows/chat-turn.ts`: calls those steps before and after each model step.
+- `app/(chat)/api/chat/route.ts`: the gate before each chat turn, and the per-step charge on the standard path.
+- `lib/missions/steps.ts`: the check and charge for each mission cycle.
+- `components/chat/chat-credits.tsx`: the balance on the usage page.
+
+## Known limits
+
+- Spending is kept in one counter row per user per billing period (`ChatCreditPeriod`). Each charge is one upsert into that row, so the table grows with users, not with use.
+- Balances are checked before each step, so two turns running at once can go slightly over the pool.
+- Top-ups are not built. A user with no credits left waits for the reset.
+
+## Pricing page
+
+Starter shows its list price of $79 struck through, with the $59 launch price. The real Polar price stays $59. Growth and Business show their current prices. The page lists each plan's chat credits and models. Its copy is in `components/landing/plans.ts` and `components/landing/pricing-page.tsx`.

@@ -21,7 +21,9 @@ export const CALL_MINUTES: Record<PlanId, number> = {
 export const CALL_OVERAGE_USD = 0.1;
 
 // Charged per unit once a plan's included amount is used up.
-export const BROWSER_OVERAGE_USD_PER_MINUTE = 0.07;
+// Browser time past the included amount: $0.10 an hour. Metered per minute.
+export const BROWSER_OVERAGE_USD_PER_HOUR = 0.1;
+export const BROWSER_OVERAGE_USD_PER_MINUTE = BROWSER_OVERAGE_USD_PER_HOUR / 60;
 export const MEETING_OVERAGE_USD_PER_HOUR = 1.8;
 
 // Chat messages and mission cycles each month. PROVISIONAL: sized from the
@@ -37,6 +39,20 @@ export const MISSION_CYCLES: Record<PlanId, number> = {
   business: 200,
   growth: 60,
   starter: 20,
+};
+
+// Shown on the pricing page. Not enforced yet: automation runs and Composio tool calls
+// are not counted or capped. Growth and Business numbers are provisional.
+export const AUTOMATIONS_PER_MONTH: Record<PlanId, number> = {
+  business: 2000,
+  growth: 1000,
+  starter: 300,
+};
+
+export const COMPOSIO_TOOL_CALLS_PER_MONTH: Record<PlanId, number> = {
+  business: 100_000,
+  growth: 30_000,
+  starter: 10_000,
 };
 
 // Until a subscription is stored, the included amounts are Starter's.

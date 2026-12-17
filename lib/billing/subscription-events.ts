@@ -7,6 +7,7 @@ export const subscriptionEventSchema = z.object({
   data: z.object({
     cancel_at_period_end: z.boolean().optional(),
     current_period_end: z.string().nullable().optional(),
+    current_period_start: z.string().nullable().optional(),
     customer: z
       .object({ external_id: z.string().nullable().optional() })
       .nullable()
@@ -22,8 +23,9 @@ export const subscriptionEventSchema = z.object({
 
 export type SubscriptionEvent = z.infer<typeof subscriptionEventSchema>;
 
-// Statuses under which the owner keeps the plan's allowances.
-const ENTITLED_STATUSES = new Set(["active", "trialing"]);
+// Statuses under which the owner keeps the plan's allowances. There are no trials, so
+// a trialing subscription grants nothing.
+const ENTITLED_STATUSES = new Set(["active"]);
 
 // Which of our plans a Polar product is, using the product IDs in the environment.
 export function planForProductId(

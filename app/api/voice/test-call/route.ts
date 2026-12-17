@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { badInput, currentOwner, unauthorized } from "@/lib/voice/api-auth";
+import { badInput, currentPlanOwner, unauthorized } from "@/lib/voice/api-auth";
 import {
   appStatus,
   cleanupTestRows,
@@ -20,7 +20,7 @@ const bodySchema = z.object({
 });
 
 export async function GET() {
-  const userId = await currentOwner();
+  const userId = await currentPlanOwner();
   if (!userId) {
     return unauthorized();
   }
@@ -32,7 +32,7 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
-  const userId = await currentOwner();
+  const userId = await currentPlanOwner();
   if (!userId) {
     return unauthorized();
   }
@@ -66,7 +66,7 @@ export async function POST(request: Request) {
 
 // Removes the temporary rows by hand, if a call never reported its end.
 export async function DELETE() {
-  const userId = await currentOwner();
+  const userId = await currentPlanOwner();
   if (!userId) {
     return unauthorized();
   }

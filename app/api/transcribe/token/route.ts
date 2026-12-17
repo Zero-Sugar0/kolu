@@ -1,11 +1,16 @@
 import { NextResponse } from "next/server";
 import { auth } from "@/app/(auth)/auth";
+import { planDenial } from "@/lib/billing/plan-denial";
 
 // Mints a short-lived Deepgram token for the browser. The API key stays here on
 // the server. A token is only needed at the WebSocket handshake, and 30 seconds
 // is enough for the handshake.
 export async function POST() {
   const session = await auth();
+  const denial = await planDenial(session);
+  if (denial) {
+    return denial;
+  }
   if (!session?.user?.id) {
     return NextResponse.json(
       { error: "Sign in to use voice input." },

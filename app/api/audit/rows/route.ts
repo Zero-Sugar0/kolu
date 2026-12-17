@@ -1,6 +1,6 @@
 import { loadAuditRows } from "@/lib/audit/export";
 import { parseAuditRange } from "@/lib/audit/range";
-import { badInput, currentOwner, unauthorized } from "@/lib/voice/api-auth";
+import { badInput, currentPlanOwner, unauthorized } from "@/lib/voice/api-auth";
 
 // Rows per page. Each row can hold a rendered detail, so pages stay short enough to read.
 const PAGE_ROWS = 20;
@@ -9,7 +9,7 @@ const PAGE_ROWS = 20;
 // `nextBefore` of each page it has shown, so Previous can return to it. The full record is
 // the CSV download.
 export async function GET(request: Request) {
-  const userId = await currentOwner();
+  const userId = await currentPlanOwner();
   if (!userId) {
     return unauthorized();
   }

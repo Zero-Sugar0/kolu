@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { auth } from "@/app/(auth)/auth";
 import type { ArtifactKind } from "@/components/chat/artifact";
+import { planDenial } from "@/lib/billing/plan-denial";
 import {
   deleteDocumentsByIdAfterTimestamp,
   getDocumentsById,
@@ -28,6 +29,10 @@ export async function GET(request: Request) {
   }
 
   const session = await auth();
+  const denial = await planDenial(session);
+  if (denial) {
+    return denial;
+  }
 
   if (!session?.user) {
     return new YedError("unauthorized:document").toResponse();
@@ -60,6 +65,10 @@ export async function POST(request: Request) {
   }
 
   const session = await auth();
+  const denial = await planDenial(session);
+  if (denial) {
+    return denial;
+  }
 
   if (!session?.user) {
     return new YedError("not_found:document").toResponse();
@@ -127,6 +136,10 @@ export async function DELETE(request: Request) {
   }
 
   const session = await auth();
+  const denial = await planDenial(session);
+  if (denial) {
+    return denial;
+  }
 
   if (!session?.user) {
     return new YedError("unauthorized:document").toResponse();

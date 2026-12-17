@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { auth } from "@/app/(auth)/auth";
+import { planDenial } from "@/lib/billing/plan-denial";
 import { takeLeftovers } from "@/lib/chat/steer";
 import { YedError } from "@/lib/errors";
 
@@ -9,6 +10,10 @@ const drainSchema = z.object({ chatId: z.uuid() });
 // message. Called once a reply has ended.
 export async function POST(request: Request) {
   const session = await auth();
+  const denial = await planDenial(session);
+  if (denial) {
+    return denial;
+  }
   if (!session?.user) {
     return new YedError("unauthorized:vote").toResponse();
   }

@@ -1,9 +1,9 @@
-import { currentOwner, unauthorized } from "@/lib/voice/api-auth";
+import { currentPlanOwner, unauthorized } from "@/lib/voice/api-auth";
 import { outboundLimits } from "@/lib/voice/service";
 
 // The caps and calling window the Calls page shows before a call is placed.
 export async function GET() {
-  const userId = await currentOwner();
+  const userId = await currentPlanOwner();
   if (!userId) {
     return unauthorized();
   }

@@ -2,6 +2,7 @@
 
 import type { WorkflowContext } from "@upstash/workflow";
 import { resolveStepBudget } from "@/lib/missions/budget";
+import { minutesUntilRetry } from "@/lib/missions/credit-wait";
 import {
   type ApprovalDecision,
   isTerminal,
@@ -151,6 +152,21 @@ export async function runMission(context: WorkflowContext<MissionPayload>) {
       () => runCycleStep(missionId, cycle),
       { retries: 1 }
     );
+
+    // Out of credits, or no plan: wait for the reset (a daily look without a plan), then
+    // go round again. The cycle number does not move, so the wait uses no cycle.
+    // A pause or stop during the wait is handled at the top of the loop.
+    if (result.blocked) {
+      const waited = await waitForSignal(
+        flow,
+        missionId,
+        minutesUntilRetry(result.resetsAt, Date.now())
+      );
+      if (waited.type === "stop") {
+        return finishStopped(flow, missionId, waited.reason);
+      }
+      continue;
+    }
 
     // Approvals queued this cycle are settled first, even if the goal is done.
     for (const approvalId of result.approvalIds) {

@@ -1,13 +1,13 @@
 import { loadCompleteAuditRows } from "@/lib/audit/export";
 import { parseAuditRange } from "@/lib/audit/range";
 import { auditCsv } from "@/lib/audit/rows";
-import { badInput, currentOwner, unauthorized } from "@/lib/voice/api-auth";
+import { badInput, currentPlanOwner, unauthorized } from "@/lib/voice/api-auth";
 
 // The owner's audit record as a CSV: who did what, when, on which resource, and
 // with what outcome. Defaults to the last 90 days, at most a year. Every row in
 // the range is included, or the download says the range is too busy.
 export async function GET(request: Request) {
-  const userId = await currentOwner();
+  const userId = await currentPlanOwner();
   if (!userId) {
     return unauthorized();
   }

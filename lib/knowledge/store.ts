@@ -66,6 +66,33 @@ export async function createKnowledge(
   return row;
 }
 
+// Adds several entries at once: one count, every entry validated before any
+// row is written, and one insert. Used for uploads and the settings profile.
+export async function createKnowledgeBatch(
+  userId: string,
+  inputs: KnowledgeInput[],
+  source: "owner" | "approved" = "owner"
+) {
+  if (inputs.length === 0) {
+    return [];
+  }
+  const count = await db
+    .select({ count: sql<number>`count(*)::int` })
+    .from(knowledgeEntry)
+    .where(eq(knowledgeEntry.userId, userId));
+  if ((count[0]?.count ?? 0) + inputs.length > KNOWLEDGE_LIMIT_PER_OWNER) {
+    throw new Error(
+      `The knowledge base holds at most ${KNOWLEDGE_LIMIT_PER_OWNER} entries.`
+    );
+  }
+  const rows = inputs.map((input) => ({
+    ...validateKnowledge(input),
+    source,
+    userId,
+  }));
+  return await db.insert(knowledgeEntry).values(rows).returning();
+}
+
 export async function updateKnowledge(
   userId: string,
   id: string,

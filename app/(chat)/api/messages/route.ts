@@ -1,4 +1,5 @@
 import { auth } from "@/app/(auth)/auth";
+import { planDenial } from "@/lib/billing/plan-denial";
 import { getChatById, getMessagesByChatId } from "@/lib/db/queries";
 import { convertToUIMessages } from "@/lib/utils";
 
@@ -15,6 +16,11 @@ export async function GET(request: Request) {
     getChatById({ id: chatId }),
     getMessagesByChatId({ id: chatId }),
   ]);
+
+  const denial = await planDenial(session);
+  if (denial) {
+    return denial;
+  }
 
   if (!chat) {
     return Response.json({

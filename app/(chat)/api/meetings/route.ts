@@ -1,4 +1,5 @@
 import { auth } from "@/app/(auth)/auth";
+import { entitledPlanFor } from "@/lib/billing/subscriptions";
 import { getMeetingAgent } from "@/lib/meetings/agents";
 import { isMeetingModel, isMeetingVoice } from "@/lib/meetings/options";
 import {
@@ -19,6 +20,12 @@ export async function POST(request: Request) {
   const session = await auth();
   if (!session?.user?.id || session.user.type === "guest") {
     return Response.json({ error: "Unauthorized" }, { status: 401 });
+  }
+  if (!(await entitledPlanFor(session.user.id))) {
+    return Response.json(
+      { error: "Choose a plan to use meetings." },
+      { status: 402 }
+    );
   }
   const body = (await request.json().catch(() => null)) as {
     meetingUrl?: unknown;

@@ -8,7 +8,9 @@ const included = [
   "Built-in browser for research",
   "Voice calls and live meeting participation",
   "Long-running missions that keep working toward a goal",
-  "Lead finding, enrichment, and SEO research capabilities",
+  "Automations that act when something happens in your connected apps",
+  "Connected apps, with many actions in each app",
+  "Forge and Reach: enrichment, SEO, people and job search, and advertising research",
 ];
 
 export function PricingPage({
@@ -58,28 +60,59 @@ export function PricingPage({
                 ) : null}
               </div>
               <p className="pricing-plan-description">{plan.description}</p>
+              {plan.listPrice ? (
+                <p className="pricing-launch">
+                  <s>{plan.listPrice}</s> <span>launch price</span>
+                </p>
+              ) : null}
               <p className="pricing-price">
                 <strong>{plan.price}</strong>
                 <span>/ month</span>
               </p>
               <ul className="pricing-allowance-list">
                 <li className="pricing-credit">
-                  <span>Browser credit</span>
-                  <strong>${plan.browserCredit} included</strong>
+                  <strong>{plan.chatCredits.toLocaleString("en-US")}</strong>
+                  <span>chat credits</span>
                 </li>
                 <li className="pricing-credit">
-                  <span>Calls</span>
-                  <strong>{plan.calls} min included</strong>
+                  <strong>{plan.missions}</strong>
+                  <span>mission cycles</span>
                 </li>
                 <li className="pricing-credit">
-                  <span>Meetings</span>
-                  <strong>{plan.meetings} hours included</strong>
+                  <strong>{plan.automations.toLocaleString("en-US")}</strong>
+                  <span>automations</span>
                 </li>
                 <li className="pricing-credit">
-                  <span>Mission cycles</span>
-                  <strong>
-                    {plan.missions.toLocaleString("en-US")} a month
-                  </strong>
+                  <strong>${plan.browserCredit}</strong>
+                  <span>browser credit</span>
+                </li>
+                <li className="pricing-credit">
+                  <strong>{plan.calls}</strong>
+                  <span>call minutes</span>
+                </li>
+                <li className="pricing-credit">
+                  <strong>{plan.meetings}</strong>
+                  <span>meeting hours</span>
+                </li>
+                <li className="pricing-credit">
+                  <strong>1</strong>
+                  <span>free phone number</span>
+                </li>
+                <li className="pricing-credit">
+                  <strong>1</strong>
+                  <span>agent computer</span>
+                </li>
+                <li className="pricing-credit">
+                  <strong>${plan.catalogCredit}</strong>
+                  <span>catalog credit, 8,600+ endpoints</span>
+                </li>
+                <li className="pricing-credit">
+                  <strong>{plan.composioCalls.toLocaleString("en-US")}</strong>
+                  <span>app tool calls</span>
+                </li>
+                <li className="pricing-credit">
+                  <strong>Unlimited</strong>
+                  <span>recipes</span>
                 </li>
               </ul>
               <p className="pricing-overage">Then $0.10 a minute for calls.</p>
@@ -132,13 +165,13 @@ export function PricingPage({
             K
           </span>
           <p>
-            Each plan includes browser credit, call minutes, and meeting time.
             Calls after the included minutes are $0.10 a minute, browser time
-            after the included credit is $0.07 a minute, and meeting time after
+            after the included credit is $0.10 an hour, and meeting time after
             the included hours is $1.80 an hour. Meeting time is 2 hours on
-            Starter, 6 on Growth, and 12 on Business. Missions run in cycles
-            toward a goal you set, and each plan includes the mission cycles
-            shown above.
+            Starter, 6 on Growth, and 12 on Business. Chat credits reset each
+            month: a cheap model uses 1 credit a message, a mid-tier model 7, a
+            premium model 14, and Astra 27. Missions use chat credits too, at 12
+            credits a cycle toward a goal you set.
           </p>
           <Link href="/register">
             Meet Yed <ArrowUpRightIcon aria-hidden="true" size={14} />

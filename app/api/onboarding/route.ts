@@ -1,10 +1,10 @@
 import { onboardingInputSchema, saveOnboarding } from "@/lib/onboarding/store";
-import { badInput, currentOwner, unauthorized } from "@/lib/voice/api-auth";
+import { badInput, currentPlanOwner, unauthorized } from "@/lib/voice/api-auth";
 
 // Saves one onboarding step. Each step posts only what it changed, and a final
 // post with complete: true marks the owner as onboarded.
 export async function POST(request: Request) {
-  const userId = await currentOwner();
+  const userId = await currentPlanOwner();
   if (!userId) {
     return unauthorized();
   }

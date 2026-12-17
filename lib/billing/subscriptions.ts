@@ -36,6 +36,9 @@ export async function applySubscriptionEvent(
       subscriptionPeriodEndsAt: parseOptionalDate(
         event.data.current_period_end
       ),
+      subscriptionPeriodStartsAt: parseOptionalDate(
+        event.data.current_period_start
+      ),
       subscriptionPlan: plan,
       subscriptionStatus: event.data.status,
       subscriptionTrialEndsAt: parseOptionalDate(event.data.trial_end),
@@ -69,9 +72,9 @@ export async function getSubscription(userId: string) {
     .select({
       cancelAtPeriodEnd: user.subscriptionCancelAtPeriodEnd,
       periodEndsAt: user.subscriptionPeriodEndsAt,
+      periodStartsAt: user.subscriptionPeriodStartsAt,
       plan: user.subscriptionPlan,
       status: user.subscriptionStatus,
-      trialEndsAt: user.subscriptionTrialEndsAt,
     })
     .from(user)
     .where(eq(user.id, userId))
@@ -80,14 +83,14 @@ export async function getSubscription(userId: string) {
     row ?? {
       cancelAtPeriodEnd: false,
       periodEndsAt: null,
+      periodStartsAt: null,
       plan: null,
       status: null,
-      trialEndsAt: null,
     }
   );
 }
 
-// The plan the owner is entitled to right now, or null during a trial or without an active subscription.
+// The plan the owner is entitled to right now, or null without an active subscription.
 export async function entitledPlanFor(userId: string): Promise<PlanId | null> {
   const row = await getSubscription(userId);
   return entitledPlan(row.plan, row.status);

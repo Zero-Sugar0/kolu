@@ -23,7 +23,10 @@ import { getChatHistoryPaginationKey } from "@/components/chat/sidebar-history";
 import { toast } from "@/components/chat/toast";
 import type { VisibilityType } from "@/components/chat/visibility-selector";
 import { useAutoResume } from "@/hooks/use-auto-resume";
-import { DEFAULT_CHAT_MODEL } from "@/lib/ai/models";
+import { useViewerType } from "@/hooks/use-viewer-type";
+import { chatModels, DEFAULT_CHAT_MODEL } from "@/lib/ai/models";
+import { viewerCanUseModel } from "@/lib/billing/access-rules";
+import { billingRefusalFrom } from "@/lib/billing/chat-refusal";
 import type { Vote } from "@/lib/db/schema";
 import { YedError } from "@/lib/errors";
 import type { ChatMessage, WaitingStatusData } from "@/lib/types";
@@ -77,7 +80,21 @@ export function ActiveChatProvider({ children }: { children: ReactNode }) {
 
   const chatId = chatIdFromUrl ?? newChatIdRef.current;
 
-  const [currentModelId, setCurrentModelId] = useState(DEFAULT_CHAT_MODEL);
+  // A new chat starts on a model this viewer can use, so the first message is not refused:
+  // the default if they may use it, otherwise the first model on their list.
+  const viewer = useViewerType();
+  const [currentModelId, setCurrentModelId] = useState(() => {
+    if (!viewer) {
+      return DEFAULT_CHAT_MODEL;
+    }
+    if (viewerCanUseModel(viewer, DEFAULT_CHAT_MODEL)) {
+      return DEFAULT_CHAT_MODEL;
+    }
+    return (
+      chatModels.find((m) => viewerCanUseModel(viewer, m.id))?.id ??
+      DEFAULT_CHAT_MODEL
+    );
+  });
   const currentModelIdRef = useRef(currentModelId);
   useEffect(() => {
     currentModelIdRef.current = currentModelId;
@@ -139,6 +156,17 @@ export function ActiveChatProvider({ children }: { children: ReactNode }) {
     },
     onError: (error) => {
       const message = error.message || "";
+      // A billing refusal: say why, and link to billing where the owner can fix it.
+      const billing = billingRefusalFrom(message);
+      if (billing) {
+        setResponseErrorMessage(billing.message);
+        toast({
+          action: { href: "/billing", label: "Go to billing" },
+          description: billing.message,
+          type: "error",
+        });
+        return;
+      }
       const isCreditCardError = message.includes(
         "AI Gateway requires a valid credit card on file to service requests"
       );
