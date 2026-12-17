@@ -27,6 +27,7 @@ import {
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import type { ChannelProvider } from "@/lib/channels/providers";
+import { buildFirstMessage } from "@/lib/onboarding/first-message";
 import {
   parseWeekHours,
   serializeWeekHours,
@@ -40,6 +41,7 @@ export type OnboardingInitial = {
   businessDescription: string;
   businessName: string;
   connectedApps: string[];
+  domain: string;
   hours: string;
   name: string;
   timeZone: string;
@@ -47,9 +49,11 @@ export type OnboardingInitial = {
 
 // The setup steps, in order. App steps come back here after an app signs in.
 const STEPS = [
+  "intro",
   "about",
   "business",
   "hours",
+  "knowledge",
   "apps-social",
   "apps-communication",
   "apps-work",
@@ -59,6 +63,15 @@ const STEPS = [
   "done",
 ] as const;
 type Step = (typeof STEPS)[number];
+
+// Fixed copy for the intro card. Yed does not write these.
+const INTRO_POINTS = [
+  "Answers messages and calls for your business, from the channels you connect.",
+  "Works in the apps you connect, such as email, calendar and your CRM.",
+  "Remembers what you teach it, searches your knowledge base, and checks in on what needs you.",
+];
+
+const KNOWLEDGE_NOTES_MAX = 8000;
 
 type AppChoice = { name: string; slug: string };
 type AppSection = {
@@ -262,11 +275,24 @@ function channelsSummary(
   return names.length > 0 ? names.join(", ") : "None yet";
 }
 
+function knowledgeSummary(notesSaved: boolean, uploaded: number): string {
+  const parts = [
+    notesSaved ? "Notes saved" : "",
+    uploaded > 0 ? `${uploaded} entries from documents` : "",
+  ].filter(Boolean);
+  return parts.length > 0 ? parts.join(", ") : "None yet";
+}
+
 export function OnboardingDialog({ initial }: { initial: OnboardingInitial }) {
   const [open, setOpen] = useState(true);
   const [stepIndex, setStepIndex] = useState(0);
   const [saving, setSaving] = useState(false);
   const [name, setName] = useState(initial.name);
+  const [domain, setDomain] = useState(initial.domain);
+  const [knowledgeText, setKnowledgeText] = useState("");
+  const [notesSaved, setNotesSaved] = useState(false);
+  const [uploading, setUploading] = useState(false);
+  const [uploadedCount, setUploadedCount] = useState(0);
   const [businessName, setBusinessName] = useState(initial.businessName);
   const [businessDescription, setBusinessDescription] = useState(
     initial.businessDescription
@@ -334,6 +360,9 @@ export function OnboardingDialog({ initial }: { initial: OnboardingInitial }) {
     const ok = body ? await postStep(body) : true;
     setSaving(false);
     if (ok) {
+      if (step === "knowledge" && body) {
+        setNotesSaved(true);
+      }
       next();
     }
   }
@@ -354,6 +383,53 @@ export function OnboardingDialog({ initial }: { initial: OnboardingInitial }) {
     setSaving(false);
     if (ok) {
       setOpen(false);
+    }
+  }
+
+  // Finishes setup, then opens a chat whose first message asks Yed to get
+  // started. Like a recipe, the owner sees the message as their own.
+  async function talkToYed() {
+    setSaving(true);
+    const ok = await postStep({ complete: true });
+    setSaving(false);
+    if (!ok) {
+      return;
+    }
+    const prompt = buildFirstMessage({
+      apps: [...connected].map((slug) => APP_NAMES.get(slug) ?? slug),
+      domain: domain.trim(),
+    });
+    setOpen(false);
+    window.location.assign(
+      `${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/chat?prompt=${encodeURIComponent(prompt)}`
+    );
+  }
+
+  // Adds one TXT, MD or PDF file to the knowledge base. Scanned PDFs are refused.
+  async function uploadKnowledge(file: File) {
+    setUploading(true);
+    try {
+      const body = new FormData();
+      body.append("file", file);
+      const response = await fetch("/api/knowledge/upload", {
+        body,
+        method: "POST",
+      });
+      const result = (await response.json().catch(() => ({}))) as {
+        added?: number;
+        error?: string;
+      };
+      if (!(response.ok && result.added)) {
+        throw new Error(result.error ?? "Could not add that document.");
+      }
+      setUploadedCount((count) => count + (result.added ?? 0));
+      toast.success(`Added ${result.added} entries from ${file.name}.`);
+    } catch (error) {
+      toast.error(
+        error instanceof Error ? error.message : "Could not add that document."
+      );
+    } finally {
+      setUploading(false);
     }
   }
 
@@ -410,6 +486,7 @@ export function OnboardingDialog({ initial }: { initial: OnboardingInitial }) {
       return {
         business: {
           description: businessDescription.trim() || undefined,
+          domain: domain.trim() || undefined,
           name: businessName.trim() || undefined,
         },
       };
@@ -419,6 +496,10 @@ export function OnboardingDialog({ initial }: { initial: OnboardingInitial }) {
         business: { hours: serializeWeekHours(week) },
         timeZone,
       };
+    }
+    if (current === "knowledge") {
+      const notes = knowledgeText.trim();
+      return notes ? { knowledge: notes } : null;
     }
     return null;
   }
@@ -465,20 +546,26 @@ export function OnboardingDialog({ initial }: { initial: OnboardingInitial }) {
           </div>
           <DialogHeader className="gap-1 pt-2 text-left">
             <DialogTitle className="text-lg">
+              {step === "intro" && "Hello, I'm Yed, your AI teammate"}
               {step === "about" && "Welcome. What should we call you?"}
               {step === "business" && "Tell us about your business"}
               {step === "hours" && "When does your business work?"}
+              {step === "knowledge" && "Add what Yed should know"}
               {appSection?.title}
               {step === "channels" && "Where should Yed reach you?"}
               {step === "proactive" && "How proactive should Yed be?"}
               {step === "done" && "You're all set"}
             </DialogTitle>
             <DialogDescription className="text-muted-foreground text-sm">
+              {step === "intro" &&
+                "Three things Yed does for your business. You can skip ahead at any time."}
               {step === "about" && "Yed uses your name when it talks to you."}
               {step === "business" &&
                 "Yed uses this when it answers calls and works for you."}
               {step === "hours" &&
                 "Yed follows these hours for calls and follow-ups."}
+              {step === "knowledge" &&
+                "Prices, policies and FAQs help Yed answer well. Paste notes or upload a document. Both are optional."}
               {appSection?.description}
               {step === "channels" &&
                 "Pick a channel to message Yed from, or to hear from it on. You can link more later."}
@@ -491,6 +578,24 @@ export function OnboardingDialog({ initial }: { initial: OnboardingInitial }) {
         </div>
 
         <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-5 py-4">
+          {step === "intro" ? (
+            <ul className="flex flex-col gap-3">
+              {INTRO_POINTS.map((point, index) => (
+                <li
+                  className="fill-mode-both flex animate-in gap-3 rounded-lg border border-border/60 px-4 py-3 text-sm fade-in slide-in-from-bottom-2 duration-500 motion-reduce:animate-none"
+                  key={point}
+                  style={{ animationDelay: `${(index + 1) * 150}ms` }}
+                >
+                  <span
+                    aria-hidden="true"
+                    className="mt-2 size-1.5 shrink-0 rounded-full bg-foreground"
+                  />
+                  <span>{point}</span>
+                </li>
+              ))}
+            </ul>
+          ) : null}
+
           {step === "about" ? (
             <div className="flex flex-col gap-2">
               <Label htmlFor="onboarding-name">Your name</Label>
@@ -525,6 +630,18 @@ export function OnboardingDialog({ initial }: { initial: OnboardingInitial }) {
                   onChange={(event) => setBusinessName(event.target.value)}
                   placeholder="e.g. Pedal Works"
                   value={businessName}
+                />
+              </div>
+              <div className="flex flex-col gap-2">
+                <Label htmlFor="onboarding-domain">Website (optional)</Label>
+                <Input
+                  autoComplete="url"
+                  className="h-10 text-base sm:text-sm"
+                  id="onboarding-domain"
+                  maxLength={253}
+                  onChange={(event) => setDomain(event.target.value)}
+                  placeholder="e.g. pedalworks.com"
+                  value={domain}
                 />
               </div>
               <div className="flex flex-col gap-2">
@@ -695,6 +812,46 @@ export function OnboardingDialog({ initial }: { initial: OnboardingInitial }) {
             </ul>
           ) : null}
 
+          {step === "knowledge" ? (
+            <div className="flex flex-col gap-5">
+              <div className="flex flex-col gap-2">
+                <Label htmlFor="onboarding-notes">Paste notes</Label>
+                <Textarea
+                  className="h-32 resize-none text-base sm:text-sm"
+                  id="onboarding-notes"
+                  maxLength={KNOWLEDGE_NOTES_MAX}
+                  onChange={(event) => setKnowledgeText(event.target.value)}
+                  placeholder="e.g. We close at 6 on Saturdays. Refunds are allowed within 30 days."
+                  rows={5}
+                  style={{ fieldSizing: "fixed" }}
+                  value={knowledgeText}
+                />
+              </div>
+              <div className="flex flex-col gap-2">
+                <Label htmlFor="onboarding-file">Or upload a document</Label>
+                <Input
+                  accept=".txt,.md,.pdf,text/plain,text/markdown,application/pdf"
+                  className="h-10 text-sm"
+                  disabled={uploading}
+                  id="onboarding-file"
+                  onChange={(event) => {
+                    const file = event.target.files?.[0];
+                    event.target.value = "";
+                    if (file) {
+                      uploadKnowledge(file);
+                    }
+                  }}
+                  type="file"
+                />
+                <p className="text-muted-foreground text-xs">
+                  {uploading
+                    ? "Adding the document…"
+                    : "TXT, MD or PDF, up to 10 MB. Scanned PDFs without text cannot be read."}
+                </p>
+              </div>
+            </div>
+          ) : null}
+
           {step === "channels" ? (
             <ul className="flex flex-col gap-2">
               {CHANNELS.map((channel) => {
@@ -785,6 +942,10 @@ export function OnboardingDialog({ initial }: { initial: OnboardingInitial }) {
                   <dd className="line-clamp-2">{businessDescription.trim()}</dd>
                 </>
               ) : null}
+              <dt className="text-muted-foreground">Website</dt>
+              <dd className="truncate">{domain.trim() || "Not set"}</dd>
+              <dt className="text-muted-foreground">Knowledge</dt>
+              <dd>{knowledgeSummary(notesSaved, uploadedCount)}</dd>
               <dt className="text-muted-foreground">Time zone</dt>
               <dd className="truncate">{timeZone.replaceAll("_", " ")}</dd>
               <dt className="text-muted-foreground">Working hours</dt>
@@ -811,14 +972,24 @@ export function OnboardingDialog({ initial }: { initial: OnboardingInitial }) {
             <span aria-hidden="true" />
           )}
           {step === "done" ? (
-            <Button
-              className="min-w-28"
-              disabled={saving}
-              onClick={finish}
-              type="button"
-            >
-              Start using Yed
-            </Button>
+            <div className="flex items-center gap-2">
+              <Button
+                disabled={saving}
+                onClick={finish}
+                type="button"
+                variant="outline"
+              >
+                Start using Yed
+              </Button>
+              <Button
+                className="min-w-28"
+                disabled={saving}
+                onClick={talkToYed}
+                type="button"
+              >
+                Talk to me
+              </Button>
+            </div>
           ) : (
             <div className="flex items-center gap-2">
               <Button

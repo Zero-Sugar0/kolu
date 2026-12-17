@@ -146,6 +146,38 @@ export function KnowledgePanel({
     });
   }, [content, router, tags, title]);
 
+  const [file, setFile] = useState<File | null>(null);
+  const pickFile = useCallback((event: React.ChangeEvent<HTMLInputElement>) => {
+    setFile(event.target.files?.[0] ?? null);
+  }, []);
+
+  const upload = useCallback(() => {
+    if (!file) {
+      return;
+    }
+    startTransition(async () => {
+      const body = new FormData();
+      body.append("file", file);
+      const response = await fetch("/api/knowledge/upload", {
+        body,
+        method: "POST",
+      });
+      const result = (await response.json().catch(() => null)) as {
+        added?: number;
+        error?: string;
+      } | null;
+      if (!response.ok) {
+        toast.error(result?.error ?? "Could not add the file.");
+        return;
+      }
+      toast.success(
+        `Added ${result?.added ?? 0} ${result?.added === 1 ? "entry" : "entries"} from ${file.name}.`
+      );
+      setFile(null);
+      router.refresh();
+    });
+  }, [file, router]);
+
   return (
     <div className="flex min-w-0 flex-col gap-5 sm:gap-6">
       {proposals.length > 0 ? (
@@ -221,6 +253,30 @@ export function KnowledgePanel({
             size="sm"
           >
             Save entry
+          </Button>
+        </div>
+      </section>
+
+      <section className="flex min-w-0 flex-col gap-3 rounded-xl border border-border/70 p-3 sm:p-4">
+        <h3 className="font-medium text-sm">Upload a document</h3>
+        <p className="text-muted-foreground text-xs">
+          TXT, Markdown or PDF, up to 10 MB. Yed reads the text and adds it as
+          entries it can search. A scanned PDF has no text to read, so paste it
+          instead.
+        </p>
+        <Input
+          accept=".txt,.md,.pdf,text/plain,text/markdown,application/pdf"
+          onChange={pickFile}
+          type="file"
+        />
+        <div>
+          <Button
+            className="min-h-11 sm:min-h-8"
+            disabled={pending || !file}
+            onClick={upload}
+            size="sm"
+          >
+            Upload and add
           </Button>
         </div>
       </section>
