@@ -1,5 +1,6 @@
 import { tool } from "ai";
-import { type PageData, pageInputSchema } from "@/lib/page/schema";
+import { z } from "zod";
+import { normalizePage } from "@/lib/page/normalize";
 
 // Shows the owner a page the agent composes in the chat: prose, tables, bar and pie
 // charts, callouts, stats and buttons, in whatever order fits what it needs to say.
@@ -9,15 +10,20 @@ export function createPageTools() {
   return {
     showPage: tool({
       description:
-        "Show the owner a page you compose in the chat, in the order that fits what you need to say. Sections can be text (markdown-style **bold** is allowed), a callout to highlight one thing, a row of stats, a table, a bar chart, a pie chart, or buttons. A button either opens an https link or sends a message back to you (use `prompt` for that, so the owner can ask for the next step with one tap). Use this for research, comparisons, competitor summaries, lead lists and explanations. For the owner's own business numbers (calls, messages, missions, tasks, approvals) use showDashboard instead. To change a page you already showed, call showPage again with the same `id`; the new page replaces the old one in place. Pass an `id` only when you may need to update the page.",
-      execute: async (input): Promise<PageData> => {
-        const parsed = pageInputSchema.parse(input);
-        return {
-          ...parsed,
-          id: parsed.id ?? crypto.randomUUID().slice(0, 8),
-        };
-      },
-      inputSchema: pageInputSchema,
+        "Show the owner a page you compose in the chat. `sections` is a JSON array; each item has a `kind`: text (`heading`, `body`; **bold** is allowed), stats (`items`: label, value), table (`title`, `columns`, `rows`), bar (`title`, `bars`: label, value), pie (`title`, `slices`: label, value), callout (`title`, `text`), or buttons (`actions`). Use bar and pie, never a chart kind. A button has either `href` (an https link) or `prompt` (a message sent back to you when the owner taps it), not both. Pass `id` to replace a page you already showed; pass an `id` only when you may update the page. Use this for research, comparisons, lead lists and explanations. For the owner's own business numbers use showDashboard.",
+      execute: async (input) => normalizePage(input),
+      inputSchema: z.object({
+        id: z
+          .string()
+          .max(40)
+          .optional()
+          .describe("Same id again replaces that page in place."),
+        intro: z.string().max(800).optional(),
+        sections: z
+          .union([z.array(z.record(z.string(), z.unknown())), z.string()])
+          .describe("A JSON array of section objects, as described above."),
+        title: z.string().max(120),
+      }),
     }),
   };
 }
