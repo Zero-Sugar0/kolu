@@ -1,13 +1,10 @@
 import Link from "next/link";
+import { Suspense } from "react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { normalizeEmail } from "@/lib/auth/token-core";
 import { lookupInvite } from "@/lib/workspace/queries";
 import { auth } from "../../auth";
 import { acceptInviteAction } from "../actions";
-
-// Each invitation is looked up by its token on every request, so the page is
-// never prerendered at build time.
-export const dynamic = "force-dynamic";
 
 const REASONS: Record<string, string> = {
   email_mismatch:
@@ -22,13 +19,27 @@ const REASONS: Record<string, string> = {
   owns_team: "This account already runs a team, so it can't join another one.",
 };
 
-export default async function Page({
-  params,
-  searchParams,
-}: {
+type PageProps = {
   params: Promise<{ token: string }>;
   searchParams: Promise<{ error?: string }>;
-}) {
+};
+
+// The invitation is read per request. Cache Components requires that work to
+// sit inside Suspense, so the page shell renders at build time and the
+// invitation renders behind the boundary.
+export default function Page(props: PageProps) {
+  return (
+    <Suspense
+      fallback={
+        <p className="text-sm text-muted-foreground">Loading invitation…</p>
+      }
+    >
+      <InvitePage {...props} />
+    </Suspense>
+  );
+}
+
+async function InvitePage({ params, searchParams }: PageProps) {
   const { token } = await params;
   const { error } = await searchParams;
   const invite = await lookupInvite(token);
