@@ -1,14 +1,25 @@
 import Link from "next/link";
+import { Suspense } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { resetPassword } from "../email-actions";
 
-export default async function Page({
-  searchParams,
-}: {
+type PageProps = {
   searchParams: Promise<{ token?: string; error?: string }>;
-}) {
+};
+
+// Search params are read per request. Cache Components requires that work to
+// sit inside Suspense, so the page shell renders at build time.
+export default function Page(props: PageProps) {
+  return (
+    <Suspense fallback={null}>
+      <PageContent {...props} />
+    </Suspense>
+  );
+}
+
+async function PageContent({ searchParams }: PageProps) {
   const { token, error } = await searchParams;
 
   if (!token) {
