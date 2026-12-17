@@ -53,12 +53,20 @@ Report: the biggest movements up and down, the keyword gaps worth taking, and on
 
 export function buildWatchPrompt(
   kind: Exclude<AutopilotKind, "leads">,
-  context: { goal: string; profile: Record<string, unknown>; today: string }
+  context: {
+    goal: string;
+    previousReport?: string | null;
+    profile: Record<string, unknown>;
+    today: string;
+  }
 ): string {
   return [
     `Autopilot watch: ${KIND_LABELS[kind]}. Today is ${context.today}.`,
     `Goal: ${context.goal}`,
     `Profile: ${JSON.stringify(context.profile)}`,
+    context.previousReport
+      ? `Last report, from the previous run:\n${context.previousReport}\nCompare with it. Lead the report with what is new, what has gone, and what has moved since then.`
+      : "There is no previous report. This is the first run, so report the current state.",
     "",
     WATCH_PROMPTS[kind],
     "",

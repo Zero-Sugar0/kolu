@@ -6,6 +6,7 @@ import { MessageResponse } from "@/components/ai-elements/message";
 import { AutopilotCards } from "@/components/autopilot/autopilot-cards";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { AutopilotLeads } from "@/components/workbook/autopilot-leads";
 import {
   AUTOPILOT_KINDS,
   type AutopilotKind,
@@ -14,10 +15,14 @@ import {
 } from "@/lib/autopilot/kinds";
 import type { AutopilotStatus } from "@/lib/autopilot/status";
 
-// The goals page in the workbook: set a new goal, and pause, resume or stop the ones in progress. A
-// watch also shows its latest report.
+// The goals page in the workbook: set a goal with its budget, run an autopilot now, pause, resume or
+// stop it, see what it has spent, work its leads, and read a watch's latest report.
 
 const CHANNELS = ["email", "linkedin"] as const;
+
+function dollars(cents: number): string {
+  return `$${(cents / 100).toFixed(2)}`;
+}
 
 export function AutopilotGoals({
   autopilots,
@@ -27,21 +32,15 @@ export function AutopilotGoals({
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [runNote, setRunNote] = useState<Record<string, string>>({});
   const [kind, setKind] = useState<AutopilotKind>("leads");
   const [name, setName] = useState("");
   const [goal, setGoal] = useState("");
   const [target, setTarget] = useState("15");
+  const [budget, setBudget] = useState("5");
   const [deadline, setDeadline] = useState("");
   const [channels, setChannels] = useState<string[]>(["email"]);
   const [titles, setTitles] = useState("");
-
-  const toggleChannel = useCallback((channel: string) => {
-    setChannels((current) =>
-      current.includes(channel)
-        ? current.filter((item) => item !== channel)
-        : [...current, channel]
-    );
-  }, []);
 
   const onFieldChange = useCallback(
     (
@@ -63,6 +62,9 @@ export function AutopilotGoals({
       if (field === "target") {
         setTarget(value);
       }
+      if (field === "budget") {
+        setBudget(value);
+      }
       if (field === "deadline") {
         setDeadline(value);
       }
@@ -76,11 +78,16 @@ export function AutopilotGoals({
   const onChannelChange = useCallback(
     (event: React.ChangeEvent<HTMLInputElement>) => {
       const { channel } = event.currentTarget.dataset;
-      if (channel) {
-        toggleChannel(channel);
+      if (!channel) {
+        return;
       }
+      setChannels((current) =>
+        current.includes(channel)
+          ? current.filter((item) => item !== channel)
+          : [...current, channel]
+      );
     },
-    [toggleChannel]
+    []
   );
 
   const create = useCallback(
@@ -90,6 +97,7 @@ export function AutopilotGoals({
       setError(null);
       const response = await fetch("/api/autopilot", {
         body: JSON.stringify({
+          budgetDollars: Number(budget),
           channels,
           deadline: deadline || null,
           goal,
@@ -122,7 +130,7 @@ export function AutopilotGoals({
       setTitles("");
       router.refresh();
     },
-    [channels, deadline, goal, kind, name, router, target, titles]
+    [budget, channels, deadline, goal, kind, name, router, target, titles]
   );
 
   const setStatus = useCallback(
@@ -152,6 +160,32 @@ export function AutopilotGoals({
     [setStatus]
   );
 
+  const runNow = useCallback(
+    async (event: React.MouseEvent<HTMLButtonElement>) => {
+      const { id } = event.currentTarget.dataset;
+      if (!id) {
+        return;
+      }
+      setBusy(true);
+      const response = await fetch(`/api/autopilot/${id}/run`, {
+        method: "POST",
+      });
+      const result = (await response.json().catch(() => null)) as {
+        ran?: boolean;
+        report?: string;
+        why?: string;
+        error?: string;
+      } | null;
+      setBusy(false);
+      const note = result?.ran
+        ? "Ran. See the latest update below."
+        : (result?.why ?? result?.error ?? "Did not run.");
+      setRunNote((current) => ({ ...current, [id]: note }));
+      router.refresh();
+    },
+    [router]
+  );
+
   return (
     <div className="flex w-full min-w-0 flex-col gap-5">
       <form
@@ -160,7 +194,7 @@ export function AutopilotGoals({
       >
         <h3 className="font-medium text-sm">Set a goal</h3>
         <div className="grid min-w-0 gap-3 sm:grid-cols-2">
-          <label className="flex min-w-0 flex-col gap-1 text-xs">
+          <div className="flex min-w-0 flex-col gap-1 text-xs">
             <span className="text-muted-foreground">Kind</span>
             <select
               className="h-9 min-w-0 rounded-md border bg-background px-2 text-sm"
@@ -174,7 +208,7 @@ export function AutopilotGoals({
                 </option>
               ))}
             </select>
-          </label>
+          </div>
           <div className="flex min-w-0 flex-col gap-1 text-xs">
             <span className="text-muted-foreground">Name</span>
             <Input
@@ -187,7 +221,7 @@ export function AutopilotGoals({
             />
           </div>
         </div>
-        <label className="flex min-w-0 flex-col gap-1 text-xs">
+        <div className="flex min-w-0 flex-col gap-1 text-xs">
           <span className="text-muted-foreground">Goal</span>
           <textarea
             className="min-h-20 min-w-0 rounded-md border bg-background px-2 py-1.5 text-sm"
@@ -197,8 +231,8 @@ export function AutopilotGoals({
             required
             value={goal}
           />
-        </label>
-        <div className="grid min-w-0 gap-3 sm:grid-cols-3">
+        </div>
+        <div className="grid min-w-0 gap-3 sm:grid-cols-4">
           <div className="flex min-w-0 flex-col gap-1 text-xs">
             <span className="text-muted-foreground">Target</span>
             <Input
@@ -209,6 +243,18 @@ export function AutopilotGoals({
               onChange={onFieldChange}
               type="number"
               value={target}
+            />
+          </div>
+          <div className="flex min-w-0 flex-col gap-1 text-xs">
+            <span className="text-muted-foreground">Budget (dollars)</span>
+            <Input
+              aria-label="Budget in dollars"
+              data-field="budget"
+              min={1}
+              onChange={onFieldChange}
+              step="0.5"
+              type="number"
+              value={budget}
             />
           </div>
           <div className="flex min-w-0 flex-col gap-1 text-xs">
@@ -266,8 +312,14 @@ export function AutopilotGoals({
       ) : null}
 
       {autopilots.map((item) => (
-        <div className="flex w-full min-w-0 flex-col gap-2" key={item.id}>
+        <div className="flex w-full min-w-0 flex-col gap-3" key={item.id}>
           <AutopilotCards autopilots={[item]} detailed />
+          <p className="text-muted-foreground text-xs tabular-nums">
+            Spent {dollars(item.spentCents)} of {dollars(item.budgetCents)}
+            {item.budgetCents === 0
+              ? " · no budget set, so it will not run"
+              : ""}
+          </p>
           {isWatchKind(item.kind) && item.lastReport ? (
             <div className="min-w-0 rounded-xl border bg-card p-3 text-sm">
               <p className="mb-2 text-muted-foreground text-[11px] uppercase tracking-wide">
@@ -276,7 +328,24 @@ export function AutopilotGoals({
               <MessageResponse>{item.lastReport}</MessageResponse>
             </div>
           ) : null}
-          <div className="flex min-w-0 flex-wrap gap-2">
+          {isWatchKind(item.kind) ? null : (
+            <div className="flex min-w-0 flex-col gap-2 rounded-xl border bg-card p-3">
+              <p className="text-muted-foreground text-[11px] uppercase tracking-wide">
+                Leads
+              </p>
+              <AutopilotLeads autopilotId={item.id} />
+            </div>
+          )}
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
+            <Button
+              data-id={item.id}
+              disabled={busy || item.status !== "active"}
+              onClick={runNow}
+              size="sm"
+              type="button"
+            >
+              Run now
+            </Button>
             {item.status === "active" ? (
               <Button
                 data-id={item.id}
@@ -314,6 +383,11 @@ export function AutopilotGoals({
               >
                 Stop
               </Button>
+            ) : null}
+            {runNote[item.id] ? (
+              <span className="text-muted-foreground text-xs">
+                {runNote[item.id]}
+              </span>
             ) : null}
           </div>
         </div>

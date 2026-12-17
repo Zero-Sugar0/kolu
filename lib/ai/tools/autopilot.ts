@@ -22,6 +22,7 @@ export function createAutopilotTools(userId: string) {
         "Set a goal for the business that the agent works toward on its own: for example, find 15 qualified leads by the end of the month, then reach out and follow up. Use it when the owner asks the agent to take a goal end to end. It returns the new autopilot's status.",
       execute: async (input) => {
         const id = await createAutopilot(userId, {
+          budgetCents: Math.round((input.budgetDollars ?? 5) * 100),
           channels: input.channels ?? [],
           deadline: input.deadline
             ? new Date(`${input.deadline}T23:59:59Z`)
@@ -35,6 +36,14 @@ export function createAutopilotTools(userId: string) {
         return { autopilots: await loadAutopilotStatuses(userId, id) };
       },
       inputSchema: z.object({
+        budgetDollars: z
+          .number()
+          .positive()
+          .max(10_000)
+          .optional()
+          .describe(
+            "Spending limit for this autopilot, in dollars. Defaults to 5."
+          ),
         channels: z
           .array(z.string().max(40))
           .max(6)

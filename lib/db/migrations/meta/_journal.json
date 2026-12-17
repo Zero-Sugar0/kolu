@@ -428,6 +428,13 @@
       "when": 1797468763297,
       "tag": "0060_email_auth_and_workspaces",
       "breakpoints": true
+    },
+    {
+      "idx": 61,
+      "version": "7",
+      "when": 1797493930144,
+      "tag": "0061_autopilot_spend",
+      "breakpoints": true
     }
   ]
 }
