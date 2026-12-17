@@ -278,7 +278,7 @@ describe("no false claims", () => {
 });
 
 describe("core rules come first", () => {
-  it("puts the core rules before anything the owner wrote, and includes the booking rules", () => {
+  it("puts general tool-use rules before anything the owner wrote, for every tool", () => {
     const config = buildCallConfig(
       { ...agent, business: { ...agent.business } } as never,
       { callerNumber: "", now }
@@ -290,8 +290,10 @@ describe("core rules come first", () => {
       core >= 0 && core < owner,
       "core rules must come before the owner's text"
     );
-    assert.match(prompt, /look up that time in the calendar/);
-    assert.match(prompt, /Never say you cannot book and then book/);
-    assert.match(prompt, /ask one question with the options in it/);
+    assert.match(prompt, /Read before you write/);
+    assert.match(prompt, /Never say you cannot do something and then do it/);
+    assert.match(prompt, /ask one question with the options/);
+    assert.match(prompt, /If a tool returns nothing or fails, say so\./);
+    assert.match(prompt, /Act only on the exact details the caller agreed to/);
   });
 });
