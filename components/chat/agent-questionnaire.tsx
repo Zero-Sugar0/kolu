@@ -114,7 +114,7 @@ export function AgentQuestionnaire({
             <QuestionnaireError />
           </QuestionnaireItem>
         ))}
-        <QuestionnaireActions>
+        <QuestionnaireActions className="[&>*]:min-w-0">
           <QuestionnairePrevious />
           <QuestionnaireSkip />
           <QuestionnaireNext>Next</QuestionnaireNext>
