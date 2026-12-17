@@ -1040,9 +1040,11 @@ export const voiceBusiness = pgTable("VoiceBusiness", {
     zip: string;
     country: string;
   }>(),
+  currency: varchar("currency", { length: 3 }).notNull().default(""),
   description: text("description").notNull().default(""),
   domain: varchar("domain", { length: 253 }).notNull().default(""),
   hours: text("hours").notNull().default(""),
+  industry: varchar("industry", { length: 120 }).notNull().default(""),
   name: varchar("name", { length: 120 }).notNull().default(""),
   policies: text("policies").notNull().default(""),
   updatedAt: timestamp("updatedAt", { withTimezone: true })
