@@ -102,3 +102,76 @@ describe("pageInputSchema", () => {
     assert.equal(result.success, false);
   });
 });
+
+describe("normalizePage", () => {
+  const text = { body: "Hello", kind: "text" };
+
+  it("reads sections sent as a JSON string", async () => {
+    const { normalizePage } = await import("./normalize");
+    const { page, notes } = normalizePage({
+      sections: JSON.stringify([text]),
+      title: "Week",
+    });
+    assert.equal(page.sections.length, 1);
+    assert.deepEqual(notes, []);
+  });
+
+  it("turns a chart into a bar or pie section", async () => {
+    const { normalizePage } = await import("./normalize");
+    const { page } = normalizePage({
+      sections: [
+        {
+          chartType: "bar",
+          kind: "chart",
+          points: [{ label: "A", value: 2 }],
+          title: "Price",
+        },
+        {
+          chartType: "pie",
+          kind: "chart",
+          points: [{ label: "B", value: 40 }],
+          title: "Focus",
+        },
+      ],
+      title: "Week",
+    });
+    const [bar, pie] = page.sections;
+    assert.equal(bar?.kind, "bar");
+    assert.equal(pie?.kind, "pie");
+  });
+
+  it("drops an empty link and keeps the prompt", async () => {
+    const { normalizePage } = await import("./normalize");
+    const { page } = normalizePage({
+      sections: [
+        {
+          actions: [{ href: "", label: "Draft", prompt: "Draft a note" }],
+          kind: "buttons",
+        },
+      ],
+      title: "Week",
+    });
+    const [section] = page.sections;
+    assert.equal(
+      section?.kind === "buttons" && section.actions[0]?.prompt,
+      "Draft a note"
+    );
+  });
+
+  it("leaves out a bad section, keeps the rest, and says so", async () => {
+    const { normalizePage } = await import("./normalize");
+    const { page, notes } = normalizePage({
+      sections: [text, { kind: "video", src: "x" }],
+      title: "Week",
+    });
+    assert.equal(page.sections.length, 1);
+    assert.equal(notes.length, 1);
+  });
+
+  it("fails only when no section can be shown", async () => {
+    const { normalizePage } = await import("./normalize");
+    assert.throws(() =>
+      normalizePage({ sections: [{ kind: "video" }], title: "Week" })
+    );
+  });
+});

@@ -98,4 +98,4 @@ export const pageInputSchema = z.object({
 export type PageAction = z.infer<typeof pageActionSchema>;
 export type PageSection = z.infer<typeof pageSectionSchema>;
 export type PageInput = z.infer<typeof pageInputSchema>;
-export type PageData = PageInput & { id: string };
+export type PageData = PageInput & { id: string; notes?: string[] };
