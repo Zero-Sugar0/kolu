@@ -1,13 +1,15 @@
 import { mintDeepgramToken } from "@/lib/deepgram/grant";
 import { withBusiness } from "@/lib/voice/agent-config";
 import { currentOwner, unauthorized } from "@/lib/voice/api-auth";
+import { callFunctions } from "@/lib/voice/call-tools";
 import { buildCallConfig } from "@/lib/voice/prompt";
-import { getAgent } from "@/lib/voice/store";
+import { getAgent, insertCall } from "@/lib/voice/store";
 import { buildTalkSettings, TALK_URL } from "@/lib/voice/talk";
 
-// Starts a live talk test with one of the owner's agents. Returns the agent's own call
-// configuration with no tools, and a short-lived token for the browser. The API key
-// never leaves the server.
+// Starts a live talk test with one of the owner's agents. The test is a real call
+// record, so the agent's tools run against it the same way they run on a phone call.
+// The browser gets the agent's configuration, its tools, and a short-lived token.
+// The API key never leaves the server.
 const startsByOwner = new Map<string, number[]>();
 const STARTS_PER_TEN_MINUTES = 10;
 const TEN_MINUTES_MS = 10 * 60_000;
@@ -43,17 +45,32 @@ export async function POST(
   if (!agent) {
     return Response.json({ error: "not found" }, { status: 404 });
   }
-  const config = buildCallConfig(await withBusiness(agent, userId), {
+  const call = await insertCall({
+    agentId: agent.id,
+    brief: null,
+    direction: "inbound",
+    fromNumber: "",
+    phoneNumberId: null,
+    purpose: "Talk test in the browser",
+    status: "in_progress",
+    toNumber: "",
+    twilioSid: null,
+    userId,
+  });
+  const withAgent = await withBusiness(agent, userId);
+  const config = buildCallConfig(withAgent, {
     callerNumber: "",
     now: new Date(),
   });
+  const functions = await callFunctions(call);
   const grant = await mintDeepgramToken("talk");
   if ("error" in grant) {
     return Response.json({ error: grant.error }, { status: grant.status });
   }
   return Response.json(
     {
-      settings: buildTalkSettings(config),
+      callId: call.id,
+      settings: buildTalkSettings(config, functions),
       token: grant.token,
       url: TALK_URL,
     },
