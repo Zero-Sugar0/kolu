@@ -16,4 +16,6 @@ export async function register() {
     "@/lib/voice/number-billing-schedule"
   );
   await ensureNumberBillingFromEnv();
+  const { ensureAutopilotFromEnv } = await import("@/lib/autopilot/schedule");
+  await ensureAutopilotFromEnv();
 }

@@ -3,6 +3,8 @@
 import type { UseChatHelpers } from "@ai-sdk/react";
 import { format, isToday } from "date-fns";
 import { useCallback, useState } from "react";
+import { AutopilotCards } from "@/components/autopilot/autopilot-cards";
+import type { AutopilotStatus } from "@/lib/autopilot/status";
 import type { DashboardData } from "@/lib/dashboard/types";
 import type { Vote } from "@/lib/db/schema";
 import { EVENT_UPDATE_PART } from "@/lib/events/card-rules";
@@ -318,6 +320,21 @@ const PurePreviewMessage = ({
       return (
         <div key={key}>
           <SubagentRun part={part as unknown as SubagentPart} />
+        </div>
+      );
+    }
+
+    if (
+      (type === "tool-autopilotStatus" || type === "tool-autopilotCreate") &&
+      part.state === "output-available"
+    ) {
+      return (
+        <div className="w-full min-w-0 max-w-full" key={part.toolCallId}>
+          <AutopilotCards
+            autopilots={
+              (part.output as { autopilots: AutopilotStatus[] }).autopilots
+            }
+          />
         </div>
       );
     }

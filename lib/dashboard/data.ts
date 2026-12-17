@@ -1,6 +1,7 @@
 import "server-only";
 
 import { and, desc, eq, gte, lt } from "drizzle-orm";
+import { loadAutopilotStatuses } from "@/lib/autopilot/store";
 import { listTasks } from "@/lib/business/store";
 import { heatmapCounts, previousNow, WEEKDAYS } from "@/lib/dashboard/analysis";
 import { collectAttention } from "@/lib/dashboard/attention";
@@ -387,6 +388,33 @@ export async function buildDashboard(input: {
       kind: "attention",
       title: "Needs your attention",
     });
+  }
+
+  // Autopilot: the goals the agent is working toward, read from the same status as the card and tab.
+  if (wanted.has("autopilot")) {
+    const statuses = await loadAutopilotStatuses(input.userId);
+    const sum = (pick: (item: (typeof statuses)[number]) => number) =>
+      statuses.reduce((total, item) => total + pick(item), 0);
+    metrics.push(
+      {
+        hint: "Across your autopilots",
+        label: "Autopilot leads",
+        tone: "info",
+        value: String(sum((item) => item.counts.found)),
+      },
+      {
+        hint: "Messages awaiting a reply",
+        label: "Waiting for reply",
+        tone: "warning",
+        value: String(sum((item) => item.counts.waiting)),
+      },
+      {
+        hint: "Leads who answered",
+        label: "Replies",
+        tone: "success",
+        value: String(sum((item) => item.counts.replied)),
+      }
+    );
   }
 
   // Spend and agent performance, read in their own module.

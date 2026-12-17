@@ -1,0 +1,115 @@
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+import { parseAgentBlocks } from "@/lib/documents/block-schema";
+
+describe("parseAgentBlocks", () => {
+  it("accepts the blocks as written", () => {
+    const result = parseAgentBlocks(
+      [
+        { kind: "heading", level: 1, text: "Report" },
+        { kind: "paragraph", text: "Hello." },
+      ],
+      undefined
+    );
+    assert.deepEqual(result.errors, []);
+    assert.equal(result.blocks.length, 2);
+  });
+
+  it("turns a footer written as a block into the document footer", () => {
+    const result = parseAgentBlocks(
+      [
+        { kind: "paragraph", text: "Hello." },
+        { kind: "footer", text: "Confidential" },
+      ],
+      undefined
+    );
+    assert.deepEqual(result.errors, []);
+    assert.equal(result.blocks.length, 1);
+    assert.equal(result.footer, "Confidential");
+  });
+
+  it("keeps the footer field when both are given", () => {
+    const result = parseAgentBlocks(
+      [{ kind: "footer", text: "Block footer" }],
+      "Field footer"
+    );
+    assert.equal(result.footer, "Field footer");
+  });
+
+  it("accepts a table's title as its caption", () => {
+    const result = parseAgentBlocks(
+      [
+        {
+          columns: [{ label: "Item" }],
+          kind: "table",
+          rows: [["a"]],
+          title: "Top items",
+        },
+      ],
+      undefined
+    );
+    assert.deepEqual(result.errors, []);
+    assert.equal(
+      result.blocks[0].kind === "table" ? result.blocks[0].caption : "",
+      "Top items"
+    );
+  });
+
+  it("names the block and the allowed kinds when a kind is unknown", () => {
+    const result = parseAgentBlocks(
+      [{ kind: "sidebar", text: "x" }],
+      undefined
+    );
+    assert.equal(result.errors.length, 1);
+    assert.match(result.errors[0], /Block 1 has kind "sidebar"/);
+    assert.match(result.errors[0], /heading, paragraph/);
+  });
+
+  it("names the field that is wrong in a known block", () => {
+    const result = parseAgentBlocks(
+      [{ kind: "heading", text: "No level" }],
+      undefined
+    );
+    assert.equal(result.errors.length, 1);
+    assert.match(result.errors[0], /Block 1 \(heading\)/);
+  });
+});
+
+describe("the report from the failed call", () => {
+  it("parses: a footer block and a table title are fixed, and the rest is valid", () => {
+    const result = parseAgentBlocks(
+      [
+        {
+          kind: "heading",
+          level: 1,
+          text: "SelitHub Call Performance – Q4 2026",
+        },
+        { kind: "callout", text: "450 calls, most answered.", tone: "info" },
+        {
+          chart: "bar",
+          kind: "chart",
+          points: [{ label: "October", value: 120 }],
+          title: "Calls per Month",
+        },
+        {
+          chart: "donut",
+          kind: "chart",
+          points: [{ label: "Answered", value: 70 }],
+          title: "Call Outcomes",
+        },
+        {
+          caption: "Counts and percentage of total calls (450).",
+          columns: [{ label: "Call Type" }, { align: "right", label: "Count" }],
+          kind: "table",
+          rows: [["Sales Inquiry", "150"]],
+          title: "Top 5 Call Types",
+        },
+        { kind: "footer", text: "Confidential" },
+      ],
+      undefined
+    );
+    assert.deepEqual(result.errors, []);
+    assert.equal(result.footer, "Confidential");
+    assert.equal(result.blocks.length, 5);
+  });
+});

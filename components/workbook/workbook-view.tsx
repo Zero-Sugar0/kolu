@@ -10,6 +10,7 @@ import {
   CircleSlashIcon,
   ListChecksIcon,
   NotebookIcon,
+  RocketIcon,
   TargetIcon,
   Trash2Icon,
   WorkflowIcon,
@@ -23,6 +24,7 @@ import { toast } from "@/components/chat/toast";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ListPager } from "@/components/ui/list-pager";
+import { AutopilotGoals } from "@/components/workbook/autopilot-goals";
 import {
   type CalendarEventView,
   CalendarPanel,
@@ -34,6 +36,7 @@ import {
   type KnowledgeProposal,
   type KnowledgeRow,
 } from "@/components/workbook/knowledge-panel";
+import type { AutopilotStatus } from "@/lib/autopilot/status";
 import type { FollowupsTabData } from "@/lib/followups/query";
 import { pageOf } from "@/lib/pagination";
 import { cn } from "@/lib/utils";
@@ -45,7 +48,8 @@ export type WorkbookTab =
   | "memory"
   | "knowledge"
   | "activity"
-  | "followups";
+  | "followups"
+  | "autopilot";
 
 type TaskView = {
   dueAt: string | null;
@@ -91,6 +95,7 @@ const TABS: { id: WorkbookTab; label: string; icon: typeof ListChecksIcon }[] =
     { icon: BookOpenIcon, id: "knowledge", label: "Answers" },
     { icon: ActivityIcon, id: "activity", label: "Activity" },
     { icon: WorkflowIcon, id: "followups", label: "Follow-ups" },
+    { icon: RocketIcon, id: "autopilot", label: "Autopilot" },
   ];
 
 const TASK_COLUMNS: { id: TaskView["status"]; label: string }[] = [
@@ -514,6 +519,7 @@ export function WorkbookView({
   activity,
   events = [],
   followups,
+  autopilots,
   knowledge = [],
   memory,
   plans,
@@ -525,6 +531,7 @@ export function WorkbookView({
   activity: ActivityView[];
   events?: CalendarEventView[];
   followups?: FollowupsTabData;
+  autopilots?: AutopilotStatus[];
   knowledge?: KnowledgeRow[];
   memory: MemoryView[];
   plans: PlanView[];
@@ -606,6 +613,15 @@ export function WorkbookView({
               title="Memory"
             />
             <MemoryList memory={memory} />
+          </>
+        ) : null}
+        {activeTab === "autopilot" ? (
+          <>
+            <Heading
+              text="The goals the agent works toward on its own: what it has found, contacted, and what is waiting."
+              title="Autopilot"
+            />
+            <AutopilotGoals autopilots={autopilots ?? []} />
           </>
         ) : null}
         {activeTab === "knowledge" ? (

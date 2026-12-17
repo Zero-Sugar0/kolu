@@ -32,6 +32,8 @@ export async function proxy(request: NextRequest) {
     "/api/missions/watchdog",
     // Run by QStash, which signs each request; the route verifies the signature.
     "/api/voice/numbers/billing",
+    // Run by QStash, which signs each request; the route verifies the signature.
+    "/api/agent/autopilot",
     "/api/webhooks/whatsapp",
     "/api/webhooks/slack",
     "/api/webhooks/telegram",
