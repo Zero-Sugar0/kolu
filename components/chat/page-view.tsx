@@ -11,6 +11,7 @@ import {
   TableBlock,
   usePrefersMotion,
 } from "@/components/chat/dashboard-blocks";
+import { RenderBoundary } from "@/components/chat/render-boundary";
 import { Button } from "@/components/ui/button";
 import type { PageAction, PageData, PageSection } from "@/lib/page/schema";
 import type { ChatMessage } from "@/lib/types";
@@ -234,7 +235,9 @@ export function PageView({
             key={index}
             wide={section.kind === "text" || section.kind === "table"}
           >
-            <SectionView onSend={onSend} section={section} />
+            <RenderBoundary label="This part of the page">
+              <SectionView onSend={onSend} section={section} />
+            </RenderBoundary>
           </Reveal>
         ))}
       </div>
