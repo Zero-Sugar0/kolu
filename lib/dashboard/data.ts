@@ -1,9 +1,19 @@
 import "server-only";
 
-import { and, desc, eq, gte, lt } from "drizzle-orm";
+import { and, eq, gte } from "drizzle-orm";
 import { loadAutopilotStatuses } from "@/lib/autopilot/store";
-import { listTasks } from "@/lib/business/store";
-import { heatmapCounts, previousNow, WEEKDAYS } from "@/lib/dashboard/analysis";
+import {
+  getUserTimeZone,
+  listTasks,
+  openTaskCounts,
+} from "@/lib/business/store";
+import { callActivity, messageActivity } from "@/lib/dashboard/aggregate";
+import {
+  addGrids,
+  emptyGrid,
+  previousNow,
+  WEEKDAYS,
+} from "@/lib/dashboard/analysis";
 import { collectAttention } from "@/lib/dashboard/attention";
 import { buildSpendAndPerformance } from "@/lib/dashboard/extra-sections";
 import { bucketLabels, rangeStart } from "@/lib/dashboard/range";
@@ -14,31 +24,22 @@ import {
   type DashboardRange,
   type DashboardSection,
 } from "@/lib/dashboard/types";
+import { localDay, zoneOrUtc } from "@/lib/dashboard/zone";
 import { db } from "@/lib/db/queries";
-import { chat, interactionFollowup, message, voiceCall } from "@/lib/db/schema";
+import { interactionFollowup } from "@/lib/db/schema";
 import { type FollowupPlan, planSteps } from "@/lib/followups/plan";
 import { listMissions, listPendingApprovals } from "@/lib/missions/store";
 
-const ROW_LIMIT = 5000;
 const TABLE_ROWS = 8;
 
-function countPerBucket(
+// The points of a series: one per bucket of the period, with the database's count for it (zero if none).
+function pointsFor(
   range: DashboardRange,
   now: Date,
-  times: Date[]
+  zone: string,
+  counts: Map<string, number>
 ): { label: string; value: number }[] {
-  const buckets = bucketLabels(range, now);
-  const counts = new Map(buckets.map((bucket) => [bucket.key, 0]));
-  for (const time of times) {
-    const key =
-      range === "today"
-        ? time.toISOString().slice(11, 13)
-        : time.toISOString().slice(0, 10);
-    if (counts.has(key)) {
-      counts.set(key, (counts.get(key) ?? 0) + 1);
-    }
-  }
-  return buckets.map((bucket) => ({
+  return bucketLabels(range, now, zone).map((bucket) => ({
     label: bucket.label,
     value: counts.get(bucket.key) ?? 0,
   }));
@@ -72,10 +73,15 @@ export async function buildDashboard(input: {
   now?: Date;
   range: DashboardRange;
   sections: DashboardSection[];
+  timeZone?: string | null;
   userId: string;
 }): Promise<DashboardData> {
   const now = input.now ?? new Date();
-  const start = rangeStart(input.range, now);
+  // Days and hours are the owner's own: the profile's time zone, or UTC when none is set.
+  const zone = zoneOrUtc(
+    input.timeZone ?? (await getUserTimeZone(input.userId))
+  );
+  const start = rangeStart(input.range, now, zone);
   const wanted = new Set(
     input.sections.length > 0 ? input.sections : DASHBOARD_SECTIONS
   );
@@ -85,77 +91,51 @@ export async function buildDashboard(input: {
   const blocks: DashboardBlock[] = [];
 
   // The previous period, the same length as the current one, for the trend lines.
-  const prevNow = previousNow(input.range, now);
-  const prevStart = rangeStart(input.range, prevNow);
+  const prevNow = previousNow(input.range, now, zone);
+  const prevStart = rangeStart(input.range, prevNow, zone);
 
-  const callTimes: Date[] = [];
+  // Busy hours: calls and messages together, counted by weekday and hour in the owner's zone.
+  let busy = emptyGrid();
 
   if (wanted.has("calls")) {
-    const calls = await db
-      .select({
-        direction: voiceCall.direction,
-        durationSeconds: voiceCall.durationSeconds,
-        startedAt: voiceCall.startedAt,
-        status: voiceCall.status,
-      })
-      .from(voiceCall)
-      .where(
-        and(eq(voiceCall.userId, input.userId), gte(voiceCall.startedAt, start))
-      )
-      .orderBy(desc(voiceCall.startedAt))
-      .limit(ROW_LIMIT);
-    const seconds = calls.reduce(
-      (sum, call) => sum + (call.durationSeconds ?? 0),
-      0
-    );
-    const outbound = calls.filter(
-      (call) => call.direction === "outbound"
-    ).length;
+    const calls = await callActivity({
+      period: { start },
+      range: input.range,
+      userId: input.userId,
+      zone,
+    });
+    const previous = await callActivity({
+      period: { end: start, start: prevStart },
+      range: input.range,
+      userId: input.userId,
+      zone,
+    });
     metrics.push(
-      { label: "Calls", value: String(calls.length) },
-      { label: "Talk time", value: formatMinutes(seconds) },
-      { hint: "Placed by Yed", label: "Outbound", value: String(outbound) }
+      { label: "Calls", value: String(calls.total) },
+      { label: "Talk time", value: formatMinutes(calls.seconds) },
+      {
+        hint: "Placed by Yed",
+        label: "Outbound",
+        value: String(calls.outbound),
+      }
     );
-    const callPoints = countPerBucket(
-      input.range,
-      now,
-      calls.map((call) => call.startedAt)
-    );
+    const callPoints = pointsFor(input.range, now, zone, calls.buckets);
     series.push({
       label: "Calls",
       points: callPoints,
       title: "Calls over the period",
     });
-    callTimes.push(...calls.map((call) => call.startedAt));
-
-    const previousCalls = await db
-      .select({ startedAt: voiceCall.startedAt })
-      .from(voiceCall)
-      .where(
-        and(
-          eq(voiceCall.userId, input.userId),
-          gte(voiceCall.startedAt, prevStart),
-          lt(voiceCall.startedAt, start)
-        )
-      )
-      .limit(ROW_LIMIT);
     blocks.push({
       kind: "trend",
       points: callPoints,
-      previous: countPerBucket(
-        input.range,
-        prevNow,
-        previousCalls.map((call) => call.startedAt)
-      ).map((point) => point.value),
+      previous: pointsFor(input.range, prevNow, zone, previous.buckets).map(
+        (point) => point.value
+      ),
       title: "Calls vs previous period",
       tone: "info",
     });
 
-    const outcomes = new Map<string, number>();
-    for (const call of calls) {
-      outcomes.set(call.status, (outcomes.get(call.status) ?? 0) + 1);
-    }
-    const slices = [...outcomes.entries()]
+    const slices = [...calls.outcomes.entries()]
       .map(([status, value]) => ({
         label: OUTCOME[status]?.label ?? status,
         tone: OUTCOME[status]?.tone ?? "neutral",
@@ -165,53 +145,39 @@ export async function buildDashboard(input: {
     if (slices.length > 0) {
       blocks.push({ kind: "share", slices, title: "Call outcomes" });
     }
+    busy = addGrids(busy, calls.grid);
   }
 
-  const messageTimes: Date[] = [];
-
   if (wanted.has("conversations")) {
-    const rows = await db
-      .select({ createdAt: message.createdAt })
-      .from(message)
-      .innerJoin(chat, eq(chat.id, message.chatId))
-      .where(and(eq(chat.userId, input.userId), gte(message.createdAt, start)))
-      .limit(ROW_LIMIT);
-    metrics.push({ label: "Messages", value: String(rows.length) });
-    const messagePoints = countPerBucket(
-      input.range,
-      now,
-      rows.map((row) => row.createdAt)
-    );
+    const messages = await messageActivity({
+      period: { start },
+      range: input.range,
+      userId: input.userId,
+      zone,
+    });
+    const previous = await messageActivity({
+      period: { end: start, start: prevStart },
+      range: input.range,
+      userId: input.userId,
+      zone,
+    });
+    metrics.push({ label: "Messages", value: String(messages.total) });
+    const messagePoints = pointsFor(input.range, now, zone, messages.buckets);
     series.push({
       label: "Messages",
       points: messagePoints,
       title: "Messages over the period",
     });
-    messageTimes.push(...rows.map((row) => row.createdAt));
-
-    const previousRows = await db
-      .select({ createdAt: message.createdAt })
-      .from(message)
-      .innerJoin(chat, eq(chat.id, message.chatId))
-      .where(
-        and(
-          eq(chat.userId, input.userId),
-          gte(message.createdAt, prevStart),
-          lt(message.createdAt, start)
-        )
-      )
-      .limit(ROW_LIMIT);
     blocks.push({
       kind: "trend",
       points: messagePoints,
-      previous: countPerBucket(
-        input.range,
-        prevNow,
-        previousRows.map((row) => row.createdAt)
-      ).map((point) => point.value),
+      previous: pointsFor(input.range, prevNow, zone, previous.buckets).map(
+        (point) => point.value
+      ),
       title: "Messages vs previous period",
       tone: "primary",
     });
+    busy = addGrids(busy, messages.grid);
   }
 
   if (wanted.has("missions")) {
@@ -248,28 +214,23 @@ export async function buildDashboard(input: {
   }
 
   if (wanted.has("tasks")) {
-    const open = await listTasks({ limit: 200, userId: input.userId });
-    const overdue = open.filter((task) => task.dueAt && task.dueAt < now);
+    const counts = await openTaskCounts(input.userId, now);
+    const openTotal = counts.reduce((sum, row) => sum + row.total, 0);
+    const overdueTotal = counts.reduce((sum, row) => sum + row.overdue, 0);
     metrics.push(
-      { label: "Open tasks", tone: "primary", value: String(open.length) },
+      { label: "Open tasks", tone: "primary", value: String(openTotal) },
       {
         label: "Overdue",
-        tone: overdue.length > 0 ? "danger" : "success",
-        value: String(overdue.length),
+        tone: overdueTotal > 0 ? "danger" : "success",
+        value: String(overdueTotal),
       }
     );
-    const byPriority = new Map<string, number>();
-    for (const task of open) {
-      byPriority.set(task.priority, (byPriority.get(task.priority) ?? 0) + 1);
-    }
-    const prioritySlices = [...byPriority.entries()].map(
-      ([priority, value]) => ({
-        label: priority[0].toUpperCase() + priority.slice(1),
-        tone:
-          PRIORITY_TONE[priority as keyof typeof PRIORITY_TONE] ?? "neutral",
-        value,
-      })
-    );
+    const prioritySlices = counts.map((row) => ({
+      label: row.priority[0].toUpperCase() + row.priority.slice(1),
+      tone:
+        PRIORITY_TONE[row.priority as keyof typeof PRIORITY_TONE] ?? "neutral",
+      value: row.total,
+    }));
     if (prioritySlices.length > 0) {
       blocks.push({
         kind: "share",
@@ -277,15 +238,14 @@ export async function buildDashboard(input: {
         title: "Open tasks by priority",
       });
     }
+    const listed = await listTasks({ limit: TABLE_ROWS, userId: input.userId });
     tables.push({
       columns: ["Task", "Priority", "Due"],
-      rows: open
-        .slice(0, TABLE_ROWS)
-        .map((task) => [
-          task.title.slice(0, 80),
-          task.priority,
-          task.dueAt ? task.dueAt.toISOString().slice(0, 10) : "—",
-        ]),
+      rows: listed.map((task) => [
+        task.title.slice(0, 80),
+        task.priority,
+        task.dueAt ? localDay(task.dueAt, zone) : "—",
+      ]),
       title: "Open tasks",
       tone: "primary",
     });
@@ -303,16 +263,12 @@ export async function buildDashboard(input: {
       columns: ["Action", "Requested"],
       rows: pending
         .slice(0, TABLE_ROWS)
-        .map((a) => [
-          a.summary.slice(0, 120),
-          a.createdAt.toISOString().slice(0, 10),
-        ]),
+        .map((a) => [a.summary.slice(0, 120), localDay(a.createdAt, zone)]),
       title: "Waiting for approval",
       tone: "warning",
     });
   }
 
-  // When the business is busy: calls and messages together, by weekday and hour.
   if (wanted.has("calls") || wanted.has("conversations")) {
     blocks.push({
       columns: Array.from({ length: 24 }, (_, hour) => String(hour)),
@@ -320,7 +276,7 @@ export async function buildDashboard(input: {
       rows: [...WEEKDAYS],
       title: "When the business is busy",
       tone: "info",
-      values: heatmapCounts([...callTimes, ...messageTimes]),
+      values: busy,
     });
   }
 
@@ -343,8 +299,7 @@ export async function buildDashboard(input: {
           eq(interactionFollowup.userId, input.userId),
           gte(interactionFollowup.createdAt, start)
         )
-      )
-      .limit(ROW_LIMIT);
+      );
     let actionsTotal = 0;
     let actionsDone = 0;
     let finished = 0;
@@ -381,6 +336,7 @@ export async function buildDashboard(input: {
     const attention = await collectAttention({
       now,
       since: start,
+      timeZone: zone,
       userId: input.userId,
     });
     blocks.push({
@@ -422,6 +378,7 @@ export async function buildDashboard(input: {
     const extra = await buildSpendAndPerformance({
       now,
       range: input.range,
+      timeZone: zone,
       userId: input.userId,
       wanted,
     });

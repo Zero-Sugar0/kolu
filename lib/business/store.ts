@@ -477,3 +477,31 @@ function isValidTimeZone(timeZone: string) {
     return false;
   }
 }
+
+// Open tasks counted in the database, per priority: the total and the overdue ones. Not capped, so
+// the dashboard's figures are the whole list.
+export async function openTaskCounts(
+  userId: string,
+  now: Date = new Date()
+): Promise<{ overdue: number; priority: string; total: number }[]> {
+  const rows = await db
+    .select({
+      overdue: sql<number>`count(*) filter (where ${task.dueAt} < ${now})::int`,
+      priority: task.priority,
+      total: sql<number>`count(*)::int`,
+    })
+    .from(task)
+    .where(
+      and(
+        eq(task.userId, userId),
+        ne(task.status, "done"),
+        ne(task.status, "cancelled")
+      )
+    )
+    .groupBy(task.priority);
+  return rows.map((row) => ({
+    overdue: Number(row.overdue),
+    priority: row.priority,
+    total: Number(row.total),
+  }));
+}

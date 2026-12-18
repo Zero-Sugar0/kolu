@@ -27,12 +27,14 @@ export async function buildSpendAndPerformance(input: {
   now: Date;
   range: DashboardRange;
   userId: string;
+  timeZone?: string;
   wanted: Set<DashboardSection>;
 }): Promise<{ metrics: DashboardMetric[]; tables: DashboardTable[] }> {
   const metrics: DashboardMetric[] = [];
   const tables: DashboardTable[] = [];
-  const start = rangeStart(input.range, input.now);
-  const prior = previousWindow(input.range, input.now);
+  const zone = input.timeZone ?? "UTC";
+  const start = rangeStart(input.range, input.now, zone);
+  const prior = previousWindow(input.range, input.now, zone);
 
   if (input.wanted.has("spend")) {
     const [current, before] = await Promise.all([

@@ -9,16 +9,29 @@ describe("agent visual blocks", () => {
         columns: ["Lead", "Score"],
         kind: "table",
         rows: [["Acme", "9"]],
+        source: "CRM, today",
         title: "Top leads",
       },
       {
         bars: [{ label: "Google", value: 42 }],
         kind: "bar",
+        source: "CRM, today",
         title: "Search share",
         unit: "%",
       },
-      { kind: "callout", text: "Call Acme today.", title: "Act now" },
-      { kind: "stat", title: "Open leads", tone: "success", value: "14" },
+      {
+        kind: "callout",
+        source: "CRM, today",
+        text: "Call Acme today.",
+        title: "Act now",
+      },
+      {
+        kind: "stat",
+        source: "CRM, today",
+        title: "Open leads",
+        tone: "success",
+        value: "14",
+      },
     ];
     for (const block of blocks) {
       assert.equal(agentBlockSchema.safeParse(block).success, true);
@@ -31,6 +44,7 @@ describe("agent visual blocks", () => {
       columns: ["Lead"],
       kind: "table",
       rows,
+      source: "CRM, today",
       title: "Too many",
     });
     assert.equal(result.success, false);
@@ -40,6 +54,7 @@ describe("agent visual blocks", () => {
     const result = agentBlockSchema.safeParse({
       bars: [],
       kind: "bar",
+      source: "CRM, today",
       title: "Empty",
     });
     assert.equal(result.success, false);
@@ -48,6 +63,7 @@ describe("agent visual blocks", () => {
   it("drops an unknown tone rather than failing the block", () => {
     const parsed = agentBlockSchema.parse({
       kind: "callout",
+      source: "CRM, today",
       text: "Note",
       title: "Heads up",
       tone: "purple",
@@ -62,6 +78,7 @@ describe("agent visual blocks", () => {
         columns: ["Name", "Stage", "Value"],
         kind: "table",
         rows: [["Acme"], ["Beta", "Won", "900", "extra"]],
+        source: "CRM, today",
         title: "Deals",
       })
     );

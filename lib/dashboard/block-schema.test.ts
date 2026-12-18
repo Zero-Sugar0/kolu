@@ -9,6 +9,7 @@ describe("agentBlockSchema", () => {
   it("accepts a funnel for a pipeline from a connected CRM", () => {
     const parsed = agentBlockSchema.safeParse({
       kind: "funnel",
+      source: "CRM, today",
       stages: [
         { label: "Leads", value: 40 },
         { label: "Qualified", value: 18 },
@@ -22,6 +23,7 @@ describe("agentBlockSchema", () => {
   it("drops an unknown tone instead of rejecting the block", () => {
     const parsed = agentBlockSchema.safeParse({
       kind: "funnel",
+      source: "CRM, today",
       stages: [
         { label: "A", tone: "rainbow", value: 2 },
         { label: "B", value: 1 },
@@ -39,10 +41,20 @@ describe("agentBlockSchema", () => {
     assert.equal(parsed.success, false);
   });
 
+  it("refuses an agent block that does not say where its figures came from", () => {
+    const parsed = agentBlockSchema.safeParse({
+      kind: "stat",
+      title: "Open leads",
+      value: "14",
+    });
+    assert.equal(parsed.success, false);
+  });
+
   it("rejects a trend with too few points to draw a line", () => {
     const parsed = agentBlockSchema.safeParse({
       kind: "trend",
       points: [{ label: "Mon", value: 3 }],
+      source: "CRM, today",
       title: "Leads",
     });
     assert.equal(parsed.success, false);
@@ -59,6 +71,7 @@ describe("normaliseAgentBlock", () => {
         { label: "Wed", value: 4 },
       ],
       previous: [2],
+      source: "CRM, today",
       title: "Leads",
     });
     assert.equal(block.kind === "trend" && block.previous.length, 3);
@@ -69,6 +82,7 @@ describe("normaliseAgentBlock", () => {
     const block = normaliseAgentBlock({
       items: [{ done: 9, label: "Steps", total: 4 }],
       kind: "progress",
+      source: "CRM, today",
       title: "Onboarding",
     });
     assert.equal(block.kind === "progress" ? block.items[0].done : -1, 4);

@@ -1,10 +1,11 @@
 import "server-only";
 
-import { and, desc, eq, gte } from "drizzle-orm";
+import { and, desc, eq, gte, sql } from "drizzle-orm";
 import { listTasks } from "@/lib/business/store";
 import { percentChange, rankAttention } from "@/lib/dashboard/analysis";
 import { isNotableDrop, weekKey } from "@/lib/dashboard/trend-rules";
 import type { DashboardTone } from "@/lib/dashboard/types";
+import { localDay } from "@/lib/dashboard/zone";
 import { db } from "@/lib/db/queries";
 import { interactionFollowup, voiceCall } from "@/lib/db/schema";
 import { listMissions, listPendingApprovals } from "@/lib/missions/store";
@@ -23,19 +24,24 @@ export type AttentionItem = {
 export async function collectAttention(input: {
   now: Date;
   since: Date;
+  timeZone?: string;
   userId: string;
 }): Promise<AttentionItem[]> {
-  const open = await listTasks({ limit: 200, userId: input.userId });
-  const overdue: AttentionItem[] = open
-    .filter((task) => task.dueAt && task.dueAt < input.now)
-    .slice(0, 5)
-    .map((task) => ({
-      detail: `${task.title.slice(0, 90)} · due ${task.dueAt?.toISOString().slice(0, 10)}`,
-      href: "/workbook?tab=tasks",
-      label: "Overdue task",
-      subject: `task:${task.id}:overdue`,
-      tone: "danger",
-    }));
+  const zone = input.timeZone ?? "UTC";
+  // Asked for the overdue tasks themselves, so a task is not missed because it is outside the first
+  // page of open tasks.
+  const overdueTasks = await listTasks({
+    limit: 5,
+    overdueOnly: true,
+    userId: input.userId,
+  });
+  const overdue: AttentionItem[] = overdueTasks.map((task) => ({
+    detail: `${task.title.slice(0, 90)} · due ${task.dueAt ? localDay(task.dueAt, zone) : "—"}`,
+    href: "/workbook?tab=tasks",
+    label: "Overdue task",
+    subject: `task:${task.id}:overdue`,
+    tone: "danger",
+  }));
 
   const approvals: AttentionItem[] = (await listPendingApprovals(input.userId))
     .slice(0, 5)
@@ -118,16 +124,17 @@ export async function weeklyCallCounts(
   now: Date
 ): Promise<{ current: number; previous: number }> {
   const since = new Date(now.getTime() - 2 * WEEK_MS);
-  const rows = await db
-    .select({ startedAt: voiceCall.startedAt })
+  // Counted in the database, so no period is cut short by a row limit.
+  const weekStart = new Date(now.getTime() - WEEK_MS);
+  const [row] = await db
+    .select({
+      current: sql<number>`count(*) filter (where ${voiceCall.startedAt} >= ${weekStart})::int`,
+      total: sql<number>`count(*)::int`,
+    })
     .from(voiceCall)
-    .where(and(eq(voiceCall.userId, userId), gte(voiceCall.startedAt, since)))
-    .limit(5000);
-  const weekStart = now.getTime() - WEEK_MS;
-  const current = rows.filter(
-    (row) => row.startedAt.getTime() >= weekStart
-  ).length;
-  return { current, previous: rows.length - current };
+    .where(and(eq(voiceCall.userId, userId), gte(voiceCall.startedAt, since)));
+  const current = Number(row?.current ?? 0);
+  return { current, previous: Number(row?.total ?? 0) - current };
 }
 
 // A drop of 40% or more against a busy week is flagged, once per week.

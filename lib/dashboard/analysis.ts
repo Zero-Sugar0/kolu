@@ -1,35 +1,46 @@
-import type { DashboardRange, DashboardTone } from "@/lib/dashboard/types";
+import type { DashboardTone } from "@/lib/dashboard/types";
+
+export { previousNow } from "@/lib/dashboard/range";
+
+import { wallClock } from "@/lib/dashboard/zone";
 
 // Pure analysis for the dashboard's displays. No database, so every rule is tested.
 
 export const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
-// Counts of events per weekday (Monday first) and hour (UTC), so the heatmap shows when
-// the business is busy across the whole period.
-export function heatmapCounts(times: Date[]): number[][] {
-  const grid = Array.from({ length: 7 }, () =>
-    Array.from({ length: 24 }, () => 0)
-  );
+// Counts of events per weekday (Monday first) and hour, in the owner's time zone, so the heatmap
+// shows when the business is busy across the whole period.
+export function heatmapCounts(times: Date[], zone = "UTC"): number[][] {
+  const grid = emptyGrid();
   for (const time of times) {
-    const weekday = (time.getUTCDay() + 6) % 7;
-    grid[weekday][time.getUTCHours()] += 1;
+    const clock = wallClock(time, zone);
+    grid[clock.isoWeekday - 1][clock.hour] += 1;
   }
   return grid;
 }
 
+export function emptyGrid(): number[][] {
+  return Array.from({ length: 7 }, () => Array.from({ length: 24 }, () => 0));
+}
+
+// Builds the weekday-by-hour grid from counts the database has already grouped. isoWeekday runs
+// Monday = 1 to Sunday = 7.
+export function gridFrom(
+  rows: { hour: number; isoWeekday: number; n: number }[]
+): number[][] {
+  const grid = emptyGrid();
+  for (const row of rows) {
+    grid[row.isoWeekday - 1][row.hour] += row.n;
+  }
+  return grid;
+}
+
+export function addGrids(a: number[][], b: number[][]): number[][] {
+  return a.map((row, day) => row.map((value, hour) => value + b[day][hour]));
+}
+
 // The current period is "now minus its length"; the previous period is the same length
 // before that. Returns the "now" to use for the previous period's buckets.
-const PERIOD_DAYS: Record<DashboardRange, number> = {
-  month: 30,
-  today: 1,
-  week: 7,
-};
-
-export function previousNow(range: DashboardRange, now: Date): Date {
-  const shifted = new Date(now);
-  shifted.setUTCDate(shifted.getUTCDate() - PERIOD_DAYS[range]);
-  return shifted;
-}
 
 // Change from the previous period as a whole percentage. Null when there was nothing
 // before to compare with, so the card says "new" rather than showing an infinite change.
