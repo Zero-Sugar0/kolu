@@ -89,7 +89,10 @@ export function createDashboardTools(userId: string) {
             "Extra metrics, a table, or a notice from anything you fetched yourself."
           ),
         range: z.enum(["today", "week", "month"]).optional(),
-        sections: z.array(z.enum(DASHBOARD_SECTIONS)).max(5).optional(),
+        sections: z
+          .array(z.enum(DASHBOARD_SECTIONS))
+          .max(DASHBOARD_SECTIONS.length)
+          .optional(),
       }),
     }),
   };
