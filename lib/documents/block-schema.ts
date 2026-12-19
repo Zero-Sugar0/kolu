@@ -25,7 +25,15 @@ export const blockSchema = z.discriminatedUnion("kind", [
       .min(1)
       .max(LIMITS.columns),
     kind: z.literal("table"),
-    rows: z.array(z.array(z.string().max(LIMITS.cellChars))).max(LIMITS.rows),
+    // Inline rows, or a source: a CSV file in the sandbox that holds the rows.
+    rows: z.array(z.array(z.string().max(LIMITS.cellChars))).optional(),
+    source: z
+      .object({
+        header: z.boolean().optional(),
+        sandboxId: z.string().min(1).max(100),
+        sandboxPath: z.string().min(1).max(300),
+      })
+      .optional(),
   }),
   z.object({
     chart: z.enum(["bar", "line", "donut"]),
@@ -95,8 +103,129 @@ export const BLOCK_KINDS = [
 // Reads the agent's blocks. Two common slips are fixed rather than refused: a footer written as
 // a block becomes the document's footer, and a table's title becomes its caption. Anything else
 // is refused with a message naming the block, so the agent can correct it and try again.
+// The agent sometimes writes a block as {"paragraph": "..."} or {"table": {...}}, with the kind as
+// the key. Those are read as the block they describe.
+const KIND_KEYS = BLOCK_KINDS as readonly string[];
+
+export function normaliseBlockShape(item: unknown): unknown {
+  if (
+    !item ||
+    typeof item !== "object" ||
+    Array.isArray(item) ||
+    "kind" in item
+  ) {
+    return item;
+  }
+  const keys = Object.keys(item);
+  if (keys.length !== 1 || !KIND_KEYS.includes(keys[0])) {
+    return item;
+  }
+  const [kind] = keys;
+  const value = (item as Record<string, unknown>)[kind];
+  if (value && typeof value === "object" && !Array.isArray(value)) {
+    return { kind, ...(value as Record<string, unknown>) };
+  }
+  if (typeof value === "string") {
+    return kind === "pageBreak" ? { kind } : { kind, text: value };
+  }
+  return { kind };
+}
+
+// Common slips in a block's fields are read as the intended field: a heading with no level is a
+// second-level heading, a paragraph's text may be called content, and table columns may be plain
+// names. Anything else is still refused by the schema, with a message naming the field.
+// Markdown markers do not print in a PDF, so they are taken out of the text: **bold**, __bold__ and
+// the # of a heading. The words stay.
+export function plainText(value: string): string {
+  return value
+    .replace(/\*\*(.+?)\*\*/g, "$1")
+    .replace(/__(.+?)__/g, "$1")
+    .replace(/^#{1,6}\s+/gm, "")
+    .trim();
+}
+
+function firstText(...values: unknown[]): string | undefined {
+  return values.find(
+    (value): value is string => typeof value === "string" && value.trim() !== ""
+  );
+}
+
+export function normaliseFields(item: unknown): unknown {
+  if (
+    !item ||
+    typeof item !== "object" ||
+    Array.isArray(item) ||
+    !("kind" in item)
+  ) {
+    return item;
+  }
+  const block = item as Record<string, unknown>;
+  switch (block.kind) {
+    case "heading":
+      return {
+        ...block,
+        level: block.level ?? 2,
+        text: plainText(
+          firstText(block.text, block.title, block.heading) ??
+            String(block.text ?? "")
+        ),
+      };
+    case "paragraph":
+    case "callout":
+      return {
+        ...block,
+        text: plainText(
+          firstText(
+            block.text,
+            block.content,
+            block.body,
+            block.value,
+            block.paragraph
+          ) ?? String(block.text ?? "")
+        ),
+      };
+    case "bullets":
+      return {
+        ...block,
+        items: typeof block.items === "string" ? [block.items] : block.items,
+      };
+    case "table":
+      return {
+        ...block,
+        columns: Array.isArray(block.columns)
+          ? block.columns.map((column) =>
+              typeof column === "string" ? { label: column } : column
+            )
+          : block.columns,
+      };
+    default:
+      return item;
+  }
+}
+
+// The blocks may arrive as a list, or as the same list written out as a JSON string.
+export function readBlockList(raw: unknown): {
+  error?: string;
+  list: unknown[] | null;
+} {
+  if (Array.isArray(raw)) {
+    return { list: raw };
+  }
+  if (typeof raw === "string") {
+    try {
+      const parsed: unknown = JSON.parse(raw);
+      return Array.isArray(parsed)
+        ? { list: parsed }
+        : { error: "The blocks must be a list.", list: null };
+    } catch {
+      return { error: "The blocks are not valid JSON.", list: null };
+    }
+  }
+  return { error: "The blocks must be a list.", list: null };
+}
+
 export function parseAgentBlocks(
-  raw: readonly unknown[],
+  raw: unknown,
   footer: string | undefined
 ): {
   blocks: z.infer<typeof blockSchema>[];
@@ -106,43 +235,55 @@ export function parseAgentBlocks(
   const blocks: z.infer<typeof blockSchema>[] = [];
   const errors: string[] = [];
   let footerText = footer;
-  raw.forEach((item, index) => {
-    const where = `Block ${index + 1}`;
-    if (!item || typeof item !== "object" || Array.isArray(item)) {
-      errors.push(`${where} must be an object with a kind.`);
-      return;
-    }
-    const candidate = { ...(item as Record<string, unknown>) };
-    if (candidate.kind === "footer") {
-      if (typeof candidate.text === "string" && candidate.text.trim()) {
-        footerText = footerText ?? candidate.text;
+  const read = readBlockList(raw);
+  if (!read.list) {
+    return {
+      blocks,
+      errors: [read.error ?? "The blocks must be a list."],
+      footer: footerText,
+    };
+  }
+  read.list
+    .map(normaliseBlockShape)
+    .map(normaliseFields)
+    .forEach((item, index) => {
+      const where = `Block ${index + 1}`;
+      if (!item || typeof item !== "object" || Array.isArray(item)) {
+        errors.push(`${where} must be an object with a kind.`);
+        return;
       }
-      return;
-    }
-    // A table's title is its caption. The title is taken out of the block, so it is not refused.
-    const { title: tableTitle, ...withoutTitle } = candidate;
-    const normalised =
-      candidate.kind === "table" &&
-      tableTitle !== undefined &&
-      candidate.caption === undefined
-        ? { ...withoutTitle, caption: tableTitle }
-        : candidate;
-    const parsed = blockSchema.safeParse(normalised);
-    if (!parsed.success) {
-      const [issue] = parsed.error.issues;
-      const kind =
-        typeof candidate.kind === "string" ? candidate.kind : "unknown";
-      const reason = issue?.path.length
-        ? `${issue.path.join(".")}: ${issue.message}`
-        : (issue?.message ?? "is not valid");
-      errors.push(
-        kind === "unknown" || !(BLOCK_KINDS as readonly string[]).includes(kind)
-          ? `${where} has kind "${kind}". Use one of: ${BLOCK_KINDS.join(", ")}. The footer is set with the footer field.`
-          : `${where} (${kind}) ${reason}`
-      );
-      return;
-    }
-    blocks.push(parsed.data);
-  });
+      const candidate = { ...(item as Record<string, unknown>) };
+      if (candidate.kind === "footer") {
+        if (typeof candidate.text === "string" && candidate.text.trim()) {
+          footerText = footerText ?? candidate.text;
+        }
+        return;
+      }
+      // A table's title is its caption. The title is taken out of the block, so it is not refused.
+      const { title: tableTitle, ...withoutTitle } = candidate;
+      const normalised =
+        candidate.kind === "table" &&
+        tableTitle !== undefined &&
+        candidate.caption === undefined
+          ? { ...withoutTitle, caption: tableTitle }
+          : candidate;
+      const parsed = blockSchema.safeParse(normalised);
+      if (!parsed.success) {
+        const [issue] = parsed.error.issues;
+        const kind =
+          typeof candidate.kind === "string" ? candidate.kind : "unknown";
+        const reason = issue?.path.length
+          ? `${issue.path.join(".")}: ${issue.message}`
+          : (issue?.message ?? "is not valid");
+        errors.push(
+          kind === "unknown" ||
+            !(BLOCK_KINDS as readonly string[]).includes(kind)
+            ? `${where} has kind "${kind}". Use one of: ${BLOCK_KINDS.join(", ")}. The footer is set with the footer field.`
+            : `${where} (${kind}) ${reason}`
+        );
+        return;
+      }
+      blocks.push(parsed.data);
+    });
   return { blocks, errors, footer: footerText };
 }

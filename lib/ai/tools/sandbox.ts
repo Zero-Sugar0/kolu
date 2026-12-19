@@ -371,7 +371,7 @@ export function createSandboxTools(userId: string) {
 
     sandboxRun: tool({
       description:
-        "Run a shell command inside the user's isolated sandbox workspace and return its exit code and output. Use it for requested installs, scripts, tests and builds; set cwd to a directory under /workspace. Do not access secrets or files outside /workspace.",
+        "Run a shell command inside the user's isolated sandbox workspace and return its exit code and output. The command is a shell command, not code: to run Python, first write the script to a file with sandboxWriteFile (for example /workspace/build.py), then run it with sandboxRun using the command python3 build.py. Use it for requested installs, scripts, tests and builds; set cwd to a directory under /workspace. Do not access secrets or files outside /workspace.",
       execute: async (input) => {
         try {
           const { sandbox } = await getOwnedSandbox(userId, input.sandboxId);
