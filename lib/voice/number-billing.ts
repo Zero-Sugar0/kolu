@@ -13,6 +13,9 @@ import {
   LAPSE_GRACE_DAYS,
   lapseAction,
 } from "@/lib/voice/number-rules";
+import { readAllPages } from "@/lib/voice/paging";
+
+const OWNER_PAGE = 500;
 
 // Extra phone numbers need an active plan: the first number is included, and every number
 // after it is billed monthly. Called before a number is bought.
@@ -53,13 +56,24 @@ export async function billExtraNumbers(
   paused: number;
   released: number;
 }> {
-  const owners = (await db.execute(sql`
-    SELECT "userId" AS "userId"
-    FROM "VoicePhoneNumber"
-    GROUP BY "userId"
-    HAVING count(*) > ${INCLUDED_NUMBERS}
-    LIMIT 500
-  `)) as unknown as { userId: string }[];
+  // Every owner with extra numbers, read in pages of OWNER_PAGE in a fixed order. The old
+  // single query stopped at 500 owners, and always the same 500, so the rest were never billed.
+  const userIds = await readAllPages(
+    async (after) =>
+      (
+        (await db.execute(sql`
+          SELECT "userId" AS "userId"
+          FROM "VoicePhoneNumber"
+          WHERE ${after === null ? sql`TRUE` : sql`"userId" > ${after}`}
+          GROUP BY "userId"
+          HAVING count(*) > ${INCLUDED_NUMBERS}
+          ORDER BY "userId"
+          LIMIT ${OWNER_PAGE}
+        `)) as unknown as { userId: string }[]
+      ).map((row) => row.userId),
+    OWNER_PAGE
+  );
+  const owners = userIds.map((userId) => ({ userId }));
 
   let billed = 0;
   let paused = 0;
