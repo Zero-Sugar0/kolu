@@ -73,3 +73,30 @@ export function donutSlices(points: ChartPoint[]) {
     return slice;
   });
 }
+
+// Gridline values for an axis, in round steps from zero, so the labels read naturally: 0, 50,
+// 100, 150. Returns the top of the axis and the tick values.
+export function niceTicks(
+  max: number,
+  count = 4
+): { top: number; ticks: number[] } {
+  const raw = Math.max(max, 1e-9) / count;
+  const magnitude = 10 ** Math.floor(Math.log10(raw));
+  const normalised = raw / magnitude;
+  const step =
+    (normalised <= 1
+      ? 1
+      : normalised <= 2
+        ? 2
+        : normalised <= 2.5
+          ? 2.5
+          : normalised <= 5
+            ? 5
+            : 10) * magnitude;
+  const top = Math.ceil(max / step) * step;
+  const ticks: number[] = [];
+  for (let value = 0; value <= top + step / 2; value += step) {
+    ticks.push(Number(value.toFixed(10)));
+  }
+  return { ticks, top: Math.max(top, step) };
+}
