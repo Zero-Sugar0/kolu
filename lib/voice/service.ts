@@ -24,6 +24,7 @@ import {
   insertPhoneNumber,
   insertVoiceAccount,
   isDoNotCall,
+  listPhoneNumbers,
   markCallFailed,
   setCallTwilioSid,
 } from "@/lib/voice/store";
@@ -35,6 +36,7 @@ import {
   placeCall as placeTwilioCall,
   releaseNumber,
   type TwilioCredentials,
+  updateNumberWebhooks,
 } from "@/lib/voice/twilio";
 
 const E164 = /^\+[1-9]\d{6,14}$/;
@@ -109,11 +111,10 @@ export async function buyPhoneNumber(
   }
   const account = await ensureVoiceAccount(userId);
   const quote = await quotePhoneNumber();
-  const bought = await buyNumber(
-    account,
-    input.e164,
-    `${bridgeBaseUrl()}/twilio/voice`
-  );
+  const bought = await buyNumber(account, input.e164, {
+    statusCallback: `${appBaseUrl()}/api/voice/status`,
+    voiceUrl: `${bridgeBaseUrl()}/twilio/voice`,
+  });
   try {
     return await insertPhoneNumber({
       e164: bought.e164,
@@ -129,6 +130,28 @@ export async function buyPhoneNumber(
     await releaseNumber(account, bought.sid).catch(() => undefined);
     throw error;
   }
+}
+
+// Gives every number the owner already holds the current webhooks, so an inbound call
+// that goes unanswered is reported. Numbers bought before the status callback existed
+// need this once. Returns how many numbers were updated.
+export async function refreshNumberWebhooks(userId: string): Promise<number> {
+  const numbers = await listPhoneNumbers(userId);
+  if (numbers.length === 0) {
+    return 0;
+  }
+  const account = await ensureVoiceAccount(userId);
+  const webhooks = {
+    statusCallback: `${appBaseUrl()}/api/voice/status`,
+    voiceUrl: `${bridgeBaseUrl()}/twilio/voice`,
+  };
+  let updated = 0;
+  for (const number of numbers) {
+    // biome-ignore lint/performance/noAwaitInLoops: one Twilio request per number
+    await updateNumberWebhooks(account, number.twilioSid, webhooks);
+    updated += 1;
+  }
+  return updated;
 }
 
 export async function releasePhoneNumber(userId: string, numberId: string) {
