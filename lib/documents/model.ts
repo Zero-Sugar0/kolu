@@ -59,7 +59,8 @@ export const LIMITS = {
   cellChars: 400,
   columns: 10,
   points: 60,
-  rows: 500,
+  // The most rows one table can draw, from a CSV source file. Inline rows are limited separately.
+  rows: 20_000,
   textChars: 4000,
   titleChars: 160,
 } as const;

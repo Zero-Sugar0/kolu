@@ -44,6 +44,19 @@ const MARGIN_BOTTOM = 70;
 const CONTENT_W = PAGE_W - MARGIN_X * 2;
 const CONTENTS_ROWS_PER_PAGE = 26;
 
+// The font shaping features we use. Ligatures and contextual forms are switched off: they are slow
+// to work out for every cell in a large table, and they hardly change the look of tabular text.
+const FAST_FEATURES = {
+  calt: false,
+  ccmp: false,
+  clig: false,
+  liga: false,
+  locl: false,
+  mark: false,
+  mkmk: false,
+  rlig: false,
+} as const;
+
 type Fonts = {
   sans: PDFFont;
   sansBold: PDFFont;
@@ -64,6 +77,25 @@ function hexToRgb(hex: string): RGB {
   return rgb(((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255);
 }
 
+// The font's measurement of a string is worked out once and reused, because wrapping and column
+// sizing measure the same text many times over a large table.
+const widthCache = new WeakMap<PDFFont, Map<string, number>>();
+export function textWidth(font: PDFFont, size: number, text: string): number {
+  let cache = widthCache.get(font);
+  if (!cache) {
+    cache = new Map<string, number>();
+    widthCache.set(font, cache);
+  }
+  const key = `${size}|${text}`;
+  const known = cache.get(key);
+  if (known !== undefined) {
+    return known;
+  }
+  const width = font.widthOfTextAtSize(text, size);
+  cache.set(key, width);
+  return width;
+}
+
 // Breaks text into lines that fit the width, using the font's real measurements.
 export function wrapText(
   text: string,
@@ -77,7 +109,7 @@ export function wrapText(
     let line = "";
     for (const word of words) {
       const candidate = line ? `${line} ${word}` : word;
-      if (font.widthOfTextAtSize(candidate, size) <= maxWidth) {
+      if (textWidth(font, size, candidate) <= maxWidth) {
         line = candidate;
       } else {
         if (line) {
@@ -217,7 +249,7 @@ class Layout {
     const gap = opts.lineGap ?? opts.size * 1.45;
     for (const line of lines) {
       this.ensure(gap);
-      const lineWidth = opts.font.widthOfTextAtSize(line, opts.size);
+      const lineWidth = textWidth(opts.font, opts.size, line);
       const x =
         opts.align === "right"
           ? x0 + width - lineWidth
@@ -271,13 +303,10 @@ export function columnWidths(
 ): number[] {
   const pad = 12;
   const natural = columns.map((column, index) => {
-    const header = fonts.sansBold.widthOfTextAtSize(
-      column.label.toUpperCase(),
-      7.5
-    );
+    const header = textWidth(fonts.sansBold, 7.5, column.label.toUpperCase());
     const cells = rows.reduce(
       (widest, row) =>
-        Math.max(widest, fonts.sans.widthOfTextAtSize(row[index] ?? "", 9)),
+        Math.max(widest, textWidth(fonts.sans, 9, row[index] ?? "")),
       0
     );
     return Math.min(Math.max(header, cells) + pad, CONTENT_W * 0.6);
@@ -301,7 +330,7 @@ function drawTable(layout: Layout, block: Extract<Block, { kind: "table" }>) {
     let x = MARGIN_X;
     block.columns.forEach((column, index) => {
       const label = column.label.toUpperCase();
-      const lineWidth = fonts.sansBold.widthOfTextAtSize(label, 7.5);
+      const lineWidth = textWidth(fonts.sansBold, 7.5, label);
       const tx =
         column.align === "right"
           ? x + widths[index] - padX - lineWidth
@@ -350,7 +379,7 @@ function drawTable(layout: Layout, block: Extract<Block, { kind: "table" }>) {
     cellLines.forEach((cl, index) => {
       const align = block.columns[index]?.align ?? "left";
       cl.forEach((line, lineIndex) => {
-        const lw = fonts.sans.widthOfTextAtSize(line, size);
+        const lw = textWidth(fonts.sans, size, line);
         const tx = align === "right" ? x + widths[index] - padX - lw : x + padX;
         layout.draw((page) =>
           page.drawText(line, {
@@ -419,7 +448,7 @@ function drawChart(layout: Layout, block: Extract<Block, { kind: "chart" }>) {
           color: MUTED,
           font: fonts.sans,
           size: 7.5,
-          x: plotX - 6 - fonts.sans.widthOfTextAtSize(label, 7.5),
+          x: plotX - 6 - textWidth(fonts.sans, 7.5, label),
           y: y - 2.5,
         });
       }
@@ -446,7 +475,7 @@ function drawChart(layout: Layout, block: Extract<Block, { kind: "chart" }>) {
               plotX +
               bar.x +
               bar.width / 2 -
-              fonts.sans.widthOfTextAtSize(label, 8) / 2,
+              textWidth(fonts.sans, 8, label) / 2,
             y: plotY - 14,
           });
         }
@@ -477,7 +506,7 @@ function drawChart(layout: Layout, block: Extract<Block, { kind: "chart" }>) {
             color: MUTED,
             font: fonts.sans,
             size: 8,
-            x: plotX + p.x - fonts.sans.widthOfTextAtSize(p.label, 8) / 2,
+            x: plotX + p.x - textWidth(fonts.sans, 8, p.label) / 2,
             y: plotY - 14,
           });
         }
@@ -510,7 +539,7 @@ function drawChart(layout: Layout, block: Extract<Block, { kind: "chart" }>) {
         color: INK,
         font: fonts.sansBold,
         size: 12,
-        x: cx - fonts.sansBold.widthOfTextAtSize(centre, 12) / 2,
+        x: cx - textWidth(fonts.sansBold, 12, centre) / 2,
         y: cy - 4,
       });
       let ly = top - 16;
@@ -535,7 +564,7 @@ function drawChart(layout: Layout, block: Extract<Block, { kind: "chart" }>) {
           color: MUTED,
           font: fonts.sans,
           size: 9,
-          x: MARGIN_X + CONTENT_W - fonts.sans.widthOfTextAtSize(value, 9),
+          x: MARGIN_X + CONTENT_W - textWidth(fonts.sans, 9, value),
           y: ly - 6,
         });
         ly -= 18;
@@ -786,7 +815,7 @@ async function drawBody(
               x: labelX,
               y: top - size,
             });
-            const vw = font.widthOfTextAtSize(item.value, size);
+            const vw = textWidth(font, size, item.value);
             page.drawText(item.value, {
               color: INK,
               font,
@@ -844,10 +873,22 @@ async function loadFonts(pdf: PDFDocument): Promise<Fonts> {
   const serifBold = face("Yed Serif", 700);
   if (sans && sansBold && serif && serifBold) {
     return {
-      sans: await pdf.embedFont(sans, { subset: true }),
-      sansBold: await pdf.embedFont(sansBold, { subset: true }),
-      serif: await pdf.embedFont(serif, { subset: true }),
-      serifBold: await pdf.embedFont(serifBold, { subset: true }),
+      sans: await pdf.embedFont(sans, {
+        features: FAST_FEATURES,
+        subset: true,
+      }),
+      sansBold: await pdf.embedFont(sansBold, {
+        features: FAST_FEATURES,
+        subset: true,
+      }),
+      serif: await pdf.embedFont(serif, {
+        features: FAST_FEATURES,
+        subset: true,
+      }),
+      serifBold: await pdf.embedFont(serifBold, {
+        features: FAST_FEATURES,
+        subset: true,
+      }),
     };
   }
   const helv = await pdf.embedFont(StandardFonts.Helvetica);
@@ -962,10 +1003,7 @@ function drawContents(
         color: accent,
         font: fonts.sansBold,
         size: 10.5,
-        x:
-          MARGIN_X +
-          CONTENT_W -
-          fonts.sansBold.widthOfTextAtSize(pageText, 10.5),
+        x: MARGIN_X + CONTENT_W - textWidth(fonts.sansBold, 10.5, pageText),
         y,
       });
       // A link annotation over the row, going to the page the heading is on.
@@ -1072,7 +1110,7 @@ export async function renderDocumentPdf(
       color: MUTED,
       font: fonts.sans,
       size: 8,
-      x: PAGE_W - MARGIN_X - fonts.sans.widthOfTextAtSize(label, 8),
+      x: PAGE_W - MARGIN_X - textWidth(fonts.sans, 8, label),
       y: 36,
     });
     if (doc.footer) {
