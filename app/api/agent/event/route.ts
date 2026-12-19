@@ -5,10 +5,17 @@ import { HookConflictError } from "workflow/errors";
 import { z } from "zod";
 import { MAX_EVENT_ATTEMPTS } from "@/lib/agent-events/service";
 import { resolveProactiveChatId } from "@/lib/agent-events/target";
+import { AUTOMATIONS_PER_MONTH } from "@/lib/billing/allowances";
 import { entitledPlanFor } from "@/lib/billing/subscriptions";
 import { db } from "@/lib/db/queries";
 import { composioTriggerEvent } from "@/lib/db/schema";
+import { notifyOwnerNow } from "@/lib/owner/notify";
+import { releaseMonthlyUnit, reserveMonthlyUnit } from "@/lib/usage/quota";
+import { limitNotice } from "@/lib/workflows/event-notice";
 import { durableEventTurn } from "@/lib/workflows/event-turn";
+
+const AUTOMATION_LIMIT_REACHED =
+  "This month's automations are used up, so this event did not start a run. Nothing was charged. The owner can see automations on the usage page.";
 
 // The route only claims the event and starts its durable run. The run can take
 // as long as it needs, and it survives a redeploy, so this request returns at
@@ -97,8 +104,12 @@ async function handler(request: Request) {
     return Response.json({ skipped: "already handled" });
   }
 
+  // A unit is held from the moment this run is reserved until it has started. It is given back if
+  // the run does not start, so a failure or an already-running event does not use up an automation.
+  let reservationId: string | null = null;
   try {
-    if (!(await entitledPlanFor(claimed.userId))) {
+    const plan = await entitledPlanFor(claimed.userId);
+    if (!plan) {
       await db
         .update(composioTriggerEvent)
         .set({
@@ -109,6 +120,32 @@ async function handler(request: Request) {
         .where(eq(composioTriggerEvent.id, eventId));
       return Response.json({ skipped: "no active plan" });
     }
+    const source =
+      (claimed.payload as { metadata?: { toolkit_slug?: string } }).metadata
+        ?.toolkit_slug ?? "an app";
+    const reserved = await reserveMonthlyUnit({
+      kind: "automation",
+      limit: AUTOMATIONS_PER_MONTH[plan],
+      refusal: AUTOMATION_LIMIT_REACHED,
+      userId: claimed.userId,
+    });
+    if (!reserved.ok) {
+      await db
+        .update(composioTriggerEvent)
+        .set({
+          attempts: MAX_EVENT_ATTEMPTS,
+          error: reserved.error,
+          status: "failed",
+          updatedAt: new Date(),
+        })
+        .where(eq(composioTriggerEvent.id, eventId));
+      await notifyOwnerNow({
+        text: limitNotice(source),
+        userId: claimed.userId,
+      }).catch(() => undefined);
+      return Response.json({ skipped: "automation limit" });
+    }
+    reservationId = reserved.id;
     const chatId = await resolveProactiveChatId(claimed.userId);
     const payload = claimed.payload as {
       metadata?: { toolkit_slug?: string };
@@ -126,19 +163,23 @@ async function handler(request: Request) {
           data: payload.data ?? {},
           eventId,
           eventJson,
-          source: payload.metadata?.toolkit_slug ?? "an app",
+          source,
           triggerSlug: claimed.triggerSlug,
           userId: claimed.userId,
         },
       ],
       { experimental_hook: { token: `composio-event:${eventId}` } }
     );
+    reservationId = null;
     await db
       .update(composioTriggerEvent)
       .set({ chatId, error: null, updatedAt: new Date() })
       .where(eq(composioTriggerEvent.id, eventId));
     return Response.json({ ok: true, runId: run.runId });
   } catch (error) {
+    if (reservationId) {
+      await releaseMonthlyUnit(reservationId);
+    }
     if (error instanceof HookConflictError) {
       // A run for this event is still alive. It owns the row, so leave it.
       return Response.json({ skipped: "already running" });

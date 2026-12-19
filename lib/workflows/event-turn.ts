@@ -3,8 +3,10 @@ import { isStepCount } from "ai";
 import { EVENT_INSTRUCTIONS } from "@/lib/agent-events/instructions";
 import { DEFAULT_CHAT_MODEL } from "@/lib/ai/models";
 import { loadAgentContextStep } from "@/lib/workflows/agent-context-step";
+import { creditCheckStep } from "@/lib/workflows/credit-steps";
 import {
   finishEventStep,
+  notifyStoppedEventStep,
   resolveEventToolManifestStep,
   runEventToolStep,
   wakeMissionsStep,
@@ -56,7 +58,16 @@ export async function durableEventTurn(input: EventTurnInput) {
       includeMessagesInToolExecution: false,
       instructions: `${EVENT_INSTRUCTIONS}\n\n${agentContext}\n\nTrigger: ${input.source} (${input.triggerSlug})\nEvent data:\n${input.eventJson}`,
       model: DEFAULT_CHAT_MODEL,
-      prepareStep: () => ({ activeTools: Object.keys(tools) }),
+      // Each model step takes credits from the plan, as a chat turn does. A step that finds none stops
+      // the run, and the owner is told (see the catch below).
+      prepareStep: async () => {
+        await creditCheckStep({
+          modelId: DEFAULT_CHAT_MODEL,
+          userId: input.userId,
+          userType: "regular",
+        });
+        return { activeTools: Object.keys(tools) };
+      },
       stopWhen: isStepCount(MAX_STEPS),
       telemetry: { isEnabled: false },
       tools,
@@ -73,12 +84,18 @@ export async function durableEventTurn(input: EventTurnInput) {
       result.text.trim() ||
       "The event was handled. There was no written report.";
   } catch (error) {
+    const message =
+      error instanceof Error ? error.message.slice(0, 2000) : "Unknown error";
     await finishEventStep({
       chatId: input.chatId,
-      error:
-        error instanceof Error ? error.message.slice(0, 2000) : "Unknown error",
+      error: message,
       eventId: input.eventId,
       triggerSlug: input.triggerSlug,
+      userId: input.userId,
+    });
+    await notifyStoppedEventStep({
+      error: message,
+      source: input.source,
       userId: input.userId,
     });
     return { status: "failed" as const };

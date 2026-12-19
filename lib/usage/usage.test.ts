@@ -7,9 +7,15 @@ import {
 } from "@/lib/usage/rates";
 
 describe("usage rates", () => {
-  it("prices every kind", () => {
+  it("prices every charged kind, and counts plan-allowance kinds at zero", () => {
+    // App calls and automations are limited by the plan's monthly allowance, not charged per unit.
+    const counted = new Set(["app_call", "automation"]);
     for (const kind of USAGE_KINDS) {
-      assert.ok(UNIT_COST_USD[kind] > 0, kind);
+      if (counted.has(kind)) {
+        assert.equal(UNIT_COST_USD[kind], 0, kind);
+      } else {
+        assert.ok(UNIT_COST_USD[kind] > 0, kind);
+      }
     }
   });
 

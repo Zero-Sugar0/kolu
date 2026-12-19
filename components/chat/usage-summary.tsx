@@ -1,5 +1,7 @@
 import { SidebarToggle } from "@/components/chat/sidebar-toggle";
 import {
+  includedAppCalls,
+  includedAutomations,
   includedChatMessages,
   includedMissionCycles,
   type PlanId,
@@ -13,6 +15,8 @@ const LABELS: Record<
   UsageKind,
   { label: string; unit: string; digits: number }
 > = {
+  app_call: { digits: 0, label: "App calls", unit: "calls" },
+  automation: { digits: 0, label: "Automations", unit: "runs" },
   browser_minute: { digits: 0, label: "Browser time", unit: "minutes" },
   browser_overage: {
     digits: 0,
@@ -58,6 +62,12 @@ function allowanceFor(kind: UsageKind, plan: PlanId | null): number | null {
   }
   if (kind === "mission_cycle") {
     return includedMissionCycles(plan);
+  }
+  if (kind === "app_call") {
+    return includedAppCalls(plan);
+  }
+  if (kind === "automation") {
+    return includedAutomations(plan);
   }
   return null;
 }

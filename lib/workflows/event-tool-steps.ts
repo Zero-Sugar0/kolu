@@ -13,6 +13,8 @@ import { db, upsertMessage } from "@/lib/db/queries";
 import { composioTriggerEvent } from "@/lib/db/schema";
 import { listStandaloneApprovals } from "@/lib/missions/store";
 import { wakeMissionsForEvent } from "@/lib/missions/wake";
+import { notifyOwnerNow } from "@/lib/owner/notify";
+import { stoppedNotice } from "@/lib/workflows/event-notice";
 import { deterministicUuid } from "@/lib/workflows/ids";
 import { withStepErrors } from "@/lib/workflows/step-errors";
 import {
@@ -239,4 +241,18 @@ export async function finishEventStep({
       updatedAt: new Date(),
     })
     .where(eq(composioTriggerEvent.id, eventId));
+}
+
+// Tells the owner an automation did not finish, so a business event is not dropped without a word.
+export async function notifyStoppedEventStep({
+  error,
+  source,
+  userId,
+}: {
+  error: string;
+  source: string;
+  userId: string;
+}) {
+  "use step";
+  await notifyOwnerNow({ text: stoppedNotice(source, error), userId });
 }

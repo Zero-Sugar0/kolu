@@ -12,11 +12,16 @@ export const USAGE_KINDS = [
   "catalog_call",
   "catalog_overage",
   "extra_number",
+  "app_call",
+  "automation",
 ] as const;
 
 export type UsageKind = (typeof USAGE_KINDS)[number];
 
 export const UNIT_COST_USD: Record<UsageKind, number> = {
+  // Counted against the plan, not charged per unit: the monthly allowance is the limit.
+  app_call: 0,
+  automation: 0,
   browser_minute: 0.001,
   browser_overage: 0.001,
   call_overage: 0.1,
