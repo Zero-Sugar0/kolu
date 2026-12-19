@@ -95,8 +95,57 @@ export const BLOCK_KINDS = [
 // Reads the agent's blocks. Two common slips are fixed rather than refused: a footer written as
 // a block becomes the document's footer, and a table's title becomes its caption. Anything else
 // is refused with a message naming the block, so the agent can correct it and try again.
+// The agent sometimes writes a block as {"paragraph": "..."} or {"table": {...}}, with the kind as
+// the key. Those are read as the block they describe.
+const KIND_KEYS = BLOCK_KINDS as readonly string[];
+
+export function normaliseBlockShape(item: unknown): unknown {
+  if (
+    !item ||
+    typeof item !== "object" ||
+    Array.isArray(item) ||
+    "kind" in item
+  ) {
+    return item;
+  }
+  const keys = Object.keys(item);
+  if (keys.length !== 1 || !KIND_KEYS.includes(keys[0])) {
+    return item;
+  }
+  const [kind] = keys;
+  const value = (item as Record<string, unknown>)[kind];
+  if (value && typeof value === "object" && !Array.isArray(value)) {
+    return { kind, ...(value as Record<string, unknown>) };
+  }
+  if (typeof value === "string") {
+    return kind === "pageBreak" ? { kind } : { kind, text: value };
+  }
+  return { kind };
+}
+
+// The blocks may arrive as a list, or as the same list written out as a JSON string.
+export function readBlockList(raw: unknown): {
+  error?: string;
+  list: unknown[] | null;
+} {
+  if (Array.isArray(raw)) {
+    return { list: raw };
+  }
+  if (typeof raw === "string") {
+    try {
+      const parsed: unknown = JSON.parse(raw);
+      return Array.isArray(parsed)
+        ? { list: parsed }
+        : { error: "The blocks must be a list.", list: null };
+    } catch {
+      return { error: "The blocks are not valid JSON.", list: null };
+    }
+  }
+  return { error: "The blocks must be a list.", list: null };
+}
+
 export function parseAgentBlocks(
-  raw: readonly unknown[],
+  raw: unknown,
   footer: string | undefined
 ): {
   blocks: z.infer<typeof blockSchema>[];
@@ -106,7 +155,15 @@ export function parseAgentBlocks(
   const blocks: z.infer<typeof blockSchema>[] = [];
   const errors: string[] = [];
   let footerText = footer;
-  raw.forEach((item, index) => {
+  const read = readBlockList(raw);
+  if (!read.list) {
+    return {
+      blocks,
+      errors: [read.error ?? "The blocks must be a list."],
+      footer: footerText,
+    };
+  }
+  read.list.map(normaliseBlockShape).forEach((item, index) => {
     const where = `Block ${index + 1}`;
     if (!item || typeof item !== "object" || Array.isArray(item)) {
       errors.push(`${where} must be an object with a kind.`);

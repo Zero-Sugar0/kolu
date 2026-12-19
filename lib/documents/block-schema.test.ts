@@ -113,3 +113,41 @@ describe("the report from the failed call", () => {
     assert.equal(result.blocks.length, 5);
   });
 });
+
+describe("the shapes the agent actually sends", () => {
+  it("reads the blocks when they arrive as a JSON string", () => {
+    const result = parseAgentBlocks(
+      JSON.stringify([{ kind: "paragraph", text: "Hello." }]),
+      undefined
+    );
+    assert.deepEqual(result.errors, []);
+    assert.equal(result.blocks.length, 1);
+  });
+
+  it("reads a block written with its kind as the key", () => {
+    const result = parseAgentBlocks(
+      [
+        { paragraph: "Intro." },
+        { heading: { level: 2, text: "Records" } },
+        { table: { columns: [{ label: "Record" }], rows: [["1"]] } },
+      ],
+      undefined
+    );
+    assert.deepEqual(result.errors, []);
+    assert.deepEqual(
+      result.blocks.map((block) => block.kind),
+      ["paragraph", "heading", "table"]
+    );
+  });
+
+  it("refuses a value that is neither a list nor a JSON list", () => {
+    assert.match(
+      parseAgentBlocks("not json", undefined).errors[0],
+      /not valid JSON/
+    );
+    assert.match(
+      parseAgentBlocks({ kind: "paragraph" }, undefined).errors[0],
+      /must be a list/
+    );
+  });
+});

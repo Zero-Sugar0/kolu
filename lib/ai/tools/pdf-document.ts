@@ -78,10 +78,7 @@ export function createPdfDocumentTool({
       accent: z
         .string()
         .regex(/^#[0-9a-fA-F]{6}$/, "Use a hex colour such as #1e3a5f."),
-      blocks: z
-        .array(z.record(z.string(), z.unknown()))
-        .min(1)
-        .max(LIMITS.blocks),
+      blocks: z.union([z.array(z.record(z.string(), z.unknown())), z.string()]),
       contents: z.boolean().optional(),
       cover: z.boolean().optional(),
       footer: z.string().max(200).optional(),
