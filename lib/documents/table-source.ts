@@ -42,6 +42,12 @@ export async function resolveTableSources(
     const columns = block.columns.length;
     if (!block.source) {
       const rows = block.rows ?? [];
+      if (rows.length === 0) {
+        errors.push(
+          `${where} has no rows. Give its rows, or a source file in the sandbox that holds them.`
+        );
+        continue;
+      }
       if (rows.length > INLINE_TABLE_ROWS) {
         errors.push(
           `${where} has ${rows.length} rows inline. Put more than ${INLINE_TABLE_ROWS} rows in a CSV file in the sandbox and give the table its source.`

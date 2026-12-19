@@ -67,7 +67,7 @@ describe("parseAgentBlocks", () => {
 
   it("names the field that is wrong in a known block", () => {
     const result = parseAgentBlocks(
-      [{ kind: "heading", text: "No level" }],
+      [{ kind: "heading", level: 9, text: "Bad level" }],
       undefined
     );
     assert.equal(result.errors.length, 1);
@@ -148,6 +148,43 @@ describe("the shapes the agent actually sends", () => {
     assert.match(
       parseAgentBlocks({ kind: "paragraph" }, undefined).errors[0],
       /must be a list/
+    );
+  });
+});
+
+describe("field slips the agent makes", () => {
+  it("reads a heading without a level as a second-level heading", () => {
+    const result = parseAgentBlocks(
+      [{ kind: "heading", text: "Records" }],
+      undefined
+    );
+    assert.deepEqual(result.errors, []);
+    assert.ok(
+      result.blocks[0].kind === "heading" && result.blocks[0].level === 2
+    );
+  });
+
+  it("reads a paragraph whose text is called content", () => {
+    const result = parseAgentBlocks(
+      [{ content: "Intro.", kind: "paragraph" }],
+      undefined
+    );
+    assert.deepEqual(result.errors, []);
+    assert.ok(
+      result.blocks[0].kind === "paragraph" &&
+        result.blocks[0].text === "Intro."
+    );
+  });
+
+  it("reads table columns given as plain names", () => {
+    const result = parseAgentBlocks(
+      [{ columns: ["Record", "Amount"], kind: "table", rows: [["1", "10"]] }],
+      undefined
+    );
+    assert.deepEqual(result.errors, []);
+    assert.ok(
+      result.blocks[0].kind === "table" &&
+        result.blocks[0].columns[0].label === "Record"
     );
   });
 });

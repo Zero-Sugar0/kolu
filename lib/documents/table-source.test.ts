@@ -103,4 +103,12 @@ describe("resolveTableSources", () => {
       result.blocks[0].kind === "table" && result.blocks[0].rows.length === 1
     );
   });
+
+  it("refuses an empty table, so an empty PDF is never made", async () => {
+    const result = await resolveTableSources(
+      [{ columns, kind: "table" }],
+      reader("")
+    );
+    assert.match(result.errors[0], /has no rows/);
+  });
 });
