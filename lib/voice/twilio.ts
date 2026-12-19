@@ -137,20 +137,34 @@ export async function searchLocalNumbers(
   }));
 }
 
+// The webhooks every voice number needs. The voice URL starts a call. The status
+// callback reports how each inbound call ended, so a missed call can be told to the
+// owner. Without it, Twilio never reports an unanswered inbound call.
+export function numberWebhookForm(input: {
+  statusCallback: string;
+  voiceUrl: string;
+}): URLSearchParams {
+  return new URLSearchParams({
+    StatusCallback: input.statusCallback,
+    StatusCallbackMethod: "POST",
+    VoiceMethod: "POST",
+    VoiceUrl: input.voiceUrl,
+  });
+}
+
 export async function buyNumber(
   account: TwilioCredentials,
   e164: string,
-  voiceUrl: string
+  webhooks: { statusCallback: string; voiceUrl: string }
 ): Promise<{ e164: string; sid: string }> {
   const bought = await twilioRequest<{ phone_number: string; sid: string }>(
     account,
     `${API}/Accounts/${account.accountSid}/IncomingPhoneNumbers.json`,
     {
-      form: new URLSearchParams({
-        PhoneNumber: e164,
-        VoiceMethod: "POST",
-        VoiceUrl: voiceUrl,
-      }),
+      form: new URLSearchParams([
+        ...numberWebhookForm(webhooks).entries(),
+        ["PhoneNumber", e164],
+      ]),
       method: "POST",
     }
   );
@@ -158,6 +172,19 @@ export async function buyNumber(
     throw new Error("Twilio did not return the number");
   }
   return { e164: bought.phone_number, sid: bought.sid };
+}
+
+// Sets the same webhooks on a number that was bought before the status callback existed.
+export async function updateNumberWebhooks(
+  account: TwilioCredentials,
+  numberSid: string,
+  webhooks: { statusCallback: string; voiceUrl: string }
+): Promise<void> {
+  await twilioRequest(
+    account,
+    `${API}/Accounts/${account.accountSid}/IncomingPhoneNumbers/${numberSid}.json`,
+    { form: numberWebhookForm(webhooks), method: "POST" }
+  );
 }
 
 export async function releaseNumber(
