@@ -70,6 +70,12 @@ export const blockSchema = z.discriminatedUnion("kind", [
     title: z.string().max(120).optional(),
   }),
   z.object({ kind: z.literal("pageBreak") }),
+  z.object({
+    alt: z.string().max(200),
+    kind: z.literal("image"),
+    src: z.string().max(4000),
+    width: z.enum(["half", "full"]).optional(),
+  }),
 ]);
 
 export const BLOCK_KINDS = [
@@ -83,6 +89,7 @@ export const BLOCK_KINDS = [
   "totals",
   "signature",
   "pageBreak",
+  "image",
 ] as const;
 
 // Reads the agent's blocks. Two common slips are fixed rather than refused: a footer written as
