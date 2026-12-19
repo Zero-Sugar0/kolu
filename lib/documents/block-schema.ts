@@ -25,7 +25,15 @@ export const blockSchema = z.discriminatedUnion("kind", [
       .min(1)
       .max(LIMITS.columns),
     kind: z.literal("table"),
-    rows: z.array(z.array(z.string().max(LIMITS.cellChars))).max(LIMITS.rows),
+    // Inline rows, or a source: a CSV file in the sandbox that holds the rows.
+    rows: z.array(z.array(z.string().max(LIMITS.cellChars))).optional(),
+    source: z
+      .object({
+        header: z.boolean().optional(),
+        sandboxId: z.string().min(1).max(100),
+        sandboxPath: z.string().min(1).max(300),
+      })
+      .optional(),
   }),
   z.object({
     chart: z.enum(["bar", "line", "donut"]),
