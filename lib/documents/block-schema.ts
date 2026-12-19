@@ -134,6 +134,16 @@ export function normaliseBlockShape(item: unknown): unknown {
 // Common slips in a block's fields are read as the intended field: a heading with no level is a
 // second-level heading, a paragraph's text may be called content, and table columns may be plain
 // names. Anything else is still refused by the schema, with a message naming the field.
+// Markdown markers do not print in a PDF, so they are taken out of the text: **bold**, __bold__ and
+// the # of a heading. The words stay.
+export function plainText(value: string): string {
+  return value
+    .replace(/\*\*(.+?)\*\*/g, "$1")
+    .replace(/__(.+?)__/g, "$1")
+    .replace(/^#{1,6}\s+/gm, "")
+    .trim();
+}
+
 function firstText(...values: unknown[]): string | undefined {
   return values.find(
     (value): value is string => typeof value === "string" && value.trim() !== ""
@@ -155,20 +165,24 @@ export function normaliseFields(item: unknown): unknown {
       return {
         ...block,
         level: block.level ?? 2,
-        text: firstText(block.text, block.title, block.heading) ?? block.text,
+        text: plainText(
+          firstText(block.text, block.title, block.heading) ??
+            String(block.text ?? "")
+        ),
       };
     case "paragraph":
     case "callout":
       return {
         ...block,
-        text:
+        text: plainText(
           firstText(
             block.text,
             block.content,
             block.body,
             block.value,
             block.paragraph
-          ) ?? block.text,
+          ) ?? String(block.text ?? "")
+        ),
       };
     case "bullets":
       return {

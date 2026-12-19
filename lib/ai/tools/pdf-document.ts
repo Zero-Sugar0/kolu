@@ -2,16 +2,12 @@ import "server-only";
 
 import type { UIMessageStreamWriter } from "ai";
 import { tool } from "ai";
-import { z } from "zod";
 import { workspacePath } from "@/lib/ai/tools/sandbox";
 import { parseAgentBlocks } from "@/lib/documents/block-schema";
-import {
-  type DocumentModel,
-  LIMITS,
-  validateDocument,
-} from "@/lib/documents/model";
+import { type DocumentModel, validateDocument } from "@/lib/documents/model";
 import { renderDocumentPdf } from "@/lib/documents/pdf-engine";
 import { resolveTableSources } from "@/lib/documents/table-source";
+import { pdfDocumentInput } from "@/lib/documents/tool-input";
 import { MAX_AGENT_FILE_BYTES } from "@/lib/files/agent-file-rules";
 import { type StoredAgentFile, storeAgentFile } from "@/lib/files/agent-files";
 import { getOwnedSandbox } from "@/lib/sandbox/workspaces";
@@ -94,18 +90,6 @@ export function createPdfDocumentTool({
       onFile?.(file);
       return { name: file.name, ok: true, size: file.size, url: file.url };
     },
-    inputSchema: z.object({
-      accent: z
-        .string()
-        .regex(/^#[0-9a-fA-F]{6}$/, "Use a hex colour such as #1e3a5f."),
-      blocks: z.union([z.array(z.record(z.string(), z.unknown())), z.string()]),
-      contents: z.boolean().optional(),
-      cover: z.boolean().optional(),
-      footer: z.string().max(200).optional(),
-      kind: z.enum(["report", "invoice", "letter"]),
-      logo: z.string().max(4000).optional(),
-      subtitle: z.string().max(200).optional(),
-      title: z.string().min(1).max(LIMITS.titleChars),
-    }),
+    inputSchema: pdfDocumentInput,
   });
 }
