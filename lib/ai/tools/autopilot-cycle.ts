@@ -1,5 +1,6 @@
 import { tool } from "ai";
 import { z } from "zod";
+import { statusForScore } from "@/lib/autopilot/rules";
 import {
   addLeads,
   recordReply,
@@ -79,7 +80,7 @@ export function createAutopilotCycleTools(userId: string, autopilotId: string) {
         "Record a lead's fit score, out of 100, and the reasons for it. A score of 60 or more qualifies the lead.",
       execute: async ({ leadId, reasons, score }) => {
         await setLeadScore(userId, leadId, score, reasons);
-        return { leadId, score, status: score >= 60 ? "qualified" : "scored" };
+        return { leadId, score, status: statusForScore(score) };
       },
       inputSchema: z.object({
         leadId: z.string().uuid(),

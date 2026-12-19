@@ -3,6 +3,7 @@ import { auth } from "@/app/(auth)/auth";
 import { AUTOPILOT_KINDS } from "@/lib/autopilot/kinds";
 import { normalizeSources } from "@/lib/autopilot/sources";
 import { createAutopilot } from "@/lib/autopilot/store";
+import { planDenial } from "@/lib/billing/plan-denial";
 
 // Creates an autopilot goal from the workbook. Owner only.
 const bodySchema = z.object({
@@ -31,6 +32,10 @@ export async function POST(request: Request) {
   const session = await auth();
   if (!session?.user?.id || session.user.type === "guest") {
     return Response.json({ error: "unauthorized" }, { status: 401 });
+  }
+  const denied = await planDenial(session);
+  if (denied) {
+    return denied;
   }
   const parsed = bodySchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) {

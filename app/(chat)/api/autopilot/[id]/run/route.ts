@@ -1,5 +1,6 @@
 import { auth } from "@/app/(auth)/auth";
 import { runAutopilotCycle } from "@/lib/autopilot/run";
+import { planDenial } from "@/lib/billing/plan-denial";
 
 // Runs one cycle of an autopilot now. It follows the same rules as the schedule: the budget applies,
 // and a paused or stopped autopilot does not run. Owner only.
@@ -12,6 +13,10 @@ export async function POST(
   const session = await auth();
   if (!session?.user?.id || session.user.type === "guest") {
     return Response.json({ error: "unauthorized" }, { status: 401 });
+  }
+  const denied = await planDenial(session);
+  if (denied) {
+    return denied;
   }
   const { id } = await params;
   const result = await runAutopilotCycle({

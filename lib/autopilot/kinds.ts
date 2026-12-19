@@ -27,6 +27,15 @@ const SOURCES = `Use these sources, in this order: the business's own content an
 then Reach and Forge, searched by job (competitor ads, page monitoring, rankings, job postings, funding,
 headcount); then the open web. Record the source of every finding, and its date.`;
 
+// A watch reads and reports. It has the business's tools, but it acts on the owner's behalf only
+// through what the goal asks for, and never by sending a message or changing a record.
+const WATCH_RULES = `Rules for this watch:
+  - Read and research. Do not send a message, post, reply, book, pay or change a record in a connected
+    account, a CRM or the business's data. If an action is needed, write it in the report as a
+    recommendation for the owner to decide.
+  - Spend only what the research needs. Prefer free sources, and check a price before a paid call.
+  - Use the connected accounts and the business's own content first, as the sources line says.`;
+
 const WATCH_PROMPTS: Record<Exclude<AutopilotKind, "leads">, string> = {
   competitor: `Watch the competitors the business names, and report what changed since the last run.
 Steps:
@@ -73,6 +82,8 @@ export function buildWatchPrompt(
       : "There is no previous report. This is the first run, so report the current state.",
     "",
     WATCH_PROMPTS[kind],
+    "",
+    WATCH_RULES,
     "",
     SOURCES,
   ].join("\n");

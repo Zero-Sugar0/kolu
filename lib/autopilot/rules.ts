@@ -11,6 +11,7 @@ export type LeadRecord = {
 export type LeadStatus =
   | "new"
   | "enriched"
+  | "scored"
   | "qualified"
   | "contacted"
   | "replied"
@@ -174,4 +175,12 @@ export function goalProgress(
 ): { done: boolean; remaining: number } {
   const remaining = Math.max(0, target - won);
   return { done: remaining === 0, remaining };
+}
+
+// The score a lead needs to be qualified. Below it the lead is kept as scored: it is not contacted,
+// and it is not scored again.
+export const QUALIFY_SCORE = 60;
+
+export function statusForScore(score: number): "qualified" | "scored" {
+  return score >= QUALIFY_SCORE ? "qualified" : "scored";
 }

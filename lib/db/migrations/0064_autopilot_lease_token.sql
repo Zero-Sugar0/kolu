@@ -1,0 +1,1 @@
+ALTER TABLE "Autopilot" ADD COLUMN "leaseToken" varchar(64);

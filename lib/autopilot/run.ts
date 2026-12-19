@@ -22,11 +22,15 @@ import { contactDecision, type LeadStatus } from "@/lib/autopilot/rules";
 import { normalizeSources } from "@/lib/autopilot/sources";
 import {
   addSpend,
+  claimLease,
   leadsForCycle,
   loadAutopilotStatuses,
   markAutopilotRun,
+  releaseLease,
   setAutopilotStatus,
 } from "@/lib/autopilot/store";
+import { getUserTimeZone } from "@/lib/business/store";
+import { localDay, zoneOrUtc } from "@/lib/dashboard/zone";
 import { db } from "@/lib/db/queries";
 import { autopilot } from "@/lib/db/schema";
 import { notifyOwnerNow } from "@/lib/owner/notify";
@@ -85,12 +89,14 @@ const defaultModelCall: ModelCall = async ({
   return { text: result.text, usage: result.usage };
 };
 
-async function cycleTools(
+// Every kind gets the full toolset. What a watch may do is set by its instructions (see kinds.ts).
+export async function cycleTools(
   userId: string,
-  autopilotId: string
+  autopilotId: string,
+  timeZone: string
 ): Promise<ToolSet> {
   return {
-    ...createBusinessTools(userId, "UTC"),
+    ...createBusinessTools(userId, timeZone),
     ...(await getAppsAgentTools(userId)),
     ...createReachTools(userId),
     ...createForgeTools({ userId }),
@@ -98,7 +104,31 @@ async function cycleTools(
   } as ToolSet;
 }
 
+// One cycle at a time per autopilot. The lease lasts longer than any cycle, and is released when the
+// cycle ends, including when it fails.
+const LEASE_MS = 15 * 60 * 1000;
+
 export async function runAutopilotCycle(options: CycleOptions) {
+  const token = await claimLease(
+    options.userId,
+    options.autopilotId,
+    new Date(),
+    new Date(Date.now() + LEASE_MS)
+  );
+  if (!token) {
+    return {
+      ran: false as const,
+      why: "This autopilot is already running, or it was not found.",
+    };
+  }
+  try {
+    return await runCycle(options);
+  } finally {
+    await releaseLease(options.userId, options.autopilotId, token);
+  }
+}
+
+async function runCycle(options: CycleOptions) {
   const { autopilotId, now, userId } = options;
   const generate = options.generate ?? defaultModelCall;
   const notify =
@@ -126,8 +156,10 @@ export async function runAutopilotCycle(options: CycleOptions) {
     .from(autopilot)
     .where(eq(autopilot.id, autopilotId))
     .limit(1);
-  const tools = options.tools ?? (await cycleTools(userId, autopilotId));
-  const today = now.toISOString().slice(0, 10);
+  // The business's day and deadline are the owner's local dates, not UTC's.
+  const zone = zoneOrUtc(await getUserTimeZone(userId));
+  const tools = options.tools ?? (await cycleTools(userId, autopilotId, zone));
+  const today = localDay(now, zone);
 
   if (isWatchKind(status.kind)) {
     const { text, usage } = await generate({
@@ -188,7 +220,7 @@ export async function runAutopilotCycle(options: CycleOptions) {
     instructions: CYCLE_INSTRUCTIONS,
     prompt: buildStagePrompt(decision.stage as LeadStage, {
       channels: row?.channels ?? [],
-      deadline: row?.deadline ? row.deadline.toISOString().slice(0, 10) : null,
+      deadline: row?.deadline ? localDay(row.deadline, zone) : null,
       goal: status.goal,
       profile: row?.profile ?? {},
       remaining: status.remaining,

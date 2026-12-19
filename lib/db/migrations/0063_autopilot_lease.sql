@@ -1,0 +1,1 @@
+ALTER TABLE "Autopilot" ADD COLUMN "leaseUntil" timestamp with time zone;

@@ -1,6 +1,8 @@
 import { verifySignatureAppRouter } from "@upstash/qstash/nextjs";
-import { and, eq, isNull, lt, or } from "drizzle-orm";
+import { and, asc, eq, isNull, lt, or, sql } from "drizzle-orm";
+import { pickDue } from "@/lib/autopilot/due";
 import { runAutopilotCycle } from "@/lib/autopilot/run";
+import { entitledPlanFor } from "@/lib/billing/subscriptions";
 import { db } from "@/lib/db/queries";
 import { autopilot } from "@/lib/db/schema";
 
@@ -13,8 +15,12 @@ const MIN_GAP_MS = 20 * 60 * 60 * 1000;
 async function handler(): Promise<Response> {
   const started = Date.now();
   const now = new Date();
-  const due = await db
-    .select({ id: autopilot.id, userId: autopilot.userId })
+  const waiting = await db
+    .select({
+      id: autopilot.id,
+      lastRunAt: autopilot.lastRunAt,
+      userId: autopilot.userId,
+    })
     .from(autopilot)
     .where(
       and(
@@ -25,7 +31,20 @@ async function handler(): Promise<Response> {
         )
       )
     )
-    .limit(20);
+    .orderBy(sql`${autopilot.lastRunAt} ASC NULLS FIRST`, asc(autopilot.id))
+    .limit(5000);
+  // An owner without an active plan is not run. Each owner's plan is looked up once, and only as far as
+  // the hour's limit needs. A plan lookup failure counts as no plan.
+  const plans = new Map<string, Promise<boolean>>();
+  const isEntitled = (userId: string) => {
+    let known = plans.get(userId);
+    if (!known) {
+      known = entitledPlanFor(userId).then(Boolean, () => false);
+      plans.set(userId, known);
+    }
+    return known;
+  };
+  const due = await pickDue(waiting, isEntitled, 20);
 
   let ran = 0;
   for (const item of due) {

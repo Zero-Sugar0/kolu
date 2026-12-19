@@ -48,6 +48,18 @@ jobs:
           # Bring the branch database up to date first, so the tests never run against an old schema.
           POSTGRES_URL="$MISSION_TEST_DATABASE_URL" pnpm exec tsx lib/db/migrate.ts
           POSTGRES_URL="$MISSION_TEST_DATABASE_URL" pnpm exec tsx --conditions=react-server --test lib/missions/durability.test.ts lib/billing/credits.test.ts
+      # Needs a test database URL in the POSTGRES_URL secret: a Neon test branch,
+      # never production. The tests create and delete their own rows.
+      - name: Autopilot cycle and store (database)
+        env:
+          AUTOPILOT_TEST_DATABASE_URL: ${{ secrets.POSTGRES_URL }}
+        run: |
+          if [ -z "$AUTOPILOT_TEST_DATABASE_URL" ]; then
+            echo "::warning::POSTGRES_URL is not set; skipping the autopilot database tests"
+            exit 0
+          fi
+          POSTGRES_URL="$AUTOPILOT_TEST_DATABASE_URL" pnpm exec tsx lib/db/migrate.ts
+          POSTGRES_URL="$AUTOPILOT_TEST_DATABASE_URL" pnpm exec tsx --conditions=react-server --test lib/autopilot/cycle.e2e.test.ts lib/autopilot/store.test.ts
       - run: pnpm test:voice
       - run: pnpm test:apps
       - run: pnpm test:followups

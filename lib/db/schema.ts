@@ -1443,6 +1443,8 @@ export const autopilot = pgTable(
     kind: varchar("kind", { length: 40 }).notNull(),
     lastReport: text("lastReport"),
     lastRunAt: timestamp("lastRunAt", { withTimezone: true }),
+    leaseToken: varchar("leaseToken", { length: 64 }),
+    leaseUntil: timestamp("leaseUntil", { withTimezone: true }),
     name: varchar("name", { length: 120 }).notNull(),
     profile: json("profile")
       .$type<Record<string, unknown>>()
@@ -1493,6 +1495,7 @@ export const autopilotLead = pgTable(
       enum: [
         "new",
         "enriched",
+        "scored",
         "qualified",
         "contacted",
         "replied",
