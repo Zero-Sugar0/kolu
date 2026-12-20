@@ -1,5 +1,6 @@
 import ExcelJS from "exceljs";
 import type { Block, DocumentModel } from "@/lib/documents/model";
+import { loadImage } from "@/lib/documents/pdf-engine";
 
 // Writes a document as a spreadsheet. Each table becomes a sheet, named from the heading above it,
 // so the numbers stay numbers and can be summed. Key values, totals and the text go on a summary
@@ -65,6 +66,28 @@ function fitWidths(sheet: ExcelJS.Worksheet) {
   }
 }
 
+// The picture at the top of the summary sheet: the Yed mark unless the agent gave its own logo.
+// The picture at the top of the summary sheet, when the agent was given a logo. An SVG is drawn
+// from its PNG, because spreadsheets take PNG and JPEG.
+async function logoPicture(
+  logo: string | undefined
+): Promise<{ buffer: Buffer; extension: "png" | "jpeg" } | null> {
+  if (!logo) {
+    return null;
+  }
+  const loaded = await loadImage(logo, "logo");
+  if (loaded.kind === "svg") {
+    return {
+      buffer: Buffer.from(loaded.png ?? loaded.bytes) as Buffer<ArrayBuffer>,
+      extension: "png",
+    };
+  }
+  return {
+    buffer: Buffer.from(loaded.bytes) as Buffer<ArrayBuffer>,
+    extension: loaded.kind === "png" ? "png" : "jpeg",
+  };
+}
+
 export async function renderXlsx(doc: DocumentModel): Promise<Buffer> {
   const accent = doc.accent.replace("#", "").toUpperCase();
   const workbook = new ExcelJS.Workbook();
@@ -73,13 +96,30 @@ export async function renderXlsx(doc: DocumentModel): Promise<Buffer> {
   const taken = new Set<string>();
 
   const summary = workbook.addWorksheet(sheetName("Summary", taken));
-  summary.getCell("A1").value = doc.title;
-  summary.getCell("A1").font = {
+  const picture = await logoPicture(doc.logo);
+  // With a logo, the title sits below it; without one, the title is on the first row.
+  const titleRow = picture ? 5 : 1;
+  if (picture) {
+    summary.addImage(
+      workbook.addImage({
+        buffer: picture.buffer as unknown as NonNullable<
+          ExcelJS.Image["buffer"]
+        >,
+        extension: picture.extension,
+      }),
+      {
+        ext: { height: 56, width: 56 },
+        tl: { col: 0, row: 0 },
+      }
+    );
+  }
+  summary.getCell(`A${titleRow}`).value = doc.title;
+  summary.getCell(`A${titleRow}`).font = {
     bold: true,
     color: { argb: `FF${accent}` },
     size: 16,
   };
-  let row = 2;
+  let row = titleRow + 1;
   if (doc.subtitle) {
     summary.getCell(`A${row}`).value = doc.subtitle;
     row += 1;

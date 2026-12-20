@@ -169,10 +169,10 @@ export function validateDocument(doc: DocumentModel): string[] {
   return errors;
 }
 
-// An image may come from an https address or be embedded as a PNG or JPEG data URL.
+// An image may come from an https address, or be embedded as a PNG, JPEG or SVG data URL.
 export function isAllowedImageSource(src: string): boolean {
   return (
     /^https:\/\/[^\s]{4,2000}$/.test(src) ||
-    /^data:image\/(png|jpeg);base64,[A-Za-z0-9+/=]+$/.test(src)
+    /^data:image\/(png|jpeg|svg\+xml);base64,[A-Za-z0-9+/=]+$/.test(src)
   );
 }

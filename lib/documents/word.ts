@@ -17,7 +17,7 @@ import {
 } from "docx";
 import { imageSize } from "@/lib/documents/image-size";
 import type { Block, DocumentModel, TextAlign } from "@/lib/documents/model";
-import { loadImage } from "@/lib/documents/pdf-engine";
+import { type LoadedImage, loadImage } from "@/lib/documents/pdf-engine";
 
 // Writes a document as a Word file, from the same description the PDF uses. Charts are written as
 // their data in a table, because Word charts are not built here yet.
@@ -95,26 +95,72 @@ function table(
   });
 }
 
-async function imageRun(src: string, label: string, width: number) {
-  const loaded = await loadImage(src, label);
-  const size = imageSize(loaded.bytes, loaded.kind) ?? {
-    height: 300,
-    width: 400,
+// A picture for Word. An SVG stays vector, with its PNG as the fallback that older programs show.
+function picture(
+  loaded: LoadedImage,
+  size: { height: number; width: number }
+): ImageRun {
+  const transformation = {
+    height: Math.round(size.height),
+    width: Math.round(size.width),
   };
-  const scale = Math.min(width / size.width, 360 / size.height, 1);
+  if (loaded.kind === "svg") {
+    return new ImageRun({
+      data: loaded.bytes,
+      fallback: { data: loaded.png ?? loaded.bytes, type: "png" },
+      transformation,
+      type: "svg",
+    });
+  }
   return new ImageRun({
     data: loaded.bytes,
-    transformation: {
-      height: Math.round(size.height * scale),
-      width: Math.round(size.width * scale),
-    },
+    transformation,
     type: loaded.kind === "png" ? "png" : "jpg",
   });
+}
+
+// The natural size of an image, and the same size scaled down to fit inside a box.
+function fitIn(
+  natural: { height: number; width: number },
+  box: { height: number; width: number }
+) {
+  const scale = Math.min(
+    box.width / natural.width,
+    box.height / natural.height,
+    1
+  );
+  return { height: natural.height * scale, width: natural.width * scale };
+}
+
+function naturalSize(loaded: LoadedImage): { height: number; width: number } {
+  const source =
+    loaded.kind === "svg" ? (loaded.png ?? loaded.bytes) : loaded.bytes;
+  const kind = loaded.kind === "svg" ? "png" : loaded.kind;
+  return imageSize(source, kind) ?? { height: 300, width: 400 };
+}
+
+async function imageRun(src: string, label: string, width: number) {
+  const loaded = await loadImage(src, label);
+  return picture(loaded, fitIn(naturalSize(loaded), { height: 360, width }));
+}
+
+// The logo at the top of a Word file, when the agent was given one.
+async function wordLogo(logo: string | undefined): Promise<ImageRun | null> {
+  if (!logo) {
+    return null;
+  }
+  const loaded = await loadImage(logo, "logo");
+  return picture(loaded, fitIn(naturalSize(loaded), { height: 56, width: 56 }));
 }
 
 export async function renderDocx(doc: DocumentModel): Promise<Buffer> {
   const accent = hex(doc.accent);
   const children: (Paragraph | Table)[] = [];
+
+  const logo = await wordLogo(doc.logo);
+  if (logo) {
+    children.push(new Paragraph({ children: [logo], spacing: { after: 240 } }));
+  }
 
   children.push(
     new Paragraph({

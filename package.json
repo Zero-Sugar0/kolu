@@ -38,7 +38,8 @@
     "test:auth": "tsx --test lib/auth/*.test.ts lib/workspace/*.test.ts lib/email/*.test.ts",
     "test:proactive": "tsx --conditions=react-server --test lib/proactive/*.test.ts lib/agent-runs/*.test.ts lib/dashboard/trend-rules.test.ts lib/owner/*.test.ts",
     "test:audit": "tsx --conditions=react-server --test lib/audit/*.test.ts",
-    "test:documents": "tsx --test lib/documents/*.test.ts"
+    "test:documents": "tsx --test lib/documents/*.test.ts",
+    "test:files": "tsx --conditions=react-server --test lib/files/*.test.ts"
   },
   "dependencies": {
     "@ai-sdk/otel": "1.0.187",
@@ -62,6 +63,7 @@
     "@photon-ai/chat-adapter": "^0.3.0",
     "@polar-sh/sdk": "^1.5.0",
     "@radix-ui/react-use-controllable-state": "^1.2.3",
+    "@resvg/resvg-js": "^2.6.2",
     "@shadcn/react": "^0.3.1",
     "@streamdown/cjk": "^1.0.3",
     "@streamdown/code": "^1.0.3",

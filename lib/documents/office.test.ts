@@ -4,6 +4,7 @@ import ExcelJS from "exceljs";
 import { cellValue, renderXlsx, sheetName } from "@/lib/documents/excel";
 import { imageSize } from "@/lib/documents/image-size";
 import type { DocumentModel } from "@/lib/documents/model";
+import { renderDocumentPdf } from "@/lib/documents/pdf-engine";
 import { renderDocx } from "@/lib/documents/word";
 
 const PIXEL_PNG = Buffer.from(
@@ -120,5 +121,45 @@ describe("renderDocx", () => {
     const buffer = await renderDocx(sample());
     assert.equal(buffer.subarray(0, 2).toString(), "PK");
     assert.ok(buffer.length > 2000);
+  });
+});
+
+// A plain test logo, drawn here, so the tests never depend on any company's artwork.
+const TEST_SVG = Buffer.from(
+  '<svg xmlns="http://www.w3.org/2000/svg" width="120" height="60" viewBox="0 0 120 60"><rect width="120" height="60" fill="#1e3a5f"/><circle cx="30" cy="30" r="18" fill="#f59e0b"/></svg>'
+).toString("base64");
+
+describe("an SVG logo in each format", () => {
+  const withLogo = (): DocumentModel => ({
+    ...sample(),
+    logo: `data:image/svg+xml;base64,${TEST_SVG}`,
+  });
+
+  it("writes a Word file with the SVG logo", async () => {
+    const buffer = await renderDocx(withLogo());
+    assert.equal(buffer.subarray(0, 2).toString(), "PK");
+  });
+
+  it("writes a spreadsheet with the SVG logo drawn from its PNG", async () => {
+    const workbook = new ExcelJS.Workbook();
+    await workbook.xlsx.load(
+      new Uint8Array(await renderXlsx(withLogo())).slice().buffer as ArrayBuffer
+    );
+    assert.equal(workbook.worksheets[0].name, "Summary");
+  });
+
+  it("writes a PDF with the SVG logo", async () => {
+    const bytes = await renderDocumentPdf(withLogo());
+    assert.equal(Buffer.from(bytes.slice(0, 5)).toString(), "%PDF-");
+  });
+
+  it("writes each format with no logo at all, when the company has none", async () => {
+    assert.equal((await renderDocx(sample())).subarray(0, 2).toString(), "PK");
+    assert.equal(
+      Buffer.from(await renderDocumentPdf(sample()))
+        .subarray(0, 5)
+        .toString(),
+      "%PDF-"
+    );
   });
 });
