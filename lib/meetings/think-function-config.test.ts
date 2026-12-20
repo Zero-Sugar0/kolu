@@ -23,9 +23,9 @@ describe("withServerEndpoints", () => {
     assert.equal(configured[1].endpoint.headers.authorization, "Bearer t0k3n");
   });
 
-  it("lets read-only functions run during speech and defers anything that changes something", () => {
+  it("runs every function as soon as it is asked for, as calls do", () => {
     assert.equal(configured[0].defer_until_eot, false);
-    assert.equal(configured[1].defer_until_eot, true);
+    assert.equal(configured[1].defer_until_eot, false);
   });
 
   it("keeps each function's name, description and parameters", () => {
