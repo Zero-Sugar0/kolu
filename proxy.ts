@@ -61,6 +61,11 @@ export async function proxy(request: NextRequest) {
   if (routePath.startsWith("/api/meetings/think/")) {
     return NextResponse.next();
   }
+  // The meeting voice agent calls its tool endpoints with a per-meeting token, and each route checks
+  // that token before it runs anything. There is no browser session on these calls.
+  if (routePath.startsWith("/api/meetings/tools/")) {
+    return NextResponse.next();
+  }
 
   const token = await getToken({
     req: request,
