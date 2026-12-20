@@ -152,6 +152,27 @@ function firstText(...values: unknown[]): string | undefined {
   );
 }
 
+// The tones the agent names in other words, mapped to the three a callout has.
+const TONE_NAMES: Record<string, "info" | "warning" | "success"> = {
+  alert: "warning",
+  caution: "warning",
+  danger: "warning",
+  done: "success",
+  error: "warning",
+  note: "info",
+  notice: "info",
+  ok: "success",
+  positive: "success",
+  tip: "info",
+};
+
+export function normaliseTone(tone: unknown): "info" | "warning" | "success" {
+  if (tone === "info" || tone === "warning" || tone === "success") {
+    return tone;
+  }
+  return (typeof tone === "string" && TONE_NAMES[tone.toLowerCase()]) || "info";
+}
+
 export function normaliseFields(item: unknown): unknown {
   if (
     !item ||
@@ -173,7 +194,6 @@ export function normaliseFields(item: unknown): unknown {
         ),
       };
     case "paragraph":
-    case "callout":
       return {
         ...block,
         text: plainText(
@@ -186,6 +206,23 @@ export function normaliseFields(item: unknown): unknown {
           ) ?? String(block.text ?? "")
         ),
       };
+    case "callout":
+      return {
+        ...block,
+        text: plainText(
+          firstText(
+            block.text,
+            block.content,
+            block.body,
+            block.value,
+            block.paragraph
+          ) ?? String(block.text ?? "")
+        ),
+        tone: normaliseTone(block.tone),
+      };
+    case "image":
+      // An image without a caption is fine: its alt text is empty.
+      return { ...block, alt: typeof block.alt === "string" ? block.alt : "" };
     case "bullets":
       return {
         ...block,
