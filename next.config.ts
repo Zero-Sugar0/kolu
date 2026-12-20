@@ -68,6 +68,8 @@ const nextConfig: NextConfig = {
   },
   poweredByHeader: false,
   reactCompiler: true,
+  // The SVG rasterizer ships a native binary, so it is loaded at run time rather than bundled.
+  serverExternalPackages: ["@resvg/resvg-js"],
 };
 
 export default withWorkflow(withBotId(nextConfig));

@@ -1,4 +1,5 @@
 import ExcelJS from "exceljs";
+import { imageSize } from "@/lib/documents/image-size";
 import type { Block, DocumentModel } from "@/lib/documents/model";
 import { loadImage } from "@/lib/documents/pdf-engine";
 
@@ -69,22 +70,28 @@ function fitWidths(sheet: ExcelJS.Worksheet) {
 // The picture at the top of the summary sheet: the Yed mark unless the agent gave its own logo.
 // The picture at the top of the summary sheet, when the agent was given a logo. An SVG is drawn
 // from its PNG, because spreadsheets take PNG and JPEG.
-async function logoPicture(
-  logo: string | undefined
-): Promise<{ buffer: Buffer; extension: "png" | "jpeg" } | null> {
+async function logoPicture(logo: string | undefined): Promise<{
+  buffer: Buffer;
+  extension: "png" | "jpeg";
+  height: number;
+  width: number;
+} | null> {
   if (!logo) {
     return null;
   }
   const loaded = await loadImage(logo, "logo");
-  if (loaded.kind === "svg") {
-    return {
-      buffer: Buffer.from(loaded.png ?? loaded.bytes) as Buffer<ArrayBuffer>,
-      extension: "png",
-    };
-  }
+  const preview =
+    loaded.kind === "svg" ? (loaded.png ?? loaded.bytes) : loaded.bytes;
+  const natural = imageSize(
+    preview,
+    loaded.kind === "svg" || loaded.kind === "png" ? "png" : "jpeg"
+  ) ?? { height: 1, width: 1 };
+  const scale = Math.min(56 / natural.width, 56 / natural.height, 1);
   return {
-    buffer: Buffer.from(loaded.bytes) as Buffer<ArrayBuffer>,
-    extension: loaded.kind === "png" ? "png" : "jpeg",
+    buffer: Buffer.from(preview) as Buffer<ArrayBuffer>,
+    extension: loaded.kind === "jpeg" ? "jpeg" : "png",
+    height: natural.height * scale || 56,
+    width: natural.width * scale || 56,
   };
 }
 
@@ -108,7 +115,7 @@ export async function renderXlsx(doc: DocumentModel): Promise<Buffer> {
         extension: picture.extension,
       }),
       {
-        ext: { height: 56, width: 56 },
+        ext: { height: picture.height, width: picture.width },
         tl: { col: 0, row: 0 },
       }
     );
