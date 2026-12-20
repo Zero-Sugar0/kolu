@@ -29,9 +29,11 @@ export const blockSchema = z.discriminatedUnion("kind", [
     rows: z.array(z.array(z.string().max(LIMITS.cellChars))).optional(),
     source: z
       .object({
+        from: z.number().int().min(1).optional(),
         header: z.boolean().optional(),
         sandboxId: z.string().min(1).max(100),
         sandboxPath: z.string().min(1).max(300),
+        to: z.number().int().min(1).optional(),
       })
       .optional(),
   }),

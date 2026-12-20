@@ -8,10 +8,14 @@ import type { Block } from "@/lib/documents/model";
 export const INLINE_TABLE_ROWS = 500;
 export const SOURCE_TABLE_ROWS = 20_000;
 
+// A source file, and optionally the slice of its data rows to use. "from" and "to" are 1-based and
+// inclusive, counted after the header row. Without them the whole file is used.
 export type TableSource = {
+  from?: number;
   header?: boolean;
   sandboxId: string;
   sandboxPath: string;
+  to?: number;
 };
 
 // A table as the agent describes it: rows inline, or a source file to read them from.
@@ -70,6 +74,18 @@ export async function resolveTableSources(
     }
     if (block.source.header !== false && rows.length > 0) {
       rows = rows.slice(1);
+    }
+    const { from, to } = block.source;
+    if (from !== undefined || to !== undefined) {
+      const start = (from ?? 1) - 1;
+      const end = to ?? rows.length;
+      if (start < 0 || end < start || start >= rows.length) {
+        errors.push(
+          `${where}: the rows ${from ?? 1} to ${to ?? rows.length} are not in the file, which has ${rows.length} data rows.`
+        );
+        continue;
+      }
+      rows = rows.slice(start, end);
     }
     const bad = rows.findIndex((row) => row.length !== columns);
     if (bad >= 0) {
