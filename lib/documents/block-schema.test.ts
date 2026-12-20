@@ -250,3 +250,55 @@ describe("the invoice the agent was asked to make", () => {
     assert.equal(result.blocks.length, 4);
   });
 });
+
+describe("the key-value shapes the agent sends", () => {
+  const shapes: Record<string, unknown> = {
+    "a list named pairs": {
+      kind: "keyValues",
+      pairs: [{ label: "Due", value: "15 January 2027" }],
+    },
+    "a list of 'Label: value' text": {
+      items: ["Issued: 16 December 2026"],
+      kind: "keyValues",
+    },
+    "a list of label and value": {
+      items: [{ label: "Issued", value: "16 December 2026" }],
+      kind: "keyValues",
+    },
+    "a map of label to value": {
+      Invoice: "INV-1042",
+      Issued: "16 December 2026",
+      kind: "keyValues",
+    },
+    "name and val instead of label and value": {
+      items: [{ name: "Bill to", val: "Acme Ltd" }],
+      kind: "keyValues",
+    },
+  };
+  for (const [name, block] of Object.entries(shapes)) {
+    it(`reads ${name}`, () => {
+      const result = parseAgentBlocks([block], undefined);
+      assert.deepEqual(result.errors, [], name);
+      const [kv] = result.blocks;
+      assert.ok(kv.kind === "keyValues" && kv.items.length >= 1, name);
+    });
+  }
+
+  it("keeps the label and value when the agent writes 'Label: value' text", () => {
+    const result = parseAgentBlocks(
+      [{ items: ["Due: 15 January 2027"], kind: "keyValues" }],
+      undefined
+    );
+    const [kv] = result.blocks;
+    assert.ok(
+      kv.kind === "keyValues" &&
+        kv.items[0].label === "Due" &&
+        kv.items[0].value === "15 January 2027"
+    );
+  });
+
+  it("says what a block that is not an object was", () => {
+    const result = parseAgentBlocks(["keyValues"], undefined);
+    assert.match(result.errors[0], /It was a text value/);
+  });
+});
