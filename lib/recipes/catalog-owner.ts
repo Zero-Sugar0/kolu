@@ -56,6 +56,7 @@ const REACH = native("Reach");
 const FORGE = native("Forge");
 const KNOWLEDGE = native("Knowledge base");
 const PROFILE = native("Business profile");
+const CALC = native("Calculator");
 
 export const OWNER_CATEGORIES: RecipeCategory[] = [
   { id: "customer-success", label: "Customer success" },
@@ -158,7 +159,7 @@ export const OWNER_RECIPES: Recipe[] = [
     summary:
       "Matches each Stripe payout to a Xero bank transaction, and flags variances over $50 with suggested journal entries.",
     title: "Reconcile Stripe Payouts Against the GL",
-    toolkits: [STRIPE, XERO, SLACK, SHEETS],
+    toolkits: [STRIPE, XERO, SLACK, SHEETS, CALC],
   },
   {
     category: "operations",
@@ -233,7 +234,7 @@ export const OWNER_RECIPES: Recipe[] = [
     summary:
       "Ranks active campaigns by return on ad spend, pauses the weak ones under 1.5x, and reports what it did.",
     title: "Pause Underperforming Google Ads Campaigns",
-    toolkits: [GOOGLE_ADS, GA4, SLACK, TIMER],
+    toolkits: [GOOGLE_ADS, GA4, SLACK, TIMER, CALC],
   },
   {
     category: "access",
@@ -279,7 +280,7 @@ export const OWNER_RECIPES: Recipe[] = [
     summary:
       "Drafts the variance commentary for the board pack from actuals against budget.",
     title: "Board Variance Commentary",
-    toolkits: [XERO, SHEETS, DOCS],
+    toolkits: [XERO, SHEETS, DOCS, CALC],
   },
   {
     category: "finance",
