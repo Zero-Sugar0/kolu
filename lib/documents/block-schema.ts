@@ -173,6 +173,66 @@ export function normaliseTone(tone: unknown): "info" | "warning" | "success" {
   return (typeof tone === "string" && TONE_NAMES[tone.toLowerCase()]) || "info";
 }
 
+// The details of a key-value block, however the agent wrote them: a list of {label, value}, a list
+// of "Label: value" strings, a map of label to value, or the list under another name.
+const DETAIL_LISTS = [
+  "items",
+  "pairs",
+  "values",
+  "fields",
+  "entries",
+  "rows",
+  "details",
+];
+
+function detailItems(
+  block: Record<string, unknown>
+): { label: string; value: string }[] {
+  let source: unknown;
+  for (const key of DETAIL_LISTS) {
+    if (Array.isArray(block[key])) {
+      source = block[key];
+      break;
+    }
+  }
+  if (source === undefined) {
+    // A map of label to value, written directly on the block.
+    source = Object.entries(block)
+      .filter(([key]) => key !== "kind")
+      .map(([label, value]) => ({ label, value }));
+  }
+  if (!Array.isArray(source)) {
+    return [];
+  }
+  return source.flatMap((entry) => {
+    if (typeof entry === "string") {
+      const colon = entry.indexOf(":");
+      return colon > 0
+        ? [
+            {
+              label: entry.slice(0, colon).trim(),
+              value: entry.slice(colon + 1).trim(),
+            },
+          ]
+        : [];
+    }
+    if (entry && typeof entry === "object") {
+      const record = entry as Record<string, unknown>;
+      const label = firstText(
+        record.label,
+        record.name,
+        record.key,
+        record.title
+      );
+      const raw = record.value ?? record.val ?? record.text ?? record.content;
+      if (label !== undefined && raw !== undefined && raw !== null) {
+        return [{ label, value: String(raw) }];
+      }
+    }
+    return [];
+  });
+}
+
 export function normaliseFields(item: unknown): unknown {
   if (
     !item ||
@@ -223,6 +283,8 @@ export function normaliseFields(item: unknown): unknown {
     case "image":
       // An image without a caption is fine: its alt text is empty.
       return { ...block, alt: typeof block.alt === "string" ? block.alt : "" };
+    case "keyValues":
+      return { ...block, items: detailItems(block) };
     case "bullets":
       return {
         ...block,
@@ -288,7 +350,9 @@ export function parseAgentBlocks(
     .forEach((item, index) => {
       const where = `Block ${index + 1}`;
       if (!item || typeof item !== "object" || Array.isArray(item)) {
-        errors.push(`${where} must be an object with a kind.`);
+        errors.push(
+          `${where} must be an object with a kind, such as {"kind": "paragraph", "text": "..."}. It was ${item === null ? "null" : Array.isArray(item) ? "a list" : typeof item === "string" ? "a text value" : typeof item === "number" ? "a number" : "not an object"}.`
+        );
         return;
       }
       const candidate = { ...(item as Record<string, unknown>) };

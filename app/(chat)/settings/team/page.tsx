@@ -1,5 +1,7 @@
 import { redirect } from "next/navigation";
 import { auth } from "@/app/(auth)/auth";
+import { SettingsNav } from "@/components/chat/settings-nav";
+import { SidebarToggle } from "@/components/chat/sidebar-toggle";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -61,15 +63,22 @@ export default async function Page({
   const workspaceName = owner?.name ?? owner?.email ?? "Your";
 
   return (
-    <div className="mx-auto flex w-full max-w-2xl flex-col gap-8 px-4 py-8 md:px-0">
-      <div className="flex flex-col gap-2">
-        <h1 className="text-2xl font-semibold tracking-tight">Team</h1>
-        <p className="text-sm text-muted-foreground">
-          {role === "owner"
-            ? "Invite people to work in your workspace. They use your chats, agents and plan."
-            : `You're in ${workspaceName}'s workspace as ${ROLE_LABEL[role].toLowerCase()}. Your chats and plan are shared with the team.`}
-        </p>
-      </div>
+    <div className="mx-auto flex w-full max-w-2xl flex-col gap-6 px-4 py-8 sm:px-6">
+      <header className="flex items-start gap-3">
+        <SidebarToggle className="mt-0.5 shrink-0" />
+        <div className="min-w-0">
+          <h1 className="text-2xl font-semibold tracking-[-0.03em]">
+            Settings
+          </h1>
+          <p className="mt-1 text-sm text-muted-foreground">
+            {role === "owner"
+              ? "Invite people to work in your workspace. They use your chats, agents and plan."
+              : `You're in ${workspaceName}'s workspace as ${ROLE_LABEL[role].toLowerCase()}. Your chats and plan are shared with the team.`}
+          </p>
+        </div>
+      </header>
+
+      <SettingsNav activeTab="team" />
 
       {notice && NOTICES[notice] ? (
         <p className="text-sm text-muted-foreground" role="status">
