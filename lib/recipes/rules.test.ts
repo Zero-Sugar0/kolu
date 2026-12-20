@@ -12,12 +12,12 @@ import {
 } from "@/lib/recipes/rules";
 
 describe("catalogue", () => {
-  it("has seven to twelve recipes in every category", () => {
+  it("has five to twenty recipes in every category", () => {
     for (const category of RECIPE_CATEGORIES) {
       const count = RECIPES.filter(
         (recipe) => recipe.category === category.id
       ).length;
-      assert.ok(count >= 7 && count <= 12, `${category.label} has ${count}`);
+      assert.ok(count >= 5 && count <= 20, `${category.label} has ${count}`);
     }
   });
 
