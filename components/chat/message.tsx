@@ -12,7 +12,11 @@ import type { AutopilotStatus } from "@/lib/autopilot/status";
 import type { DashboardData } from "@/lib/dashboard/types";
 import type { Vote } from "@/lib/db/schema";
 import { EVENT_UPDATE_PART } from "@/lib/events/card-rules";
-import { agentFileName, isImageFile } from "@/lib/files/agent-file-view";
+import {
+  agentFileLogo,
+  agentFileName,
+  isImageFile,
+} from "@/lib/files/agent-file-view";
 import { MISSION_UPDATE_PART } from "@/lib/missions/card-rules";
 import type { PageData } from "@/lib/page/schema";
 import type {
@@ -236,6 +240,7 @@ const PurePreviewMessage = ({
   const agentFiles = isUser
     ? []
     : attachmentsFromMessage.map((part) => ({
+        logoUrl: agentFileLogo(part.providerMetadata),
         mediaType: part.mediaType,
         name: agentFileName(part.url, part.filename),
         url: part.url,

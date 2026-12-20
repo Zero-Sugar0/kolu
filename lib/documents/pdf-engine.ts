@@ -30,6 +30,7 @@ import {
   IMAGE_LIMITS,
   validateDocument,
 } from "@/lib/documents/model";
+import { looksLikeSvg, rasterizeSvg } from "@/lib/documents/rasterize";
 
 // Draws a document straight into a PDF, with no browser. Text is wrapped with the embedded font's
 // real measurements, tables fit their content and break across pages with the header repeated,
@@ -123,12 +124,19 @@ export function wrapText(
   return lines;
 }
 
+export type LoadedImage = {
+  bytes: Uint8Array;
+  kind: "png" | "jpeg" | "svg";
+  // The PNG of an SVG image, for the formats that cannot take SVG.
+  png?: Uint8Array;
+};
+
 // Loads an image the document refers to. Only PNG and JPEG are accepted, and the size and the wait
 // are limited. A failure names the image, so the agent can say what went wrong.
 export async function loadImage(
   src: string,
   label: string
-): Promise<{ bytes: Uint8Array; kind: "png" | "jpeg" }> {
+): Promise<LoadedImage> {
   let bytes: Uint8Array;
   if (src.startsWith("data:")) {
     bytes = Buffer.from(src.slice(src.indexOf(",") + 1), "base64");
@@ -150,6 +158,10 @@ export async function loadImage(
   }
   if (bytes.byteLength === 0 || bytes.byteLength > IMAGE_LIMITS.bytes) {
     throw new Error(`The image "${label}" is empty or larger than 3 MB.`);
+  }
+  if (looksLikeSvg(bytes)) {
+    // An SVG keeps its vector form for Word; a PNG of it is made for everything else.
+    return { bytes, kind: "svg", png: rasterizeSvg(bytes) };
   }
   if (
     bytes[0] === 0x89 &&
@@ -574,15 +586,31 @@ function drawChart(layout: Layout, block: Extract<Block, { kind: "chart" }>) {
   layout.skip(height + 8);
 }
 
+// A document has a logo only when the agent was given one.
+export function logoFor(
+  pdf: PDFDocument,
+  doc: DocumentModel
+): Promise<PDFImage | null> {
+  if (!doc.logo) {
+    return Promise.resolve(null);
+  }
+  return embedImage(pdf, doc.logo, "logo");
+}
+
 async function embedImage(
   pdf: PDFDocument,
   src: string,
   label: string
 ): Promise<PDFImage> {
   const loaded = await loadImage(src, label);
-  return loaded.kind === "png"
-    ? pdf.embedPng(loaded.bytes)
-    : pdf.embedJpg(loaded.bytes);
+  if (loaded.kind === "png") {
+    return pdf.embedPng(loaded.bytes);
+  }
+  if (loaded.kind === "svg") {
+    // PDF cannot take SVG, so the PNG of the same picture is drawn.
+    return pdf.embedPng(loaded.png ?? loaded.bytes);
+  }
+  return pdf.embedJpg(loaded.bytes);
 }
 
 // Draws the body of the document. Records the page each second-level heading lands on, so the
@@ -1048,7 +1076,7 @@ export async function renderDocumentPdf(
   // First pass: lay out the body alone, to learn which page each section starts on.
   const probe = await PDFDocument.create();
   const probeFonts = await loadFonts(probe);
-  const probeLogo = doc.logo ? await embedImage(probe, doc.logo, "logo") : null;
+  const probeLogo = await logoFor(probe, doc);
   const probeLayout = new Layout(
     probe,
     probeFonts,
@@ -1072,7 +1100,7 @@ export async function renderDocumentPdf(
   pdf.setProducer("Yed");
   pdf.setCreationDate(new Date());
   const fonts = await loadFonts(pdf);
-  const logo = doc.logo ? await embedImage(pdf, doc.logo, "logo") : null;
+  const logo = await logoFor(pdf, doc);
 
   const coverPage = doc.cover ? drawCover(pdf, fonts, doc, logo) : null;
   const contentsPageList: PDFPage[] = [];

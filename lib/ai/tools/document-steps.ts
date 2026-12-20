@@ -5,6 +5,7 @@ import { workspacePath } from "@/lib/ai/tools/sandbox";
 import { parseAgentBlocks } from "@/lib/documents/block-schema";
 import type { DocumentModel } from "@/lib/documents/model";
 import { validateDocument } from "@/lib/documents/model";
+import { loadImage } from "@/lib/documents/pdf-engine";
 import { resolveTableSources } from "@/lib/documents/table-source";
 import { MAX_AGENT_FILE_BYTES } from "@/lib/files/agent-file-rules";
 import { type StoredAgentFile, storeAgentFile } from "@/lib/files/agent-files";
@@ -79,6 +80,7 @@ export function fileNameFor(title: string, extension: string): string {
 export async function deliverDocument({
   bytes,
   dataStream,
+  logoUrl,
   mediaType,
   name,
   onFile,
@@ -86,6 +88,8 @@ export async function deliverDocument({
 }: {
   bytes: Buffer;
   dataStream?: UIMessageStreamWriter<ChatMessage>;
+  // A small copy of the document's logo, shown on the file's card in the chat.
+  logoUrl?: string;
   mediaType:
     | "application/pdf"
     | "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
@@ -101,7 +105,36 @@ export async function deliverDocument({
     name,
     userId,
   });
-  dataStream?.write({ mediaType: file.mediaType, type: "file", url: file.url });
+  dataStream?.write({
+    mediaType: file.mediaType,
+    providerMetadata: logoUrl ? { yed: { logoUrl } } : undefined,
+    type: "file",
+    url: file.url,
+  });
   onFile?.(file);
   return file;
+}
+
+// Stores a copy of the document's logo, so the file's card can show it. Nothing is stored when the
+// agent gave no logo, so a document without one is shown without a logo.
+export async function storeLogoPreview(
+  doc: DocumentModel,
+  userId: string,
+  baseName: string
+): Promise<string | undefined> {
+  if (!doc.logo) {
+    return;
+  }
+  const loaded = await loadImage(doc.logo, "logo");
+  const preview =
+    loaded.kind === "svg" ? (loaded.png ?? loaded.bytes) : loaded.bytes;
+  const extension = loaded.kind === "jpeg" ? "jpg" : "png";
+  const file = await storeAgentFile({
+    content: Buffer.from(preview).toString("base64"),
+    encoding: "base64",
+    mediaType: extension === "png" ? "image/png" : "image/jpeg",
+    name: `${baseName}-logo.${extension}`,
+    userId,
+  });
+  return file.url;
 }
