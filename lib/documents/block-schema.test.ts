@@ -188,3 +188,65 @@ describe("field slips the agent makes", () => {
     );
   });
 });
+
+describe("the invoice the agent was asked to make", () => {
+  it("reads a callout whose tone is named in other words", () => {
+    const result = parseAgentBlocks(
+      [{ kind: "callout", text: "Payment due.", tone: "note" }],
+      undefined
+    );
+    assert.deepEqual(result.errors, []);
+    assert.ok(
+      result.blocks[0].kind === "callout" && result.blocks[0].tone === "info"
+    );
+  });
+
+  it("reads an image with no caption, with an empty alt text", () => {
+    const result = parseAgentBlocks(
+      [{ kind: "image", src: "https://example.com/a.svg" }],
+      undefined
+    );
+    assert.deepEqual(result.errors, []);
+    assert.ok(result.blocks[0].kind === "image" && result.blocks[0].alt === "");
+  });
+
+  it("reads the full invoice example from the tool description", () => {
+    const result = parseAgentBlocks(
+      [
+        {
+          items: [
+            { label: "Invoice", value: "INV-1042" },
+            { label: "Bill to", value: "Acme Ltd" },
+          ],
+          kind: "keyValues",
+        },
+        {
+          columns: [
+            { label: "Description" },
+            { align: "right", label: "Amount" },
+          ],
+          kind: "table",
+          rows: [
+            ["Design sprint", "2,400.00"],
+            ["Build", "3,400.00"],
+          ],
+        },
+        {
+          items: [
+            { label: "Subtotal", value: "5,800.00" },
+            { label: "Total due", strong: true, value: "6,380.00" },
+          ],
+          kind: "totals",
+        },
+        {
+          kind: "callout",
+          text: "Payment by bank transfer within 30 days.",
+          tone: "info",
+        },
+      ],
+      undefined
+    );
+    assert.deepEqual(result.errors, []);
+    assert.equal(result.blocks.length, 4);
+  });
+});
