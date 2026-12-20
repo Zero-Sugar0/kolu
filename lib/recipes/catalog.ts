@@ -1,5 +1,6 @@
 import { EXTRA_CATEGORIES, EXTRA_RECIPES } from "@/lib/recipes/catalog-extra";
 import { MORE_CATEGORIES, MORE_RECIPES } from "@/lib/recipes/catalog-more";
+import { OWNER_CATEGORIES, OWNER_RECIPES } from "@/lib/recipes/catalog-owner";
 import {
   SERVICE_CATEGORIES,
   SERVICE_RECIPES,
@@ -777,15 +778,27 @@ const CORE_RECIPES: Recipe[] = [
 ];
 
 // The full catalogue: the core recipes first, then the additional ones.
-export const RECIPE_CATEGORIES: RecipeCategory[] = [
+// Later entries replace earlier ones with the same id, so the owner's batch can update a recipe.
+function withLatestById<T extends { id: string }>(items: T[]): T[] {
+  const byId = new Map<string, T>();
+  for (const item of items) {
+    byId.delete(item.id);
+    byId.set(item.id, item);
+  }
+  return [...byId.values()];
+}
+
+export const RECIPE_CATEGORIES: RecipeCategory[] = withLatestById([
   ...CORE_CATEGORIES,
   ...MORE_CATEGORIES,
   ...EXTRA_CATEGORIES,
   ...SERVICE_CATEGORIES,
-];
-export const RECIPES: Recipe[] = [
+  ...OWNER_CATEGORIES,
+]);
+export const RECIPES: Recipe[] = withLatestById([
   ...CORE_RECIPES,
   ...MORE_RECIPES,
   ...EXTRA_RECIPES,
   ...SERVICE_RECIPES,
-];
+  ...OWNER_RECIPES,
+]);
