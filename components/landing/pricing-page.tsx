@@ -19,11 +19,7 @@ const included = [
   "Web page data, plus Google and Bing search, maps and news",
 ];
 
-export function PricingPage({
-  showTestPlan = false,
-}: {
-  showTestPlan?: boolean;
-}) {
+export function PricingPage() {
   return (
     <main className="yed-pricing" id="top">
       <div className="mx-auto w-full max-w-6xl px-5 md:px-8">
@@ -130,6 +126,7 @@ export function PricingPage({
           ))}
         </section>
 
+        {/* Test plan, paused. Restore this block to show it again.
         {showTestPlan ? (
           <section aria-label="Test plan" className="pricing-plans">
             <article className="pricing-plan">
@@ -147,6 +144,7 @@ export function PricingPage({
             </article>
           </section>
         ) : null}
+        */}
 
         <section aria-labelledby="included-title" className="pricing-included">
           <div>

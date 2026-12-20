@@ -114,6 +114,13 @@ export const chatModels: ChatModel[] = [
     tier: "cheap",
   },
   {
+    description: "Has vision and reasoning and tool calling",
+    id: "google/gemini-helium",
+    name: "Gemini Helium",
+    provider: "google",
+    tier: "mid",
+  },
+  {
     description: "Large open-source fallback model",
     gatewayOrder: ["fireworks", "bedrock"],
     id: "openai/gpt-oss-120b",
@@ -190,6 +197,13 @@ export const chatModels: ChatModel[] = [
     name: "Kimi K3.1 Pro",
     provider: "moonshotai",
     tier: "mid",
+  },
+  {
+    description: "Has vision and reasoning and tool calling",
+    id: "meta/muse-spark-1.3",
+    name: "Muse Spark 1.3",
+    provider: "meta",
+    tier: "cheap",
   },
   {
     description:
