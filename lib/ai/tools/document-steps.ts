@@ -1,0 +1,107 @@
+import "server-only";
+
+import type { UIMessageStreamWriter } from "ai";
+import { workspacePath } from "@/lib/ai/tools/sandbox";
+import { parseAgentBlocks } from "@/lib/documents/block-schema";
+import type { DocumentModel } from "@/lib/documents/model";
+import { validateDocument } from "@/lib/documents/model";
+import { resolveTableSources } from "@/lib/documents/table-source";
+import { MAX_AGENT_FILE_BYTES } from "@/lib/files/agent-file-rules";
+import { type StoredAgentFile, storeAgentFile } from "@/lib/files/agent-files";
+import { getOwnedSandbox } from "@/lib/sandbox/workspaces";
+import type { ChatMessage } from "@/lib/types";
+
+// The steps every document tool shares: read the blocks, read the sandbox files behind any table,
+// check the result, then store the file and attach it to the reply.
+
+type DocumentInput = {
+  accent: string;
+  blocks: unknown;
+  contents?: boolean;
+  cover?: boolean;
+  footer?: string;
+  kind: DocumentModel["kind"];
+  logo?: string;
+  subtitle?: string;
+  title: string;
+};
+
+export async function prepareDocument(
+  input: DocumentInput,
+  userId: string
+): Promise<DocumentModel> {
+  const parsed = parseAgentBlocks(input.blocks, input.footer);
+  if (parsed.errors.length > 0) {
+    throw new Error(
+      `Fix these blocks and try again: ${parsed.errors.join(" ")}`
+    );
+  }
+  // Tables with a source file read their rows from the sandbox, with the same owner check and
+  // size limit as sending a file.
+  const resolved = await resolveTableSources(parsed.blocks, async (source) => {
+    const { sandbox } = await getOwnedSandbox(userId, source.sandboxId);
+    return sandbox.fs.readBytes(workspacePath(source.sandboxPath), {
+      maxResponseBytes: MAX_AGENT_FILE_BYTES,
+    });
+  });
+  if (resolved.errors.length > 0) {
+    throw new Error(
+      `Fix these tables and try again: ${resolved.errors.join(" ")}`
+    );
+  }
+  const doc: DocumentModel = {
+    accent: input.accent,
+    blocks: resolved.blocks,
+    contents: input.contents,
+    cover: input.cover,
+    footer: parsed.footer,
+    kind: input.kind,
+    logo: input.logo,
+    subtitle: input.subtitle,
+    title: input.title,
+  };
+  const errors = validateDocument(doc);
+  if (errors.length > 0) {
+    throw new Error(`The document is not valid: ${errors.join(" ")}`);
+  }
+  return doc;
+}
+
+export function fileNameFor(title: string, extension: string): string {
+  const base = title
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 60);
+  return `${base || "document"}${extension}`;
+}
+
+export async function deliverDocument({
+  bytes,
+  dataStream,
+  mediaType,
+  name,
+  onFile,
+  userId,
+}: {
+  bytes: Buffer;
+  dataStream?: UIMessageStreamWriter<ChatMessage>;
+  mediaType:
+    | "application/pdf"
+    | "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+    | "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+  name: string;
+  onFile?: (file: StoredAgentFile) => void;
+  userId: string;
+}): Promise<StoredAgentFile> {
+  const file = await storeAgentFile({
+    content: bytes.toString("base64"),
+    encoding: "base64",
+    mediaType,
+    name,
+    userId,
+  });
+  dataStream?.write({ mediaType: file.mediaType, type: "file", url: file.url });
+  onFile?.(file);
+  return file;
+}

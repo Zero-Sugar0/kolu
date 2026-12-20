@@ -7,6 +7,9 @@ export const MAX_AGENT_FILE_BYTES = 10 * 1024 * 1024;
 export const AGENT_FILE_TYPES = {
   "application/json": ".json",
   "application/pdf": ".pdf",
+  "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": ".xlsx",
+  "application/vnd.openxmlformats-officedocument.wordprocessingml.document":
+    ".docx",
   "image/gif": ".gif",
   "image/jpeg": ".jpg",
   "image/png": ".png",
@@ -30,7 +33,14 @@ export function extensionFor(mediaType: AgentFileMediaType): string {
 
 // Binary formats (PDF and images) travel as base64; the rest are text.
 export function isBinaryAgentFile(mediaType: AgentFileMediaType): boolean {
-  return mediaType === "application/pdf" || mediaType.startsWith("image/");
+  return (
+    mediaType === "application/pdf" ||
+    mediaType ===
+      "application/vnd.openxmlformats-officedocument.wordprocessingml.document" ||
+    mediaType ===
+      "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" ||
+    mediaType.startsWith("image/")
+  );
 }
 
 // A safe name: letters, digits, dashes and underscores, with the right extension.
