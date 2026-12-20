@@ -8,6 +8,7 @@ import type { SubagentProviderOptions } from "@/lib/ai/subagents/agents";
 import { createApprovalTools } from "@/lib/ai/tools/approvals";
 import { createAutopilotTools } from "@/lib/ai/tools/autopilot";
 import { createBusinessTools } from "@/lib/ai/tools/business";
+import { calculateTool } from "@/lib/ai/tools/calculate";
 import { createCalendarTools } from "@/lib/ai/tools/calendar";
 import {
   CHUSKY_ENABLED,
@@ -96,6 +97,7 @@ export function buildChatTools({
     ...createConversationTools(userId),
     ...createAutopilotTools(userId),
     askQuestionnaire: askQuestionnaireTool,
+    calculate: calculateTool,
     ...createDashboardTools(userId),
     ...createPageTools(),
     ...createApprovalTools(userId),
