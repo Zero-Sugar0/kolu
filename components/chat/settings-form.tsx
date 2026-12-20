@@ -1,7 +1,6 @@
 "use client";
 
 import { CheckIcon, CircleAlertIcon } from "lucide-react";
-import Link from "next/link";
 import { useActionState } from "react";
 import {
   changeUserPassword,
@@ -14,6 +13,10 @@ import { BusinessSettings } from "@/components/chat/business-settings";
 import { ChannelsSettings } from "@/components/chat/channels-settings";
 import { PasswordInput } from "@/components/chat/password-input";
 import { ProactiveSettings } from "@/components/chat/proactive-settings";
+import {
+  SettingsNav,
+  type SettingsSection,
+} from "@/components/chat/settings-nav";
 import { SidebarToggle } from "@/components/chat/sidebar-toggle";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -75,7 +78,7 @@ export function SettingsForm({
   canChangePassword,
   channelStatus,
 }: {
-  activeTab: "account" | "audit" | "business" | "channels" | "proactive";
+  activeTab: SettingsSection;
   channelConnections: {
     createdAt: string;
     id: string;
@@ -118,72 +121,7 @@ export function SettingsForm({
         </div>
       </header>
 
-      <nav
-        aria-label="Settings sections"
-        className="flex w-full max-w-full items-center gap-1 overflow-x-auto rounded-xl sm:w-fit border border-border/70 bg-muted/40 p-1"
-      >
-        <Link
-          aria-current={activeTab === "account" ? "page" : undefined}
-          className={`shrink-0 whitespace-nowrap rounded-lg px-3 py-2 text-sm font-medium transition-colors sm:px-4 ${
-            activeTab === "account"
-              ? "bg-background text-foreground shadow-sm"
-              : "text-muted-foreground hover:text-foreground"
-          }`}
-          href="/settings"
-        >
-          Account
-        </Link>
-        <Link
-          className="shrink-0 whitespace-nowrap rounded-lg px-3 py-2 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground sm:px-4"
-          href="/settings/team"
-        >
-          Team
-        </Link>
-        <Link
-          aria-current={activeTab === "channels" ? "page" : undefined}
-          className={`shrink-0 whitespace-nowrap rounded-lg px-3 py-2 text-sm font-medium transition-colors sm:px-4 ${
-            activeTab === "channels"
-              ? "bg-background text-foreground shadow-sm"
-              : "text-muted-foreground hover:text-foreground"
-          }`}
-          href="/settings?tab=channels"
-        >
-          Channels
-        </Link>
-        <Link
-          aria-current={activeTab === "business" ? "page" : undefined}
-          className={`shrink-0 whitespace-nowrap rounded-lg px-3 py-2 text-sm font-medium transition-colors sm:px-4 ${
-            activeTab === "business"
-              ? "bg-background text-foreground shadow-sm"
-              : "text-muted-foreground hover:text-foreground"
-          }`}
-          href="/settings?tab=business"
-        >
-          Business
-        </Link>
-        <Link
-          aria-current={activeTab === "audit" ? "page" : undefined}
-          className={`shrink-0 whitespace-nowrap rounded-lg px-3 py-2 text-sm font-medium transition-colors sm:px-4 ${
-            activeTab === "audit"
-              ? "bg-background text-foreground shadow-sm"
-              : "text-muted-foreground hover:text-foreground"
-          }`}
-          href="/settings?tab=audit"
-        >
-          Audit
-        </Link>
-        <Link
-          aria-current={activeTab === "proactive" ? "page" : undefined}
-          className={`shrink-0 whitespace-nowrap rounded-lg px-3 py-2 text-sm font-medium transition-colors sm:px-4 ${
-            activeTab === "proactive"
-              ? "bg-background text-foreground shadow-sm"
-              : "text-muted-foreground hover:text-foreground"
-          }`}
-          href="/settings?tab=proactive"
-        >
-          Proactive
-        </Link>
-      </nav>
+      <SettingsNav activeTab={activeTab} />
 
       {activeTab === "audit" ? (
         <AuditSettings />
