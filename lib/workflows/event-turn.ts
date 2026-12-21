@@ -2,7 +2,6 @@ import { WorkflowAgent } from "@ai-sdk/workflow";
 import { isStepCount, type ToolSet } from "ai";
 import { EVENT_INSTRUCTIONS } from "@/lib/agent-events/instructions";
 import { DEFAULT_CHAT_MODEL } from "@/lib/ai/models";
-import { externalAgentTools } from "@/lib/ai/tools/agent-toolkit";
 import { skillTools } from "@/lib/ai/tools/skill-tools";
 import { skillInstructions } from "@/lib/skills/catalog";
 import { loadAgentContextStep } from "@/lib/workflows/agent-context-step";
@@ -51,7 +50,6 @@ export async function durableEventTurn(input: EventTurnInput) {
     });
     const tools: ToolSet = {
       ...skillTools,
-      ...externalAgentTools(input.userId),
       ...bridgeToolManifest(manifest, (args) =>
         runEventToolStep({
           chatId: input.chatId,
