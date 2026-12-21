@@ -1,3 +1,4 @@
+import { externalAgentTools } from "@/lib/ai/tools/agent-toolkit";
 import "server-only";
 
 import { generateText, stepCountIs, type ToolSet } from "ai";
@@ -104,6 +105,7 @@ export async function cycleTools(
     ...(await getAppsAgentTools(userId)),
     ...createReachTools(userId),
     ...createForgeTools({ userId }),
+    ...externalAgentTools(userId),
     ...createAutopilotCycleTools(userId, autopilotId),
     ...skillTools,
   } as ToolSet;
