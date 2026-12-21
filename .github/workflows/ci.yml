@@ -31,6 +31,7 @@ jobs:
       - run: pnpm test:missions
       - run: pnpm test:proactive
       - run: pnpm test:audit
+      - run: pnpm test:compute
       - run: pnpm test:documents
       - run: pnpm test:files
       - run: pnpm test:tools

@@ -1,5 +1,6 @@
 import { tool } from "ai";
 import { z } from "zod";
+import { normaliseCalculateInput } from "@/lib/compute/normalise";
 import {
   assertSize,
   flagRows,
@@ -13,13 +14,19 @@ import {
 
 // The calculator. Use it for any sum, change, ratio, variance, grouping or match across rows, instead of
 // working the numbers out yourself. It returns the exact figure; the model does not do the arithmetic.
-
-const row = z.object({ amount: z.number(), key: z.string().min(1).max(200) });
+//
+// The input is read as the agent writes it: numbers may be text, lists may be JSON or comma-separated
+// text. Anything that still cannot be read is reported with the operation and the field to correct.
 
 export const calculateTool = tool({
   description:
-    "Do exact arithmetic on figures: sums, percentage change, ratios, variances, totals per key, flagging rows over or under a threshold, and matching two lists of payments or invoices by key. Use this for every calculation across rows instead of your own arithmetic.",
-  execute: (input) => {
+    'Do exact arithmetic on figures. Give an op and its figures: {op: "sum", values: [numbers]}; {op: "percentChange", from, to}; {op: "ratio", numerator, denominator}; {op: "variance", actual, expected}; {op: "groupSum", rows: [{key, amount}]} for totals per key; {op: "flag", rows, direction: "above" or "below", threshold}; {op: "match", left: rows, right: rows, tolerance}. Numbers can be written as text and lists as text. Use this for every calculation across rows instead of your own arithmetic.',
+  execute: (raw) => {
+    const read = normaliseCalculateInput(raw);
+    if ("error" in read) {
+      throw new Error(read.error);
+    }
+    const { input } = read;
     switch (input.op) {
       case "sum":
         assertSize(input.values.length);
@@ -42,38 +49,9 @@ export const calculateTool = tool({
         assertSize(input.left.length + input.right.length);
         return { result: matchRows(input.left, input.right, input.tolerance) };
       default:
-        throw new Error("Unknown operation");
+        throw new Error("Unknown operation.");
     }
   },
-  inputSchema: z.discriminatedUnion("op", [
-    z.object({ op: z.literal("sum"), values: z.array(z.number()).max(5000) }),
-    z.object({
-      from: z.number(),
-      op: z.literal("percentChange"),
-      to: z.number(),
-    }),
-    z.object({
-      denominator: z.number(),
-      numerator: z.number(),
-      op: z.literal("ratio"),
-    }),
-    z.object({
-      actual: z.number(),
-      expected: z.number(),
-      op: z.literal("variance"),
-    }),
-    z.object({ op: z.literal("groupSum"), rows: z.array(row).max(5000) }),
-    z.object({
-      direction: z.enum(["above", "below"]),
-      op: z.literal("flag"),
-      rows: z.array(row).max(5000),
-      threshold: z.number(),
-    }),
-    z.object({
-      left: z.array(row).max(5000),
-      op: z.literal("match"),
-      right: z.array(row).max(5000),
-      tolerance: z.number().min(0),
-    }),
-  ]),
+  // Any object is accepted here; the reader above checks it and explains what to correct.
+  inputSchema: z.record(z.string(), z.unknown()),
 });
