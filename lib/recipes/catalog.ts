@@ -1,4 +1,8 @@
 import { EXTRA_CATEGORIES, EXTRA_RECIPES } from "@/lib/recipes/catalog-extra";
+import {
+  INDUSTRY_CATEGORIES,
+  INDUSTRY_RECIPES,
+} from "@/lib/recipes/catalog-industry";
 import { MORE_CATEGORIES, MORE_RECIPES } from "@/lib/recipes/catalog-more";
 import { OWNER_CATEGORIES, OWNER_RECIPES } from "@/lib/recipes/catalog-owner";
 import {
@@ -792,6 +796,7 @@ export const RECIPE_CATEGORIES: RecipeCategory[] = withLatestById([
   ...CORE_CATEGORIES,
   ...MORE_CATEGORIES,
   ...EXTRA_CATEGORIES,
+  ...INDUSTRY_CATEGORIES,
   ...SERVICE_CATEGORIES,
   ...OWNER_CATEGORIES,
 ]);
@@ -799,6 +804,7 @@ export const RECIPES: Recipe[] = withLatestById([
   ...CORE_RECIPES,
   ...MORE_RECIPES,
   ...EXTRA_RECIPES,
+  ...INDUSTRY_RECIPES,
   ...SERVICE_RECIPES,
   ...OWNER_RECIPES,
 ]);

@@ -39,6 +39,7 @@
     "test:proactive": "tsx --conditions=react-server --test lib/proactive/*.test.ts lib/agent-runs/*.test.ts lib/dashboard/trend-rules.test.ts lib/owner/*.test.ts",
     "test:audit": "tsx --conditions=react-server --test lib/audit/*.test.ts",
     "test:compute": "tsx --conditions=react-server --test lib/compute/*.test.ts",
+    "test:recipes": "tsx --conditions=react-server --test lib/recipes/*.test.ts",
     "test:documents": "tsx --test lib/documents/*.test.ts",
     "test:files": "tsx --conditions=react-server --test lib/files/*.test.ts"
   },
