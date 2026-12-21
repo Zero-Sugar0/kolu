@@ -18,6 +18,7 @@ import {
   specialistsIn,
 } from "@/lib/ai/subagents/departments";
 import { createBusinessTools } from "@/lib/ai/tools/business";
+import { calculateTool } from "@/lib/ai/tools/calculate";
 import { createForgeTools } from "@/lib/ai/tools/forge";
 import { createRoutedForgeTools } from "@/lib/ai/tools/forge-routed";
 import { createMeetingTools } from "@/lib/ai/tools/meetings";
@@ -128,7 +129,11 @@ function modelFor(deps: AgentDeps) {
 }
 
 function toolsFor(spec: AgentSpec, deps: AgentDeps): ToolSet {
-  return withStoredFileRefs(baseToolsFor(spec, deps), deps.userId);
+  const tools = withStoredFileRefs(baseToolsFor(spec, deps), deps.userId);
+  // Research, lead and enrichment work counts and matches rows, so they all get the calculator.
+  return ["research", "lead", "enrichment"].includes(spec.department)
+    ? { ...tools, calculate: calculateTool }
+    : tools;
 }
 
 function baseToolsFor(spec: AgentSpec, deps: AgentDeps): ToolSet {

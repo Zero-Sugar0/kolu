@@ -1,7 +1,9 @@
 import { WorkflowAgent } from "@ai-sdk/workflow";
-import { isStepCount } from "ai";
+import { isStepCount, type ToolSet } from "ai";
 import { EVENT_INSTRUCTIONS } from "@/lib/agent-events/instructions";
 import { DEFAULT_CHAT_MODEL } from "@/lib/ai/models";
+import { skillTools } from "@/lib/ai/tools/skill-tools";
+import { skillInstructions } from "@/lib/skills/catalog";
 import { loadAgentContextStep } from "@/lib/workflows/agent-context-step";
 import { creditCheckStep } from "@/lib/workflows/credit-steps";
 import {
@@ -46,17 +48,20 @@ export async function durableEventTurn(input: EventTurnInput) {
       chatId: input.chatId,
       userId: input.userId,
     });
-    const tools = bridgeToolManifest(manifest, (args) =>
-      runEventToolStep({
-        chatId: input.chatId,
-        userId: input.userId,
-        ...args,
-      })
-    );
+    const tools: ToolSet = {
+      ...skillTools,
+      ...bridgeToolManifest(manifest, (args) =>
+        runEventToolStep({
+          chatId: input.chatId,
+          userId: input.userId,
+          ...args,
+        })
+      ),
+    };
 
     const agent = new WorkflowAgent({
       includeMessagesInToolExecution: false,
-      instructions: `${EVENT_INSTRUCTIONS}\n\n${agentContext}\n\nTrigger: ${input.source} (${input.triggerSlug})\nEvent data:\n${input.eventJson}`,
+      instructions: `${EVENT_INSTRUCTIONS}\n\n${skillInstructions()}\n\n${agentContext}\n\nTrigger: ${input.source} (${input.triggerSlug})\nEvent data:\n${input.eventJson}`,
       model: DEFAULT_CHAT_MODEL,
       // Each model step takes credits from the plan, as a chat turn does. A step that finds none stops
       // the run, and the owner is told (see the catch below).

@@ -18,6 +18,7 @@ import { getAppsAgentTools } from "@/lib/ai/tools/apps";
 import { createBusinessTools } from "@/lib/ai/tools/business";
 import { createMemoryFileTools } from "@/lib/ai/tools/memory-files";
 import { createOwnerNotifyTools } from "@/lib/ai/tools/owner-notify";
+import { skillTools } from "@/lib/ai/tools/skill-tools";
 import { getConnectedToolkitSlugs } from "@/lib/apps";
 import { entitledPlanFor } from "@/lib/billing/subscriptions";
 import { listTasks } from "@/lib/business/store";
@@ -33,6 +34,7 @@ import {
   freshSubjects,
   taskSubject,
 } from "@/lib/owner/surfaced-rules";
+import { skillInstructions } from "@/lib/skills/catalog";
 
 const DUE_SOON_MS = 24 * 3_600_000;
 const PAGE_SIZE = 100;
@@ -307,12 +309,12 @@ async function reviewOwner(userId: string, now: Date, label: string) {
   ];
 
   const { text } = await generateText({
-    instructions: `${CHECK_INSTRUCTIONS}\n\n${await loadAgentContext(userId, now)}`,
+    instructions: `${CHECK_INSTRUCTIONS}\n\n${skillInstructions()}\n\n${await loadAgentContext(userId, now)}`,
     model: getLanguageModel(DEFAULT_CHAT_MODEL),
     prompt: `${label}. ${hasWork ? "Items to review" : "Nothing new to review. Check the connected apps for anything the owner should know about"}:\n${lines.join("\n")}`,
     repairToolCall: repairInvalidToolInput,
     stopWhen: stepCountIs(12),
-    tools: await dailyCheckTools(userId, timeZone),
+    tools: { ...(await dailyCheckTools(userId, timeZone)), ...skillTools },
   });
   await markSurfaced(userId, shownKeys, now);
   console.info("[proactive] review finished", {
