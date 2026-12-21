@@ -1,4 +1,5 @@
 import { repairInvalidToolInput } from "@/lib/ai/tool-repair";
+import { externalAgentTools } from "@/lib/ai/tools/agent-toolkit";
 import "server-only";
 
 import { createSlackAdapter } from "@chat-adapter/slack";
@@ -493,6 +494,7 @@ async function runLegacyChannelTurn(
     stopWhen: stepCountIs(12),
     tools: {
       ...skillTools,
+      ...externalAgentTools(input.userId),
       ...(await buildEventTools({
         chatId: input.chatId,
         userId: input.userId,

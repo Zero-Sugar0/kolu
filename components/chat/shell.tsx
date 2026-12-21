@@ -35,6 +35,7 @@ export function ChatShell() {
     status,
     stop,
     regenerate,
+    networkError,
     addToolApprovalResponse,
     addToolResult,
     input,
@@ -158,6 +159,7 @@ export function ChatShell() {
               isLoading={isLoading}
               isReadonly={isReadonly}
               messages={messages}
+              networkError={networkError}
               onEditMessage={handleEditMessage}
               regenerate={regenerate}
               selectedModelId={currentModelId}

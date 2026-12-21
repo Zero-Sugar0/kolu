@@ -38,6 +38,7 @@
     "test:auth": "tsx --test lib/auth/*.test.ts lib/workspace/*.test.ts lib/email/*.test.ts",
     "test:proactive": "tsx --conditions=react-server --test lib/proactive/*.test.ts lib/agent-runs/*.test.ts lib/dashboard/trend-rules.test.ts lib/owner/*.test.ts",
     "test:audit": "tsx --conditions=react-server --test lib/audit/*.test.ts",
+    "test:compute": "tsx --conditions=react-server --test lib/compute/*.test.ts",
     "test:documents": "tsx --test lib/documents/*.test.ts",
     "test:files": "tsx --conditions=react-server --test lib/files/*.test.ts"
   },

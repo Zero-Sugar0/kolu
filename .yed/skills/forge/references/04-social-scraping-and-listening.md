@@ -1,0 +1,38 @@
+# 04 — Social Media Profile, Post & Trend Scraping
+
+Use Forge to pull live organic posts, comments, hashtags, sounds, and engagement trends across TikTok, X/Twitter, Instagram, YouTube, Reddit, and LinkedIn—without waiting on partner app reviews or invite-only APIs.
+
+## Core Workflow Pattern
+
+```text
+1. forgeSearch("tiktok trending posts comments" / "reddit subreddit search" / "x posts search")
+2. forgeGet(...) → check rate limits, pagination cursors, and fields (views, likes, comments, shares)
+3. Pull a bounded sample first (e.g., 20–50 posts) before paginating deeply
+4. Distill patterns, hooks, sentiment, and outliers—never dump raw JSON posts
+```
+
+## Five High-Leverage Business Playbooks
+
+### 1. Social Listening & Brand Monitoring
+Pull recent mentions, replies, and subreddit threads referencing the brand, product, or category across X, TikTok, Instagram, Reddit, and YouTube. Bucket sentiment (`Positive`, `Neutral`, `Bug/Issue`, `Competitor Comparison`, `Feature Request`) with direct links to top threads.
+
+### 2. Content Inspiration Engine
+**Example:** *"Analyze the top 25 posts in [niche] over the past 30 days on TikTok/LinkedIn/X and extract winning hooks, formats, and CTAs."*
+- **Normalize by baseline:** Judge performance by **engagement rate** (`(likes + comments + shares) / views or followers`) and **outlier ratio** (`post views / creator median views`), not raw vanity counts.
+
+### 3. Crisis Detection
+Compare recent mention volume and negative-comment share against a normal baseline window. Flag sudden spikes immediately with:
+- Exact triggering post/thread URLs
+- Top repeated complaint verbatim
+- Recommended holding response (marked `DRAFT — awaiting approval`)
+
+### 4. Audience Research
+Inspect public profiles, bios, and recurring topics among active engagers on competitor/industry posts. Translate recurring vocabulary verbatim into ad copy, landing-page headlines, and objection-handling FAQs.
+
+### 5. Campaign Performance Benchmarking
+After launching a campaign, compare your posts' saves, shares, comments, and watch-through proxies directly against 3–5 peer accounts publishing in the same format and window.
+
+## Guardrails & Gotchas
+
+- **Algorithm skew & pinned posts:** Always exclude old pinned posts when computing recent engagement averages or trend velocity.
+- **Unfiltered comment noise:** Strip bots, spam links, and emoji-only comments before scoring sentiment.
