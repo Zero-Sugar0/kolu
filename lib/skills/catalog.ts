@@ -13,6 +13,17 @@ export const alwaysOnSkillText = (): string =>
     .map((skill) => `## Always-on skill: ${skill.name}\n\n${skill.body}`)
     .join("\n\n");
 
+// Everything an agent needs to use skills: the always-on rules, and the list of skills it can load.
+export function skillInstructions(): string {
+  const list = skillCatalogLines();
+  const always = alwaysOnSkillText();
+  const catalog =
+    list.length > 0
+      ? `Skills you can load with load_skill before a task they cover. Load one, follow its steps in order, and read its reference files only when a step points to them:\n${list.join("\n")}`
+      : "";
+  return [always, catalog].filter((part) => part.length > 0).join("\n\n");
+}
+
 export function findSkill(name: string): GeneratedSkill | null {
   return SKILLS.find((skill) => skill.name === name) ?? null;
 }

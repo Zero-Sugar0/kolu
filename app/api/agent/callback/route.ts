@@ -13,11 +13,13 @@ import { repairInvalidToolInput } from "@/lib/ai/tool-repair";
 import { createBusinessTools } from "@/lib/ai/tools/business";
 import { createMemoryFileTools } from "@/lib/ai/tools/memory-files";
 import { createSandboxTools } from "@/lib/ai/tools/sandbox";
+import { skillTools } from "@/lib/ai/tools/skill-tools";
 import { entitledPlanFor } from "@/lib/billing/subscriptions";
 import { armCalendarReminder } from "@/lib/calendar/service";
 import { postToOwnerChannel } from "@/lib/channels/owner-notify";
 import { saveMessages } from "@/lib/db/queries";
 import type { AgentTimer } from "@/lib/db/schema";
+import { skillInstructions } from "@/lib/skills/catalog";
 import {
   claimTimer,
   finishTimer,
@@ -41,12 +43,13 @@ async function runCheck(timer: AgentTimer): Promise<string> {
   }
   // Timer tools are left out so a check cannot schedule more checks.
   const tools = withToolFinder({
+    ...skillTools,
     ...createBusinessTools(timer.userId),
     ...createMemoryFileTools(timer.userId),
     ...createSandboxTools(timer.userId),
   });
   const { text } = await generateText({
-    instructions: `${CHECK_INSTRUCTIONS}\n\n${toolPoolPrompt(toolHintsPrompt(tools))}`,
+    instructions: `${CHECK_INSTRUCTIONS}\n\n${skillInstructions()}\n\n${toolPoolPrompt(toolHintsPrompt(tools))}`,
     model: getLanguageModel(DEFAULT_CHAT_MODEL),
     prepareStep: poolPrepareStep(tools),
     prompt: `Check on this: ${timer.payload}`,

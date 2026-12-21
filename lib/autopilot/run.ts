@@ -8,9 +8,9 @@ import { repairInvalidToolInput } from "@/lib/ai/tool-repair";
 import { getAppsAgentTools } from "@/lib/ai/tools/apps";
 import { createAutopilotCycleTools } from "@/lib/ai/tools/autopilot-cycle";
 import { createBusinessTools } from "@/lib/ai/tools/business";
-import { calculateTool } from "@/lib/ai/tools/calculate";
 import { createForgeTools } from "@/lib/ai/tools/forge";
 import { createReachTools } from "@/lib/ai/tools/reach";
+import { skillTools } from "@/lib/ai/tools/skill-tools";
 import { budgetDecision, estimateCostCents } from "@/lib/autopilot/budget";
 import { type CycleState, nextStage } from "@/lib/autopilot/cycle";
 import {
@@ -35,15 +35,18 @@ import { localDay, zoneOrUtc } from "@/lib/dashboard/zone";
 import { db } from "@/lib/db/queries";
 import { autopilot } from "@/lib/db/schema";
 import { notifyOwnerNow } from "@/lib/owner/notify";
+import { skillInstructions } from "@/lib/skills/catalog";
 
 // One cycle of an autopilot. It refuses to run without a budget, or once the budget is used up. The
 // model is called for one stage (or one watch), and the cost is added to what has been spent. The
 // model call, the tools and the notifier can be given in, so the cycle can be tested without them.
 
-const CYCLE_INSTRUCTIONS = `You are the autopilot for a business. You work toward its goal on its behalf, one stage at a time.
+const CYCLE_BASE = `You are the autopilot for a business. You work toward its goal on its behalf, one stage at a time.
 You do the stage you are given, fully, then stop. Record every lead you find, every score, every status
 and every message you send, so the next cycle knows where things stand. Never invent a fact about a
 lead or the business. If a step cannot be done, say so in your report and leave it for the next cycle.`;
+
+const CYCLE_INSTRUCTIONS = `${CYCLE_BASE}\n\n${skillInstructions()}`;
 
 function profileSources(
   profile: Record<string, unknown> | undefined
@@ -102,7 +105,7 @@ export async function cycleTools(
     ...createReachTools(userId),
     ...createForgeTools({ userId }),
     ...createAutopilotCycleTools(userId, autopilotId),
-    calculate: calculateTool,
+    ...skillTools,
   } as ToolSet;
 }
 
