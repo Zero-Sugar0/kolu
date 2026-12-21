@@ -42,6 +42,7 @@ import { createSendFileTool } from "@/lib/ai/tools/send-file";
 import { sheetSetCells } from "@/lib/ai/tools/sheet-cells";
 import {
   findSkillTool,
+  listSkillsTool,
   loadSkillTool,
   readSkillResourceTool,
 } from "@/lib/ai/tools/skills";
@@ -104,6 +105,7 @@ export function buildChatTools({
     askQuestionnaire: askQuestionnaireTool,
     calculate: calculateTool,
     find_skill: findSkillTool,
+    list_skills: listSkillsTool,
     load_skill: loadSkillTool,
     read_skill_resource: readSkillResourceTool,
     ...createDashboardTools(userId),
