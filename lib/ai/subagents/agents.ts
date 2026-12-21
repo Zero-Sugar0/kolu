@@ -1,3 +1,4 @@
+import { externalAgentTools } from "@/lib/ai/tools/agent-toolkit";
 import "server-only";
 
 import {
@@ -25,7 +26,6 @@ import { createMeetingTools } from "@/lib/ai/tools/meetings";
 import { createMemoryFileTools } from "@/lib/ai/tools/memory-files";
 import { createReachTools } from "@/lib/ai/tools/reach";
 import { createReportTools } from "@/lib/ai/tools/report";
-import { createSandboxTools } from "@/lib/ai/tools/sandbox";
 import { createVoiceCallTools } from "@/lib/ai/tools/voice-calls";
 import { withStoredFileRefs } from "@/lib/files/body-files";
 
@@ -59,6 +59,13 @@ export const AGENT_NAMES = AGENTS.map((agent) => agent.name) as [
 // Coding gets the machine. Communication gets calls and meetings. Only research
 // gets the connected apps.
 function poolFor(department: DepartmentId, userId: string): ToolSet {
+  return {
+    ...departmentPool(department, userId),
+    ...externalAgentTools(userId),
+  };
+}
+
+function departmentPool(department: DepartmentId, userId: string): ToolSet {
   if (department === "research") {
     return {
       ...createBusinessTools(userId),
@@ -74,9 +81,6 @@ function poolFor(department: DepartmentId, userId: string): ToolSet {
       ...createReachTools(userId),
       getTime: business.getTime,
     };
-  }
-  if (department === "coding") {
-    return createSandboxTools(userId);
   }
   const business = createBusinessTools(userId);
   return {

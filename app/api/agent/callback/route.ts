@@ -10,9 +10,9 @@ import {
   withToolFinder,
 } from "@/lib/ai/tool-pool";
 import { repairInvalidToolInput } from "@/lib/ai/tool-repair";
+import { externalAgentTools } from "@/lib/ai/tools/agent-toolkit";
 import { createBusinessTools } from "@/lib/ai/tools/business";
 import { createMemoryFileTools } from "@/lib/ai/tools/memory-files";
-import { createSandboxTools } from "@/lib/ai/tools/sandbox";
 import { skillTools } from "@/lib/ai/tools/skill-tools";
 import { entitledPlanFor } from "@/lib/billing/subscriptions";
 import { armCalendarReminder } from "@/lib/calendar/service";
@@ -46,7 +46,7 @@ async function runCheck(timer: AgentTimer): Promise<string> {
     ...skillTools,
     ...createBusinessTools(timer.userId),
     ...createMemoryFileTools(timer.userId),
-    ...createSandboxTools(timer.userId),
+    ...externalAgentTools(timer.userId),
   });
   const { text } = await generateText({
     instructions: `${CHECK_INSTRUCTIONS}\n\n${skillInstructions()}\n\n${toolPoolPrompt(toolHintsPrompt(tools))}`,
