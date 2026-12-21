@@ -35,7 +35,7 @@ describe("find_skill", () => {
     };
     const found = await run.execute({ query: "autopilotRecordSend" });
     assert.equal(found.matches[0]?.name, "autopilot-leads");
-    const none = await run.execute({ query: "weather in Accra" });
+    const none = await run.execute({ query: "bake a sourdough loaf" });
     assert.deepEqual(none.matches, []);
   });
 });
