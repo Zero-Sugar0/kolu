@@ -17,7 +17,8 @@
       "!components/ui",
       "!lib/utils.ts",
       "!hooks/use-mobile.ts",
-      "!lib/ai/tools/chuskybrowser"
+      "!lib/ai/tools/chuskybrowser",
+      "!lib/skills/generated.ts"
     ]
   },
   "linter": {

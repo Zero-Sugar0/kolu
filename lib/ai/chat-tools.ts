@@ -40,6 +40,7 @@ import { requestSuggestions } from "@/lib/ai/tools/request-suggestions";
 import { createSandboxTools } from "@/lib/ai/tools/sandbox";
 import { createSendFileTool } from "@/lib/ai/tools/send-file";
 import { sheetSetCells } from "@/lib/ai/tools/sheet-cells";
+import { loadSkillTool, readSkillResourceTool } from "@/lib/ai/tools/skills";
 import { createSubagentTools } from "@/lib/ai/tools/subagents";
 import { createTimerTools } from "@/lib/ai/tools/timers";
 import { updateDocument } from "@/lib/ai/tools/update-document";
@@ -98,6 +99,8 @@ export function buildChatTools({
     ...createAutopilotTools(userId),
     askQuestionnaire: askQuestionnaireTool,
     calculate: calculateTool,
+    load_skill: loadSkillTool,
+    read_skill_resource: readSkillResourceTool,
     ...createDashboardTools(userId),
     ...createPageTools(),
     ...createApprovalTools(userId),

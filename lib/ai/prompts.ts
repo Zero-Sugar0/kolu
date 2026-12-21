@@ -1,5 +1,6 @@
 import type { Geo } from "@vercel/functions";
 import type { ArtifactKind } from "@/components/chat/artifact";
+import { alwaysOnSkillText, skillCatalogLines } from "@/lib/skills/catalog";
 
 export const artifactsPrompt = `
 Artifacts is a side panel that displays content alongside the conversation. It supports scripts (code), documents (text), and spreadsheets. Changes appear in real-time.
@@ -168,8 +169,13 @@ export const systemPrompt = ({
     return `${regularPrompt}\n\n${requestPrompt}`;
   }
 
+  const skillList = skillCatalogLines();
   const sections = [
     regularPrompt,
+    alwaysOnSkillText(),
+    skillList.length > 0
+      ? `Skills you can load with load_skill before a task they cover. Load one, follow its steps in order, and read its reference files only when a step points to them:\n${skillList.join("\n")}`
+      : null,
     agentContext,
     requestPrompt,
     isGuest ? guestPrompt : null,
