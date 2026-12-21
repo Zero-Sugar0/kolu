@@ -317,6 +317,43 @@ textarea:focus-visible {
   }
 }
 
+@keyframes action-pop {
+  0% {
+    transform: scale(0.7);
+  }
+  60% {
+    transform: scale(1.18);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes action-drop {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  35% {
+    transform: translateY(3px);
+  }
+}
+
+.animate-action-pop {
+  animation: action-pop 320ms ease-out;
+}
+
+.animate-action-drop {
+  animation: action-drop 360ms ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-action-pop,
+  .animate-action-drop {
+    animation: none;
+  }
+}
+
 @keyframes message-in {
   from {
     opacity: 0;

@@ -25,6 +25,7 @@ type MessagesProps = {
   isArtifactVisible: boolean;
   isLoading?: boolean;
   selectedModelId: string;
+  networkError?: boolean;
   onEditMessage?: (message: ChatMessage) => void;
 };
 
@@ -42,6 +43,7 @@ function PureMessages({
   isArtifactVisible,
   isLoading,
   selectedModelId: _selectedModelId,
+  networkError = false,
   onEditMessage,
 }: MessagesProps) {
   const {
@@ -70,6 +72,10 @@ function PureMessages({
   }, [scrollToBottom]);
 
   const latestMissionUpdates = latestMissionUpdateIds(messages);
+  // A send that failed on the network can be retried, from its own message.
+  const lastMessage = messages.at(-1);
+  const retryableId =
+    networkError && lastMessage?.role === "user" ? lastMessage.id : undefined;
   const hiddenPageCallIds = supersededPageCallIds(messages);
   return (
     <div className="relative flex-1 bg-background">
@@ -101,6 +107,11 @@ function PureMessages({
               key={message.id}
               message={message}
               onEdit={onEditMessage}
+              onRetry={
+                message.id === retryableId
+                  ? () => regenerate({ messageId: message.id })
+                  : undefined
+              }
               regenerate={regenerate}
               requiresScrollPadding={
                 hasSentMessage && index === messages.length - 1
