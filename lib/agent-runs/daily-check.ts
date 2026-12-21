@@ -1,4 +1,5 @@
 import { repairInvalidToolInput } from "@/lib/ai/tool-repair";
+import { externalAgentTools } from "@/lib/ai/tools/agent-toolkit";
 import "server-only";
 
 import { generateText, stepCountIs, type ToolSet } from "ai";
@@ -314,7 +315,11 @@ async function reviewOwner(userId: string, now: Date, label: string) {
     prompt: `${label}. ${hasWork ? "Items to review" : "Nothing new to review. Check the connected apps for anything the owner should know about"}:\n${lines.join("\n")}`,
     repairToolCall: repairInvalidToolInput,
     stopWhen: stepCountIs(12),
-    tools: { ...(await dailyCheckTools(userId, timeZone)), ...skillTools },
+    tools: {
+      ...(await dailyCheckTools(userId, timeZone)),
+      ...skillTools,
+      ...externalAgentTools(userId),
+    },
   });
   await markSurfaced(userId, shownKeys, now);
   console.info("[proactive] review finished", {
