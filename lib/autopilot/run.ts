@@ -8,6 +8,7 @@ import { repairInvalidToolInput } from "@/lib/ai/tool-repair";
 import { getAppsAgentTools } from "@/lib/ai/tools/apps";
 import { createAutopilotCycleTools } from "@/lib/ai/tools/autopilot-cycle";
 import { createBusinessTools } from "@/lib/ai/tools/business";
+import { calculateTool } from "@/lib/ai/tools/calculate";
 import { createForgeTools } from "@/lib/ai/tools/forge";
 import { createReachTools } from "@/lib/ai/tools/reach";
 import { budgetDecision, estimateCostCents } from "@/lib/autopilot/budget";
@@ -101,6 +102,7 @@ export async function cycleTools(
     ...createReachTools(userId),
     ...createForgeTools({ userId }),
     ...createAutopilotCycleTools(userId, autopilotId),
+    calculate: calculateTool,
   } as ToolSet;
 }
 
