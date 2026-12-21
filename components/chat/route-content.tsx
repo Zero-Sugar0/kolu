@@ -17,6 +17,7 @@ export function ChatRouteContent({
   const normalizedPath = pathname.replace(/\/$/, "") || "/";
   const isStandaloneRoute =
     normalizedPath === "/settings" ||
+    normalizedPath.startsWith("/settings/") ||
     normalizedPath === "/workbook" ||
     normalizedPath === "/apps" ||
     normalizedPath === "/meetings" ||
