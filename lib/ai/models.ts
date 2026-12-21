@@ -73,6 +73,13 @@ export const chatModels: ChatModel[] = [
   },
   {
     description: "Anthropic's most capable model for complex reasoning",
+    id: "anthropic/claude-opus-5.6",
+    name: "Claude Opus 5.6",
+    provider: "anthropic",
+    tier: "premium",
+  },
+  {
+    description: "Anthropic's most capable model for complex reasoning",
     id: "anthropic/claude-opus-5.5",
     name: "Claude Opus 5.5",
     provider: "anthropic",
@@ -80,10 +87,24 @@ export const chatModels: ChatModel[] = [
   },
   {
     description: "Anthropic's flagship model balancing intelligence and speed",
+    id: "anthropic/claude-sonnet-5.6",
+    name: "Claude Sonnet 5.6",
+    provider: "anthropic",
+    tier: "mid",
+  },
+  {
+    description: "Anthropic's flagship model balancing intelligence and speed",
     id: "anthropic/claude-sonnet-5.5",
     name: "Claude Sonnet 5.5",
     provider: "anthropic",
     tier: "mid",
+  },
+  {
+    description: "Fast DeepSeek model for quick answers",
+    id: "deepseek/deepseek-v4.1-flash-1214-ultrafast",
+    name: "DeepSeek V4.1 Flash Ultrafast",
+    provider: "deepseek",
+    tier: "cheap",
   },
   {
     description: "Has vision and reasoning and tool calling",
