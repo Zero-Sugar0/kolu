@@ -3,25 +3,32 @@
 
 import { type GeneratedSkill, SKILLS } from "@/lib/skills/generated";
 
-export const skillCatalogLines = (): string[] =>
-  SKILLS.filter((skill) => !skill.always).map(
-    (skill) => `- ${skill.name}: ${skill.description}`
-  );
-
 export const alwaysOnSkillText = (): string =>
   SKILLS.filter((skill) => skill.always)
     .map((skill) => `## Always-on skill: ${skill.name}\n\n${skill.body}`)
     .join("\n\n");
 
-// Everything an agent needs to use skills: the always-on rules, and the list of skills it can load.
+// What a skill is, and how to use one. Skills are not listed here: there will be many, so the agent
+// searches for the one it needs with find_skill, instead of carrying every skill in every prompt.
+export const SKILL_INSTRUCTIONS = `## Skills
+
+Skills are short, tested, step-by-step guides for specific tasks and tools. Always-on rules are above and always apply. Every other skill is loaded on demand, so you will not see a list of them.
+
+To use a skill:
+1. Before you call a tool you have not used in this conversation, or start a task you are unsure how to do, call find_skill with the tool name or the task.
+2. If a skill matches, call load_skill with its name, and follow its steps in order.
+3. Call read_skill_resource for a reference file only when a step points to it.
+
+If find_skill returns nothing, do not guess. Use the tool's own description. Ask the owner first if the step sends a message or changes data.`;
+
 export function skillInstructions(): string {
-  const list = skillCatalogLines();
-  const always = alwaysOnSkillText();
-  const catalog =
-    list.length > 0
-      ? `Skills you can load with load_skill before a task they cover. Load one, follow its steps in order, and read its reference files only when a step points to them:\n${list.join("\n")}`
-      : "";
-  return [always, catalog].filter((part) => part.length > 0).join("\n\n");
+  return [alwaysOnSkillText(), SKILL_INSTRUCTIONS]
+    .filter((part) => part.length > 0)
+    .join("\n\n");
+}
+
+export function allSkills() {
+  return SKILLS;
 }
 
 export function findSkill(name: string): GeneratedSkill | null {
