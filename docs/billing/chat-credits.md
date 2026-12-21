@@ -21,7 +21,7 @@ Source: `PLAN_CREDITS` and `PLAN_TIERS` in `lib/billing/credit-rules.ts`.
 | premium | 14 | 14× |
 | frontier | 27 | 27× |
 
-A mission cycle costs 12 credits, whichever model it uses.
+Missions are charged per model step, at the mission model's tier, the same as chat. A cycle costs the sum of its steps, including a nudge turn. Starting a mission shows an estimate of its credits, based on three steps a cycle until real missions are measured. Tool calls to apps have their own monthly allowance and are not charged credits.
 
 Tiers are set in `lib/ai/models.ts`. A model with no tier is not on any plan, and chat refuses it. This is deliberate: a new model is off until someone prices it.
 
@@ -29,7 +29,7 @@ Tiers are set in `lib/ai/models.ts`. A model with no tier is not on any plan, an
 
 - **Chat, standard path:** each model step is charged when it finishes, including steps that call tools. A step that fails is not charged. Before each step the owner must have enough credits for it; if not, the reply stops after the step it has.
 - **Chat, durable path (`DURABLE_CHAT=1`):** each model step is checked before it runs and charged after it succeeds. A step that fails is not charged.
-- **Missions:** a cycle is charged once its plan has run. A cycle that fails before planning is not charged. A cycle that already acted is charged, even if a later step errors.
+- **Missions:** one model step is reserved before a cycle runs, so the cycle starts only if its model can run. After the cycle, each model step that ran is charged at the model's tier. A cycle that fails before planning is not charged. A cycle that already acted is charged for the steps it ran, even if a later step errors.
 
 ## Adding a model
 
@@ -54,7 +54,7 @@ No other file needs to change. The selector shows the label, and the gate enforc
 ## Known limits
 
 - Spending is kept in one counter row per user per billing period (`ChatCreditPeriod`). Each charge is one upsert into that row, so the table grows with users, not with use.
-- Balances are checked before each step, so two turns running at once can go slightly over the pool.
+- Balances are checked before each step, so two turns running at once can go slightly over the pool. A mission cycle can also go past the pool, because its steps are charged after they run.
 - Top-ups are not built. A user with no credits left waits for the reset.
 
 ## Pricing page

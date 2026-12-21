@@ -1,5 +1,6 @@
 import { tool } from "ai";
 import { z } from "zod";
+import { missionCreditEstimate } from "@/lib/billing/credit-rules";
 import {
   editMissionRules,
   pauseMission,
@@ -57,6 +58,11 @@ export function createMissionTools(
             userId,
           });
           return {
+            estimate: missionCreditEstimate({
+              cycleEveryMinutes: mission.rules.cycleEveryMinutes,
+              maxCycles: mission.rules.maxCycles,
+              modelId,
+            }),
             mission: {
               cycleEveryMinutes: mission.rules.cycleEveryMinutes,
               id: mission.id,

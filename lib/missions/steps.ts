@@ -1,10 +1,11 @@
 import { randomUUID } from "node:crypto";
 import { getAppsAgentTools } from "@/lib/ai/tools/apps";
-import { MISSION_CYCLE_CREDITS } from "@/lib/billing/credit-rules";
 import {
+  chargeCredits,
   creditStatus,
   releaseCredits,
   reserveCredits,
+  stepCreditsFor,
 } from "@/lib/billing/credits";
 import { notifyOwner } from "@/lib/missions/notify";
 import { type CycleResult, planCycle } from "@/lib/missions/planner";
@@ -125,15 +126,28 @@ export async function runCycleStep(
 ): Promise<CycleStepResult> {
   const mission = await getMission(missionId);
   if (!mission) {
-    return { approvalIds: [], done: true, summary: "Mission not found." };
+    return {
+      approvalIds: [],
+      done: true,
+      modelSteps: 0,
+      summary: "Mission not found.",
+    };
   }
   try {
     const { events } = await listMissionEvents(missionId, { limit: 15 });
     // Reserved before the plan runs, atomically, so cycles cannot overspend. Refused
     // without an active plan or with no credits left. The workflow waits for the reset
     // (or a daily look, without a plan) and then runs this cycle again.
+    // Reserve one model step up front, so a cycle starts only if its model can run at all.
+    // The rest of the cycle is charged after its steps have run.
+    const perStep = stepCreditsFor(mission.modelId);
+    if (perStep <= 0) {
+      throw new Error(
+        "The mission's model has no credit tier, so it cannot run."
+      );
+    }
     const reservation = await reserveCredits({
-      credits: MISSION_CYCLE_CREDITS,
+      credits: perStep,
       userId: mission.userId,
     });
     if (!reservation.ok) {
@@ -149,6 +163,7 @@ export async function runCycleStep(
         approvalIds: [],
         blocked: true,
         done: false,
+        modelSteps: 0,
         resetsAt: status.resetsAt?.toISOString() ?? null,
         summary: "",
       };
@@ -159,12 +174,19 @@ export async function runCycleStep(
     } catch (error) {
       // A cycle that never ran planning is not charged. Its error is handled below.
       await releaseCredits({
-        credits: MISSION_CYCLE_CREDITS,
+        credits: perStep,
         periodStart: reservation.periodStart,
         userId: mission.userId,
       });
       throw error;
     }
+    // Each model step costs its tier. The first step is already reserved.
+    const extra = perStep * Math.max(1, result.modelSteps) - perStep;
+    await chargeCredits({
+      credits: extra,
+      periodStart: reservation.periodStart,
+      userId: mission.userId,
+    });
     await recordUsage({
       kind: "mission_cycle",
       quantity: 1,
@@ -197,7 +219,7 @@ export async function runCycleStep(
       missionId,
       summary: `Cycle ${cycle} failed and will be retried next cycle: ${message.slice(0, 300)}`,
     });
-    return { approvalIds: [], done: false, summary: "" };
+    return { approvalIds: [], done: false, modelSteps: 0, summary: "" };
   }
 }
 

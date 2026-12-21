@@ -48,6 +48,8 @@ import { notifyOwnerNow } from "@/lib/owner/notify";
 export type CycleResult = {
   approvalIds: string[];
   done: boolean;
+  // Model steps the cycle ran, across its planning turn and any nudge. Each one is charged.
+  modelSteps: number;
   // True when the cycle ended the mission because its plan stopped moving.
   stalled?: boolean;
   summary: string;
@@ -411,6 +413,7 @@ export async function planCycle({
   });
 
   let { text } = result;
+  let modelSteps = result.steps.length;
   let plan = await openPlanSteps(mission.id);
   if (
     needsNudge({ advanced: stepAdvanced, done, openSteps: plan.open }) &&
@@ -432,6 +435,7 @@ export async function planCycle({
       tools: cycleTools,
     });
     text = `${text}\n${nudge.text}`;
+    modelSteps += nudge.steps.length;
     plan = await openPlanSteps(mission.id);
   }
 
@@ -447,11 +451,17 @@ export async function planCycle({
       text: `The mission "${mission.title}" has stopped: ${reason} Tell me whether to restart it, change the plan, or stop it.`,
       userId: mission.userId,
     }).catch(() => undefined);
-    return { approvalIds, done: false, stalled: true, summary: reason };
+    return {
+      approvalIds,
+      done: false,
+      modelSteps,
+      stalled: true,
+      summary: reason,
+    };
   }
 
   const finalSummary = done ? doneSummary : text.trim().slice(0, 1500);
-  return { approvalIds, done, summary: finalSummary };
+  return { approvalIds, done, modelSteps, summary: finalSummary };
 }
 
 // The mission's plan as it is now, not as it was when the cycle began.

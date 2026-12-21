@@ -11,7 +11,36 @@ export const PLAN_CREDITS: Record<PlanId, number> = {
   starter: 800,
 };
 
-export const MISSION_CYCLE_CREDITS = 12;
+// Missions are charged per model step, at the mission model's tier, the same as chat.
+// A cycle costs the sum of its steps. The creation estimate assumes this many steps a cycle,
+// a planning figure until real missions are measured.
+export const MISSION_ESTIMATE_STEPS_PER_CYCLE = 3;
+
+const MINUTES_PER_MONTH = 60 * 24 * 30;
+
+export function missionCreditEstimate(input: {
+  cycleEveryMinutes: number;
+  maxCycles: number;
+  modelId: string;
+}): {
+  creditsPerCycle: number;
+  creditsPerStep: number;
+  cycles: number;
+  totalCredits: number;
+} {
+  const creditsPerStep = creditCostFor(input.modelId) ?? 0;
+  const cycles = Math.min(
+    input.maxCycles,
+    Math.floor(MINUTES_PER_MONTH / input.cycleEveryMinutes)
+  );
+  const creditsPerCycle = creditsPerStep * MISSION_ESTIMATE_STEPS_PER_CYCLE;
+  return {
+    creditsPerCycle,
+    creditsPerStep,
+    cycles,
+    totalCredits: creditsPerCycle * cycles,
+  };
+}
 
 // Estimated cost of one credit, recorded next to each charge. Matches the worst-case
 // cheap-model message in lib/usage/rates.ts reasoning (about $0.025).

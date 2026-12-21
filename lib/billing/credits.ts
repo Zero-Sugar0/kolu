@@ -144,6 +144,27 @@ export async function reserveCredits(input: {
   return { ok: true, periodStart: period.periodStart };
 }
 
+// Charges the part of a cycle that was not reserved up front. The model already ran, so
+// this is not refused; a cycle can therefore go slightly past the pool.
+export async function chargeCredits(input: {
+  credits: number;
+  periodStart: Date;
+  userId: string;
+}): Promise<void> {
+  if (!(Number.isInteger(input.credits) && input.credits > 0)) {
+    return;
+  }
+  await db
+    .update(chatCreditPeriod)
+    .set({ used: sql`${chatCreditPeriod.used} + ${input.credits}` })
+    .where(
+      and(
+        eq(chatCreditPeriod.userId, input.userId),
+        eq(chatCreditPeriod.periodStart, input.periodStart)
+      )
+    );
+}
+
 // Gives back a reservation for a step that did not finish. Never below zero.
 export async function releaseCredits(input: {
   credits: number;
