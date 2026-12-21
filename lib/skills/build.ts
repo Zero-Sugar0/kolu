@@ -82,6 +82,7 @@ export type GeneratedSkill = {
   description: string;
   name: string;
   resources: Record<string, string>;
+  tools: string[];
 };
 
 export const SKILLS: GeneratedSkill[] = ${JSON.stringify(skills, null, 2)};

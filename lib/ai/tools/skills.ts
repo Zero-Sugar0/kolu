@@ -1,6 +1,7 @@
 import { tool } from "ai";
 import { z } from "zod";
-import { findSkill, readSkillResource } from "@/lib/skills/catalog";
+import { allSkills, findSkill, readSkillResource } from "@/lib/skills/catalog";
+import { searchSkills } from "@/lib/skills/search";
 
 // The agent loads a skill's full steps when the task matches it, and a reference file only when a step
 // needs it. A skill's name and description are already in the prompt; nothing else is loaded up front.
@@ -38,4 +39,24 @@ export const readSkillResourceTool = tool({
       ),
     skill: z.string().min(1).max(64),
   }),
+});
+
+// Finds the skills for a tool or a task. Use it before calling a tool, so the steps for it are known.
+export const findSkillTool = tool({
+  description:
+    "Find the skills that match a tool name or a task, such as gmail, sandbox, or make an invoice. Call this before you use a tool you have not used in this conversation, then load_skill the best match.",
+  execute: ({ query }) => {
+    const matches = searchSkills(allSkills(), query).map((skill) => ({
+      description: skill.description,
+      name: skill.name,
+      tools: skill.tools,
+    }));
+    return matches.length > 0
+      ? { matches }
+      : {
+          matches: [],
+          note: "No skill matches. Use the tool's own description, and ask the owner first if the step sends a message or changes data.",
+        };
+  },
+  inputSchema: z.object({ query: z.string().min(1).max(200) }),
 });

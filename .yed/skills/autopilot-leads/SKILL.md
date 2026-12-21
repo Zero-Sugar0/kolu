@@ -1,5 +1,6 @@
 ---
 name: autopilot-leads
+tools: autopilotAddLeads, autopilotScoreLead, autopilotRecordSend, autopilotRecordReply, calculate
 description: Runs one stage of a lead autopilot toward a goal: finds leads, adds contact details, scores fit, sends first outreach, checks replies, or proposes a change. Use for any autopilot whose kind is leads.
 ---
 
