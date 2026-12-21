@@ -1,6 +1,7 @@
 import { calculateTool } from "@/lib/ai/tools/calculate";
 import {
   findSkillTool,
+  listSkillsTool,
   loadSkillTool,
   readSkillResourceTool,
 } from "@/lib/ai/tools/skills";
@@ -9,6 +10,7 @@ import {
 export const skillTools = {
   calculate: calculateTool,
   find_skill: findSkillTool,
+  list_skills: listSkillsTool,
   load_skill: loadSkillTool,
   read_skill_resource: readSkillResourceTool,
 };

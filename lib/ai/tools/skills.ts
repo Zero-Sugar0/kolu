@@ -8,7 +8,7 @@ import { searchSkills } from "@/lib/skills/search";
 
 export const loadSkillTool = tool({
   description:
-    "Load the full steps of a skill from the skill list in your instructions, before you start a task it covers. Follow its steps in order.",
+    "Load the full steps of a skill, by the name find_skill or list_skills gave, before you start a task it covers. Follow its steps in order.",
   execute: ({ name }) => {
     const skill = findSkill(name);
     if (!skill) {
@@ -39,6 +39,20 @@ export const readSkillResourceTool = tool({
       ),
     skill: z.string().min(1).max(64),
   }),
+});
+
+// Lists every skill the agent can load. Use it when the owner asks what the agent can do.
+export const listSkillsTool = tool({
+  description:
+    "List every skill you can load, with its name, what it is for, and the tools it uses. Call this when the owner asks what you can do or which skills you have.",
+  execute: () => ({
+    skills: allSkills().map((skill) => ({
+      description: skill.description,
+      name: skill.name,
+      tools: skill.tools,
+    })),
+  }),
+  inputSchema: z.object({}),
 });
 
 // Finds the skills for a tool or a task. Use it before calling a tool, so the steps for it are known.
