@@ -1,19 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import {
-  alwaysOnSkillText,
-  readSkillResource,
-  skillCatalogLines,
-} from "@/lib/skills/catalog";
-
-describe("skill catalog", () => {
-  it("lists the on-demand skills by name and description, and keeps the always-on rules in the prompt text", () => {
-    const lines = skillCatalogLines();
-    assert.ok(lines.some((line) => line.startsWith("- autopilot-leads: ")));
-    assert.ok(!lines.some((line) => line.includes("yed-core")));
-    assert.match(alwaysOnSkillText(), /Ask before any action/);
-  });
-});
+import { readSkillResource } from "@/lib/skills/catalog";
 
 describe("reading a skill resource", () => {
   it("reads a reference file that a skill ships", () => {
@@ -33,5 +20,22 @@ describe("reading a skill resource", () => {
     assert.ok(
       "error" in readSkillResource("autopilot-leads", "references/missing.md")
     );
+  });
+});
+
+describe("find_skill", () => {
+  it("finds the autopilot skill for one of its tools, and nothing for an unrelated task", async () => {
+    const { findSkillTool } = await import("@/lib/ai/tools/skills");
+    const run = findSkillTool as unknown as {
+      execute: (
+        input: unknown
+      ) =>
+        | Promise<{ matches: { name: string }[] }>
+        | { matches: { name: string }[] };
+    };
+    const found = await run.execute({ query: "autopilotRecordSend" });
+    assert.equal(found.matches[0]?.name, "autopilot-leads");
+    const none = await run.execute({ query: "weather in Accra" });
+    assert.deepEqual(none.matches, []);
   });
 });

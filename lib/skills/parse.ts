@@ -11,6 +11,8 @@ export type ParsedSkill = {
   body: string;
   description: string;
   name: string;
+  // The tools this skill covers, such as gmail or createPdfDocument. Used by find_skill.
+  tools: string[];
 };
 
 export type ParseResult = { errors: string[]; skill: ParsedSkill | null };
@@ -56,8 +58,12 @@ export function parseSkill(source: string): ParseResult {
     return { errors, skill: null };
   }
 
+  const tools = (fields.tools ?? "")
+    .split(",")
+    .map((item) => item.trim())
+    .filter(Boolean);
   return {
     errors: [],
-    skill: { always: fields.always === "true", body, description, name },
+    skill: { always: fields.always === "true", body, description, name, tools },
   };
 }
