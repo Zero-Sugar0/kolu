@@ -29,6 +29,7 @@ import { viewerCanUseModel } from "@/lib/billing/access-rules";
 import { billingRefusalFrom } from "@/lib/billing/chat-refusal";
 import type { Vote } from "@/lib/db/schema";
 import { YedError } from "@/lib/errors";
+import { isNetworkFailure } from "@/lib/network-error";
 import type { ChatMessage, WaitingStatusData } from "@/lib/types";
 import { fetcher, fetchWithErrorHandlers, generateUUID } from "@/lib/utils";
 import { createResumingFetch } from "@/lib/workflows/resumable-stream";
@@ -41,6 +42,7 @@ type ActiveChatContextValue = {
   status: UseChatHelpers<ChatMessage>["status"];
   stop: UseChatHelpers<ChatMessage>["stop"];
   regenerate: UseChatHelpers<ChatMessage>["regenerate"];
+  networkError: boolean;
   addToolApprovalResponse: UseChatHelpers<ChatMessage>["addToolApprovalResponse"];
   addToolResult: UseChatHelpers<ChatMessage>["addToolResult"];
   input: string;
@@ -132,6 +134,7 @@ export function ActiveChatProvider({ children }: { children: ReactNode }) {
     : (chatData?.visibility ?? "private");
 
   const {
+    error: sendError,
     messages,
     setMessages,
     sendMessage,
@@ -378,6 +381,9 @@ export function ActiveChatProvider({ children }: { children: ReactNode }) {
     { revalidateOnFocus: false }
   );
 
+  // Only a send that never reached the server is retryable from the message.
+  const networkError = status === "error" && isNetworkFailure(sendError);
+
   const value = useMemo<ActiveChatContextValue>(
     () => ({
       addToolApprovalResponse,
@@ -388,6 +394,7 @@ export function ActiveChatProvider({ children }: { children: ReactNode }) {
       isLoading: !isNewChat && isLoading,
       isReadonly,
       messages,
+      networkError,
       regenerate,
       responseErrorMessage,
       sendMessage,
@@ -409,6 +416,7 @@ export function ActiveChatProvider({ children }: { children: ReactNode }) {
       status,
       stop,
       regenerate,
+      networkError,
       addToolApprovalResponse,
       addToolResult,
       input,

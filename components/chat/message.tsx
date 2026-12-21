@@ -191,6 +191,7 @@ const PurePreviewMessage = ({
   isReadonly,
   requiresScrollPadding: _requiresScrollPadding,
   onEdit,
+  onRetry,
   hiddenPageCallIds,
   isLatestMissionUpdate = false,
 }: {
@@ -206,6 +207,7 @@ const PurePreviewMessage = ({
   isReadonly: boolean;
   requiresScrollPadding: boolean;
   onEdit?: (message: ChatMessage) => void;
+  onRetry?: () => void;
   hiddenPageCallIds?: Set<string>;
   isLatestMissionUpdate?: boolean;
 }) => {
@@ -704,6 +706,7 @@ const PurePreviewMessage = ({
       key={`action-${message.id}`}
       message={message}
       onEdit={onEdit ? () => onEdit(message) : undefined}
+      onRetry={onRetry}
       vote={vote}
     />
   );
