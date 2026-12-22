@@ -124,7 +124,7 @@ export const BUSINESS_RECIPES: Recipe[] = [
     category: "real-estate",
     escalation:
       "A seller with a feedback request older than five days is flagged to the agent to phone.",
-    id: "real-estate-seller-update",
+    id: "real-estate-seller-update-emails",
     kpi: "Seller satisfaction in the quarterly review, and feedback replies received.",
     steps: [
       "Collect, for each listing, the week's viewings, enquiries, and buyer feedback.",
@@ -166,7 +166,7 @@ export const BUSINESS_RECIPES: Recipe[] = [
     category: "real-estate",
     escalation:
       "A visitor who gave a phone number and asked to be called is passed to the agent the same day.",
-    id: "real-estate-open-house-followup",
+    id: "real-estate-open-house-sign-in",
     kpi: "Open-house visitors who book a second viewing or request a valuation.",
     steps: [
       "Pull the sign-in list for the open house from the form.",
@@ -208,7 +208,7 @@ export const BUSINESS_RECIPES: Recipe[] = [
     category: "real-estate",
     escalation:
       "A tenancy with no end date on record is listed for the manager to check.",
-    id: "real-estate-lease-renewal",
+    id: "real-estate-lease-renewal-reminders",
     kpi: "Renewals secured before the lease ends, and void periods avoided.",
     steps: [
       "Read every tenancy ending in the next 90 days from the lease register.",
@@ -229,7 +229,7 @@ export const BUSINESS_RECIPES: Recipe[] = [
     category: "real-estate",
     escalation:
       "A listing with fewer than eight photos is not posted until the photographer adds more.",
-    id: "real-estate-listing-social-post",
+    id: "real-estate-listing-photos-to-social",
     kpi: "Enquiries from social posts per listing.",
     steps: [
       "Check the listing folder has the approved photos and the agreed price.",
@@ -250,7 +250,7 @@ export const BUSINESS_RECIPES: Recipe[] = [
     category: "real-estate",
     escalation:
       "A client who has not sent identity documents after 7 days is escalated to the agent.",
-    id: "real-estate-client-documents",
+    id: "real-estate-client-document-collection",
     kpi: "Days to complete a client's document pack.",
     steps: [
       "List each client's outstanding documents: ID, proof of funds, and signed forms.",
@@ -292,7 +292,7 @@ export const BUSINESS_RECIPES: Recipe[] = [
     category: "real-estate",
     escalation:
       "A buyer still without a pre-approval after 14 days is moved to the agent's follow-up list.",
-    id: "real-estate-mortgage-chase",
+    id: "real-estate-mortgage-pre-approval-chase",
     kpi: "Buyers with a pre-approval within 14 days of registering interest.",
     steps: [
       "List buyers who registered interest but have no mortgage pre-approval on file.",
@@ -312,7 +312,7 @@ export const BUSINESS_RECIPES: Recipe[] = [
     category: "real-estate",
     escalation:
       "A missing system login is raised to the IT owner on the same day.",
-    id: "real-estate-agent-onboarding",
+    id: "real-estate-agent-onboarding-checklist",
     kpi: "Days from start date to first listing appointment.",
     steps: [
       "Create the new agent's workspace page from the onboarding template.",
@@ -333,7 +333,7 @@ export const BUSINESS_RECIPES: Recipe[] = [
     category: "real-estate",
     escalation:
       "Feedback that mentions a legal or safety concern goes straight to the agent.",
-    id: "real-estate-viewing-feedback",
+    id: "real-estate-showing-feedback-request",
     kpi: "Feedback responses per viewing, and offers that follow a viewing.",
     steps: [
       "Find viewings held in the last 24 hours.",
@@ -353,7 +353,7 @@ export const BUSINESS_RECIPES: Recipe[] = [
     category: "real-estate",
     escalation:
       "A competitor listing with a price below our own valuation is flagged the same day.",
-    id: "real-estate-competitor-watch",
+    id: "real-estate-competitor-listing-watch",
     kpi: "Listing-to-offer time compared with the local average.",
     steps: [
       "Read new listings in our areas from the listing feed.",
@@ -373,7 +373,7 @@ export const BUSINESS_RECIPES: Recipe[] = [
     category: "real-estate",
     escalation:
       "A missing signature or deposit within 48 hours of completion is escalated to the agent and the solicitor.",
-    id: "real-estate-closing-checklist",
+    id: "real-estate-closing-day-checklist",
     kpi: "Completions on the agreed date, and chasers needed per completion.",
     steps: [
       "Open the closing checklist for the deal from the template.",
@@ -394,7 +394,7 @@ export const BUSINESS_RECIPES: Recipe[] = [
     category: "real-estate",
     escalation:
       "A client who reports a problem is taken out of the review request and handed to the agent.",
-    id: "real-estate-review-requests",
+    id: "real-estate-review-requests-after-sale",
     kpi: "Public reviews received per completed sale.",
     steps: [
       "Find sales completed seven days ago with no open dispute.",
@@ -414,7 +414,7 @@ export const BUSINESS_RECIPES: Recipe[] = [
     category: "real-estate",
     escalation:
       "Any agent with zero viewings for two weeks is flagged to the branch manager.",
-    id: "real-estate-team-board",
+    id: "real-estate-team-performance-board",
     kpi: "Listings, viewings and offers per agent, week on week.",
     steps: [
       "Count listings taken, viewings held and offers received for each agent this week.",
@@ -427,25 +427,5 @@ export const BUSINESS_RECIPES: Recipe[] = [
     title: "Team performance board",
     toolkits: [SHEETS, SLACK],
     trigger: "Every Monday at 9am.",
-  },
-  {
-    approval:
-      "Each tenant email is approved by the property manager before it goes out.",
-    category: "real-estate",
-    escalation:
-      "A vacant unit with no enquiry in 30 days gets a pricing review request to the agent.",
-    id: "real-estate-vacancy-watch",
-    kpi: "Days a unit stays vacant.",
-    steps: [
-      "Read every unit marked vacant in the register.",
-      "Confirm each is listed on the portals with current availability.",
-      "Log each enquiry against the unit with its source.",
-      "Send the agent a weekly list of units with no enquiry in the last 14 days.",
-    ],
-    summary:
-      "Keep every vacant unit listed, current and tracked until it is let.",
-    title: "Vacancy watch",
-    toolkits: [SHEETS, GMAIL],
-    trigger: "Daily, for units marked vacant.",
   },
 ];
