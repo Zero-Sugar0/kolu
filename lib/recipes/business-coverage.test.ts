@@ -2,9 +2,14 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { BUSINESS_RECIPES } from "@/lib/recipes/catalog-business";
 import { BUSINESS2_RECIPES } from "@/lib/recipes/catalog-business-2";
+import { BUSINESS3_RECIPES } from "@/lib/recipes/catalog-business-3";
 import { INDUSTRY_RECIPES } from "@/lib/recipes/catalog-industry";
 
-const UPGRADED = [...BUSINESS_RECIPES, ...BUSINESS2_RECIPES];
+const UPGRADED = [
+  ...BUSINESS_RECIPES,
+  ...BUSINESS2_RECIPES,
+  ...BUSINESS3_RECIPES,
+];
 
 describe("business upgrades", () => {
   it("replaces an existing first-draft recipe, never adds one", () => {
