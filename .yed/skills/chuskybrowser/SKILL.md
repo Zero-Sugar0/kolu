@@ -1,12 +1,28 @@
 ---
 name: chuskybrowser
 tools: chusky_buy, chusky_card_enrol, chusky_card_placeholder, chusky_cards, chusky_checkpoint, chusky_click, chusky_close_tab, chusky_create_tab, chusky_dismiss_overlays, chusky_evaluate, chusky_extract, chusky_handoff_release, chusky_handoff_start, chusky_import_cookies, chusky_list_downloads, chusky_list_tabs, chusky_list_traces, chusky_merchants, chusky_navigate, chusky_page_state, chusky_pay_arm, chusky_pay_confirm_order, chusky_pay_disarm, chusky_pay_status, chusky_preset_attach, chusky_preset_set, chusky_presets, chusky_proxy_set, chusky_proxy_usage, chusky_screenshot, chusky_scroll, chusky_select, chusky_session_status, chusky_snapshot, chusky_trace_replay_link, chusky_type, chusky_upload, chusky_vault_delete_login, chusky_vault_fill_login, chusky_vault_list_logins, chusky_viewer_link, chusky_viewport, chusky_wait
-description: Browse live websites for the owner through the chuskybrowser tools (prefixed chusky_). Use it to open tabs, read pages, click, type, scroll, fill forms, take screenshots, hand a tab to the owner for sign-in or a checkpoint, and place purchases or reservations with the owner's approval. Use this whenever a task needs a page that search and fetch cannot read, a site that needs clicks or a login, or a purchase, even if the owner does not name the browser.
+description: Use the owner's live browser (chuskybrowser) to browse, read and act on their websites, and to carry out six common jobs with references: checking an order, filling a form with approval, pulling site data, watching a page for change, downloading a file, and setting spending rules or the owner's card.
 ---
 
 # chuskybrowser
 
 chuskybrowser gives YED a real browser for the owner's live websites. Each tab belongs to the owner, and cookies, logins, and cards stay with that owner.
+
+
+## What you can do, and when to read a reference
+
+Read the reference for a job only when the job matches it. Follow its steps, and the rules above for anything it does not cover.
+
+| Job | Reference |
+|---|---|
+| Check an order, return or delivery | `references/check-order-status.md` |
+| Fill in a web form, with approval before submit | `references/fill-form-with-approval.md` |
+| Pull a list or figures from a site | `references/extract-data-from-site.md` |
+| Watch a page for a price or stock change | `references/watch-page-for-change.md` |
+| Download a file a site offers | `references/download-file.md` |
+| Set spending rules, or store the owner's card | `references/set-up-spending-rules-and-card.md` |
+
+Purchases, submitting a form, and storing a card always need the owner's approval, as described above.
 
 ## Browse a site
 
