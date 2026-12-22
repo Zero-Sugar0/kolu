@@ -25,6 +25,16 @@ export type Recipe = {
   summary: string;
   title: string;
   toolkits: RecipeToolkit[];
+  // Business-grade fields. Optional so the earlier recipes stay valid; the industry recipes
+  // carry all of them, and the tests enforce that.
+  // What starts the recipe, and how often it runs.
+  trigger?: string;
+  // The number the owner should watch to know the recipe is working.
+  kpi?: string;
+  // Each outbound message, payment or change to a record that needs a person's sign-off first.
+  approval?: string;
+  // What happens when a step fails or an answer is missing.
+  escalation?: string;
 };
 
 const CORE_CATEGORIES: RecipeCategory[] = [
