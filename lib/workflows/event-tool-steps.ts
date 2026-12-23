@@ -5,6 +5,7 @@ import {
   isEventApproval,
 } from "@/lib/agent-events/approval-cards";
 import { buildEventTools } from "@/lib/agent-events/tools";
+import { externalAgentTools } from "@/lib/ai/tools/agent-toolkit";
 import {
   getPreferredChannelForUser,
   postChannelUpdate,
@@ -28,8 +29,12 @@ import { runToolOnce } from "@/lib/workflows/tool-ledger";
 // values, so no closure or client object crosses the workflow boundary. This
 // mirrors the chat's tool steps, which are left as they are.
 
-function eventTools(userId: string, chatId: string): Promise<ToolSet> {
-  return buildEventTools({ chatId, userId });
+// The sandbox, browser, Forge and Reach tools load here, inside steps, because
+// their Node-only modules cannot be imported by the workflow file itself.
+// The app tools win on a name clash.
+async function eventTools(userId: string, chatId: string): Promise<ToolSet> {
+  const appTools = await buildEventTools({ chatId, userId });
+  return { ...externalAgentTools(userId), ...appTools };
 }
 
 export async function resolveEventToolManifestStep({
