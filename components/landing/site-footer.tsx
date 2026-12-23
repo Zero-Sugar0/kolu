@@ -1,3 +1,4 @@
+import { ArrowUpIcon, ArrowUpRightIcon } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 
@@ -28,56 +29,78 @@ const footerColumns = [
   },
 ];
 
+// Shared by every public page through the (site) layout.
 export function SiteFooter() {
   return (
-    <footer className="landing-footer">
-      <div className="landing-footer-main">
-        <div className="landing-footer-brand">
-          <Link aria-label="Yed home" className="landing-brand" href="/">
-            <Image
-              alt=""
-              className="yed-logo-mono"
-              height={30}
-              src="/brand/yed-mono.svg"
-              width={30}
-            />
-            <span>
-              Yed
-              <span aria-hidden="true" className="landing-brand-dot" />
-            </span>
-          </Link>
-          <p className="landing-footer-tagline">
-            The teammate your business has been missing. It answers your phone,
-            joins your meetings, and keeps the work moving.
-          </p>
-        </div>
+    <footer className="yed-footer">
+      <div className="yed-footer-inner">
+        <div className="yed-footer-panel yed-invert yed-reveal">
+          <div className="yed-footer-top">
+            <div className="yed-footer-brand">
+              <Link aria-label="Yed home" className="yed-footer-logo" href="/">
+                <Image
+                  alt=""
+                  className="yed-logo-mono"
+                  height={30}
+                  src="/brand/yed-mono.svg"
+                  width={30}
+                />
+                <span className="yed-wordmark">Yed</span>
+              </Link>
+              <p className="yed-footer-tagline">
+                The teammate your business has been missing. It answers your
+                phone, joins your meetings, and keeps the work moving.
+              </p>
+              <Link
+                className="yed-btn yed-btn-primary yed-footer-cta"
+                href="/register"
+              >
+                Create account <ArrowUpRightIcon aria-hidden="true" size={15} />
+              </Link>
+            </div>
 
-        {footerColumns.map((column) => (
-          <nav
-            aria-labelledby={`footer-${column.title.toLowerCase()}`}
-            className="landing-footer-column"
-            key={column.title}
-          >
-            <h2
-              className="landing-footer-heading"
-              id={`footer-${column.title.toLowerCase()}`}
-            >
-              {column.title}
-            </h2>
-            <ul className="landing-footer-nav">
-              {column.links.map((link) => (
-                <li key={link.href}>
-                  <Link href={link.href}>{link.label}</Link>
-                </li>
+            <div className="yed-footer-columns">
+              {footerColumns.map((column) => (
+                <nav
+                  aria-labelledby={`footer-${column.title.toLowerCase()}`}
+                  className="yed-footer-column"
+                  key={column.title}
+                >
+                  <h2
+                    className="yed-footer-heading"
+                    id={`footer-${column.title.toLowerCase()}`}
+                  >
+                    {column.title}
+                  </h2>
+                  <ul className="yed-footer-nav">
+                    {column.links.map((link) => (
+                      <li key={link.href}>
+                        <Link href={link.href}>
+                          <span>{link.label}</span>
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                </nav>
               ))}
-            </ul>
-          </nav>
-        ))}
-      </div>
+            </div>
+          </div>
 
-      <div className="landing-footer-meta font-mono">
-        <span>© 2026 Yed. All rights reserved.</span>
-        <Link href="#top">Back to top</Link>
+          <div aria-hidden="true" className="yed-footer-wordmark yed-display">
+            Yed
+            <span className="yed-footer-wordmark-dot" />
+          </div>
+
+          <div className="yed-footer-meta">
+            <span>© 2026 Yed. All rights reserved.</span>
+            <Link className="yed-footer-top-link" href="#top">
+              Back to top
+              <span aria-hidden="true" className="yed-footer-top-icon">
+                <ArrowUpIcon size={13} />
+              </span>
+            </Link>
+          </div>
+        </div>
       </div>
     </footer>
   );
