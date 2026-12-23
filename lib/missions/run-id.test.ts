@@ -1,6 +1,10 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { isSameMissionRun, workflowIdFor } from "@/lib/missions/run-id";
+import {
+  bareRunId,
+  isSameMissionRun,
+  workflowIdFor,
+} from "@/lib/missions/run-id";
 
 const stored =
   "mission-0960b30c-75bc-47dc-aebd-80d715ee7035-b5ea7ef8-c363-4b69-a59e-fab26e9b2a29";
@@ -28,5 +32,12 @@ describe("workflowIdFor", () => {
   it("gives the id the workflow SDK knows the run by, whichever form it is given", () => {
     assert.equal(workflowIdFor(stored), `wfr_${stored}`);
     assert.equal(workflowIdFor(`wfr_${stored}`), `wfr_${stored}`);
+  });
+});
+
+describe("bareRunId", () => {
+  it("strips the SDK prefix so the cycle update matches the stored id", () => {
+    assert.equal(bareRunId(`wfr_${stored}`), stored);
+    assert.equal(bareRunId(stored), stored);
   });
 });

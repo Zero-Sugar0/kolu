@@ -1,4 +1,4 @@
-import { isSameMissionRun } from "@/lib/missions/run-id";
+import { bareRunId, isSameMissionRun } from "@/lib/missions/run-id";
 import "server-only";
 
 import {
@@ -126,7 +126,8 @@ export async function beginCycle(
     .where(
       and(
         eq(mission.id, id),
-        eq(mission.runId, runId),
+        // The run reads its id back with the SDK prefix; the mission stores the bare id.
+        eq(mission.runId, bareRunId(runId)),
         lte(mission.cycles, cycle),
         inArray(mission.status, ["active", "waiting"])
       )
