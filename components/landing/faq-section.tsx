@@ -24,7 +24,7 @@ const faqs = [
   },
   {
     answer:
-      "A mission turns a goal into steps and keeps working through them in cycles, over hours or days. Each plan includes a set number of mission cycles every month, and you can see the log at any point.",
+      "A mission turns a goal into steps and keeps working through them in cycles, over hours or days. Missions run on your plan's chat credits, and you can see the log at any point.",
     question: "How do missions work?",
   },
   {
@@ -34,7 +34,7 @@ const faqs = [
   },
   {
     answer:
-      "Plans start at $59 a month for Starter, $199 for Growth, and $449 for Business. Each plan includes browser credit, call minutes, meeting hours, and mission cycles. Calls beyond the included minutes are billed at $0.14 a minute.",
+      "Plans start at $59 a month for Starter, $199 for Growth, and $449 for Business. Each plan includes browser credit, call minutes, meeting hours, and missions. Calls beyond the included minutes are billed at $0.14 a minute.",
     question: "How is pricing structured?",
   },
   {

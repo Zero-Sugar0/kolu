@@ -27,12 +27,7 @@ export const BROWSER_OVERAGE_USD_PER_HOUR = 0.1;
 export const BROWSER_OVERAGE_USD_PER_MINUTE = BROWSER_OVERAGE_USD_PER_HOUR / 60;
 export const MEETING_OVERAGE_USD_PER_HOUR = 1.8;
 
-// Mission cycles each month. Chat is limited by credits (see lib/billing/credit-rules.ts).
-export const MISSION_CYCLES: Record<PlanId, number> = {
-  business: 200,
-  growth: 60,
-  starter: 20,
-};
+// Missions run on the plan's chat credits (see lib/billing/credit-rules.ts).
 
 // Shown on the pricing page. These are a guard against a runaway loop, not a limit most owners reach:
 // they are double the first numbers. Automation runs (one per trigger that starts a run) and app
@@ -53,10 +48,6 @@ export const COMPOSIO_TOOL_CALLS_PER_MONTH: Record<PlanId, number> = {
   growth: 60_000,
   starter: 20_000,
 };
-
-export function includedMissionCycles(plan: PlanId | null) {
-  return MISSION_CYCLES[plan ?? "starter"];
-}
 
 export const MEETING_HOURS: Record<PlanId, number> = {
   business: 12,

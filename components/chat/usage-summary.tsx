@@ -2,7 +2,6 @@ import { SidebarToggle } from "@/components/chat/sidebar-toggle";
 import {
   includedAppCalls,
   includedAutomations,
-  includedMissionCycles,
   type PlanId,
 } from "@/lib/billing/allowances";
 import { formatBrowserTime } from "@/lib/browser/allowance";
@@ -56,9 +55,6 @@ function shownQuantity(kind: UsageKind, quantity: number, digits: number) {
 
 // The monthly allowance for a line, when the plan has one.
 function allowanceFor(kind: UsageKind, plan: PlanId | null): number | null {
-  if (kind === "mission_cycle") {
-    return includedMissionCycles(plan);
-  }
   if (kind === "app_call") {
     return includedAppCalls(plan);
   }
