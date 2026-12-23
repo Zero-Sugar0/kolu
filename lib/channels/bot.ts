@@ -670,6 +670,13 @@ channelBot.onSubscribedMessage((thread, incoming) =>
   handleInbound(thread, incoming, thread.channel)
 );
 
+// Approve and Decline buttons on an approval card. The press is decided by the same path as the chat
+// and the Missions page, and only the owner can decide it.
+channelBot.onAction(async (event) => {
+  const { handleApprovalAction } = await import("@/lib/channels/approvals");
+  await handleApprovalAction(event);
+});
+
 // A thumbs up or down on an agent reply is feedback, recorded the same way as on
 // the web. Removing the reaction clears it.
 channelBot.onReaction(async (event) => {

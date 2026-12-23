@@ -261,6 +261,11 @@ export async function createApproval(input: {
       userId: input.userId,
     })
     .returning();
+  // A new approval also appears as a card in the owner's channel. The post is not awaited, so a slow
+  // channel never holds up the run; a failed post is logged and the approval stays on the other pages.
+  import("@/lib/channels/approvals")
+    .then((m) => m.postApprovalCard(row))
+    .catch(() => undefined);
   return row;
 }
 
