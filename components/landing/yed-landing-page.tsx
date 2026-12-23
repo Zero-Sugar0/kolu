@@ -10,6 +10,7 @@ import { HomeProcess } from "./home-process";
 import { HomeScenarios } from "./home-scenarios";
 import { HomeSignature } from "./home-signature";
 import { HomeTrust } from "./home-trust";
+import { HomeImageBand } from "./home-visuals";
 
 export function YedLandingPage() {
   return (
@@ -29,6 +30,7 @@ export function YedLandingPage() {
         <HomeProcess />
         <HomeCapabilities />
         <HomeSignature />
+        <HomeImageBand />
         <HomeBusinesses />
         <HomeTrust />
         <HomePricingStrip />

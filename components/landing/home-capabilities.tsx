@@ -8,6 +8,7 @@ import {
   ZapIcon,
 } from "lucide-react";
 import type { CSSProperties } from "react";
+import { EyebrowSymbol } from "./home-visuals";
 
 const card: CSSProperties = {
   background: "var(--yed-surface)",
@@ -64,7 +65,10 @@ export function HomeCapabilities() {
     <section aria-labelledby="capabilities-title" className="mt-24 md:mt-32">
       <div className="yed-reveal grid gap-6 md:grid-cols-2 md:items-end">
         <div>
-          <p className="yed-eyebrow">What Yed can do</p>
+          <p className="yed-eyebrow">
+            What Yed can do
+            <EyebrowSymbol variant="orbit" />
+          </p>
           <h2
             className="yed-display mt-5 text-balance text-4xl leading-[1.02] sm:text-5xl"
             id="capabilities-title"

@@ -1,3 +1,5 @@
+import { EyebrowSymbol } from "./home-visuals";
+
 const steps = [
   {
     text: "It runs each cycle on the rhythm you set, such as a weekly lead check.",
@@ -21,7 +23,10 @@ export function HomeSignature() {
   return (
     <section aria-labelledby="signature-title" className="mt-24 md:mt-32">
       <div className="yed-reveal max-w-2xl">
-        <p className="yed-eyebrow">Goals with a rhythm</p>
+        <p className="yed-eyebrow">
+          Goals with a rhythm
+          <EyebrowSymbol variant="rings" />
+        </p>
         <h2
           className="yed-display mt-6 text-balance text-4xl leading-[1.02] sm:text-6xl"
           id="signature-title"

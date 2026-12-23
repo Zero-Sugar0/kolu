@@ -1,0 +1,186 @@
+/* Auth pages: brand shell shared by sign-in, sign-up, password reset,
+   email confirmation and invitations. Colors come from .yed-site. */
+
+.yed-auth {
+  position: relative;
+}
+
+/* Faint dot grid behind the form column */
+.yed-auth-form {
+  position: relative;
+  background-image: radial-gradient(rgb(24 24 27 / 0.07) 1px, transparent 1px);
+  background-position: 0 0;
+  background-size: 22px 22px;
+}
+.dark .yed-auth-form {
+  background-image: radial-gradient(
+    rgb(244 243 239 / 0.07) 1px,
+    transparent 1px
+  );
+}
+.yed-auth-form > * {
+  position: relative;
+}
+
+.yed-auth-back svg {
+  transition: transform 0.3s var(--yed-ease);
+}
+.yed-auth-back:hover svg {
+  transform: translateX(-3px);
+}
+
+/* Form card */
+.yed-auth-card {
+  gap: 0.5rem;
+  padding: 2rem 1.75rem 1.75rem;
+  background: var(--yed-surface);
+  border: 1px solid var(--yed-line);
+  border-radius: 1.25rem;
+  box-shadow:
+    0 1px 0 rgb(255 255 255 / 0.6) inset,
+    0 24px 48px -36px rgb(24 24 27 / 0.35);
+}
+.dark .yed-auth-card {
+  box-shadow: 0 24px 48px -32px rgb(0 0 0 / 0.6);
+}
+@media (min-width: 640px) {
+  .yed-auth-card {
+    padding: 2.5rem 2.25rem 2rem;
+  }
+}
+
+.yed-auth-card h1 {
+  font-family: var(--font-yed-display);
+  font-size: 2.25rem;
+  font-weight: 400;
+  line-height: 1.05;
+  letter-spacing: -0.025em;
+}
+.yed-auth-card h1 + p {
+  margin-bottom: 1.25rem;
+  font-size: 0.9375rem;
+}
+
+/* Fields */
+.yed-auth-card label {
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--secondary-foreground);
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+}
+.yed-auth-card input {
+  height: 2.75rem;
+  background: var(--background);
+  border-color: var(--yed-line);
+  border-radius: 0.75rem;
+}
+.yed-auth-card input:focus,
+.yed-auth-card input:focus-visible {
+  background: var(--yed-surface);
+  border-color: var(--yed-obsidian);
+  box-shadow: 0 0 0 3px rgb(24 24 27 / 0.08);
+}
+.dark .yed-auth-card input:focus,
+.dark .yed-auth-card input:focus-visible {
+  border-color: var(--yed-alabaster);
+  box-shadow: 0 0 0 3px rgb(244 243 239 / 0.1);
+}
+
+/* Submit */
+.yed-auth-card button[type="submit"] {
+  height: 2.875rem;
+  margin-top: 0.25rem;
+  font-size: 0.9375rem;
+  border-radius: 999px;
+  transition:
+    background-color 0.3s var(--yed-ease),
+    transform 0.3s var(--yed-ease),
+    box-shadow 0.3s var(--yed-ease);
+}
+.yed-auth-card button[type="submit"]:hover {
+  box-shadow: 0 12px 24px -14px rgb(24 24 27 / 0.6);
+}
+
+.yed-auth-card a {
+  text-underline-offset: 4px;
+}
+
+/* Obsidian showcase panel */
+.yed-auth-showcase {
+  color: var(--yed-alabaster);
+  background:
+    radial-gradient(80% 60% at 50% 40%, #232327 0%, transparent 70%), #18181b;
+}
+.yed-auth-grid {
+  background-image:
+    linear-gradient(rgb(244 243 239 / 0.035) 1px, transparent 1px),
+    linear-gradient(90deg, rgb(244 243 239 / 0.035) 1px, transparent 1px);
+  background-size: 48px 48px;
+  mask-image: radial-gradient(70% 70% at 50% 50%, #000 30%, transparent 100%);
+}
+.yed-auth-rings {
+  color: #f4f3ef;
+  pointer-events: none;
+}
+.yed-auth-spin,
+.yed-auth-spin-rev {
+  transform-origin: 50% 50%;
+  transform-box: view-box;
+}
+.yed-auth-spin {
+  animation: yed-auth-rotate 80s linear infinite;
+}
+.yed-auth-spin-rev {
+  animation: yed-auth-rotate 60s linear infinite reverse;
+}
+.yed-auth-glass {
+  color: #f4f3ef;
+  background: rgb(244 243 239 / 0.06);
+  border-color: rgb(244 243 239 / 0.14);
+  box-shadow: 0 24px 48px -28px rgb(0 0 0 / 0.7);
+  backdrop-filter: blur(10px);
+}
+.yed-auth-float {
+  animation: yed-auth-float 7s ease-in-out infinite;
+}
+.yed-auth-bar {
+  transform-origin: bottom;
+  animation: yed-auth-bar 1.8s ease-in-out infinite;
+}
+
+@keyframes yed-auth-rotate {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes yed-auth-float {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-7px);
+  }
+}
+@keyframes yed-auth-bar {
+  0%,
+  100% {
+    transform: scaleY(0.55);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .yed-auth-spin,
+  .yed-auth-spin-rev,
+  .yed-auth-float,
+  .yed-auth-bar {
+    animation: none;
+  }
+  .yed-auth-back:hover svg {
+    transform: none;
+  }
+}
