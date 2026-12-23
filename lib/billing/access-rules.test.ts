@@ -13,7 +13,7 @@ import {
 const CHEAP = "mistral/mistral-large-4";
 const MID = "openai/gpt-6.1-sol";
 const FRONTIER = "openai/gpt-6.2-astra";
-const UNTIERED = "openai/gpt-oss-120b";
+const UNTIERED = "unlisted/model-without-tier";
 
 describe("decideChatAccess for owners", () => {
   it("refuses an owner with no plan, for any model", () => {
