@@ -1,8 +1,9 @@
 // What each plan includes. The subscription pays for the teammate, so these are
 // a slice of the price, not the minutes a call-only product would sell.
-// Calls past the included minutes are $0.10 each, which covers Deepgram's
-// voice agent and Twilio. Meeting hours are priced from the $1.11 it costs us
-// for an hour with Recall, so the included time stays small.
+// Calls past the included minutes are $0.14 each. Deepgram's Standard voice agent
+// ($0.075) plus Twilio outbound ($0.014) is $0.089 a minute, so this leaves margin.
+// Meeting hours are priced from the $1.11 it costs us for an hour with Recall, so
+// the included time stays small.
 
 export type PlanId = "starter" | "growth" | "business";
 
@@ -18,7 +19,7 @@ export const CALL_MINUTES: Record<PlanId, number> = {
   starter: 50,
 };
 
-export const CALL_OVERAGE_USD = 0.1;
+export const CALL_OVERAGE_USD = 0.14;
 
 // Charged per unit once a plan's included amount is used up.
 // Browser time past the included amount: $0.10 an hour. Metered per minute.
@@ -26,15 +27,7 @@ export const BROWSER_OVERAGE_USD_PER_HOUR = 0.1;
 export const BROWSER_OVERAGE_USD_PER_MINUTE = BROWSER_OVERAGE_USD_PER_HOUR / 60;
 export const MEETING_OVERAGE_USD_PER_HOUR = 1.8;
 
-// Chat messages and mission cycles each month. PROVISIONAL: sized from the
-// unit costs in lib/usage/rates.ts, so that model spend stays well under each
-// plan's price. Replace with real model prices and measured usage.
-export const CHAT_MESSAGES: Record<PlanId, number> = {
-  business: 1000,
-  growth: 300,
-  starter: 100,
-};
-
+// Mission cycles each month. Chat is limited by credits (see lib/billing/credit-rules.ts).
 export const MISSION_CYCLES: Record<PlanId, number> = {
   business: 200,
   growth: 60,
@@ -60,11 +53,6 @@ export const COMPOSIO_TOOL_CALLS_PER_MONTH: Record<PlanId, number> = {
   growth: 60_000,
   starter: 20_000,
 };
-
-// Until a subscription is stored, the included amounts are Starter's.
-export function includedChatMessages(plan: PlanId | null) {
-  return CHAT_MESSAGES[plan ?? "starter"];
-}
 
 export function includedMissionCycles(plan: PlanId | null) {
   return MISSION_CYCLES[plan ?? "starter"];
@@ -105,7 +93,7 @@ export function splitIncluded(
 }
 
 // Minutes already counted this month, plus the minutes on the call that just
-// ended. Included minutes stop at the plan. The rest is the $0.10 charge.
+// ended. Included minutes stop at the plan. The rest is the $0.14 charge.
 export function splitCallMinutes(
   usedMinutes: number,
   addingMinutes: number,

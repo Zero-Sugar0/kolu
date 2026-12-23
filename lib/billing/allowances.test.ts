@@ -13,7 +13,7 @@ describe("plan allowances", () => {
     assert.equal(CALL_MINUTES.starter, 50);
     assert.equal(CALL_MINUTES.growth, 150);
     assert.equal(CALL_MINUTES.business, 350);
-    assert.equal(CALL_OVERAGE_USD, 0.1);
+    assert.equal(CALL_OVERAGE_USD, 0.14);
   });
 
   it("keeps meeting time to a small slice at $1.11 an hour", () => {
