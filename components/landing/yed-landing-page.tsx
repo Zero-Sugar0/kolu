@@ -1,11 +1,14 @@
 import { FaqSection } from "./faq-section";
 import { HomeBento } from "./home-bento";
+import { HomeBusinesses } from "./home-businesses";
+import { HomeCapabilities } from "./home-capabilities";
 import { HomeFinalCta } from "./home-final-cta";
 import { HomeHero } from "./home-hero";
+import { HomeOverview } from "./home-overview";
 import { HomePricingStrip } from "./home-pricing-strip";
-import { HomeProductPanel } from "./home-product-panel";
+import { HomeProcess } from "./home-process";
+import { HomeScenarios } from "./home-scenarios";
 import { HomeSignature } from "./home-signature";
-import { HomeTrimmings } from "./home-trimmings";
 import { HomeTrust } from "./home-trust";
 
 export function YedLandingPage() {
@@ -20,17 +23,18 @@ export function YedLandingPage() {
 
       <main className="mx-auto w-full max-w-6xl px-5 md:px-8" id="main">
         <HomeHero />
-        <HomeProductPanel />
-        <HomeSignature />
+        <HomeOverview />
         <HomeBento />
-        <HomeTrimmings />
+        <HomeScenarios />
+        <HomeProcess />
+        <HomeCapabilities />
+        <HomeSignature />
+        <HomeBusinesses />
         <HomeTrust />
         <HomePricingStrip />
         <FaqSection />
         <HomeFinalCta />
       </main>
-
-      <div className="mx-auto w-full max-w-6xl px-5 md:px-8" />
     </div>
   );
 }

@@ -1,60 +1,70 @@
-type StepState = "done" | "current" | "next";
-
-const steps: { label: string; state: StepState }[] = [
-  { label: "Define the target profile", state: "done" },
-  { label: "Search for promising leads", state: "done" },
-  { label: "Enrich useful details", state: "current" },
-  { label: "Prepare the next action", state: "next" },
+const steps = [
+  {
+    text: "It runs each cycle on the rhythm you set, such as a weekly lead check.",
+    title: "Runs each cycle",
+  },
+  {
+    text: "It works through the plan, one step at a time.",
+    title: "Works through the plan",
+  },
+  {
+    text: "It marks each step as it completes it, so progress is on record.",
+    title: "Marks each step",
+  },
+  {
+    text: "You can pause, resume, or stop at any time.",
+    title: "You can step in",
+  },
 ];
-
-const trackClass: Record<StepState, string> = {
-  current: "bg-yed-accent/50 motion-safe:animate-pulse",
-  done: "bg-yed-accent",
-  next: "bg-muted",
-};
-
-const stateLabel: Record<StepState, string> = {
-  current: "Current step",
-  done: "Done",
-  next: "Up next",
-};
 
 export function HomeSignature() {
   return (
-    <section
-      aria-labelledby="signature-title"
-      className="mx-auto mt-28 max-w-3xl text-center"
-    >
-      <p className="text-xs font-medium tracking-[0.18em] text-secondary-foreground uppercase">
-        One mission, on record
-      </p>
-      <h2
-        className="font-display mt-4 text-balance text-4xl leading-[1.02] tracking-tight sm:text-6xl"
-        id="signature-title"
-      >
-        Every step, <span className="text-muted-foreground">written down.</span>
-      </h2>
-      <div className="mt-10 rounded-3xl bg-card p-6 text-left shadow-card md:p-8">
-        <ol className="grid grid-cols-2 gap-x-4 gap-y-6 md:grid-cols-4">
-          {steps.map((step) => (
-            <li className="flex flex-col gap-3" key={step.label}>
+    <section aria-labelledby="signature-title" className="mt-24 md:mt-32">
+      <div className="yed-reveal max-w-2xl">
+        <p className="yed-eyebrow">Goals with a rhythm</p>
+        <h2
+          className="yed-display mt-6 text-balance text-4xl leading-[1.02] sm:text-6xl"
+          id="signature-title"
+        >
+          Every step,{" "}
+          <em className="text-secondary-foreground">written down.</em>
+        </h2>
+      </div>
+
+      <div className="relative mt-12 md:mt-16">
+        <span
+          aria-hidden="true"
+          className="yed-reveal-line absolute top-0 right-0 left-0 hidden h-px md:block"
+          style={{ background: "var(--yed-aluminum)" }}
+        />
+        <ol className="grid gap-10 md:grid-cols-4 md:gap-8">
+          {steps.map((step, index) => (
+            <li
+              className="yed-reveal relative border-l pl-6 md:border-l-0 md:pt-8 md:pl-0"
+              key={step.title}
+              style={{ borderColor: "var(--yed-line)" }}
+            >
               <span
                 aria-hidden="true"
-                className={`h-1.5 rounded-full ${trackClass[step.state]}`}
+                className="absolute top-0 -left-[4.5px] size-2 rounded-full md:-top-[3.5px] md:left-0"
+                style={{ background: "var(--yed-obsidian)" }}
               />
-              <span className="text-xs font-medium text-secondary-foreground">
-                {stateLabel[step.state]}
+              <span
+                className="text-xs font-medium tracking-[0.18em] uppercase"
+                style={{ color: "var(--yed-aluminum)" }}
+              >
+                0{index + 1}
               </span>
-              <span className="text-sm leading-snug font-medium">
-                {step.label}
-              </span>
+              <h3 className="mt-3 text-lg font-medium tracking-tight">
+                {step.title}
+              </h3>
+              <p className="mt-2 text-sm leading-relaxed text-secondary-foreground">
+                {step.text}
+              </p>
             </li>
           ))}
         </ol>
       </div>
-      <p className="mx-auto mt-6 max-w-md text-secondary-foreground">
-        Each step is logged, so you can check progress or step in at any point.
-      </p>
     </section>
   );
 }
