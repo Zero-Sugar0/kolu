@@ -37,7 +37,7 @@ export function ChatCredits({
           ? `Resets ${reset}, on your billing day. `
           : "Credits start when you subscribe. "}
         Cheap models use 1 credit a message, mid-tier 7, and premium 14. A
-        mission cycle uses 12.
+        mission step uses the credits of its model, the same as a message.
       </p>
     </section>
   );

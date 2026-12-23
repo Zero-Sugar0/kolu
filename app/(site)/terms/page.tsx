@@ -86,8 +86,8 @@ const sections: LegalSection[] = [
         are billed monthly in advance through Polar, our merchant of record,
         which handles payment and taxes. Billing starts the day you subscribe,
         and renews on the same day each month. Each plan includes an allowance
-        of calls, browser time, meeting hours and mission cycles, as listed on
-        the pricing page.
+        of calls, browser time and meeting hours, and missions that run on chat
+        credits, as listed on the pricing page.
       </p>,
       <p key="b">
         Usage above your allowance is billed at the rates on the pricing page:

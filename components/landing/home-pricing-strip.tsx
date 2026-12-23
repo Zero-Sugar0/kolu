@@ -47,7 +47,7 @@ export function HomePricingStrip() {
               </li>
               <li className="flex items-center gap-2">
                 <CheckIcon aria-hidden="true" size={15} strokeWidth={2} />
-                {plan.missions.toLocaleString("en-US")} mission cycles a month
+                Missions that run on your chat credits
               </li>
             </ul>
           </li>

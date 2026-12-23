@@ -4,7 +4,6 @@ import {
   CALL_MINUTES,
   COMPOSIO_TOOL_CALLS_PER_MONTH,
   MEETING_HOURS,
-  MISSION_CYCLES,
 } from "@/lib/billing/allowances";
 import { PLAN_CREDITS } from "@/lib/billing/credit-rules";
 import { CATALOG_CREDIT_USD } from "@/lib/usage/rates";
@@ -22,7 +21,6 @@ export const plans = [
     id: "starter" as const,
     listPrice: "$79",
     meetings: MEETING_HOURS.starter,
-    missions: MISSION_CYCLES.starter,
     name: "Starter",
     price: "$59",
   },
@@ -37,7 +35,6 @@ export const plans = [
     featured: true,
     id: "growth" as const,
     meetings: MEETING_HOURS.growth,
-    missions: MISSION_CYCLES.growth,
     name: "Growth",
     price: "$199",
   },
@@ -52,7 +49,6 @@ export const plans = [
     featured: false,
     id: "business" as const,
     meetings: MEETING_HOURS.business,
-    missions: MISSION_CYCLES.business,
     name: "Business",
     price: "$449",
   },

@@ -77,8 +77,8 @@ export function PricingPage() {
                   <span>chat credits</span>
                 </li>
                 <li className="pricing-credit">
-                  <strong>{plan.missions}</strong>
-                  <span>mission cycles</span>
+                  <strong>Missions</strong>
+                  <span>run on chat credits</span>
                 </li>
                 <li className="pricing-credit">
                   <strong>{plan.automations.toLocaleString("en-US")}</strong>
