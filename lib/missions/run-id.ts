@@ -3,7 +3,7 @@
 // with one form, so a run that owns its mission is never mistaken for a replaced run.
 const WORKFLOW_PREFIX = "wfr_";
 
-function bareRunId(id: string): string {
+export function bareRunId(id: string): string {
   return id.startsWith(WORKFLOW_PREFIX) ? id.slice(WORKFLOW_PREFIX.length) : id;
 }
 

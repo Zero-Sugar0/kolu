@@ -153,6 +153,12 @@ export async function runMission(context: WorkflowContext<MissionPayload>) {
       { retries: 1 }
     );
 
+    // The planner has already marked the mission failed and told the owner. Ending here
+    // keeps finish() from overwriting that failure with "completed".
+    if (result.stalled) {
+      return { missionId, status: "failed" as const };
+    }
+
     // Out of credits, or no plan: wait for the reset (a daily look without a plan), then
     // go round again. The cycle number does not move, so the wait uses no cycle.
     // A pause or stop during the wait is handled at the top of the loop.
