@@ -1,60 +1,97 @@
 import { ArrowUpRightIcon } from "lucide-react";
 import Link from "next/link";
+import type { CSSProperties } from "react";
+import { HomeProductPanel } from "./home-product-panel";
 
-// A pill by default. The plain variant is the same word with no background or border.
-function Chip({
-  children,
-  plain = false,
-}: {
-  children: string;
-  plain?: boolean;
-}) {
-  if (plain) {
-    return <span className="font-medium text-foreground">{children}</span>;
-  }
-  return (
-    <span className="mx-0.5 inline-flex items-center whitespace-nowrap rounded-full bg-foreground px-2.5 py-0.5 text-sm font-medium text-background">
-      {children}
-    </span>
-  );
-}
+const pillars = [
+  { label: "Calls", text: "Every call gets answered" },
+  { label: "Meetings", text: "Meetings turn into action" },
+  { label: "Missions", text: "Work finishes on schedule" },
+];
 
 export function HomeHero() {
   return (
-    <section
-      aria-labelledby="landing-title"
-      className="flex flex-col items-center pt-16 pb-14 text-center md:pt-24"
-    >
-      <h1
-        className="font-display text-balance text-5xl leading-[0.98] tracking-tight motion-safe:animate-landing-rise sm:text-7xl md:text-8xl"
-        id="landing-title"
-      >
-        A teammate that
-        <span className="block text-muted-foreground">finishes the job.</span>
-      </h1>
-      <p className="mt-6 max-w-xl text-pretty text-base leading-relaxed text-secondary-foreground motion-safe:animate-landing-rise [animation-delay:120ms] sm:text-lg">
-        Yed handles <Chip plain>research</Chip>, <Chip plain>calls</Chip>,{" "}
-        <Chip plain>meetings</Chip> and <Chip plain>missions</Chip>, and keeps
-        working until the goal is done.
-      </p>
-      <div className="mt-9 flex flex-row flex-wrap items-center justify-center gap-3 motion-safe:animate-landing-rise [animation-delay:240ms]">
-        <Link
-          className="inline-flex min-h-11 items-center gap-2 rounded-full bg-foreground px-6 text-sm font-medium text-background transition-opacity hover:opacity-90"
-          href="/register"
+    <section aria-labelledby="landing-title" className="pt-14 md:pt-20">
+      <div className="grid items-center gap-12 lg:grid-cols-[1.08fr_0.92fr] lg:gap-14">
+        <div className="flex flex-col items-start">
+          <p className="yed-eyebrow yed-enter">Yed · Business teammate</p>
+          <h1
+            className="yed-display yed-enter mt-7 text-balance text-[3.1rem] leading-[0.98] sm:text-7xl lg:text-[5.25rem]"
+            id="landing-title"
+            style={{ "--yed-delay": "90ms" } as CSSProperties}
+          >
+            The teammate your business{" "}
+            <em className="text-secondary-foreground">has been missing.</em>
+          </h1>
+          <p
+            className="yed-enter mt-7 max-w-xl text-pretty text-base leading-relaxed text-secondary-foreground sm:text-lg"
+            style={{ "--yed-delay": "180ms" } as CSSProperties}
+          >
+            Yed answers your phone, joins your meetings, and keeps the work
+            moving after the call ends, so nothing slips while you&apos;re with
+            a client.
+          </p>
+          <div
+            className="yed-enter mt-9 flex flex-wrap items-center gap-3"
+            style={{ "--yed-delay": "270ms" } as CSSProperties}
+          >
+            <Link className="yed-btn yed-btn-primary" href="/register">
+              Get started
+              <ArrowUpRightIcon aria-hidden="true" size={15} />
+            </Link>
+            <Link className="yed-btn yed-btn-ghost" href="/product">
+              See how Yed works
+            </Link>
+          </div>
+          <p
+            className="yed-enter mt-5 text-xs tracking-[0.14em] text-secondary-foreground uppercase"
+            style={{ "--yed-delay": "340ms" } as CSSProperties}
+          >
+            Plans from $59 a month
+          </p>
+        </div>
+
+        <div
+          className="yed-enter"
+          style={{ "--yed-delay": "260ms" } as CSSProperties}
         >
-          Get started
-          <ArrowUpRightIcon aria-hidden="true" size={15} />
-        </Link>
-        <Link
-          className="inline-flex min-h-11 items-center rounded-full border border-border bg-card px-6 text-sm font-medium transition-colors hover:bg-accent"
-          href="/pricing"
-        >
-          See pricing
-        </Link>
+          <HomeProductPanel />
+        </div>
       </div>
-      <p className="mt-5 text-xs tracking-wide text-secondary-foreground uppercase">
-        Plans from $59 a month
-      </p>
+
+      <ul
+        className="yed-enter mt-16 grid border-y sm:grid-cols-3 md:mt-24"
+        style={
+          {
+            "--yed-delay": "420ms",
+            borderColor: "var(--yed-line)",
+          } as CSSProperties
+        }
+      >
+        {pillars.map((pillar, index) => (
+          <li
+            className="flex items-baseline gap-4 border-b py-5 last:border-b-0 sm:border-b-0 sm:border-l sm:px-6 sm:first:border-l-0 sm:first:pl-0"
+            key={pillar.label}
+            style={{ borderColor: "var(--yed-line)" }}
+          >
+            <span
+              aria-hidden="true"
+              className="yed-display text-sm"
+              style={{ color: "var(--yed-aluminum)" }}
+            >
+              0{index + 1}
+            </span>
+            <span>
+              <span className="block text-[0.7rem] font-medium tracking-[0.18em] text-secondary-foreground uppercase">
+                {pillar.label}
+              </span>
+              <span className="mt-1 block text-base font-medium">
+                {pillar.text}
+              </span>
+            </span>
+          </li>
+        ))}
+      </ul>
     </section>
   );
 }

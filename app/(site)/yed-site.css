@@ -1,0 +1,435 @@
+/* Yed public site: brand palette, editorial type and motion.
+   Scoped to the (site) layout wrapper (.yed-site) so the chat app is untouched. */
+
+@import "@fontsource/fraunces/latin-300.css";
+@import "@fontsource/fraunces/latin-400.css";
+@import "@fontsource/fraunces/latin-500.css";
+@import "@fontsource/fraunces/latin-400-italic.css";
+@import "@fontsource/inter/latin-400.css";
+@import "@fontsource/inter/latin-500.css";
+@import "@fontsource/inter/latin-600.css";
+
+.yed-site {
+  /* Brand colors */
+  --yed-alabaster: #f4f3ef;
+  --yed-obsidian: #18181b;
+  --yed-graphite: #3f3f46;
+  --yed-aluminum: #a1a1aa;
+
+  /* Map the shared tokens onto the brand palette (light, paper-first). */
+  --background: #f4f3ef;
+  --foreground: #18181b;
+  --card: #faf9f6;
+  --card-foreground: #18181b;
+  --popover: #faf9f6;
+  --popover-foreground: #18181b;
+  --primary: #18181b;
+  --primary-foreground: #f4f3ef;
+  --secondary: #ebeae5;
+  --secondary-foreground: #3f3f46;
+  --muted: #ebeae5;
+  --muted-foreground: #52525b;
+  --accent: #ebeae5;
+  --accent-foreground: #18181b;
+  --border: #d6d5cf;
+  --input: #d6d5cf;
+  --ring: #3f3f46;
+  --yed-accent: #18181b;
+
+  --yed-surface: #faf9f6;
+  --yed-rule: #a1a1aa;
+  --yed-line: #d6d5cf;
+  --yed-ease: cubic-bezier(0.22, 1, 0.36, 1);
+
+  --font-yed-display: "Fraunces", ui-serif, Georgia, "Times New Roman", serif;
+  --font-yed-sans: "Inter", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  font-family: var(--font-yed-sans);
+  font-feature-settings: "cv11", "ss01";
+  color: var(--foreground);
+
+  background: var(--background);
+}
+
+.dark .yed-site {
+  --background: #18181b;
+  --foreground: #f4f3ef;
+  --card: #202024;
+  --card-foreground: #f4f3ef;
+  --popover: #202024;
+  --popover-foreground: #f4f3ef;
+  --primary: #f4f3ef;
+  --primary-foreground: #18181b;
+  --secondary: #27272a;
+  --secondary-foreground: #d4d4d8;
+  --muted: #27272a;
+  --muted-foreground: #a1a1aa;
+  --accent: #27272a;
+  --accent-foreground: #f4f3ef;
+  --border: #3f3f46;
+  --input: #3f3f46;
+  --ring: #a1a1aa;
+  --yed-accent: #f4f3ef;
+  --yed-surface: #202024;
+  --yed-rule: #52525b;
+  --yed-line: #3f3f46;
+}
+
+/* Editorial display type */
+.yed-site .font-display,
+.yed-site .yed-display {
+  font-family: var(--font-yed-display);
+  font-variation-settings:
+    "SOFT" 0,
+    "WONK" 0;
+  font-weight: 400;
+  font-optical-sizing: auto;
+  letter-spacing: -0.025em;
+}
+
+.yed-site .yed-display em,
+.yed-site .font-display em {
+  font-style: italic;
+  font-weight: 400;
+}
+
+/* Small uppercase eyebrow with a rule line */
+.yed-site .yed-eyebrow {
+  display: inline-flex;
+  gap: 0.75rem;
+  align-items: center;
+  font-family: var(--font-yed-sans);
+  font-size: 0.72rem;
+  font-weight: 500;
+  color: var(--yed-graphite);
+  text-transform: uppercase;
+  letter-spacing: 0.2em;
+}
+.dark .yed-site .yed-eyebrow {
+  color: var(--yed-aluminum);
+}
+.yed-site .yed-eyebrow::before {
+  width: 1.75rem;
+  height: 1px;
+  content: "";
+  background: var(--yed-aluminum);
+}
+
+/* Buttons */
+.yed-site .yed-btn {
+  display: inline-flex;
+  gap: 0.5rem;
+  align-items: center;
+  justify-content: center;
+  min-height: 2.875rem;
+  padding-inline: 1.5rem;
+  font-size: 0.9rem;
+  font-weight: 500;
+  letter-spacing: -0.005em;
+  border-radius: 999px;
+  transition:
+    background-color 0.3s var(--yed-ease),
+    color 0.3s var(--yed-ease),
+    border-color 0.3s var(--yed-ease),
+    transform 0.3s var(--yed-ease),
+    box-shadow 0.3s var(--yed-ease);
+}
+.yed-site .yed-btn svg {
+  transition: transform 0.35s var(--yed-ease);
+}
+.yed-site .yed-btn:hover svg {
+  transform: translate(2px, -2px);
+}
+.yed-site .yed-btn-primary {
+  color: var(--yed-alabaster);
+  background: var(--yed-obsidian);
+  border: 1px solid var(--yed-obsidian);
+}
+.yed-site .yed-btn-primary:hover {
+  background: var(--yed-graphite);
+  border-color: var(--yed-graphite);
+  box-shadow: 0 10px 24px -14px rgb(24 24 27 / 0.55);
+}
+.dark .yed-site .yed-btn-primary {
+  color: var(--yed-obsidian);
+  background: var(--yed-alabaster);
+  border-color: var(--yed-alabaster);
+}
+.yed-site .yed-btn-ghost {
+  color: var(--foreground);
+  background: transparent;
+  border: 1px solid var(--yed-rule);
+}
+.yed-site .yed-btn-ghost:hover {
+  background: rgb(24 24 27 / 0.03);
+  border-color: var(--yed-obsidian);
+}
+.dark .yed-site .yed-btn-ghost:hover {
+  background: rgb(244 243 239 / 0.05);
+  border-color: var(--yed-alabaster);
+}
+.yed-site .yed-btn:focus-visible,
+.yed-site a:focus-visible,
+.yed-site summary:focus-visible {
+  outline: 2px solid var(--yed-obsidian);
+  outline-offset: 3px;
+}
+.dark .yed-site .yed-btn:focus-visible,
+.dark .yed-site a:focus-visible,
+.dark .yed-site summary:focus-visible {
+  outline-color: var(--yed-alabaster);
+}
+
+/* Inverted (obsidian) panels keep alabaster buttons legible */
+.yed-site .yed-invert {
+  color: var(--yed-alabaster);
+  background: var(--yed-obsidian);
+}
+.dark .yed-site .yed-invert {
+  background: #0f0f11;
+  border: 1px solid var(--yed-graphite);
+}
+.yed-site .yed-invert .yed-btn-primary {
+  color: var(--yed-obsidian);
+  background: var(--yed-alabaster);
+  border-color: var(--yed-alabaster);
+}
+.yed-site .yed-invert .yed-btn-primary:hover {
+  background: #ffffff;
+}
+.yed-site .yed-invert .yed-btn-ghost {
+  color: var(--yed-alabaster);
+  border-color: var(--yed-graphite);
+}
+.yed-site .yed-invert .yed-btn-ghost:hover {
+  background: rgb(244 243 239 / 0.06);
+  border-color: var(--yed-aluminum);
+}
+
+/* Header + footer refinements, shared by every public page */
+.yed-site .yed-header-bar {
+  background: rgb(244 243 239 / 0.82);
+  border-color: var(--yed-line);
+  box-shadow:
+    0 1px 0 rgb(255 255 255 / 0.6) inset,
+    0 8px 24px -18px rgb(24 24 27 / 0.35);
+}
+.dark .yed-site .yed-header-bar {
+  background: rgb(24 24 27 / 0.82);
+  box-shadow: 0 8px 24px -18px rgb(0 0 0 / 0.6);
+}
+.yed-site .yed-wordmark {
+  font-family: var(--font-yed-display);
+  font-size: 1.2rem;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+}
+.yed-site .landing-footer {
+  margin-top: 0;
+  border-top: 1px solid var(--yed-line);
+}
+.yed-site .landing-footer-heading {
+  font-size: 0.72rem;
+  font-weight: 500;
+  color: var(--yed-graphite);
+  text-transform: uppercase;
+  letter-spacing: 0.18em;
+}
+.dark .yed-site .landing-footer-heading {
+  color: var(--yed-aluminum);
+}
+.yed-site .landing-footer-meta {
+  padding-top: 1.25rem;
+  font-family: var(--font-yed-sans);
+  letter-spacing: 0.02em;
+  border-top: 1px solid var(--yed-line);
+}
+
+/* Logo: the monochrome mark, inverted on dark surfaces */
+.yed-site .yed-logo-mono {
+  display: block;
+}
+.dark .yed-site .yed-logo-mono {
+  filter: invert(1);
+}
+.yed-site .yed-invert .yed-logo-mono,
+.dark .yed-site .yed-invert .yed-logo-mono {
+  filter: invert(1);
+}
+
+/* Motion: hero entrance */
+@keyframes yed-rise {
+  from {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes yed-settle {
+  from {
+    transform: scale(1.05);
+  }
+  to {
+    transform: scale(1);
+  }
+}
+@keyframes yed-draw {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+@keyframes yed-grow-y {
+  from {
+    transform: scaleY(0);
+  }
+  to {
+    transform: scaleY(1);
+  }
+}
+@keyframes yed-fill {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+@keyframes yed-pulse {
+  0%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.45;
+    transform: scale(0.8);
+  }
+}
+
+.yed-site .yed-enter {
+  animation: yed-rise 0.9s var(--yed-ease) both;
+  animation-delay: var(--yed-delay, 0ms);
+}
+.yed-site .yed-settle {
+  animation: yed-settle 1.8s var(--yed-ease) both;
+}
+.yed-site .yed-draw {
+  transform-origin: left center;
+  animation: yed-draw 1.2s var(--yed-ease) both;
+  animation-delay: var(--yed-delay, 0ms);
+}
+.yed-site .yed-live-dot {
+  animation: yed-pulse 2.2s ease-in-out infinite;
+}
+.yed-site .yed-fill {
+  transform-origin: left center;
+  animation: yed-fill 1.6s var(--yed-ease) 0.6s both;
+}
+
+/* Scroll-linked reveals where the browser supports them (progressive enhancement). */
+@supports (animation-timeline: view()) {
+  .yed-site .yed-reveal {
+    animation: yed-rise linear both;
+    animation-timeline: view();
+    animation-range: entry 0% entry 42%;
+  }
+  .yed-site .yed-reveal-line {
+    transform-origin: left center;
+    animation: yed-draw linear both;
+    animation-timeline: view();
+    animation-range: entry 0% entry 60%;
+  }
+  .yed-site .yed-reveal-vline {
+    transform-origin: center top;
+    animation: yed-grow-y linear both;
+    animation-timeline: view();
+    animation-range: entry 0% cover 45%;
+  }
+}
+
+/* Hover lift for cards */
+.yed-site .yed-card {
+  transition:
+    transform 0.45s var(--yed-ease),
+    border-color 0.45s var(--yed-ease),
+    box-shadow 0.45s var(--yed-ease);
+}
+.yed-site .yed-card:hover {
+  border-color: var(--yed-rule);
+  box-shadow: 0 18px 40px -28px rgb(24 24 27 / 0.35);
+  transform: translateY(-3px);
+}
+
+/* FAQ */
+.yed-site details > summary {
+  transition: color 0.25s var(--yed-ease);
+}
+.yed-site details p {
+  animation: yed-rise 0.4s var(--yed-ease) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .yed-site *,
+  .yed-site *::before,
+  .yed-site *::after {
+    animation: none !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+  .yed-site .yed-card:hover,
+  .yed-site .yed-btn:hover svg {
+    transform: none;
+  }
+}
+
+/* Muted, near-monochrome washes for visual tiles only. */
+.yed-site .yed-wash {
+  background:
+    radial-gradient(120% 90% at 0% 0%, #e9e7e1 0%, transparent 60%),
+    radial-gradient(110% 100% at 100% 100%, #e3e2dd 0%, transparent 62%),
+    #ecebe6;
+}
+.yed-site .yed-wash-a {
+  background:
+    radial-gradient(90% 80% at 10% 0%, #eae8e2 0%, transparent 65%),
+    radial-gradient(90% 90% at 100% 100%, #dfded9 0%, transparent 60%), #e8e6e1;
+}
+.yed-site .yed-wash-b {
+  background:
+    radial-gradient(90% 80% at 100% 0%, #e4e3de 0%, transparent 65%),
+    radial-gradient(90% 90% at 0% 100%, #eae8e3 0%, transparent 60%), #e6e5e0;
+}
+.yed-site .yed-wash-c {
+  background:
+    radial-gradient(100% 90% at 0% 100%, #e2e1dc 0%, transparent 62%),
+    radial-gradient(80% 80% at 100% 0%, #ebe9e4 0%, transparent 60%), #e7e5e0;
+}
+.yed-site .yed-wash-d {
+  background:
+    radial-gradient(90% 90% at 100% 100%, #e9e7e2 0%, transparent 60%),
+    radial-gradient(90% 80% at 0% 0%, #e0dfda 0%, transparent 62%), #e5e4df;
+}
+.dark .yed-site .yed-wash,
+.dark .yed-site .yed-wash-a,
+.dark .yed-site .yed-wash-b,
+.dark .yed-site .yed-wash-c,
+.dark .yed-site .yed-wash-d {
+  background:
+    radial-gradient(100% 90% at 0% 0%, #2a2a2e 0%, transparent 60%),
+    radial-gradient(100% 90% at 100% 100%, #232327 0%, transparent 60%), #202024;
+}
+.yed-site .yed-glass {
+  background: rgb(250 249 246 / 0.78);
+  border-color: rgb(255 255 255 / 0.7);
+  box-shadow: 0 1px 0 rgb(255 255 255 / 0.6) inset;
+  backdrop-filter: blur(6px);
+}
+.dark .yed-site .yed-glass {
+  background: rgb(32 32 36 / 0.78);
+  border-color: rgb(255 255 255 / 0.08);
+}

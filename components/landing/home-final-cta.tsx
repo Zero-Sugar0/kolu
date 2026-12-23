@@ -6,34 +6,37 @@ export function HomeFinalCta() {
   return (
     <section
       aria-labelledby="final-cta-title"
-      className="mt-28 mb-20 flex flex-col items-center text-center"
+      className="yed-invert yed-reveal mt-24 mb-16 flex flex-col items-center rounded-[2rem] px-6 py-16 text-center md:mt-32 md:mb-20 md:py-24"
     >
-      <Image alt="" height={56} src="/yed-logo.png" width={56} />
-      <p className="mt-6 text-secondary-foreground">
-        Ready when your next goal is.{" "}
-        <Link
-          className="font-medium text-foreground underline decoration-yed-accent decoration-2 underline-offset-4 hover:no-underline"
-          href="/register"
-        >
-          Create an account
-        </Link>
+      <Image
+        alt=""
+        className="yed-logo-mono"
+        height={48}
+        src="/brand/yed-mono.svg"
+        width={48}
+      />
+      <p className="mt-8 text-sm" style={{ color: "var(--yed-aluminum)" }}>
+        The teammate your business has been missing.
       </p>
       <h2
-        className="font-display mt-6 text-balance text-5xl leading-[0.98] tracking-tight sm:text-7xl md:text-8xl"
+        className="yed-display mt-4 max-w-3xl text-balance text-5xl leading-[0.98] sm:text-7xl"
         id="final-cta-title"
       >
         Give it a goal.{" "}
-        <span className="text-muted-foreground">Let it run.</span>
+        <em style={{ color: "var(--yed-aluminum)" }}>Let it run.</em>
       </h2>
-      <p className="mt-6 max-w-md text-secondary-foreground">
-        Set the outcome, add the context, and Yed keeps working toward it.
+      <p className="mt-6 max-w-md text-pretty leading-relaxed text-[#d4d4d8]">
+        Set the outcome, add the rhythm, and Yed keeps the work moving while you
+        stay with your clients.
       </p>
-      <Link
-        className="mt-9 inline-flex min-h-11 items-center gap-2 rounded-full bg-foreground px-6 text-sm font-medium text-background transition-opacity hover:opacity-90"
-        href="/register"
-      >
-        Create your account <ArrowUpRightIcon aria-hidden="true" size={15} />
-      </Link>
+      <div className="mt-9 flex flex-wrap items-center justify-center gap-3">
+        <Link className="yed-btn yed-btn-primary" href="/register">
+          Create your account <ArrowUpRightIcon aria-hidden="true" size={15} />
+        </Link>
+        <Link className="yed-btn yed-btn-ghost" href="/product">
+          See how Yed works
+        </Link>
+      </div>
     </section>
   );
 }

@@ -4,39 +4,68 @@ import { plans } from "./plans";
 
 export function HomePricingStrip() {
   return (
-    <section aria-labelledby="home-pricing-title" className="mt-28 text-center">
-      <p className="text-xs font-medium tracking-[0.18em] text-secondary-foreground uppercase">
-        Plans
-      </p>
-      <h2
-        className="font-display mx-auto mt-4 max-w-3xl text-balance text-4xl leading-[1.02] tracking-tight sm:text-6xl"
-        id="home-pricing-title"
-      >
-        Start with the right amount of help.
-      </h2>
-      <p className="mx-auto mt-4 max-w-xl text-secondary-foreground">
-        Every plan includes the same teammate. Add capacity as your goals grow.
-      </p>
+    <section aria-labelledby="home-pricing-title" className="mt-24 md:mt-32">
+      <div className="yed-reveal grid gap-6 md:grid-cols-[1fr_1fr] md:items-end">
+        <div>
+          <p className="yed-eyebrow">Plans</p>
+          <h2
+            className="yed-display mt-6 text-balance text-4xl leading-[1.02] sm:text-6xl"
+            id="home-pricing-title"
+          >
+            Start with the right{" "}
+            <em className="text-secondary-foreground">amount of help.</em>
+          </h2>
+        </div>
+        <p className="max-w-md text-pretty leading-relaxed text-secondary-foreground md:justify-self-end">
+          Every plan includes the same teammate. Add capacity as your goals
+          grow.
+        </p>
+      </div>
 
-      <ul className="mt-12 grid gap-4 text-left md:grid-cols-3 md:items-end">
+      <ul className="mt-12 grid gap-4 md:grid-cols-3 md:items-stretch">
         {plans.map((plan) => (
           <li
-            className={`flex flex-col rounded-3xl p-7 ${
+            className={
               plan.featured
-                ? "bg-foreground text-background md:py-10"
-                : "bg-card shadow-card"
-            }`}
+                ? "yed-card yed-reveal yed-invert flex flex-col rounded-3xl border p-7"
+                : "yed-card yed-reveal flex flex-col rounded-3xl border p-7"
+            }
             key={plan.id}
+            style={{
+              background: plan.featured ? undefined : "var(--yed-surface)",
+              borderColor: plan.featured
+                ? "var(--yed-obsidian)"
+                : "var(--yed-line)",
+            }}
           >
-            <p className="text-sm font-medium">{plan.name}</p>
-            <p className="mt-4 flex items-baseline gap-1.5">
-              <span className="font-display text-5xl">{plan.price}</span>
+            <div className="flex items-center justify-between">
+              <p className="text-sm font-medium tracking-[0.14em] uppercase">
+                {plan.name}
+              </p>
+              {plan.featured ? (
+                <span
+                  className="rounded-full border px-2.5 py-0.5 text-[0.68rem] tracking-[0.12em] uppercase"
+                  style={{ borderColor: "var(--yed-graphite)" }}
+                >
+                  Popular
+                </span>
+              ) : null}
+            </div>
+            <p className="mt-6 flex items-baseline gap-1.5">
+              <span className="yed-display text-5xl">{plan.price}</span>
               <span className="text-sm opacity-70">/ month</span>
             </p>
-            <p className="mt-3 text-sm leading-relaxed opacity-80">
+            <p className="mt-3 text-sm leading-relaxed opacity-75">
               {plan.description}
             </p>
-            <ul className="mt-6 grid gap-2.5 text-sm">
+            <ul
+              className="mt-6 grid gap-2.5 border-t pt-6 text-sm"
+              style={{
+                borderColor: plan.featured
+                  ? "var(--yed-graphite)"
+                  : "var(--yed-line)",
+              }}
+            >
               <li className="flex items-center gap-2">
                 <CheckIcon aria-hidden="true" size={15} strokeWidth={2} />
                 {plan.calls} call minutes
@@ -55,10 +84,7 @@ export function HomePricingStrip() {
       </ul>
 
       <div className="mt-10 flex flex-col items-center gap-3">
-        <Link
-          className="inline-flex min-h-11 items-center gap-2 rounded-full border border-border bg-card px-6 text-sm font-medium transition-colors hover:bg-accent"
-          href="/pricing"
-        >
+        <Link className="yed-btn yed-btn-ghost" href="/pricing">
           See every plan <ArrowUpRightIcon aria-hidden="true" size={15} />
         </Link>
         <p className="text-xs text-secondary-foreground">

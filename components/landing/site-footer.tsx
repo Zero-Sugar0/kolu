@@ -34,14 +34,21 @@ export function SiteFooter() {
       <div className="landing-footer-main">
         <div className="landing-footer-brand">
           <Link aria-label="Yed home" className="landing-brand" href="/">
-            <Image alt="" height={32} src="/yed-logo.png" width={32} />
+            <Image
+              alt=""
+              className="yed-logo-mono"
+              height={30}
+              src="/brand/yed-mono.svg"
+              width={30}
+            />
             <span>
               Yed
               <span aria-hidden="true" className="landing-brand-dot" />
             </span>
           </Link>
           <p className="landing-footer-tagline">
-            Your business teammate, ready to help work move forward.
+            The teammate your business has been missing. It answers your phone,
+            joins your meetings, and keeps the work moving.
           </p>
         </div>
 
