@@ -1,5 +1,7 @@
 import { ArrowLeftIcon, ArrowUpRightIcon, CheckIcon } from "lucide-react";
+import Image from "next/image";
 import Link from "next/link";
+import type { CSSProperties } from "react";
 import { PlanCta } from "@/components/landing/plan-cta";
 import { plans } from "@/components/landing/plans";
 
@@ -19,41 +21,44 @@ const included = [
   "Web page data, plus Google and Bing search, maps and news",
 ];
 
+const delay = (ms: number) => ({ "--yed-delay": `${ms}ms` }) as CSSProperties;
+
 export function PricingPage() {
   return (
     <main className="yed-pricing" id="top">
       <div className="mx-auto w-full max-w-6xl px-5 md:px-8">
-        <section
-          aria-labelledby="pricing-title"
-          className="flex flex-col items-center pt-12 pb-10 text-center md:pt-20"
-        >
-          <Link
-            className="mb-8 inline-flex items-center gap-1.5 text-secondary-foreground text-sm transition-colors hover:text-foreground"
-            href="/"
-          >
+        <section aria-labelledby="pricing-title" className="pricing-intro">
+          <Link className="pricing-back-link yed-enter" href="/">
             <ArrowLeftIcon aria-hidden="true" size={14} /> Back to Yed
           </Link>
-          <p className="mb-5 text-xs uppercase tracking-wide text-secondary-foreground">
-            Clear plans. Room to grow.
-          </p>
-          <h1
-            className="font-display text-balance text-5xl leading-[0.98] tracking-tight sm:text-7xl md:text-8xl"
-            id="pricing-title"
-          >
-            Choose your
-            <span className="block text-muted-foreground">pace.</span>
-          </h1>
-          <p className="mt-6 max-w-xl text-pretty text-base leading-relaxed text-secondary-foreground sm:text-lg">
-            Start with the teammate your business needs today. Add more capacity
-            as your goals get bigger.
-          </p>
+          <div className="pricing-intro-grid">
+            <div>
+              <p className="yed-eyebrow yed-enter" style={delay(60)}>
+                Clear plans. Room to grow.
+              </p>
+              <h1
+                className="yed-display pricing-intro-title yed-enter"
+                id="pricing-title"
+                style={delay(140)}
+              >
+                Choose your <em>pace.</em>
+              </h1>
+            </div>
+            <p className="pricing-intro-copy yed-enter" style={delay(240)}>
+              Start with the teammate your business needs today. Add more
+              capacity as your goals get bigger.
+            </p>
+          </div>
         </section>
 
         <section aria-label="Monthly plans" className="pricing-plans">
-          {plans.map((plan) => (
+          {plans.map((plan, index) => (
             <article
-              className={`pricing-plan${plan.featured ? " pricing-plan-featured" : ""}`}
+              className={`pricing-plan yed-card yed-enter${
+                plan.featured ? " pricing-plan-featured yed-invert" : ""
+              }`}
               key={plan.name}
+              style={delay(320 + index * 110)}
             >
               <div className="pricing-plan-topline">
                 <p className="pricing-plan-name">{plan.name}</p>
@@ -62,15 +67,26 @@ export function PricingPage() {
                 ) : null}
               </div>
               <p className="pricing-plan-description">{plan.description}</p>
-              {plan.listPrice ? (
-                <p className="pricing-launch">
-                  <s>{plan.listPrice}</s> <span>launch price</span>
+
+              <div className="pricing-price-block">
+                <p
+                  aria-hidden={plan.listPrice ? undefined : true}
+                  className="pricing-launch"
+                >
+                  {plan.listPrice ? (
+                    <>
+                      <s>{plan.listPrice}</s> <span>launch price</span>
+                    </>
+                  ) : null}
                 </p>
-              ) : null}
-              <p className="pricing-price">
-                <strong>{plan.price}</strong>
-                <span>/ month</span>
-              </p>
+                <p className="pricing-price">
+                  <strong className="yed-display">{plan.price}</strong>
+                  <span>/ month</span>
+                </p>
+              </div>
+
+              <PlanCta plan={plan.id} />
+
               <ul className="pricing-allowance-list">
                 <li className="pricing-credit">
                   <strong>{plan.chatCredits.toLocaleString("en-US")}</strong>
@@ -121,7 +137,6 @@ export function PricingPage() {
                 Then $0.14 a minute for calls, $0.10 an hour for browser, and
                 $1.80 an hour for meetings.
               </p>
-              <PlanCta plan={plan.id} />
             </article>
           ))}
         </section>
@@ -147,29 +162,43 @@ export function PricingPage() {
         */}
 
         <section aria-labelledby="included-title" className="pricing-included">
-          <div>
-            <p className="landing-eyebrow font-mono">Every plan</p>
-            <h2 className="text-balance" id="included-title">
-              A teammate built to follow through.
+          <div className="pricing-included-head yed-reveal">
+            <p className="yed-eyebrow">Every plan</p>
+            <h2 className="yed-display text-balance" id="included-title">
+              A teammate built <em>to follow through.</em>
             </h2>
             <p className="pricing-included-copy">
               Yed works across the places where business happens, from the
               browser to live conversations and long-running missions.
             </p>
           </div>
-          <ul>
-            {included.map((item) => (
+          <ul className="pricing-included-list yed-reveal">
+            {included.map((item, index) => (
               <li key={item}>
-                <CheckIcon aria-hidden="true" size={16} strokeWidth={2} />
-                <span>{item}</span>
+                <span aria-hidden="true" className="pricing-included-index">
+                  {String(index + 1).padStart(2, "0")}
+                </span>
+                <span className="pricing-included-text">{item}</span>
+                <CheckIcon
+                  aria-hidden="true"
+                  className="pricing-included-check"
+                  size={15}
+                  strokeWidth={2}
+                />
               </li>
             ))}
           </ul>
         </section>
 
-        <aside className="pricing-credit-note">
+        <aside className="pricing-credit-note yed-reveal">
           <span aria-hidden="true" className="pricing-note-mark">
-            K
+            <Image
+              alt=""
+              className="yed-logo-mono"
+              height={22}
+              src="/brand/yed-mono.svg"
+              width={22}
+            />
           </span>
           <p>
             Calls after the included minutes are $0.14 a minute, browser time
@@ -180,7 +209,7 @@ export function PricingPage() {
             premium model 14, and Astra 27. Missions use chat credits too, at 12
             credits a cycle toward a goal you set.
           </p>
-          <Link href="/register">
+          <Link className="pricing-note-link" href="/register">
             Meet Yed <ArrowUpRightIcon aria-hidden="true" size={14} />
           </Link>
         </aside>
