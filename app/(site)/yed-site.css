@@ -433,3 +433,613 @@
   background: rgb(32 32 36 / 0.78);
   border-color: rgb(255 255 255 / 0.08);
 }
+
+/* ---------- Footer (shared by every public page) ---------- */
+.yed-site .yed-footer {
+  padding: 0 1.25rem 1.25rem;
+  margin-top: 0;
+}
+@media (min-width: 768px) {
+  .yed-site .yed-footer {
+    padding: 0 2rem 2rem;
+  }
+}
+.yed-site .yed-footer-inner {
+  max-width: 72rem;
+  margin-inline: auto;
+}
+.yed-site .yed-footer-panel {
+  position: relative;
+  padding: clamp(2rem, 4.5vw, 3.75rem) clamp(1.5rem, 4.5vw, 3.75rem) 0;
+  overflow: hidden;
+  border-radius: 2rem;
+}
+.yed-site .yed-footer-top {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1.75fr);
+  gap: clamp(2.5rem, 6vw, 5rem);
+  align-items: start;
+}
+.yed-site .yed-footer-brand {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+.yed-site .yed-footer-logo {
+  display: inline-flex;
+  gap: 0.6rem;
+  align-items: center;
+  color: var(--yed-alabaster);
+  text-decoration: none;
+}
+.yed-site .yed-footer-logo .yed-wordmark {
+  font-size: 1.45rem;
+}
+.yed-site .yed-footer-tagline {
+  max-width: 22rem;
+  margin: 1.25rem 0 0;
+  font-size: 0.95rem;
+  line-height: 1.65;
+  color: #c4c4ca;
+}
+.yed-site .yed-footer-cta {
+  margin-top: 1.75rem;
+}
+.yed-site .yed-footer-columns {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 2rem 1.5rem;
+}
+.yed-site .yed-footer-heading {
+  margin: 0 0 1.1rem;
+  font-size: 0.7rem;
+  font-weight: 500;
+  color: var(--yed-aluminum);
+  text-transform: uppercase;
+  letter-spacing: 0.2em;
+}
+.yed-site .yed-footer-nav {
+  display: grid;
+  gap: 0.8rem;
+  padding: 0;
+  margin: 0;
+  font-size: 0.925rem;
+  list-style: none;
+}
+.yed-site .yed-footer-nav a {
+  position: relative;
+  display: inline-block;
+  color: #e4e4e7;
+  text-decoration: none;
+  transition: color 0.3s var(--yed-ease);
+}
+.yed-site .yed-footer-nav a span {
+  display: inline-block;
+  transition: transform 0.35s var(--yed-ease);
+}
+.yed-site .yed-footer-nav a::after {
+  position: absolute;
+  right: 0;
+  bottom: -2px;
+  left: 0;
+  height: 1px;
+  content: "";
+  background: var(--yed-alabaster);
+  transform: scaleX(0);
+  transform-origin: left center;
+  transition: transform 0.4s var(--yed-ease);
+}
+.yed-site .yed-footer-nav a:hover {
+  color: #ffffff;
+}
+.yed-site .yed-footer-nav a:hover span {
+  transform: translateX(3px);
+}
+.yed-site .yed-footer-nav a:hover::after {
+  transform: scaleX(1);
+}
+.yed-site .yed-footer-wordmark {
+  margin-top: clamp(2.5rem, 5vw, 4rem);
+  margin-bottom: -0.08em;
+  font-size: clamp(6.5rem, 21vw, 17rem);
+  line-height: 0.78;
+  color: transparent;
+  letter-spacing: -0.05em;
+  user-select: none;
+  background: linear-gradient(
+    180deg,
+    rgb(244 243 239 / 0.16) 0%,
+    rgb(244 243 239 / 0.04) 100%
+  );
+  -webkit-background-clip: text;
+  background-clip: text;
+}
+.yed-site .yed-footer-wordmark-dot {
+  display: inline-block;
+  width: 0.11em;
+  height: 0.11em;
+  margin-left: 0.04em;
+  background: rgb(244 243 239 / 0.16);
+  border-radius: 999px;
+}
+.yed-site .yed-footer-meta {
+  position: relative;
+  display: flex;
+  gap: 1rem;
+  align-items: center;
+  justify-content: space-between;
+  padding-block: 1.25rem 1.5rem;
+  font-size: 0.8rem;
+  color: var(--yed-aluminum);
+  border-top: 1px solid rgb(244 243 239 / 0.12);
+}
+.yed-site .yed-footer-top-link {
+  display: inline-flex;
+  gap: 0.5rem;
+  align-items: center;
+  color: #d4d4d8;
+  text-decoration: none;
+  transition: color 0.3s var(--yed-ease);
+}
+.yed-site .yed-footer-top-link:hover {
+  color: #ffffff;
+}
+.yed-site .yed-footer-top-icon {
+  display: grid;
+  place-items: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  border: 1px solid var(--yed-graphite);
+  border-radius: 999px;
+  transition:
+    transform 0.35s var(--yed-ease),
+    border-color 0.35s var(--yed-ease);
+}
+.yed-site .yed-footer-top-link:hover .yed-footer-top-icon {
+  border-color: var(--yed-aluminum);
+  transform: translateY(-2px);
+}
+.yed-site .yed-footer a:focus-visible {
+  outline-color: var(--yed-alabaster);
+}
+@media (max-width: 860px) {
+  .yed-site .yed-footer-top {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 520px) {
+  .yed-site .yed-footer-panel {
+    border-radius: 1.5rem;
+  }
+  .yed-site .yed-footer-columns {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 2rem 1.25rem;
+  }
+  .yed-site .yed-footer-meta {
+    flex-wrap: wrap;
+  }
+}
+
+/* ---------- Pricing page ---------- */
+.yed-site .yed-pricing {
+  --background: var(--yed-alabaster);
+  color: var(--foreground);
+  background: transparent;
+}
+.yed-site .pricing-intro {
+  align-items: stretch;
+  padding-block: clamp(2.5rem, 5vw, 4.5rem) clamp(2.5rem, 5vw, 4rem);
+  text-align: left;
+}
+.yed-site .pricing-back-link {
+  display: inline-flex;
+  gap: 0.4rem;
+  align-items: center;
+  margin-bottom: clamp(2rem, 4vw, 3rem);
+  font-size: 0.85rem;
+  color: var(--muted-foreground);
+  text-decoration: none;
+  transition: color 0.3s var(--yed-ease);
+}
+.yed-site .pricing-back-link svg {
+  transition: transform 0.35s var(--yed-ease);
+}
+.yed-site .pricing-back-link:hover {
+  color: var(--foreground);
+}
+.yed-site .pricing-back-link:hover svg {
+  transform: translateX(-3px);
+}
+.yed-site .pricing-intro-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+  gap: 1.5rem clamp(2rem, 6vw, 5rem);
+  align-items: end;
+}
+.yed-site .pricing-intro-title {
+  margin: 1.5rem 0 0;
+  font-size: clamp(3.2rem, 7.5vw, 6.25rem);
+  line-height: 0.96;
+  letter-spacing: -0.035em;
+}
+.yed-site .pricing-intro-title em {
+  color: var(--muted-foreground);
+}
+.yed-site .pricing-intro-copy {
+  max-width: 26rem;
+  margin: 0 0 0.6rem;
+  font-size: clamp(1rem, 1.3vw, 1.125rem);
+  line-height: 1.65;
+  color: var(--secondary-foreground);
+}
+@media (max-width: 767px) {
+  .yed-site .pricing-intro-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .yed-site .pricing-intro-copy {
+    margin-bottom: 0;
+  }
+}
+
+.yed-site .pricing-plans {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1rem;
+  align-items: stretch;
+  padding-bottom: clamp(4rem, 8vw, 6.5rem);
+}
+.yed-site .pricing-plan {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: clamp(1.5rem, 2.2vw, 2rem);
+  background: var(--yed-surface);
+  border: 1px solid var(--yed-line);
+  border-radius: 1.5rem;
+}
+.yed-site .pricing-plan-featured {
+  color: var(--yed-alabaster);
+  background: var(--yed-obsidian);
+  border-color: var(--yed-obsidian);
+  box-shadow: 0 30px 60px -40px rgb(24 24 27 / 0.6);
+}
+.dark .yed-site .pricing-plan-featured {
+  background: #0f0f11;
+  border-color: var(--yed-graphite);
+}
+.yed-site .pricing-plan-topline {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 1.6rem;
+}
+.yed-site .pricing-plan-name {
+  margin: 0;
+  font-size: 0.8rem;
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 0.18em;
+}
+.yed-site .pricing-popular {
+  padding: 0.28rem 0.65rem;
+  font-size: 0.66rem;
+  font-weight: 500;
+  color: var(--yed-alabaster);
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  white-space: nowrap;
+  border: 1px solid var(--yed-graphite);
+  border-radius: 999px;
+}
+.yed-site .pricing-plan-description {
+  min-height: 2.9rem;
+  margin: 0.9rem 0 0;
+  font-size: 0.9rem;
+  line-height: 1.6;
+  color: var(--muted-foreground);
+}
+.yed-site .pricing-plan-featured .pricing-plan-description {
+  color: #c4c4ca;
+}
+.yed-site .pricing-price-block {
+  padding-top: 1.5rem;
+  margin-top: 1.5rem;
+  border-top: 1px solid var(--yed-line);
+}
+.yed-site .pricing-plan-featured .pricing-price-block {
+  border-top-color: rgb(244 243 239 / 0.14);
+}
+.yed-site .pricing-launch {
+  display: flex;
+  gap: 0.45rem;
+  align-items: baseline;
+  min-height: 1.25rem;
+  margin: 0;
+  font-size: 0.9rem;
+  color: var(--muted-foreground);
+}
+.yed-site .pricing-plan .pricing-launch span {
+  font-size: 0.68rem;
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+}
+.yed-site .pricing-price {
+  display: flex;
+  gap: 0.45rem;
+  align-items: baseline;
+  margin: 0.35rem 0 0;
+}
+.yed-site .pricing-price strong {
+  font-size: clamp(3rem, 4.2vw, 3.75rem);
+  font-weight: 400;
+  line-height: 1;
+  letter-spacing: -0.04em;
+}
+.yed-site .pricing-plan .pricing-price span {
+  font-size: 0.85rem;
+  color: var(--muted-foreground);
+}
+.yed-site .pricing-plan.pricing-plan-featured .pricing-price span,
+.yed-site .pricing-plan-featured .pricing-launch {
+  color: var(--yed-aluminum);
+}
+.yed-site .yed-pricing .pricing-plan-cta {
+  display: inline-flex;
+  gap: 0.5rem;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 2.875rem;
+  padding: 0.5rem 1.25rem;
+  margin-top: 1.5rem;
+  font-size: 0.9rem;
+  font-weight: 500;
+  color: var(--foreground);
+  cursor: pointer;
+  background: transparent;
+  border: 1px solid var(--yed-rule);
+  border-radius: 999px;
+  transition:
+    background-color 0.3s var(--yed-ease),
+    color 0.3s var(--yed-ease),
+    border-color 0.3s var(--yed-ease),
+    box-shadow 0.3s var(--yed-ease);
+}
+.yed-site .yed-pricing .pricing-plan-cta:hover {
+  background: rgb(24 24 27 / 0.03);
+  border-color: var(--yed-obsidian);
+}
+.yed-site .yed-pricing .pricing-plan-featured .pricing-plan-cta {
+  color: var(--yed-obsidian);
+  background: var(--yed-alabaster);
+  border-color: var(--yed-alabaster);
+}
+.yed-site .yed-pricing .pricing-plan-featured .pricing-plan-cta:hover {
+  background: #ffffff;
+  box-shadow: 0 10px 24px -14px rgb(0 0 0 / 0.6);
+}
+.yed-site .yed-pricing .pricing-plan-cta:disabled {
+  cursor: progress;
+  opacity: 0.7;
+}
+.yed-site .yed-pricing .pricing-plan-cta svg {
+  transition: transform 0.35s var(--yed-ease);
+}
+.yed-site .yed-pricing .pricing-plan-cta:hover svg {
+  transform: translate(2px, -2px);
+}
+.yed-site .yed-pricing .pricing-plan-cta:focus-visible {
+  outline: 2px solid var(--yed-obsidian);
+  outline-offset: 3px;
+}
+.yed-site .yed-pricing .pricing-plan-featured .pricing-plan-cta:focus-visible {
+  outline-color: var(--yed-alabaster);
+}
+.yed-site .pricing-allowance-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  padding: 0;
+  margin: 1.75rem 0 0;
+  list-style: none;
+  border-top: 1px solid var(--yed-line);
+}
+.yed-site .pricing-plan-featured .pricing-allowance-list {
+  border-top-color: rgb(244 243 239 / 0.14);
+}
+.yed-site .pricing-credit,
+.yed-site .pricing-allowance-list .pricing-credit {
+  display: flex;
+  gap: 1rem;
+  align-items: baseline;
+  justify-content: space-between;
+  min-height: 0;
+  padding: 0.62rem 0;
+  margin: 0;
+  font-size: 0.86rem;
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid var(--yed-line);
+  border-radius: 0;
+}
+.yed-site .pricing-plan-featured .pricing-credit {
+  border-bottom-color: rgb(244 243 239 / 0.1);
+}
+.yed-site .pricing-credit strong {
+  flex: none;
+  font-size: 0.9rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
+}
+.yed-site .pricing-allowance-list .pricing-credit > span {
+  color: var(--muted-foreground);
+  text-align: right;
+}
+.yed-site
+  .pricing-plan-featured
+  .pricing-allowance-list
+  .pricing-credit
+  > span {
+  color: var(--yed-aluminum);
+}
+.yed-site .pricing-overage {
+  margin: 1rem 0 0;
+  font-size: 0.76rem;
+  line-height: 1.55;
+  color: var(--muted-foreground);
+}
+.yed-site .pricing-plan-featured .pricing-overage {
+  color: var(--yed-aluminum);
+}
+@media (max-width: 960px) {
+  .yed-site .pricing-plans {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1rem;
+    max-width: 34rem;
+    margin-inline: auto;
+  }
+  .yed-site .pricing-plan-description {
+    min-height: 0;
+  }
+}
+
+.yed-site .pricing-included {
+  display: grid;
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+  gap: clamp(2rem, 6vw, 5rem);
+  padding-block: clamp(3rem, 6vw, 5rem);
+  border-top: 1px solid var(--yed-line);
+}
+.yed-site .pricing-included-head h2 {
+  max-width: 12ch;
+  margin: 1.5rem 0 0;
+  font-size: clamp(2.4rem, 4.6vw, 3.75rem);
+  line-height: 1.02;
+}
+.yed-site .pricing-included-head h2 em {
+  color: var(--muted-foreground);
+}
+.yed-site .pricing-included-copy {
+  max-width: 24rem;
+  margin: 1.25rem 0 0;
+  font-size: 1rem;
+  line-height: 1.65;
+  color: var(--secondary-foreground);
+}
+.yed-site .pricing-included-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+  border-top: 1px solid var(--yed-line);
+}
+.yed-site .pricing-included-list li {
+  display: grid;
+  grid-template-columns: 2.25rem minmax(0, 1fr) auto;
+  gap: 0.75rem;
+  align-items: center;
+  padding: 0.85rem 0.25rem;
+  font-size: 0.925rem;
+  color: var(--foreground);
+  border-bottom: 1px solid var(--yed-line);
+  transition: padding-left 0.35s var(--yed-ease);
+}
+.yed-site .pricing-included-list li:hover {
+  padding-left: 0.6rem;
+}
+.yed-site .pricing-included-index {
+  font-size: 0.72rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--yed-aluminum);
+  letter-spacing: 0.08em;
+}
+.yed-site .pricing-included-text {
+  line-height: 1.5;
+}
+.yed-site .yed-pricing .pricing-included-check {
+  margin: 0;
+  color: var(--yed-graphite);
+}
+.dark .yed-site .yed-pricing .pricing-included-check {
+  color: var(--yed-aluminum);
+}
+@media (max-width: 767px) {
+  .yed-site .pricing-included {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.yed-site .pricing-credit-note {
+  display: flex;
+  gap: 1.25rem;
+  align-items: center;
+  padding: clamp(1.25rem, 2.5vw, 1.75rem);
+  margin-bottom: clamp(3rem, 6vw, 5rem);
+  background: var(--yed-surface);
+  border: 1px solid var(--yed-line);
+  border-radius: 1.25rem;
+}
+.yed-site .pricing-note-mark {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  background: var(--background);
+  border: 1px solid var(--yed-line);
+  border-radius: 0.85rem;
+}
+.yed-site .pricing-credit-note p {
+  flex: 1;
+  margin: 0;
+  font-size: 0.82rem;
+  line-height: 1.65;
+  color: var(--muted-foreground);
+}
+.yed-site .pricing-note-link {
+  display: inline-flex;
+  flex: none;
+  gap: 0.35rem;
+  align-items: center;
+  font-size: 0.85rem;
+  font-weight: 500;
+  color: var(--foreground);
+  white-space: nowrap;
+  text-decoration: none;
+}
+.yed-site .pricing-note-link svg {
+  transition: transform 0.35s var(--yed-ease);
+}
+.yed-site .pricing-note-link:hover svg {
+  transform: translate(2px, -2px);
+}
+@media (max-width: 767px) {
+  .yed-site .pricing-credit-note {
+    flex-wrap: wrap;
+    align-items: flex-start;
+  }
+  .yed-site .pricing-credit-note p {
+    flex-basis: calc(100% - 4rem);
+  }
+  .yed-site .pricing-note-link {
+    margin-left: 4rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .yed-site .yed-footer-nav a:hover span,
+  .yed-site .yed-footer-top-link:hover .yed-footer-top-icon,
+  .yed-site .pricing-back-link:hover svg,
+  .yed-site .yed-pricing .pricing-plan-cta:hover svg,
+  .yed-site .pricing-note-link:hover svg {
+    transform: none;
+  }
+  .yed-site .pricing-included-list li:hover {
+    padding-left: 0.25rem;
+  }
+}
