@@ -1,18 +1,14 @@
 "use client";
 
 import {
-  BlocksIcon,
   ChevronDownIcon,
   CircleAlertIcon,
   CircleCheckIcon,
   CircleIcon,
-  ClockIcon,
-  FileTextIcon,
-  HistoryIcon,
   LoaderCircleIcon,
-  TerminalIcon,
 } from "lucide-react";
 import { useMemo, useState } from "react";
+import { iconForTool } from "@/components/ai-elements/tool";
 import { CodeBlock, CodeBlockContent } from "@/components/ui/code-block";
 import {
   Trace,
@@ -368,21 +364,8 @@ export function approvalLabel(part: AnyToolPart) {
   return copy.meta ? `${copy.running} · ${copy.meta}` : copy.running;
 }
 
-function iconFor(name: string) {
-  if (name.startsWith("sandbox")) {
-    return TerminalIcon;
-  }
-  if (name.startsWith("timer")) {
-    return ClockIcon;
-  }
-  if (name.includes("File") || name.includes("Memory")) {
-    return FileTextIcon;
-  }
-  if (name.startsWith("conversation")) {
-    return HistoryIcon;
-  }
-  return BlocksIcon;
-}
+// Each tool gets its own icon from the shared tool icon map.
+const iconFor = iconForTool;
 
 // Reads one tool part into a step: its status, a short message on failure,
 // and any output worth showing (command output, file contents).
