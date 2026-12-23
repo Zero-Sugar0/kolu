@@ -118,7 +118,7 @@ export function PricingPage() {
                 </li>
               </ul>
               <p className="pricing-overage">
-                Then $0.10 a minute for calls, $0.10 an hour for browser, and
+                Then $0.14 a minute for calls, $0.10 an hour for browser, and
                 $1.80 an hour for meetings.
               </p>
               <PlanCta plan={plan.id} />
@@ -172,7 +172,7 @@ export function PricingPage() {
             K
           </span>
           <p>
-            Calls after the included minutes are $0.10 a minute, browser time
+            Calls after the included minutes are $0.14 a minute, browser time
             after the included credit is $0.10 an hour, and meeting time after
             the included hours is $1.80 an hour. Meeting time is 2 hours on
             Starter, 6 on Growth, and 12 on Business. Chat credits reset each

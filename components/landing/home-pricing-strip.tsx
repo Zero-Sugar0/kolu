@@ -62,7 +62,7 @@ export function HomePricingStrip() {
           See every plan <ArrowUpRightIcon aria-hidden="true" size={15} />
         </Link>
         <p className="text-xs text-secondary-foreground">
-          Calls beyond the included minutes are $0.10 a minute.
+          Calls beyond the included minutes are $0.14 a minute.
         </p>
       </div>
     </section>

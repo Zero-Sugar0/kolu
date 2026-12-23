@@ -34,7 +34,7 @@ const faqs = [
   },
   {
     answer:
-      "Plans start at $59 a month for Starter, $199 for Growth, and $449 for Business. Each plan includes browser credit, call minutes, meeting hours, and mission cycles. Calls beyond the included minutes are billed at $0.10 a minute.",
+      "Plans start at $59 a month for Starter, $199 for Growth, and $449 for Business. Each plan includes browser credit, call minutes, meeting hours, and mission cycles. Calls beyond the included minutes are billed at $0.14 a minute.",
     question: "How is pricing structured?",
   },
   {

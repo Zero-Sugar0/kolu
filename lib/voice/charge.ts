@@ -33,7 +33,7 @@ async function includedMinutesUsed(userId: string, now: Date) {
 }
 
 // Counts a finished call. Minutes inside the plan stay included. Minutes past
-// it are recorded at $0.10 each. Until a subscription is stored on the account,
+// it are recorded at $0.14 each. Until a subscription is stored on the account,
 // the included amount is the Starter credit.
 export async function recordCallMinutes(userId: string, minutes: number) {
   if (!(minutes > 0)) {
