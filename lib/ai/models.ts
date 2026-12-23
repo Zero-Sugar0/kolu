@@ -148,6 +148,7 @@ export const chatModels: ChatModel[] = [
     name: "GPT OSS 120B",
     provider: "openai",
     reasoningEffort: "low",
+    tier: "cheap",
   },
   {
     description: "Compact open-source reasoning fallback model",
@@ -156,6 +157,7 @@ export const chatModels: ChatModel[] = [
     name: "GPT OSS 20B",
     provider: "openai",
     reasoningEffort: "low",
+    tier: "cheap",
   },
   {
     description:
