@@ -8,6 +8,7 @@ import {
   SquareIcon,
 } from "lucide-react";
 import type { CSSProperties, ReactNode } from "react";
+import { EyebrowSymbol } from "@/components/landing/home-visuals";
 
 const meetingApps = [
   "Zoom",
@@ -91,7 +92,10 @@ export function HomeBento() {
     >
       <div className="yed-reveal grid gap-6 md:grid-cols-[1fr_1fr] md:items-end">
         <div>
-          <p className="yed-eyebrow">What Yed does, day to day</p>
+          <p className="yed-eyebrow">
+            What Yed does, day to day
+            <EyebrowSymbol variant="wave" />
+          </p>
           <h2
             className="yed-display mt-6 text-balance text-4xl leading-[1.02] sm:text-6xl"
             id="bento-title"

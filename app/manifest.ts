@@ -2,7 +2,7 @@ import type { MetadataRoute } from "next";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    background_color: "#ffffff",
+    background_color: "#f4f3ef",
     description:
       "Yed is your business teammate: it plans, remembers, researches and gets work done with you.",
     display: "standalone",
@@ -17,6 +17,6 @@ export default function manifest(): MetadataRoute.Manifest {
     name: "Yed — Business teammate",
     short_name: "Yed",
     start_url: "/chat",
-    theme_color: "#ffffff",
+    theme_color: "#f4f3ef",
   };
 }
