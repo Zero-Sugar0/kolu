@@ -34,7 +34,7 @@ const faqs = [
   },
   {
     answer:
-      "Plans start at $59 a month for Starter, $199 for Growth, and $449 for Business. Calls beyond the included minutes are billed at $0.14 a minute.",
+      "Plans start at $299 a month for Starter, $699 for Growth, and $1,999 for Business. Calls beyond the included minutes are billed at $0.14 a minute.",
     question: "How is pricing structured?",
   },
   {

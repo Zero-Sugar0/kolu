@@ -122,7 +122,7 @@ export function UsageSummary({
             <span className="font-semibold text-xl tabular-nums">
               {usd(credit.estimatedCostUsd)}
               <span className="ml-1 font-normal text-muted-foreground text-xs">
-                of {usd(CATALOG_CREDIT_USD)}
+                of {usd(CATALOG_CREDIT_USD[plan ?? "starter"])}
               </span>
             </span>
             <span className="text-muted-foreground text-xs">

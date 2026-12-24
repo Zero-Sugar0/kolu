@@ -6,9 +6,9 @@ import type { PlanId } from "@/lib/billing/plans";
 // A model with no tier is not on any plan (default deny).
 
 export const PLAN_CREDITS: Record<PlanId, number> = {
-  business: 5000,
-  growth: 2000,
-  starter: 800,
+  business: 10_000,
+  growth: 5000,
+  starter: 2000,
 };
 
 // Missions are charged per model step, at the mission model's tier, the same as chat.
