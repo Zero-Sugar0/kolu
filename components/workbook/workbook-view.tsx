@@ -299,7 +299,7 @@ function PlansList({ plans }: { plans: PlanView[] }) {
                     className={cn(
                       "min-w-0 flex-1",
                       step.status === "done" &&
-                        "text-muted-foreground line-through"
+                        "text-muted-foreground [&_*]:line-through"
                     )}
                   >
                     {step.title}
@@ -363,6 +363,7 @@ function MemoryList({ memory }: { memory: MemoryView[] }) {
 // memory is not removed by accident.
 function MemoryCard({ item }: { item: MemoryView }) {
   const router = useRouter();
+
   const [confirming, setConfirming] = useState(false);
   const [deleting, setDeleting] = useState(false);
 
@@ -539,6 +540,17 @@ export function WorkbookView({
   reminders?: ReminderView[];
   tasks: TaskView[];
 }) {
+  const router = useRouter();
+
+  // While the plans tab is open, reload its data every few seconds, so an agent working on a mission
+  // shows each step as it is completed, not only after a manual refresh.
+  useEffect(() => {
+    if (activeTab !== "plans") {
+      return;
+    }
+    const timer = window.setInterval(() => router.refresh(), 8000);
+    return () => window.clearInterval(timer);
+  }, [activeTab, router]);
   return (
     <div className="mx-auto flex w-full min-w-0 max-w-6xl flex-col gap-4 px-3 py-4 sm:gap-5 sm:px-6 sm:py-6">
       <header className="flex items-start gap-3">

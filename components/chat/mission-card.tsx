@@ -193,13 +193,17 @@ export function MissionCard({
         <ol className="flex max-h-48 min-w-0 flex-col gap-1 overflow-y-auto border-border/60 border-t pt-2.5">
           {card.steps.map((step) => (
             <li
-              className={`flex min-w-0 items-start gap-2 text-sm leading-snug ${step.status === "done" ? "text-muted-foreground line-through" : ""}`}
+              className="flex min-w-0 items-start gap-2 text-sm leading-snug"
               key={step.position}
             >
               <span className="mt-[3px] shrink-0">
                 <StepIcon status={step.status} />
               </span>
-              <Markdown className="min-w-0 flex-1">{step.title}</Markdown>
+              <Markdown
+                className={`min-w-0 flex-1 ${step.status === "done" ? "text-muted-foreground [&_*]:line-through" : ""}`}
+              >
+                {step.title}
+              </Markdown>
             </li>
           ))}
         </ol>
