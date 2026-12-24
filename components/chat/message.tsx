@@ -337,38 +337,10 @@ const PurePreviewMessage = ({
     }
 
     if (type === "tool-askQuestionnaire") {
-      // Checked before it is drawn: a call the model sent badly shows a note, never the whole page.
-      const checked = questionnaireInputSchema.safeParse(part.input);
-      if (part.state === "output-available") {
-        const output = part.output as { answers?: QuestionAnswer[] } | null;
-        return (
-          <div className="w-full min-w-0 max-w-full" key={part.toolCallId}>
-            <AnsweredQuestionnaire
-              answers={Array.isArray(output?.answers) ? output.answers : []}
-              title={checked.success ? checked.data.title : undefined}
-            />
-          </div>
-        );
-      }
-      if (part.state === "input-streaming") {
-        return null;
-      }
-      if (part.state === "input-available" && checked.success) {
-        return (
-          <div className="w-full min-w-0 max-w-full" key={part.toolCallId}>
-            <PendingQuestionnaire
-              addToolResult={addToolResult}
-              questions={checked.data.questions}
-              title={checked.data.title}
-              toolCallId={part.toolCallId}
-            />
-          </div>
-        );
-      }
       return (
-        <p className="text-muted-foreground text-sm" key={part.toolCallId}>
-          The agent&apos;s questions could not be shown.
-        </p>
+        <RenderBoundary key={part.toolCallId} label="The agent's questions">
+          <QuestionnairePart addToolResult={addToolResult} part={part} />
+        </RenderBoundary>
       );
     }
 
@@ -801,3 +773,47 @@ export const ThinkingMessage = () => (
     </div>
   </div>
 );
+
+// The agent's questionnaire, drawn from its call. Each state has its own view, and a call the model sent
+// badly is a note, never a crash. Wrapped in a boundary by the caller.
+function QuestionnairePart({
+  addToolResult,
+  part,
+}: {
+  addToolResult: UseChatHelpers<ChatMessage>["addToolResult"];
+  part: AnyToolPart;
+}) {
+  // Checked before it is drawn: a call the model sent badly shows a note, never the whole page.
+  const checked = questionnaireInputSchema.safeParse(part.input);
+  if (part.state === "output-available") {
+    const output = part.output as { answers?: QuestionAnswer[] } | null;
+    return (
+      <div className="w-full min-w-0 max-w-full" key={part.toolCallId}>
+        <AnsweredQuestionnaire
+          answers={Array.isArray(output?.answers) ? output.answers : []}
+          title={checked.success ? checked.data.title : undefined}
+        />
+      </div>
+    );
+  }
+  if (part.state === "input-streaming") {
+    return null;
+  }
+  if (part.state === "input-available" && checked.success) {
+    return (
+      <div className="w-full min-w-0 max-w-full" key={part.toolCallId}>
+        <PendingQuestionnaire
+          addToolResult={addToolResult}
+          questions={checked.data.questions}
+          title={checked.data.title}
+          toolCallId={part.toolCallId}
+        />
+      </div>
+    );
+  }
+  return (
+    <p className="text-muted-foreground text-sm" key={part.toolCallId}>
+      The agent&apos;s questions could not be shown.
+    </p>
+  );
+}
