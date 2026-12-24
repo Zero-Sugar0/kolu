@@ -55,6 +55,7 @@ export async function runFollowupStep(
         action: step.action,
         missionId: null,
         payload: step.payload,
+        reason: "A follow-up you asked to be sent later is due now.",
         summary: step.summary,
         userId,
       });

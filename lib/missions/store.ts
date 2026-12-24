@@ -25,6 +25,7 @@ import {
   missionEvent,
 } from "@/lib/db/schema";
 import {
+  APPROVAL_TTL_MS,
   type ApprovalDecision,
   canTransition,
   DEFAULT_MISSION_RULES,
@@ -225,6 +226,8 @@ export async function listMissionEvents(
 
 export async function createApproval(input: {
   action: MissionAction;
+  // Why the owner is being asked. Required, and shown on every surface.
+  reason: string;
   // Null for an approval the agent requests outside any mission.
   missionId: string | null;
   // A retried cycle asks for the same approval again. With a key, the approval already
@@ -249,14 +252,20 @@ export async function createApproval(input: {
       return existing;
     }
   }
+  const reason = input.reason.trim().slice(0, 500);
+  if (!reason) {
+    throw new Error("An approval needs a reason.");
+  }
   const [row] = await db
     .insert(missionApproval)
     .values({
       action: input.action,
+      expiresAt: new Date(Date.now() + APPROVAL_TTL_MS),
       missionId: input.missionId,
       payload: input.idempotencyKey
         ? { ...input.payload, idempotencyKey: input.idempotencyKey }
         : (input.payload ?? null),
+      reason,
       summary: input.summary.slice(0, 2000),
       userId: input.userId,
     })
@@ -267,6 +276,15 @@ export async function createApproval(input: {
     .then((m) => m.postApprovalCard(row))
     .catch(() => undefined);
   return row;
+}
+
+export async function markApprovalReminded(id: string) {
+  await db
+    .update(missionApproval)
+    .set({ remindedAt: new Date() })
+    .where(
+      and(eq(missionApproval.id, id), eq(missionApproval.status, "pending"))
+    );
 }
 
 export async function getApproval(

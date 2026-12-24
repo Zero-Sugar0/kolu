@@ -950,11 +950,19 @@ export const missionApproval = pgTable(
       .defaultNow(),
     decidedAt: timestamp("decidedAt", { withTimezone: true }),
     decisionNote: text("decisionNote"),
+    // When the approval stops waiting. Null on rows made before this column existed,
+    // which keep the old 7-day limit.
+    expiresAt: timestamp("expiresAt", { withTimezone: true }),
     id: uuid("id").primaryKey().notNull().defaultRandom(),
     missionId: uuid("missionId").references(() => mission.id, {
       onDelete: "cascade",
     }),
     payload: json("payload").$type<Record<string, unknown>>(),
+    // Why the owner is being asked. Required for new approvals; null only on rows made
+    // before this column existed.
+    reason: text("reason"),
+    // Last time the owner was reminded, so reminders can be counted.
+    remindedAt: timestamp("remindedAt", { withTimezone: true }),
     // "sending" is set before an approved action is sent, so a repeated run cannot
     // send it again. "sent", "failed" and "unknown" record the outcome.
     status: varchar("status", {

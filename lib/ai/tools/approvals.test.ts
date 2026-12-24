@@ -18,12 +18,23 @@ describe("approvalRequest", () => {
       assert.equal(
         schema?.safeParse({
           action,
+          reason: "The owner has to approve this before it happens.",
           summary: "Describe the action for the owner.",
         }).success,
         true,
         action
       );
     }
+  });
+
+  it("refuses an approval with no reason", () => {
+    assert.equal(
+      schema?.safeParse({
+        action: "pay",
+        summary: "Pay the invoice for the design work.",
+      }).success,
+      false
+    );
   });
 
   it("refuses an unknown action", () => {

@@ -238,6 +238,38 @@ export function isQuietHour(hour: number, quiet: QuietHours | null): boolean {
   return hour >= startHour || hour < endHour;
 }
 
+// How long an approval waits for the owner, and how often it reminds them.
+export const APPROVAL_TTL_MS = 24 * 60 * 60 * 1000;
+export const APPROVAL_REMINDER_MS = 15 * 60 * 1000;
+// Rows made before expiresAt existed keep the old 7-day limit.
+const LEGACY_APPROVAL_MS = 7 * 24 * 60 * 60 * 1000;
+
+export function approvalDeadline(row: {
+  createdAt: Date;
+  expiresAt: Date | null;
+}): Date {
+  return (
+    row.expiresAt ?? new Date(row.createdAt.getTime() + LEGACY_APPROVAL_MS)
+  );
+}
+
+// Minutes to wait before the next check, or expired once the deadline has passed.
+// A wait is at most one reminder interval, so the owner is reminded on schedule.
+export function nextApprovalWait(
+  nowMs: number,
+  deadlineMs: number
+): { expired: true } | { expired: false; waitMinutes: number } {
+  const remainingMs = deadlineMs - nowMs;
+  if (remainingMs <= 0) {
+    return { expired: true };
+  }
+  const waitMs = Math.min(APPROVAL_REMINDER_MS, remainingMs);
+  return {
+    expired: false,
+    waitMinutes: Math.max(1, Math.ceil(waitMs / 60_000)),
+  };
+}
+
 export function missionSignalToken(missionId: string): string {
   return `mission-${missionId}-signal`;
 }

@@ -11,6 +11,7 @@ import { fetcher } from "@/lib/utils";
 type ApprovalStatus = {
   action: string;
   id: string;
+  reason: string | null;
   status: "pending" | "approved" | "rejected";
   summary: string;
 };
@@ -117,6 +118,11 @@ export function OwnerApprovalCard({
   return (
     <div className="flex w-full min-w-0 max-w-full flex-col gap-3 overflow-hidden rounded-xl border bg-card px-4 py-3">
       <p className="min-w-0 break-words font-medium text-sm">{heading}</p>
+      {approval?.reason ? (
+        <p className="min-w-0 whitespace-pre-wrap break-words text-muted-foreground text-sm">
+          Why: {approval.reason}
+        </p>
+      ) : null}
       {parts.title ? (
         <p className="min-w-0 break-all font-mono text-muted-foreground text-xs">
           {parts.title}

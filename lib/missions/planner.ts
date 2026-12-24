@@ -232,6 +232,7 @@ export async function planCycle({
       idempotencyKey: `${cycle}:${name}:${inputHash}`,
       missionId: mission.id,
       payload: { contact, input, toolName: name },
+      reason: `Mission "${mission.goal.slice(0, 200)}" planned this step in cycle ${cycle}.`,
       summary: `${name}${contact ? ` to ${contact}` : ""}`,
       userId: mission.userId,
     });
