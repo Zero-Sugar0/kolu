@@ -13,6 +13,7 @@ import {
 } from "@/lib/missions/rules";
 import { isSameMissionRun } from "@/lib/missions/run-id";
 import {
+  approvalWaitStep,
   beginCycleStep,
   clearanceStep,
   continueMissionStep,
@@ -24,6 +25,7 @@ import {
   notifyStep,
   readApprovalStep,
   recordEventStep,
+  remindApprovalStep,
   runCycleStep,
   setStatusStep,
 } from "@/lib/missions/steps";
@@ -309,32 +311,60 @@ async function handleApproval(
   }
 }
 
-// Waits up to 7 days for the owner. A decision already stored is used as is.
+// Waits for the owner until the approval expires. The owner is reminded every
+// reminder interval. A decision already stored, or made while waiting, is used as is.
 async function waitForApproval(
   flow: Flow,
   approvalId: string
 ): Promise<ApprovalDecision> {
+  const decided = (status: {
+    decisionNote: string | null;
+    status: string;
+  }): ApprovalDecision => ({
+    decision: status.status === "approved" ? "approved" : "rejected",
+    note: status.decisionNote ?? undefined,
+  });
+
   const existing = await flow.run("approval-status", () =>
     readApprovalStep(approvalId)
   );
   if (existing.status !== "pending") {
-    return {
-      decision: existing.status === "approved" ? "approved" : "rejected",
-      note: existing.decisionNote ?? undefined,
-    };
+    return decided(existing);
   }
 
-  const result = await flow.wait(
-    "approval",
-    missionApprovalToken(approvalId),
-    "7d"
-  );
-  if (result.timeout) {
-    await flow.run("approval-expire", () => expireApprovalStep(approvalId));
-    return {
-      decision: "rejected",
-      note: "Expired after 7 days with no decision.",
-    };
+  for (let round = 0; ; round += 1) {
+    const plan = await flow.run(`approval-plan-${round}`, () =>
+      approvalWaitStep(approvalId)
+    );
+    if (plan.expired) {
+      await flow.run("approval-expire", () => expireApprovalStep(approvalId));
+      // The owner may have decided just before the deadline; expiry leaves that decision alone.
+      const final = await flow.run("approval-final", () =>
+        readApprovalStep(approvalId)
+      );
+      if (final.status !== "expired") {
+        return decided(final);
+      }
+      return { decision: "rejected", note: "Expired with no decision." };
+    }
+
+    const result = await flow.wait(
+      "approval",
+      missionApprovalToken(approvalId),
+      minutesDuration(plan.waitMinutes)
+    );
+    if (!result.timeout) {
+      return result.eventData as ApprovalDecision;
+    }
+
+    const after = await flow.run(`approval-check-${round}`, () =>
+      readApprovalStep(approvalId)
+    );
+    if (after.status !== "pending") {
+      return decided(after);
+    }
+    await flow.run(`approval-remind-${round}`, () =>
+      remindApprovalStep(approvalId)
+    );
   }
-  return result.eventData as ApprovalDecision;
 }

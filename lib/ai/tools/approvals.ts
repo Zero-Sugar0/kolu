@@ -29,10 +29,11 @@ export function createApprovalTools(userId: string) {
     approvalRequest: tool({
       description:
         "Ask the owner to approve a payment, a deletion, or a binding commitment before you do it. Everything else, do yourself. Describe exactly what you want to do and why. Do the action only after it is approved.",
-      execute: async ({ action, summary }) => {
+      execute: async ({ action, reason, summary }) => {
         const approval = await createApproval({
           action,
           missionId: null,
+          reason,
           summary: summary.slice(0, 2000),
           userId,
         });
@@ -40,6 +41,13 @@ export function createApprovalTools(userId: string) {
       },
       inputSchema: z.object({
         action: z.enum(["commit_terms", "pay", "delete"]),
+        reason: z
+          .string()
+          .min(10)
+          .max(500)
+          .describe(
+            "Why the owner should approve this, in one or two sentences."
+          ),
         summary: z.string().min(10).max(2000),
       }),
     }),

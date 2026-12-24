@@ -30,6 +30,7 @@ export async function GET(
     approval: {
       action: approval.action,
       id: approval.id,
+      reason: approval.reason,
       status: approval.status,
       summary: approval.summary,
     },

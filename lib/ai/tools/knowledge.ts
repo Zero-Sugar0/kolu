@@ -27,6 +27,7 @@ export function createKnowledgeTools(userId: string) {
           action: "knowledge_update",
           missionId: null,
           payload: { ...entry, entryId: entryId ?? null },
+          reason,
           summary:
             `${entryId ? "Change" : "Add"} knowledge entry "${entry.title}": ${reason}`.slice(
               0,

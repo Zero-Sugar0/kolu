@@ -30,7 +30,7 @@ import {
 import { toPersistedParts } from "@/lib/ai/persisted-parts";
 import { type RequestHints, systemPrompt } from "@/lib/ai/prompts";
 import { getLanguageModel } from "@/lib/ai/providers";
-import { toolApprovalRules } from "@/lib/ai/tool-approvals";
+import { isApprovalExpired, toolApprovalRules } from "@/lib/ai/tool-approvals";
 import { poolPrepareStep, toolHintsPrompt } from "@/lib/ai/tool-pool";
 import { repairInvalidToolInput } from "@/lib/ai/tool-repair";
 import { getAppsAgentTools } from "@/lib/ai/tools/apps";
@@ -218,6 +218,18 @@ export async function POST(request: Request) {
               ]) ?? []
         )
       );
+      // When the server asked for each approval, from the stored message it was saved in.
+      const requestedAt = new Map<string, Date>();
+      for (const dbMessage of messagesFromDb) {
+        for (const part of dbMessage.parts as Record<string, unknown>[]) {
+          if (
+            part.state === "approval-requested" &&
+            typeof part.toolCallId === "string"
+          ) {
+            requestedAt.set(part.toolCallId, dbMessage.createdAt);
+          }
+        }
+      }
       uiMessages = dbMessages.map((msg) => ({
         ...msg,
         parts: msg.parts.map((part) => {
@@ -229,7 +241,31 @@ export async function POST(request: Request) {
             state === "approval-requested" &&
             approvalStates.has(String(part.toolCallId))
           ) {
-            return { ...part, ...approvalStates.get(String(part.toolCallId)) };
+            const response = approvalStates.get(String(part.toolCallId)) as
+              | Record<string, unknown>
+              | undefined;
+            const asked = requestedAt.get(String(part.toolCallId));
+            const toolName = String(part.type).replace(/^tool-/, "");
+            // A late yes is refused: the call does not run, and the card shows why.
+            if (
+              (response?.approved === true ||
+                (response?.approval as { approved?: boolean } | undefined)
+                  ?.approved === true) &&
+              asked &&
+              isApprovalExpired(toolName, asked)
+            ) {
+              return {
+                ...part,
+                ...response,
+                approval: {
+                  ...(response?.approval as object | undefined),
+                  approved: false,
+                  reason: "Expired: the approval came too late to act on.",
+                },
+                state: "output-denied",
+              };
+            }
+            return { ...part, ...response };
           }
           return part;
         }),

@@ -2,6 +2,25 @@ import { chuskyApprovalRules } from "@/lib/ai/tools/chuskybrowser/approval-rules
 
 type ApprovalDecision = "user-approval" | "approved";
 
+// How long an answer to a chat approval still counts. A call placed much later than the
+// owner's yes would no longer match what they approved.
+const MINUTE_MS = 60 * 1000;
+export const APPROVAL_WINDOW_MS: Record<string, number> = {
+  callPlace: 30 * MINUTE_MS,
+};
+
+export function isApprovalExpired(
+  toolName: string,
+  requestedAt: Date,
+  now = Date.now()
+): boolean {
+  const windowMs = APPROVAL_WINDOW_MS[toolName];
+  if (windowMs === undefined) {
+    return false;
+  }
+  return now - requestedAt.getTime() > windowMs;
+}
+
 // Tools that wait for the owner's yes in chat before they run. The card shows the
 // exact input, so the owner approves the specific call, number and message.
 // Background runs have no one to answer, so these are denied there.

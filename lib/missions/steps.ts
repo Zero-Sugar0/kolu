@@ -10,8 +10,10 @@ import {
 import { notifyOwner } from "@/lib/missions/notify";
 import { type CycleResult, planCycle } from "@/lib/missions/planner";
 import {
+  approvalDeadline,
   isTerminal,
   type MissionStatus,
+  nextApprovalWait,
   parseMissionRules,
   quietMinutesRemaining,
 } from "@/lib/missions/rules";
@@ -386,6 +388,30 @@ export async function readApprovalStep(approvalId: string) {
   return row
     ? { decisionNote: row.decisionNote, status: row.status }
     : { decisionNote: null, status: "expired" };
+}
+
+// Decides how long to wait before the owner's next check, or that the approval has
+// expired. Computed in a step so the workflow stays deterministic on replay.
+export async function approvalWaitStep(
+  approvalId: string
+): Promise<{ expired: true } | { expired: false; waitMinutes: number }> {
+  const row = await getApproval(approvalId);
+  if (row?.status !== "pending") {
+    return { expired: true };
+  }
+  return nextApprovalWait(Date.now(), approvalDeadline(row).getTime());
+}
+
+// Sends the approval again to the owner's channel and records the reminder.
+export async function remindApprovalStep(approvalId: string) {
+  const row = await getApproval(approvalId);
+  if (row?.status !== "pending") {
+    return;
+  }
+  const { postApprovalCard } = await import("@/lib/channels/approvals");
+  await postApprovalCard(row);
+  const { markApprovalReminded } = await import("@/lib/missions/store");
+  await markApprovalReminded(approvalId);
 }
 
 export async function expireApprovalStep(approvalId: string) {

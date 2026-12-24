@@ -77,6 +77,7 @@ describe("mission run ownership", { skip: !hasDatabase }, () => {
       action: "send_outreach",
       missionId,
       payload: { input: {}, toolName: "send_test" },
+      reason: "Testing that a sending approval is not sent twice.",
       summary: "Test send",
       userId,
     });

@@ -60,6 +60,7 @@ export function gateEventTool(
         action,
         missionId: null,
         payload: { chatId, input, toolName: name },
+        reason: `Your app event for "${name}" asked for this while you were away.`,
         summary: `${name}: ${JSON.stringify(input).slice(0, 400)}`,
         userId,
       });

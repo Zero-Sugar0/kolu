@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, it } from "node:test";
-import { toolApprovalRules } from "@/lib/ai/tool-approvals";
+import { isApprovalExpired, toolApprovalRules } from "@/lib/ai/tool-approvals";
 import { chuskyApprovalRules } from "@/lib/ai/tools/chuskybrowser/approval-rules";
 
 describe("toolApprovalRules", () => {
@@ -39,4 +39,22 @@ describe("approval wiring", () => {
       assert.doesNotMatch(source, /toolApproval:\s*chuskyApprovalRules/);
     });
   }
+});
+
+describe("isApprovalExpired", () => {
+  const asked = new Date("2026-12-24T00:00:00Z");
+  const minutes = (n: number) => asked.getTime() + n * 60 * 1000;
+
+  it("accepts a call approval given within 30 minutes", () => {
+    assert.equal(isApprovalExpired("callPlace", asked, minutes(29)), false);
+    assert.equal(isApprovalExpired("callPlace", asked, minutes(30)), false);
+  });
+
+  it("refuses a call approval given after 30 minutes", () => {
+    assert.equal(isApprovalExpired("callPlace", asked, minutes(31)), true);
+  });
+
+  it("does not expire tools without a window", () => {
+    assert.equal(isApprovalExpired("chuskyPay", asked, minutes(10_000)), false);
+  });
 });
