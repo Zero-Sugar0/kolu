@@ -8,15 +8,15 @@
 export type PlanId = "starter" | "growth" | "business";
 
 export const BROWSER_CREDIT_USD: Record<PlanId, number> = {
-  business: 30,
-  growth: 15,
-  starter: 5,
+  business: 150,
+  growth: 50,
+  starter: 15,
 };
 
 export const CALL_MINUTES: Record<PlanId, number> = {
   business: 350,
   growth: 150,
-  starter: 50,
+  starter: 400,
 };
 
 export const CALL_OVERAGE_USD = 0.14;

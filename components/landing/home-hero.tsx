@@ -48,7 +48,7 @@ export function HomeHero() {
             className="yed-enter mt-5 text-xs tracking-[0.14em] text-secondary-foreground uppercase"
             style={{ "--yed-delay": "340ms" } as CSSProperties}
           >
-            Plans from $59 a month
+            Plans from $299 a month
           </p>
         </div>
 

@@ -48,7 +48,15 @@ export function estimatedCostUsd(kind: UsageKind, quantity: number) {
 // with no minimum and no fee. Forge and Reach both use this. The agent is shown this
 // price, never our wallet.
 export const FORGE_MARKUP = 2;
-export const CATALOG_CREDIT_USD = 5;
+// Included Forge and Reach credit per month, by plan. Overage is billed at the 2x price.
+export const CATALOG_CREDIT_USD: Record<
+  "starter" | "growth" | "business",
+  number
+> = {
+  business: 150,
+  growth: 50,
+  starter: 15,
+};
 // A call starts only while at least this much of the included credit is left. This
 // limits starting a call. It is not a minimum charge.
 const CATALOG_MIN_RESERVE_USD = 0.01;

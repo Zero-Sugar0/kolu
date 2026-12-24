@@ -69,16 +69,6 @@ export function PricingPage() {
               <p className="pricing-plan-description">{plan.description}</p>
 
               <div className="pricing-price-block">
-                <p
-                  aria-hidden={plan.listPrice ? undefined : true}
-                  className="pricing-launch"
-                >
-                  {plan.listPrice ? (
-                    <>
-                      <s>{plan.listPrice}</s> <span>launch price</span>
-                    </>
-                  ) : null}
-                </p>
                 <p className="pricing-price">
                   <strong className="yed-display">{plan.price}</strong>
                   <span>/ month</span>

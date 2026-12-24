@@ -62,13 +62,15 @@ export async function withCatalogCredit<T>(
   pricing: CatalogPricing = FORGE_PRICING
 ): Promise<CatalogCredit<T>> {
   // Trial owners and lapsed plans get no catalog calls, not even the included credit.
-  if (!(await entitledPlanFor(userId))) {
+  const plan = await entitledPlanFor(userId);
+  if (!plan) {
     return { error: CATALOG_NEEDS_PLAN, ok: false };
   }
   const reserved = await reserveCatalogCredit(
     userId,
     askedProviderUsd,
-    pricing
+    pricing,
+    CATALOG_CREDIT_USD[plan]
   );
   if (!reserved.ok) {
     if (reserved.error !== CATALOG_CREDIT_USED) {
@@ -92,7 +94,8 @@ export async function withCatalogCredit<T>(
 function reserveCatalogCredit(
   userId: string,
   askedProviderUsd: number,
-  pricing: CatalogPricing
+  pricing: CatalogPricing,
+  creditUsd: number
 ): Promise<
   | { id: string; ok: true; providerCapUsd: number }
   | { error: string; ok: false }
@@ -115,7 +118,7 @@ function reserveCatalogCredit(
           gte(usageEvent.createdAt, monthStart())
         )
       );
-    const remainingUsd = Math.max(0, CATALOG_CREDIT_USD - (spent?.total ?? 0));
+    const remainingUsd = Math.max(0, creditUsd - (spent?.total ?? 0));
     const providerCapUsd = catalogProviderCap(remainingUsd, askedProviderUsd);
     if (providerCapUsd === null) {
       return { error: CATALOG_CREDIT_USED, ok: false as const };
