@@ -7,8 +7,10 @@ import {
   CircleIcon,
   LoaderCircleIcon,
 } from "lucide-react";
+import Image from "next/image";
 import { useMemo, useState } from "react";
 import { iconForTool } from "@/components/ai-elements/tool";
+import { useAppLogos } from "@/components/chat/app-logos";
 import { CodeBlock, CodeBlockContent } from "@/components/ui/code-block";
 import {
   Trace,
@@ -20,6 +22,7 @@ import {
   TraceLine,
   TraceTitle,
 } from "@/components/ui/trace";
+import { composioCallsFromTool } from "@/lib/composio/tool-calls";
 
 export type AnyToolPart = {
   type: string;
@@ -42,6 +45,8 @@ type Step = {
   // Secondary line in monospace: a command, file path or other target.
   meta?: string;
   body?: { label: string; text: string };
+  // The app behind a Composio action, whose logo is the row's icon.
+  logoSlug?: string;
 };
 
 // Tool name from either a static part ("tool-sandboxRun") or a dynamic one.
@@ -434,7 +439,35 @@ function toStep(part: AnyToolPart): Step {
   return { ...base, detail: copy.running, status: "pending" };
 }
 
-function StepIcon({ name, status }: { name: string; status: StepStatus }) {
+// A Composio call shows one row per action it runs, with the app's logo; any other tool is one row.
+// The status belongs to the whole call, so every row of it shows the same status, and the output is
+// shown once, under the first row.
+function partSteps(part: AnyToolPart): Step[] {
+  const step = toStep(part);
+  const calls = composioCallsFromTool(getToolName(part), part.input);
+  if (calls.length === 0) {
+    return [step];
+  }
+  return calls.map((call, index) => ({
+    ...step,
+    body: index === 0 ? step.body : undefined,
+    detail: call.label,
+    id: `${step.id}:${index}`,
+    logoSlug: call.toolkitSlug ?? undefined,
+    meta: call.toolkitName ?? undefined,
+    name: call.toolSlug,
+  }));
+}
+
+function StepIcon({
+  logo,
+  name,
+  status,
+}: {
+  logo?: string;
+  name: string;
+  status: StepStatus;
+}) {
   if (status === "running") {
     return <LoaderCircleIcon className="animate-spin" />;
   }
@@ -444,17 +477,29 @@ function StepIcon({ name, status }: { name: string; status: StepStatus }) {
   if (status === "pending") {
     return <CircleIcon />;
   }
+  if (logo) {
+    return (
+      <Image
+        alt=""
+        className="size-4 object-contain"
+        height={16}
+        src={logo}
+        unoptimized
+        width={16}
+      />
+    );
+  }
   const Icon = iconFor(name);
   return <Icon />;
 }
 
-function StepRow({ step }: { step: Step }) {
+function StepRow({ logo, step }: { logo?: string; step: Step }) {
   const [open, setOpen] = useState<boolean>();
   const expanded = open ?? false;
   const line = (
     <TraceLine status={step.status}>
       <TraceIcon>
-        <StepIcon name={step.name} status={step.status} />
+        <StepIcon logo={logo} name={step.name} status={step.status} />
       </TraceIcon>
       <TraceTitle>{step.detail}</TraceTitle>
       {step.body ? (
@@ -528,7 +573,10 @@ export function ActivityTrace({
   parts: AnyToolPart[];
   streaming: boolean;
 }) {
-  const steps = useMemo(() => parts.map(toStep), [parts]);
+  const steps = useMemo(() => parts.flatMap(partSteps), [parts]);
+  const logos = useAppLogos(
+    steps.flatMap((step) => (step.logoSlug ? [step.logoSlug] : []))
+  );
   const summary = summarize(steps);
   const [open, setOpen] = useState<boolean>();
   const expanded = open ?? streaming;
@@ -554,7 +602,11 @@ export function ActivityTrace({
         <TraceCollapsibleContent className="max-h-[60dvh] overflow-y-auto overscroll-contain">
           <Trace>
             {steps.map((step) => (
-              <StepRow key={step.id} step={step} />
+              <StepRow
+                key={step.id}
+                logo={step.logoSlug ? logos[step.logoSlug] : undefined}
+                step={step}
+              />
             ))}
           </Trace>
         </TraceCollapsibleContent>

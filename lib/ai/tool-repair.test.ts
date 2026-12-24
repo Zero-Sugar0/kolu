@@ -11,6 +11,30 @@ type AnyTool = {
 };
 
 const tools = {
+  batch: tool({
+    execute: async () => ({}),
+    inputSchema: jsonSchema({
+      additionalProperties: false,
+      properties: {
+        page_size: { default: 100, type: "integer" },
+        sync: { type: "boolean" },
+        tools: {
+          items: {
+            additionalProperties: false,
+            properties: {
+              arguments: { additionalProperties: true, type: "object" },
+              tool_slug: { type: "string" },
+            },
+            required: ["tool_slug"],
+            type: "object",
+          },
+          type: "array",
+        },
+      },
+      required: ["tools", "sync"],
+      type: "object",
+    }),
+  }),
   nothing: tool({
     execute: async () => ({}),
     inputSchema: z.object({}),
@@ -108,5 +132,65 @@ describe("conversationSearch", () => {
     );
     assert.deepEqual(result.matches, []);
     assert.match(result.message ?? "", /at least two characters/);
+  });
+
+  it("turns a list sent as JSON text into the list the tool declares", async () => {
+    const repaired = await call(
+      "batch",
+      JSON.stringify({
+        sync: false,
+        tools:
+          '[{"tool_slug": "GMAIL_FETCH_EMAILS", "arguments": {"max_results": "10"}}]',
+      })
+    );
+    assert.ok(repaired, "should repair");
+    const fixed = JSON.parse(repaired.input);
+    assert.equal(Array.isArray(fixed.tools), true);
+    assert.equal(fixed.tools[0].tool_slug, "GMAIL_FETCH_EMAILS");
+  });
+
+  it("turns a number and a true/false sent as text into those values", async () => {
+    const repaired = await call(
+      "batch",
+      JSON.stringify({ page_size: "25", sync: "false", tools: [] })
+    );
+    assert.ok(repaired, "should repair");
+    assert.deepEqual(JSON.parse(repaired.input), {
+      page_size: 25,
+      sync: false,
+      tools: [],
+    });
+  });
+
+  it("fills a missing field with its declared default, and a missing required flag with false", async () => {
+    const repaired = await call(
+      "batch",
+      JSON.stringify({ tools: [{ tool_slug: "GITHUB_LIST_PULL_REQUESTS" }] })
+    );
+    assert.ok(repaired, "should repair");
+    const fixed = JSON.parse(repaired.input);
+    assert.equal(fixed.page_size, 100);
+    assert.equal(fixed.sync, false);
+  });
+
+  it("leaves a placeholder or a wrong structure alone, so the model has to correct it", async () => {
+    const placeholder = await call(
+      "batch",
+      JSON.stringify({
+        sync: false,
+        tools: [
+          {
+            arguments: { database_id: "<TODO: need database ID>" },
+            tool_slug: "NOTION_QUERY",
+          },
+        ],
+      })
+    );
+    assert.equal(placeholder, null);
+    const wrongShape = await call(
+      "batch",
+      JSON.stringify({ sync: false, tools: "not json at all" })
+    );
+    assert.equal(wrongShape, null);
   });
 });

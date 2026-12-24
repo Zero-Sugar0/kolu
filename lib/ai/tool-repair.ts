@@ -1,5 +1,173 @@
 import { asSchema, type ToolCallRepairFunction, type ToolSet } from "ai";
 
+type Schema = {
+  additionalProperties?: boolean | Schema;
+  default?: unknown;
+  enum?: unknown[];
+  items?: Schema;
+  properties?: Record<string, Schema>;
+  required?: string[];
+  type?: string | string[];
+};
+
+const isPlainObject = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
+// Whether a value fits a JSON schema, for the rules a tool's schema uses: its types, required keys,
+// declared keys, list items, enumerated values and no extra keys when additionalProperties is false.
+// A schema from the SDK's own validator is checked by that validator; this covers plain JSON schemas.
+export function fitsSchema(
+  value: unknown,
+  schema: Schema | undefined
+): boolean {
+  if (!schema || typeof schema !== "object") {
+    return true;
+  }
+  if (
+    Array.isArray(schema.enum) &&
+    !schema.enum.some(
+      (option) => JSON.stringify(option) === JSON.stringify(value)
+    )
+  ) {
+    return false;
+  }
+  const types = Array.isArray(schema.type)
+    ? schema.type
+    : schema.type
+      ? [schema.type]
+      : [];
+  if (types.length > 0) {
+    const matches = types.some((type) => {
+      switch (type) {
+        case "string":
+          return typeof value === "string";
+        case "number":
+          return typeof value === "number" && Number.isFinite(value);
+        case "integer":
+          return Number.isInteger(value);
+        case "boolean":
+          return typeof value === "boolean";
+        case "array":
+          return Array.isArray(value);
+        case "object":
+          return isPlainObject(value);
+        case "null":
+          return value === null;
+        default:
+          return true;
+      }
+    });
+    if (!matches) {
+      return false;
+    }
+  }
+  if (isPlainObject(value)) {
+    for (const key of schema.required ?? []) {
+      if (value[key] === undefined) {
+        return false;
+      }
+    }
+    for (const [key, child] of Object.entries(value)) {
+      if (schema.properties?.[key]) {
+        if (!fitsSchema(child, schema.properties[key])) {
+          return false;
+        }
+      } else if (schema.additionalProperties === false) {
+        return false;
+      } else if (
+        isPlainObject(schema.additionalProperties) &&
+        !fitsSchema(child, schema.additionalProperties)
+      ) {
+        return false;
+      }
+    }
+  }
+  if (Array.isArray(value) && schema.items) {
+    return value.every((item) => fitsSchema(item, schema.items));
+  }
+  return true;
+}
+
+// Brings a value to the shape its schema declares, only for changes that are exact: text that holds a
+// list or an object becomes that list or object, text that holds a number or true/false becomes that value,
+// a missing field takes its declared default, and a missing required flag becomes false (the conservative
+// answer). Anything else is left alone, so the tool still refuses it and the model corrects it.
+export function coerceToSchema(
+  value: unknown,
+  schema: Schema | undefined
+): unknown {
+  if (!schema || typeof schema !== "object") {
+    return value;
+  }
+  const types = Array.isArray(schema.type)
+    ? schema.type
+    : schema.type
+      ? [schema.type]
+      : [];
+  let result = value;
+
+  if (typeof result === "string" && !types.includes("string")) {
+    const text = result.trim();
+    if (
+      (types.includes("array") || types.includes("object")) &&
+      /^[[{]/.test(text)
+    ) {
+      try {
+        const parsed: unknown = JSON.parse(text);
+        if (
+          (types.includes("array") && Array.isArray(parsed)) ||
+          (types.includes("object") && isPlainObject(parsed))
+        ) {
+          result = parsed;
+        }
+      } catch {
+        // Not JSON: left as it is.
+      }
+    } else if (
+      (types.includes("number") || types.includes("integer")) &&
+      /^-?\d+(\.\d+)?$/.test(text)
+    ) {
+      result = Number(text);
+    } else if (
+      types.includes("boolean") &&
+      (text === "true" || text === "false")
+    ) {
+      result = text === "true";
+    }
+  }
+
+  if (Array.isArray(result) && schema.items) {
+    result = result.map((item) => coerceToSchema(item, schema.items));
+  }
+
+  if (isPlainObject(result) && schema.properties) {
+    const next: Record<string, unknown> = {};
+    for (const [key, child] of Object.entries(result)) {
+      const childSchema =
+        schema.properties[key] ??
+        (isPlainObject(schema.additionalProperties)
+          ? schema.additionalProperties
+          : undefined);
+      next[key] = coerceToSchema(child, childSchema);
+    }
+    for (const [key, child] of Object.entries(schema.properties)) {
+      if (next[key] !== undefined) {
+        continue;
+      }
+      if (child.default !== undefined) {
+        next[key] = child.default;
+      } else if (
+        schema.required?.includes(key) &&
+        (child.type === "boolean" || child.type === "BOOLEAN")
+      ) {
+        next[key] = false;
+      }
+    }
+    result = next;
+  }
+  return result;
+}
+
 // Repairs a tool call the model made with input the tool does not accept. Only the
 // safe fixes are made: keys the tool does not declare are dropped (a model sometimes
 // sends an empty key, or a key it invented), then the result must pass the tool's own
@@ -23,8 +191,18 @@ export const repairInvalidToolInput: ToolCallRepairFunction<ToolSet> = async ({
     return null;
   }
 
+  // A placeholder the model left in (such as <TODO: need database ID>) is not a value to repair: the model
+  // must supply the real one, so the original error is kept.
+  if (
+    /<\s*(todo|tbd|placeholder|your[ _-])|\bTODO\b|\bTBD\b|\bxxx+\b/i.test(
+      toolCall.input
+    )
+  ) {
+    return null;
+  }
+
   const schema = asSchema(tool.inputSchema);
-  const json = await schema.jsonSchema;
+  const json = (await schema.jsonSchema) as Schema;
   const declared = json.properties ?? {};
   const allowsAnyKey = json.additionalProperties === true;
 
@@ -39,15 +217,16 @@ export const repairInvalidToolInput: ToolCallRepairFunction<ToolSet> = async ({
     cleaned[key] = value;
   }
 
-  if (JSON.stringify(cleaned) === JSON.stringify(input)) {
+  const fixed = coerceToSchema(cleaned, json) as Record<string, unknown>;
+
+  if (JSON.stringify(fixed) === JSON.stringify(input)) {
     return null; // nothing to fix
   }
-  if (!schema.validate) {
-    return null;
-  }
-  const check = await schema.validate(cleaned);
+  const check = schema.validate
+    ? await schema.validate(fixed)
+    : { success: fitsSchema(fixed, json) };
   if (!check.success) {
     return null;
   }
-  return { ...toolCall, input: JSON.stringify(cleaned) };
+  return { ...toolCall, input: JSON.stringify(fixed) };
 };
