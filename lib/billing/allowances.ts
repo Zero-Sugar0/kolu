@@ -14,8 +14,8 @@ export const BROWSER_CREDIT_USD: Record<PlanId, number> = {
 };
 
 export const CALL_MINUTES: Record<PlanId, number> = {
-  business: 350,
-  growth: 150,
+  business: 2000,
+  growth: 1000,
   starter: 400,
 };
 

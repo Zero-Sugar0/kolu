@@ -9,10 +9,10 @@ import {
 } from "./allowances";
 
 describe("plan allowances", () => {
-  it("credits 400, 150, and 350 call minutes", () => {
+  it("credits 400, 1000, and 2000 call minutes", () => {
     assert.equal(CALL_MINUTES.starter, 400);
-    assert.equal(CALL_MINUTES.growth, 150);
-    assert.equal(CALL_MINUTES.business, 350);
+    assert.equal(CALL_MINUTES.growth, 1000);
+    assert.equal(CALL_MINUTES.business, 2000);
     assert.equal(CALL_OVERAGE_USD, 0.14);
   });
 

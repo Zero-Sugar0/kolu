@@ -196,8 +196,8 @@ export function PricingPage() {
             the included hours is $1.80 an hour. Meeting time is 2 hours on
             Starter, 6 on Growth, and 12 on Business. Chat credits reset each
             month: a cheap model uses 1 credit a message, a mid-tier model 7, a
-            premium model 14, and Astra 27. Missions use chat credits too, at 12
-            credits a cycle toward a goal you set.
+            premium model 14, and Astra 27. Missions run on chat credits too.
+            Each step uses the credits of the model it runs on.
           </p>
           <Link className="pricing-note-link" href="/register">
             Meet Yed <ArrowUpRightIcon aria-hidden="true" size={14} />
