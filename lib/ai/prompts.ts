@@ -1,5 +1,6 @@
 import type { Geo } from "@vercel/functions";
 import type { ArtifactKind } from "@/components/chat/artifact";
+import { subagentGuide } from "@/lib/ai/subagents/guide";
 import { skillInstructions } from "@/lib/skills/catalog";
 
 export const artifactsPrompt = `
@@ -176,6 +177,7 @@ export const systemPrompt = ({
     requestPrompt,
     isGuest ? guestPrompt : null,
     businessPrompt,
+    subagentGuide(),
     memoryFilesPrompt(memoryFiles),
     toolHints ? toolPoolPrompt(toolHints) : null,
     sendFilePrompt,
