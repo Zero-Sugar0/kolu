@@ -16,7 +16,7 @@ export const BROWSER_CREDIT_USD: Record<PlanId, number> = {
 export const CALL_MINUTES: Record<PlanId, number> = {
   business: 350,
   growth: 150,
-  starter: 500,
+  starter: 400,
 };
 
 export const CALL_OVERAGE_USD = 0.14;

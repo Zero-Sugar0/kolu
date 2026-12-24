@@ -8,7 +8,7 @@ import type { PlanId } from "@/lib/billing/plans";
 export const PLAN_CREDITS: Record<PlanId, number> = {
   business: 10_000,
   growth: 5000,
-  starter: 2000,
+  starter: 1500,
 };
 
 // Missions are charged per model step, at the mission model's tier, the same as chat.
