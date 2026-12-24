@@ -64,18 +64,18 @@ describe("chat credit reservations", { skip: !hasDatabase }, () => {
   });
 
   it("never spends past the plan total, even under concurrency", async () => {
-    // Business has 5000 credits. Each reservation is 27, so 185 fit (4995). 250 are tried.
+    // Business has 10000 credits. Each reservation is 27, so 370 fit (9990). 400 are tried.
     const userId = await makeUser("business");
     userIds.push(userId);
 
     const results = await Promise.all(
-      Array.from({ length: 250 }, () => reserveCredits({ credits: 27, userId }))
+      Array.from({ length: 400 }, () => reserveCredits({ credits: 27, userId }))
     );
     const accepted = results.filter((result) => result.ok).length;
-    assert.equal(accepted, 185);
+    assert.equal(accepted, 370);
 
     const status = await creditStatus(userId);
-    assert.equal(status.used, 185 * 27);
+    assert.equal(status.used, 370 * 27);
     assert.ok(status.left >= 0);
     assert.ok(status.left < 27);
   });
