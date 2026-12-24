@@ -31,6 +31,7 @@ import {
   validateDocument,
 } from "@/lib/documents/model";
 import { looksLikeSvg, rasterizeSvg } from "@/lib/documents/rasterize";
+import { fontSafeDocument } from "@/lib/documents/text-safety";
 
 // Draws a document straight into a PDF, with no browser. Text is wrapped with the embedded font's
 // real measurements, tables fit their content and break across pages with the header repeated,
@@ -1056,9 +1057,27 @@ function drawContents(
   });
 }
 
+// The code points every embedded font can draw. Text is cleaned to these before it is drawn, so no box
+// can appear where a character is missing from a font.
+let coverage: ((codePoint: number) => boolean) | null = null;
+function embeddedCoverage(): (codePoint: number) => boolean {
+  if (coverage === null) {
+    const fonts = ENGINE_FONTS.map(
+      (entry) =>
+        fontkit.create(Buffer.from(entry.data, "base64")) as unknown as {
+          hasGlyphForCodePoint: (codePoint: number) => boolean;
+        }
+    );
+    coverage = (codePoint) =>
+      fonts.every((font) => font.hasGlyphForCodePoint(codePoint));
+  }
+  return coverage;
+}
+
 export async function renderDocumentPdf(
-  doc: DocumentModel
+  input: DocumentModel
 ): Promise<Uint8Array> {
+  const doc = fontSafeDocument(input, embeddedCoverage());
   const errors = validateDocument(doc);
   if (errors.length > 0) {
     throw new Error(`The document is not valid: ${errors.join(" ")}`);
