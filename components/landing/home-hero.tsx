@@ -2,6 +2,7 @@ import { ArrowUpRightIcon } from "lucide-react";
 import Link from "next/link";
 import type { CSSProperties } from "react";
 import { HomeProductPanel } from "./home-product-panel";
+import { HeroOrbit } from "./home-visuals";
 
 const pillars = [
   { label: "Calls", text: "Every call gets answered" },
@@ -55,7 +56,10 @@ export function HomeHero() {
           className="yed-enter"
           style={{ "--yed-delay": "260ms" } as CSSProperties}
         >
-          <HomeProductPanel />
+          <div className="relative isolate">
+            <HeroOrbit />
+            <HomeProductPanel />
+          </div>
         </div>
       </div>
 
