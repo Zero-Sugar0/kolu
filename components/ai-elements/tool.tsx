@@ -9,6 +9,7 @@ import {
   CollapsibleContent,
   CollapsibleTrigger,
 } from "@/components/ui/collapsible";
+import { actionKind, type ActionKind } from "@/lib/composio/action-kind";
 import { cn } from "@/lib/utils";
 import {
   ActivityIcon,
@@ -112,6 +113,12 @@ import {
   XCircleIcon,
   XIcon,
   type LucideIcon,
+  ScanSearchIcon,
+  FileJsonIcon,
+  BlocksIcon,
+  ArrowDownToLineIcon,
+  ListIcon,
+  PlusIcon,
 } from "lucide-react";
 import { isValidElement } from "react";
 
@@ -189,7 +196,9 @@ const toolIconRules: [RegExp, LucideIcon][] = [
   [/delegate|subagent/, BotIcon],
   [/businessfacts/, BookOpenIcon],
   [/manageconnections/, PlugIcon],
-  [/findtools|toolschema|multiexecute/, WrenchIcon],
+  [/findtools/, ScanSearchIcon],
+  [/toolschema/, FileJsonIcon],
+  [/multiexecute/, PlugIcon],
   [/weather/, CloudSunIcon],
   [/notifyowner/, BellIcon],
   [/sendfile/, FileUpIcon],
@@ -309,13 +318,28 @@ const toolIconRules: [RegExp, LucideIcon][] = [
   [/browser|web|url|chusky/, GlobeIcon],
 ];
 
+const ACTION_ICONS: Record<ActionKind, LucideIcon> = {
+  create: PlusIcon,
+  delete: Trash2Icon,
+  list: ListIcon,
+  read: ArrowDownToLineIcon,
+  search: SearchIcon,
+  send: SendIcon,
+  update: PencilIcon,
+};
+
 export function iconForTool(name: string): LucideIcon {
   const normalized = name
     .replace(/^COMPOSIO[_-]?/i, "")
     .replace(/[^a-z]/gi, "")
     .toLowerCase();
   const match = toolIconRules.find(([pattern]) => pattern.test(normalized));
-  return match?.[1] ?? WrenchIcon;
+  if (match) {
+    return match[1];
+  }
+  // An app's action with no rule of its own: the icon for its verb, then a neutral block.
+  const kind = actionKind(name);
+  return kind ? ACTION_ICONS[kind] : BlocksIcon;
 }
 
 export const ToolHeader = ({
