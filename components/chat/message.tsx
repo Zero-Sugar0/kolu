@@ -8,6 +8,7 @@ import {
   AnsweredQuestionnaire,
   PendingQuestionnaire,
 } from "@/components/chat/agent-questionnaire";
+import { questionnaireInputSchema } from "@/lib/ai/questionnaire-schema";
 import type { AutopilotStatus } from "@/lib/autopilot/status";
 import type { DashboardData } from "@/lib/dashboard/types";
 import type { Vote } from "@/lib/db/schema";
@@ -19,10 +20,7 @@ import {
 } from "@/lib/files/agent-file-view";
 import { MISSION_UPDATE_PART } from "@/lib/missions/card-rules";
 import type { PageData } from "@/lib/page/schema";
-import type {
-  AgentQuestion,
-  QuestionAnswer,
-} from "@/lib/questionnaire/answers";
+import type { QuestionAnswer } from "@/lib/questionnaire/answers";
 import type { ChatMessage } from "@/lib/types";
 import { cn, sanitizeText } from "@/lib/utils";
 import { MessageContent, MessageResponse } from "../ai-elements/message";
@@ -339,30 +337,38 @@ const PurePreviewMessage = ({
     }
 
     if (type === "tool-askQuestionnaire") {
-      const questionnaire = part.input as {
-        questions: AgentQuestion[];
-        title?: string;
-      };
+      // Checked before it is drawn: a call the model sent badly shows a note, never the whole page.
+      const checked = questionnaireInputSchema.safeParse(part.input);
       if (part.state === "output-available") {
-        const output = part.output as { answers: QuestionAnswer[] };
+        const output = part.output as { answers?: QuestionAnswer[] } | null;
         return (
           <div className="w-full min-w-0 max-w-full" key={part.toolCallId}>
             <AnsweredQuestionnaire
-              answers={output.answers}
-              title={questionnaire.title}
+              answers={Array.isArray(output?.answers) ? output.answers : []}
+              title={checked.success ? checked.data.title : undefined}
+            />
+          </div>
+        );
+      }
+      if (part.state === "input-streaming") {
+        return null;
+      }
+      if (part.state === "input-available" && checked.success) {
+        return (
+          <div className="w-full min-w-0 max-w-full" key={part.toolCallId}>
+            <PendingQuestionnaire
+              addToolResult={addToolResult}
+              questions={checked.data.questions}
+              title={checked.data.title}
+              toolCallId={part.toolCallId}
             />
           </div>
         );
       }
       return (
-        <div className="w-full min-w-0 max-w-full" key={part.toolCallId}>
-          <PendingQuestionnaire
-            addToolResult={addToolResult}
-            questions={questionnaire.questions}
-            title={questionnaire.title}
-            toolCallId={part.toolCallId}
-          />
-        </div>
+        <p className="text-muted-foreground text-sm" key={part.toolCallId}>
+          The agent&apos;s questions could not be shown.
+        </p>
       );
     }
 
