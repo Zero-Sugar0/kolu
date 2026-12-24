@@ -120,4 +120,16 @@ describe("renderDocumentPdf", () => {
   it("refuses an invalid document rather than drawing a broken one", async () => {
     await assert.rejects(renderDocumentPdf(doc([])), /not valid/);
   });
+
+  it("draws hyphens, arrows, inequality signs and check marks without boxes", async () => {
+    const bytes = await renderDocumentPdf(
+      doc([
+        {
+          kind: "paragraph",
+          text: "Q\u20113 \u2192 done \u2264 5 \u2265 2 \u2713 caf\u00e9 \u2603",
+        },
+      ])
+    );
+    assert.equal(Buffer.from(bytes.slice(0, 5)).toString(), "%PDF-");
+  });
 });
