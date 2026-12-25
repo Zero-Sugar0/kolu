@@ -1,0 +1,159 @@
+import "server-only";
+
+import { generateText, stepCountIs, type ToolSet } from "ai";
+import { loadAgentContext } from "@/lib/ai/agent-context";
+import { DEFAULT_CHAT_MODEL } from "@/lib/ai/models";
+import { getLanguageModel } from "@/lib/ai/providers";
+import { repairInvalidToolInput } from "@/lib/ai/tool-repair";
+import { getAppsAgentTools } from "@/lib/ai/tools/apps";
+import { skillTools } from "@/lib/ai/tools/skill-tools";
+import { entitledPlanFor } from "@/lib/billing/subscriptions";
+import { nativeMissionTools } from "@/lib/missions/native-tools";
+import { gateBackgroundTools } from "@/lib/policy/gate";
+import { RECIPES } from "@/lib/recipes/catalog";
+import {
+  bumpInstalledRecipeAfterRun,
+  createRecipeRun,
+  getInstalledRecipe,
+  getRecipeRun,
+  MAX_RECIPE_RETRIES,
+  markRecipeRun,
+} from "@/lib/recipes/engine-store";
+import { buildRecipePrompt } from "@/lib/recipes/rules";
+import { alertOwnerFailure } from "@/lib/recovery/alerts";
+import { recordBackgroundFailure } from "@/lib/recovery/failures";
+import { skillInstructions } from "@/lib/skills/catalog";
+
+const RECIPE_INSTRUCTIONS = `You are Yed running an installed business recipe. Follow the steps in order. Use the connected-app tools for the named apps. High-impact actions wait for the owner's approval in code; if a tool returns queued_for_approval, stop that step and continue with work that does not depend on it. Report what you did, what is waiting, and the KPI if you can measure it.`;
+
+export async function recipeTools(
+  userId: string,
+  recipeRunId: string
+): Promise<ToolSet> {
+  const tools: ToolSet = {
+    ...nativeMissionTools(userId, "UTC"),
+    ...(await getAppsAgentTools(userId)),
+    ...skillTools,
+  };
+  return gateBackgroundTools(tools, {
+    chatId: null,
+    recipeRunId,
+    surface: "recipe",
+    userId,
+  });
+}
+
+export function enqueueRecipeRun(input: {
+  idempotencyKey: string;
+  installedRecipeId: string;
+  triggerEventId?: string | null;
+  userId: string;
+}) {
+  return createRecipeRun(input);
+}
+
+export async function executeRecipeRun(runId: string): Promise<{
+  ok: boolean;
+  retry: boolean;
+}> {
+  const run = await getRecipeRun(runId);
+  if (!run) {
+    return { ok: false, retry: false };
+  }
+  if (run.status === "succeeded" || run.status === "dead") {
+    return { ok: run.status === "succeeded", retry: false };
+  }
+  const installed = await getInstalledRecipe(run.userId, run.installedRecipeId);
+  if (!installed || installed.status === "paused") {
+    await markRecipeRun(run.id, {
+      error: "The recipe is paused or no longer installed.",
+      finishedAt: new Date(),
+      status: "failed",
+    });
+    return { ok: false, retry: false };
+  }
+  if (!(await entitledPlanFor(run.userId))) {
+    await markRecipeRun(run.id, {
+      error: "Choose a plan to run recipes.",
+      finishedAt: new Date(),
+      status: "failed",
+    });
+    return { ok: false, retry: false };
+  }
+
+  const recipe = RECIPES.find((item) => item.id === installed.recipeId);
+  if (!recipe) {
+    await markRecipeRun(run.id, {
+      error: "The catalog no longer has this recipe.",
+      finishedAt: new Date(),
+      status: "failed",
+    });
+    return { ok: false, retry: false };
+  }
+
+  await markRecipeRun(run.id, {
+    startedAt: new Date(),
+    status: "running",
+  });
+
+  try {
+    const tools = await recipeTools(run.userId, run.id);
+    const { text } = await generateText({
+      instructions: `${RECIPE_INSTRUCTIONS}\n\n${skillInstructions()}\n\n${await loadAgentContext(run.userId, new Date())}`,
+      model: getLanguageModel(DEFAULT_CHAT_MODEL),
+      prompt: [
+        buildRecipePrompt(recipe),
+        installed.kpiTargets && Object.keys(installed.kpiTargets).length > 0
+          ? `KPI targets: ${JSON.stringify(installed.kpiTargets)}`
+          : "",
+        installed.config && Object.keys(installed.config).length > 0
+          ? `Owner config: ${JSON.stringify(installed.config)}`
+          : "",
+      ]
+        .filter(Boolean)
+        .join("\n\n"),
+      repairToolCall: repairInvalidToolInput,
+      stopWhen: stepCountIs(16),
+      tools,
+    });
+    const summary =
+      text.trim() || "The recipe finished without a written summary.";
+    const waiting = /queued_for_approval/i.test(summary);
+    await markRecipeRun(run.id, {
+      error: null,
+      finishedAt: new Date(),
+      outputSummary: summary.slice(0, 4000),
+      status: waiting ? "waiting_approval" : "succeeded",
+      stepSummary: recipe.steps.join(" → ").slice(0, 2000),
+    });
+    await bumpInstalledRecipeAfterRun(installed);
+    return { ok: true, retry: false };
+  } catch (error) {
+    const message =
+      error instanceof Error ? error.message : "The recipe run failed.";
+    const retryCount = run.retryCount + 1;
+    const exhausted = retryCount >= MAX_RECIPE_RETRIES;
+    await markRecipeRun(run.id, {
+      error: message.slice(0, 2000),
+      finishedAt: exhausted ? new Date() : null,
+      retryCount,
+      status: exhausted ? "dead" : "failed",
+    });
+    if (exhausted) {
+      await recordBackgroundFailure({
+        attempts: retryCount,
+        error: message,
+        source: "recipe",
+        sourceId: run.id,
+        userId: run.userId,
+      });
+      await alertOwnerFailure({
+        critical: true,
+        source: "recipe",
+        text: `Recipe "${installed.title}" failed after ${retryCount} attempts: ${message.slice(0, 240)}`,
+        userId: run.userId,
+      });
+    }
+    return { ok: false, retry: !exhausted };
+  }
+}

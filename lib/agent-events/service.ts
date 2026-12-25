@@ -1,11 +1,15 @@
 import "server-only";
 
 import { Client } from "@upstash/qstash";
-import { and, eq, lt, or } from "drizzle-orm";
+import { and, eq, lt, or, sql } from "drizzle-orm";
+import { eventPassesFilters } from "@/lib/agent-events/filters";
 import type { ParsedTriggerEvent } from "@/lib/agent-events/parse";
 import { getPublicWebhookUrl } from "@/lib/app-events";
 import { db } from "@/lib/db/queries";
 import { composioTriggerEvent } from "@/lib/db/schema";
+import { dispatchTriggerRecipes } from "@/lib/recipes/dispatch";
+import { alertOwnerFailure } from "@/lib/recovery/alerts";
+import { recordBackgroundFailure } from "@/lib/recovery/failures";
 
 let qstash: Client | undefined;
 
@@ -15,6 +19,8 @@ export const MAX_EVENT_ATTEMPTS = 5;
 // again by the sweeper. Shorter than the claim window in the worker route so a
 // retry never overlaps a run that is still starting.
 export const SWEEP_AFTER_MS = 10 * 60 * 1000;
+// A processing row that has not moved for this long is treated as stuck.
+export const STALE_PROCESSING_MS = 20 * 60 * 1000;
 const SWEEP_BATCH = 50;
 
 function getQStash() {
@@ -41,6 +47,26 @@ function getWorkerUrl() {
 // Stores a trigger event once and queues the agent run. A repeated delivery
 // of the same Composio message finds the row and does nothing.
 export async function queueTriggerEvent(event: ParsedTriggerEvent) {
+  const allowed = await eventPassesFilters({
+    data: event.data,
+    triggerSlug: event.triggerSlug,
+    userId: event.userId,
+  });
+  if (!allowed) {
+    await db
+      .insert(composioTriggerEvent)
+      .values({
+        id: event.id,
+        payload: event.payload,
+        result: "Filtered before the automation ran.",
+        status: "halted",
+        triggerSlug: event.triggerSlug,
+        userId: event.userId,
+      })
+      .onConflictDoNothing();
+    return { duplicate: false as const, filtered: true as const };
+  }
+
   const inserted = await db
     .insert(composioTriggerEvent)
     .values({
@@ -77,7 +103,17 @@ export async function queueTriggerEvent(event: ParsedTriggerEvent) {
       updatedAt: new Date(),
     })
     .where(eq(composioTriggerEvent.id, event.id));
-  return { duplicate: false as const };
+  await dispatchTriggerRecipes({
+    eventId: event.id,
+    triggerSlug: event.triggerSlug,
+    userId: event.userId,
+  }).catch((error: unknown) => {
+    console.error("[agent-event] recipe dispatch failed", {
+      error,
+      eventId: event.id,
+    });
+  });
+  return { duplicate: false as const, filtered: false as const };
 }
 
 // Queues again the events that stopped moving: a pending row whose publish
@@ -86,6 +122,54 @@ export async function queueTriggerEvent(event: ParsedTriggerEvent) {
 // that is already running is skipped, not run twice.
 export async function requeueStaleTriggerEvents(now = new Date()) {
   const staleBefore = new Date(now.getTime() - SWEEP_AFTER_MS);
+  const processingBefore = new Date(now.getTime() - STALE_PROCESSING_MS);
+
+  const exhausted = await db
+    .select({
+      attempts: composioTriggerEvent.attempts,
+      error: composioTriggerEvent.error,
+      id: composioTriggerEvent.id,
+      userId: composioTriggerEvent.userId,
+    })
+    .from(composioTriggerEvent)
+    .where(
+      and(
+        or(
+          eq(composioTriggerEvent.status, "failed"),
+          eq(composioTriggerEvent.status, "processing")
+        ),
+        sql`${composioTriggerEvent.attempts} >= ${MAX_EVENT_ATTEMPTS}`,
+        sql`${composioTriggerEvent.deadLetteredAt} is null`
+      )
+    )
+    .limit(SWEEP_BATCH);
+
+  await Promise.all(
+    exhausted.map(async (row) => {
+      await db
+        .update(composioTriggerEvent)
+        .set({
+          deadLetteredAt: now,
+          status: "failed",
+          updatedAt: now,
+        })
+        .where(eq(composioTriggerEvent.id, row.id));
+      await recordBackgroundFailure({
+        attempts: row.attempts,
+        error: row.error ?? "Event retries exhausted.",
+        source: "event",
+        sourceId: row.id,
+        userId: row.userId,
+      });
+      await alertOwnerFailure({
+        critical: true,
+        source: "event",
+        text: `An app event stopped after ${row.attempts} attempts.`,
+        userId: row.userId,
+      });
+    })
+  );
+
   const rows = await db
     .select({
       attempts: composioTriggerEvent.attempts,
@@ -97,7 +181,11 @@ export async function requeueStaleTriggerEvents(now = new Date()) {
         or(
           eq(composioTriggerEvent.status, "pending"),
           eq(composioTriggerEvent.status, "queued"),
-          eq(composioTriggerEvent.status, "failed")
+          eq(composioTriggerEvent.status, "failed"),
+          and(
+            eq(composioTriggerEvent.status, "processing"),
+            lt(composioTriggerEvent.updatedAt, processingBefore)
+          )
         ),
         lt(composioTriggerEvent.updatedAt, staleBefore),
         lt(composioTriggerEvent.attempts, MAX_EVENT_ATTEMPTS)

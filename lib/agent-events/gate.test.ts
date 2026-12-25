@@ -24,4 +24,13 @@ describe("event tool decisions", () => {
       "run"
     );
   });
+
+  it("queues native calls and meeting joins", () => {
+    assert.equal(eventToolDecision("callPlace", {}).decision, "queue");
+    assert.equal(eventToolDecision("meetingJoin", {}).decision, "queue");
+    assert.equal(
+      eventToolDecision("chusky_pay_confirm_order", {}).decision,
+      "queue"
+    );
+  });
 });

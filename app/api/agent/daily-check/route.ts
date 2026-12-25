@@ -14,6 +14,7 @@ import {
   dailyCheckOrigin,
   ensureDailyCheckFromEnv,
 } from "@/lib/agent-runs/schedule";
+import { alertOwnerFailure } from "@/lib/recovery/alerts";
 
 // Called hourly by QStash. QStash signs each request; verifySignatureAppRouter rejects
 // anything else. Each owner gets up to three passes, chosen by code checks before any
@@ -101,6 +102,12 @@ async function handler(): Promise<Response> {
         await clearOwnerFailures(owner.id);
       } else if (!clean) {
         await recordOwnerFailure(owner.id, now);
+        await alertOwnerFailure({
+          critical: false,
+          source: "daily-check",
+          text: "The daily check failed and will try again later.",
+          userId: owner.id,
+        }).catch(() => undefined);
       }
     }
     if (paused) {

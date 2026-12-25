@@ -1,6 +1,7 @@
 import "server-only";
 
 import { Client } from "@upstash/qstash";
+import { dailyCheckOrigin } from "@/lib/agent-runs/schedule";
 
 // The watchdog runs every 15 minutes, so a stalled mission is noticed within the hour.
 export const WATCHDOG_CRON = "*/15 * * * *";
@@ -24,4 +25,19 @@ export async function ensureWatchdogSchedule(
     destination,
   });
   return { created: true, scheduleId };
+}
+
+export async function ensureWatchdogFromEnv() {
+  const origin = dailyCheckOrigin();
+  if (!(origin && process.env.QSTASH_TOKEN)) {
+    return;
+  }
+  try {
+    await ensureWatchdogSchedule(origin);
+  } catch (error) {
+    console.error(
+      "[watchdog] could not ensure the schedule",
+      error instanceof Error ? error.message : error
+    );
+  }
 }

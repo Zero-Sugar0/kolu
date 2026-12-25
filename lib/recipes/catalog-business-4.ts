@@ -304,6 +304,7 @@ export const BUSINESS4_RECIPES: Recipe[] = [
       "Log each referral from a partner against its HubSpot deal.",
       "Update the stage of each referred deal.",
       "Email the partner each time a referred deal is won.",
+      "Record the outcome, any exception, and the KPI for the owner.",
     ],
     summary:
       "Track every partner referral through to a closed deal, and tell the partner each time one is won.",
@@ -384,6 +385,7 @@ export const BUSINESS4_RECIPES: Recipe[] = [
       "Read the change notice for each tracked competitor.",
       "Compare the new prices with ours.",
       "Post the change and our suggested response to the product channel.",
+      "Record the outcome, any exception, and the KPI for the owner.",
     ],
     summary:
       "Tell the team the day a competitor changes its pricing, with a comparison and a suggested response.",
@@ -403,6 +405,7 @@ export const BUSINESS4_RECIPES: Recipe[] = [
       "List candidates rejected today in Greenhouse.",
       "Send each the approved rejection template, with their name and role.",
       "Log the notice against the candidate.",
+      "Record the outcome, any exception, and the KPI for the owner.",
     ],
     summary:
       "Send every candidate who is not progressing a prompt, respectful rejection within two working days.",
@@ -502,6 +505,7 @@ export const BUSINESS4_RECIPES: Recipe[] = [
       "Find shipments past their estimated arrival.",
       "Text the customer the revised estimate and the reason.",
       "Log the notice against the shipment.",
+      "Record the outcome, any exception, and the KPI for the owner.",
     ],
     summary:
       "Tell the customer about a late shipment before they ask, with the reason and a revised estimate.",
@@ -561,6 +565,7 @@ export const BUSINESS4_RECIPES: Recipe[] = [
       "Pull the day's picks and dispatches from the warehouse system.",
       "Update the dispatch sheet with picks per shift and orders dispatched.",
       "Post the summary to the operations channel.",
+      "Record the outcome, any exception, and the KPI for the owner.",
     ],
     summary:
       "Share each day's picks and dispatches with the operations team, with shifts below target flagged.",
@@ -600,6 +605,7 @@ export const BUSINESS4_RECIPES: Recipe[] = [
       "Read each tracking event from the carrier.",
       "Send the customer the milestone update for pickup, transit and delivery.",
       "Log the notification against the shipment.",
+      "Record the outcome, any exception, and the KPI for the owner.",
     ],
     summary:
       "Send customers a short update at pickup, in transit and on delivery, with any exception raised first.",
@@ -699,6 +705,7 @@ export const BUSINESS4_RECIPES: Recipe[] = [
       "Read the request and identify the shipment and the cover needed.",
       "Attach the current certificate of insurance.",
       "Email the certificate to the customer and log the request.",
+      "Record the outcome, any exception, and the KPI for the owner.",
     ],
     summary:
       "Send each customer their certificate of insurance on request, once the cover for that shipment is confirmed.",
@@ -718,6 +725,7 @@ export const BUSINESS4_RECIPES: Recipe[] = [
       "Read the port delay notice from the carrier.",
       "Post it to the operations channel with the vessel and the affected shipments.",
       "Flag every shipment that will miss its date.",
+      "Record the outcome, any exception, and the KPI for the owner.",
     ],
     summary:
       "Share each port delay with the operations team within two hours, with every affected shipment flagged.",
@@ -777,6 +785,7 @@ export const BUSINESS4_RECIPES: Recipe[] = [
       "Log each consignment against its booking.",
       "Update each consignment's stage from the carrier's tracking.",
       "Mark each consignment delivered and create the invoice.",
+      "Record the outcome, any exception, and the KPI for the owner.",
     ],
     summary:
       "Track every consignment from booking to delivery, and invoice it as soon as it is delivered.",

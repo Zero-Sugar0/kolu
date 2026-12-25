@@ -5,6 +5,7 @@ import { runAutopilotCycle } from "@/lib/autopilot/run";
 import { entitledPlanFor } from "@/lib/billing/subscriptions";
 import { db } from "@/lib/db/queries";
 import { autopilot } from "@/lib/db/schema";
+import { alertOwnerFailure } from "@/lib/recovery/alerts";
 
 // Called hourly by QStash, which signs each request. Each active autopilot that has not run in the last
 // twenty hours gets one cycle. A failure in one autopilot is logged and does not stop the others.
@@ -62,11 +63,14 @@ async function handler(): Promise<Response> {
         ran += 1;
       }
     } catch (error) {
-      console.error(
-        "[autopilot] cycle failed",
-        item.id,
-        error instanceof Error ? error.message : error
-      );
+      const message = error instanceof Error ? error.message : "unknown error";
+      console.error("[autopilot] cycle failed", item.id, message);
+      await alertOwnerFailure({
+        critical: true,
+        source: "autopilot",
+        text: `Autopilot cycle failed: ${message.slice(0, 240)}`,
+        userId: item.userId,
+      }).catch(() => undefined);
     }
   }
   return Response.json({ due: due.length, ran });

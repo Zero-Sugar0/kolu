@@ -19,6 +19,7 @@ import {
   buildWatchPrompt,
   isWatchKind,
 } from "@/lib/autopilot/kinds";
+import { gateAutopilotSends } from "@/lib/autopilot/pre-send";
 import { buildStagePrompt, type LeadStage } from "@/lib/autopilot/prompts";
 import { contactDecision, type LeadStatus } from "@/lib/autopilot/rules";
 import { normalizeSources } from "@/lib/autopilot/sources";
@@ -36,6 +37,7 @@ import { localDay, zoneOrUtc } from "@/lib/dashboard/zone";
 import { db } from "@/lib/db/queries";
 import { autopilot } from "@/lib/db/schema";
 import { notifyOwnerNow } from "@/lib/owner/notify";
+import { gateBackgroundTools } from "@/lib/policy/gate";
 import { skillInstructions } from "@/lib/skills/catalog";
 
 // One cycle of an autopilot. It refuses to run without a budget, or once the budget is used up. The
@@ -100,7 +102,7 @@ export async function cycleTools(
   autopilotId: string,
   timeZone: string
 ): Promise<ToolSet> {
-  return {
+  const tools = {
     ...createBusinessTools(userId, timeZone),
     ...(await getAppsAgentTools(userId)),
     ...createReachTools(userId),
@@ -109,6 +111,12 @@ export async function cycleTools(
     ...createAutopilotCycleTools(userId, autopilotId),
     ...skillTools,
   } as ToolSet;
+  const contacted = gateAutopilotSends(tools, userId);
+  return gateBackgroundTools(contacted, {
+    chatId: null,
+    surface: "autopilot",
+    userId,
+  });
 }
 
 // One cycle at a time per autopilot. The lease lasts longer than any cycle, and is released when the

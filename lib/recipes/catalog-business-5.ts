@@ -222,6 +222,7 @@ export const BUSINESS5_RECIPES: Recipe[] = [
       "Create a card for each snag with photos and its location.",
       "Assign it to the trade responsible.",
       "Email the client when all items in their section are closed.",
+      "Record the outcome, any exception, and the KPI for the owner.",
     ],
     summary:
       "Track every snag to closure with photos and an owner, and tell the client when their items are done.",
@@ -261,6 +262,7 @@ export const BUSINESS5_RECIPES: Recipe[] = [
       "Send the client the completion survey a day after handover.",
       "Send a review request to clients who rate the job highly.",
       "Log low scores for the project manager to call.",
+      "Record the outcome, any exception, and the KPI for the owner.",
     ],
     summary:
       "Survey each client after handover, invite the happy ones to review, and call the unhappy ones.",
@@ -320,6 +322,7 @@ export const BUSINESS5_RECIPES: Recipe[] = [
       "Pull each open bid and its value from HubSpot.",
       "Update the pipeline sheet with the stage and the next step.",
       "Post the weekly total and the bids needing a decision to the sales channel.",
+      "Record the outcome, any exception, and the KPI for the owner.",
     ],
     summary:
       "Review open bids each week by value and stage, and post the bids that need a decision.",
@@ -339,6 +342,7 @@ export const BUSINESS5_RECIPES: Recipe[] = [
       "Collect each visitor's name, company and visit date.",
       "Book their induction slot in the calendar.",
       "Confirm access with the site manager and the visitor.",
+      "Record the outcome, any exception, and the KPI for the owner.",
     ],
     summary:
       "Book every visitor's induction before they arrive, and confirm access with the site manager.",
@@ -358,6 +362,7 @@ export const BUSINESS5_RECIPES: Recipe[] = [
       "Create a card for each callback with the client's description and photos.",
       "Book the repair visit with the responsible trade.",
       "Close the card once the client confirms the repair.",
+      "Record the outcome, any exception, and the KPI for the owner.",
     ],
     summary:
       "Log each warranty callback, book the repair in time, and close it only when the client confirms.",
@@ -417,6 +422,7 @@ export const BUSINESS5_RECIPES: Recipe[] = [
       "Read each supplier's new price list from the email.",
       "Compare it with the current rates on the materials list.",
       "Flag changes above five percent to the buyer.",
+      "Record the outcome, any exception, and the KPI for the owner.",
     ],
     summary:
       "Compare each supplier's price list with current rates when it arrives, and flag any rise above five percent.",
@@ -516,6 +522,7 @@ export const BUSINESS5_RECIPES: Recipe[] = [
       "Read each refill request from the patient.",
       "Send it to the clinician's queue with the patient's record.",
       "Email the patient once the clinician has responded.",
+      "Record the outcome, any exception, and the KPI for the owner.",
     ],
     summary:
       "Route each refill request to a clinician and tell the patient the outcome, with no decision made by the system.",
@@ -535,6 +542,7 @@ export const BUSINESS5_RECIPES: Recipe[] = [
       "Read the result-ready notification from the lab system.",
       "Alert the reviewing clinician in the team channel.",
       "Notify the front desk to contact the patient to book a review.",
+      "Record the outcome, any exception, and the KPI for the owner.",
     ],
     summary:
       "Tell the reviewing clinician when a result is ready, and ask reception to book the patient in, without sharing the result.",
@@ -594,6 +602,7 @@ export const BUSINESS5_RECIPES: Recipe[] = [
       "Build the rota from staff availability and the session needs.",
       "Post it to the staff channel for confirmation.",
       "Email any shift change to the staff affected.",
+      "Record the outcome, any exception, and the KPI for the owner.",
     ],
     summary:
       "Publish the weekly rota from staff availability, with every session covered and shift changes sent promptly.",
@@ -613,6 +622,7 @@ export const BUSINESS5_RECIPES: Recipe[] = [
       "Send the patient the survey the day after their visit.",
       "Log each score in the feedback sheet.",
       "Post low scores to the practice manager each week.",
+      "Record the outcome, any exception, and the KPI for the owner.",
     ],
     summary:
       "Survey each patient the day after their visit, log the scores, and pass any clinical concern to the clinical lead.",
@@ -652,6 +662,7 @@ export const BUSINESS5_RECIPES: Recipe[] = [
       "List eligible patients by batch from the practice system.",
       "Text and email each the invitation and the booking link.",
       "Track each booking in the campaign sheet.",
+      "Record the outcome, any exception, and the KPI for the owner.",
     ],
     summary:
       "Invite eligible patients to vaccination clinics in batches, with questions passed to a clinician.",
@@ -711,6 +722,7 @@ export const BUSINESS5_RECIPES: Recipe[] = [
       "Draft the newsletter from the template: opening times, news and seasonal reminders.",
       "Send the draft to the practice manager for approval, and a clinician if it includes health advice.",
       "On approval, send it to the patient list in Mailchimp.",
+      "Record the outcome, any exception, and the KPI for the owner.",
     ],
     summary:
       "Send patients a monthly newsletter with opening times and news, with any health advice reviewed by a clinician first.",
@@ -750,6 +762,7 @@ export const BUSINESS5_RECIPES: Recipe[] = [
       "Read tomorrow's virtual appointments and confirm the clinician has agreed suitability.",
       "Email each patient the joining link and the technical checks.",
       "Text the link again thirty minutes before the appointment.",
+      "Record the outcome, any exception, and the KPI for the owner.",
     ],
     summary:
       "Send each patient their virtual visit link with the checks they need, once a clinician has confirmed suitability.",
@@ -769,6 +782,7 @@ export const BUSINESS5_RECIPES: Recipe[] = [
       "Post the opening checklist to the team channel each morning.",
       "Log the completed checks in the checklist sheet.",
       "Email the clinic lead any check that has failed.",
+      "Record the outcome, any exception, and the KPI for the owner.",
     ],
     summary:
       "Run the morning checks for equipment and rooms before the first patient, and report any failure at once.",
@@ -788,6 +802,7 @@ export const BUSINESS5_RECIPES: Recipe[] = [
       "List patients with a longer journey tomorrow.",
       "Text each the clinic address, parking and the public transport options.",
       "Email the directions and the arrival time.",
+      "Record the outcome, any exception, and the KPI for the owner.",
     ],
     summary:
       "Give patients travelling a long way the address, parking and arrival time the day before their appointment.",
