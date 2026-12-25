@@ -79,7 +79,8 @@ brain, greeting, rules, transfer number).
 
 ## Limits
 
-- The bridge must run as one instance, because pending calls are held in
-  memory.
+- Pending calls are held in Kolu's database, not in the bridge. A bridge
+  instance claims a call once, when its media stream opens, so the bridge can run
+  on more than one instance. Each live call stays on the instance that took it.
 - A Vercel request takes at most 300 seconds on Hobby. Every voice route is
   short and does not hold a call open.
