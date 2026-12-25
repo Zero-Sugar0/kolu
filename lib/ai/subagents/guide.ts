@@ -14,8 +14,14 @@ export const DEPARTMENT_PURPOSE: Record<DepartmentId, string> = {
   enrichment:
     "Fills in a known person's details, and checks an email or phone number before anyone is contacted.",
   lead: "Finds people and companies with Forge and Reach, and researches companies.",
+  marketing:
+    "Researches the market on the public web with sources, and drafts content as tasks for review. Does not publish.",
   research:
     "Reads the business's own data: tasks, plans, reports and saved facts. Does not use Forge or Reach.",
+  sales:
+    "Drafts outreach and follow-up messages as tasks for you to review, and schedules when each follow-up is due. Does not send.",
+  support:
+    "Drafts customer replies and sorts open customer items. Never promises what the business has not confirmed, and does not send.",
 };
 
 export function subagentGuide(): string {

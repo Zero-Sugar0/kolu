@@ -20,14 +20,20 @@ import {
 } from "@/lib/ai/subagents/departments";
 import { createBusinessTools } from "@/lib/ai/tools/business";
 import { calculateTool } from "@/lib/ai/tools/calculate";
+import { createConversationTools } from "@/lib/ai/tools/conversations";
+import { createFollowupTools } from "@/lib/ai/tools/followups";
 import { createForgeTools } from "@/lib/ai/tools/forge";
 import { createRoutedForgeTools } from "@/lib/ai/tools/forge-routed";
+import { createKnowledgeTools } from "@/lib/ai/tools/knowledge";
 import { createMeetingTools } from "@/lib/ai/tools/meetings";
 import { createMemoryFileTools } from "@/lib/ai/tools/memory-files";
 import { createReachTools } from "@/lib/ai/tools/reach";
 import { createReportTools } from "@/lib/ai/tools/report";
+import { createTimerTools } from "@/lib/ai/tools/timers";
 import { createVoiceCallTools } from "@/lib/ai/tools/voice-calls";
+import { createWebTools } from "@/lib/ai/tools/web";
 import { withStoredFileRefs } from "@/lib/files/body-files";
+import { tinyfishEnabled } from "@/lib/tinyfish/client";
 
 export type SubagentProviderOptions = NonNullable<
   ConstructorParameters<typeof ToolLoopAgent>[0]["providerOptions"]
@@ -71,6 +77,29 @@ function departmentPool(department: DepartmentId, userId: string): ToolSet {
       ...createBusinessTools(userId),
       ...createMemoryFileTools(userId),
       ...createReportTools(userId),
+    };
+  }
+  if (department === "sales") {
+    return {
+      ...createBusinessTools(userId),
+      ...createFollowupTools(userId),
+      ...createKnowledgeTools(userId),
+      ...createTimerTools(userId),
+    };
+  }
+  if (department === "marketing") {
+    return {
+      ...createBusinessTools(userId),
+      ...createKnowledgeTools(userId),
+      ...(tinyfishEnabled() ? createWebTools() : {}),
+    };
+  }
+  if (department === "support") {
+    return {
+      ...createBusinessTools(userId),
+      ...createConversationTools(userId),
+      ...createFollowupTools(userId),
+      ...createKnowledgeTools(userId),
     };
   }
   if (department === "lead" || department === "enrichment") {

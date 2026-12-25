@@ -331,3 +331,38 @@ test("multi-execute runs read actions and refuses writes or unknown input", asyn
 
   assert.equal(calls.length, 1, "only the read call reaches Composio");
 });
+
+test("sales, marketing and support get every tool they name, and none that sends or publishes", () => {
+  const previous = process.env.TINYFISH_API_KEY;
+  process.env.TINYFISH_API_KEY = "test-key";
+  try {
+    const deps = {
+      model: replyingModel(SUMMARY),
+      modelId: "test-model",
+      userId: "user-1",
+    };
+    const drafting = AGENTS.filter((agent) =>
+      ["sales", "marketing", "support"].includes(agent.department)
+    );
+    assert.ok(drafting.length >= 9, "the three new departments are defined");
+    for (const spec of drafting) {
+      const names = Object.keys(createAgent(spec.name, deps).tools);
+      for (const wanted of spec.tools) {
+        assert.ok(names.includes(wanted), `${spec.name} is missing ${wanted}`);
+      }
+      for (const name of names) {
+        assert.doesNotMatch(
+          name,
+          /send|publish|post/i,
+          `${spec.name} must not have ${name}`
+        );
+      }
+    }
+  } finally {
+    if (previous === undefined) {
+      delete process.env.TINYFISH_API_KEY;
+    } else {
+      process.env.TINYFISH_API_KEY = previous;
+    }
+  }
+});
