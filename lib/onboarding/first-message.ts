@@ -7,6 +7,8 @@ export type FirstMessageInput = {
   apps: string[];
   // The business website host, such as example.com. Empty when not given.
   domain: string;
+  // The required facts still empty, in form order. Yed asks for these with the questionnaire.
+  missing?: string[];
 };
 
 const MAX_APPS_LISTED = 12;
@@ -31,6 +33,14 @@ function websiteLine(domain: string): string {
   return `Read my website at https://${host}: the homepage, the About page and the Pricing page. Note what the business offers and how it describes itself.`;
 }
 
+// Step 6: the missing required facts go to the questionnaire, so the owner answers with choices, not in prose.
+function missingLine(missing: string[]): string {
+  if (missing.length === 0) {
+    return "6. Then ask me up to 5 questions you need answered. I can answer now, skip them, or come back to them later.";
+  }
+  return `6. Use askQuestionnaire to ask me, in one questionnaire, the required facts still missing: ${missing.join(", ")}. Offer choices where they fit. Then ask up to 5 more questions you need answered, in the same questionnaire if you can.`;
+}
+
 export function buildFirstMessage(input: FirstMessageInput): string {
   return [
     "Hi Yed, I just finished setting up. Please get started.",
@@ -40,6 +50,6 @@ export function buildFirstMessage(input: FirstMessageInput): string {
     `3. ${websiteLine(input.domain)}`,
     "4. Save 3 to 7 facts about my business and how I want you to work, as memories.",
     "5. Summarize what you learned, read the saved facts back to me, and ask whether they are right.",
-    "6. Then ask me up to 5 questions you need answered. I can answer now, skip them, or come back to them later.",
+    missingLine(input.missing ?? []),
   ].join("\n");
 }

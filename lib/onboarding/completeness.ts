@@ -39,3 +39,14 @@ export function missingSetup(answers: SetupAnswers): string[] {
     return !filled;
   }).map(([, label]) => label);
 }
+
+// Title of the note that lists the required facts a skipped setup left out. Yed reads it later and asks.
+export const SETUP_REMINDER_TITLE = "Setup still needed";
+
+// The note for the required facts a skipped setup left empty, or null when nothing is missing.
+export function setupReminder(missing: string[]): string | null {
+  if (missing.length === 0) {
+    return null;
+  }
+  return `The owner skipped setup. These required facts are still missing: ${missing.join(", ")}. Ask for them with askQuestionnaire, offering choices where that fits, when it suits the conversation. Save each answer to the business settings.`;
+}
