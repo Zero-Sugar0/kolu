@@ -8,6 +8,7 @@ import { voiceMinutes, voiceSeconds } from "@/lib/voice/minutes";
 import { notifyOwner } from "@/lib/voice/notify";
 import type { CallConfig } from "@/lib/voice/prompt";
 import { buildCallConfig, TOOLS_GUIDE } from "@/lib/voice/prompt";
+import { hasFreeSlot, queueingOn } from "@/lib/voice/queue";
 import {
   appendMessage,
   appendTurns,
@@ -29,6 +30,8 @@ export type Resolved = {
   authToken: string;
   callId: string;
   config: CallConfig;
+  // True when the call must wait in the queue before the agent takes it.
+  queued?: boolean;
 };
 
 const MAX_TURNS_PER_BATCH = 100;
@@ -92,12 +95,10 @@ export async function resolveCall(input: {
       ...account,
       callId: call.id,
       config: await withTools(
-        buildCallConfig(await withBusiness(agent, call.userId), {
-          brief: call.brief,
-          callerNumber: call.toNumber,
-          direction: "outbound",
-          now,
-        }),
+        buildCallConfig(
+          await withBusiness(agent, call.userId),
+          callOptions(call, now)
+        ),
         call
       ),
     };
@@ -117,6 +118,8 @@ export async function resolveCall(input: {
     return null;
   }
   const existing = await findCallByTwilioSid(input.callSid);
+  // With the queue on, a call that finds no free slot waits. It is not taken yet.
+  const queued = queueingOn() && !(await hasFreeSlot());
   const call =
     existing ??
     (await insertCall({
@@ -124,7 +127,7 @@ export async function resolveCall(input: {
       direction: "inbound",
       fromNumber: input.from ?? "",
       phoneNumberId: number.id,
-      status: "in_progress",
+      status: queued ? "queued" : "in_progress",
       toNumber: input.to,
       twilioSid: input.callSid,
       userId: number.userId,
@@ -140,6 +143,24 @@ export async function resolveCall(input: {
       }),
       call
     ),
+    queued: queued && call.status === "queued",
+  };
+}
+
+// What the agent is told about a call, by its direction.
+function callOptions(call: VoiceCall, now: Date) {
+  if (call.direction === "inbound") {
+    return {
+      callerNumber: call.fromNumber ?? "",
+      direction: "inbound" as const,
+      now,
+    };
+  }
+  return {
+    brief: call.brief,
+    callerNumber: call.toNumber,
+    direction: "outbound" as const,
+    now,
   };
 }
 
@@ -162,25 +183,14 @@ export async function claimCall(callId: string): Promise<Resolved | null> {
   if (!(agent && account)) {
     return null;
   }
-  const now = new Date();
-  const options =
-    call.direction === "inbound"
-      ? {
-          callerNumber: call.fromNumber ?? "",
-          direction: "inbound" as const,
-          now,
-        }
-      : {
-          brief: call.brief,
-          callerNumber: call.toNumber,
-          direction: "outbound" as const,
-          now,
-        };
   return {
     ...account,
     callId: call.id,
     config: await withTools(
-      buildCallConfig(await withBusiness(agent, call.userId), options),
+      buildCallConfig(
+        await withBusiness(agent, call.userId),
+        callOptions(call, new Date())
+      ),
       call
     ),
   };

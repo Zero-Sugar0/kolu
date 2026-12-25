@@ -3,7 +3,7 @@ import "server-only";
 import type { VoiceCall } from "@/lib/db/schema";
 import { callNeedsFollowup } from "@/lib/followups/rules";
 import { queueFollowupQuietly } from "@/lib/followups/service";
-import { mapTwilioStatus } from "@/lib/voice/call-status";
+import { isTerminal, mapTwilioStatus } from "@/lib/voice/call-status";
 import { scheduleCallbackCall } from "@/lib/voice/callback";
 import {
   E164_PATTERN,
@@ -15,6 +15,7 @@ import { recordCallMinutes } from "@/lib/voice/charge";
 import { decryptSecret } from "@/lib/voice/crypto";
 import { voiceMinutes, voiceSeconds } from "@/lib/voice/minutes";
 import { notifyOwner } from "@/lib/voice/notify";
+import { dispatchWaitingQuietly } from "@/lib/voice/queue";
 import {
   applyCallStatus,
   claimCallDuration,
@@ -150,6 +151,10 @@ export async function handleStatusCallback(input: {
   }
   if (changed) {
     await followUpUnanswered(call, mapped.status);
+  }
+  // A call that ended frees a slot, so the next waiting caller can be taken.
+  if (changed && isTerminal(mapped.status)) {
+    await dispatchWaitingQuietly();
   }
   return { ok: true };
 }
