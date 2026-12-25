@@ -14,7 +14,8 @@ import { db, upsertMessage } from "@/lib/db/queries";
 import { composioTriggerEvent } from "@/lib/db/schema";
 import { listStandaloneApprovals } from "@/lib/missions/store";
 import { wakeMissionsForEvent } from "@/lib/missions/wake";
-import { notifyOwnerNow } from "@/lib/owner/notify";
+import { gateBackgroundTools } from "@/lib/policy/gate";
+import { alertOwnerFailure } from "@/lib/recovery/alerts";
 import { stoppedNotice } from "@/lib/workflows/event-notice";
 import { deterministicUuid } from "@/lib/workflows/ids";
 import { withStepErrors } from "@/lib/workflows/step-errors";
@@ -34,7 +35,12 @@ import { runToolOnce } from "@/lib/workflows/tool-ledger";
 // The app tools win on a name clash.
 async function eventTools(userId: string, chatId: string): Promise<ToolSet> {
   const appTools = await buildEventTools({ chatId, userId });
-  return { ...externalAgentTools(userId), ...appTools };
+  const extras = await gateBackgroundTools(externalAgentTools(userId), {
+    chatId,
+    surface: "event",
+    userId,
+  });
+  return { ...extras, ...appTools };
 }
 
 export async function resolveEventToolManifestStep({
@@ -264,5 +270,10 @@ export async function notifyStoppedEventStep({
   userId: string;
 }) {
   "use step";
-  await notifyOwnerNow({ text: stoppedNotice(source, error), userId });
+  await alertOwnerFailure({
+    critical: true,
+    source: "event",
+    text: stoppedNotice(source, error),
+    userId,
+  });
 }

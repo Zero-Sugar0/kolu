@@ -18,4 +18,12 @@ export async function register() {
   await ensureNumberBillingFromEnv();
   const { ensureAutopilotFromEnv } = await import("@/lib/autopilot/schedule");
   await ensureAutopilotFromEnv();
+  const { ensureWatchdogFromEnv } = await import(
+    "@/lib/missions/watchdog-schedule"
+  );
+  await ensureWatchdogFromEnv();
+  const { ensureRecipeTickFromEnv } = await import(
+    "@/lib/recipes/tick-schedule"
+  );
+  await ensureRecipeTickFromEnv();
 }

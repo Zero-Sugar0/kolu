@@ -17,7 +17,6 @@ import {
   finishAction,
 } from "@/lib/missions/action-log";
 import { MAX_APPROVALS_PER_CYCLE } from "@/lib/missions/budget";
-import { classifyNativeTool } from "@/lib/missions/native-tool-rules";
 import { nativeMissionTools } from "@/lib/missions/native-tools";
 import {
   isStalled,
@@ -28,7 +27,6 @@ import {
 import { describePlan } from "@/lib/missions/plan-view";
 import {
   autonomyFor,
-  classifyToolCall,
   isTerminal,
   type MissionAction,
   parseMissionRules,
@@ -44,6 +42,7 @@ import {
   setPlanStallCount,
 } from "@/lib/missions/store";
 import { notifyOwnerNow } from "@/lib/owner/notify";
+import { classifyBackgroundTool } from "@/lib/policy/classify";
 
 export type CycleResult = {
   approvalIds: string[];
@@ -272,12 +271,12 @@ export async function planCycle({
   const gatedTools: ToolSet = {};
   for (const [name, definition] of Object.entries(appTools)) {
     gatedTools[name] = gateWith(name, definition, (input) =>
-      classifyToolCall(name, input)
+      classifyBackgroundTool(name, input)
     );
   }
   for (const [name, definition] of Object.entries(nativeTools)) {
-    gatedTools[name] = gateWith(name, definition, () =>
-      classifyNativeTool(name)
+    gatedTools[name] = gateWith(name, definition, (input) =>
+      classifyBackgroundTool(name, input)
     );
   }
 

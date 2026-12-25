@@ -229,7 +229,7 @@ export async function claimTimer(timerId: string): Promise<AgentTimer | null> {
   const [claimed] = await db
     .update(agentTimer)
     .set({
-      attempts: 1,
+      attempts: sql`${agentTimer.attempts} + 1`,
       firedAt: new Date(),
       status: "firing",
       updatedAt: new Date(),
@@ -237,6 +237,31 @@ export async function claimTimer(timerId: string): Promise<AgentTimer | null> {
     .where(and(eq(agentTimer.id, timerId), eq(agentTimer.status, "scheduled")))
     .returning();
   return claimed ?? null;
+}
+
+// Puts a one-time timer back on the queue after a retryable failure so QStash
+// can deliver it again. The attempt count is kept.
+export async function releaseTimerForRetry(timerId: string, error: string) {
+  await db
+    .update(agentTimer)
+    .set({
+      error: error.slice(0, 2000),
+      status: "scheduled",
+      updatedAt: new Date(),
+    })
+    .where(and(eq(agentTimer.id, timerId), eq(agentTimer.status, "firing")));
+}
+
+export async function deadLetterTimer(timerId: string, error: string) {
+  await db
+    .update(agentTimer)
+    .set({
+      deadLetteredAt: new Date(),
+      error: error.slice(0, 2000),
+      status: "failed",
+      updatedAt: new Date(),
+    })
+    .where(eq(agentTimer.id, timerId));
 }
 
 export async function finishTimer(

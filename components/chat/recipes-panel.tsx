@@ -4,6 +4,7 @@ import { ArrowLeftIcon, SearchIcon } from "lucide-react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useCallback, useMemo, useState } from "react";
+import { toast } from "sonner";
 import useSWR from "swr";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -138,6 +139,26 @@ export function RecipesPanel({
       router.push(`/chat?prompt=${encodeURIComponent(prompt)}`);
     },
     [router]
+  );
+
+  const onInstallClick = useCallback(
+    async (event: React.MouseEvent<HTMLButtonElement>) => {
+      const { recipeId } = event.currentTarget.dataset;
+      if (!recipeId) {
+        return;
+      }
+      const response = await fetch("/api/recipes", {
+        body: JSON.stringify({ recipeId, scheduleKind: "weekdays" }),
+        headers: { "Content-Type": "application/json" },
+        method: "POST",
+      });
+      if (!response.ok) {
+        toast.error("Could not install that recipe.");
+        return;
+      }
+      toast.success("Recipe installed. Manage it in Operations.");
+    },
+    []
   );
 
   const onAppsClick = useCallback(() => onNavigate("all"), [onNavigate]);
@@ -315,6 +336,15 @@ export function RecipesPanel({
                           variant="ghost"
                         >
                           More
+                        </Button>
+                        <Button
+                          data-recipe-id={recipe.id}
+                          onClick={onInstallClick}
+                          size="sm"
+                          type="button"
+                          variant="outline"
+                        >
+                          Install
                         </Button>
                         <Button
                           data-option="once"

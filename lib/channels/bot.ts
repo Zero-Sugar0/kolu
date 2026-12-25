@@ -75,6 +75,7 @@ import {
   isOwnedFileUrl,
   readOwnedFile,
 } from "@/lib/files/uploads";
+import { gateBackgroundTools } from "@/lib/policy/gate";
 import { skillInstructions } from "@/lib/skills/catalog";
 import { isDurableChatEnabled } from "@/lib/workflows/durable-flag";
 
@@ -494,7 +495,11 @@ async function runLegacyChannelTurn(
     stopWhen: stepCountIs(12),
     tools: {
       ...skillTools,
-      ...externalAgentTools(input.userId),
+      ...(await gateBackgroundTools(externalAgentTools(input.userId), {
+        chatId: input.chatId,
+        surface: "channel",
+        userId: input.userId,
+      })),
       ...(await buildEventTools({
         chatId: input.chatId,
         userId: input.userId,

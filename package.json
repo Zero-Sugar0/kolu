@@ -40,6 +40,7 @@
     "test:audit": "tsx --conditions=react-server --test lib/audit/*.test.ts",
     "test:compute": "tsx --conditions=react-server --test lib/compute/*.test.ts",
     "test:recipes": "tsx --conditions=react-server --test lib/recipes/*.test.ts",
+    "test:policy": "tsx --conditions=react-server --test lib/policy/*.test.ts lib/recovery/*.test.ts lib/operations/*.test.ts lib/timers/*.test.ts lib/autopilot/pre-send.test.ts lib/agent-runs/daily-surface.test.ts",
     "test:channels": "tsx --conditions=react-server --test lib/channels/*.test.ts",
     "test:composio": "tsx --conditions=react-server --test lib/composio/*.test.ts",
     "test:documents": "tsx --test lib/documents/*.test.ts",

@@ -12,7 +12,14 @@ export function buildRecipePrompt(recipe: Recipe): string {
   const steps = recipe.steps
     .map((step, index) => `  ${index + 1}. ${step}`)
     .join("\n");
-  return `TASK: ${recipe.title}\nLikely apps: ${apps}.\n\nSteps:\n${steps}\n\n${APPROVAL_LINE}`;
+  const business = [
+    recipe.trigger ? `Trigger: ${recipe.trigger}` : null,
+    recipe.kpi ? `KPI: ${recipe.kpi}` : null,
+    recipe.approval ? `Approval: ${recipe.approval}` : null,
+    recipe.escalation ? `Escalation: ${recipe.escalation}` : null,
+  ].filter((line): line is string => Boolean(line));
+  const extra = business.length > 0 ? `\n\n${business.join("\n")}` : "";
+  return `TASK: ${recipe.title}\nLikely apps: ${apps}.\n\nSteps:\n${steps}${extra}\n\n${APPROVAL_LINE}`;
 }
 
 export type RecipeStats = { apps: number; steps: number };

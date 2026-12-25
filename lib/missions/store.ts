@@ -237,13 +237,16 @@ export async function createApproval(input: {
   summary: string;
   userId: string;
 }): Promise<MissionApproval> {
-  if (input.idempotencyKey && input.missionId) {
+  if (input.idempotencyKey) {
     const [existing] = await db
       .select()
       .from(missionApproval)
       .where(
         and(
-          eq(missionApproval.missionId, input.missionId),
+          eq(missionApproval.userId, input.userId),
+          input.missionId
+            ? eq(missionApproval.missionId, input.missionId)
+            : isNull(missionApproval.missionId),
           sql`${missionApproval.payload}->>'idempotencyKey' = ${input.idempotencyKey}`
         )
       )

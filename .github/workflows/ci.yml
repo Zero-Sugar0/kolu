@@ -33,6 +33,7 @@ jobs:
       - run: pnpm test:audit
       - run: pnpm test:compute
       - run: pnpm test:recipes
+      - run: pnpm test:policy
       - run: pnpm test:composio
       - run: pnpm test:onboarding
       - run: pnpm test:documents

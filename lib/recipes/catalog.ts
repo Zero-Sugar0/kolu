@@ -1,3 +1,27 @@
+import {
+  BUSINESS_CATEGORIES,
+  BUSINESS_RECIPES,
+} from "@/lib/recipes/catalog-business";
+import {
+  BUSINESS2_CATEGORIES,
+  BUSINESS2_RECIPES,
+} from "@/lib/recipes/catalog-business-2";
+import {
+  BUSINESS3_CATEGORIES,
+  BUSINESS3_RECIPES,
+} from "@/lib/recipes/catalog-business-3";
+import {
+  BUSINESS4_CATEGORIES,
+  BUSINESS4_RECIPES,
+} from "@/lib/recipes/catalog-business-4";
+import {
+  BUSINESS5_CATEGORIES,
+  BUSINESS5_RECIPES,
+} from "@/lib/recipes/catalog-business-5";
+import {
+  BUSINESS6_CATEGORIES,
+  BUSINESS6_RECIPES,
+} from "@/lib/recipes/catalog-business-6";
 import { EXTRA_CATEGORIES, EXTRA_RECIPES } from "@/lib/recipes/catalog-extra";
 import {
   INDUSTRY_CATEGORIES,
@@ -809,6 +833,12 @@ export const RECIPE_CATEGORIES: RecipeCategory[] = withLatestById([
   ...INDUSTRY_CATEGORIES,
   ...SERVICE_CATEGORIES,
   ...OWNER_CATEGORIES,
+  ...BUSINESS_CATEGORIES,
+  ...BUSINESS2_CATEGORIES,
+  ...BUSINESS3_CATEGORIES,
+  ...BUSINESS4_CATEGORIES,
+  ...BUSINESS5_CATEGORIES,
+  ...BUSINESS6_CATEGORIES,
 ]);
 export const RECIPES: Recipe[] = withLatestById([
   ...CORE_RECIPES,
@@ -817,4 +847,10 @@ export const RECIPES: Recipe[] = withLatestById([
   ...INDUSTRY_RECIPES,
   ...SERVICE_RECIPES,
   ...OWNER_RECIPES,
+  ...BUSINESS_RECIPES,
+  ...BUSINESS2_RECIPES,
+  ...BUSINESS3_RECIPES,
+  ...BUSINESS4_RECIPES,
+  ...BUSINESS5_RECIPES,
+  ...BUSINESS6_RECIPES,
 ]);

@@ -16,7 +16,7 @@ import {
   recordMissionEvent,
   runStartState,
 } from "@/lib/missions/store";
-import { notifyOwnerNow } from "@/lib/owner/notify";
+import { alertOwnerFailure } from "@/lib/recovery/alerts";
 
 type WatchdogRow = Awaited<ReturnType<typeof listMissionsForWatchdog>>[number];
 
@@ -104,7 +104,9 @@ export async function runMissionWatchdog(now = new Date()) {
       missionId: row.id,
       summary: `No progress since ${lastProgressAt.toISOString()}. The owner has been told.`,
     });
-    const result = await notifyOwnerNow({
+    const result = await alertOwnerFailure({
+      critical: true,
+      source: "mission",
       text: `The mission "${row.title}" has not made progress since ${lastProgressAt.toISOString().slice(0, 16).replace("T", " ")} UTC. It may need attention: you can ask me to check it, pause it or restart it.`,
       userId: row.userId,
     });

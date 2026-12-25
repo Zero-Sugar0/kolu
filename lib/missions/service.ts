@@ -3,7 +3,12 @@ import "server-only";
 import { randomUUID } from "node:crypto";
 import type { ToolSet } from "ai";
 import { getAppsAgentTools } from "@/lib/ai/tools/apps";
+import {
+  CHUSKY_ENABLED,
+  createChuskyTools,
+} from "@/lib/ai/tools/chuskybrowser/for-user";
 import { createMeetingTools } from "@/lib/ai/tools/meetings";
+import { createMemoryFileTools } from "@/lib/ai/tools/memory-files";
 import { createVoiceCallTools } from "@/lib/ai/tools/voice-calls";
 import { entitledPlanFor } from "@/lib/billing/subscriptions";
 import type { MissionApproval } from "@/lib/db/schema";
@@ -223,6 +228,8 @@ async function carryOutApprovedCall(row: MissionApproval): Promise<{
     ...(await getAppsAgentTools(row.userId)),
     ...createVoiceCallTools(row.userId),
     ...createMeetingTools(row.userId),
+    ...createMemoryFileTools(row.userId),
+    ...(CHUSKY_ENABLED() ? createChuskyTools(row.userId) : {}),
   };
   const tool = tools[payload.toolName];
   if (!tool?.execute) {
