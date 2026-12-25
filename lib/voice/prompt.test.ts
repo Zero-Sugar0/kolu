@@ -50,6 +50,7 @@ describe("buildCallConfig", () => {
     });
     assert.deepEqual(config.think.provider, {
       model: "claude-haiku-5-5",
+      temperature: 0.5,
       type: "anthropic",
     });
     assert.equal(
@@ -71,6 +72,14 @@ describe("buildCallConfig", () => {
     assert.match(config.think.prompt, /2026-12-05T10:00:00.000Z/);
     assert.match(config.think.prompt, /take_message/);
     assert.match(config.think.prompt, /Use contractions/);
+    assert.match(
+      config.think.prompt,
+      /work for the business, not for the people/
+    );
+    assert.match(
+      config.think.prompt,
+      /Never create, move or confirm a calendar event/
+    );
   });
 
   it("falls back to safe defaults when the agent has none", () => {
@@ -99,7 +108,7 @@ describe("buildCallConfig", () => {
     );
   });
 
-  it("sets the sampling temperature only for OpenAI brains", () => {
+  it("sets sampling temperature for every managed brain", () => {
     const openai = buildCallConfig(
       { ...agent, thinkModel: "gpt-6-luna", thinkProvider: "open_ai" },
       { callerNumber: "", now }
@@ -109,7 +118,25 @@ describe("buildCallConfig", () => {
       0.5
     );
     const claude = buildCallConfig(agent, { callerNumber: "", now });
-    assert.equal("temperature" in claude.think.provider, false);
+    assert.equal(
+      (claude.think.provider as { temperature: number }).temperature,
+      0.5
+    );
+  });
+
+  it("sets the Google API version for Gemini brains", () => {
+    const gemini = buildCallConfig(
+      {
+        ...agent,
+        thinkModel: "gemini-3.5-flash",
+        thinkProvider: "google",
+      },
+      { callerNumber: "", now }
+    );
+    assert.equal(
+      (gemini.think.provider as { version: string }).version,
+      "ai-studio-v1beta"
+    );
   });
 
   it("drops a transfer number when the owner cleared it", () => {

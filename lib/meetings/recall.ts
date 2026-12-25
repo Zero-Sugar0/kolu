@@ -32,6 +32,8 @@ import { meetingThinkTools } from "@/lib/meetings/think-tools";
 import { transcriptTextFromWords } from "@/lib/meetings/transcript";
 import { recordMeetingUsage } from "@/lib/usage/usage";
 import { callToolDefinitions } from "@/lib/voice/call-tool-schema";
+import { CLIENT_SESSION_GUIDE } from "@/lib/voice/client-session-guide";
+import { thinkProviderConfig } from "@/lib/voice/think-provider";
 
 export type RecallRegion =
   | "us-west-2"
@@ -211,6 +213,7 @@ async function buildMeetingTools(
     }),
     prompt: [
       buildYedPrompt(options.meetingContext),
+      CLIENT_SESSION_GUIDE,
       MEETING_GUIDE,
       agentBrief(agent ?? null),
     ].join("\n\n"),
@@ -324,10 +327,7 @@ function buildCreateBotPayload(
               // its token.
               functions: tools.functions,
               prompt: tools.prompt,
-              provider: {
-                model: tools.think.model,
-                type: tools.think.provider,
-              },
+              provider: thinkProviderConfig(tools.think),
             },
             // Think Live manages conversational timing without replacing the
             // selected AI Gateway reasoning model.

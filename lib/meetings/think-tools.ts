@@ -15,6 +15,7 @@ import {
   isMutatingTool,
   summarizeResult,
 } from "@/lib/meetings/think-actions";
+import { guardCalendarWrites } from "@/lib/voice/calendar-guard";
 import { getBusinessFacts } from "@/lib/voice/store";
 
 // What the meeting agent can do while it speaks: the business tools, the
@@ -69,7 +70,7 @@ export async function meetingThinkTools(
       inputSchema: z.object({ message: z.string().min(1).max(2000) }),
     }),
   };
-  return recordActions(tools, meetingId);
+  return recordActions(guardCalendarWrites(tools), meetingId);
 }
 
 async function loadActions(meetingId: string) {
