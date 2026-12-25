@@ -15,3 +15,22 @@ export function voiceMinutes(durationSeconds: number): number {
   }
   return Math.ceil(durationSeconds / 60);
 }
+
+// Connected seconds for a call, from Twilio's total duration. Twilio's total includes time
+// the caller spent on hold, so the time before the media stream opened is taken off. A call
+// the bridge never connected (no claim) is not billed at all, even if Twilio counted its wait.
+export function connectedSeconds(input: {
+  claimedAt: Date | null;
+  startedAt: Date;
+  twilioSeconds: unknown;
+}): number {
+  if (!input.claimedAt) {
+    return 0;
+  }
+  const total = voiceSeconds(input.twilioSeconds);
+  const beforeConnect = Math.max(
+    0,
+    Math.round((input.claimedAt.getTime() - input.startedAt.getTime()) / 1000)
+  );
+  return Math.max(0, total - beforeConnect);
+}

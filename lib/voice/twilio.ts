@@ -255,3 +255,33 @@ export async function baseNumberPriceCents(): Promise<number> {
   cachedBase = { cents, expires: Date.now() + 60 * 60 * 1000 };
   return cents;
 }
+
+// Finds the SID of a queue by its name on this account. The first Enqueue creates it.
+export async function findQueueSid(
+  account: TwilioCredentials,
+  name: string
+): Promise<string | null> {
+  const found = await twilioRequest<{ queues?: { sid: string }[] }>(
+    account,
+    `${API}/Accounts/${account.accountSid}/Queues.json?FriendlyName=${encodeURIComponent(name)}`
+  );
+  return found?.queues?.[0]?.sid ?? null;
+}
+
+// Moves the caller at the front of a queue out of it, to run the TwiML at `url`.
+// Returns false when Twilio refuses, for example because the caller has already hung up.
+export async function dequeueFront(
+  account: TwilioCredentials,
+  queueSid: string,
+  url: string
+): Promise<boolean> {
+  const updated = await twilioRequest<{ call_sid?: string }>(
+    account,
+    `${API}/Accounts/${account.accountSid}/Queues/${queueSid}/Members/Front.json`,
+    {
+      form: new URLSearchParams({ Method: "POST", Url: url }),
+      method: "POST",
+    }
+  );
+  return updated !== null;
+}

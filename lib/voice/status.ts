@@ -3,7 +3,7 @@ import "server-only";
 import type { VoiceCall } from "@/lib/db/schema";
 import { callNeedsFollowup } from "@/lib/followups/rules";
 import { queueFollowupQuietly } from "@/lib/followups/service";
-import { mapTwilioStatus } from "@/lib/voice/call-status";
+import { isTerminal, mapTwilioStatus } from "@/lib/voice/call-status";
 import { scheduleCallbackCall } from "@/lib/voice/callback";
 import {
   E164_PATTERN,
@@ -13,8 +13,10 @@ import {
 } from "@/lib/voice/callback-rules";
 import { recordCallMinutes } from "@/lib/voice/charge";
 import { decryptSecret } from "@/lib/voice/crypto";
-import { voiceMinutes, voiceSeconds } from "@/lib/voice/minutes";
+import { connectedSeconds, voiceMinutes } from "@/lib/voice/minutes";
 import { notifyOwner } from "@/lib/voice/notify";
+import { dispatchWaitingQuietly } from "@/lib/voice/queue";
+import { isMissedInbound } from "@/lib/voice/queue-rules";
 import {
   applyCallStatus,
   claimCallDuration,
@@ -115,7 +117,11 @@ export async function handleStatusCallback(input: {
   if (!call || call.userId !== account.userId) {
     return { ok: true };
   }
-  const seconds = voiceSeconds(input.params.CallDuration);
+  const seconds = connectedSeconds({
+    claimedAt: call.claimedAt,
+    startedAt: call.startedAt,
+    twilioSeconds: input.params.CallDuration,
+  });
   const claimed = seconds > 0 && (await claimCallDuration(call.id, seconds));
   if (claimed) {
     await recordCallMinutes(call.userId, voiceMinutes(seconds));
@@ -134,8 +140,11 @@ export async function handleStatusCallback(input: {
   // is worth knowing about. Nothing else would tell the owner.
   if (
     changed &&
-    call.direction === "inbound" &&
-    ["no_answer", "busy", "failed"].includes(mapped.status)
+    isMissedInbound({
+      claimed: Boolean(call.claimedAt),
+      direction: call.direction,
+      status: mapped.status,
+    })
   ) {
     await notifyOwner(
       call.userId,
@@ -150,6 +159,10 @@ export async function handleStatusCallback(input: {
   }
   if (changed) {
     await followUpUnanswered(call, mapped.status);
+  }
+  // A call that ended frees a slot, so the next waiting caller can be taken.
+  if (changed && isTerminal(mapped.status)) {
+    await dispatchWaitingQuietly();
   }
   return { ok: true };
 }
