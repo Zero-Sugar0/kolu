@@ -738,7 +738,7 @@ export function TableBlock({ block }: { block: DashboardTableBlock }) {
               >
                 {row.map((cell, cellIndex) => (
                   <td
-                    className="px-3 py-2 align-top"
+                    className="break-words px-3 py-2 align-top"
                     key={`cell-${rowIndex}-${cellIndex}`}
                   >
                     {cell}

@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
+import { normalizePage, sanitizePageId } from "./normalize";
+import { pageFromToolOutput } from "./output";
 import { supersededPageCallIds } from "./rules";
 import { pageInputSchema } from "./schema";
 
@@ -36,6 +38,32 @@ describe("supersededPageCallIds", () => {
       { parts: [pageCall("c2", "leads")] },
     ]);
     assert.equal(hidden.size, 0);
+  });
+
+  it("reads a wrapped { notes, page } output when replacing by id", () => {
+    const hidden = supersededPageCallIds([
+      {
+        parts: [
+          {
+            output: { notes: [], page: { id: "leads", title: "t" } },
+            state: "output-available",
+            toolCallId: "c1",
+            type: "tool-showPage",
+          },
+        ],
+      },
+      {
+        parts: [
+          {
+            output: { id: "leads", notes: [], title: "t" },
+            state: "output-available",
+            toolCallId: "c2",
+            type: "tool-showPage",
+          },
+        ],
+      },
+    ]);
+    assert.deepEqual([...hidden], ["c1"]);
   });
 });
 
@@ -106,8 +134,7 @@ describe("pageInputSchema", () => {
 describe("normalizePage", () => {
   const text = { body: "Hello", kind: "text" };
 
-  it("reads sections sent as a JSON string", async () => {
-    const { normalizePage } = await import("./normalize");
+  it("reads sections sent as a JSON string", () => {
     const { page, notes } = normalizePage({
       sections: JSON.stringify([text]),
       title: "Week",
@@ -116,8 +143,7 @@ describe("normalizePage", () => {
     assert.deepEqual(notes, []);
   });
 
-  it("turns a chart into a bar or pie section", async () => {
-    const { normalizePage } = await import("./normalize");
+  it("turns a chart into a bar or pie section", () => {
     const { page } = normalizePage({
       sections: [
         {
@@ -140,8 +166,7 @@ describe("normalizePage", () => {
     assert.equal(pie?.kind, "pie");
   });
 
-  it("drops an empty link and keeps the prompt", async () => {
-    const { normalizePage } = await import("./normalize");
+  it("drops an empty link and keeps the prompt", () => {
     const { page } = normalizePage({
       sections: [
         {
@@ -158,8 +183,7 @@ describe("normalizePage", () => {
     );
   });
 
-  it("leaves out a bad section, keeps the rest, and says so", async () => {
-    const { normalizePage } = await import("./normalize");
+  it("leaves out a bad section, keeps the rest, and says so", () => {
     const { page, notes } = normalizePage({
       sections: [text, { kind: "video", src: "x" }],
       title: "Week",
@@ -168,10 +192,56 @@ describe("normalizePage", () => {
     assert.equal(notes.length, 1);
   });
 
-  it("fails only when no section can be shown", async () => {
-    const { normalizePage } = await import("./normalize");
+  it("fails only when no section can be shown", () => {
     assert.throws(() =>
       normalizePage({ sections: [{ kind: "video" }], title: "Week" })
     );
+  });
+
+  it("coerces numeric cells, pads ragged rows, sanitizes the id and defaults the title", () => {
+    const { page } = normalizePage({
+      id: "Leads List",
+      sections: [
+        {
+          columns: ["Name", "Stage"],
+          kind: "table",
+          rows: [["Acme", 2], ["Beta"]],
+          title: "Open",
+        },
+      ],
+    });
+    assert.equal(page.id, "leads-list");
+    assert.equal(page.title, "Page");
+    const [table] = page.sections;
+    assert.equal(table?.kind, "table");
+    if (table?.kind === "table") {
+      assert.deepEqual(table.rows, [
+        ["Acme", "2"],
+        ["Beta", ""],
+      ]);
+    }
+  });
+});
+
+describe("pageFromToolOutput", () => {
+  it("reads both the wrapped and the flat tool output", () => {
+    const page = {
+      id: "week",
+      sections: [{ body: "Hello", kind: "text" }],
+      title: "Week",
+    };
+    assert.equal(pageFromToolOutput(page)?.id, "week");
+    assert.equal(
+      pageFromToolOutput({ notes: ["Section 2 was left out."], page })
+        ?.notes?.[0],
+      "Section 2 was left out."
+    );
+    assert.equal(pageFromToolOutput({ notes: [], page: { title: "x" } }), null);
+  });
+});
+
+describe("sanitizePageId", () => {
+  it("turns a title-like id into a safe page id", () => {
+    assert.equal(sanitizePageId("Leads List"), "leads-list");
   });
 });

@@ -58,4 +58,30 @@ describe("table markdown", () => {
       "Before the table.\n\n| A |\n| --- |\n\nAfter the table."
     );
   });
+
+  it("keeps column alignment and inline marks in cells", () => {
+    const strong = s.nodes.table_cell.create(null, [
+      s.nodes.paragraph.create(null, [
+        s.text("Apple", [s.marks.strong.create()]),
+      ]),
+    ]);
+    const linked = s.nodes.table_header.create({ align: "right" }, [
+      s.nodes.paragraph.create(null, [
+        s.text("Qty", [s.marks.link.create({ href: "https://example.com" })]),
+      ]),
+    ]);
+    const doc = s.nodes.doc.create(null, [
+      s.nodes.table.create(null, [
+        s.nodes.table_row.create(null, [
+          s.nodes.table_header.create({ align: "left" }, [p("Name")]),
+          linked,
+        ]),
+        s.nodes.table_row.create(null, [strong, cell("3")]),
+      ]),
+    ]);
+    assert.equal(
+      buildContentFromDocument(doc),
+      "| Name | [Qty](https://example.com) |\n| :--- | ---: |\n| **Apple** | 3 |\n"
+    );
+  });
 });

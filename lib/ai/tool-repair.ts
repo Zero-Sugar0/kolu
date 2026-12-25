@@ -1,4 +1,5 @@
 import { asSchema, type ToolCallRepairFunction, type ToolSet } from "ai";
+import { normalizeQuestionnaireInput } from "@/lib/ai/questionnaire-normalize";
 
 type Schema = {
   additionalProperties?: boolean | Schema;
@@ -217,7 +218,11 @@ export const repairInvalidToolInput: ToolCallRepairFunction<ToolSet> = async ({
     cleaned[key] = value;
   }
 
-  const fixed = coerceToSchema(cleaned, json) as Record<string, unknown>;
+  const prepared =
+    toolCall.toolName === "askQuestionnaire"
+      ? (normalizeQuestionnaireInput(cleaned) as Record<string, unknown>)
+      : cleaned;
+  const fixed = coerceToSchema(prepared, json) as Record<string, unknown>;
 
   if (JSON.stringify(fixed) === JSON.stringify(input)) {
     return null; // nothing to fix

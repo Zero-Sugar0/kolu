@@ -4,9 +4,10 @@ import { DOMParser } from "prosemirror-model";
 import { Decoration, DecorationSet, type EditorView } from "prosemirror-view";
 import { renderToString } from "react-dom/server";
 
-import { MessageResponse } from "@/components/ai-elements/message";
+import { Streamdown } from "streamdown";
 
 import { documentSchema } from "./config";
+import { normalizeStreamdownHtml } from "./streamdown-html";
 import type { UISuggestion } from "./suggestions";
 
 // Streamdown draws a code block as a frame with a language header, action buttons and
@@ -33,12 +34,25 @@ const flattenCodeBlocks = (root: HTMLElement) => {
 
 export const buildDocumentFromContent = (content: string) => {
   const parser = DOMParser.fromSchema(documentSchema);
+  // Chat rendering uses Streamdown's own tags. The editor needs ordinary HTML,
+  // with table controls off and links left as anchors so hrefs survive.
   const stringFromMarkdown = renderToString(
-    <MessageResponse>{content}</MessageResponse>
+    <Streamdown
+      components={{
+        a: ({ children, href }) => <a href={href}>{children}</a>,
+        strong: ({ children }) => <strong>{children}</strong>,
+      }}
+      controls={false}
+      linkSafety={{ enabled: false }}
+      mode="static"
+    >
+      {content}
+    </Streamdown>
   );
   const tempContainer = document.createElement("div");
   tempContainer.innerHTML = stringFromMarkdown;
   flattenCodeBlocks(tempContainer);
+  normalizeStreamdownHtml(tempContainer);
   return parser.parse(tempContainer);
 };
 

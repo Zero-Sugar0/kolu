@@ -67,6 +67,8 @@ const CUSTOM_TOOLS = new Set([
   "requestSuggestions",
   "renderChart",
   "renderDiagram",
+  "showPage",
+  "showDashboard",
 ]);
 
 export function isActivityPart(part: { type: string }) {

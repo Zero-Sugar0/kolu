@@ -11,6 +11,8 @@ import { jsonSchema, type ToolSet, tool } from "ai";
 
 // A plain JSON Schema object, so the manifest can cross the workflow boundary.
 export type ToolManifestEntry = {
+  // A tool with no execute waits for the owner, such as askQuestionnaire.
+  clientOnly?: boolean;
   name: string;
   description: string;
   inputSchema: Record<string, unknown>;
@@ -64,6 +66,15 @@ export function bridgeToolManifest(
   const tools: ToolSet = {};
 
   for (const entry of manifest) {
+    // Client-only tools must stay without execute, or the durable run would
+    // "finish" them with an error and the chat would keep asking again.
+    if (entry.clientOnly) {
+      tools[entry.name] = tool({
+        description: entry.description,
+        inputSchema: jsonSchema(entry.inputSchema as never),
+      });
+      continue;
+    }
     tools[entry.name] = tool({
       description: entry.description,
       execute: async (input, { toolCallId }) => {

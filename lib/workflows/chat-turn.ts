@@ -1,5 +1,5 @@
 import { type ModelCallStreamPart, WorkflowAgent } from "@ai-sdk/workflow";
-import { isStepCount, type ModelMessage } from "ai";
+import { hasToolCall, isStepCount, type ModelMessage } from "ai";
 import { getWorkflowMetadata, getWritable } from "workflow";
 import type { ChatToolContext } from "@/lib/ai/chat-tools";
 import { withToolFinderFor } from "@/lib/ai/guest-tools";
@@ -89,7 +89,7 @@ export async function durableChatTurn(input: DurableChatInput) {
     repairToolCall: repairDurableToolCall,
     // Purchases wait for the user. The run stops at the request, and the answer
     // comes back as a new turn (see the chat route).
-    stopWhen: isStepCount(input.maxSteps),
+    stopWhen: [isStepCount(input.maxSteps), hasToolCall("askQuestionnaire")],
     // No telemetry integration is registered. With telemetry on, the SDK
     // sends each error to a step, and a gateway error object cannot be stored.
     telemetry: { isEnabled: false },

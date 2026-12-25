@@ -11,6 +11,7 @@ import { getRun } from "workflow/api";
 import { buildEventTools } from "@/lib/agent-events/tools";
 import { buildChatTools, type ChatToolContext } from "@/lib/ai/chat-tools";
 import { toPersistedParts } from "@/lib/ai/persisted-parts";
+import { normalizeQuestionnaireInput } from "@/lib/ai/questionnaire-normalize";
 import { getAppsAgentTools } from "@/lib/ai/tools/apps";
 import type { ChatMessage } from "@/lib/types";
 import { createChatChunkTransform } from "@/lib/workflows/chat-chunks";
@@ -79,7 +80,12 @@ export async function resolveToolManifestStep(
             ? await (rawSchema as () => unknown)()
             : await rawSchema
         ) as Record<string, unknown>;
-        return { description: description ?? "", inputSchema, name };
+        return {
+          clientOnly: typeof tool.execute !== "function",
+          description: description ?? "",
+          inputSchema,
+          name,
+        };
       })
     );
   });
@@ -114,7 +120,11 @@ export async function runChatToolStep(args: {
 
     // The workflow side sends schemas as JSON Schema only, so the original
     // zod schema checks the input here, and a bad input goes back to the model.
-    const checked = await asSchema(tool.inputSchema).validate?.(args.input);
+    const rawInput =
+      args.toolName === "askQuestionnaire"
+        ? normalizeQuestionnaireInput(args.input)
+        : args.input;
+    const checked = await asSchema(tool.inputSchema).validate?.(rawInput);
     if (checked && !checked.success) {
       return {
         modelOutput: null,

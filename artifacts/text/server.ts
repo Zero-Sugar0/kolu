@@ -11,7 +11,7 @@ export const textDocumentHandler = createDocumentHandler<"text">({
     const { stream } = streamText({
       experimental_transform: smoothStream({ chunking: "word" }),
       instructions:
-        "Write about the given topic. Markdown is supported. Use headings wherever appropriate.",
+        "Write about the given topic. Markdown is supported. Use headings wherever appropriate. Use a Markdown table when the topic is a comparison or a set of figures.",
       model: getLanguageModel(modelId),
       prompt: title,
     });

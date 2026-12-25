@@ -1,6 +1,8 @@
 // Which pages in a conversation are replaced by a later page with the same id.
 // Pure, so the message list can compute it and the tests can check it.
 
+import { pageIdFromToolOutput } from "./output";
+
 type PartLike = {
   output?: unknown;
   state?: string;
@@ -18,7 +20,7 @@ export function supersededPageCallIds(messages: MessageLike[]): Set<string> {
       if (part.type !== "tool-showPage" || part.state !== "output-available") {
         continue;
       }
-      const pageId = (part.output as { id?: unknown } | undefined)?.id;
+      const pageId = pageIdFromToolOutput(part.output);
       if (typeof pageId !== "string" || !part.toolCallId) {
         continue;
       }
