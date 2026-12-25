@@ -472,6 +472,7 @@ export const calendarEvent = pgTable(
   {
     cancelledAt: timestamp("cancelledAt", { withTimezone: true }),
     createdAt: timestamp("createdAt").notNull().defaultNow(),
+    endsAt: timestamp("endsAt", { withTimezone: true }),
     id: uuid("id").primaryKey().notNull().defaultRandom(),
     notes: text("notes"),
     remindAt: timestamp("remindAt", { withTimezone: true }),
