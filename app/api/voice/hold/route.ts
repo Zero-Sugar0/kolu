@@ -22,5 +22,3 @@ export function POST(_request: NextRequest) {
   }
   return twiml(`<Say>${LINE}</Say><Pause length="20"/>`);
 }
-
-export const GET = POST;
