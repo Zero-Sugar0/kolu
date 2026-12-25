@@ -3,6 +3,7 @@ import { describe, it } from "node:test";
 import type { ToolSet } from "ai";
 import { z } from "zod";
 import {
+  isAlwaysOn,
   MAX_LISTED_MORE,
   MAX_MATCHES,
   withToolFinder,
@@ -77,5 +78,11 @@ describe("findTools", () => {
     const { findTools, ...rest } = withToolFinder(tools);
     assert.ok(findTools);
     assert.deepEqual(Object.keys(rest), Object.keys(tools));
+  });
+});
+
+describe("the questionnaire tool", () => {
+  it("is callable without loading it first, so the model does not say it has no such tool", () => {
+    assert.equal(isAlwaysOn("askQuestionnaire"), true);
   });
 });

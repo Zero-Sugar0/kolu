@@ -17,6 +17,9 @@ export const ALWAYS_ON_TOOLS = [
   "editDocument",
   "updateDocument",
   "requestSuggestions",
+  // Asks the owner a short questionnaire. It must be callable without loading it first; otherwise the model
+  // says it has no such tool.
+  "askQuestionnaire",
   "getWeather",
   "sandboxCreate",
   "sandboxList",
