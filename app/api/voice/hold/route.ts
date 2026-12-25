@@ -3,8 +3,6 @@ import type { NextRequest } from "next/server";
 // Twilio fetches this while a caller waits in the queue, and loops it until the caller
 // is taken. It returns fixed TwiML and reads nothing from the request, so it needs no
 // signature. A hold track can replace the spoken line by setting HOLD_MUSIC_URL.
-export const dynamic = "force-dynamic";
-
 const LINE =
   "All of our representatives are busy right now. You are next, and we will be with you shortly. Thank you for waiting.";
 
