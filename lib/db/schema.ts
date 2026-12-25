@@ -428,7 +428,7 @@ export const agentTimer = pgTable(
     firedAt: timestamp("firedAt", { withTimezone: true }),
     id: uuid("id").primaryKey().notNull().defaultRandom(),
     idempotencyKey: text("idempotencyKey"),
-    kind: varchar("kind", { enum: ["reminder", "check", "arm"] })
+    kind: varchar("kind", { enum: ["reminder", "check", "arm", "call"] })
       .notNull()
       .default("reminder"),
     label: text("label").notNull(),
@@ -1099,6 +1099,9 @@ export type VoiceTurn = {
 export type VoiceBrief = {
   // Optional. The apps this call may use. Only narrows the agent's own apps.
   appSlugs?: string[];
+  // Set on a call the agent scheduled itself: how many times it has been tried after
+  // no answer, busy or failure.
+  callbackTries?: number;
   endWhen: string;
   mustCollect: string[];
   mustNotSay: string[];

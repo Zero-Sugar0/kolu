@@ -26,6 +26,7 @@ import {
   getTimerById,
   recordRecurringRun,
 } from "@/lib/timers/service";
+import { type CallbackOutcome, runCallbackTimer } from "@/lib/voice/callback";
 
 // Running a check means the model may call several tools, so this route
 // needs more time than a normal chat request.
@@ -91,6 +92,12 @@ async function postToChat(
   return { channel, chat: true };
 }
 
+const CALLBACK_RESULT: Record<Exclude<CallbackOutcome, "invalid">, string> = {
+  placed: "Call placed.",
+  stopped: "Not placed: the owner has been told why.",
+  waiting: "Waiting for the line to open. Checking again soon.",
+};
+
 const NOT_DELIVERED =
   "Not delivered: no update channel is set for this account, and this timer was not set in a chat. Choose an update channel on the Channels page.";
 
@@ -133,6 +140,39 @@ async function handler(request: Request) {
         timerId: timer.id,
       });
       return Response.json({ error: "arm failed" }, { status: 500 });
+    }
+  }
+
+  if (timer.kind === "call") {
+    // A call the agent scheduled for itself runs once. It is claimed first, so a duplicate
+    // delivery cannot place the call twice. Policy is checked again when it runs.
+    const claimed = await claimTimer(timer.id);
+    if (!claimed) {
+      return Response.json({ skipped: "already handled" });
+    }
+    try {
+      const outcome = await runCallbackTimer(timer);
+      if (outcome === "invalid") {
+        await finishTimer(timer.id, {
+          error: "The call details were not readable.",
+          status: "failed",
+        });
+      } else {
+        await finishTimer(timer.id, {
+          result: CALLBACK_RESULT[outcome],
+          status: "done",
+        });
+      }
+      return Response.json({ outcome });
+    } catch (error) {
+      const message =
+        error instanceof Error ? error.message : "The call failed.";
+      console.error("[agent-callback] scheduled call failed", {
+        error,
+        timerId: timer.id,
+      });
+      await finishTimer(timer.id, { error: message, status: "failed" });
+      return Response.json({ failed: true });
     }
   }
 

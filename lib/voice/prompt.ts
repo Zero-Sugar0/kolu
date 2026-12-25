@@ -44,6 +44,8 @@ export const TOOLS_GUIDE = [
   "Before you create, change or cancel anything, read back every detail (title, date, start time, length and who is invited) and wait for the caller to say yes.",
   "Never say tool names, IDs, or raw data. If a tool fails, say you could not finish that and offer to take a message.",
   "Never say that an app is not connected or not set up. Say you do not have access to it here.",
+  "If someone is busy and asks you to call back at a time, schedule the call yourself with the callback function and say when it will be made. The owner already approved the call that led here, so do not ask the owner first. Calls only go out in the business's calling hours.",
+  "To remind the owner later, use the owner reminder function. It sends a reminder and calls nobody.",
 ].join(" ");
 
 // Think Live settings for a live call. The Think Live model speaks its own lines

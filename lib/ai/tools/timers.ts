@@ -28,7 +28,7 @@ function summarize(timer: AgentTimer) {
 
 // Timers are scoped to the signed-in user and to the chat they were set in,
 // so a check reports back in the conversation that asked for it.
-export function createTimerTools(userId: string, chatId: string) {
+export function createTimerTools(userId: string, chatId?: string) {
   return {
     timerCancel: tool({
       description:
