@@ -28,3 +28,18 @@ export function oldestFirst<T extends { startedAt: Date }>(rows: T[]): T[] {
     (a, b) => a.startedAt.getTime() - b.startedAt.getTime()
   );
 }
+
+// A missed inbound call: the caller reached the business, but no agent ever connected. That
+// covers no answer, busy and failed lines, and a caller who hung up while waiting.
+export function isMissedInbound(input: {
+  claimed: boolean;
+  direction: string;
+  status: string;
+}): boolean {
+  if (input.direction !== "inbound" || input.claimed) {
+    return false;
+  }
+  return ["no_answer", "busy", "failed", "completed", "canceled"].includes(
+    input.status
+  );
+}

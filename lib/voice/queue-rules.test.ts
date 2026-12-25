@@ -3,6 +3,7 @@ import { describe, it } from "node:test";
 import {
   DEFAULT_LIVE_LIMIT,
   hasCapacity,
+  isMissedInbound,
   liveLimit,
   oldestFirst,
   queueEnabled,
@@ -46,6 +47,47 @@ describe("oldestFirst", () => {
     assert.deepEqual(
       oldestFirst(rows).map((row) => row.id),
       ["a", "b"]
+    );
+  });
+});
+
+describe("isMissedInbound", () => {
+  it("counts a caller who hung up while waiting as missed", () => {
+    assert.equal(
+      isMissedInbound({
+        claimed: false,
+        direction: "inbound",
+        status: "completed",
+      }),
+      true
+    );
+  });
+  it("counts no answer, busy and failed lines as missed", () => {
+    for (const status of ["no_answer", "busy", "failed"]) {
+      assert.equal(
+        isMissedInbound({ claimed: false, direction: "inbound", status }),
+        true
+      );
+    }
+  });
+  it("does not count a call that connected", () => {
+    assert.equal(
+      isMissedInbound({
+        claimed: true,
+        direction: "inbound",
+        status: "completed",
+      }),
+      false
+    );
+  });
+  it("does not count outbound calls", () => {
+    assert.equal(
+      isMissedInbound({
+        claimed: false,
+        direction: "outbound",
+        status: "no_answer",
+      }),
+      false
     );
   });
 });
