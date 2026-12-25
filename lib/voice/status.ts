@@ -1,8 +1,16 @@
 import "server-only";
 
+import type { VoiceCall } from "@/lib/db/schema";
 import { callNeedsFollowup } from "@/lib/followups/rules";
 import { queueFollowupQuietly } from "@/lib/followups/service";
 import { mapTwilioStatus } from "@/lib/voice/call-status";
+import { scheduleCallbackCall } from "@/lib/voice/callback";
+import {
+  E164_PATTERN,
+  MAX_NO_ANSWER_TRIES,
+  MISSED_CALL_DELAY_MINUTES,
+  NO_ANSWER_WAIT_MINUTES,
+} from "@/lib/voice/callback-rules";
 import { recordCallMinutes } from "@/lib/voice/charge";
 import { decryptSecret } from "@/lib/voice/crypto";
 import { voiceMinutes, voiceSeconds } from "@/lib/voice/minutes";
@@ -15,6 +23,65 @@ import {
 } from "@/lib/voice/store";
 import { cleanupTestRows, TEST_CALL_PURPOSE } from "@/lib/voice/test-call";
 import { isValidTwilioSignature } from "@/lib/voice/twilio-signature";
+
+const UNANSWERED = ["no_answer", "busy", "failed"];
+
+// A call the agent placed that was not answered is tried again, up to the limit. A missed
+// inbound call gets a call back a few minutes later. Both use the same policy checks as any
+// other call when they are due, so a caller on the do-not-call list is never called.
+async function followUpUnanswered(
+  call: VoiceCall,
+  status: string
+): Promise<void> {
+  if (!UNANSWERED.includes(status) || !(call.agentId && call.phoneNumberId)) {
+    return;
+  }
+  if (call.direction === "outbound" && call.toNumber) {
+    const tries = call.brief?.callbackTries;
+    if (tries === undefined) {
+      return;
+    }
+    if (tries + 1 < MAX_NO_ANSWER_TRIES) {
+      await scheduleCallbackCall({
+        agentId: call.agentId,
+        callbackTries: tries + 1,
+        delayMinutes: NO_ANSWER_WAIT_MINUTES,
+        idempotencyKey: `retry:${call.id}`,
+        label: `Retry call: ${call.purpose ?? "follow-up"}`.slice(0, 200),
+        numberId: call.phoneNumberId,
+        purpose: call.brief?.purpose ?? call.purpose ?? "Follow-up call",
+        to: call.toNumber,
+        userId: call.userId,
+      });
+      return;
+    }
+    await notifyOwner(
+      call.userId,
+      `Stopped calling ${call.toNumber} after ${MAX_NO_ANSWER_TRIES} unanswered tries${call.purpose ? ` (${call.purpose})` : ""}. Open Calls to follow up.`
+    );
+    return;
+  }
+  if (
+    call.direction === "inbound" &&
+    call.fromNumber &&
+    E164_PATTERN.test(call.fromNumber) &&
+    call.purpose !== TEST_CALL_PURPOSE
+  ) {
+    await scheduleCallbackCall({
+      agentId: call.agentId,
+      callbackTries: 0,
+      delayMinutes: MISSED_CALL_DELAY_MINUTES,
+      idempotencyKey: `missed:${call.id}`,
+      label: "Call back a missed caller",
+      numberId: call.phoneNumberId,
+      purpose: call.purpose
+        ? `Return a missed call about ${call.purpose}`
+        : "Return a missed call",
+      to: call.fromNumber,
+      userId: call.userId,
+    });
+  }
+}
 
 // Handles one Twilio status callback. The signature is checked with the auth
 // token of the subaccount named in the request, so only Twilio can finish a call.
@@ -80,6 +147,9 @@ export async function handleStatusCallback(input: {
       call.userId,
       `Outbound call${call.purpose ? ` (${call.purpose})` : ""} ended: ${mapped.endedReason}.`
     );
+  }
+  if (changed) {
+    await followUpUnanswered(call, mapped.status);
   }
   return { ok: true };
 }

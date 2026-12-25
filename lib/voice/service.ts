@@ -175,6 +175,49 @@ const HOUR_MS = 60 * 60 * 1000;
 // The one way an outbound call starts. The UI and the chat tool both call it, so
 // the rules cannot be skipped. A refused call is kept as a failed call with its
 // reason, so the owner can see what was refused and why.
+export type OutboundBlock = {
+  code: "caps" | "dnc" | "hours" | "setup";
+  reason: string;
+};
+
+// Why an outbound call to this number cannot go out now, or null when it can. It writes
+// nothing, so a callback can wait and check again without filling the call history.
+export async function outboundBlock(
+  userId: string,
+  to: string,
+  now = new Date()
+): Promise<OutboundBlock | null> {
+  const [hour, day, calleeToday, open, doNotCall] = await Promise.all([
+    countOutboundCalls(userId, { since: new Date(now.getTime() - HOUR_MS) }),
+    countOutboundCalls(userId, { since: new Date(now.getTime() - DAY_MS) }),
+    countOutboundCalls(userId, {
+      since: new Date(now.getTime() - DAY_MS),
+      to,
+    }),
+    countOutboundCalls(userId, { openOnly: true }),
+    isDoNotCall(userId, to),
+  ]);
+  const zone = await getUserTimeZone(userId);
+  if (!zone) {
+    return {
+      code: "setup",
+      reason:
+        "Set your time zone on the Calls page first. Calls only go out in your local hours.",
+    };
+  }
+  if (!isWithinCallingHours(now, zone)) {
+    return {
+      code: "hours",
+      reason: `Calls only go out between ${CALLING_HOURS.fromHour}:00 and ${CALLING_HOURS.toHour}:00 in your time zone. Try again later.`,
+    };
+  }
+  const caps = checkOutboundCaps({ calleeToday, day, doNotCall, hour, open });
+  if (!caps.ok) {
+    return { code: doNotCall ? "dnc" : "caps", reason: caps.reason };
+  }
+  return null;
+}
+
 export async function placeCall(
   userId: string,
   input: { agentId: string; brief: VoiceBrief; numberId: string; to: string }
@@ -200,35 +243,14 @@ export async function placeCall(
     });
   }
 
-  const now = new Date();
-  const [hour, day, calleeToday, open, doNotCall] = await Promise.all([
-    countOutboundCalls(userId, { since: new Date(now.getTime() - HOUR_MS) }),
-    countOutboundCalls(userId, { since: new Date(now.getTime() - DAY_MS) }),
-    countOutboundCalls(userId, {
-      since: new Date(now.getTime() - DAY_MS),
-      to: input.to,
-    }),
-    countOutboundCalls(userId, { openOnly: true }),
-    isDoNotCall(userId, input.to),
-  ]);
-  const zone = await getUserTimeZone(userId);
-  const caps = checkOutboundCaps({ calleeToday, day, doNotCall, hour, open });
-  let reason: string | null = null;
-  if (!zone) {
-    reason =
-      "Set your time zone on the Calls page first. Calls only go out in your local hours.";
-  } else if (!isWithinCallingHours(now, zone)) {
-    reason = `Calls only go out between ${CALLING_HOURS.fromHour}:00 and ${CALLING_HOURS.toHour}:00 in your time zone. Try again later.`;
-  } else if (!caps.ok) {
-    ({ reason } = caps);
-  }
-  if (reason) {
+  const blocked = await outboundBlock(userId, input.to);
+  if (blocked) {
     return refuse(userId, {
       agentId: agent.id,
       brief: input.brief,
       fromNumber: number.e164,
       numberId: number.id,
-      reason,
+      reason: blocked.reason,
       to: input.to,
     });
   }
