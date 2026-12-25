@@ -20,6 +20,7 @@ import {
 } from "@/lib/ai/subagents/departments";
 import { createBusinessTools } from "@/lib/ai/tools/business";
 import { calculateTool } from "@/lib/ai/tools/calculate";
+import { createCalendarTools } from "@/lib/ai/tools/calendar";
 import { createConversationTools } from "@/lib/ai/tools/conversations";
 import { createFollowupTools } from "@/lib/ai/tools/followups";
 import { createForgeTools } from "@/lib/ai/tools/forge";
@@ -68,6 +69,9 @@ function poolFor(department: DepartmentId, userId: string): ToolSet {
   return {
     ...departmentPool(department, userId),
     ...externalAgentTools(userId),
+    // Read only: a department can see what is booked, so it can check a time before it proposes one.
+    // Adding, moving or cancelling an event stays with the main agent.
+    calendarList: createCalendarTools(userId).calendarList,
   };
 }
 

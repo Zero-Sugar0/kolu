@@ -1,0 +1,1 @@
+ALTER TABLE "CalendarEvent" ADD COLUMN "endsAt" timestamp with time zone;
