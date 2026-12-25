@@ -99,5 +99,10 @@ describe("text artifact table styles", () => {
     assert.match(css, /overflow-wrap:\s*normal/);
     assert.match(css, /min-width:\s*8rem/);
     assert.match(css, /padding-right:\s*3\.5rem/);
+    assert.match(css, /\.prose \.ProseMirror \{[\s\S]*min-width:\s*0/);
+    assert.match(css, /\.prose \.ProseMirror \{[\s\S]*max-width:\s*100%/);
+    assert.match(css, /\.prose \.ProseMirror \{[\s\S]*overflow-x:\s*hidden/);
+    assert.match(css, /\.pm-table-wrap \{[\s\S]*overflow-x:\s*auto/);
+    assert.match(css, /\.pm-table-wrap \{[\s\S]*max-width:\s*100%/);
   });
 });

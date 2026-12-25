@@ -236,13 +236,6 @@ export function PageView({
           </p>
         ) : null}
       </header>
-      {page.notes && page.notes.length > 0 ? (
-        <ul className="flex flex-col gap-1 text-muted-foreground text-xs">
-          {page.notes.map((note) => (
-            <li key={note}>{note}</li>
-          ))}
-        </ul>
-      ) : null}
       <div className="grid min-w-0 gap-4 md:grid-cols-2">
         {sections.map((section, index) => (
           <Reveal

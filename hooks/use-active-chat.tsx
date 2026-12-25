@@ -99,6 +99,7 @@ export function ActiveChatProvider({ children }: { children: ReactNode }) {
     );
   });
   const currentModelIdRef = useRef(currentModelId);
+  const continuedQuestionnairesRef = useRef(new Set<string>());
   useEffect(() => {
     currentModelIdRef.current = currentModelId;
   }, [currentModelId]);
@@ -219,9 +220,23 @@ export function ActiveChatProvider({ children }: { children: ReactNode }) {
         lastMessage?.parts?.some(
           (part) =>
             // Answers to the agent's questions continue the run straight away.
-            shouldContinueAfterQuestionnaire(
-              part as { output?: unknown; state?: string; type: string }
-            ) ||
+            (() => {
+              const questionnaire = part as {
+                output?: unknown;
+                state?: string;
+                toolCallId?: string;
+                type: string;
+              };
+              if (!shouldContinueAfterQuestionnaire(questionnaire)) {
+                return false;
+              }
+              const callId = questionnaire.toolCallId;
+              if (!callId || continuedQuestionnairesRef.current.has(callId)) {
+                return false;
+              }
+              continuedQuestionnairesRef.current.add(callId);
+              return true;
+            })() ||
             ("state" in part &&
               part.state === "approval-responded" &&
               "approval" in part &&

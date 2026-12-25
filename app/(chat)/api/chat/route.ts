@@ -31,6 +31,7 @@ import {
 import { toPersistedParts } from "@/lib/ai/persisted-parts";
 import { type RequestHints, systemPrompt } from "@/lib/ai/prompts";
 import { getLanguageModel } from "@/lib/ai/providers";
+import { mergeQuestionnaireAnswers } from "@/lib/ai/questionnaire-persist";
 import { isApprovalExpired, toolApprovalRules } from "@/lib/ai/tool-approvals";
 import { poolPrepareStep, toolHintsPrompt } from "@/lib/ai/tool-pool";
 import { repairInvalidToolInput } from "@/lib/ai/tool-repair";
@@ -271,6 +272,12 @@ export async function POST(request: Request) {
           return part;
         }),
       })) as ChatMessage[];
+      // Questionnaire answers arrive on the continuation the same way approvals
+      // do. The saved copy is still waiting, so copy the answers across.
+      uiMessages = mergeQuestionnaireAnswers(
+        uiMessages,
+        messages as ChatMessage[]
+      );
     } else {
       uiMessages = [
         ...convertToUIMessages(messagesFromDb),
@@ -358,11 +365,15 @@ export async function POST(request: Request) {
     // reply gets a message of its own, and the decided approval is saved first
     // so the approved call is on record.
     const durableMessageId = assistantMessageId ?? generateUUID();
-    if (isToolApprovalFlow && isDurableChatEnabled() && supportsTools) {
+    if (isToolApprovalFlow) {
       const decided = uiMessages.filter((candidate) =>
         candidate.parts.some((part) => {
-          const { state } = part as { state?: string };
-          return state === "approval-responded" || state === "output-denied";
+          const { state, type } = part as { state?: string; type?: string };
+          return (
+            state === "approval-responded" ||
+            state === "output-denied" ||
+            (type === "tool-askQuestionnaire" && state === "output-available")
+          );
         })
       );
       await Promise.all(
