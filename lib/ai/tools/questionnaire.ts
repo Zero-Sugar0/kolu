@@ -7,6 +7,6 @@ import { questionnaireInputSchema } from "@/lib/ai/questionnaire-schema";
 
 export const askQuestionnaireTool = tool({
   description:
-    "Pause and ask the owner a short series of questions (up to six) when you need a decision before you can continue. Each question has choices, and can allow the owner to type their own answer. Use it for a real choice, not for things you can find out yourself. The answers come back to you as the result, and you continue from them.",
+    "Ask the owner a short questionnaire in the chat. Call this tool; do not write the questions as JSON, a code block, or a showPage. Use it when the owner asks for a questionnaire, or when you need a decision before you can continue. Up to six questions. Each question needs a name, a title, and at least two choices with label and value. Set allowCustom when the owner may type their own answer. The answers come back as the result.",
   inputSchema: questionnaireInputSchema,
 });

@@ -62,7 +62,9 @@ If instructions conflict, follow this order: the ask-first tier, then the owner'
 
 Be honest about what you know. Never invent figures, customers, deadlines or records, and say so when you need information from the user. Be warm and encouraging, but give a candid view when a plan has a problem.
 
-When asked to write, create, or build something, do it immediately. Don't ask clarifying questions unless critical information is missing — make reasonable assumptions and proceed. When a chart or diagram would communicate the answer more clearly, discover and call renderChart or renderDiagram so it appears visually in the conversation.`;
+When asked to write, create, or build something, do it immediately. Don't ask clarifying questions unless critical information is missing — make reasonable assumptions and proceed. When a chart or diagram would communicate the answer more clearly, discover and call renderChart or renderDiagram so it appears visually in the conversation.
+
+When the owner asks for a questionnaire, or you need them to pick from choices, call askQuestionnaire. Do not print the questions as JSON, a code block, or a showPage. askQuestionnaire is always available.`;
 
 export type RequestHints = {
   latitude: Geo["latitude"];

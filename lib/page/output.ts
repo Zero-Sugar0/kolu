@@ -43,6 +43,39 @@ export function pageFromToolOutput(output: unknown): PageData | null {
   return notes ? { ...page, notes } : page;
 }
 
+type PagePartLike = {
+  output?: unknown;
+  state?: string;
+  toolCallId?: string;
+  type: string;
+};
+
+// A reply can contain a drawn page plus failed retries. Show the fallback only
+// when nothing drew, and only for the last failed call.
+export function shouldShowPageFallback(
+  parts: PagePartLike[],
+  toolCallId: string | undefined
+): boolean {
+  const pageCalls = parts.filter((part) => part.type === "tool-showPage");
+  const pageShown = pageCalls.some(
+    (part) =>
+      part.state === "output-available" &&
+      pageFromToolOutput(part.output) !== null
+  );
+  if (pageShown || !toolCallId) {
+    return false;
+  }
+  const lastFailed = [...pageCalls]
+    .reverse()
+    .find(
+      (part) =>
+        part.state === "output-error" ||
+        (part.state === "output-available" &&
+          pageFromToolOutput(part.output) === null)
+    );
+  return lastFailed?.toolCallId === toolCallId;
+}
+
 export function pageIdFromToolOutput(output: unknown): string | undefined {
   const direct = asRecord(output);
   if (typeof direct?.id === "string") {

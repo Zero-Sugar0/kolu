@@ -153,7 +153,7 @@ export function AnsweredQuestionnaire({
           <p className="min-w-0 break-words font-medium text-sm">
             {answer.title}
           </p>
-          <p className="min-w-0 break-words rounded-lg border-l-2 border-foreground bg-muted/60 px-2.5 py-1.5 text-sm">
+          <p className="min-w-0 break-words rounded-lg bg-muted/60 px-2.5 py-1.5 text-sm">
             {summarizeAnswer(answer)}
           </p>
         </div>

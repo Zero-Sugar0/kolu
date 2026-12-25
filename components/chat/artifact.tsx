@@ -370,7 +370,7 @@ function PureArtifact({
         </div>
       )}
       <div
-        className="relative flex-1 overflow-y-auto bg-background"
+        className="relative min-w-0 flex-1 overflow-x-hidden overflow-y-auto bg-background"
         data-slot="artifact-content"
         onScroll={handleArtifactScroll}
         ref={artifactContentRef}

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { normalizePage, sanitizePageId } from "./normalize";
-import { pageFromToolOutput } from "./output";
+import { pageFromToolOutput, shouldShowPageFallback } from "./output";
 import { supersededPageCallIds } from "./rules";
 import { pageInputSchema } from "./schema";
 
@@ -221,6 +221,43 @@ describe("normalizePage", () => {
       ]);
     }
   });
+
+  it("repairs heading, callout, stats and button shapes models actually send", () => {
+    const { notes, page } = normalizePage({
+      sections: [
+        { kind: "heading", text: "Weekly Leads" },
+        {
+          items: [
+            { label: "New Leads", value: 15 },
+            { count: 8, name: "Contacted" },
+          ],
+          kind: "stats",
+        },
+        {
+          actions: [
+            { title: "Increase sales", value: "Increase sales" },
+            { title: "Improve product", value: "Improve product" },
+          ],
+          kind: "buttons",
+        },
+        { body: "Follow up today.", heading: "Next", kind: "note" },
+      ],
+      title: "Weekly Leads",
+    });
+    assert.deepEqual(notes, []);
+    assert.equal(page.sections[0]?.kind, "text");
+    assert.equal(page.sections[1]?.kind, "stats");
+    if (page.sections[1]?.kind === "stats") {
+      assert.equal(page.sections[1].items[0]?.value, "15");
+      assert.equal(page.sections[1].items[1]?.label, "Contacted");
+    }
+    assert.equal(page.sections[2]?.kind, "buttons");
+    if (page.sections[2]?.kind === "buttons") {
+      assert.equal(page.sections[2].actions[0]?.label, "Increase sales");
+      assert.equal(page.sections[2].actions[0]?.prompt, "Increase sales");
+    }
+    assert.equal(page.sections[3]?.kind, "callout");
+  });
 });
 
 describe("pageFromToolOutput", () => {
@@ -237,6 +274,36 @@ describe("pageFromToolOutput", () => {
       "Section 2 was left out."
     );
     assert.equal(pageFromToolOutput({ notes: [], page: { title: "x" } }), null);
+  });
+});
+
+describe("shouldShowPageFallback", () => {
+  it("hides failed retries when a page in the same reply already drew", () => {
+    const parts = [
+      {
+        output: {
+          id: "week",
+          sections: [{ body: "Hi", kind: "text" }],
+          title: "Week",
+        },
+        state: "output-available",
+        toolCallId: "ok",
+        type: "tool-showPage",
+      },
+      { state: "output-error", toolCallId: "bad-1", type: "tool-showPage" },
+      { state: "output-error", toolCallId: "bad-2", type: "tool-showPage" },
+    ];
+    assert.equal(shouldShowPageFallback(parts, "bad-1"), false);
+    assert.equal(shouldShowPageFallback(parts, "bad-2"), false);
+  });
+
+  it("shows only the last fallback when every page call failed", () => {
+    const parts = [
+      { state: "output-error", toolCallId: "bad-1", type: "tool-showPage" },
+      { state: "output-error", toolCallId: "bad-2", type: "tool-showPage" },
+    ];
+    assert.equal(shouldShowPageFallback(parts, "bad-1"), false);
+    assert.equal(shouldShowPageFallback(parts, "bad-2"), true);
   });
 });
 

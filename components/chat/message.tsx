@@ -19,7 +19,7 @@ import {
   isImageFile,
 } from "@/lib/files/agent-file-view";
 import { MISSION_UPDATE_PART } from "@/lib/missions/card-rules";
-import { pageFromToolOutput } from "@/lib/page/output";
+import { pageFromToolOutput, shouldShowPageFallback } from "@/lib/page/output";
 import type { QuestionAnswer } from "@/lib/questionnaire/answers";
 import type { ChatMessage } from "@/lib/types";
 import { cn, sanitizeText } from "@/lib/utils";
@@ -369,6 +369,9 @@ const PurePreviewMessage = ({
 
     if (type === "tool-showPage") {
       if (part.state === "output-error") {
+        if (!shouldShowPageFallback(message.parts, part.toolCallId)) {
+          return null;
+        }
         return (
           <p
             className="rounded-lg border border-border/60 px-3 py-2 text-muted-foreground text-sm"
@@ -387,6 +390,9 @@ const PurePreviewMessage = ({
       }
       const page = pageFromToolOutput(part.output);
       if (!page) {
+        if (!shouldShowPageFallback(message.parts, part.toolCallId)) {
+          return null;
+        }
         return (
           <p
             className="rounded-lg border border-border/60 px-3 py-2 text-muted-foreground text-sm"

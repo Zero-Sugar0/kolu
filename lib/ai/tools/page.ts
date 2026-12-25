@@ -10,7 +10,7 @@ export function createPageTools() {
   return {
     showPage: tool({
       description:
-        "Show the owner a page you compose in the chat. `sections` is a JSON array; each item has a `kind`: text (`heading`, `body`; **bold** is allowed), stats (`items`: label, value), table (`title`, `columns`, `rows`), bar (`title`, `bars`: label, value), pie (`title`, `slices`: label, value), callout (`title`, `text`), or buttons (`actions`). Use bar and pie, never a chart kind. A button has either `href` (an https link) or `prompt` (a message sent back to you when the owner taps it), not both. Pass `id` to replace a page you already showed; pass an `id` only when you may update the page. Use this for research, comparisons, lead lists and explanations. For the owner's own business numbers use showDashboard.",
+        "Show the owner a page you compose in the chat. `sections` is a JSON array; each item has a `kind`: text (`heading`, `body`; **bold** is allowed), stats (`items`: label, value), table (`title`, `columns`, `rows`), bar (`title`, `bars`: label, value), pie (`title`, `slices`: label, value), callout (`title`, `text`), or buttons (`actions`). Use bar and pie, never a chart kind. A button has either `href` (an https link) or `prompt` (a message sent back to you when the owner taps it), not both. Pass `id` to replace a page you already showed; pass an `id` only when you may update the page. Use this for research, comparisons, lead lists and explanations. For a questionnaire the owner should fill in, call askQuestionnaire instead. For the owner's own business numbers use showDashboard.",
       execute: async (input) => {
         const { notes, page } = normalizePage(input);
         return { ...page, notes };
