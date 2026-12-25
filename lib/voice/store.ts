@@ -290,6 +290,28 @@ export async function setCallTwilioSid(callId: string, twilioSid: string) {
   await db.update(voiceCall).set({ twilioSid }).where(eq(voiceCall.id, callId));
 }
 
+// Takes a call for its media stream, once. The update only matches a call nobody has
+// claimed yet, that is still open, and that started after `notBefore`. Postgres does the
+// check, so two bridge instances cannot both take the same call.
+export async function claimVoiceCall(
+  callId: string,
+  notBefore: Date
+): Promise<VoiceCall | null> {
+  const [row] = await db
+    .update(voiceCall)
+    .set({ claimedAt: new Date() })
+    .where(
+      and(
+        eq(voiceCall.id, callId),
+        isNull(voiceCall.claimedAt),
+        gte(voiceCall.startedAt, notBefore),
+        inArray(voiceCall.status, ["queued", "in_progress"])
+      )
+    )
+    .returning();
+  return row ?? null;
+}
+
 export async function markCallInProgress(callId: string) {
   await db
     .update(voiceCall)

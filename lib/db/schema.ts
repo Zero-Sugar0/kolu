@@ -1121,6 +1121,8 @@ export const voiceCall = pgTable(
     }),
     // For outbound calls: the structured brief the owner approved, and its purpose.
     brief: json("brief").$type<VoiceBrief | null>(),
+    // Set once the voice bridge takes the call for its media stream. Single use.
+    claimedAt: timestamp("claimedAt", { withTimezone: true }),
     createdAt: timestamp("createdAt", { withTimezone: true })
       .notNull()
       .defaultNow(),

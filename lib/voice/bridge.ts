@@ -12,6 +12,7 @@ import {
   appendMessage,
   appendTurns,
   claimCallDuration,
+  claimVoiceCall,
   findCallByTwilioSid,
   findNumberByE164,
   finishCall,
@@ -137,6 +138,49 @@ export async function resolveCall(input: {
         direction: "inbound",
         now,
       }),
+      call
+    ),
+  };
+}
+
+// How long after a call starts the bridge may still take it for its media stream. A call
+// Twilio never connects is never taken, and an old call cannot be replayed.
+export const CLAIM_WINDOW_MS = 20 * 60 * 1000;
+
+// Hands the bridge a call's configuration when its media stream opens. The claim is
+// single use and is checked in Postgres, so any bridge instance can take any call.
+export async function claimCall(callId: string): Promise<Resolved | null> {
+  const call = await claimVoiceCall(
+    callId,
+    new Date(Date.now() - CLAIM_WINDOW_MS)
+  );
+  if (!call) {
+    return null;
+  }
+  const agent = call.agentId ? await getAgentById(call.agentId) : undefined;
+  const account = await accountFor(call.userId);
+  if (!(agent && account)) {
+    return null;
+  }
+  const now = new Date();
+  const options =
+    call.direction === "inbound"
+      ? {
+          callerNumber: call.fromNumber ?? "",
+          direction: "inbound" as const,
+          now,
+        }
+      : {
+          brief: call.brief,
+          callerNumber: call.toNumber,
+          direction: "outbound" as const,
+          now,
+        };
+  return {
+    ...account,
+    callId: call.id,
+    config: await withTools(
+      buildCallConfig(await withBusiness(agent, call.userId), options),
       call
     ),
   };

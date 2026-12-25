@@ -1,0 +1,1 @@
+ALTER TABLE "VoiceCall" ADD COLUMN "claimedAt" timestamp with time zone;
