@@ -30,6 +30,7 @@ import type { ChannelProvider } from "@/lib/channels/providers";
 import { ONBOARDING_APP_SECTIONS } from "@/lib/onboarding/apps";
 import { missingSetup } from "@/lib/onboarding/completeness";
 import { buildFirstMessage } from "@/lib/onboarding/first-message";
+import { TONE_OPTIONS, type ToneChoice } from "@/lib/onboarding/style";
 import {
   parseWeekHours,
   serializeWeekHours,
@@ -66,6 +67,7 @@ const STEPS = [
   "about",
   "business",
   "hours",
+  "style",
   "knowledge",
   "apps-social",
   "apps-communication",
@@ -241,6 +243,9 @@ export function OnboardingDialog({ initial }: { initial: OnboardingInitial }) {
   const [name, setName] = useState(initial.name);
   const [domain, setDomain] = useState(initial.domain);
   const [knowledgeText, setKnowledgeText] = useState("");
+  const [tone, setTone] = useState<ToneChoice>("friendly");
+  const [languages, setLanguages] = useState("");
+  const [avoid, setAvoid] = useState("");
   const [notesSaved, setNotesSaved] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [uploadedCount, setUploadedCount] = useState(0);
@@ -467,6 +472,15 @@ export function OnboardingDialog({ initial }: { initial: OnboardingInitial }) {
         timeZone,
       };
     }
+    if (current === "style") {
+      return {
+        style: {
+          avoid: avoid.trim() || undefined,
+          languages: languages.trim() || undefined,
+          tone,
+        },
+      };
+    }
     if (current === "knowledge") {
       const notes = knowledgeText.trim();
       return notes ? { knowledge: notes } : null;
@@ -520,6 +534,7 @@ export function OnboardingDialog({ initial }: { initial: OnboardingInitial }) {
               {step === "about" && "Welcome. What should we call you?"}
               {step === "business" && "Tell us about your business"}
               {step === "hours" && "When does your business work?"}
+              {step === "style" && "How should Yed sound?"}
               {step === "knowledge" && "Add what Yed should know"}
               {appSection?.title}
               {step === "channels" && "Where should Yed reach you?"}
@@ -534,6 +549,8 @@ export function OnboardingDialog({ initial }: { initial: OnboardingInitial }) {
                 "Yed uses this when it answers calls and works for you."}
               {step === "hours" &&
                 "Yed follows these hours for calls and follow-ups."}
+              {step === "style" &&
+                "Set the tone for customers and the team. You can change it later in Settings."}
               {step === "knowledge" &&
                 "Prices, policies and FAQs help Yed answer well. Paste notes or upload a document. Both are optional."}
               {appSection?.description}
@@ -820,6 +837,55 @@ export function OnboardingDialog({ initial }: { initial: OnboardingInitial }) {
             </ul>
           ) : null}
 
+          {step === "style" ? (
+            <div className="flex flex-col gap-5">
+              <div className="flex flex-col gap-2">
+                <Label>Tone</Label>
+                <div className="grid grid-cols-3 gap-2">
+                  {TONE_OPTIONS.map((option) => (
+                    <Button
+                      key={option.value}
+                      onClick={() => setTone(option.value)}
+                      size="sm"
+                      type="button"
+                      variant={tone === option.value ? "default" : "outline"}
+                    >
+                      {option.label}
+                    </Button>
+                  ))}
+                </div>
+                <p className="text-muted-foreground text-xs">
+                  {TONE_OPTIONS.find((option) => option.value === tone)?.hint}
+                </p>
+              </div>
+              <div className="flex flex-col gap-2">
+                <Label htmlFor="onboarding-languages">Languages</Label>
+                <Input
+                  className="h-10 text-base sm:text-sm"
+                  id="onboarding-languages"
+                  maxLength={200}
+                  onChange={(event) => setLanguages(event.target.value)}
+                  placeholder="e.g. English and Twi"
+                  value={languages}
+                />
+              </div>
+              <div className="flex flex-col gap-2">
+                <Label htmlFor="onboarding-avoid">
+                  Things Yed should never say or promise
+                </Label>
+                <Textarea
+                  className="h-24 resize-none text-base sm:text-sm"
+                  id="onboarding-avoid"
+                  maxLength={500}
+                  onChange={(event) => setAvoid(event.target.value)}
+                  placeholder="e.g. A delivery date, or a discount"
+                  rows={3}
+                  style={{ fieldSizing: "fixed" }}
+                  value={avoid}
+                />
+              </div>
+            </div>
+          ) : null}
           {step === "knowledge" ? (
             <div className="flex flex-col gap-5">
               <div className="flex flex-col gap-2">

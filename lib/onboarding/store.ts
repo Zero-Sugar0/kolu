@@ -12,6 +12,10 @@ import {
   setupReminder,
 } from "@/lib/onboarding/completeness";
 import {
+  COMMUNICATION_STYLE_TITLE,
+  communicationStyleNote,
+} from "@/lib/onboarding/style";
+import {
   type BusinessFacts,
   EMPTY_BUSINESS,
   isCurrencyCode,
@@ -54,6 +58,14 @@ export const onboardingInputSchema = z.object({
   name: z.string().trim().max(80).optional(),
   // The required facts the owner left empty when they finished or skipped setup.
   skipped: z.array(z.string().trim().max(120)).max(12).optional(),
+  // How Yed sounds to customers and the team.
+  style: z
+    .object({
+      avoid: z.string().trim().max(500).optional(),
+      languages: z.string().trim().max(200).optional(),
+      tone: z.enum(["friendly", "professional", "direct"]).optional(),
+    })
+    .optional(),
   timeZone: z
     .string()
     .trim()
@@ -149,6 +161,31 @@ export async function saveOnboarding(
           ne(knowledgeEntry.id, created.id)
         )
       );
+  }
+
+  // The owner\'s style is saved as a knowledge entry, so Yed reads it with the rest of what it knows.
+  if (input.style) {
+    const note = communicationStyleNote(input.style);
+    if (note) {
+      const created = await createKnowledge(
+        userId,
+        {
+          content: note,
+          tags: ["onboarding"],
+          title: COMMUNICATION_STYLE_TITLE,
+        },
+        "owner"
+      );
+      await db
+        .delete(knowledgeEntry)
+        .where(
+          and(
+            eq(knowledgeEntry.userId, userId),
+            eq(knowledgeEntry.title, COMMUNICATION_STYLE_TITLE),
+            ne(knowledgeEntry.id, created.id)
+          )
+        );
+    }
   }
 
   if (input.business) {
