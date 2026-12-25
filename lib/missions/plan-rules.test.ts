@@ -5,6 +5,9 @@ import {
   needsNudge,
   nextStallCount,
   STALL_LIMIT,
+  STALL_RETRY_BASE_MINUTES,
+  STALL_RETRY_LIMIT,
+  stallRetryWait,
   validatePlanSteps,
 } from "@/lib/missions/plan-rules";
 
@@ -56,5 +59,17 @@ describe("stall count", () => {
     assert.equal(count, STALL_LIMIT);
     assert.equal(isStalled(count), true);
     assert.equal(nextStallCount(count, true), 0);
+  });
+});
+
+describe("retrying a stalled plan before the mission fails", () => {
+  it("waits longer for each retry, starting from the base wait", () => {
+    assert.equal(stallRetryWait(0), STALL_RETRY_BASE_MINUTES);
+    assert.equal(stallRetryWait(1), STALL_RETRY_BASE_MINUTES * 2);
+  });
+
+  it("stops retrying once the retry limit is used, so the mission fails as before", () => {
+    assert.equal(stallRetryWait(STALL_RETRY_LIMIT), null);
+    assert.equal(stallRetryWait(STALL_RETRY_LIMIT + 1), null);
   });
 });
