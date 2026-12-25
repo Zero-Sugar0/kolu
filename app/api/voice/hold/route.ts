@@ -18,7 +18,8 @@ function twiml(body: string) {
 export function POST(_request: NextRequest) {
   const music = process.env.HOLD_MUSIC_URL;
   if (music && /^https:\/\//.test(music)) {
-    return twiml(`<Play loop="0">${music}</Play>`);
+    // The line plays once. Play with loop="0" never ends, so Twilio does not ask again.
+    return twiml(`<Say>${LINE}</Say><Play loop="0">${music}</Play>`);
   }
   return twiml(`<Say>${LINE}</Say><Pause length="20"/>`);
 }
