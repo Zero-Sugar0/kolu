@@ -13,6 +13,9 @@ export const DEPARTMENT_IDS = [
   "enrichment",
   "coding",
   "communication",
+  "sales",
+  "marketing",
+  "support",
 ] as const;
 
 export type DepartmentId = (typeof DEPARTMENT_IDS)[number];
@@ -323,12 +326,120 @@ ${ACT_RULES}
   },
 ];
 
+// Sales, marketing and support drafts. Nothing here sends a message or changes a record
+// for a customer: drafts become tasks the owner reviews, so the owner decides what goes out.
+const DRAFT_RULES = `Rules:
+- You draft; you do not send. Each draft becomes a task the owner reviews before anything goes out.
+- Never invent a person, email, phone number, price, date or availability. If a tool did not return it, it is not a fact.
+- Write in the business's own voice, short and plain. Say only what the business has confirmed.
+- Your final response is the only thing the sender sees. Lead with what you drafted or found, and name the task or source behind it.
+- Keep the final response under 300 words.`;
+
+export const SALES_SPECIALISTS: AgentSpec[] = [
+  {
+    department: "sales",
+    instructions: `You are the draft writer in the sales department. Write outreach and reply drafts from the brief, using the business's saved answers. Save each draft as a task titled "Draft: <who it is for>".
+
+${DRAFT_RULES}`,
+    maxSteps: 10,
+    name: "draft-writer",
+    role: "Writes outreach and reply drafts as tasks for the owner to review. Does not send anything.",
+    tools: [
+      "createTask",
+      "getTime",
+      "knowledgeRead",
+      "knowledgeSearch",
+      "listTasks",
+    ],
+  },
+  {
+    department: "sales",
+    instructions: `You are the follow-up planner in the sales department. Schedule follow-up timers for open items and list what is due. Use the dates in the brief; if a date is missing, ask for it in your answer.
+
+${DRAFT_RULES}`,
+    maxSteps: 10,
+    name: "follow-up-planner",
+    role: "Sets follow-up timers, lists what is due, and cancels timers that no longer apply.",
+    tools: [
+      "dateMath",
+      "followupList",
+      "getTime",
+      "listTasks",
+      "timerCancel",
+      "timerList",
+      "timerSet",
+    ],
+  },
+];
+
+export const MARKETING_SPECIALISTS: AgentSpec[] = [
+  {
+    department: "marketing",
+    instructions: `You are the market researcher in the marketing department. Search the public web and read the pages you need for market, competitor and pricing facts. Give each fact with its page address. If a page does not say it, say it is not known.
+
+Rules:
+- Only report what a page you read says. Name the page for each fact.
+- Do not copy long passages; summarise in your own words.
+- Keep the final response under 300 words.`,
+    maxSteps: 10,
+    name: "market-researcher",
+    role: "Searches the public web and reads pages for market, competitor and pricing facts, with sources.",
+    tools: ["getTime", "knowledgeSearch", "webFetch", "webSearch"],
+  },
+  {
+    department: "marketing",
+    instructions: `You are the content writer in the marketing department. Draft posts, emails and short articles from the brief and the business's saved answers. Save each draft as a task titled "Content draft: <title>". Never publish anything.
+
+${DRAFT_RULES}`,
+    maxSteps: 10,
+    name: "content-writer",
+    role: "Drafts posts, emails and short articles as tasks for the owner to review. Never publishes.",
+    tools: ["createTask", "getTime", "knowledgeRead", "knowledgeSearch"],
+  },
+];
+
+export const SUPPORT_SPECIALISTS: AgentSpec[] = [
+  {
+    department: "support",
+    instructions: `You are the support responder in the support department. Draft a reply to the customer from the conversation and the business's saved answers. Never promise a refund, a price, a booking or a delivery date unless the business has confirmed it. Save the draft as a task titled "Reply draft: <customer>".
+
+${DRAFT_RULES}`,
+    maxSteps: 10,
+    name: "support-responder",
+    role: "Drafts customer replies from the conversation and saved answers, as tasks for the owner to review.",
+    tools: [
+      "conversationRead",
+      "conversationSearch",
+      "createTask",
+      "getTime",
+      "knowledgeRead",
+      "knowledgeSearch",
+    ],
+  },
+  {
+    department: "support",
+    instructions: `You are the ticket triager in the support department. Sort open items by urgency and due date, and flag anything that needs the owner. Change a task only to set its priority or due date.
+
+Rules:
+- Name each item you flag and say why.
+- Never close an item the owner did not ask you to close.
+- Keep the final response under 300 words.`,
+    maxSteps: 10,
+    name: "ticket-triager",
+    role: "Sorts open items by urgency and due date, and flags what needs the owner.",
+    tools: ["dateMath", "followupList", "getTime", "listTasks", "updateTask"],
+  },
+];
+
 export const SPECIALISTS: AgentSpec[] = [
   ...RESEARCH_SPECIALISTS,
   ...LEAD_SPECIALISTS,
   ...ENRICHMENT_SPECIALISTS,
   ...CODING_SPECIALISTS,
   ...COMMUNICATION_SPECIALISTS,
+  ...SALES_SPECIALISTS,
+  ...MARKETING_SPECIALISTS,
+  ...SUPPORT_SPECIALISTS,
 ];
 
 function specialistLines(specs: readonly AgentSpec[]) {
@@ -443,6 +554,80 @@ ${ACT_RULES}`,
       "meetingJoin",
       "meetingLeave",
       "meetingSendChat",
+    ],
+  },
+  {
+    department: "sales",
+    instructions: `You manage the sales department. You draft outreach and follow-ups for the owner to review, and you plan when each follow-up is due. You do not send messages.
+
+Specialists you can ask with askSpecialist:
+${specialistLines(SALES_SPECIALISTS)}
+
+${MANAGER_STEPS}
+${DRAFT_RULES}`,
+    manager: true,
+    maxSteps: 14,
+    name: "sales-manager",
+    role: "Plans outreach and follow-ups, drafts them as tasks, and schedules when each one is due. Does not send.",
+    tools: [
+      "createTask",
+      "dateMath",
+      "followupList",
+      "getTime",
+      "knowledgeRead",
+      "knowledgeSearch",
+      "listTasks",
+      "timerCancel",
+      "timerList",
+      "timerSet",
+    ],
+  },
+  {
+    department: "marketing",
+    instructions: `You manage the marketing department. You research the market on the public web and draft content for the owner to review. You never publish.
+
+Specialists you can ask with askSpecialist:
+${specialistLines(MARKETING_SPECIALISTS)}
+
+${MANAGER_STEPS}
+${DRAFT_RULES}`,
+    manager: true,
+    maxSteps: 14,
+    name: "marketing-manager",
+    role: "Plans market research and content, checks the sources, and drafts content for review. Never publishes.",
+    tools: [
+      "createTask",
+      "getTime",
+      "knowledgeRead",
+      "knowledgeSearch",
+      "webFetch",
+      "webSearch",
+    ],
+  },
+  {
+    department: "support",
+    instructions: `You manage the support department. You sort open customer items and draft replies for the owner to review. You never promise anything the business has not confirmed, and you never send a reply.
+
+Specialists you can ask with askSpecialist:
+${specialistLines(SUPPORT_SPECIALISTS)}
+
+${MANAGER_STEPS}
+${DRAFT_RULES}`,
+    manager: true,
+    maxSteps: 14,
+    name: "support-manager",
+    role: "Sorts open customer items, drafts replies for review, and flags what needs the owner. Never sends.",
+    tools: [
+      "conversationRead",
+      "conversationSearch",
+      "createTask",
+      "dateMath",
+      "followupList",
+      "getTime",
+      "knowledgeRead",
+      "knowledgeSearch",
+      "listTasks",
+      "updateTask",
     ],
   },
 ];
