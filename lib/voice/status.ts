@@ -13,7 +13,7 @@ import {
 } from "@/lib/voice/callback-rules";
 import { recordCallMinutes } from "@/lib/voice/charge";
 import { decryptSecret } from "@/lib/voice/crypto";
-import { voiceMinutes, voiceSeconds } from "@/lib/voice/minutes";
+import { connectedSeconds, voiceMinutes } from "@/lib/voice/minutes";
 import { notifyOwner } from "@/lib/voice/notify";
 import { dispatchWaitingQuietly } from "@/lib/voice/queue";
 import {
@@ -116,7 +116,11 @@ export async function handleStatusCallback(input: {
   if (!call || call.userId !== account.userId) {
     return { ok: true };
   }
-  const seconds = voiceSeconds(input.params.CallDuration);
+  const seconds = connectedSeconds({
+    claimedAt: call.claimedAt,
+    startedAt: call.startedAt,
+    twilioSeconds: input.params.CallDuration,
+  });
   const claimed = seconds > 0 && (await claimCallDuration(call.id, seconds));
   if (claimed) {
     await recordCallMinutes(call.userId, voiceMinutes(seconds));
