@@ -1562,3 +1562,23 @@ export const autopilotTouch = pgTable(
   },
   (table) => [index("AutopilotTouch_leadId_idx").on(table.leadId)]
 );
+
+// A document a department specialist wrote for the owner: a report, a draft, or a table.
+// Stored here when the owner has no Notion or Google Docs connected, and opened by link.
+export const departmentDocument = pgTable(
+  "DepartmentDocument",
+  {
+    body: text("body").notNull(),
+    createdAt: timestamp("createdAt", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    department: varchar("department", { length: 40 }).notNull(),
+    id: uuid("id").primaryKey().notNull().defaultRandom(),
+    kind: varchar("kind", { length: 20 }).notNull(),
+    title: varchar("title", { length: 200 }).notNull(),
+    userId: uuid("userId")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+  },
+  (table) => [index("DepartmentDocument_userId_idx").on(table.userId)]
+);
