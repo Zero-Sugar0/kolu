@@ -23,7 +23,8 @@ export function ChatRouteContent({
     normalizedPath === "/meetings" ||
     normalizedPath === "/usage" ||
     normalizedPath === "/billing" ||
-    normalizedPath.startsWith("/missions");
+    normalizedPath.startsWith("/missions") ||
+    normalizedPath.startsWith("/operations");
 
   if (isStandaloneRoute) {
     return children;

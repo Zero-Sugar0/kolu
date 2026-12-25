@@ -1009,9 +1009,21 @@ export const THINK_OPTIONS = [
     provider: "anthropic",
   },
   {
+    description: "Fast Anthropic model for short calls.",
+    label: "Claude Haiku 4.5",
+    model: "claude-haiku-4-5",
+    provider: "anthropic",
+  },
+  {
     description: "Balanced quality and speed for longer calls.",
     label: "Claude Sonnet 4.6",
     model: "claude-sonnet-4-6",
+    provider: "anthropic",
+  },
+  {
+    description: "Strong Anthropic model for complex calls.",
+    label: "Claude Sonnet 5",
+    model: "claude-sonnet-5",
     provider: "anthropic",
   },
   {
@@ -1027,9 +1039,51 @@ export const THINK_OPTIONS = [
     provider: "nvidia",
   },
   {
+    description: "Google's current fast model.",
+    label: "Gemini 3.8 Flash",
+    model: "gemini-3.8-flash",
+    provider: "google",
+  },
+  {
+    description: "Google's fast model for live conversation.",
+    label: "Gemini 3.6 Flash",
+    model: "gemini-3.6-flash",
+    provider: "google",
+  },
+  {
+    description: "Google's balanced flash model.",
+    label: "Gemini 3.5 Flash",
+    model: "gemini-3.5-flash",
+    provider: "google",
+  },
+  {
     description: "Google's lightweight, fast model.",
     label: "Gemini 3.5 Flash Lite",
     model: "gemini-3.5-flash-lite",
+    provider: "google",
+  },
+  {
+    description: "Google's stronger preview model.",
+    label: "Gemini 3.1 Pro Preview",
+    model: "gemini-3.1-pro-preview",
+    provider: "google",
+  },
+  {
+    description: "Google's compact flash-lite model.",
+    label: "Gemini 3.1 Flash Lite",
+    model: "gemini-3.1-flash-lite",
+    provider: "google",
+  },
+  {
+    description: "Google's earlier flash preview model.",
+    label: "Gemini 3 Flash Preview",
+    model: "gemini-3-flash-preview",
+    provider: "google",
+  },
+  {
+    description: "Google's smaller flash-lite model.",
+    label: "Gemini 2.5 Flash Lite",
+    model: "gemini-2.5-flash-lite",
     provider: "google",
   },
   {
@@ -1043,6 +1097,84 @@ export const THINK_OPTIONS = [
     label: "GPT-6.1 Terra",
     model: "gpt-6.1-terra",
     provider: "open_ai",
+  },
+  {
+    description: "OpenAI GPT-5.6 Luna.",
+    label: "GPT-5.6 Luna",
+    model: "gpt-5.6-luna",
+    provider: "open_ai",
+  },
+  {
+    description: "OpenAI GPT-5.6 Terra.",
+    label: "GPT-5.6 Terra",
+    model: "gpt-5.6-terra",
+    provider: "open_ai",
+  },
+  {
+    description: "OpenAI GPT-5.5.",
+    label: "GPT-5.5",
+    model: "gpt-5.5",
+    provider: "open_ai",
+  },
+  {
+    description: "OpenAI GPT-5.4.",
+    label: "GPT-5.4",
+    model: "gpt-5.4",
+    provider: "open_ai",
+  },
+  {
+    description: "OpenAI GPT-5.4 mini.",
+    label: "GPT-5.4 Mini",
+    model: "gpt-5.4-mini",
+    provider: "open_ai",
+  },
+  {
+    description: "OpenAI GPT-5.4 nano.",
+    label: "GPT-5.4 Nano",
+    model: "gpt-5.4-nano",
+    provider: "open_ai",
+  },
+  {
+    description: "OpenAI GPT-5.2.",
+    label: "GPT-5.2",
+    model: "gpt-5.2",
+    provider: "open_ai",
+  },
+  {
+    description: "OpenAI GPT-5.1.",
+    label: "GPT-5.1",
+    model: "gpt-5.1",
+    provider: "open_ai",
+  },
+  {
+    description: "OpenAI GPT-4.1.",
+    label: "GPT-4.1",
+    model: "gpt-4.1",
+    provider: "open_ai",
+  },
+  {
+    description: "OpenAI GPT-4.1 mini.",
+    label: "GPT-4.1 Mini",
+    model: "gpt-4.1-mini",
+    provider: "open_ai",
+  },
+  {
+    description: "OpenAI GPT-4o.",
+    label: "GPT-4o",
+    model: "gpt-4o",
+    provider: "open_ai",
+  },
+  {
+    description: "OpenAI GPT-4o mini.",
+    label: "GPT-4o Mini",
+    model: "gpt-4o-mini",
+    provider: "open_ai",
+  },
+  {
+    description: "Groq-hosted GPT OSS 20B.",
+    label: "GPT OSS 20B",
+    model: "openai/gpt-oss-20b",
+    provider: "groq",
   },
 ] as const;
 

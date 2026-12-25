@@ -4,12 +4,14 @@ import type { VoiceBrief } from "@/lib/db/schema";
 import { outboundDisclosure, renderBriefSection } from "@/lib/voice/brief";
 import { type BusinessFacts, describeWeekHours } from "@/lib/voice/business";
 import type { CallToolDefinition } from "@/lib/voice/call-tool-schema";
+import { CLIENT_SESSION_GUIDE } from "@/lib/voice/client-session-guide";
 import {
   DEFAULT_VOICE,
   THINK_OPTIONS,
   thinkKey,
   VOICE_OPTIONS,
 } from "@/lib/voice/options";
+import { thinkProviderConfig } from "@/lib/voice/think-provider";
 
 export type AgentFields = {
   apps: { name: string; slug: string }[];
@@ -88,7 +90,7 @@ export const FALLBACK_GREETING =
 // Deepgram caps a managed LLM prompt at 25,000 characters, and the speaking rules sit
 // near the end, so a cut-off prompt would lose them. Each owner-written field is capped
 // so the worst case, an outbound call with a full brief, stays under PROMPT_BUDGET.
-const MAX_FIELD_CHARS = 1500;
+const MAX_FIELD_CHARS = 1350;
 export const PROMPT_BUDGET = 24_000;
 
 function clip(value: string): string {
@@ -111,6 +113,8 @@ export function buildPrompt(
   const apps = agent.apps.map((app) => app.name.trim()).filter(Boolean);
   return [
     `You are ${clip(agent.name) || "the business teammate"}, the business teammate answering the phone for ${business}.`,
+    "",
+    CLIENT_SESSION_GUIDE,
     "",
     call.direction === "outbound"
       ? `You placed this call for ${business}. The person you called did not call you, so never say "thanks for calling". Stay on the purpose in the brief below.`
@@ -202,14 +206,7 @@ export function buildCallConfig(
         thinkKey(option) ===
         thinkKey({ model: agent.thinkModel, provider: agent.thinkProvider })
     ) ?? THINK_OPTIONS[0];
-  const provider: Record<string, unknown> =
-    brain.provider === "open_ai"
-      ? {
-          model: brain.model,
-          temperature: CALL_TUNING.temperature,
-          type: brain.provider,
-        }
-      : { model: brain.model, type: brain.provider };
+  const provider = thinkProviderConfig(brain, CALL_TUNING.temperature);
   return {
     functions: [],
     greeting: call.brief
