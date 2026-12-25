@@ -8,6 +8,10 @@ import { syncBusinessProfile } from "@/lib/knowledge/business-profile";
 import { KNOWLEDGE_CONTENT_MAX } from "@/lib/knowledge/rules";
 import { createKnowledge } from "@/lib/knowledge/store";
 import {
+  SETUP_REMINDER_TITLE,
+  setupReminder,
+} from "@/lib/onboarding/completeness";
+import {
   type BusinessFacts,
   EMPTY_BUSINESS,
   isCurrencyCode,
@@ -48,6 +52,8 @@ export const onboardingInputSchema = z.object({
   complete: z.boolean().optional(),
   knowledge: z.string().trim().max(KNOWLEDGE_CONTENT_MAX).optional(),
   name: z.string().trim().max(80).optional(),
+  // The required facts the owner left empty when they finished or skipped setup.
+  skipped: z.array(z.string().trim().max(120)).max(12).optional(),
   timeZone: z
     .string()
     .trim()
@@ -87,6 +93,41 @@ export async function saveOnboarding(
   }
   if (Object.keys(changes).length > 1) {
     await db.update(user).set(changes).where(eq(user.id, userId));
+  }
+
+  // Finishing or skipping setup records what is still missing, so Yed can ask for it later. A setup that
+  // is complete clears the note.
+  if (input.complete) {
+    const reminder = setupReminder(input.skipped ?? []);
+    if (reminder) {
+      const created = await createKnowledge(
+        userId,
+        {
+          content: reminder,
+          tags: ["onboarding"],
+          title: SETUP_REMINDER_TITLE,
+        },
+        "owner"
+      );
+      await db
+        .delete(knowledgeEntry)
+        .where(
+          and(
+            eq(knowledgeEntry.userId, userId),
+            eq(knowledgeEntry.title, SETUP_REMINDER_TITLE),
+            ne(knowledgeEntry.id, created.id)
+          )
+        );
+    } else {
+      await db
+        .delete(knowledgeEntry)
+        .where(
+          and(
+            eq(knowledgeEntry.userId, userId),
+            eq(knowledgeEntry.title, SETUP_REMINDER_TITLE)
+          )
+        );
+    }
   }
 
   if (input.knowledge) {

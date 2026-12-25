@@ -27,6 +27,7 @@ import {
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import type { ChannelProvider } from "@/lib/channels/providers";
+import { ONBOARDING_APP_SECTIONS } from "@/lib/onboarding/apps";
 import { missingSetup } from "@/lib/onboarding/completeness";
 import { buildFirstMessage } from "@/lib/onboarding/first-message";
 import {
@@ -85,71 +86,9 @@ const INTRO_POINTS = [
 
 const KNOWLEDGE_NOTES_MAX = 8000;
 
-type AppChoice = { name: string; slug: string };
-type AppSection = {
-  apps: AppChoice[];
-  description: string;
-  step: Step;
-  title: string;
-};
-
 // Up to eight apps per section, each skippable. Apps connect through the same
 // flow as the Apps page, and the owner comes straight back to this step.
-const APP_SECTIONS: AppSection[] = [
-  {
-    apps: [
-      { name: "LinkedIn", slug: "linkedin" },
-      { name: "Instagram", slug: "instagram" },
-      { name: "X", slug: "twitter" },
-      { name: "Facebook", slug: "facebook" },
-      { name: "TikTok", slug: "tiktok" },
-    ],
-    description:
-      "Let Yed manage your social accounts for you. Connect three to five to start.",
-    step: "apps-social",
-    title: "Social accounts",
-  },
-  {
-    apps: [
-      { name: "Gmail", slug: "gmail" },
-      { name: "Slack", slug: "slack" },
-      { name: "Google Calendar", slug: "googlecalendar" },
-      { name: "Outlook", slug: "outlook" },
-      { name: "Microsoft Teams", slug: "microsoft_teams" },
-    ],
-    description: "Let Yed read and reply to your email, chat and calendar.",
-    step: "apps-communication",
-    title: "Email, chat and calendar",
-  },
-  {
-    apps: [
-      { name: "Notion", slug: "notion" },
-      { name: "Asana", slug: "asana" },
-      { name: "Trello", slug: "trello" },
-      { name: "ClickUp", slug: "clickup" },
-      { name: "Google Sheets", slug: "googlesheets" },
-    ],
-    description: "Keep tasks, notes and sheets in step with the work.",
-    step: "apps-work",
-    title: "Work tools",
-  },
-  {
-    apps: [
-      { name: "Stripe", slug: "stripe" },
-      { name: "QuickBooks", slug: "quickbooks" },
-      { name: "Xero", slug: "xero" },
-      { name: "Ramp", slug: "ramp" },
-      { name: "Deel", slug: "deel" },
-      { name: "HubSpot", slug: "hubspot" },
-      { name: "Salesforce", slug: "salesforce" },
-      { name: "Zendesk", slug: "zendesk" },
-    ],
-    description:
-      "Connect the money, people and customer tools your business runs on.",
-    step: "apps-services",
-    title: "Business services",
-  },
-];
+const APP_SECTIONS = ONBOARDING_APP_SECTIONS;
 
 const APP_NAMES = new Map(
   APP_SECTIONS.flatMap((section) =>
@@ -397,7 +336,7 @@ export function OnboardingDialog({ initial }: { initial: OnboardingInitial }) {
 
   async function finish() {
     setSaving(true);
-    const ok = await postStep({ complete: true });
+    const ok = await postStep({ complete: true, skipped: missing });
     setSaving(false);
     if (ok) {
       setOpen(false);
@@ -418,7 +357,7 @@ export function OnboardingDialog({ initial }: { initial: OnboardingInitial }) {
   // started. Like a recipe, the owner sees the message as their own.
   async function talkToYed() {
     setSaving(true);
-    const ok = await postStep({ complete: true });
+    const ok = await postStep({ complete: true, skipped: missing });
     setSaving(false);
     if (!ok) {
       return;
@@ -426,6 +365,7 @@ export function OnboardingDialog({ initial }: { initial: OnboardingInitial }) {
     const prompt = buildFirstMessage({
       apps: [...connected].map((slug) => APP_NAMES.get(slug) ?? slug),
       domain: domain.trim(),
+      missing,
     });
     setOpen(false);
     window.location.assign(

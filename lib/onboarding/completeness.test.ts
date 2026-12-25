@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
+import { setupReminder } from "@/lib/onboarding/completeness";
 import {
   isCurrencyCode,
   STARTER_WEEK,
@@ -60,5 +61,18 @@ describe("isCurrencyCode", () => {
     assert.equal(isCurrencyCode("ZZZ9"), false);
     assert.equal(isCurrencyCode(""), false);
     assert.equal(isCurrencyCode("usd"), false);
+  });
+});
+
+describe("the note for a skipped setup", () => {
+  it("lists the missing required facts for Yed to ask about", () => {
+    const note = setupReminder(["Currency", "Working hours"]);
+    assert.ok(note);
+    assert.match(note, /Currency, Working hours/);
+    assert.match(note, /askQuestionnaire/);
+  });
+
+  it("is absent when nothing is missing", () => {
+    assert.equal(setupReminder([]), null);
   });
 });
