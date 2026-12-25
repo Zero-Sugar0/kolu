@@ -60,7 +60,12 @@ export async function resolveEventToolManifestStep({
             ? await (rawSchema as () => unknown)()
             : await rawSchema
         ) as Record<string, unknown>;
-        return { description: description ?? "", inputSchema, name };
+        return {
+          clientOnly: typeof tool.execute !== "function",
+          description: description ?? "",
+          inputSchema,
+          name,
+        };
       })
     );
   });

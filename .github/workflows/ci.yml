@@ -68,6 +68,7 @@ jobs:
       - run: pnpm test:voice
       - run: pnpm test:apps
       - run: pnpm test:followups
+      - run: pnpm test:page
       - run: pnpm test:dashboard
       - run: pnpm test:charts
       - run: pnpm test:report

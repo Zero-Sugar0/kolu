@@ -25,6 +25,7 @@ import type { VisibilityType } from "@/components/chat/visibility-selector";
 import { useAutoResume } from "@/hooks/use-auto-resume";
 import { useViewerType } from "@/hooks/use-viewer-type";
 import { chatModels, DEFAULT_CHAT_MODEL } from "@/lib/ai/models";
+import { shouldContinueAfterQuestionnaire } from "@/lib/ai/questionnaire-continue";
 import { viewerCanUseModel } from "@/lib/billing/access-rules";
 import { billingRefusalFrom } from "@/lib/billing/chat-refusal";
 import type { Vote } from "@/lib/db/schema";
@@ -218,9 +219,9 @@ export function ActiveChatProvider({ children }: { children: ReactNode }) {
         lastMessage?.parts?.some(
           (part) =>
             // Answers to the agent's questions continue the run straight away.
-            (part.type === "tool-askQuestionnaire" &&
-              "state" in part &&
-              part.state === "output-available") ||
+            shouldContinueAfterQuestionnaire(
+              part as { output?: unknown; state?: string; type: string }
+            ) ||
             ("state" in part &&
               part.state === "approval-responded" &&
               "approval" in part &&

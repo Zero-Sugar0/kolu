@@ -4,6 +4,7 @@ import {
   createUIMessageStream,
   createUIMessageStreamResponse,
   generateId,
+  hasToolCall,
   isStepCount,
   streamText,
   toUIMessageStream,
@@ -744,7 +745,7 @@ export async function POST(request: Request) {
           },
           providerOptions,
           repairToolCall: repairInvalidToolInput,
-          stopWhen: [isStepCount(12)],
+          stopWhen: [isStepCount(12), hasToolCall("askQuestionnaire")],
           telemetry: {
             functionId: "stream-text",
             isEnabled: isProductionEnvironment,

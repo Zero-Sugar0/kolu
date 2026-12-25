@@ -218,6 +218,14 @@ export function PageView({
   onSend?: (prompt: string) => void;
   page: PageData;
 }) {
+  const sections = Array.isArray(page.sections) ? page.sections : [];
+  if (sections.length === 0) {
+    return (
+      <p className="rounded-lg border border-border/60 px-3 py-2 text-muted-foreground text-sm">
+        This page could not be shown.
+      </p>
+    );
+  }
   return (
     <article className="flex min-w-0 flex-col gap-4 rounded-2xl border border-border/70 bg-card p-4 sm:p-5">
       <header className="min-w-0">
@@ -228,12 +236,24 @@ export function PageView({
           </p>
         ) : null}
       </header>
+      {page.notes && page.notes.length > 0 ? (
+        <ul className="flex flex-col gap-1 text-muted-foreground text-xs">
+          {page.notes.map((note) => (
+            <li key={note}>{note}</li>
+          ))}
+        </ul>
+      ) : null}
       <div className="grid min-w-0 gap-4 md:grid-cols-2">
-        {page.sections.map((section, index) => (
+        {sections.map((section, index) => (
           <Reveal
             delay={index * 70}
             key={index}
-            wide={section.kind === "text" || section.kind === "table"}
+            wide={
+              section.kind === "text" ||
+              section.kind === "table" ||
+              section.kind === "stats" ||
+              section.kind === "buttons"
+            }
           >
             <RenderBoundary label="This part of the page">
               <SectionView onSend={onSend} section={section} />
