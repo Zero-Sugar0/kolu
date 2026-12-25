@@ -23,6 +23,7 @@ import {
   isStalled,
   needsNudge,
   nextStallCount,
+  stallRetryWait,
   validatePlanSteps,
 } from "@/lib/missions/plan-rules";
 import { describePlan } from "@/lib/missions/plan-view";
@@ -37,6 +38,7 @@ import { loadMissionIndex, readMissionReference } from "@/lib/missions/skills";
 import {
   createApproval,
   getMission,
+  listMissionEvents,
   recordMissionEvent,
   setMissionPlanId,
   setMissionStatus,
@@ -50,8 +52,10 @@ export type CycleResult = {
   done: boolean;
   // Model steps the cycle ran, across its planning turn and any nudge. Each one is charged.
   modelSteps: number;
-  // True when the cycle ended the mission because its plan stopped moving.
+  // True when the cycle ended the mission because its plan stopped moving and no retry is left.
   stalled?: boolean;
+  // Set when the plan stalled but a retry is left: the workflow waits this many minutes, then runs again.
+  retryWaitMinutes?: number;
   summary: string;
 };
 
@@ -447,6 +451,27 @@ export async function planCycle({
   await setPlanStallCount(mission.id, stallCount);
   if (!done && isStalled(stallCount)) {
     const reason = `The plan made no progress for ${stallCount} cycles, with ${plan.open} step(s) still open.`;
+    const waitMinutes = stallRetryWait(await countStallRetries(mission.id));
+    if (waitMinutes !== null) {
+      // A stall with a retry left: note it, reset the count, and let the workflow wait and try again.
+      await recordMissionEvent({
+        kind: "stall-retry",
+        missionId: mission.id,
+        summary: `${reason} Retrying in ${waitMinutes} minutes.`,
+      });
+      await setPlanStallCount(mission.id, 0);
+      await notifyOwnerNow({
+        text: `The mission "${mission.title}" stalled: ${reason} I will try again in ${waitMinutes} minutes.`,
+        userId: mission.userId,
+      }).catch(() => undefined);
+      return {
+        approvalIds,
+        done: false,
+        modelSteps,
+        retryWaitMinutes: waitMinutes,
+        summary: reason,
+      };
+    }
     await setMissionStatus(mission.id, "failed", { lastError: reason });
     await notifyOwnerNow({
       text: `The mission "${mission.title}" has stopped: ${reason} Tell me whether to restart it, change the plan, or stop it.`,
@@ -463,6 +488,13 @@ export async function planCycle({
 
   const finalSummary = done ? doneSummary : text.trim().slice(0, 1500);
   return { approvalIds, done, modelSteps, summary: finalSummary };
+}
+
+// How many stall retries this mission has used. Counted from its recent events, which is enough: a stall
+// retry is only ever needed close to the last one.
+async function countStallRetries(missionId: string): Promise<number> {
+  const { events } = await listMissionEvents(missionId, { limit: 100 });
+  return events.filter((event) => event.kind === "stall-retry").length;
 }
 
 // The mission's plan as it is now, not as it was when the cycle began.
