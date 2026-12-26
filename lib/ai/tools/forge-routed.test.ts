@@ -77,3 +77,50 @@ describe("X post search", () => {
     assert.ok(spec.fields.q?.required, "a search needs words");
   });
 });
+
+describe("ads by company and Reddit search", () => {
+  const find = (name: string) => ROUTED.find((item) => item.name === name);
+
+  it("finds Google ads by company domain, through the verified catalog id", () => {
+    const spec = find("searchGoogleAds");
+    assert.ok(spec, "searchGoogleAds is defined");
+    assert.equal(spec.catalogId, "adyntel.google.ads.transparency");
+    assert.ok(spec.fields.company_domain?.required, "needs the company domain");
+  });
+
+  it("finds TikTok ads by company domain, with the optional creator-ads flag", () => {
+    const spec = find("searchTikTokAds");
+    assert.ok(spec, "searchTikTokAds is defined");
+    assert.equal(spec.catalogId, "adyntel.tiktok-ads.library.search.company");
+    assert.ok(spec.fields.company_domain?.required);
+    assert.equal(spec.fields.influencer_ads?.kind, "boolean");
+  });
+
+  it("searches LinkedIn ads by keyword, with an optional country", () => {
+    const spec = find("searchLinkedInAds");
+    assert.ok(spec, "searchLinkedInAds is defined");
+    assert.equal(spec.catalogId, "adyntel.linkedin.search.ads.keyword");
+    assert.ok(spec.fields.keyword?.required);
+    assert.equal(spec.fields.country_code?.required, undefined);
+  });
+
+  it("searches Reddit posts by query, as a GET with the query string", () => {
+    const spec = find("searchRedditPosts");
+    assert.ok(spec, "searchRedditPosts is defined");
+    assert.equal(spec.catalogId, "scrapecreators.reddit.search.posts");
+    assert.equal(spec.query, true);
+    assert.ok(spec.fields.query?.required);
+  });
+
+  it("exposes all four to the agent", () => {
+    const names = Object.keys(createRoutedForgeTools("user-test"));
+    for (const name of [
+      "searchGoogleAds",
+      "searchTikTokAds",
+      "searchLinkedInAds",
+      "searchRedditPosts",
+    ]) {
+      assert.ok(names.includes(name), name);
+    }
+  });
+});
