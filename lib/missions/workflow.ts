@@ -161,6 +161,20 @@ export async function runMission(context: WorkflowContext<MissionPayload>) {
       return { missionId, status: "failed" as const };
     }
 
+    // A stalled plan with a retry left: wait, then run the cycle again. A pause or stop during the wait is
+    // handled as it is for any wait.
+    if (result.retryWaitMinutes !== undefined) {
+      const waited = await waitForSignal(
+        flow,
+        missionId,
+        result.retryWaitMinutes
+      );
+      if (waited.type === "stop") {
+        return finishStopped(flow, missionId, waited.reason);
+      }
+      continue;
+    }
+
     // Out of credits, or no plan: wait for the reset (a daily look without a plan), then
     // go round again. The cycle number does not move, so the wait uses no cycle.
     // A pause or stop during the wait is handled at the top of the loop.

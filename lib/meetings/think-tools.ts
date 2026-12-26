@@ -4,6 +4,7 @@ import { type ToolSet, tool } from "ai";
 import { eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import { getAppsAgentTools } from "@/lib/ai/tools/apps";
+import { createKnowledgeTools } from "@/lib/ai/tools/knowledge";
 import { createTask } from "@/lib/business/store";
 import { db } from "@/lib/db/queries";
 import { meeting } from "@/lib/db/schema";
@@ -15,6 +16,7 @@ import {
   isMutatingTool,
   summarizeResult,
 } from "@/lib/meetings/think-actions";
+import { guardCalendarWrites } from "@/lib/voice/calendar-guard";
 import { getBusinessFacts } from "@/lib/voice/store";
 
 // What the meeting agent can do while it speaks: the business tools, the
@@ -27,6 +29,7 @@ export async function meetingThinkTools(
   appSlugs: string[]
 ): Promise<ToolSet> {
   const apps = await getAppsAgentTools(userId, appSlugs);
+  const knowledge = createKnowledgeTools(userId);
   const tools: ToolSet = {
     ...apps,
     create_task: tool({
@@ -52,6 +55,8 @@ export async function meetingThinkTools(
       execute: async () => getBusinessFacts(userId),
       inputSchema: z.object({}),
     }),
+    knowledgeRead: knowledge.knowledgeRead,
+    knowledgeSearch: knowledge.knowledgeSearch,
     leave_meeting: tool({
       description:
         "Leave the meeting. Use it only when the host or the owner asks you to leave, or the meeting is over.",
@@ -69,7 +74,7 @@ export async function meetingThinkTools(
       inputSchema: z.object({ message: z.string().min(1).max(2000) }),
     }),
   };
-  return recordActions(tools, meetingId);
+  return recordActions(guardCalendarWrites(tools), meetingId);
 }
 
 async function loadActions(meetingId: string) {

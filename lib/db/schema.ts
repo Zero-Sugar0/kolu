@@ -423,6 +423,7 @@ export const agentTimer = pgTable(
     chatId: uuid("chatId").references(() => chat.id, { onDelete: "set null" }),
     createdAt: timestamp("createdAt").notNull().defaultNow(),
     cron: text("cron"),
+    deadLetteredAt: timestamp("deadLetteredAt", { withTimezone: true }),
     error: text("error"),
     fireAt: timestamp("fireAt", { withTimezone: true }),
     firedAt: timestamp("firedAt", { withTimezone: true }),
@@ -669,6 +670,7 @@ export const composioTriggerEvent = pgTable(
     attempts: integer("attempts").notNull().default(0),
     chatId: uuid("chatId").references(() => chat.id, { onDelete: "set null" }),
     createdAt: timestamp("createdAt").notNull().defaultNow(),
+    deadLetteredAt: timestamp("deadLetteredAt", { withTimezone: true }),
     error: text("error"),
     id: text("id").primaryKey().notNull(),
     payload: json("payload").notNull().$type<Record<string, unknown>>(),
@@ -865,7 +867,7 @@ export const mission = pgTable(
     lastError: text("lastError"),
     modelId: varchar("modelId", { length: 120 })
       .notNull()
-      .default("nvidia/nemotron-3.5-lightning-free"),
+      .default("openai/gpt-6-luna"),
     planId: uuid("planId").references(() => plan.id, { onDelete: "set null" }),
     // What the mission is waiting for outside the business (a thread, an order,
     // a ticket). A matching event wakes the mission early.
@@ -1562,3 +1564,229 @@ export const autopilotTouch = pgTable(
   },
   (table) => [index("AutopilotTouch_leadId_idx").on(table.leadId)]
 );
+
+// A document a department specialist wrote for the owner: a report, a draft, or a table.
+// Stored here when the owner has no Notion or Google Docs connected, and opened by link.
+export const departmentDocument = pgTable(
+  "DepartmentDocument",
+  {
+    body: text("body").notNull(),
+    createdAt: timestamp("createdAt", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    department: varchar("department", { length: 40 }).notNull(),
+    id: uuid("id").primaryKey().notNull().defaultRandom(),
+    kind: varchar("kind", { length: 20 }).notNull(),
+    title: varchar("title", { length: 200 }).notNull(),
+    userId: uuid("userId")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+  },
+  (table) => [index("DepartmentDocument_userId_idx").on(table.userId)]
+);
+
+// Workspace autonomy for every background agent. Payments, deletions, calls and
+// meeting joins always wait; ask-class actions follow autoApprove.
+export const businessPolicy = pgTable("BusinessPolicy", {
+  autoApprove: json("autoApprove").$type<string[]>().notNull().default([]),
+  createdAt: timestamp("createdAt", { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+  quietHours: json("quietHours").$type<{
+    endHour: number;
+    startHour: number;
+    timeZone: string;
+  } | null>(),
+  updatedAt: timestamp("updatedAt", { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+  userId: uuid("userId")
+    .primaryKey()
+    .notNull()
+    .references(() => user.id, { onDelete: "cascade" }),
+});
+
+export type BusinessPolicyRow = InferSelectModel<typeof businessPolicy>;
+
+export type InstalledRecipeConfig = {
+  notes?: string;
+  timezone?: string;
+};
+
+export type RecipeKpiTargets = Record<string, string>;
+
+export type RecipeApprovalPolicy = {
+  autoApprove?: string[];
+};
+
+// An installed business recipe: catalog definition plus the owner's schedule,
+// trigger binding, KPI targets and approval policy.
+export const installedRecipe = pgTable(
+  "InstalledRecipe",
+  {
+    approvalPolicy: json("approvalPolicy")
+      .$type<RecipeApprovalPolicy>()
+      .notNull()
+      .default({}),
+    config: json("config").$type<InstalledRecipeConfig>().notNull().default({}),
+    createdAt: timestamp("createdAt", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    id: uuid("id").primaryKey().notNull().defaultRandom(),
+    kpiTargets: json("kpiTargets")
+      .$type<RecipeKpiTargets>()
+      .notNull()
+      .default({}),
+    lastRunAt: timestamp("lastRunAt", { withTimezone: true }),
+    nextRunAt: timestamp("nextRunAt", { withTimezone: true }),
+    recipeId: varchar("recipeId", { length: 120 }).notNull(),
+    scheduleKind: varchar("scheduleKind", { length: 40 }),
+    status: varchar("status", {
+      enum: ["enabled", "paused"],
+      length: 16,
+    })
+      .notNull()
+      .default("enabled"),
+    title: varchar("title", { length: 200 }).notNull(),
+    triggerFilter: json("triggerFilter").$type<Record<string, unknown>>(),
+    triggerSlug: text("triggerSlug"),
+    updatedAt: timestamp("updatedAt", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    userId: uuid("userId")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+  },
+  (table) => [
+    uniqueIndex("InstalledRecipe_userId_recipeId_idx").on(
+      table.userId,
+      table.recipeId
+    ),
+    index("InstalledRecipe_status_nextRunAt_idx").on(
+      table.status,
+      table.nextRunAt
+    ),
+    index("InstalledRecipe_userId_triggerSlug_idx").on(
+      table.userId,
+      table.triggerSlug
+    ),
+  ]
+);
+
+export type InstalledRecipe = InferSelectModel<typeof installedRecipe>;
+
+export const recipeRun = pgTable(
+  "RecipeRun",
+  {
+    createdAt: timestamp("createdAt", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    error: text("error"),
+    finishedAt: timestamp("finishedAt", { withTimezone: true }),
+    id: uuid("id").primaryKey().notNull().defaultRandom(),
+    idempotencyKey: varchar("idempotencyKey", { length: 160 }).notNull(),
+    installedRecipeId: uuid("installedRecipeId")
+      .notNull()
+      .references(() => installedRecipe.id, { onDelete: "cascade" }),
+    outputSummary: text("outputSummary"),
+    retryCount: integer("retryCount").notNull().default(0),
+    startedAt: timestamp("startedAt", { withTimezone: true }),
+    status: varchar("status", {
+      enum: [
+        "queued",
+        "running",
+        "waiting_approval",
+        "succeeded",
+        "failed",
+        "dead",
+      ],
+      length: 24,
+    })
+      .notNull()
+      .default("queued"),
+    stepSummary: text("stepSummary"),
+    triggerEventId: text("triggerEventId"),
+    updatedAt: timestamp("updatedAt", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    userId: uuid("userId")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+  },
+  (table) => [
+    uniqueIndex("RecipeRun_idempotencyKey_idx").on(table.idempotencyKey),
+    index("RecipeRun_userId_createdAt_idx").on(table.userId, table.createdAt),
+    index("RecipeRun_installedRecipeId_idx").on(table.installedRecipeId),
+  ]
+);
+
+export type RecipeRun = InferSelectModel<typeof recipeRun>;
+
+// Per-trigger filters so noisy webhooks never start an automation run.
+export const eventTriggerFilter = pgTable(
+  "EventTriggerFilter",
+  {
+    createdAt: timestamp("createdAt", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    enabled: boolean("enabled").notNull().default(true),
+    id: uuid("id").primaryKey().notNull().defaultRandom(),
+    rules: json("rules").$type<EventFilterRules>().notNull().default({}),
+    triggerSlug: text("triggerSlug").notNull(),
+    updatedAt: timestamp("updatedAt", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    userId: uuid("userId")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+  },
+  (table) => [
+    uniqueIndex("EventTriggerFilter_userId_triggerSlug_idx").on(
+      table.userId,
+      table.triggerSlug
+    ),
+  ]
+);
+
+export type EventFilterRules = {
+  exclude?: Record<string, string>;
+  include?: Record<string, string>;
+};
+
+export type EventTriggerFilter = InferSelectModel<typeof eventTriggerFilter>;
+
+// Dead-letter visibility for background runs that exhausted retries.
+export const backgroundFailure = pgTable(
+  "BackgroundFailure",
+  {
+    attempts: integer("attempts").notNull().default(0),
+    createdAt: timestamp("createdAt", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    error: text("error").notNull(),
+    id: uuid("id").primaryKey().notNull().defaultRandom(),
+    source: varchar("source", { length: 40 }).notNull(),
+    sourceId: text("sourceId").notNull(),
+    status: varchar("status", {
+      enum: ["open", "acked"],
+      length: 16,
+    })
+      .notNull()
+      .default("open"),
+    updatedAt: timestamp("updatedAt", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    userId: uuid("userId")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+  },
+  (table) => [
+    uniqueIndex("BackgroundFailure_source_sourceId_idx").on(
+      table.source,
+      table.sourceId
+    ),
+    index("BackgroundFailure_userId_status_idx").on(table.userId, table.status),
+  ]
+);
+
+export type BackgroundFailure = InferSelectModel<typeof backgroundFailure>;

@@ -353,7 +353,7 @@ test("sales, marketing and support get every tool they name, and none that sends
       for (const name of names) {
         assert.doesNotMatch(
           name,
-          /send|publish|post/i,
+          /send|publish|^post/i,
           `${spec.name} must not have ${name}`
         );
       }

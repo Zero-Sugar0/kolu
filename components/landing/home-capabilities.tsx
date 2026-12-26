@@ -1,12 +1,4 @@
-import {
-  AppWindowIcon,
-  BrainIcon,
-  CalendarClockIcon,
-  PhoneIcon,
-  SearchIcon,
-  TargetIcon,
-  ZapIcon,
-} from "lucide-react";
+import { AppWindowIcon, BrainIcon, SearchIcon, ZapIcon } from "lucide-react";
 import type { CSSProperties } from "react";
 import { EyebrowSymbol } from "./home-visuals";
 
@@ -16,24 +8,6 @@ const card: CSSProperties = {
 };
 
 const capabilities = [
-  {
-    detail: "Your greeting, rules and hours",
-    icon: PhoneIcon,
-    text: "Each business number is answered by an agent you configure. A caller can book a visit, leave a message, or be handed to you.",
-    title: "Phone calls",
-  },
-  {
-    detail: "Zoom, Meet, Teams, Webex, GoTo Meeting",
-    icon: CalendarClockIcon,
-    text: "Yed joins when you ask it to, posts links and agreed next steps in the chat, and creates the tasks.",
-    title: "Meetings",
-  },
-  {
-    detail: "A goal and a rhythm",
-    icon: TargetIcon,
-    text: "Yed runs each cycle, works through the plan, and marks each step. Pause, resume, or stop at any time.",
-    title: "Missions",
-  },
   {
     detail: "2,500+ tools",
     icon: AppWindowIcon,
@@ -87,13 +61,9 @@ export function HomeCapabilities() {
       </div>
 
       <ul className="mt-10 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        {capabilities.map(({ detail, icon: Icon, text, title }, index) => (
+        {capabilities.map(({ detail, icon: Icon, text, title }) => (
           <li
-            className={
-              index === 0
-                ? "yed-card yed-reveal flex flex-col rounded-2xl border p-5 sm:col-span-2 sm:p-6"
-                : "yed-card yed-reveal flex flex-col rounded-2xl border p-5 sm:p-6"
-            }
+            className="yed-card yed-reveal flex flex-col rounded-2xl border p-5 sm:p-6"
             key={title}
             style={card}
           >

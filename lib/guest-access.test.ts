@@ -8,6 +8,7 @@ describe("isMemberOnlyPage", () => {
       "/apps",
       "/calls",
       "/calls/abc",
+      "/operations",
       "/settings?tab=business",
       "/workbook",
     ]) {

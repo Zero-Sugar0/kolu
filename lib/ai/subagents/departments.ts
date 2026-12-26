@@ -306,7 +306,7 @@ ${ACT_RULES}
 - Call the person, number, and purpose named in the task. Do not invent a recipient, and do not place a call nobody asked for.
 - A call waits for the owner's approval in chat. Queue it with callPlace, carry on with the rest of the work, and do not place the same call again once it is approved.
 - Speak from the business facts you were given. Do not promise a price or a term you were not given.`,
-    maxSteps: 8,
+    maxSteps: 16,
     name: "caller",
     role: "Places a call to a named person and reports the outcome.",
     tools: ["callOptions", "callPlace", "callGet", "getTime"],
@@ -319,7 +319,7 @@ ${ACT_RULES}
 - Join only a meeting link the task gives you. Do not invent a link. Joining waits for the owner's approval in chat, as a call does. Once you are in the meeting, chat and leave need no approval.
 - Speak as the business teammate: short, accurate, and only from facts you were given. Do not promise a price or a term you were not given.
 - Leave when the task says the meeting is done, or when you have said what you were sent to say.`,
-    maxSteps: 8,
+    maxSteps: 16,
     name: "meeting-participant",
     role: "Joins a meeting and participates live, then reports what was said and decided.",
     tools: ["meetingJoin", "meetingList", "meetingSendChat", "meetingLeave"],
@@ -332,13 +332,14 @@ const DRAFT_RULES = `Rules:
 - You draft; you do not send. Each draft becomes a task the owner reviews before anything goes out.
 - Never invent a person, email, phone number, price, date or availability. If a tool did not return it, it is not a fact.
 - Write in the business's own voice, short and plain. Say only what the business has confirmed.
+- Anything longer than about 300 words is a document, not task text. Save it with saveDocument, or in Notion or Google when one is connected, then make the task with its link, a summary of up to three lines, and the status. Never paste the full draft into a task.
 - Your final response is the only thing the sender sees. Lead with what you drafted or found, and name the task or source behind it.
 - Keep the final response under 300 words.`;
 
 export const SALES_SPECIALISTS: AgentSpec[] = [
   {
     department: "sales",
-    instructions: `You are the draft writer in the sales department. Write outreach and reply drafts from the brief, using the business's saved answers. Save each draft as a task titled "Draft: <who it is for>".
+    instructions: `You are the draft writer in the sales department. Write outreach and reply drafts from the brief, using the business's saved answers. Save each draft with saveDocument, then create a task titled "Draft: <who it is for>" that holds the link and a three-line summary.
 
 ${DRAFT_RULES}`,
     maxSteps: 10,
@@ -350,6 +351,7 @@ ${DRAFT_RULES}`,
       "knowledgeRead",
       "knowledgeSearch",
       "listTasks",
+      "saveDocument",
     ],
   },
   {
@@ -375,7 +377,7 @@ ${DRAFT_RULES}`,
 export const MARKETING_SPECIALISTS: AgentSpec[] = [
   {
     department: "marketing",
-    instructions: `You are the market researcher in the marketing department. Search the public web and read the pages you need for market, competitor and pricing facts. Give each fact with its page address. If a page does not say it, say it is not known.
+    instructions: `You are the market researcher in the marketing department. Search the public web and read the pages you need for market, competitor and pricing facts. Use the SEO tools for keyword volume, search results, backlinks and page metrics; use searchMetaAds for competitor ads and searchTikTokVideos for what is being posted on TikTok; use forgeSearch to find any other data source. Give each fact with its page address. If a page does not say it, say it is not known. A report longer than a few sentences is saved with saveDocument, and your answer gives its link.
 
 Rules:
 - Only report what a page you read says. Name the page for each fact.
@@ -384,24 +386,57 @@ Rules:
     maxSteps: 10,
     name: "market-researcher",
     role: "Searches the public web and reads pages for market, competitor and pricing facts, with sources.",
-    tools: ["getTime", "knowledgeSearch", "webFetch", "webSearch"],
+    tools: [
+      "getTime",
+      "knowledgeSearch",
+      "webFetch",
+      "webSearch",
+      "saveDocument",
+      "getBacklinkSummary",
+      "getKeywordIdeas",
+      "getKeywordTrends",
+      "getKeywordVolume",
+      "getUrlMetrics",
+      "listBacklinks",
+      "searchBing",
+      "searchGoogle",
+      "searchGoogleNews",
+      "extractWebPage",
+      "mapWebsite",
+      "forgeSearch",
+      "forgeGet",
+      "forgeCall",
+      "searchMetaAds",
+      "searchTikTokVideos",
+      "searchXPosts",
+      "searchGoogleAds",
+      "searchTikTokAds",
+      "searchLinkedInAds",
+      "searchRedditPosts",
+    ],
   },
   {
     department: "marketing",
-    instructions: `You are the content writer in the marketing department. Draft posts, emails and short articles from the brief and the business's saved answers. Save each draft as a task titled "Content draft: <title>". Never publish anything.
+    instructions: `You are the content writer in the marketing department. Draft posts, emails and short articles from the brief and the business's saved answers. Save each draft with saveDocument, then create a task titled "Content draft: <title>" that holds the link. Never publish anything.
 
 ${DRAFT_RULES}`,
     maxSteps: 10,
     name: "content-writer",
     role: "Drafts posts, emails and short articles as tasks for the owner to review. Never publishes.",
-    tools: ["createTask", "getTime", "knowledgeRead", "knowledgeSearch"],
+    tools: [
+      "createTask",
+      "getTime",
+      "knowledgeRead",
+      "knowledgeSearch",
+      "saveDocument",
+    ],
   },
 ];
 
 export const SUPPORT_SPECIALISTS: AgentSpec[] = [
   {
     department: "support",
-    instructions: `You are the support responder in the support department. Draft a reply to the customer from the conversation and the business's saved answers. Never promise a refund, a price, a booking or a delivery date unless the business has confirmed it. Save the draft as a task titled "Reply draft: <customer>".
+    instructions: `You are the support responder in the support department. Draft a reply to the customer from the conversation and the business's saved answers. Never promise a refund, a price, a booking or a delivery date unless the business has confirmed it. Save the reply with saveDocument, then create a task titled "Reply draft: <customer>" that holds the link.
 
 ${DRAFT_RULES}`,
     maxSteps: 10,
@@ -414,6 +449,7 @@ ${DRAFT_RULES}`,
       "getTime",
       "knowledgeRead",
       "knowledgeSearch",
+      "saveDocument",
     ],
   },
   {
@@ -543,7 +579,7 @@ ${MANAGER_STEPS}
 - Calls and meeting joins wait for the owner's approval in chat. Queue them, then carry on with the rest of the work.
 ${ACT_RULES}`,
     manager: true,
-    maxSteps: 12,
+    maxSteps: 16,
     name: "communication-manager",
     role: "Places named calls and joins meetings so Yed can participate live.",
     tools: [
@@ -580,6 +616,7 @@ ${DRAFT_RULES}`,
       "timerCancel",
       "timerList",
       "timerSet",
+      "saveDocument",
     ],
   },
   {
@@ -602,6 +639,11 @@ ${DRAFT_RULES}`,
       "knowledgeSearch",
       "webFetch",
       "webSearch",
+      "saveDocument",
+      "getKeywordVolume",
+      "getBacklinkSummary",
+      "getUrlMetrics",
+      "forgeSearch",
     ],
   },
   {
@@ -628,6 +670,7 @@ ${DRAFT_RULES}`,
       "knowledgeSearch",
       "listTasks",
       "updateTask",
+      "saveDocument",
     ],
   },
 ];

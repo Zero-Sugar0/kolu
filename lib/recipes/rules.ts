@@ -4,7 +4,7 @@
 import { RECIPE_CATEGORIES, RECIPES, type Recipe } from "@/lib/recipes/catalog";
 
 export const APPROVAL_LINE =
-  "Ask me before any action that sends messages or modifies data in a connected app.";
+  "Follow the shared autonomy tiers: act freely on reads and drafts, act and report on routine replies the business facts cover, and ask first before ask-first actions. If a tool queues an action for approval, do not retry it.";
 
 // The message the agent receives when the owner runs a recipe.
 export function buildRecipePrompt(recipe: Recipe): string {
@@ -12,7 +12,14 @@ export function buildRecipePrompt(recipe: Recipe): string {
   const steps = recipe.steps
     .map((step, index) => `  ${index + 1}. ${step}`)
     .join("\n");
-  return `TASK: ${recipe.title}\nLikely apps: ${apps}.\n\nSteps:\n${steps}\n\n${APPROVAL_LINE}`;
+  const business = [
+    recipe.trigger ? `Trigger: ${recipe.trigger}` : null,
+    recipe.kpi ? `KPI: ${recipe.kpi}` : null,
+    recipe.approval ? `Approval: ${recipe.approval}` : null,
+    recipe.escalation ? `Escalation: ${recipe.escalation}` : null,
+  ].filter((line): line is string => Boolean(line));
+  const extra = business.length > 0 ? `\n\n${business.join("\n")}` : "";
+  return `TASK: ${recipe.title}\nLikely apps: ${apps}.\n\nSteps:\n${steps}${extra}\n\n${APPROVAL_LINE}`;
 }
 
 export type RecipeStats = { apps: number; steps: number };

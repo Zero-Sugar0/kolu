@@ -8,6 +8,7 @@ import {
   PenSquareIcon,
   TargetIcon,
   TrashIcon,
+  WorkflowIcon,
 } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
@@ -158,6 +159,23 @@ export function AppSidebar({ user }: { user: User | undefined }) {
                       <Link href="/apps" onClick={closeMobile}>
                         <BlocksIcon />
                         <span>Apps</span>
+                      </Link>
+                    </SidebarMenuButton>
+                  </SidebarMenuItem>
+                ) : null}
+                {member ? (
+                  <SidebarMenuItem>
+                    <SidebarMenuButton
+                      asChild
+                      className="rounded-lg text-sidebar-foreground/70 transition-colors duration-150 hover:bg-sidebar-accent/50 hover:text-sidebar-foreground"
+                      isActive={pathname
+                        .replace(/\/$/, "")
+                        .startsWith("/operations")}
+                      tooltip="Operations"
+                    >
+                      <Link href="/operations" onClick={closeMobile}>
+                        <WorkflowIcon />
+                        <span>Operations</span>
                       </Link>
                     </SidebarMenuButton>
                   </SidebarMenuItem>

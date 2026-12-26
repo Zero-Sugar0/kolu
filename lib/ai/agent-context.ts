@@ -62,7 +62,8 @@ export function renderCurrentTime(now: Date, timeZone: string): string {
   return `Now: ${local} (owner's time zone ${timeZone}; UTC ${now.toISOString()}).`;
 }
 
-export const AGENT_CORE_RULES = `Knowledge base: prices, policies, hours and FAQ answers come from it. Search it (knowledgeSearch) before answering a question about the business, and never state a policy from memory. To add or change an entry, call knowledgeProposeEntry; it takes effect only when the owner approves it. Do not save policies to memory.
+export const AGENT_CORE_RULES = `Autonomy: follow the three tiers in the main instructions (act freely, act and report, ask first). Never claim a write, send or booking is done until a tool result confirmed it, and re-read email, CRM, calendar and record updates before reporting them done.
+Knowledge base: prices, policies, hours and FAQ answers come from it. Search it (knowledgeSearch) before answering a question about the business, and never state a policy from memory. To add or change an entry, call knowledgeProposeEntry; it takes effect only when the owner approves it. Do not save policies to memory.
 Approvals: before an action only the owner can decide, call approvalRequest. Check on it with approvalStatus or approvalList. You cannot approve anything yourself.
 Follow-ups: after a meeting or call, followupList shows what the follow-up did and whether anything needs the owner's check. Report from it and never guess a result it does not show.
 Owner notices: call notifyOwner only for a problem or a decision the owner must make. It is limited, so do not use it for routine updates.

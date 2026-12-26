@@ -194,3 +194,60 @@ describe("conversationSearch", () => {
     assert.equal(wrongShape, null);
   });
 });
+
+describe("a call to a tool that is not active", () => {
+  const finderSet = {
+    findTools: tool({
+      execute: async () => ({}),
+      inputSchema: z.object({ query: z.string() }),
+    }),
+    listTasks: tool({
+      execute: async () => ({}),
+      inputSchema: z.object({}),
+    }),
+  };
+
+  function callWith(toolName: string, toolSet: Record<string, unknown>) {
+    return repairInvalidToolInput({
+      error: new Error("no such tool") as never,
+      inputSchema: async () => ({}) as never,
+      instructions: undefined,
+      messages: [],
+      system: undefined,
+      toolCall: {
+        input: "{}",
+        toolCallId: "call-1",
+        toolName,
+        type: "tool-call",
+      } as never,
+      tools: toolSet,
+    } as never);
+  }
+
+  it("turns a call to an unloaded or misnamed tool into a search for that name", async () => {
+    const repaired = (await callWith(
+      "businessReport",
+      finderSet
+    )) as unknown as {
+      input: string;
+      toolName: string;
+    };
+    assert.equal(repaired.toolName, "findTools");
+    assert.deepEqual(JSON.parse(repaired.input), { query: "businessReport" });
+  });
+
+  it("does the same for a real tool the model has not loaded yet", async () => {
+    // The repair step only sees the tools active on this step. listTasks is not among them.
+    const repaired = (await callWith("listTasks", {
+      findTools: finderSet.findTools,
+    })) as unknown as { toolName: string };
+    assert.equal(repaired.toolName, "findTools");
+  });
+
+  it("leaves the error alone when there is no search tool to route to", async () => {
+    const repaired = await callWith("businessReport", {
+      listTasks: finderSet.listTasks,
+    });
+    assert.equal(repaired, null);
+  });
+});

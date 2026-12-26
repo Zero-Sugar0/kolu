@@ -67,6 +67,14 @@ export function AgentQuestionnaire({
     [onSubmit, questions]
   );
 
+  if (questions.length === 0) {
+    return (
+      <p className="text-muted-foreground text-sm">
+        The agent&apos;s questions could not be shown.
+      </p>
+    );
+  }
+
   return (
     <div className="flex w-full min-w-0 max-w-full flex-col gap-3 rounded-xl border bg-card p-3 sm:p-4">
       {title ? <p className="font-medium text-sm">{title}</p> : null}
@@ -145,7 +153,7 @@ export function AnsweredQuestionnaire({
           <p className="min-w-0 break-words font-medium text-sm">
             {answer.title}
           </p>
-          <p className="min-w-0 break-words rounded-lg border-l-2 border-foreground bg-muted/60 px-2.5 py-1.5 text-sm">
+          <p className="min-w-0 break-words rounded-lg bg-muted/60 px-2.5 py-1.5 text-sm">
             {summarizeAnswer(answer)}
           </p>
         </div>

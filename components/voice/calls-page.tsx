@@ -85,10 +85,10 @@ export function CallsPage() {
   const [callOpen, setCallOpen] = useState(false);
 
   return (
-    <div className="mx-auto flex w-full max-w-6xl flex-col gap-5 px-3 py-3 sm:gap-6 sm:px-5 sm:py-5 lg:px-8">
-      <header className="flex min-w-0 flex-col gap-4 border-border/60 border-b pb-4">
+    <div className="mx-auto flex w-full max-w-6xl flex-col gap-4 px-3 py-3 sm:gap-5 sm:px-5 sm:py-5 lg:px-8">
+      <header className="flex min-w-0 flex-col gap-3 border-border border-b pb-4">
         <div className="flex min-w-0 items-start gap-3">
-          <SidebarTrigger className="mt-0.5 size-8 shrink-0 rounded-lg border border-border/60 text-muted-foreground hover:bg-accent hover:text-foreground" />
+          <SidebarTrigger className="mt-0.5 size-8 shrink-0 rounded-lg border border-border text-muted-foreground hover:bg-accent hover:text-foreground" />
           <div className="min-w-0 flex-1">
             <h1 className="font-semibold text-2xl tracking-tight sm:text-[28px]">
               Calls
@@ -166,7 +166,7 @@ function ActivityPanel({ onOpenNumbers }: { onOpenNumbers: () => void }) {
         <p className="text-muted-foreground text-sm">Loading calls…</p>
       ) : null}
       {!isLoading && calls.length === 0 ? (
-        <div className="flex flex-col items-start gap-3 rounded-2xl border border-border/70 border-dashed p-6">
+        <div className="flex flex-col items-start gap-3 rounded-xl border border-border border-dashed p-6">
           <p className="font-medium">No calls yet</p>
           <p className="text-muted-foreground text-sm">
             Buy a number and give it to an agent. Every call it takes will
@@ -183,7 +183,7 @@ function ActivityPanel({ onOpenNumbers }: { onOpenNumbers: () => void }) {
         </div>
       ) : null}
 
-      <ul className="flex flex-col divide-y divide-border/60 overflow-hidden rounded-2xl border border-border/70">
+      <ul className="flex flex-col divide-y divide-border/60 overflow-hidden rounded-xl border border-border">
         {paging.items.map((call) => {
           const Arrow =
             call.direction === "inbound" ? InboundGlyph : OutboundGlyph;
@@ -297,7 +297,7 @@ function CallSheet({
         {data ? (
           <>
             <div
-              className="grid shrink-0 grid-cols-2 gap-1 border-border/60 border-b bg-muted/40 p-2"
+              className="grid shrink-0 grid-cols-2 gap-1 border-border border-b bg-muted/40 p-2"
               role="tablist"
             >
               {(["transcript", "outcome"] as const).map((key) => (
@@ -329,7 +329,7 @@ function CallSheet({
                   ) : null}
                   {data.call.messages.map((message) => (
                     <article
-                      className="flex flex-col gap-2 rounded-2xl border border-border/70 bg-card p-4"
+                      className="flex flex-col gap-2 rounded-xl border border-border bg-card p-4"
                       key={`${message.at}-${message.callerName}`}
                     >
                       <h3 className="font-medium text-sm">
@@ -371,7 +371,7 @@ function CallSheet({
                         </span>
                         <p
                           className={cn(
-                            "max-w-[82%] rounded-2xl px-3.5 py-2 text-sm leading-relaxed sm:max-w-[70%]",
+                            "max-w-[82%] rounded-xl px-3.5 py-2 text-sm leading-relaxed sm:max-w-[70%]",
                             fromCaller
                               ? "rounded-tl-md bg-muted"
                               : "rounded-tr-md bg-primary text-primary-foreground"

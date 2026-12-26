@@ -12,6 +12,7 @@ import { createTask, getUserTimeZone } from "@/lib/business/store";
 import type { VoiceCall } from "@/lib/db/schema";
 import { scheduleTimer } from "@/lib/timers/service";
 import { appSlugsForCall } from "@/lib/voice/brief";
+import { guardCalendarWrites } from "@/lib/voice/calendar-guard";
 import {
   type CallToolDefinition,
   callToolDefinitions,
@@ -225,7 +226,10 @@ async function callTools(call: VoiceCall): Promise<ToolSet> {
     appSlugsForCall(agent?.apps ?? [], call.brief)
   );
   const zone = (await getUserTimeZone(call.userId)) ?? "UTC";
-  const tools: ToolSet = { ...apps, ...nativeTools(call, zone) };
+  const tools: ToolSet = guardCalendarWrites({
+    ...apps,
+    ...nativeTools(call, zone),
+  });
   console.info("[voice] call tools ready", {
     appTools: Object.keys(apps).length,
     callId: call.id,

@@ -50,6 +50,7 @@ describe("buildCallConfig", () => {
     });
     assert.deepEqual(config.think.provider, {
       model: "claude-haiku-5-5",
+      temperature: 0.5,
       type: "anthropic",
     });
     assert.equal(
@@ -69,8 +70,18 @@ describe("buildCallConfig", () => {
     assert.match(config.think.prompt, /We repair bicycles in Accra/);
     assert.match(config.think.prompt, /\+233555000111/);
     assert.match(config.think.prompt, /2026-12-05T10:00:00.000Z/);
+    assert.match(config.think.prompt, /Current local time:/);
+    assert.match(config.think.prompt, /owner's time zone/);
     assert.match(config.think.prompt, /take_message/);
     assert.match(config.think.prompt, /Use contractions/);
+    assert.match(
+      config.think.prompt,
+      /work for the business, not for the people/
+    );
+    assert.match(
+      config.think.prompt,
+      /Never create, move or confirm a calendar event/
+    );
   });
 
   it("falls back to safe defaults when the agent has none", () => {
@@ -99,7 +110,7 @@ describe("buildCallConfig", () => {
     );
   });
 
-  it("sets the sampling temperature only for OpenAI brains", () => {
+  it("sets sampling temperature for every managed brain", () => {
     const openai = buildCallConfig(
       { ...agent, thinkModel: "gpt-6-luna", thinkProvider: "open_ai" },
       { callerNumber: "", now }
@@ -109,7 +120,25 @@ describe("buildCallConfig", () => {
       0.5
     );
     const claude = buildCallConfig(agent, { callerNumber: "", now });
-    assert.equal("temperature" in claude.think.provider, false);
+    assert.equal(
+      (claude.think.provider as { temperature: number }).temperature,
+      0.5
+    );
+  });
+
+  it("sets the Google API version for Gemini brains", () => {
+    const gemini = buildCallConfig(
+      {
+        ...agent,
+        thinkModel: "gemini-3.5-flash",
+        thinkProvider: "google",
+      },
+      { callerNumber: "", now }
+    );
+    assert.equal(
+      (gemini.think.provider as { version: string }).version,
+      "ai-studio-v1beta"
+    );
   });
 
   it("drops a transfer number when the owner cleared it", () => {
@@ -203,10 +232,21 @@ describe("Think Live restricted terms", () => {
       "take_message",
       "end_call",
       "log_outcome",
-      "human",
     ]) {
       assert.ok(THINK_LIVE.restrictedTerms.includes(term as never), term);
     }
+    assert.equal(THINK_LIVE.restrictedTerms.includes("human" as never), false);
+    assert.equal(
+      THINK_LIVE.restrictedTerms.includes("transfer_to_owner" as never),
+      true
+    );
+  });
+
+  it("does not restrict the spoken word human", () => {
+    assert.equal(
+      (THINK_LIVE.restrictedTerms as readonly string[]).includes("human"),
+      false
+    );
   });
 });
 
@@ -272,9 +312,9 @@ describe("no false claims", () => {
     );
     assert.match(
       config.think.prompt,
-      /Only say you did something after a tool has confirmed it/
+      /Only say you did something after a tool confirms it/
     );
-    assert.match(config.think.prompt, /Never write tool markup in your reply/);
+    assert.match(config.think.prompt, /Never write tool markup, tool names/);
     assert.match(config.think.prompt, /Never guess that a tool is available/);
   });
 });
@@ -296,6 +336,7 @@ describe("core rules come first", () => {
     assert.match(prompt, /Never say you cannot do something and then do it/);
     assert.match(prompt, /ask one question with the options/);
     assert.match(prompt, /If a tool returns nothing or fails, say so\./);
+    assert.match(prompt, /knowledgeSearch/);
     assert.match(prompt, /Act only on the exact details the caller agreed to/);
   });
 });

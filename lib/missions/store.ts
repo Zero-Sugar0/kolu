@@ -237,13 +237,16 @@ export async function createApproval(input: {
   summary: string;
   userId: string;
 }): Promise<MissionApproval> {
-  if (input.idempotencyKey && input.missionId) {
+  if (input.idempotencyKey) {
     const [existing] = await db
       .select()
       .from(missionApproval)
       .where(
         and(
-          eq(missionApproval.missionId, input.missionId),
+          eq(missionApproval.userId, input.userId),
+          input.missionId
+            ? eq(missionApproval.missionId, input.missionId)
+            : isNull(missionApproval.missionId),
           sql`${missionApproval.payload}->>'idempotencyKey' = ${input.idempotencyKey}`
         )
       )
@@ -313,6 +316,22 @@ export function listStandaloneApprovals(
       )
     )
     .orderBy(asc(missionApproval.createdAt));
+}
+
+export function listUnknownApprovals(
+  userId: string
+): Promise<MissionApproval[]> {
+  return db
+    .select()
+    .from(missionApproval)
+    .where(
+      and(
+        eq(missionApproval.userId, userId),
+        eq(missionApproval.status, "unknown")
+      )
+    )
+    .orderBy(desc(missionApproval.createdAt))
+    .limit(100);
 }
 
 export function listPendingApprovals(

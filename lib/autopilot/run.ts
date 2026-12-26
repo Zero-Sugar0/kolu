@@ -3,7 +3,13 @@ import "server-only";
 
 import { generateText, stepCountIs, type ToolSet } from "ai";
 import { eq } from "drizzle-orm";
-import { DEFAULT_CHAT_MODEL } from "@/lib/ai/models";
+import { AUTOPILOT_MAX_STEPS } from "@/lib/ai/budgets";
+import {
+  capHandoffNote,
+  inspectLoop,
+  stallStopWhen,
+} from "@/lib/ai/loop-guard";
+import { unattendedModelId } from "@/lib/ai/models";
 import { getLanguageModel } from "@/lib/ai/providers";
 import { repairInvalidToolInput } from "@/lib/ai/tool-repair";
 import { getAppsAgentTools } from "@/lib/ai/tools/apps";
@@ -19,6 +25,7 @@ import {
   buildWatchPrompt,
   isWatchKind,
 } from "@/lib/autopilot/kinds";
+import { gateAutopilotSends } from "@/lib/autopilot/pre-send";
 import { buildStagePrompt, type LeadStage } from "@/lib/autopilot/prompts";
 import { contactDecision, type LeadStatus } from "@/lib/autopilot/rules";
 import { normalizeSources } from "@/lib/autopilot/sources";
@@ -36,6 +43,7 @@ import { localDay, zoneOrUtc } from "@/lib/dashboard/zone";
 import { db } from "@/lib/db/queries";
 import { autopilot } from "@/lib/db/schema";
 import { notifyOwnerNow } from "@/lib/owner/notify";
+import { gateBackgroundTools } from "@/lib/policy/gate";
 import { skillInstructions } from "@/lib/skills/catalog";
 
 // One cycle of an autopilot. It refuses to run without a budget, or once the budget is used up. The
@@ -61,7 +69,9 @@ function profileSources(
 export type ModelCall = (args: {
   instructions: string;
   prompt: string;
-  stopWhen: ReturnType<typeof stepCountIs>;
+  stopWhen:
+    | ReturnType<typeof stepCountIs>
+    | Array<ReturnType<typeof stepCountIs> | ReturnType<typeof stallStopWhen>>;
   tools: ToolSet;
 }) => Promise<{
   text: string;
@@ -85,13 +95,23 @@ const defaultModelCall: ModelCall = async ({
 }) => {
   const result = await generateText({
     instructions,
-    model: getLanguageModel(DEFAULT_CHAT_MODEL),
+    model: getLanguageModel(unattendedModelId()),
     prompt,
     repairToolCall: repairInvalidToolInput,
     stopWhen,
     tools,
   });
-  return { text: result.text, usage: result.usage };
+  return {
+    text: capHandoffNote({
+      inspection: inspectLoop({
+        maxSteps: AUTOPILOT_MAX_STEPS,
+        steps: result.steps,
+      }),
+      surface: "autopilot",
+      text: result.text,
+    }),
+    usage: result.usage,
+  };
 };
 
 // Every kind gets the full toolset. What a watch may do is set by its instructions (see kinds.ts).
@@ -100,7 +120,7 @@ export async function cycleTools(
   autopilotId: string,
   timeZone: string
 ): Promise<ToolSet> {
-  return {
+  const tools = {
     ...createBusinessTools(userId, timeZone),
     ...(await getAppsAgentTools(userId)),
     ...createReachTools(userId),
@@ -109,6 +129,12 @@ export async function cycleTools(
     ...createAutopilotCycleTools(userId, autopilotId),
     ...skillTools,
   } as ToolSet;
+  const contacted = gateAutopilotSends(tools, userId);
+  return gateBackgroundTools(contacted, {
+    chatId: null,
+    surface: "autopilot",
+    userId,
+  });
 }
 
 // One cycle at a time per autopilot. The lease lasts longer than any cycle, and is released when the
@@ -178,7 +204,7 @@ async function runCycle(options: CycleOptions) {
         sources: normalizeSources(profileSources(row?.profile)),
         today,
       }),
-      stopWhen: stepCountIs(15),
+      stopWhen: [stepCountIs(AUTOPILOT_MAX_STEPS), stallStopWhen()],
       tools,
     });
     await addSpend(userId, autopilotId, estimateCostCents(usage));
@@ -235,7 +261,7 @@ async function runCycle(options: CycleOptions) {
       target: status.target,
       today,
     }),
-    stopWhen: stepCountIs(15),
+    stopWhen: [stepCountIs(AUTOPILOT_MAX_STEPS), stallStopWhen()],
     tools,
   });
   await addSpend(userId, autopilotId, estimateCostCents(usage));

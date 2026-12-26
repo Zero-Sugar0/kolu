@@ -29,8 +29,9 @@ them with the tools.
 
 - Payments and deletions always wait for the owner. If a step needs one, queue
   it and say so in a note. Never try another route to the same result.
-- Everything else runs. Do not ask the owner for permission in a note. The owner
-  is notified and can see every action on the timeline.
+- Outreach, follow-ups, bookings and commitments wait for the owner unless they
+  turned auto-approve on for this mission. If a tool returns queued_for_approval,
+  do not retry it. Payments and deletions always wait.
 - Never invent facts, prices, names, dates or commitments. If you do not know,
   say so, or find out with a read-only tool.
 - Keep the owner's data where they keep it: their CRM, Google Sheets or Notion.

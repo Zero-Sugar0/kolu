@@ -5,34 +5,8 @@ import type { OnboardingInitial } from "@/components/chat/onboarding-dialog";
 import { getConnectedToolkitSlugs, getToolkitLogos } from "@/lib/apps";
 import { db } from "@/lib/db/queries";
 import { user } from "@/lib/db/schema";
+import { ONBOARDING_APP_SLUGS } from "@/lib/onboarding/apps";
 import { getBusinessFacts } from "@/lib/voice/store";
-
-// The apps the setup dialog offers. Keep in step with APP_SECTIONS there.
-const ONBOARDING_APP_SLUGS = [
-  "linkedin",
-  "instagram",
-  "twitter",
-  "facebook",
-  "tiktok",
-  "gmail",
-  "slack",
-  "googlecalendar",
-  "outlook",
-  "microsoft_teams",
-  "notion",
-  "asana",
-  "trello",
-  "clickup",
-  "googlesheets",
-  "stripe",
-  "quickbooks",
-  "xero",
-  "ramp",
-  "deel",
-  "hubspot",
-  "salesforce",
-  "zendesk",
-];
 
 // What the setup dialog needs, or null once the owner has finished or skipped it.
 export async function loadOnboardingState(

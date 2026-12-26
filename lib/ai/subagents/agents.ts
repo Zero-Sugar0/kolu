@@ -21,6 +21,7 @@ import {
 import { createBusinessTools } from "@/lib/ai/tools/business";
 import { calculateTool } from "@/lib/ai/tools/calculate";
 import { createConversationTools } from "@/lib/ai/tools/conversations";
+import { createDepartmentDocumentTools } from "@/lib/ai/tools/department-documents";
 import { createFollowupTools } from "@/lib/ai/tools/followups";
 import { createForgeTools } from "@/lib/ai/tools/forge";
 import { createRoutedForgeTools } from "@/lib/ai/tools/forge-routed";
@@ -82,6 +83,7 @@ function departmentPool(department: DepartmentId, userId: string): ToolSet {
   if (department === "sales") {
     return {
       ...createBusinessTools(userId),
+      ...createDepartmentDocumentTools({ department, userId }),
       ...createFollowupTools(userId),
       ...createKnowledgeTools(userId),
       ...createTimerTools(userId),
@@ -90,6 +92,9 @@ function departmentPool(department: DepartmentId, userId: string): ToolSet {
   if (department === "marketing") {
     return {
       ...createBusinessTools(userId),
+      ...createDepartmentDocumentTools({ department, userId }),
+      ...createForgeTools({ userId }),
+      ...createRoutedForgeTools(userId),
       ...createKnowledgeTools(userId),
       ...(tinyfishEnabled() ? createWebTools() : {}),
     };
@@ -97,6 +102,7 @@ function departmentPool(department: DepartmentId, userId: string): ToolSet {
   if (department === "support") {
     return {
       ...createBusinessTools(userId),
+      ...createDepartmentDocumentTools({ department, userId }),
       ...createConversationTools(userId),
       ...createFollowupTools(userId),
       ...createKnowledgeTools(userId),

@@ -15,9 +15,11 @@ function twiml(body: string) {
   );
 }
 
-export function POST(_request: NextRequest) {
-  const music = process.env.HOLD_MUSIC_URL;
-  if (music && /^https:\/\//.test(music)) {
+export function POST(request: NextRequest) {
+  // Use HOLD_MUSIC_URL when set. Otherwise play the bundled track at public/hold-music.wav.
+  const music =
+    process.env.HOLD_MUSIC_URL || new URL("/hold-music.wav", request.url).href;
+  if (/^https:\/\//.test(music)) {
     // The line plays once. Play with loop="0" never ends, so Twilio does not ask again.
     return twiml(`<Say>${LINE}</Say><Play loop="0">${music}</Play>`);
   }

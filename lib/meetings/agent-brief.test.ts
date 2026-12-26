@@ -17,6 +17,8 @@ const agent = {
 describe("agentBrief", () => {
   it("is the general brief when there is no agent", () => {
     assert.equal(agentBrief(null), GENERAL_BRIEF);
+    assert.match(GENERAL_BRIEF, /no connected-app tools/);
+    assert.doesNotMatch(GENERAL_BRIEF, /any app the owner has connected/);
   });
 
   it("includes every part of the agent that is filled in", () => {

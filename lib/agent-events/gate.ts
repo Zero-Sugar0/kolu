@@ -1,16 +1,23 @@
-import { classifyToolCall, type MissionAction } from "@/lib/missions/rules";
+import type { MissionAction } from "@/lib/missions/rules";
+import {
+  DEFAULT_BUSINESS_POLICY,
+  evaluateBackgroundAction,
+} from "@/lib/policy/rules";
 
 export type EventToolDecision = "run" | "queue";
 
-// Event runs act on their own. Only payments and deletions wait for the owner,
-// as the mission rules say. Everything else runs now and is reported afterwards.
+// Event runs use the shared workspace policy. Payments, deletions, calls and
+// meeting joins always wait. Outreach follows the workspace autoApprove list.
 export function eventToolDecision(
   name: string,
-  input: unknown
+  input: unknown,
+  policy = DEFAULT_BUSINESS_POLICY
 ): { action: MissionAction; decision: EventToolDecision } {
-  const action = classifyToolCall(name, input);
-  return {
-    action,
-    decision: action === "pay" || action === "delete" ? "queue" : "run",
-  };
+  const evaluated = evaluateBackgroundAction({
+    name,
+    payload: input,
+    policy,
+    surface: "event",
+  });
+  return { action: evaluated.action, decision: evaluated.decision };
 }

@@ -5,7 +5,10 @@ import { createHash } from "node:crypto";
 import { generateText, stepCountIs, type ToolSet, tool } from "ai";
 import { z } from "zod";
 import { loadAgentContext } from "@/lib/ai/agent-context";
+import { stallStopWhen } from "@/lib/ai/loop-guard";
+import { FREE_CHAT_MODEL, unattendedModelId } from "@/lib/ai/models";
 import { getLanguageModel } from "@/lib/ai/providers";
+import { poolPrepareStep, withToolFinder } from "@/lib/ai/tool-pool";
 import { getAppsAgentTools } from "@/lib/ai/tools/apps";
 import { getMemoryFile } from "@/lib/business/memory-files";
 import { createPlan, getPlan } from "@/lib/business/store";
@@ -17,18 +20,17 @@ import {
   finishAction,
 } from "@/lib/missions/action-log";
 import { MAX_APPROVALS_PER_CYCLE } from "@/lib/missions/budget";
-import { classifyNativeTool } from "@/lib/missions/native-tool-rules";
 import { nativeMissionTools } from "@/lib/missions/native-tools";
 import {
   isStalled,
   needsNudge,
   nextStallCount,
+  stallRetryWait,
   validatePlanSteps,
 } from "@/lib/missions/plan-rules";
 import { describePlan } from "@/lib/missions/plan-view";
 import {
   autonomyFor,
-  classifyToolCall,
   isTerminal,
   type MissionAction,
   parseMissionRules,
@@ -37,6 +39,7 @@ import { loadMissionIndex, readMissionReference } from "@/lib/missions/skills";
 import {
   createApproval,
   getMission,
+  listMissionEvents,
   recordMissionEvent,
   setMissionPlanId,
   setMissionStatus,
@@ -44,14 +47,17 @@ import {
   setPlanStallCount,
 } from "@/lib/missions/store";
 import { notifyOwnerNow } from "@/lib/owner/notify";
+import { classifyBackgroundTool } from "@/lib/policy/classify";
 
 export type CycleResult = {
   approvalIds: string[];
   done: boolean;
   // Model steps the cycle ran, across its planning turn and any nudge. Each one is charged.
   modelSteps: number;
-  // True when the cycle ended the mission because its plan stopped moving.
+  // True when the cycle ended the mission because its plan stopped moving and no retry is left.
   stalled?: boolean;
+  // Set when the plan stalled but a retry is left: the workflow waits this many minutes, then runs again.
+  retryWaitMinutes?: number;
   summary: string;
 };
 
@@ -272,12 +278,12 @@ export async function planCycle({
   const gatedTools: ToolSet = {};
   for (const [name, definition] of Object.entries(appTools)) {
     gatedTools[name] = gateWith(name, definition, (input) =>
-      classifyToolCall(name, input)
+      classifyBackgroundTool(name, input)
     );
   }
   for (const [name, definition] of Object.entries(nativeTools)) {
-    gatedTools[name] = gateWith(name, definition, () =>
-      classifyNativeTool(name)
+    gatedTools[name] = gateWith(name, definition, (input) =>
+      classifyBackgroundTool(name, input)
     );
   }
 
@@ -304,12 +310,12 @@ export async function planCycle({
     describePlan(planState),
     `This is cycle ${cycle} of ${rules.maxCycles}. Do only the steps for this cycle. A goal that lists steps by cycle number is split across cycles, and the waits between cycles are real: do not do a later cycle's work now, and do not write its notes early.`,
     "Call missionDone only when the whole goal is complete and every plan step is done. If this cycle is not the last one and the goal still has steps left, end the cycle without it.",
-    "Read-only tools run now. Actions that send or commit anything run at once unless the owner asked to approve them. Payments and deletions always wait for the owner. Tell the owner what you did or queued, and do not retry a queued action.",
+    "Read-only tools run now. Outreach, follow-ups, bookings and commitments wait for the owner unless they turned auto-approve on for this mission. Payments and deletions always wait for the owner. Tell the owner what you did or queued, and do not retry a queued action. Re-read email, CRM, calendar and record updates before reporting them done.",
     "Call missionNote for progress worth keeping. Call missionDone only when the goal is fully achieved, with a short summary.",
     "Never invent facts about people, prices or commitments.",
   ].join("\n\n");
 
-  const cycleTools = {
+  const cycleTools = withToolFinder({
     ...gatedTools,
     missionDone: tool({
       description:
@@ -395,12 +401,16 @@ export async function planCycle({
       },
       inputSchema: z.object({ name: z.string().min(1).max(64) }),
     }),
-  };
+  });
+
+  const missionModelId =
+    mission.modelId === FREE_CHAT_MODEL ? unattendedModelId() : mission.modelId;
 
   const result = await generateText({
     abortSignal: AbortSignal.timeout(CYCLE_TIME_BUDGET_MS),
     // The model the owner had selected in chat when the mission started.
-    model: getLanguageModel(mission.modelId),
+    model: getLanguageModel(missionModelId),
+    prepareStep: poolPrepareStep(cycleTools),
     prompt: [
       `Cycle ${cycle}.`,
       "Recent history on this mission:",
@@ -408,7 +418,7 @@ export async function planCycle({
       "Decide the next useful steps and take them with the tools.",
     ].join("\n"),
     repairToolCall: repairInvalidToolInput,
-    stopWhen: stepCountIs(MAX_MODEL_STEPS),
+    stopWhen: [stepCountIs(MAX_MODEL_STEPS), stallStopWhen()],
     system: systemPrompt,
     tools: cycleTools,
   });
@@ -424,7 +434,8 @@ export async function planCycle({
     // move, or it is counted as a stall.
     const nudge = await generateText({
       abortSignal: AbortSignal.timeout(CYCLE_TIME_BUDGET_MS),
-      model: getLanguageModel(mission.modelId),
+      model: getLanguageModel(missionModelId),
+      prepareStep: poolPrepareStep(cycleTools),
       prompt: [
         `Cycle ${cycle}. Your plan still has ${plan.open} open step(s), and no step was marked done this cycle.`,
         "If you finished a step, mark it done with updatePlanStep and say what you did.",
@@ -447,6 +458,27 @@ export async function planCycle({
   await setPlanStallCount(mission.id, stallCount);
   if (!done && isStalled(stallCount)) {
     const reason = `The plan made no progress for ${stallCount} cycles, with ${plan.open} step(s) still open.`;
+    const waitMinutes = stallRetryWait(await countStallRetries(mission.id));
+    if (waitMinutes !== null) {
+      // A stall with a retry left: note it, reset the count, and let the workflow wait and try again.
+      await recordMissionEvent({
+        kind: "stall-retry",
+        missionId: mission.id,
+        summary: `${reason} Retrying in ${waitMinutes} minutes.`,
+      });
+      await setPlanStallCount(mission.id, 0);
+      await notifyOwnerNow({
+        text: `The mission "${mission.title}" stalled: ${reason} I will try again in ${waitMinutes} minutes.`,
+        userId: mission.userId,
+      }).catch(() => undefined);
+      return {
+        approvalIds,
+        done: false,
+        modelSteps,
+        retryWaitMinutes: waitMinutes,
+        summary: reason,
+      };
+    }
     await setMissionStatus(mission.id, "failed", { lastError: reason });
     await notifyOwnerNow({
       text: `The mission "${mission.title}" has stopped: ${reason} Tell me whether to restart it, change the plan, or stop it.`,
@@ -463,6 +495,13 @@ export async function planCycle({
 
   const finalSummary = done ? doneSummary : text.trim().slice(0, 1500);
   return { approvalIds, done, modelSteps, summary: finalSummary };
+}
+
+// How many stall retries this mission has used. Counted from its recent events, which is enough: a stall
+// retry is only ever needed close to the last one.
+async function countStallRetries(missionId: string): Promise<number> {
+  const { events } = await listMissionEvents(missionId, { limit: 100 });
+  return events.filter((event) => event.kind === "stall-retry").length;
 }
 
 // The mission's plan as it is now, not as it was when the cycle began.

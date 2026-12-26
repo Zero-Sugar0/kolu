@@ -3,6 +3,7 @@ import { entitledPlanFor } from "@/lib/billing/subscriptions";
 import { db } from "@/lib/db/queries";
 import { meeting } from "@/lib/db/schema";
 import { getMeetingAgent } from "@/lib/meetings/agents";
+import { actionsSummary } from "@/lib/meetings/think-actions";
 import { verifyMeetingThinkToken } from "@/lib/meetings/think-auth";
 import { meetingToolSet } from "@/lib/meetings/tool-set-cache";
 import { runTool } from "@/lib/voice/call-tool-run";
@@ -51,6 +52,12 @@ export async function POST(
   );
   const started = Date.now();
   const text = await runTool(tools, meetingId, name, await request.text());
+  const [after] = await db
+    .select({ actions: meeting.actions })
+    .from(meeting)
+    .where(eq(meeting.id, meetingId))
+    .limit(1);
+  const log = actionsSummary(after?.actions ?? []);
   // One line per call, so a meeting's tool use can be followed from the logs.
   console.info("[meetings] tool call", {
     ms: Date.now() - started,
@@ -60,7 +67,7 @@ export async function POST(
       : "answered",
     resultChars: text.length,
   });
-  return new Response(text, {
+  return new Response(log ? `${text}\n\n${log}` : text, {
     headers: { "content-type": "text/plain; charset=utf-8" },
   });
 }

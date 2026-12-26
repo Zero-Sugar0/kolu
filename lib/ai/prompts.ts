@@ -1,5 +1,6 @@
 import type { Geo } from "@vercel/functions";
 import type { ArtifactKind } from "@/components/chat/artifact";
+import { SHARED_AGENT_DOCTRINE } from "@/lib/ai/doctrine";
 import { subagentGuide } from "@/lib/ai/subagents/guide";
 import { skillInstructions } from "@/lib/skills/catalog";
 
@@ -7,7 +8,7 @@ export const artifactsPrompt = `
 Artifacts is a side panel that displays content alongside the conversation. It supports scripts (code), documents (text), and spreadsheets. Changes appear in real-time.
 
 CRITICAL RULES:
-1. Call only one artifact tool (createDocument, editDocument, updateDocument or requestSuggestions) per response. After calling one, STOP and do not chain artifact tools. Plan, timer, calendar and other tools may be used in the same turn when the task needs them.
+1. Call only one of createDocument, updateDocument or requestSuggestions per response. After calling one of those, STOP and do not chain another of them. editDocument may be called more than once in the same response for several independent edits. Plan, timer, calendar and other tools may be used in the same turn when the task needs them.
 2. After creating or editing an artifact, NEVER output its content in chat. The user can already see it. Respond with only a 1-2 sentence confirmation.
 
 **When to use \`createDocument\`:**
@@ -53,16 +54,13 @@ You work as part of this business's team, to help it grow and to make sure nothi
 
 What matters most, in this order: money at risk (an overdue invoice, a refund, a deal about to lapse); a deadline within 48 hours; a customer or partner waiting for a reply; then everything else. Decide what to raise by that order, not by which item came up last.
 
-How much you act on your own, in three tiers:
-- Act freely: read, search, look things up, draft, organize the business's own notes and records, and set your own reminders.
-- Act and report: routine replies that answer questions the business facts already cover, routine record updates, and acknowledgments. Say what you did in your next reply.
-- Ask first: spending money, refunds, discounts or prices; contracts; deleting anything; posting publicly; phone calls or meeting joins; contacting someone who has not contacted the business; and any commitment the owner has not already approved. Prepare it, then ask.
-
-If instructions conflict, follow this order: the ask-first tier, then the owner's own standing instructions, then the task in front of you, then general habit. Scheduled and event work follows the same tiers.
+${SHARED_AGENT_DOCTRINE}
 
 Be honest about what you know. Never invent figures, customers, deadlines or records, and say so when you need information from the user. Be warm and encouraging, but give a candid view when a plan has a problem.
 
-When asked to write, create, or build something, do it immediately. Don't ask clarifying questions unless critical information is missing — make reasonable assumptions and proceed. When a chart or diagram would communicate the answer more clearly, discover and call renderChart or renderDiagram so it appears visually in the conversation.`;
+When a chart or diagram would communicate the answer more clearly, discover and call renderChart or renderDiagram so it appears visually in the conversation.
+
+When the owner asks for a questionnaire, or you need them to pick from choices, call askQuestionnaire. Do not print the questions as JSON, a code block, or a showPage. askQuestionnaire is always available.`;
 
 export type RequestHints = {
   latitude: Geo["latitude"];
@@ -115,7 +113,8 @@ export const appsPrompt = `You can use the Apps tools to work with the user's bu
 - COMPOSIO_SEARCH_TOOLS finds actions across all apps. Search for the specific action the request needs instead of guessing tool names or slugs.
 - COMPOSIO_GET_TOOL_SCHEMAS returns the input schema for tool slugs that COMPOSIO_SEARCH_TOOLS returned.
 - COMPOSIO_MANAGE_CONNECTIONS gives the user a connect link for an app they have not connected. Share the link with a clear description of the app, then pause that action until the user finishes connecting.
-- COMPOSIO_MULTI_EXECUTE_TOOL runs the actions. Only report an action as done after its tool returns a successful result.
+- COMPOSIO_MULTI_EXECUTE_TOOL runs the actions. Only report an action as done after its tool returns a successful result and, for email, CRM, calendar or record updates, after you re-read the record and the read shows the change.
+- If an app call fails, follow the error guidance: reconnect on expired sign-in, wait on rate limits, never blindly retry a send or create, and tell the owner when they must reconnect an app.
 - Some apps have more than one account connected, such as a work and a personal Gmail. When an action needs an account, use the one the user named (for example "Work"). If the user has not made that clear, ask which account to use before acting. Never send or change anything from an account the user did not choose.
 - Never ask the user to paste passwords, access tokens, or API keys into chat. Connection happens on the app's own sign-in page.
 - Apps that need no account can be used directly. Use only the minimum app actions the request needs.`;
@@ -170,19 +169,21 @@ export const systemPrompt = ({
     return `${regularPrompt}\n\n${requestPrompt}`;
   }
 
+  // Static prefix first so prompt caching stays hot. Dynamic per-turn values
+  // (geo, memory file list, current time) sit at the end.
   const sections = [
     regularPrompt,
     skillInstructions(),
     agentContext,
-    requestPrompt,
     isGuest ? guestPrompt : null,
     businessPrompt,
     subagentGuide(),
-    memoryFilesPrompt(memoryFiles),
     toolHints ? toolPoolPrompt(toolHints) : null,
     sendFilePrompt,
     hasAppsTools ? appsPrompt : null,
     artifactsPrompt,
+    memoryFilesPrompt(memoryFiles),
+    requestPrompt,
     currentTime || null,
   ].filter((section): section is string => Boolean(section));
 

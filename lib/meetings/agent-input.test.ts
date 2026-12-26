@@ -43,6 +43,9 @@ describe("meetingAgentInputSchema", () => {
   });
 
   it("gives every template a name and rules", () => {
+    assert.ok(MEETING_AGENT_TEMPLATES.length >= 7);
+    const ids = new Set(MEETING_AGENT_TEMPLATES.map((template) => template.id));
+    assert.equal(ids.size, MEETING_AGENT_TEMPLATES.length);
     for (const template of MEETING_AGENT_TEMPLATES) {
       assert.ok(template.name && template.mayDo && template.mayNotDo);
     }

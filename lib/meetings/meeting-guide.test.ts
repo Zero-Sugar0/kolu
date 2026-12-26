@@ -8,6 +8,15 @@ describe("MEETING_GUIDE", () => {
     assert.match(MEETING_GUIDE, /create a follow-up task/);
   });
 
+  it("requires a calendar check before booking", () => {
+    assert.match(MEETING_GUIDE, /Before booking a calendar event/);
+  });
+
+  it("requires knowledge search and does not hard-code a greeting name", () => {
+    assert.match(MEETING_GUIDE, /knowledgeSearch/);
+    assert.doesNotMatch(MEETING_GUIDE, /Seyyid/);
+  });
+
   it("does not let the agent claim unfinished work", () => {
     assert.match(
       MEETING_GUIDE,

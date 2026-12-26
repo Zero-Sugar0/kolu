@@ -27,17 +27,17 @@ What should still wait:
 - A card payment. Already waits for approval.
 - Deleting the owner's memory or knowledge. Already waits.
 - A call or a meeting with no named person or link. The communication department is instructed not to invent one. Do not weaken that.
-- A mission that sends email, books, or commits terms with nobody watching. Today those run unless the owner turns asking on. Payments and deletions always ask. If outbound from a mission feels too open, change `send_outreach` and `book_meeting` in `DEFAULT_MISSION_RULES` from auto to ask, and let the owner switch a mission back to auto once they trust it. Do not put that ask on the computer.
+- A mission that sends email, books, or commits terms with nobody watching. Those wait for the owner until they turn auto-approve on. Payments and deletions always ask. Do not put that ask on the computer.
 
 ## What is already built
 
 - Composio triggers are verified, stored, and queued to an agent run (`app/api/webhooks/composio/route.ts`).
 - The daily check reviews the owner's tasks with a fixed tool list and messages the owner only when something needs them.
 - Missions run on their own between chats, with a state machine and an approval queue for the actions that must wait.
-- Durable chat is built. `DURABLE_CHAT=1` runs each model call and each tool call as its own step.
+- Durable chat is the production default. Each model call and each tool call is its own step. Set `DURABLE_CHAT=0` to opt out.
 
 ## Still open
 
-1. Should mission outreach and meeting-booking stay auto, or start as ask until the owner opts in?
+1. Mission outreach and meeting-booking start as ask until the owner opts in.
 2. Should a refused action skip only that step, or stop the whole mission cycle?
 3. How long trigger events are kept, and who can read them.

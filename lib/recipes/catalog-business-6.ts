@@ -81,6 +81,7 @@ export const BUSINESS6_RECIPES: Recipe[] = [
       "List patients with no visit in eighteen months.",
       "Send each the reactivation offer and a simple way to book.",
       "Track bookings from the campaign in the sheet.",
+      "Record the outcome, any exception, and the KPI for the owner.",
     ],
     summary:
       "Invite patients who have not visited in eighteen months back, with a simple way to book and no clinical detail.",
@@ -140,6 +141,7 @@ export const BUSINESS6_RECIPES: Recipe[] = [
       "Log each case sent to the lab with its due date.",
       "Chase any case past its due date with the lab.",
       "Alert the dentist when a case returns, so they can fit it.",
+      "Record the outcome, any exception, and the KPI for the owner.",
     ],
     summary:
       "Track every lab case from sending to fitting, with the dentist alerted when a case is back.",
@@ -159,6 +161,7 @@ export const BUSINESS6_RECIPES: Recipe[] = [
       "Block two same-day slots in the calendar each morning.",
       "Offer them to urgent callers after the reception team has triaged them.",
       "Release any unused slot at noon.",
+      "Record the outcome, any exception, and the KPI for the owner.",
     ],
     summary:
       "Hold two same-day slots for urgent patients each morning, and release any that go unused by noon.",
@@ -178,6 +181,7 @@ export const BUSINESS6_RECIPES: Recipe[] = [
       "Log each financing application and its stage.",
       "Email the patient the lender's decision.",
       "On approval, book the treatment in the calendar.",
+      "Record the outcome, any exception, and the KPI for the owner.",
     ],
     summary:
       "Tell each patient their financing decision, and book the treatment as soon as it is approved.",
@@ -217,6 +221,7 @@ export const BUSINESS6_RECIPES: Recipe[] = [
       "Pick the approved aftercare instructions for each procedure.",
       "Email them the day after treatment.",
       "Text the practice emergency number.",
+      "Record the outcome, any exception, and the KPI for the owner.",
     ],
     summary:
       "Send each patient the approved aftercare instructions the day after treatment, with the emergency number.",
@@ -236,6 +241,7 @@ export const BUSINESS6_RECIPES: Recipe[] = [
       "Find new patients who named a referrer.",
       "Send the referrer a personal thank-you.",
       "Log the reward against the referral in the sheet.",
+      "Record the outcome, any exception, and the KPI for the owner.",
     ],
     summary:
       "Thank each patient who refers a new patient, and log any reward against the referral.",
@@ -255,6 +261,7 @@ export const BUSINESS6_RECIPES: Recipe[] = [
       "List appointments in three days with no signed consent.",
       "Send the form for signature through DocuSign.",
       "Alert the reception desk to any form still unsigned two days before.",
+      "Record the outcome, any exception, and the KPI for the owner.",
     ],
     summary:
       "Chase signed consent forms before each procedure, so no treatment starts without consent in place.",
@@ -294,6 +301,7 @@ export const BUSINESS6_RECIPES: Recipe[] = [
       "Pull the week's appointments, cancellations and new patients.",
       "Update the KPI sheet and compare with the last four weeks.",
       "Post the summary to the team channel after review.",
+      "Record the outcome, any exception, and the KPI for the owner.",
     ],
     summary:
       "Give the practice a weekly view of appointments, cancellations and new patients against the last four weeks.",
@@ -333,6 +341,7 @@ export const BUSINESS6_RECIPES: Recipe[] = [
       "List equipment due a service in the next 30 days.",
       "Email the engineer the booking request with the equipment list.",
       "Record the service and its date in the register.",
+      "Record the outcome, any exception, and the KPI for the owner.",
     ],
     summary:
       "Book each piece of surgery equipment's service before it falls due, and record every service.",
@@ -352,6 +361,7 @@ export const BUSINESS6_RECIPES: Recipe[] = [
       "Log each order with its due date and the patient's reference.",
       "Chase any order past its due date with the lab.",
       "Notify the patient when the order is back and ready.",
+      "Record the outcome, any exception, and the KPI for the owner.",
     ],
     summary:
       "Track each denture or crown order to its return, chase late ones, and tell the patient when it is ready.",
@@ -371,6 +381,7 @@ export const BUSINESS6_RECIPES: Recipe[] = [
       "Send the feedback form after each visit.",
       "Log each response in the feedback sheet.",
       "Summarise the scores and themes weekly for the manager.",
+      "Record the outcome, any exception, and the KPI for the owner.",
     ],
     summary:
       "Collect short feedback after each visit, summarised weekly for the practice manager, with clinical concerns passed to the dentist.",
@@ -390,6 +401,7 @@ export const BUSINESS6_RECIPES: Recipe[] = [
       "Read each supplier invoice from the inbox.",
       "Send it to the practice manager for approval.",
       "Record the approved invoices for payment in QuickBooks.",
+      "Record the outcome, any exception, and the KPI for the owner.",
     ],
     summary:
       "Route every supplier invoice for approval before it is paid, and record each approval against the order.",
@@ -409,6 +421,7 @@ export const BUSINESS6_RECIPES: Recipe[] = [
       "Email the new patient the welcome and the directions.",
       "Send the medical history form.",
       "Remind them to arrive ten minutes early with their forms.",
+      "Record the outcome, any exception, and the KPI for the owner.",
     ],
     summary:
       "Welcome each new patient with the directions and the medical history form, and flag any disclosed condition to the dentist.",
@@ -468,6 +481,7 @@ export const BUSINESS6_RECIPES: Recipe[] = [
       "Pull yesterday's sales, covers and best sellers from Square.",
       "Update the daily sheet and compare with the same day last week.",
       "Post the summary to the team channel.",
+      "Record the outcome, any exception, and the KPI for the owner.",
     ],
     summary:
       "Post each day's takings, covers and best sellers, compared with the same day last week, every morning.",
@@ -487,6 +501,7 @@ export const BUSINESS6_RECIPES: Recipe[] = [
       "Build the rota from staff availability and the forecast covers.",
       "Post the rota to the staff channel for confirmation.",
       "Email any shift change to the people affected.",
+      "Record the outcome, any exception, and the KPI for the owner.",
     ],
     summary:
       "Publish the weekly rota from availability and forecast covers, with swaps approved by the shift lead.",
@@ -526,6 +541,7 @@ export const BUSINESS6_RECIPES: Recipe[] = [
       "Read each new review.",
       "Draft a reply for each, personal and specific to the comment.",
       "Post the drafts to the manager for approval.",
+      "Record the outcome, any exception, and the KPI for the owner.",
     ],
     summary:
       "Draft a reply to every new review for the manager to approve, with safety and allergy reviews passed to the owner.",
@@ -545,6 +561,7 @@ export const BUSINESS6_RECIPES: Recipe[] = [
       "Send the kitchen lead the daily temperature and cleaning checklist.",
       "Log each reading in the food safety sheet.",
       "Alert the manager on any reading outside the safe range.",
+      "Record the outcome, any exception, and the KPI for the owner.",
     ],
     summary:
       "Collect the daily temperature and cleaning logs, and alert the manager at once on any out-of-range reading.",
@@ -564,6 +581,7 @@ export const BUSINESS6_RECIPES: Recipe[] = [
       "Read each day's waste entries from the kitchen log.",
       "Summarise the top wasted items by value.",
       "Post the weekly waste summary to the kitchen channel.",
+      "Record the outcome, any exception, and the KPI for the owner.",
     ],
     summary:
       "Show the kitchen each week what is being wasted and what it costs, with the top causes at the top.",
@@ -583,6 +601,7 @@ export const BUSINESS6_RECIPES: Recipe[] = [
       "Find guests who have reached the visit milestone.",
       "Email each guest their reward voucher.",
       "Log every redemption against the guest's record.",
+      "Record the outcome, any exception, and the KPI for the owner.",
     ],
     summary:
       "Reward regular guests when they reach a visit milestone, with a voucher sent only to those who have opted in.",
@@ -602,6 +621,7 @@ export const BUSINESS6_RECIPES: Recipe[] = [
       "Read each new delivery order.",
       "Text the customer the confirmation and the estimated time.",
       "Send the customer the estimated time again when the order is dispatched.",
+      "Record the outcome, any exception, and the KPI for the owner.",
     ],
     summary:
       "Confirm each delivery order to the customer straight away, and give them the estimate again when it leaves.",
@@ -641,6 +661,7 @@ export const BUSINESS6_RECIPES: Recipe[] = [
       "Draft the menu announcement from the new menu.",
       "Send it to the head chef for approval, with the allergens checked.",
       "On approval, email the guest list and post to Instagram.",
+      "Record the outcome, any exception, and the KPI for the owner.",
     ],
     summary:
       "Announce each menu change to guests and on Instagram, with allergens checked against the approved sheet first.",
@@ -659,6 +680,7 @@ export const BUSINESS6_RECIPES: Recipe[] = [
       "Read each supplier invoice and the matching delivery note.",
       "Match them by item and quantity.",
       "Flag each mismatch to the manager with the difference.",
+      "Record the outcome, any exception, and the KPI for the owner.",
     ],
     summary:
       "Match each supplier invoice to its delivery note, and flag every mismatch before the bill is paid.",
@@ -678,6 +700,7 @@ export const BUSINESS6_RECIPES: Recipe[] = [
       "Collect the closing notes from each section.",
       "Post them to the handover channel for the next shift.",
       "Add open issues to the kitchen board with an owner.",
+      "Record the outcome, any exception, and the KPI for the owner.",
     ],
     summary:
       "Pass each shift's notes and open issues to the next team, with every open issue given an owner.",
@@ -697,6 +720,7 @@ export const BUSINESS6_RECIPES: Recipe[] = [
       "Pull the month's gift card sales and redemptions from Square.",
       "Update the balance sheet.",
       "Email the owner the monthly total and the liability.",
+      "Record the outcome, any exception, and the KPI for the owner.",
     ],
     summary:
       "Track gift card sales, redemptions and the outstanding balance each month, sent to the owner.",
@@ -716,6 +740,7 @@ export const BUSINESS6_RECIPES: Recipe[] = [
       "Pull covers and seating times for each service from the booking system.",
       "Work out the turns per service.",
       "Post the weekly report to the manager's channel.",
+      "Record the outcome, any exception, and the KPI for the owner.",
     ],
     summary:
       "Report each week's covers and turn times per service, so the manager can see where the room is slow.",
@@ -755,6 +780,7 @@ export const BUSINESS6_RECIPES: Recipe[] = [
       "Read the allergen question.",
       "Send the guest the link to the approved allergen sheet.",
       "Pass anything not covered by the sheet to the head chef.",
+      "Record the outcome, any exception, and the KPI for the owner.",
     ],
     summary:
       "Answer every allergen question from the approved sheet only, and pass anything it does not cover to the head chef.",
@@ -774,6 +800,7 @@ export const BUSINESS6_RECIPES: Recipe[] = [
       "Add the approved holiday hours to the calendar.",
       "Tell the booking and delivery partners the change.",
       "Post the change to the staff channel.",
+      "Record the outcome, any exception, and the KPI for the owner.",
     ],
     summary:
       "Publish approved holiday hours to the calendar, the booking partners and the staff, so every channel matches.",
@@ -793,6 +820,7 @@ export const BUSINESS6_RECIPES: Recipe[] = [
       "Pull the day's till totals and card takings from Square.",
       "Compare them in the reconciliation sheet.",
       "Post any gap to the manager with the figures.",
+      "Record the outcome, any exception, and the KPI for the owner.",
     ],
     summary:
       "Reconcile the till and card takings each night, and raise any gap with the manager the same evening.",

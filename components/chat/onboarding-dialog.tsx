@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { createChannelLinkCode } from "@/app/(chat)/settings/channel-actions";
 import { ChannelIcon } from "@/components/chat/channel-icons";
+import { LanguagePicker } from "@/components/chat/language-picker";
 import { OpenChannelButton } from "@/components/chat/open-channel-button";
 import { ProactiveSettings } from "@/components/chat/proactive-settings";
 import { Button } from "@/components/ui/button";
@@ -27,8 +28,10 @@ import {
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import type { ChannelProvider } from "@/lib/channels/providers";
+import { ONBOARDING_APP_SECTIONS } from "@/lib/onboarding/apps";
 import { missingSetup } from "@/lib/onboarding/completeness";
 import { buildFirstMessage } from "@/lib/onboarding/first-message";
+import { TONE_OPTIONS, type ToneChoice } from "@/lib/onboarding/style";
 import {
   parseWeekHours,
   serializeWeekHours,
@@ -65,6 +68,7 @@ const STEPS = [
   "about",
   "business",
   "hours",
+  "style",
   "knowledge",
   "apps-social",
   "apps-communication",
@@ -85,71 +89,9 @@ const INTRO_POINTS = [
 
 const KNOWLEDGE_NOTES_MAX = 8000;
 
-type AppChoice = { name: string; slug: string };
-type AppSection = {
-  apps: AppChoice[];
-  description: string;
-  step: Step;
-  title: string;
-};
-
-// Up to eight apps per section, each skippable. Apps connect through the same
+// Up to twelve apps per section, each skippable. Apps connect through the same
 // flow as the Apps page, and the owner comes straight back to this step.
-const APP_SECTIONS: AppSection[] = [
-  {
-    apps: [
-      { name: "LinkedIn", slug: "linkedin" },
-      { name: "Instagram", slug: "instagram" },
-      { name: "X", slug: "twitter" },
-      { name: "Facebook", slug: "facebook" },
-      { name: "TikTok", slug: "tiktok" },
-    ],
-    description:
-      "Let Yed manage your social accounts for you. Connect three to five to start.",
-    step: "apps-social",
-    title: "Social accounts",
-  },
-  {
-    apps: [
-      { name: "Gmail", slug: "gmail" },
-      { name: "Slack", slug: "slack" },
-      { name: "Google Calendar", slug: "googlecalendar" },
-      { name: "Outlook", slug: "outlook" },
-      { name: "Microsoft Teams", slug: "microsoft_teams" },
-    ],
-    description: "Let Yed read and reply to your email, chat and calendar.",
-    step: "apps-communication",
-    title: "Email, chat and calendar",
-  },
-  {
-    apps: [
-      { name: "Notion", slug: "notion" },
-      { name: "Asana", slug: "asana" },
-      { name: "Trello", slug: "trello" },
-      { name: "ClickUp", slug: "clickup" },
-      { name: "Google Sheets", slug: "googlesheets" },
-    ],
-    description: "Keep tasks, notes and sheets in step with the work.",
-    step: "apps-work",
-    title: "Work tools",
-  },
-  {
-    apps: [
-      { name: "Stripe", slug: "stripe" },
-      { name: "QuickBooks", slug: "quickbooks" },
-      { name: "Xero", slug: "xero" },
-      { name: "Ramp", slug: "ramp" },
-      { name: "Deel", slug: "deel" },
-      { name: "HubSpot", slug: "hubspot" },
-      { name: "Salesforce", slug: "salesforce" },
-      { name: "Zendesk", slug: "zendesk" },
-    ],
-    description:
-      "Connect the money, people and customer tools your business runs on.",
-    step: "apps-services",
-    title: "Business services",
-  },
-];
+const APP_SECTIONS = ONBOARDING_APP_SECTIONS;
 
 const APP_NAMES = new Map(
   APP_SECTIONS.flatMap((section) =>
@@ -302,6 +244,9 @@ export function OnboardingDialog({ initial }: { initial: OnboardingInitial }) {
   const [name, setName] = useState(initial.name);
   const [domain, setDomain] = useState(initial.domain);
   const [knowledgeText, setKnowledgeText] = useState("");
+  const [tone, setTone] = useState<ToneChoice>("friendly");
+  const [languages, setLanguages] = useState("");
+  const [avoid, setAvoid] = useState("");
   const [notesSaved, setNotesSaved] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [uploadedCount, setUploadedCount] = useState(0);
@@ -397,7 +342,7 @@ export function OnboardingDialog({ initial }: { initial: OnboardingInitial }) {
 
   async function finish() {
     setSaving(true);
-    const ok = await postStep({ complete: true });
+    const ok = await postStep({ complete: true, skipped: missing });
     setSaving(false);
     if (ok) {
       setOpen(false);
@@ -418,7 +363,7 @@ export function OnboardingDialog({ initial }: { initial: OnboardingInitial }) {
   // started. Like a recipe, the owner sees the message as their own.
   async function talkToYed() {
     setSaving(true);
-    const ok = await postStep({ complete: true });
+    const ok = await postStep({ complete: true, skipped: missing });
     setSaving(false);
     if (!ok) {
       return;
@@ -426,6 +371,7 @@ export function OnboardingDialog({ initial }: { initial: OnboardingInitial }) {
     const prompt = buildFirstMessage({
       apps: [...connected].map((slug) => APP_NAMES.get(slug) ?? slug),
       domain: domain.trim(),
+      missing,
     });
     setOpen(false);
     window.location.assign(
@@ -527,6 +473,15 @@ export function OnboardingDialog({ initial }: { initial: OnboardingInitial }) {
         timeZone,
       };
     }
+    if (current === "style") {
+      return {
+        style: {
+          avoid: avoid.trim() || undefined,
+          languages: languages.trim() || undefined,
+          tone,
+        },
+      };
+    }
     if (current === "knowledge") {
       const notes = knowledgeText.trim();
       return notes ? { knowledge: notes } : null;
@@ -552,7 +507,7 @@ export function OnboardingDialog({ initial }: { initial: OnboardingInitial }) {
     >
       {/* A fixed height keeps the card still while the owner types. */}
       <DialogContent className="flex h-[min(46rem,calc(100dvh-2rem))] w-[calc(100vw-2rem)] flex-col gap-0 overflow-hidden p-0 sm:max-w-lg">
-        <div className="flex flex-col gap-1 border-border/60 border-b px-5 pt-5 pb-4">
+        <div className="flex flex-col gap-1 border-border border-b px-5 pt-5 pb-4">
           <div className="flex items-center justify-between gap-3">
             <div aria-hidden="true" className="flex gap-1">
               {STEPS.map((item, index) => (
@@ -580,6 +535,7 @@ export function OnboardingDialog({ initial }: { initial: OnboardingInitial }) {
               {step === "about" && "Welcome. What should we call you?"}
               {step === "business" && "Tell us about your business"}
               {step === "hours" && "When does your business work?"}
+              {step === "style" && "How should Yed sound?"}
               {step === "knowledge" && "Add what Yed should know"}
               {appSection?.title}
               {step === "channels" && "Where should Yed reach you?"}
@@ -594,6 +550,8 @@ export function OnboardingDialog({ initial }: { initial: OnboardingInitial }) {
                 "Yed uses this when it answers calls and works for you."}
               {step === "hours" &&
                 "Yed follows these hours for calls and follow-ups."}
+              {step === "style" &&
+                "Set the tone for customers and the team. You can change it later in Settings."}
               {step === "knowledge" &&
                 "Prices, policies and FAQs help Yed answer well. Paste notes or upload a document. Both are optional."}
               {appSection?.description}
@@ -846,7 +804,7 @@ export function OnboardingDialog({ initial }: { initial: OnboardingInitial }) {
                 const isConnected = connected.has(app.slug);
                 return (
                   <li
-                    className="flex items-center justify-between gap-3 rounded-lg border border-border/60 px-3 py-2.5"
+                    className="flex items-center justify-between gap-3 rounded-lg border border-border px-3 py-2.5"
                     key={app.slug}
                   >
                     <span className="flex min-w-0 items-center gap-2.5">
@@ -880,6 +838,56 @@ export function OnboardingDialog({ initial }: { initial: OnboardingInitial }) {
             </ul>
           ) : null}
 
+          {step === "style" ? (
+            <div className="flex flex-col gap-5">
+              <div className="flex flex-col gap-2">
+                <Label>Tone</Label>
+                <div className="grid grid-cols-3 gap-2">
+                  {TONE_OPTIONS.map((option) => (
+                    <Button
+                      key={option.value}
+                      onClick={() => setTone(option.value)}
+                      size="sm"
+                      type="button"
+                      variant={tone === option.value ? "default" : "outline"}
+                    >
+                      {option.label}
+                    </Button>
+                  ))}
+                </div>
+                <p className="text-muted-foreground text-xs">
+                  {TONE_OPTIONS.find((option) => option.value === tone)?.hint}
+                </p>
+              </div>
+              <div className="flex flex-col gap-2">
+                <Label htmlFor="onboarding-languages">Languages</Label>
+                <LanguagePicker
+                  id="onboarding-languages"
+                  onChange={setLanguages}
+                  value={languages}
+                />
+                <p className="text-muted-foreground text-xs">
+                  Choose every language your customers and team use. Yed will
+                  reply in those languages.
+                </p>
+              </div>
+              <div className="flex flex-col gap-2">
+                <Label htmlFor="onboarding-avoid">
+                  Things Yed should never say or promise
+                </Label>
+                <Textarea
+                  className="h-24 resize-none text-base sm:text-sm"
+                  id="onboarding-avoid"
+                  maxLength={500}
+                  onChange={(event) => setAvoid(event.target.value)}
+                  placeholder="e.g. A delivery date, or a discount"
+                  rows={3}
+                  style={{ fieldSizing: "fixed" }}
+                  value={avoid}
+                />
+              </div>
+            </div>
+          ) : null}
           {step === "knowledge" ? (
             <div className="flex flex-col gap-5">
               <div className="flex flex-col gap-2">
@@ -926,7 +934,7 @@ export function OnboardingDialog({ initial }: { initial: OnboardingInitial }) {
                 const issued = codes[channel.provider];
                 return (
                   <li
-                    className="flex flex-col gap-2 rounded-lg border border-border/60 px-3 py-2.5"
+                    className="flex flex-col gap-2 rounded-lg border border-border px-3 py-2.5"
                     key={channel.provider}
                   >
                     <div className="flex items-center justify-between gap-3">
@@ -1000,7 +1008,7 @@ export function OnboardingDialog({ initial }: { initial: OnboardingInitial }) {
 
           {step === "done" ? (
             <>
-              <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 rounded-lg border border-border/60 px-4 py-3 text-sm">
+              <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 rounded-lg border border-border px-4 py-3 text-sm">
                 <dt className="text-muted-foreground">Name</dt>
                 <dd className="truncate">{name.trim() || "Not set"}</dd>
                 <dt className="text-muted-foreground">Business</dt>
@@ -1040,7 +1048,7 @@ export function OnboardingDialog({ initial }: { initial: OnboardingInitial }) {
           ) : null}
         </div>
 
-        <DialogFooter className="flex-row items-center justify-between gap-2 border-border/60 border-t px-5 py-4">
+        <DialogFooter className="flex-row items-center justify-between gap-2 border-border border-t px-5 py-4">
           {stepIndex > 0 ? (
             <Button
               disabled={saving}

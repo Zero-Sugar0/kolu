@@ -38,3 +38,10 @@ Extract destination URLs from top competitor ads (pair with `references/07-web-s
 
 - **Ad count ≠ exact dollar spend:** Public ad libraries rarely expose exact spend outside regulated/EU disclosures—never invent spend figures; report active count, format mix, and run duration honestly.
 - **Regional visibility limits:** TikTok and Meta show different disclosure fields in EU/UK vs. US—always specify the country queried.
+
+## Typed tools first (use these before forgeSearch)
+
+- **`searchMetaAds`** — Facebook and Instagram ads running now, by `keyword` and optional `country_code` (ISO code such as `US`). Use it for competitor ads on Meta. Returns the advertiser's page and the ad text.
+- Ads that are not typed yet (Google, TikTok, LinkedIn): use `forgeSearch` with the platform name, then `forgeGet` to check the price and the inputs, then `forgeCall`. Do not guess their inputs; read them from `forgeGet` first.
+
+**Rule:** a typed tool is cheaper and checked. Reach for `forgeSearch` only when no typed tool fits the platform.

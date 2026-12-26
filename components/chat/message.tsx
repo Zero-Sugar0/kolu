@@ -8,7 +8,7 @@ import {
   AnsweredQuestionnaire,
   PendingQuestionnaire,
 } from "@/components/chat/agent-questionnaire";
-import { questionnaireInputSchema } from "@/lib/ai/questionnaire-schema";
+import { parseQuestionnaireInput } from "@/lib/ai/questionnaire-normalize";
 import type { AutopilotStatus } from "@/lib/autopilot/status";
 import type { DashboardData } from "@/lib/dashboard/types";
 import type { Vote } from "@/lib/db/schema";
@@ -19,7 +19,7 @@ import {
   isImageFile,
 } from "@/lib/files/agent-file-view";
 import { MISSION_UPDATE_PART } from "@/lib/missions/card-rules";
-import type { PageData } from "@/lib/page/schema";
+import { pageFromToolOutput, shouldShowPageFallback } from "@/lib/page/output";
 import type { QuestionAnswer } from "@/lib/questionnaire/answers";
 import type { ChatMessage } from "@/lib/types";
 import { cn, sanitizeText } from "@/lib/utils";
@@ -367,24 +367,64 @@ const PurePreviewMessage = ({
       );
     }
 
-    if (type === "tool-showPage" && part.state === "output-available") {
+    if (type === "tool-showPage") {
+      if (part.state === "output-error") {
+        if (!shouldShowPageFallback(message.parts, part.toolCallId)) {
+          return null;
+        }
+        return (
+          <p
+            className="rounded-lg border border-border/60 px-3 py-2 text-muted-foreground text-sm"
+            key={part.toolCallId}
+          >
+            This page could not be shown.
+          </p>
+        );
+      }
+      if (part.state !== "output-available") {
+        return null;
+      }
       // A page replaced later in the conversation (same id) shows only its newest version.
       if (hiddenPageCallIds?.has(part.toolCallId)) {
         return null;
       }
+      const page = pageFromToolOutput(part.output);
+      if (!page) {
+        if (!shouldShowPageFallback(message.parts, part.toolCallId)) {
+          return null;
+        }
+        return (
+          <p
+            className="rounded-lg border border-border/60 px-3 py-2 text-muted-foreground text-sm"
+            key={part.toolCallId}
+          >
+            This page could not be shown.
+          </p>
+        );
+      }
       return (
         <div className="w-full min-w-0 max-w-full" key={part.toolCallId}>
           <RenderBoundary label="This page">
-            <PageMessage
-              page={part.output as PageData}
-              sendMessage={sendMessage}
-            />
+            <PageMessage page={page} sendMessage={sendMessage} />
           </RenderBoundary>
         </div>
       );
     }
 
-    if (type === "tool-showDashboard" && part.state === "output-available") {
+    if (type === "tool-showDashboard") {
+      if (part.state === "output-error") {
+        return (
+          <p
+            className="rounded-lg border border-border/60 px-3 py-2 text-muted-foreground text-sm"
+            key={part.toolCallId}
+          >
+            This dashboard could not be shown.
+          </p>
+        );
+      }
+      if (part.state !== "output-available") {
+        return null;
+      }
       return (
         <div className="w-full min-w-0 max-w-full" key={part.toolCallId}>
           <DashboardRefreshable data={part.output as DashboardData} />
@@ -784,13 +824,23 @@ function QuestionnairePart({
   part: AnyToolPart;
 }) {
   // Checked before it is drawn: a call the model sent badly shows a note, never the whole page.
-  const checked = questionnaireInputSchema.safeParse(part.input);
+  const checked = parseQuestionnaireInput(part.input);
   if (part.state === "output-available") {
-    const output = part.output as { answers?: QuestionAnswer[] } | null;
+    const output = part.output as {
+      answers?: QuestionAnswer[];
+      error?: unknown;
+    } | null;
+    if (!Array.isArray(output?.answers)) {
+      return (
+        <p className="text-muted-foreground text-sm" key={part.toolCallId}>
+          The agent&apos;s questions could not be shown.
+        </p>
+      );
+    }
     return (
       <div className="w-full min-w-0 max-w-full" key={part.toolCallId}>
         <AnsweredQuestionnaire
-          answers={Array.isArray(output?.answers) ? output.answers : []}
+          answers={output.answers}
           title={checked.success ? checked.data.title : undefined}
         />
       </div>

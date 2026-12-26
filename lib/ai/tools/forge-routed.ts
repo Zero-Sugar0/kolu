@@ -18,6 +18,11 @@ type Field = { kind: Kind; help: string; required?: boolean };
 type RoutedSpec = {
   name: string;
   contract: string;
+  // A provider's own catalog id, for a tool the gateway does not route. Called as given,
+  // instead of as treg.<contract>. Only set for ids verified in the catalog.
+  catalogId?: string;
+  // Sent as a GET with the inputs as the query string, not as a JSON body.
+  query?: boolean;
   summary: string;
   fields: Record<string, Field>;
   // Each group names fields that together identify the subject. One complete group is required.
@@ -55,6 +60,106 @@ const LIMIT = "Most rows to return.";
 const CURSOR = "The next_cursor from the previous page.";
 
 export const ROUTED: RoutedSpec[] = [
+  // Social search: X posts. Routed capability x.search.posts, documented in Treg's skill guide,
+  // which says to put the recency and likes filters inside q.
+  {
+    contract: "x.search.posts",
+    fields: {
+      q: s(
+        "Search words. For recent posts with a minimum number of likes, add since_time: and min_faves: inside q.",
+        true
+      ),
+    },
+    name: "searchXPosts",
+    summary:
+      "Search X posts by words, to see what people are saying about a topic, brand or product, and how many likes each post has.",
+  },
+  // Ads by company domain: Google ads. Catalog id adyntel.google.ads.transparency. The company
+  // domain input is confirmed by the provider's own docs.
+  {
+    catalogId: "adyntel.google.ads.transparency",
+    contract: "adyntel.google.ads.transparency",
+    fields: {
+      company_domain: s(
+        "The company's domain, such as competitor.com, without https:// or www.",
+        true
+      ),
+    },
+    name: "searchGoogleAds",
+    summary:
+      "Find the Google ads a company is running now: search, image and video ads, with their text and advertiser. Use it for competitor research on Google.",
+  },
+  // Ads by company domain: TikTok brand ads. Catalog id adyntel.tiktok-ads.library.search.company.
+  {
+    catalogId: "adyntel.tiktok-ads.library.search.company",
+    contract: "adyntel.tiktok-ads.library.search.company",
+    fields: {
+      company_domain: s(
+        "The company's domain, such as competitor.com, without https:// or www.",
+        true
+      ),
+      influencer_ads: {
+        help: "Also include the creators' sponsored ads. Costs one extra credit.",
+        kind: "boolean",
+      },
+    },
+    name: "searchTikTokAds",
+    summary:
+      "Find the TikTok brand ads a company is running, with optional creator ads. Use it for competitor research on TikTok.",
+  },
+  // Ads by keyword: LinkedIn ads. Catalog id adyntel.linkedin.search.ads.keyword. The keyword
+  // and country inputs follow the same shape as the verified Meta ad search.
+  {
+    catalogId: "adyntel.linkedin.search.ads.keyword",
+    contract: "adyntel.linkedin.search.ads.keyword",
+    fields: {
+      country_code: s("Limit to one country, as a two-letter code such as US."),
+      keyword: s("Search words, such as a topic, product or offer.", true),
+    },
+    name: "searchLinkedInAds",
+    summary:
+      "Search LinkedIn ads running now, by keyword and optionally by country. Use it to see which companies are advertising on a topic.",
+  },
+  // Reddit search posts. Catalog id scrapecreators.reddit.search.posts, sent as a GET. Its query
+  // input is confirmed by the provider's docs; sort and timeframe values are the documented ones.
+  {
+    catalogId: "scrapecreators.reddit.search.posts",
+    contract: "scrapecreators.reddit.search.posts",
+    fields: {
+      query: s("Search words, such as a product, brand or question.", true),
+      sort: s(
+        "Order: relevance, new, top or comment_count. Default relevance."
+      ),
+      timeframe: s("Time window: all, day, week, month or year."),
+    },
+    name: "searchRedditPosts",
+    query: true,
+    summary:
+      "Search Reddit posts by words, to see what people are discussing, recommending or complaining about.",
+  },
+  // Social search: videos by topic. Catalog id treg.tiktok.search.videos, verified.
+  {
+    contract: "tiktok.search.videos",
+    fields: {
+      q: s("Search words, such as a topic or a product.", true),
+    },
+    name: "searchTikTokVideos",
+    summary:
+      "Search TikTok videos by topic. Returns the videos with their creators and engagement, to see what is being posted in a field and what gets attention.",
+  },
+  // Ads: Facebook and Instagram ads running now. Catalog id adyntel.meta-ads.library.search,
+  // verified with the POST body keyword + country_code.
+  {
+    catalogId: "adyntel.meta-ads.library.search",
+    contract: "adyntel.meta-ads.library.search",
+    fields: {
+      country_code: s(COUNTRY),
+      keyword: s("Search words, such as a brand, product or offer.", true),
+    },
+    name: "searchMetaAds",
+    summary:
+      "Search Facebook and Instagram ads running now, by keyword and country. Returns the advertiser's page and the ad text, for competitor ad research.",
+  },
   // People: finding and verifying email
   {
     adHashes: true,
@@ -726,11 +831,22 @@ function buildTool(spec: RoutedSpec, userId: string) {
           userId,
           asked,
           async (providerCapUsd) => {
-            const reply = await call(`treg.${spec.contract}`, {
-              body,
+            const options = {
               headers: routeHeaders(spec, input),
               maxCostUsd: providerCapUsd,
-            });
+            };
+            const reply = await call(
+              spec.catalogId ?? `treg.${spec.contract}`,
+              spec.query
+                ? {
+                    ...options,
+                    query: body as Record<
+                      string,
+                      string | number | boolean | undefined
+                    >,
+                  }
+                : { ...options, body }
+            );
             return { providerCostUsd: reply.costUsd, value: reply };
           }
         );
@@ -751,6 +867,7 @@ function buildTool(spec: RoutedSpec, userId: string) {
 // What the typed tools cover, by area, so the agent knows what it can do with
 // them before it searches. Built from the same list as the tools, so it stays true.
 const AREAS: Record<string, string> = {
+  adyntel: "Ads (Facebook and Instagram ads running now)",
   "ai-search": "AI answers with sources",
   bing: "Search and SEO (Bing results)",
   companies: "Companies, company contacts and jobs",
@@ -758,7 +875,7 @@ const AREAS: Record<string, string> = {
   instagram: "Social media profiles",
   people: "People and contact details (emails, phones, search)",
   reddit: "Social media posts (Reddit)",
-  tiktok: "Social media profiles (TikTok)",
+  tiktok: "Social media (TikTok profiles and videos)",
   web: "Web pages, backlinks and page metrics (SEO)",
   youtube: "Social media channels (YouTube)",
 };

@@ -1,6 +1,7 @@
 import "server-only";
 
 import { createHmac, timingSafeEqual } from "node:crypto";
+import { getAuthSecret } from "@/lib/auth/secret";
 import {
   OWNED_FOLDERS,
   ownedPathname,
@@ -16,7 +17,7 @@ export const SHARE_LINK_SECONDS = 60 * 60;
 const SHARE_ROUTE = "api/files/share/";
 
 function secret(): string {
-  const key = process.env.AUTH_SECRET;
+  const key = getAuthSecret();
   if (!key) {
     throw new Error("AUTH_SECRET is required to share files.");
   }

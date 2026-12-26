@@ -3,12 +3,18 @@ import { describe, it } from "node:test";
 import { BUSINESS_RECIPES } from "@/lib/recipes/catalog-business";
 import { BUSINESS2_RECIPES } from "@/lib/recipes/catalog-business-2";
 import { BUSINESS3_RECIPES } from "@/lib/recipes/catalog-business-3";
+import { BUSINESS4_RECIPES } from "@/lib/recipes/catalog-business-4";
+import { BUSINESS5_RECIPES } from "@/lib/recipes/catalog-business-5";
+import { BUSINESS6_RECIPES } from "@/lib/recipes/catalog-business-6";
 import { INDUSTRY_RECIPES } from "@/lib/recipes/catalog-industry";
 
 const UPGRADED = [
   ...BUSINESS_RECIPES,
   ...BUSINESS2_RECIPES,
   ...BUSINESS3_RECIPES,
+  ...BUSINESS4_RECIPES,
+  ...BUSINESS5_RECIPES,
+  ...BUSINESS6_RECIPES,
 ];
 
 describe("business upgrades", () => {

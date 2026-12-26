@@ -665,6 +665,11 @@ textarea:focus-visible {
 /* Markdown code blocks and tables: one outer frame, no inner borders.
    Streamdown marks its wrappers with data-streamdown attributes. */
 .prose .ProseMirror {
+  min-width: 0;
+  max-width: 100%;
+  padding-right: 3.5rem;
+  padding-bottom: 5.5rem;
+  overflow-x: hidden;
   font-size: 0.9375rem;
   line-height: 1.75;
   color: var(--foreground);
@@ -703,18 +708,37 @@ textarea:focus-visible {
   background: var(--muted);
   border-radius: 0.5rem;
 }
-.prose .ProseMirror table {
+.prose .ProseMirror .pm-table-wrap {
+  box-sizing: border-box;
   width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  margin-block: 0.75rem;
+  overflow-x: auto;
+  overflow-y: hidden;
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
+}
+.prose .ProseMirror table {
+  width: max-content;
+  min-width: 100%;
   border-collapse: collapse;
 }
 .prose .ProseMirror :is(th, td) {
+  min-width: 8rem;
+  max-width: 28rem;
   padding: 0.5rem 0.75rem;
+  line-height: 1.5;
   vertical-align: top;
   text-align: start;
+  word-break: normal;
+  overflow-wrap: normal;
+  white-space: normal;
   border: 1px solid var(--border);
 }
 .prose .ProseMirror th {
   font-weight: 600;
+  white-space: nowrap;
   background: var(--muted);
 }
 .yed-markdown [data-streamdown="code-block"] {

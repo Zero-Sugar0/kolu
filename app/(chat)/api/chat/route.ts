@@ -4,6 +4,7 @@ import {
   createUIMessageStream,
   createUIMessageStreamResponse,
   generateId,
+  hasToolCall,
   isStepCount,
   streamText,
   toUIMessageStream,
@@ -15,10 +16,16 @@ import { start } from "workflow/api";
 import { auth, type UserType } from "@/app/(auth)/auth";
 import { loadAgentContextParts } from "@/lib/ai/agent-context";
 import { buildChatTools, type ChatToolContext } from "@/lib/ai/chat-tools";
+import { compactDroppedHistory } from "@/lib/ai/cross-channel";
 import { maxMessagesPerHour } from "@/lib/ai/entitlements";
 import { generateTitleFromUserMessage } from "@/lib/ai/generate-title";
 import { withToolFinderFor } from "@/lib/ai/guest-tools";
-import { trimHistory } from "@/lib/ai/history";
+import {
+  droppedHistory,
+  historyMessageText,
+  trimHistory,
+} from "@/lib/ai/history";
+import { stallStopWhen } from "@/lib/ai/loop-guard";
 import { formatModelError } from "@/lib/ai/model-errors";
 import {
   allowedModelIds,
@@ -30,6 +37,7 @@ import {
 import { toPersistedParts } from "@/lib/ai/persisted-parts";
 import { type RequestHints, systemPrompt } from "@/lib/ai/prompts";
 import { getLanguageModel } from "@/lib/ai/providers";
+import { mergeQuestionnaireAnswers } from "@/lib/ai/questionnaire-persist";
 import { isApprovalExpired, toolApprovalRules } from "@/lib/ai/tool-approvals";
 import { poolPrepareStep, toolHintsPrompt } from "@/lib/ai/tool-pool";
 import { repairInvalidToolInput } from "@/lib/ai/tool-repair";
@@ -270,6 +278,12 @@ export async function POST(request: Request) {
           return part;
         }),
       })) as ChatMessage[];
+      // Questionnaire answers arrive on the continuation the same way approvals
+      // do. The saved copy is still waiting, so copy the answers across.
+      uiMessages = mergeQuestionnaireAnswers(
+        uiMessages,
+        messages as ChatMessage[]
+      );
     } else {
       uiMessages = [
         ...convertToUIMessages(messagesFromDb),
@@ -328,6 +342,12 @@ export async function POST(request: Request) {
       session.user.id
     );
     const modelMessages = await convertToModelMessages(modelInput);
+    const compactedHistory = compactDroppedHistory(
+      droppedHistory(uiMessages).map((item) => ({
+        role: item.role,
+        text: historyMessageText(item),
+      }))
+    );
     let modelErrorMessage: string | null = null;
     const assistantMessageId = isToolApprovalFlow ? undefined : generateUUID();
 
@@ -352,16 +372,20 @@ export async function POST(request: Request) {
       });
     }
 
-    // Durable path (DURABLE_CHAT=1): the turn runs as a workflow run, and
-    // this response reads its stream. An approval answer is a new run. Its
+    // Durable path (the production default; DURABLE_CHAT=0 opts out): the turn
+    // runs as a workflow run, and this response reads its stream. An approval answer is a new run. Its
     // reply gets a message of its own, and the decided approval is saved first
     // so the approved call is on record.
     const durableMessageId = assistantMessageId ?? generateUUID();
-    if (isToolApprovalFlow && isDurableChatEnabled() && supportsTools) {
+    if (isToolApprovalFlow) {
       const decided = uiMessages.filter((candidate) =>
         candidate.parts.some((part) => {
-          const { state } = part as { state?: string };
-          return state === "approval-responded" || state === "output-denied";
+          const { state, type } = part as { state?: string; type?: string };
+          return (
+            state === "approval-responded" ||
+            state === "output-denied" ||
+            (type === "tool-askQuestionnaire" && state === "output-available")
+          );
         })
       );
       await Promise.all(
@@ -403,7 +427,9 @@ export async function POST(request: Request) {
       const contextParts = await loadAgentContextParts(session.user.id);
       const instructions = systemPrompt({
         agentContext: contextParts.stable,
-        currentTime: contextParts.currentTime,
+        currentTime: [contextParts.currentTime, compactedHistory]
+          .filter(Boolean)
+          .join("\n\n"),
         hasAppsTools: Object.keys(appsForPrompt).length > 0,
         isGuest: userType === "guest",
         memoryFiles,
@@ -610,8 +636,12 @@ export async function POST(request: Request) {
           // makes the provider reject the whole request.
           instructions: systemPrompt({
             agentContext: (await loadAgentContextParts(session.user.id)).stable,
-            currentTime: (await loadAgentContextParts(session.user.id))
-              .currentTime,
+            currentTime: [
+              (await loadAgentContextParts(session.user.id)).currentTime,
+              compactedHistory,
+            ]
+              .filter(Boolean)
+              .join("\n\n"),
             hasAppsTools: Object.keys(appsTools).length > 0,
             isGuest: userType === "guest",
             memoryFiles,
@@ -744,7 +774,11 @@ export async function POST(request: Request) {
           },
           providerOptions,
           repairToolCall: repairInvalidToolInput,
-          stopWhen: [isStepCount(12)],
+          stopWhen: [
+            isStepCount(durableChatMaxSteps()),
+            hasToolCall("askQuestionnaire"),
+            stallStopWhen(),
+          ],
           telemetry: {
             functionId: "stream-text",
             isEnabled: isProductionEnvironment,

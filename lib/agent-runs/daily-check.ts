@@ -1,5 +1,4 @@
 import { repairInvalidToolInput } from "@/lib/ai/tool-repair";
-import { externalAgentTools } from "@/lib/ai/tools/agent-toolkit";
 import "server-only";
 
 import { generateText, stepCountIs, type ToolSet } from "ai";
@@ -11,7 +10,13 @@ import {
   overdueForReview,
 } from "@/lib/agent-runs/daily-rules";
 import { loadAgentContext } from "@/lib/ai/agent-context";
-import { DEFAULT_CHAT_MODEL } from "@/lib/ai/models";
+import { DAILY_CHECK_MAX_STEPS } from "@/lib/ai/budgets";
+import {
+  capHandoffNote,
+  inspectLoop,
+  stallStopWhen,
+} from "@/lib/ai/loop-guard";
+import { unattendedModelId } from "@/lib/ai/models";
 import { getLanguageModel } from "@/lib/ai/providers";
 import { readOnlyAppsTools } from "@/lib/ai/subagents/apps";
 import { createApprovalTools } from "@/lib/ai/tools/approvals";
@@ -82,7 +87,7 @@ export async function dailyCheckTools(
   }
   // The owner's connected apps, read-only: searches and reads, never a change.
   const apps = readOnlyAppsTools(await getAppsAgentTools(userId));
-  return { ...tools, ...apps };
+  return { ...tools, ...apps, ...skillTools };
 }
 
 // Each pass keeps its own timestamp, so a check-in never blocks the morning
@@ -287,16 +292,14 @@ async function reviewOwner(userId: string, now: Date, label: string) {
       : []),
     ...review.listed.map(
       (task) =>
-        `Overdue task ${task.id}: ${task.title} (was due ${task.dueAt?.toISOString().slice(0, 10)})`
+        `Overdue task: ${task.title} (was due ${task.dueAt?.toISOString().slice(0, 10)})`
     ),
     ...(review.hidden > 0
       ? [
           `${review.hidden} more overdue tasks are not listed here. Use listTasks with overdueOnly to see them.`,
         ]
       : []),
-    ...freshDue.map(
-      (task) => `Due within a day, task ${task.id}: ${task.title}`
-    ),
+    ...freshDue.map((task) => `Due within a day: ${task.title}`),
     ...shownApprovals.map(
       (approval) => `Waiting for the owner's approval: ${approval.summary}`
     ),
@@ -309,17 +312,21 @@ async function reviewOwner(userId: string, now: Date, label: string) {
     ...shownApprovals.map((approval) => approvalSubject(approval.id)),
   ];
 
-  const { text } = await generateText({
+  const result = await generateText({
     instructions: `${CHECK_INSTRUCTIONS}\n\n${skillInstructions()}\n\n${await loadAgentContext(userId, now)}`,
-    model: getLanguageModel(DEFAULT_CHAT_MODEL),
+    model: getLanguageModel(unattendedModelId()),
     prompt: `${label}. ${hasWork ? "Items to review" : "Nothing new to review. Check the connected apps for anything the owner should know about"}:\n${lines.join("\n")}`,
     repairToolCall: repairInvalidToolInput,
-    stopWhen: stepCountIs(12),
-    tools: {
-      ...(await dailyCheckTools(userId, timeZone)),
-      ...skillTools,
-      ...externalAgentTools(userId),
-    },
+    stopWhen: [stepCountIs(DAILY_CHECK_MAX_STEPS), stallStopWhen()],
+    tools: await dailyCheckTools(userId, timeZone),
+  });
+  const text = capHandoffNote({
+    inspection: inspectLoop({
+      maxSteps: DAILY_CHECK_MAX_STEPS,
+      steps: result.steps,
+    }),
+    surface: "daily-check",
+    text: result.text,
   });
   await markSurfaced(userId, shownKeys, now);
   console.info("[proactive] review finished", {

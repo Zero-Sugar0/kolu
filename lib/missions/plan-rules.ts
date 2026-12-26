@@ -3,6 +3,11 @@
 
 export const STALL_LIMIT = 2;
 
+// A stalled plan is retried this many times before the mission fails. Each retry waits longer than the last,
+// starting at STALL_RETRY_BASE_MINUTES, so a plan that is blocked for a while gets room to recover.
+export const STALL_RETRY_LIMIT = 2;
+export const STALL_RETRY_BASE_MINUTES = 30;
+
 const normalise = (text: string) =>
   text.trim().toLowerCase().replace(/\s+/g, " ");
 
@@ -45,4 +50,13 @@ export function nextStallCount(previous: number, advanced: boolean): number {
 
 export function isStalled(count: number): boolean {
   return count >= STALL_LIMIT;
+}
+
+// The wait before the next retry of a stalled plan, in minutes, or null when the retries are used up and the
+// mission should fail as before.
+export function stallRetryWait(retriesUsed: number): number | null {
+  if (retriesUsed >= STALL_RETRY_LIMIT) {
+    return null;
+  }
+  return STALL_RETRY_BASE_MINUTES * 2 ** retriesUsed;
 }

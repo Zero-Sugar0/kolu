@@ -1,13 +1,16 @@
 import { WorkflowAgent } from "@ai-sdk/workflow";
 import { isStepCount, type ToolSet } from "ai";
 import { EVENT_INSTRUCTIONS } from "@/lib/agent-events/instructions";
-import { DEFAULT_CHAT_MODEL } from "@/lib/ai/models";
+import { EVENT_MAX_STEPS } from "@/lib/ai/budgets";
+import { unattendedModelId } from "@/lib/ai/models";
+import { poolPrepareStep, withToolFinder } from "@/lib/ai/tool-pool";
 import { skillTools } from "@/lib/ai/tools/skill-tools";
 import { skillInstructions } from "@/lib/skills/catalog";
 import { loadAgentContextStep } from "@/lib/workflows/agent-context-step";
 import { creditCheckStep } from "@/lib/workflows/credit-steps";
 import {
   finishEventStep,
+  handoffUnfinishedEventStep,
   notifyStoppedEventStep,
   resolveEventToolManifestStep,
   runEventToolStep,
@@ -25,8 +28,6 @@ export type EventTurnInput = {
   userId: string;
 };
 
-const MAX_STEPS = 25;
-
 // One trigger event as a durable run, the same way a chat turn is. Each model
 // call and each tool call is a step with retries, so a crash or redeploy resumes
 // the run instead of losing it. The run is not limited by one request's time.
@@ -41,6 +42,7 @@ export async function durableEventTurn(input: EventTurnInput) {
   });
 
   const agentContext = await loadAgentContextStep(input.userId);
+  const modelId = unattendedModelId();
 
   let reply: string;
   try {
@@ -48,7 +50,7 @@ export async function durableEventTurn(input: EventTurnInput) {
       chatId: input.chatId,
       userId: input.userId,
     });
-    const tools: ToolSet = {
+    const tools: ToolSet = withToolFinder({
       ...skillTools,
       ...bridgeToolManifest(manifest, (args) =>
         runEventToolStep({
@@ -57,23 +59,23 @@ export async function durableEventTurn(input: EventTurnInput) {
           ...args,
         })
       ),
-    };
+    });
 
     const agent = new WorkflowAgent({
       includeMessagesInToolExecution: false,
       instructions: `${EVENT_INSTRUCTIONS}\n\n${skillInstructions()}\n\n${agentContext}\n\nTrigger: ${input.source} (${input.triggerSlug})\nEvent data:\n${input.eventJson}`,
-      model: DEFAULT_CHAT_MODEL,
+      model: modelId,
       // Each model step takes credits from the plan, as a chat turn does. A step that finds none stops
       // the run, and the owner is told (see the catch below).
-      prepareStep: async () => {
+      prepareStep: async ({ messages }) => {
         await creditCheckStep({
-          modelId: DEFAULT_CHAT_MODEL,
+          modelId,
           userId: input.userId,
           userType: "regular",
         });
-        return { activeTools: Object.keys(tools) };
+        return poolPrepareStep(tools)({ messages });
       },
-      stopWhen: isStepCount(MAX_STEPS),
+      stopWhen: isStepCount(EVENT_MAX_STEPS),
       telemetry: { isEnabled: false },
       tools,
     });
@@ -88,6 +90,15 @@ export async function durableEventTurn(input: EventTurnInput) {
     reply =
       result.text.trim() ||
       "The event was handled. There was no written report.";
+    if (result.steps.length >= EVENT_MAX_STEPS) {
+      reply = await handoffUnfinishedEventStep({
+        chatId: input.chatId,
+        eventId: input.eventId,
+        reply,
+        triggerSlug: input.triggerSlug,
+        userId: input.userId,
+      });
+    }
   } catch (error) {
     const message =
       error instanceof Error ? error.message.slice(0, 2000) : "Unknown error";

@@ -70,6 +70,24 @@ describe("bridgeToolManifest", () => {
     assert.deepEqual(modelOutput, { type: "text", value: "summary only" });
   });
 
+  it("leaves a client-only tool without execute, so the turn can wait", () => {
+    const tools = bridgeToolManifest(
+      [
+        {
+          clientOnly: true,
+          description: "Ask the owner.",
+          inputSchema: { properties: {}, type: "object" },
+          name: "askQuestionnaire",
+        },
+      ],
+      async () => ({ modelOutput: null, output: null })
+    );
+    assert.equal(
+      (tools.askQuestionnaire as { execute?: unknown } | undefined)?.execute,
+      undefined
+    );
+  });
+
   it("falls back to a JSON model output when the step has none", async () => {
     const tools = bridgeToolManifest(manifest, async () => ({
       modelOutput: null,

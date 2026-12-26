@@ -14,14 +14,23 @@ describe("event tool decisions", () => {
     );
   });
 
-  it("runs routine replies and updates without asking", () => {
+  it("asks before routine outreach and record updates by default", () => {
     assert.equal(
       eventToolDecision("GMAIL_SEND_EMAIL", { to: "a@b.co" }).decision,
-      "run"
+      "queue"
     );
     assert.equal(
       eventToolDecision("HUBSPOT_UPDATE_CONTACT", { id: "1" }).decision,
-      "run"
+      "queue"
+    );
+  });
+
+  it("queues native calls and meeting joins", () => {
+    assert.equal(eventToolDecision("callPlace", {}).decision, "queue");
+    assert.equal(eventToolDecision("meetingJoin", {}).decision, "queue");
+    assert.equal(
+      eventToolDecision("chusky_pay_confirm_order", {}).decision,
+      "queue"
     );
   });
 });

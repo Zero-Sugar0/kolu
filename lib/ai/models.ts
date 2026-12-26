@@ -1,7 +1,9 @@
 const freeChatModelId = "nvidia/nemotron-3.5-lightning-free";
 
-// GPT-6 Luna is the default. Most chat models accept images; the free model is for tests only.
-export const DEFAULT_CHAT_MODEL = freeChatModelId;
+// GPT-6 Luna is the default production model. Most chat models accept images.
+// The free model is for tests and title generation only.
+export const FREE_CHAT_MODEL = freeChatModelId;
+export const DEFAULT_CHAT_MODEL = "openai/gpt-6-luna";
 
 export const titleModel = {
   description: "Free-tier model for title generation",
@@ -337,6 +339,17 @@ export function getActiveModels(): ChatModel[] {
 }
 
 export const allowedModelIds = new Set(chatModels.map((m) => m.id));
+
+// Unattended loops (events, recipes, daily check, channels, autopilot, timers,
+// follow-ups) use the production default unless UNATTENDED_CHAT_MODEL names
+// another model from this registry.
+export function unattendedModelId(): string {
+  const configured = process.env.UNATTENDED_CHAT_MODEL?.trim();
+  if (configured && allowedModelIds.has(configured)) {
+    return configured;
+  }
+  return DEFAULT_CHAT_MODEL;
+}
 
 export const modelsByProvider = chatModels.reduce(
   (acc, model) => {

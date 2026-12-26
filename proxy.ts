@@ -1,5 +1,10 @@
 import { type NextRequest, NextResponse } from "next/server";
 import { getToken } from "next-auth/jwt";
+import {
+  isPublicWebhookRoute,
+  shouldBootstrapGuest,
+} from "./lib/auth/public-webhook-routes";
+import { getAuthSecret } from "./lib/auth/secret";
 import { guestRegex, isDevelopmentEnvironment } from "./lib/constants";
 import { isMemberOnlyPage } from "./lib/guest-access";
 
@@ -16,35 +21,11 @@ export async function proxy(request: NextRequest) {
 
   // Provider webhooks and QStash workers have no browser session. Each route
   // performs its own signature verification before accepting a request.
-  const publicWebhookRoutes = new Set([
-    "/api/agent/callback",
-    "/api/agent/event",
-    "/api/forge/poll",
-    "/api/webhooks/composio",
-    "/api/webhooks/recall",
-    "/api/webhooks/recall/worker",
-    "/api/webhooks/photon",
-    // Polar signs each event; the route verifies the signature before it writes.
-    "/api/webhooks/polar",
-    // Run by QStash, which signs each request; the route verifies the signature.
-    "/api/agent/daily-check",
-    // Run by QStash, which signs each request; the route verifies the signature.
-    "/api/missions/watchdog",
-    // Run by QStash, which signs each request; the route verifies the signature.
-    "/api/voice/numbers/billing",
-    // Run by QStash, which signs each request; the route verifies the signature.
-    "/api/agent/autopilot",
-    "/api/webhooks/whatsapp",
-    "/api/webhooks/slack",
-    "/api/webhooks/telegram",
-    "/api/workflows/missions",
-    "/api/voice/status",
-  ]);
   const basePath = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
   const routePath = pathname.startsWith(basePath)
     ? pathname.slice(basePath.length) || "/"
     : pathname;
-  if (publicWebhookRoutes.has(routePath)) {
+  if (isPublicWebhookRoute(routePath)) {
     return NextResponse.next();
   }
   // The voice bridge calls these from Railway with no browser session. Each
@@ -69,13 +50,31 @@ export async function proxy(request: NextRequest) {
 
   const token = await getToken({
     req: request,
-    secret: process.env.AUTH_SECRET,
+    secret: getAuthSecret(),
     secureCookie: !isDevelopmentEnvironment,
   });
 
   const base = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
 
   if (!token) {
+    // API calls get a 401, not a redirect. A redirect keeps the POST method, so the
+    // guest route (GET only) answered with 405.
+    if (routePath.startsWith("/api/")) {
+      return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+    }
+
+    // HEAD and OPTIONS probes of a public page should not start a guest session.
+    // A normal GET still goes through /api/auth/guest, then lands on the page.
+    if (
+      !shouldBootstrapGuest({
+        hasToken: false,
+        method: request.method,
+        routePath,
+      })
+    ) {
+      return NextResponse.next();
+    }
+
     const redirectUrl = encodeURIComponent(new URL(request.url).pathname);
 
     return NextResponse.redirect(

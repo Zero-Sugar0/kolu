@@ -1,3 +1,5 @@
+import { qstashId } from "@/lib/qstash/ids";
+
 // Pure mission rules: status changes, what a mission may do alone, and quotas.
 // No server-only imports here, so the tests run under tsx.
 
@@ -68,15 +70,10 @@ export type MissionRules = {
   quietHours: QuietHours | null;
 };
 
-// Missions run on their own. Only payments and deletions stop for the owner.
-// The owner can turn asking on for everything else.
+// Missions ask before outreach, follow-ups, bookings and commitments until the
+// owner turns auto-approve on. Payments and deletions always stop for the owner.
 export const DEFAULT_MISSION_RULES: MissionRules = {
-  autoApprove: [
-    "send_outreach",
-    "send_followup",
-    "book_meeting",
-    "commit_terms",
-  ],
+  autoApprove: [],
   cycleEveryMinutes: 1440,
   maxCycles: 30,
   quietHours: null,
@@ -271,11 +268,11 @@ export function nextApprovalWait(
 }
 
 export function missionSignalToken(missionId: string): string {
-  return `mission-${missionId}-signal`;
+  return qstashId(`mission-${missionId}-signal`);
 }
 
 export function missionApprovalToken(approvalId: string): string {
-  return `mission-approval-${approvalId}`;
+  return qstashId(`mission-approval-${approvalId}`);
 }
 
 export type MissionSignal =

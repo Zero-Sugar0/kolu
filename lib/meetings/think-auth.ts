@@ -1,10 +1,11 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
+import { getAuthSecret } from "@/lib/auth/secret";
 
 // The meeting voice agent calls our think endpoint with a token that only this
 // server can make. The token is bound to one meeting, so a leaked token cannot
 // be used for another meeting.
 function secretKey(): string {
-  const key = process.env.AUTH_SECRET;
+  const key = getAuthSecret();
   if (!key) {
     throw new Error("AUTH_SECRET is required for meeting reasoning.");
   }

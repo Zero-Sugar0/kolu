@@ -1,10 +1,12 @@
 import { type ModelCallStreamPart, WorkflowAgent } from "@ai-sdk/workflow";
-import { isStepCount, type ModelMessage } from "ai";
+import { hasToolCall, isStepCount, type ModelMessage } from "ai";
 import { getWorkflowMetadata, getWritable } from "workflow";
 import type { ChatToolContext } from "@/lib/ai/chat-tools";
 import { withToolFinderFor } from "@/lib/ai/guest-tools";
+import { stallStopWhen } from "@/lib/ai/loop-guard";
 import { formatModelError } from "@/lib/ai/model-errors";
 import { toolApprovalRules } from "@/lib/ai/tool-approvals";
+import { poolPrepareStep } from "@/lib/ai/tool-pool";
 import { creditCheckStep } from "@/lib/workflows/credit-steps";
 import { repairDurableToolCall } from "@/lib/workflows/repair-step";
 import { takeSteersStep } from "@/lib/workflows/steer-steps";
@@ -29,8 +31,7 @@ export type DurableChatInput = {
 
 // One chat turn as a durable run. Each model call is a step, and each tool
 // call runs as a step with retries, so a crash or redeploy resumes the turn
-// instead of losing it. The model can take as many steps as maxSteps allows,
-// where the legacy route stops after 5.
+// instead of losing it. The model can take as many steps as maxSteps allows.
 export async function durableChatTurn(input: DurableChatInput) {
   "use workflow";
 
@@ -51,9 +52,6 @@ export async function durableChatTurn(input: DurableChatInput) {
     // would fail to serialize its arguments. The SDK resolves the id through
     // the AI gateway, the same as getLanguageModel does.
     model: input.context.modelId,
-    // Every tool is active on a durable turn. A tool the model has not loaded
-    // would otherwise fail with NoSuchToolError. The cost is larger tool schemas
-    // on each step.
     // Messages the person sent during this turn are added here, at the start of
     // the next model step, the same as on the legacy path.
     // Each model step is checked against the credits left. A step that finds none
@@ -68,8 +66,11 @@ export async function durableChatTurn(input: DurableChatInput) {
         chatId: input.context.chatId,
         userId: input.context.userId,
       });
+      // Only the tools the model needs for this step: always-on tools, plus any it has loaded
+      // with findTools. Sending every tool breaks the gateway's 128-tool limit for owners
+      // with apps connected.
       return {
-        activeTools: Object.keys(tools),
+        ...poolPrepareStep(tools)({ messages }),
         ...(steered.length > 0
           ? {
               messages: [
@@ -89,7 +90,11 @@ export async function durableChatTurn(input: DurableChatInput) {
     repairToolCall: repairDurableToolCall,
     // Purchases wait for the user. The run stops at the request, and the answer
     // comes back as a new turn (see the chat route).
-    stopWhen: isStepCount(input.maxSteps),
+    stopWhen: [
+      isStepCount(input.maxSteps),
+      hasToolCall("askQuestionnaire"),
+      stallStopWhen(),
+    ],
     // No telemetry integration is registered. With telemetry on, the SDK
     // sends each error to a step, and a gateway error object cannot be stored.
     telemetry: { isEnabled: false },

@@ -41,4 +41,22 @@ describe("buildFirstMessage", () => {
     const text = buildFirstMessage({ apps, domain: "example.com" });
     assert.ok(text.length < 8000);
   });
+
+  it("asks for the missing required facts through the questionnaire", () => {
+    const text = buildFirstMessage({
+      apps: [],
+      domain: "",
+      missing: ["Currency", "Working hours"],
+    });
+    assert.match(
+      text,
+      /Use askQuestionnaire to ask me, in one questionnaire, the required facts still missing: Currency, Working hours/
+    );
+  });
+
+  it("keeps the plain questions when nothing is missing", () => {
+    const text = buildFirstMessage({ apps: [], domain: "", missing: [] });
+    assert.match(text, /Then ask me up to 5 questions/);
+    assert.doesNotMatch(text, /askQuestionnaire/);
+  });
 });
