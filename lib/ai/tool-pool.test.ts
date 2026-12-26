@@ -3,6 +3,8 @@ import { describe, it } from "node:test";
 import type { ToolSet } from "ai";
 import { z } from "zod";
 import {
+  activeToolNames,
+  GATEWAY_TOOL_LIMIT,
   isAlwaysOn,
   MAX_LISTED_MORE,
   MAX_MATCHES,
@@ -84,5 +86,30 @@ describe("findTools", () => {
 describe("the questionnaire tool", () => {
   it("is callable without loading it first, so the model does not say it has no such tool", () => {
     assert.equal(isAlwaysOn("askQuestionnaire"), true);
+  });
+});
+
+describe("active tools stay under the gateway limit", () => {
+  it("never sends more than the limit, even with hundreds of tools loaded", () => {
+    const tools: Record<string, unknown> = {};
+    for (let i = 0; i < 400; i += 1) {
+      tools[`app_tool_${i}`] = {};
+    }
+    const messages = [
+      {
+        content: [
+          {
+            output: { type: "json", value: { loaded: Object.keys(tools) } },
+            toolCallId: "t1",
+            toolName: "findTools",
+            type: "tool-result",
+          },
+        ],
+        role: "tool",
+      },
+    ] as never;
+    const active = activeToolNames(tools as never, messages);
+    assert.ok(active.length <= GATEWAY_TOOL_LIMIT, `${active.length} tools`);
+    assert.ok(active.length > 0);
   });
 });

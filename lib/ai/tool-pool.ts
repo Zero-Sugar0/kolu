@@ -92,6 +92,10 @@ export function loadedToolNames(messages: ModelMessage[]): string[] {
   return names;
 }
 
+// The model gateway refuses a request with more than 128 tools. The active list stays
+// well under that: always-on tools first, then loaded tools in the order they were loaded.
+export const GATEWAY_TOOL_LIMIT = 120;
+
 export function activeToolNames(tools: ToolSet, messages: ModelMessage[]) {
   const active = new Set<string>(
     Object.keys(tools).filter((name) => isAlwaysOn(name))
@@ -101,7 +105,7 @@ export function activeToolNames(tools: ToolSet, messages: ModelMessage[]) {
       active.add(name);
     }
   }
-  return [...active];
+  return [...active].slice(0, GATEWAY_TOOL_LIMIT);
 }
 
 // Per-step tool selection for streamText and generateText.
