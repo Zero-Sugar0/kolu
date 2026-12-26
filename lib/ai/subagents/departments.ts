@@ -408,6 +408,7 @@ Rules:
       "forgeCall",
       "searchMetaAds",
       "searchTikTokVideos",
+      "searchXPosts",
     ],
   },
   {

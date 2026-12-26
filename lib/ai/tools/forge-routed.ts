@@ -58,6 +58,20 @@ const LIMIT = "Most rows to return.";
 const CURSOR = "The next_cursor from the previous page.";
 
 export const ROUTED: RoutedSpec[] = [
+  // Social search: X posts. Routed capability x.search.posts, documented in Treg's skill guide,
+  // which says to put the recency and likes filters inside q.
+  {
+    contract: "x.search.posts",
+    fields: {
+      q: s(
+        "Search words. For recent posts with a minimum number of likes, add since_time: and min_faves: inside q.",
+        true
+      ),
+    },
+    name: "searchXPosts",
+    summary:
+      "Search X posts by words, to see what people are saying about a topic, brand or product, and how many likes each post has.",
+  },
   // Social search: videos by topic. Catalog id treg.tiktok.search.videos, verified.
   {
     contract: "tiktok.search.videos",
