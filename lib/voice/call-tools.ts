@@ -7,9 +7,16 @@ import { createBusinessTools } from "@/lib/ai/tools/business";
 import { createCalendarTools } from "@/lib/ai/tools/calendar";
 import { createKnowledgeTools } from "@/lib/ai/tools/knowledge";
 import { createOwnerNotifyTools } from "@/lib/ai/tools/owner-notify";
+import { skillTools } from "@/lib/ai/tools/skill-tools";
 import { createTimerTools } from "@/lib/ai/tools/timers";
 import { createTask, getUserTimeZone } from "@/lib/business/store";
 import type { VoiceCall } from "@/lib/db/schema";
+import { isDecisionsEnabled } from "@/lib/decisions/config";
+import { unifiedApprovalDecision } from "@/lib/decisions/unified";
+import { createApproval } from "@/lib/missions/store";
+import { classifyBackgroundTool } from "@/lib/policy/classify";
+import { actionIdempotencyKey } from "@/lib/policy/hash";
+import { withSkillGate } from "@/lib/skills/gate";
 import { scheduleTimer } from "@/lib/timers/service";
 import { appSlugsForCall } from "@/lib/voice/brief";
 import { guardCalendarWrites } from "@/lib/voice/calendar-guard";
@@ -226,9 +233,64 @@ async function callTools(call: VoiceCall): Promise<ToolSet> {
     appSlugsForCall(agent?.apps ?? [], call.brief)
   );
   const zone = (await getUserTimeZone(call.userId)) ?? "UTC";
-  const tools: ToolSet = guardCalendarWrites({
+  const raw = guardCalendarWrites({
     ...apps,
     ...nativeTools(call, zone),
+    ...skillTools,
+  });
+  const approved: ToolSet = {};
+  for (const [name, definition] of Object.entries(raw)) {
+    const original = definition as ToolSet[string] & {
+      execute?: (input: unknown, options: unknown) => Promise<unknown>;
+    };
+    if (!original.execute) {
+      approved[name] = definition;
+      continue;
+    }
+    approved[name] = {
+      ...original,
+      execute: async (input: unknown, options: unknown) => {
+        if (isDecisionsEnabled()) {
+          const action = classifyBackgroundTool(name, input);
+          const decision = await unifiedApprovalDecision({
+            action,
+            name,
+            payload: input,
+            userId: call.userId,
+            userRequest:
+              call.purpose ??
+              (call.brief ? JSON.stringify(call.brief).slice(0, 4000) : null),
+          });
+          if (!decision.allow) {
+            const approval = await createApproval({
+              action,
+              idempotencyKey: actionIdempotencyKey({
+                name,
+                payload: input,
+                scope: call.id,
+                surface: "event",
+              }),
+              missionId: null,
+              payload: { callId: call.id, input, toolName: name },
+              reason: decision.reason,
+              summary: `${name} on a call`,
+              userId: call.userId,
+            });
+            return {
+              approvalId: approval.id,
+              error: decision.reason,
+              note: "Queued for the owner's approval. Do not retry this action.",
+              status: "queued_for_approval",
+            };
+          }
+        }
+        return original.execute?.(input, options);
+      },
+    } as ToolSet[string];
+  }
+  const tools = withSkillGate(approved, {
+    scope: call.id,
+    userId: call.userId,
   });
   console.info("[voice] call tools ready", {
     appTools: Object.keys(apps).length,

@@ -25,8 +25,9 @@ Recall's own guidance is to listen for status webhooks rather than poll the bot.
    - `bot.call_ended`
    - `bot.done`
    - `bot.fatal`
-3. Copy the endpoint's signing secret (it starts with `whsec_`) into `RECALL_SVIX_WEBHOOK_SECRET` in the deployment environment, then redeploy.
-4. Keep `PUBLIC_API_BASE_URL` and `QSTASH_CURRENT_SIGNING_KEY` / `QSTASH_NEXT_SIGNING_KEY` set. The worker needs them.
+3. Copy the endpoint's signing secret (it starts with `whsec_`) into `RECALL_SVIX_WEBHOOK_SECRET` in the deployment environment, then redeploy. If that variable is empty, the route falls back to `RECALL_WORKSPACE_VERIFICATION_SECRET`.
+4. Set `RECALL_API_KEY`. `RECALL_REGION` defaults to `us-west-2`.
+5. Keep `PUBLIC_API_BASE_URL` and `QSTASH_CURRENT_SIGNING_KEY` / `QSTASH_NEXT_SIGNING_KEY` set. The worker needs them.
 
 If step 2 is missing, the Meetings page stays on "Joining" after the bot is in the call. Transcript words still arrive, and in that case the app now marks the meeting "Live" as soon as the first transcript words arrive, so the page does not stay stuck.
 
@@ -46,7 +47,8 @@ If step 2 is missing, the Meetings page stays on "Joining" after the bot is in t
 ## Transcript quality
 
 - Recall sends one word per entry. Words are joined with spaces, and punctuation is attached to the word before it (`lib/meetings/transcript.ts`).
-- Transcription uses Deepgram `nova-3` with the language hint `en`. The old `multi` hint mixed in words from other languages in English meetings. Change `MEETING_TRANSCRIPT_LANGUAGE` in `lib/meetings/recall.ts` if a meeting is in another language.
+- Transcription uses Deepgram `nova-3` with the language hint `en`. The old `multi` hint mixed in words from other languages in English meetings. `MEETING_TRANSCRIPT_LANGUAGE` is a constant in `lib/meetings/recall.ts`, not an environment variable. Change that constant if a meeting is in another language.
+- Meeting tools are served at `/api/meetings/tools/[meetingId]/[name]`. The in-meeting agent can call `knowledgeSearch` before stating a policy, price, or FAQ answer.
 - Transcripts saved before this fix still have words run together. They are not rewritten.
 
 ## Checking that it works

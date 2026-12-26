@@ -9,6 +9,10 @@ export const GUEST_TOOL_NAMES = [
   "editDocument",
   "updateDocument",
   "getWeather",
+  "find_skill",
+  "list_skills",
+  "load_skill",
+  "read_skill_resource",
 ] as const;
 
 // Adds findTools for signed-in users only. A guest's tools are fixed, so the finder

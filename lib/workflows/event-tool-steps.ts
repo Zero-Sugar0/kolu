@@ -37,14 +37,24 @@ import { runToolOnce } from "@/lib/workflows/tool-ledger";
 // The sandbox, browser, Forge and Reach tools load here, inside steps, because
 // their Node-only modules cannot be imported by the workflow file itself.
 // The app tools win on a name clash.
-async function eventTools(userId: string, chatId: string): Promise<ToolSet> {
-  const appTools = await buildEventTools({ chatId, userId });
+async function eventTools(
+  userId: string,
+  chatId: string,
+  userRequest?: string | null
+): Promise<ToolSet> {
+  const appTools = await buildEventTools({ chatId, userId, userRequest });
   const extras = await gateBackgroundTools(externalAgentTools(userId), {
     chatId,
     surface: "event",
     userId,
+    userRequest,
   });
-  return { ...extras, ...appTools };
+  const { skillTools } = await import("@/lib/ai/tools/skill-tools");
+  const { withSkillGate } = await import("@/lib/skills/gate");
+  return withSkillGate(
+    { ...skillTools, ...extras, ...appTools },
+    { chatId, scope: chatId, userId }
+  );
 }
 
 export async function resolveEventToolManifestStep({
@@ -87,10 +97,11 @@ export async function runEventToolStep(args: {
   toolName: string;
   toolCallId: string;
   input: unknown;
+  userRequest?: string | null;
 }): Promise<ToolStepResult> {
   "use step";
 
-  const tools = await eventTools(args.userId, args.chatId);
+  const tools = await eventTools(args.userId, args.chatId, args.userRequest);
   const tool = tools[args.toolName];
   if (!tool?.execute) {
     return {

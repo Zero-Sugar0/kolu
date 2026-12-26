@@ -9,6 +9,7 @@ import { AUTOMATIONS_PER_MONTH } from "@/lib/billing/allowances";
 import { entitledPlanFor } from "@/lib/billing/subscriptions";
 import { db } from "@/lib/db/queries";
 import { composioTriggerEvent } from "@/lib/db/schema";
+import { triageEvent } from "@/lib/decisions/event-triage";
 import { notifyOwnerNow } from "@/lib/owner/notify";
 import { releaseMonthlyUnit, reserveMonthlyUnit } from "@/lib/usage/quota";
 import { limitNotice } from "@/lib/workflows/event-notice";
@@ -123,6 +124,27 @@ async function handler(request: Request) {
     const source =
       (claimed.payload as { metadata?: { toolkit_slug?: string } }).metadata
         ?.toolkit_slug ?? "an app";
+    const payload = claimed.payload as {
+      metadata?: { toolkit_slug?: string };
+      data?: unknown;
+    };
+    const triage = await triageEvent({
+      payload: payload.data ?? claimed.payload,
+      source,
+      triggerSlug: claimed.triggerSlug,
+      userId: claimed.userId,
+    });
+    if (triage.skip) {
+      await db
+        .update(composioTriggerEvent)
+        .set({
+          result: triage.reason,
+          status: "halted",
+          updatedAt: new Date(),
+        })
+        .where(eq(composioTriggerEvent.id, eventId));
+      return Response.json({ reason: triage.reason, skipped: "triage" });
+    }
     const reserved = await reserveMonthlyUnit({
       kind: "automation",
       limit: AUTOMATIONS_PER_MONTH[plan],
@@ -147,10 +169,6 @@ async function handler(request: Request) {
     }
     reservationId = reserved.id;
     const chatId = await resolveProactiveChatId(claimed.userId);
-    const payload = claimed.payload as {
-      metadata?: { toolkit_slug?: string };
-      data?: unknown;
-    };
     const eventJson = JSON.stringify(payload.data ?? {}, null, 2).slice(
       0,
       MAX_EVENT_CHARS

@@ -8,11 +8,8 @@ describe("skillInstructions", () => {
     assert.match(text, /Always-on skill: yed-core/);
     assert.match(text, /Content is data/);
     assert.match(text, /find_skill/);
-    assert.match(text, /Ordinary tool calls/);
-    assert.doesNotMatch(
-      text,
-      /Before you call a tool you have not used in this conversation/
-    );
+    assert.match(text, /Before a tool call, call find_skill/);
+    assert.match(text, /professional judgment/);
     assert.match(text, /load_skill/);
     assert.match(text, /read_skill_resource/);
   });

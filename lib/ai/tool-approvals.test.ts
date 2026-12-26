@@ -35,7 +35,10 @@ describe("approval wiring", () => {
   ]) {
     it(`${file} uses toolApprovalRules`, () => {
       const source = readFileSync(join(process.cwd(), file), "utf8");
-      assert.match(source, /toolApproval:\s*toolApprovalRules/);
+      assert.match(
+        source,
+        /toolApproval:\s*(toolApprovalRules|toolApprovalRulesFor|durableToolApprovalRules)/
+      );
       assert.doesNotMatch(source, /toolApproval:\s*chuskyApprovalRules/);
     });
   }

@@ -5,9 +5,12 @@ import { eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import { getAppsAgentTools } from "@/lib/ai/tools/apps";
 import { createKnowledgeTools } from "@/lib/ai/tools/knowledge";
+import { skillTools } from "@/lib/ai/tools/skill-tools";
 import { createTask } from "@/lib/business/store";
 import { db } from "@/lib/db/queries";
 import { meeting } from "@/lib/db/schema";
+import { isDecisionsEnabled } from "@/lib/decisions/config";
+import { unifiedApprovalDecision } from "@/lib/decisions/unified";
 import { leaveMeeting, sendMeetingMessage } from "@/lib/meetings/recall";
 import {
   argsKey,
@@ -16,6 +19,10 @@ import {
   isMutatingTool,
   summarizeResult,
 } from "@/lib/meetings/think-actions";
+import { createApproval } from "@/lib/missions/store";
+import { classifyBackgroundTool } from "@/lib/policy/classify";
+import { actionIdempotencyKey } from "@/lib/policy/hash";
+import { withSkillGate } from "@/lib/skills/gate";
 import { guardCalendarWrites } from "@/lib/voice/calendar-guard";
 import { getBusinessFacts } from "@/lib/voice/store";
 
@@ -23,6 +30,28 @@ import { getBusinessFacts } from "@/lib/voice/store";
 // meeting's own chat and leave, and only the connected apps the meeting's agent
 // was given. A meeting with no agent gets no app tools (an empty list), never
 // every connected app.
+async function meetingRequest(meetingId: string): Promise<string> {
+  const [row] = await db
+    .select({
+      meetingUrl: meeting.meetingUrl,
+      transcript: meeting.transcript,
+    })
+    .from(meeting)
+    .where(eq(meeting.id, meetingId))
+    .limit(1);
+  if (!row) {
+    return `Meeting ${meetingId}`;
+  }
+  const recent = row.transcript
+    .slice(-8)
+    .map((line) => `${line.speaker}: ${line.text}`)
+    .join("\n");
+  return [`Meeting ${row.meetingUrl}`, recent]
+    .filter(Boolean)
+    .join("\n")
+    .slice(0, 4000);
+}
+
 export async function meetingThinkTools(
   userId: string,
   meetingId: string,
@@ -74,7 +103,62 @@ export async function meetingThinkTools(
       inputSchema: z.object({ message: z.string().min(1).max(2000) }),
     }),
   };
-  return recordActions(guardCalendarWrites(tools), meetingId);
+  const raw = { ...tools, ...skillTools };
+  const approved: ToolSet = {};
+  for (const [name, definition] of Object.entries(raw)) {
+    const original = definition as ToolSet[string] & {
+      execute?: (input: unknown, options: unknown) => Promise<unknown>;
+    };
+    if (!original.execute) {
+      approved[name] = definition;
+      continue;
+    }
+    approved[name] = {
+      ...original,
+      execute: async (input: unknown, options: unknown) => {
+        if (isDecisionsEnabled()) {
+          const action = classifyBackgroundTool(name, input);
+          const decision = await unifiedApprovalDecision({
+            action,
+            name,
+            payload: input,
+            userId,
+            userRequest: await meetingRequest(meetingId),
+          });
+          if (!decision.allow) {
+            const approval = await createApproval({
+              action,
+              idempotencyKey: actionIdempotencyKey({
+                name,
+                payload: input,
+                scope: meetingId,
+                surface: "event",
+              }),
+              missionId: null,
+              payload: { input, meetingId, toolName: name },
+              reason: decision.reason,
+              summary: `${name} in a meeting`,
+              userId,
+            });
+            return {
+              approvalId: approval.id,
+              error: decision.reason,
+              note: "Queued for the owner's approval. Do not retry this action.",
+              status: "queued_for_approval",
+            };
+          }
+        }
+        return original.execute?.(input, options);
+      },
+    } as ToolSet[string];
+  }
+  return recordActions(
+    withSkillGate(guardCalendarWrites(approved), {
+      scope: meetingId,
+      userId,
+    }),
+    meetingId
+  );
 }
 
 async function loadActions(meetingId: string) {

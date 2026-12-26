@@ -1,0 +1,72 @@
+# Tools and Composio
+
+## Tool registry and pool
+
+Signed-in chat builds tools in [`lib/ai/chat-tools.ts`](../lib/ai/chat-tools.ts). The model does not receive every schema on every step. [`lib/ai/tool-pool.ts`](../lib/ai/tool-pool.ts) keeps always-on tools plus recently loaded tools, capped at 120 active tools.
+
+`findTools` searches by keyword or exact name. Skill tools `find_skill`, `list_skills`, `load_skill`, and `read_skill_resource` are always on.
+
+Guests can use document tools and `getWeather` only.
+
+## Chat approvals
+
+When decisions are off, purchases and outbound calls wait for the owner. When decisions are on, every mutating chat tool, including Composio, follows the owner's approval mode. A `COMPOSIO_MULTI_EXECUTE_TOOL` batch needs the skill for each inner app. The chat approval check also sends the current user request to Jev:
+
+- `chusky_buy` when `confirm === true`
+- `chusky_pay_arm`
+- `chusky_pay_confirm_order`
+- `callPlace` (30-minute approval window in `lib/ai/tool-approvals.ts`)
+
+See [decisions.md](decisions.md).
+
+## Composio
+
+Yed uses Composio Platform (`@composio/core`, `@composio/vercel`) so each business can connect its own apps.
+
+| Piece | Path |
+| --- | --- |
+| Agent tools | `lib/ai/tools/apps.ts` |
+| Apps UI and service | `lib/apps.ts` |
+| Triggers and webhook URL | `lib/app-events.ts` |
+| Error taxonomy | `lib/composio/errors.ts` |
+| Write verification | `lib/composio/verify-write.ts` |
+| Webhook | `app/api/webhooks/composio` |
+
+Set `COMPOSIO_API_KEY`. Leave it empty to turn apps tools off.
+
+The agent searches for an action instead of using a hand-written tool per app. Guests do not get apps tools.
+
+Error kinds: `oauth`, `rate-limit`, `transient`, `permission`, `malformed`, `quota`, `unknown`. Each result includes guidance and whether a retry is reasonable.
+
+Triggers are verified, stored, and queued. See [events.md](events.md). `PUBLIC_API_BASE_URL` (or the Vercel production host) must be a public HTTPS origin so Composio can deliver webhooks.
+
+The `.claude/skills/composio` and `.agents/skills/composio` trees are Cursor/Claude routing skills for working with Composio as a product. They are not the runtime wiring. `skills-lock.json` pins that external skill. App skills live in `.yed/skills`.
+
+## Forge and Reach
+
+Lead and enrichment departments spend catalog credit. Neither catalog is a separate subscription.
+
+| Catalog | Enable | Default base |
+| --- | --- | --- |
+| Forge | `FORGE_API_KEY` | `https://treg.to` (`FORGE_BASE_URL`, optional `FORGE_ORG`) |
+| Reach | `REACH_API_KEY` | `https://api.monid.ai` (`REACH_BASE_URL`) |
+
+Forge tools: `lib/ai/tools/forge.ts`, `lib/ai/tools/forge-routed.ts`. Reach tools: `lib/ai/tools/reach.ts`. Research agents do not receive these tools.
+
+## Browser tools
+
+[`lib/ai/tools/chuskybrowser/`](../lib/ai/tools/chuskybrowser/) wraps the chuskybrowser API. Enable with `CHUSKYBROWSER_API_KEY`.
+
+Yed binds the browser owner from the signed-in session (`runAsChuskyUser`). `CHUSKY_AGENT_USER_ID` is not read. Purchase tools wait for approval. The nested [README](../lib/ai/tools/chuskybrowser/README.md) is the upstream package guide; the Yed note at the top of that file overrides the standalone install steps.
+
+## Computer tools
+
+Sandbox and desktop tools live in `lib/ai/tools/sandbox.ts` and `lib/ai/tools/computer.ts`. Provider setup is in the root README.
+
+## Tests
+
+```bash
+pnpm test:tools
+pnpm test:composio
+pnpm test:computer
+```

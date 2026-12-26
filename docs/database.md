@@ -1,0 +1,40 @@
+# Database
+
+PostgreSQL via Drizzle ORM.
+
+| Path | Role |
+| --- | --- |
+| [`lib/db/schema.ts`](../lib/db/schema.ts) | Schema |
+| [`lib/db/queries.ts`](../lib/db/queries.ts) | Shared accessor |
+| [`lib/db/migrate.ts`](../lib/db/migrate.ts) | Migrator |
+| [`lib/db/migrations/`](../lib/db/migrations/) | SQL and `meta/` snapshots |
+| [`drizzle.config.ts`](../drizzle.config.ts) | Kit config; reads `POSTGRES_URL` from `.env.local` |
+
+## Commands
+
+```bash
+pnpm db:generate   # drizzle-kit generate
+pnpm db:migrate    # apply lib/db/migrations
+pnpm db:check      # drizzle-kit check
+pnpm db:studio
+```
+
+`pnpm build` runs `tsx lib/db/migrate` before `next build`. If `POSTGRES_URL` is unset, the migrator prints a skip and exits 0 so a build without a database can still typecheck. A real deploy needs the URL.
+
+`pnpm db:migrate` uses `npx tsx lib/db/migrate.ts`. `pnpm build` uses `tsx lib/db/migrate`.
+
+## Add a migration
+
+1. Edit `lib/db/schema.ts`.
+2. Run `pnpm db:generate`. Do not hand-write SQL unless you are repairing a known snapshot gap.
+3. Commit the new `lib/db/migrations/00NN_*.sql` and the `meta/` files.
+4. Run `pnpm db:check`.
+5. Apply locally with `pnpm db:migrate`.
+
+The latest migration on this tree is `0071` (`SkillLoad`). `0070_decisions_approval` added `User.approvalMode` and `DecisionLog`. See [decisions.md](decisions.md) and [skills.md](skills.md).
+
+Mission docs that say "do not run migrations locally" are outdated. Local setup uses `pnpm db:migrate`.
+
+## Tests
+
+Many unit tests skip database cases when `POSTGRES_URL` is unset. CI can run mission and autopilot database tests when the matching secrets are present. Never point those tests at production.

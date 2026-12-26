@@ -13,6 +13,7 @@ The main agent hands work to a department with `delegate`. A manager can hand a 
 | Enrichment | Fills in and verifies email, phone, and profile with Forge and Reach | Sends the email, places the call |
 | Coding | Terminal, project files, processes, desktop. The machine runs without asking | Forge, Reach, calls, meetings |
 | Communication | Places a named call. Joins a meeting and talks live | Invents a number or a meeting link. Promises a price it was not given |
+| Sales, marketing, support | Additional department fleets in `lib/ai/subagents/departments.ts` | Tools outside that department's pool |
 
 Forge and Reach bill included credits. Reach is 4,300+ endpoints. Forge chooses the provider and falls back. Neither is a subscription the owner buys beside Yed. The cost cap on a catalog call (default $0.50, hard max $5) is the spend guard. The department does not ask before a lookup inside that cap.
 
@@ -24,10 +25,10 @@ The computer is the agent's. Coding, and the main agent, may create files, run c
 
 What should still wait:
 
-- A card payment. Already waits for approval.
+- A card payment. Already waits for approval unless the owner's approval mode is `auto` and the injection guard is clear. See [decisions.md](../decisions.md).
 - Deleting the owner's memory or knowledge. Already waits.
 - A call or a meeting with no named person or link. The communication department is instructed not to invent one. Do not weaken that.
-- A mission that sends email, books, or commits terms with nobody watching. Those wait for the owner until they turn auto-approve on. Payments and deletions always ask. Do not put that ask on the computer.
+- A mission that sends email, books, or commits terms with nobody watching. Those wait for the owner until they turn auto-approve on. In `approve_for_me`, payments and deletions still ask. Do not put that ask on the computer.
 
 ## What is already built
 
@@ -35,6 +36,7 @@ What should still wait:
 - The daily check reviews the owner's tasks with a fixed tool list and messages the owner only when something needs them.
 - Missions run on their own between chats, with a state machine and an approval queue for the actions that must wait.
 - Durable chat is the production default. Each model call and each tool call is its own step. Set `DURABLE_CHAT=0` to opt out.
+- System 1 decisions can pre-load a skill, triage events, and apply the owner's approval mode (`always_ask`, `approve_for_me`, `auto`). See [decisions.md](../decisions.md). Payments and deletions still wait in `approve_for_me`. `auto` keeps the injection guard and does not apply that critical blocklist.
 
 ## Still open
 

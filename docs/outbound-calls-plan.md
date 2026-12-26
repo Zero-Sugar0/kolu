@@ -1,5 +1,7 @@
 # Outbound calls: plan
 
+> **Historical.** This is the original outbound-calls plan. The feature is on `main`. Current rules, including the owner time zone and the Calls page, are in [voice-calls.md](voice-calls.md). The callee-timezone design below was not implemented.
+
 Status: built on `feat/outbound-calls`. Not yet live-tested with Twilio.
 
 What is built: the brief, the policy (hours, caps, do-not-call), the shared

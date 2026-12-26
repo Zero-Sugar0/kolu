@@ -15,6 +15,7 @@ import { repairInvalidToolInput } from "@/lib/ai/tool-repair";
 import { getAppsAgentTools } from "@/lib/ai/tools/apps";
 import { skillTools } from "@/lib/ai/tools/skill-tools";
 import { entitledPlanFor } from "@/lib/billing/subscriptions";
+import { withRoutedSkill } from "@/lib/decisions/skill-router";
 import { nativeMissionTools } from "@/lib/missions/native-tools";
 import { gateBackgroundTools } from "@/lib/policy/gate";
 import { RECIPES } from "@/lib/recipes/catalog";
@@ -35,7 +36,8 @@ const RECIPE_INSTRUCTIONS = `You are Yed running an installed business recipe. F
 
 export async function recipeTools(
   userId: string,
-  recipeRunId: string
+  recipeRunId: string,
+  userRequest?: string | null
 ): Promise<ToolSet> {
   const tools: ToolSet = withToolFinder({
     ...nativeMissionTools(userId, "UTC"),
@@ -47,6 +49,7 @@ export async function recipeTools(
     recipeRunId,
     surface: "recipe",
     userId,
+    userRequest,
   });
 }
 
@@ -104,9 +107,17 @@ export async function executeRecipeRun(runId: string): Promise<{
   });
 
   try {
-    const tools = await recipeTools(run.userId, run.id);
+    const tools = await recipeTools(
+      run.userId,
+      run.id,
+      buildRecipePrompt(recipe)
+    );
     const result = await generateText({
-      instructions: `${RECIPE_INSTRUCTIONS}\n\n${skillInstructions()}\n\n${await loadAgentContext(run.userId, new Date())}`,
+      instructions: await withRoutedSkill(
+        `${RECIPE_INSTRUCTIONS}\n\n${skillInstructions()}\n\n${await loadAgentContext(run.userId, new Date())}`,
+        buildRecipePrompt(recipe),
+        { userId: run.userId }
+      ),
       model: getLanguageModel(unattendedModelId()),
       prepareStep: poolPrepareStep(tools),
       prompt: [

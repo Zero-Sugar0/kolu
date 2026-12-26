@@ -30,10 +30,13 @@ import { createMeetingTools } from "@/lib/ai/tools/meetings";
 import { createMemoryFileTools } from "@/lib/ai/tools/memory-files";
 import { createReachTools } from "@/lib/ai/tools/reach";
 import { createReportTools } from "@/lib/ai/tools/report";
+import { skillTools } from "@/lib/ai/tools/skill-tools";
 import { createTimerTools } from "@/lib/ai/tools/timers";
 import { createVoiceCallTools } from "@/lib/ai/tools/voice-calls";
 import { createWebTools } from "@/lib/ai/tools/web";
 import { withStoredFileRefs } from "@/lib/files/body-files";
+import { skillInstructions } from "@/lib/skills/catalog";
+import { withSkillGate } from "@/lib/skills/gate";
 import { tinyfishEnabled } from "@/lib/tinyfish/client";
 
 export type SubagentProviderOptions = NonNullable<
@@ -170,9 +173,25 @@ function modelFor(deps: AgentDeps) {
 function toolsFor(spec: AgentSpec, deps: AgentDeps): ToolSet {
   const tools = withStoredFileRefs(baseToolsFor(spec, deps), deps.userId);
   // Research, lead and enrichment work counts and matches rows, so they all get the calculator.
-  return ["research", "lead", "enrichment"].includes(spec.department)
-    ? { ...tools, calculate: calculateTool }
-    : tools;
+  const withSkills = {
+    ...tools,
+    ...skillTools,
+    ...(["research", "lead", "enrichment"].includes(spec.department)
+      ? { calculate: calculateTool }
+      : {}),
+  };
+  const approved = Object.fromEntries(
+    Object.entries(withSkills).map(([name, definition]) => [
+      name,
+      name in skillTools
+        ? definition
+        : gateEventTool(deps.userId, deps.chatId ?? null, name, definition),
+    ])
+  );
+  return withSkillGate(approved, {
+    scope: deps.chatId ?? deps.userId,
+    userId: deps.userId,
+  });
 }
 
 function baseToolsFor(spec: AgentSpec, deps: AgentDeps): ToolSet {
@@ -189,7 +208,7 @@ function baseToolsFor(spec: AgentSpec, deps: AgentDeps): ToolSet {
 export function createSpecialistAgent(spec: AgentSpec, deps: AgentDeps) {
   return new ToolLoopAgent({
     id: spec.name,
-    instructions: spec.instructions,
+    instructions: `${spec.instructions}\n\n${skillInstructions()}`,
     model: modelFor(deps),
     providerOptions: deps.providerOptions,
     stopWhen: isStepCount(spec.maxSteps),
@@ -230,7 +249,7 @@ export function createAskSpecialistTool(
 export function createManagerAgent(deps: AgentDeps, spec: AgentSpec = MANAGER) {
   return new ToolLoopAgent({
     id: spec.name,
-    instructions: spec.instructions,
+    instructions: `${spec.instructions}\n\n${skillInstructions()}`,
     model: modelFor(deps),
     providerOptions: deps.providerOptions,
     stopWhen: isStepCount(spec.maxSteps),

@@ -21,8 +21,9 @@ finish these items and remove them from this list.
 - **Governing law.** The Terms use "the place where Yed is operated". Replace
   this with a named jurisdiction and courts once the company is registered.
 - **Analytics.** The Privacy Policy says only session cookies are set and no
-  advertising trackers are used. If any analytics tool is added, update the
-  Cookies section.
+  advertising trackers are used. The app currently loads Vercel Analytics
+  (`@vercel/analytics` in `app/layout.tsx`). Update the Cookies section, or
+  remove Analytics, before treating the policy as final.
 
 ## Already decided
 

@@ -32,7 +32,7 @@ brain, greeting, rules, transfer number).
 - The price shown is Twilio's monthly price for a US local number, plus
   `VOICE_NUMBER_MARKUP_CENTS` (default 25 cents). If Twilio's price cannot be
   read, $1.15 is used.
-- Buying a number records the price. Charging the business is not built yet.
+- Each plan includes one number. Extra numbers are billed monthly at the number price plus `EXTRA_NUMBER_FEE_CENTS` (25) in `lib/voice/number-rules.ts`. See `lib/voice/number-billing.ts` and the Polar meter `yed.extra_number_cents`. The displayed buy price uses `VOICE_NUMBER_MARKUP_CENTS`.
 - If a number cannot be recorded after it is bought, Yed releases it.
 
 ## Agents
@@ -46,7 +46,9 @@ brain, greeting, rules, transfer number).
 - Transfer and end-of-call are deferred until the turn is confirmed, so a
   caller who keeps talking does not hang up by accident.
 - The prompt is built from the business description, the may and must-not
-  rules, the caller's number and the current time.
+  rules, the caller's number and the current time. The agent searches the
+  knowledge base with `knowledgeSearch` before stating a policy, price, hours
+  rule, or FAQ answer.
 - The agent can take messages (saved on the call and posted to the owner's
   preferred channel), transfer to the owner's number, and end the call.
 
@@ -66,20 +68,25 @@ brain, greeting, rules, transfer number).
 - Do-not-call numbers: `/api/voice/do-not-call`. The bridge does not yet end a
   call when a callee says "stop calling"; the agent notes it and ends the call.
 
+## Billing and usage
+
+- Call minutes are recorded (`lib/voice/charge.ts`) and minutes past the plan allowance are sent to Polar as `yed.call_minutes`.
+- Extra numbers are billed as described above.
+- The older "billing is not built" notes in [outbound-calls-plan.md](outbound-calls-plan.md) are historical.
+
 ## Not built yet
 
-- Billing for numbers and call minutes.
 - Call recording and the disclosure a caller may need.
 - Call summaries. The transcript and messages are stored, not summarised.
 - App tools on calls (email, calendar). Calls only take messages and transfer.
 - Deleting an agent.
-- Recording, billing for outbound minutes, voicemail, and retries.
+- Voicemail and retries.
 - Live tests against Twilio and Deepgram. The bridge's Twilio signature check
   matches Twilio's documented sample, but no call has been placed yet.
 
 ## Limits
 
-- Pending calls are held in Kolu's database, not in the bridge. A bridge
+- Pending calls are held in Yed's database, not in the bridge. A bridge
   instance claims a call once, when its media stream opens, so the bridge can run
   on more than one instance. Each live call stays on the instance that took it.
 - A Vercel request takes at most 300 seconds on Hobby. Every voice route is

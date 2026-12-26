@@ -28,7 +28,8 @@ Set these per environment in Vercel. Do not copy values into this file.
 
 - Plans: Starter, Growth, Business (monthly, one product each per environment).
 - Test plan: $1/month, production only, temporary. Product `c2a03d1b-8a31-47a0-807e-7a89d363f177`.
-- Meters: `yed.call_minutes`, `yed.meeting_minutes`, `yed.browser_minutes`. Each sums the `minutes` property of its events.
+- Plan list prices in code: Starter $299, Growth $699, Business $1,999 (`lib/billing/plans.ts`).
+- Meters: `yed.call_minutes`, `yed.meeting_minutes`, `yed.browser_minutes`, `yed.catalog_overage_cents`, and `yed.extra_number_cents` (`lib/billing/overage.ts`). Minute meters sum the `minutes` property. The cent meters report catalog and extra-number overage.
 
 ## Webhook
 
@@ -56,6 +57,8 @@ Minutes past a plan's included amount are sent to Polar as events:
 - `yed.call_minutes` for calls past the included call minutes
 - `yed.meeting_minutes` for meeting time past the included hours
 - `yed.browser_minutes` for browser time past the included hours, charged at $0.10 an hour ($0.10 / 60 per minute)
+- `yed.catalog_overage_cents` for catalog spend past the included credit
+- `yed.extra_number_cents` for phone numbers past the one included number
 
 Only owners with an active plan are billed. A failed report is logged and does not fail the call, meeting or browser action.
 

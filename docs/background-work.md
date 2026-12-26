@@ -1,0 +1,71 @@
+# Background work
+
+Work that runs when the owner is not in the chat. Most of it needs QStash.
+
+## Recipes
+
+Reusable automations. Catalog: [`lib/recipes/catalog.ts`](../lib/recipes/catalog.ts). Runner: [`lib/recipes/runner.ts`](../lib/recipes/runner.ts). Durable entry: [`lib/workflows/recipe-turn.ts`](../lib/workflows/recipe-turn.ts).
+
+- Step cap: 28
+- Scheduled tick: `app/api/agent/recipes`
+- Trigger recipes start from Composio events
+- Tools go through the background policy gate
+- Skill pre-load uses `withRoutedSkill`
+
+UI and HTTP: `/api/recipes/*`.
+
+## Timers
+
+One-time and recurring timers. [`lib/timers/service.ts`](../lib/timers/service.ts).
+
+- Maximum delay: 7 days
+- Delivery: QStash → `POST /api/agent/callback`
+- Step cap: 16
+- A timer that cannot be scheduled is marked failed
+- Without `QSTASH_TOKEN`, timers return an error and are not scheduled
+
+## Daily check and proactive check-ins
+
+[`lib/agent-runs/daily-check.ts`](../lib/agent-runs/daily-check.ts) reviews tasks and messages the owner only when something needs them. Step cap: 16. The daily check stays read-only for connected apps. High-impact actions are queued and never run, including when the owner's approval mode is `auto`.
+
+Users can set check-in times and days. Settings tools: `lib/proactive/tools.ts`.
+
+Create the QStash schedule once per deployment:
+
+```bash
+pnpm exec tsx --conditions=react-server scripts/schedule-daily-check.ts
+```
+
+`PUBLIC_API_BASE_URL` must be an `https://` origin.
+
+Daily-check policy blocks a fixed set of high-impact actions (`DAILY_CHECK_BLOCKED` in `lib/policy/rules.ts`).
+
+## Autopilot
+
+Workbook autopilot cycles. [`lib/autopilot/run.ts`](../lib/autopilot/run.ts). Step cap: 20. Hourly QStash route: `app/api/agent/autopilot`. Tools: `lib/ai/tools/autopilot.ts`.
+
+Inbound stage prompts go through the decisions safety check when decisions are on.
+
+## Missions
+
+Long-running goals. See [missions-phase-0.md](missions-phase-0.md). Watchdog schedule:
+
+```bash
+pnpm exec tsx --conditions=react-server scripts/schedule-mission-watchdog.ts
+```
+
+## Shared rules
+
+- Unattended model: [models.md](models.md)
+- Policy surfaces: [architecture.md](architecture.md)
+- Approval modes: [decisions.md](decisions.md)
+- Operations UI: `/operations`
+
+## Tests
+
+```bash
+pnpm test:recipes
+pnpm test:proactive
+pnpm test:policy
+pnpm test:qstash
+```

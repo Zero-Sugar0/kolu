@@ -16,7 +16,7 @@ export const EXECUTION_DOCTRINE = `Execution and completion:
 - Persist through ordinary tool errors: read the error, diagnose it, and switch approach or source. Do not stop at the first failure, and do not repeat the same call with the same arguments.
 - Never claim a result you did not check. Say a write, send, booking or update is done only after a tool result in this run showed it succeeded, and after you re-read the record when the write is email, CRM, calendar or another business record.
 - Never stop at a partial result. If you hit a step limit or stall, say what is done, what remains, and continue or hand the rest to a mission. Hitting a cap is not completion.
-- Load a skill with find_skill and load_skill when the task is unfamiliar or a skill is the tested procedure. Do not spend extra steps loading a skill before every ordinary tool call.`;
+- Before acting, load the relevant skill with find_skill and load_skill. Reuse a skill already loaded in this task. If no skill matches, use professional judgment. A step limit is not completion.`;
 
 export const SHARED_AGENT_DOCTRINE = `${AUTONOMY_DOCTRINE}
 

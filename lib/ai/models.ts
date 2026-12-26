@@ -217,6 +217,13 @@ export const chatModels: ChatModel[] = [
     tier: "mid",
   },
   {
+    description: "Fast, low-cost model from Moonshot",
+    id: "moonshotai/kimi-k3.2-flash",
+    name: "Kimi K3.2 Flash",
+    provider: "moonshotai",
+    tier: "cheap",
+  },
+  {
     description: "Has vision and reasoning and tool calling",
     id: "moonshotai/kimi-k3.1-pro",
     name: "Kimi K3.1 Pro",

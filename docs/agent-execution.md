@@ -1,0 +1,85 @@
+# Agent execution
+
+This page is the developer guide for how a turn runs. Product behavior for departments is also summarized in [design/autonomy.md](design/autonomy.md).
+
+## Chat path
+
+Entry: [`app/(chat)/api/chat/route.ts`](<../app/(chat)/api/chat/route.ts>). `maxDuration` is 300 seconds.
+
+1. Authenticate and check plan, model, and credits.
+2. Build tools for the signed-in user. Guests get a small fixed set and no `findTools`.
+3. Optionally pre-load a skill with `withRoutedSkill`.
+4. If [`isDurableChatEnabled()`](../lib/workflows/durable-flag.ts) is true and the model supports tools, start `durableChatTurn`. Otherwise stream inline.
+
+Durable chat is on unless `DURABLE_CHAT=0`.
+
+### Durable chat
+
+[`lib/workflows/chat-turn.ts`](../lib/workflows/chat-turn.ts) is a `"use workflow"` function. Each model call and each tool call is a step.
+
+- Step budget: `durableChatMaxSteps()`, default 48, override `DURABLE_CHAT_MAX_STEPS`.
+- The inline path uses the same budget so opting out does not shorten the loop.
+- Credits are checked before a model step and charged after it succeeds (`lib/workflows/credit-steps.ts`).
+- The turn stops on the step cap, `askQuestionnaire`, or a stall (`stallStopWhen`).
+- When decisions are on, `durableToolApprovalRules` applies the owner's approval mode to every mutating tool on the turn, including Composio, and passes the latest user text into that check. When decisions are off, only purchases and `callPlace` wait.
+- The browser reconnects with the workflow run id header `x-workflow-run-id`.
+- Stop cancels the server run.
+
+Known limit: department (`delegate`) work runs inside one parent step, so a long sub-agent task can hit that step's time limit. Title and some status updates are not resent on reconnect.
+
+### Inline chat
+
+Used when durable chat is off. `streamText` still uses `durableChatMaxSteps()`. Approvals use `toolApprovalRulesFor`.
+
+## Step budgets
+
+From [`lib/ai/budgets.ts`](../lib/ai/budgets.ts):
+
+| Surface | Cap |
+| --- | --- |
+| Chat and channel | 48 (`CHAT_MAX_STEPS`; durable chat also reads `DURABLE_CHAT_MAX_STEPS`) |
+| Event | 40 |
+| Recipe | 28 |
+| Timer | 16 |
+| Daily check | 16 |
+| Autopilot | 20 (`AUTOPILOT_MAX_STEPS` in `lib/autopilot/run.ts`) |
+| Mission cycle | 60 |
+| Communication specialist / manager | 16 |
+
+When a loop hits a cap or stalls, the reply records what finished and what remains. It does not claim the work completed. An unfinished event can hand off to a mission.
+
+Legacy inline channel turns still use the `CHAT_MAX_STEPS` constant. Durable channel turns use `durableChatMaxSteps()`.
+
+## Tool pool
+
+The gateway refuses more than 128 tools. The active list stays at `GATEWAY_TOOL_LIMIT` (120) so there is headroom.
+
+- Always-on tools are never dropped. The list is `ALWAYS_ON_TOOLS` in [`lib/ai/tool-pool.ts`](../lib/ai/tool-pool.ts), plus names starting with `COMPOSIO_`.
+- `findTools` loads up to 12 matches. Exact names load every match.
+- Loaded names are recovered from earlier `findTools` results in the history.
+- `findTools` is also used on events, missions, and recipes.
+
+Guests do not get `findTools`. See [`lib/ai/guest-tools.ts`](../lib/ai/guest-tools.ts).
+
+## Sub-agents
+
+`delegate` hands work to a department in [`lib/ai/subagents/departments.ts`](../lib/ai/subagents/departments.ts). Departments: `research`, `lead`, `enrichment`, `coding`, `communication`, `sales`, `marketing`, `support`.
+
+A manager can ask specialists in its own department. It cannot hand work to another department. Research does not get Forge or Reach.
+
+## Unattended loops
+
+Events, recipes, timers, daily check, autopilot, and channel unattended bits use `unattendedModelId()`. Default: GPT-6 Luna. The free Nemotron model is for titles and tests, not the production default.
+
+## Prompt layout
+
+Static instructions and always-on skills come first. Geo, the memory-file list, and the current time come last so the prefix can cache. Skill lookup is not required before every ordinary tool call. See [`lib/skills/catalog.ts`](../lib/skills/catalog.ts).
+
+## Related docs
+
+- [Decisions](decisions.md)
+- [Tools and Composio](tools-and-composio.md)
+- [Skills](skills.md)
+- [Events](events.md)
+- [Missions](missions-phase-0.md)
+- [Background work](background-work.md)

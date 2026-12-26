@@ -1,5 +1,7 @@
 # chuskybrowser tools for the Vercel AI SDK
 
+> **Yed wiring.** In this repository the tools are already installed under `lib/ai/tools/chuskybrowser/`. Enable them with `CHUSKYBROWSER_API_KEY`. The signed-in user is bound per request with `runAsChuskyUser`; `CHUSKY_AGENT_USER_ID` is not read. The app uses AI SDK 7. Purchase tools wait for approval unless the owner's decisions approval mode lifts that wait. See [docs/tools-and-composio.md](../../../../docs/tools-and-composio.md) and [docs/decisions.md](../../../../docs/decisions.md). The rest of this file is the upstream package guide.
+
 This package gives an AI SDK agent 43 browser tools. Each tool maps to one chuskybrowser API route. You pass them to `generateText` or `streamText`, and the model can open tabs, read pages, click, type, sign in through a human handoff, and buy with a card.
 
 Read this whole file before you give the tools to an agent. The purchase tools spend real money.

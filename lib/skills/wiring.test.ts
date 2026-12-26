@@ -11,6 +11,9 @@ const SKIP = new Set([
   "lib/skills/catalog.ts",
   // The system prompt is built for chat, and chat gets the skill tools from buildChatTools (below).
   "lib/ai/prompts.ts",
+  // The durable event workflow only writes the skill instructions. The skill
+  // tools are attached inside the event tool step, which can load Node modules.
+  "lib/workflows/event-turn.ts",
 ]);
 
 function files(dir: string, out: string[] = []): string[] {
@@ -65,6 +68,14 @@ describe("skill wiring", () => {
     for (const name of ["find_skill", "load_skill", "read_skill_resource"]) {
       assert.ok(chat.includes(name), `chat tools are missing ${name}`);
     }
+  });
+
+  it("the durable event tool step includes the skill tools", () => {
+    const source = readFileSync(
+      join(root, "lib", "workflows", "event-tool-steps.ts"),
+      "utf8"
+    );
+    assert.match(source, /skillTools/);
   });
 
   it("the shared skill tool set includes find, load and read", () => {

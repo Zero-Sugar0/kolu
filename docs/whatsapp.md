@@ -16,11 +16,12 @@ business number, just as on iMessage, Slack and Telegram.
 3. Choose a random string for `WHATSAPP_VERIFY_TOKEN`.
 4. Set `WHATSAPP_BUSINESS_NUMBER` to the business number people will message.
    Yed shows it on the Channels page.
-5. Deploy, then in Meta under WhatsApp → Configuration set the callback URL to
+5. Set `REDIS_URL`. The WhatsApp webhook returns 503 without it.
+6. Deploy, then in Meta under WhatsApp → Configuration set the callback URL to
    `<PUBLIC_API_BASE_URL>/api/webhooks/whatsapp`, set the verify token to
    `WHATSAPP_VERIFY_TOKEN`, and subscribe to the `messages` and `user_id_update`
    webhook fields.
-6. Optional, for updates outside the 24-hour window: create a utility template in
+7. Optional, for updates outside the 24-hour window: create a utility template in
    WhatsApp Manager with one body variable, wait for approval, and set
    `WHATSAPP_UPDATE_TEMPLATE` to its name (and `WHATSAPP_UPDATE_TEMPLATE_LANGUAGE`
    if it is not English). Without it, an update to a person whose 24-hour window

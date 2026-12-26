@@ -2,11 +2,14 @@
 
 Yed uses the Chat SDK webhook adapters. A linking code is only the final pairing step: the provider must first deliver the direct message to Yed's webhook.
 
+WhatsApp and iMessage use the same Redis state and linking flow. Their provider setup is in [whatsapp.md](whatsapp.md) and [imessage-photon.md](imessage-photon.md).
+
 ## Shared deployment configuration
 
 Set these server-side environment variables on the same deployment that serves Yed:
 
-- `REDIS_URL`: required by the Chat SDK state adapter for both channels.
+- `REDIS_URL`: required by the Chat SDK state adapter for Slack, Telegram, WhatsApp, and iMessage. A missing value makes the webhook return 503.
+- `CHANNEL_TRANSCRIPTION_MODEL`: optional. Voice notes use `microsoft/mai-transcribe-2.5` unless this names another AI Gateway transcription model. Set `off` to leave voice notes unread.
 - `PUBLIC_API_BASE_URL`: the public HTTPS origin of the production app, with no trailing slash. Example: `https://yed.example.com`. On Vercel, Yed can fall back to `VERCEL_PROJECT_PRODUCTION_URL`, but setting this explicitly avoids pointing a provider at the wrong deployment.
 
 Redeploy after changing environment variables. Do not expose any of these values to the browser.
