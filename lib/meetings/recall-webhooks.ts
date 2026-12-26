@@ -5,6 +5,7 @@ import { and, eq, lt, or, sql } from "drizzle-orm";
 import { db } from "@/lib/db/queries";
 import { recallWebhookEvent } from "@/lib/db/schema";
 import { processRecallEvent } from "@/lib/meetings/recall";
+import { qstashId } from "@/lib/qstash/ids";
 
 let qstash: Client | undefined;
 
@@ -56,7 +57,7 @@ export async function enqueueRecallWebhook(
 
   const response = await getQStash().publishJSON({
     body: { eventId },
-    deduplicationId: eventId,
+    deduplicationId: qstashId(eventId),
     retries: 8,
     retryDelay: "pow(2, retried) * 1000",
     url: getWorkerUrl(),

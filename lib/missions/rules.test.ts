@@ -197,6 +197,8 @@ describe("workflow event ids", () => {
     const id = "cfc1f302-d829-46dc-9aa5-10c8df939c23";
     assert.match(missionSignalToken(id), valid);
     assert.match(missionApprovalToken(id), valid);
+    assert.equal(missionSignalToken(id).includes(":"), false);
+    assert.equal(missionApprovalToken(`${id}:retry`).includes(":"), false);
   });
 });
 

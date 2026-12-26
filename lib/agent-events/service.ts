@@ -7,6 +7,7 @@ import type { ParsedTriggerEvent } from "@/lib/agent-events/parse";
 import { getPublicWebhookUrl } from "@/lib/app-events";
 import { db } from "@/lib/db/queries";
 import { composioTriggerEvent } from "@/lib/db/schema";
+import { qstashDeduplicationId, qstashId } from "@/lib/qstash/ids";
 import { dispatchTriggerRecipes } from "@/lib/recipes/dispatch";
 import { alertOwnerFailure } from "@/lib/recovery/alerts";
 import { recordBackgroundFailure } from "@/lib/recovery/failures";
@@ -92,7 +93,7 @@ export async function queueTriggerEvent(event: ParsedTriggerEvent) {
 
   const response = await getQStash().publishJSON({
     body: { eventId: event.id },
-    deduplicationId: event.id,
+    deduplicationId: qstashId(event.id),
     url: getWorkerUrl(),
   });
   await db
@@ -197,9 +198,11 @@ export async function requeueStaleTriggerEvents(now = new Date()) {
     rows.map(async (row) => {
       const response = await getQStash().publishJSON({
         body: { eventId: row.id },
-        deduplicationId: `${row.id}:${row.attempts}:${Math.floor(
-          now.getTime() / SWEEP_AFTER_MS
-        )}`,
+        deduplicationId: qstashDeduplicationId(
+          row.id,
+          row.attempts,
+          Math.floor(now.getTime() / SWEEP_AFTER_MS)
+        ),
         url: getWorkerUrl(),
       });
       await db

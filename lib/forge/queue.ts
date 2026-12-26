@@ -3,6 +3,7 @@ import "server-only";
 import { Client } from "@upstash/qstash";
 import { z } from "zod";
 import type { PollMessage } from "@/lib/forge/poll";
+import { qstashDeduplicationId } from "@/lib/qstash/ids";
 
 // Polls of async tasks are scheduled in QStash, one message per attempt. Each
 // message calls /api/forge/poll with only what that poll needs. QStash signs
@@ -52,7 +53,11 @@ export async function scheduleForgePoll(
 ): Promise<string> {
   const response = await getClient().publishJSON({
     body: message,
-    deduplicationId: `forge:${message.callId}:${message.attempt}`,
+    deduplicationId: qstashDeduplicationId(
+      "forge",
+      message.callId,
+      message.attempt
+    ),
     delay: delaySeconds,
     url: getPollUrl(),
   });
