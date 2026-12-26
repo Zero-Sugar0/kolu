@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { parseAgentBlocks } from "@/lib/documents/block-schema";
+import {
+  normaliseBlockShape,
+  parseAgentBlocks,
+} from "@/lib/documents/block-schema";
 
 describe("parseAgentBlocks", () => {
   it("accepts the blocks as written", () => {
@@ -298,7 +301,45 @@ describe("the key-value shapes the agent sends", () => {
   });
 
   it("says what a block that is not an object was", () => {
-    const result = parseAgentBlocks(["keyValues"], undefined);
-    assert.match(result.errors[0], /It was a text value/);
+    const result = parseAgentBlocks([42], undefined);
+    assert.match(result.errors[0], /It was a number/);
+  });
+});
+
+describe("block shapes a model commonly sends", () => {
+  it("reads a plain string as a paragraph", () => {
+    assert.deepEqual(normaliseBlockShape("Q1 -> Q2 summary"), {
+      kind: "paragraph",
+      text: "Q1 -> Q2 summary",
+    });
+  });
+
+  it("reads a type key, and an object with only text, as a block", () => {
+    assert.deepEqual(normaliseBlockShape({ text: "Hi", type: "paragraph" }), {
+      kind: "paragraph",
+      text: "Hi",
+    });
+    assert.deepEqual(normaliseBlockShape({ text: "Hi" }), {
+      kind: "paragraph",
+      text: "Hi",
+    });
+  });
+
+  it("maps common aliases to the real kinds", () => {
+    assert.equal(
+      (normaliseBlockShape({ items: ["a"], kind: "list" }) as { kind: string })
+        .kind,
+      "bullets"
+    );
+    assert.equal(
+      (normaliseBlockShape({ kind: "h2", text: "Title" }) as { kind: string })
+        .kind,
+      "heading"
+    );
+    assert.equal(
+      (normaliseBlockShape({ kind: "h3", text: "Title" }) as { level: number })
+        .level,
+      3
+    );
   });
 });

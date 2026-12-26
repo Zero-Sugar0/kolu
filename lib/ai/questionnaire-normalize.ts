@@ -129,18 +129,23 @@ function normalizeQuestion(
     )
     .filter((choice) => choice !== null)
     .slice(0, 8);
-  if (choices.length < 2) {
+  // A free-text question (allowCustom with no usable choices) is kept as it is; a question with one
+  // choice and no free text is not a question the owner can answer, so it is refused.
+  const askedFreeText = question.allowCustom === true;
+  if (choices.length < 2 && !askedFreeText) {
     return null;
   }
+  const keptChoices = choices.length >= 2 ? choices : [];
   const allowCustom =
-    question.allowCustom === true ||
+    askedFreeText ||
+    keptChoices.length === 0 ||
     choices.some(
       (choice) =>
         OTHER_CHOICE.test(choice.label) || /please specify/i.test(choice.label)
     );
   return {
     allowCustom: allowCustom || undefined,
-    choices,
+    choices: keptChoices,
     customLabel: textOf(question.customLabel),
     customPlaceholder: textOf(question.customPlaceholder),
     description: textOf(question.description)?.slice(0, 240),

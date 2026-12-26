@@ -109,7 +109,58 @@ export const BLOCK_KINDS = [
 // the key. Those are read as the block they describe.
 const KIND_KEYS = BLOCK_KINDS as readonly string[];
 
+// Kinds a model often writes in place of the real ones. They are mapped before validation.
+const KIND_ALIASES: Record<string, string> = {
+  h1: "heading",
+  h2: "heading",
+  h3: "heading",
+  li: "bullets",
+  list: "bullets",
+  ol: "bullets",
+  p: "paragraph",
+  text: "paragraph",
+  ul: "bullets",
+};
+
 export function normaliseBlockShape(item: unknown): unknown {
+  // A plain string is a paragraph.
+  if (typeof item === "string") {
+    return { kind: "paragraph", text: item };
+  }
+  // A block that names its kind as "type", or has text but no kind at all, is still a block.
+  if (
+    item &&
+    typeof item === "object" &&
+    !Array.isArray(item) &&
+    !("kind" in item)
+  ) {
+    const record = item as Record<string, unknown>;
+    if (typeof record.type === "string") {
+      const { type, ...rest } = record;
+      const kind = KIND_ALIASES[type.toLowerCase()] ?? type;
+      return normaliseBlockShape({ ...rest, kind });
+    }
+    if (typeof record.text === "string") {
+      return { kind: "paragraph", ...record };
+    }
+  }
+  // A known alias used as the kind is mapped to the real kind.
+  if (
+    item &&
+    typeof item === "object" &&
+    !Array.isArray(item) &&
+    typeof (item as Record<string, unknown>).kind === "string" &&
+    KIND_ALIASES[
+      ((item as Record<string, unknown>).kind as string).toLowerCase()
+    ]
+  ) {
+    const record = item as Record<string, unknown>;
+    const kind = KIND_ALIASES[(record.kind as string).toLowerCase()];
+    const heading = /^h[1-3]$/i.test(record.kind as string)
+      ? { level: Number((record.kind as string)[1]) }
+      : {};
+    return { ...record, ...heading, kind };
+  }
   if (
     !item ||
     typeof item !== "object" ||
