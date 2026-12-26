@@ -4,6 +4,7 @@ import { Client } from "@upstash/qstash";
 import { and, asc, eq, inArray, ne, sql } from "drizzle-orm";
 import { db } from "@/lib/db/queries";
 import { type AgentTimer, agentTimer } from "@/lib/db/schema";
+import { qstashId } from "@/lib/qstash/ids";
 
 // Timers are scheduled in QStash and call back into /api/agent/callback with
 // only the timer id. The callback loads the row and uses its stored userId,
@@ -80,7 +81,7 @@ export async function scheduleTimer({
   try {
     const response = await getQStash().publishJSON({
       body: { timerId: row.id },
-      deduplicationId: row.id,
+      deduplicationId: qstashId(row.id),
       delay: delaySeconds,
       url: getCallbackUrl(),
     });

@@ -1,3 +1,5 @@
+import { qstashId } from "@/lib/qstash/ids";
+
 // Pure mission rules: status changes, what a mission may do alone, and quotas.
 // No server-only imports here, so the tests run under tsx.
 
@@ -271,11 +273,11 @@ export function nextApprovalWait(
 }
 
 export function missionSignalToken(missionId: string): string {
-  return `mission-${missionId}-signal`;
+  return qstashId(`mission-${missionId}-signal`);
 }
 
 export function missionApprovalToken(approvalId: string): string {
-  return `mission-approval-${approvalId}`;
+  return qstashId(`mission-approval-${approvalId}`);
 }
 
 export type MissionSignal =

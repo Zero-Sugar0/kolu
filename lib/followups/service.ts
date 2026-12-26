@@ -31,6 +31,7 @@ import {
   meetingNeedsFollowup,
 } from "@/lib/followups/rules";
 import { notifyOwnerNow } from "@/lib/owner/notify";
+import { qstashDeduplicationId } from "@/lib/qstash/ids";
 
 // A follow-up that keeps failing is marked failed after this many tries, so a broken
 // job cannot retry forever.
@@ -59,7 +60,7 @@ async function publishFollowup(input: {
   }
   await getQStash().publishJSON({
     body: { key: input.key },
-    deduplicationId: input.dedupId,
+    deduplicationId: qstashDeduplicationId(input.dedupId),
     delay: input.delaySeconds,
     retries: 5,
     retryDelay: "pow(2, retried) * 1000",
@@ -228,7 +229,7 @@ export async function runInteractionFollowup(
         })
         .where(eq(interactionFollowup.key, key));
       await publishFollowup({
-        dedupId: `${key}:defer:${deferrals}`,
+        dedupId: qstashDeduplicationId(key, "defer", deferrals),
         delaySeconds: DEFER_SECONDS,
         key,
       });

@@ -3,6 +3,7 @@ import "server-only";
 
 import { Client } from "@upstash/workflow";
 import { missionApprovalToken, missionSignalToken } from "@/lib/missions/rules";
+import { qstashId } from "@/lib/qstash/ids";
 
 // Mission runs are Upstash Workflow runs on QStash. Chat turns stay on Vercel
 // Workflow and are not touched by this file.
@@ -38,7 +39,7 @@ export async function startMissionRun(
     notBefore,
     retries: 3,
     url: `${base}${MISSION_WORKFLOW_PATH}`,
-    workflowRunId: options.runId,
+    workflowRunId: qstashId(options.runId),
   });
   return workflowRunId;
 }
@@ -57,7 +58,7 @@ export async function signalMission(
   await client().notify({
     eventData: data,
     eventId: missionSignalToken(missionId),
-    workflowRunId: runId,
+    workflowRunId: qstashId(runId),
   });
 }
 
@@ -72,7 +73,7 @@ export async function signalApproval(
   await client().notify({
     eventData: data,
     eventId: missionApprovalToken(approvalId),
-    workflowRunId: runId,
+    workflowRunId: qstashId(runId),
   });
 }
 
@@ -80,5 +81,5 @@ export async function cancelMissionRun(runId: string | null) {
   if (!runId) {
     return;
   }
-  await client().cancel({ ids: workflowIdFor(runId) });
+  await client().cancel({ ids: qstashId(workflowIdFor(runId)) });
 }

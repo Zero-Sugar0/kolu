@@ -1,5 +1,6 @@
 import { type NextRequest, NextResponse } from "next/server";
 import { getToken } from "next-auth/jwt";
+import { getAuthSecret } from "./lib/auth/secret";
 import { guestRegex, isDevelopmentEnvironment } from "./lib/constants";
 import { isMemberOnlyPage } from "./lib/guest-access";
 
@@ -69,7 +70,7 @@ export async function proxy(request: NextRequest) {
 
   const token = await getToken({
     req: request,
-    secret: process.env.AUTH_SECRET,
+    secret: getAuthSecret(),
     secureCookie: !isDevelopmentEnvironment,
   });
 
