@@ -1,4 +1,5 @@
 import "server-only";
+import { getUserTimeZone } from "@/lib/business/store";
 import type { VoiceCall } from "@/lib/db/schema";
 import { withBusiness } from "@/lib/voice/agent-config";
 import { callFunctions, runCallTool } from "@/lib/voice/call-tools";
@@ -97,7 +98,7 @@ export async function resolveCall(input: {
       config: await withTools(
         buildCallConfig(
           await withBusiness(agent, call.userId),
-          callOptions(call, now)
+          await withTimeZone(call.userId, callOptions(call, now))
         ),
         call
       ),
@@ -136,14 +137,27 @@ export async function resolveCall(input: {
     ...account,
     callId: call.id,
     config: await withTools(
-      buildCallConfig(await withBusiness(agent, number.userId), {
-        callerNumber: input.from ?? "",
-        direction: "inbound",
-        now,
-      }),
+      buildCallConfig(
+        await withBusiness(agent, number.userId),
+        await withTimeZone(number.userId, {
+          callerNumber: input.from ?? "",
+          direction: "inbound",
+          now,
+        })
+      ),
       call
     ),
     queued: queued && call.status === "queued",
+  };
+}
+
+async function withTimeZone<T extends { now: Date }>(
+  userId: string,
+  call: T
+): Promise<T & { timeZone: string }> {
+  return {
+    ...call,
+    timeZone: (await getUserTimeZone(userId)) ?? "UTC",
   };
 }
 
@@ -189,7 +203,7 @@ export async function claimCall(callId: string): Promise<Resolved | null> {
     config: await withTools(
       buildCallConfig(
         await withBusiness(agent, call.userId),
-        callOptions(call, new Date())
+        await withTimeZone(call.userId, callOptions(call, new Date()))
       ),
       call
     ),

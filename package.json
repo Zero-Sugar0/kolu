@@ -31,7 +31,7 @@
     "test:editor": "tsx --test lib/editor/*.test.ts",
     "test:artifacts": "tsx --conditions=react-server --test lib/artifacts/*.test.ts artifacts/report/*.test.ts",
     "test:missions": "tsx --conditions=react-server --test lib/missions/*.test.ts",
-    "test:tools": "tsx --conditions=react-server --test lib/ai/tool-pool.test.ts lib/ai/plan-rules.test.ts lib/ai/tools/*.test.ts lib/ai/tool-repair.test.ts lib/ai/questionnaire-schema.test.ts lib/ai/questionnaire-normalize.test.ts lib/ai/questionnaire-persist.test.ts lib/tinyfish/*.test.ts",
+    "test:tools": "tsx --conditions=react-server --test lib/ai/tool-pool.test.ts lib/ai/plan-rules.test.ts lib/ai/tools/*.test.ts lib/ai/tool-repair.test.ts lib/ai/questionnaire-schema.test.ts lib/ai/questionnaire-normalize.test.ts lib/ai/questionnaire-persist.test.ts lib/tinyfish/*.test.ts lib/ai/loop-guard.test.ts lib/ai/prompts-cache.test.ts lib/ai/cross-channel.test.ts lib/ai/models-default.test.ts lib/ai/history.test.ts",
     "test:billing": "tsx --conditions=react-server --test lib/billing/*.test.ts lib/usage/*.test.ts lib/ai/entitlements.test.ts lib/ai/tool-approvals.test.ts",
     "test:onboarding": "tsx --conditions=react-server --test lib/onboarding/*.test.ts",
     "test:page": "tsx --conditions=react-server --test lib/page/*.test.ts",

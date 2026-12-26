@@ -867,7 +867,7 @@ export const mission = pgTable(
     lastError: text("lastError"),
     modelId: varchar("modelId", { length: 120 })
       .notNull()
-      .default("nvidia/nemotron-3.5-lightning-free"),
+      .default("openai/gpt-6-luna"),
     planId: uuid("planId").references(() => plan.id, { onDelete: "set null" }),
     // What the mission is waiting for outside the business (a thread, an order,
     // a ticket). A matching event wakes the mission early.

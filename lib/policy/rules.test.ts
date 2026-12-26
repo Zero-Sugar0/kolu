@@ -48,11 +48,21 @@ describe("evaluateBackgroundAction", () => {
     }
   });
 
-  it("runs default-approved outreach on event and recipe surfaces", () => {
+  it("asks before outreach on event and recipe surfaces by default", () => {
     const result = evaluateBackgroundAction({
       name: "GMAIL_SEND_EMAIL",
       payload: { to: "a@b.co" },
       policy: DEFAULT_BUSINESS_POLICY,
+      surface: "recipe",
+    });
+    assert.equal(result.decision, "queue");
+  });
+
+  it("runs outreach when the workspace turns auto-approve on", () => {
+    const result = evaluateBackgroundAction({
+      name: "GMAIL_SEND_EMAIL",
+      payload: { to: "a@b.co" },
+      policy: parseBusinessPolicy({ autoApprove: ["send_outreach"] }),
       surface: "recipe",
     });
     assert.equal(result.decision, "run");

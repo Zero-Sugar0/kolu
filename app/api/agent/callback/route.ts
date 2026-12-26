@@ -1,7 +1,13 @@
 import { verifySignatureAppRouter } from "@upstash/qstash/nextjs";
 import { generateText, stepCountIs } from "ai";
 import { z } from "zod";
-import { DEFAULT_CHAT_MODEL } from "@/lib/ai/models";
+import { TIMER_MAX_STEPS } from "@/lib/ai/budgets";
+import {
+  capHandoffNote,
+  inspectLoop,
+  stallStopWhen,
+} from "@/lib/ai/loop-guard";
+import { unattendedModelId } from "@/lib/ai/models";
 import { toolPoolPrompt } from "@/lib/ai/prompts";
 import { getLanguageModel } from "@/lib/ai/providers";
 import {
@@ -58,16 +64,25 @@ async function runCheck(timer: AgentTimer): Promise<string> {
     surface: "timer",
     userId: timer.userId,
   });
-  const { text } = await generateText({
+  const result = await generateText({
     instructions: `${CHECK_INSTRUCTIONS}\n\n${skillInstructions()}\n\n${toolPoolPrompt(toolHintsPrompt(tools))}`,
-    model: getLanguageModel(DEFAULT_CHAT_MODEL),
+    model: getLanguageModel(unattendedModelId()),
     prepareStep: poolPrepareStep(tools),
     prompt: `Check on this: ${timer.payload}`,
     repairToolCall: repairInvalidToolInput,
-    stopWhen: stepCountIs(8),
+    stopWhen: [stepCountIs(TIMER_MAX_STEPS), stallStopWhen()],
     tools,
   });
-  return text.trim() || "The check finished without a written summary.";
+  return (
+    capHandoffNote({
+      inspection: inspectLoop({
+        maxSteps: TIMER_MAX_STEPS,
+        steps: result.steps,
+      }),
+      surface: "timer",
+      text: result.text,
+    }).trim() || "The check finished without a written summary."
+  );
 }
 
 async function postToChat(

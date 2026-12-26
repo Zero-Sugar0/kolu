@@ -1,7 +1,7 @@
 import "server-only";
 
 import type { ToolSet } from "ai";
-import { DEFAULT_CHAT_MODEL } from "@/lib/ai/models";
+import { unattendedModelId } from "@/lib/ai/models";
 import { getAppsAgentTools } from "@/lib/ai/tools/apps";
 import { createCalendarTools } from "@/lib/ai/tools/calendar";
 import { createMissionTools } from "@/lib/ai/tools/missions";
@@ -30,7 +30,7 @@ export async function buildEventTools({
     ...nativeMissionTools(userId, "UTC"),
     ...createTimerTools(userId, chatId),
     ...createCalendarTools(userId, { chatId }),
-    ...createMissionTools(userId, { chatId, modelId: DEFAULT_CHAT_MODEL }),
+    ...createMissionTools(userId, { chatId, modelId: unattendedModelId() }),
     ...(await getAppsAgentTools(userId)),
   };
   return gateBackgroundTools(tools, {

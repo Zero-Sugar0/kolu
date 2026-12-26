@@ -104,9 +104,9 @@ describe("classifyToolName", () => {
     assert.equal(classifyToolName("GMAIL_DELETE_EMAIL"), "delete");
   });
 
-  it("treats other writes as commitments that run by default", () => {
+  it("treats other writes as commitments that ask by default", () => {
     assert.equal(classifyToolName("NOTION_UPDATE_PAGE"), "commit_terms");
-    assert.equal(autonomyFor("commit_terms", parseMissionRules({})), "auto");
+    assert.equal(autonomyFor("commit_terms", parseMissionRules({})), "ask");
   });
 
   it("judges a batch call by the tools it runs", () => {
@@ -176,11 +176,11 @@ describe("quietMinutesRemaining", () => {
 });
 
 describe("default auto-approval", () => {
-  it("runs outreach, follow-ups and bookings without asking by default", () => {
+  it("asks before outreach, follow-ups and bookings by default", () => {
     const rules = parseMissionRules({});
-    assert.equal(autonomyFor("send_followup", rules), "auto");
-    assert.equal(autonomyFor("book_meeting", rules), "auto");
-    assert.equal(autonomyFor("send_outreach", rules), "auto");
+    assert.equal(autonomyFor("send_followup", rules), "ask");
+    assert.equal(autonomyFor("book_meeting", rules), "ask");
+    assert.equal(autonomyFor("send_outreach", rules), "ask");
   });
 
   it("an explicit empty list turns asking on for everything except payments and deletions", () => {

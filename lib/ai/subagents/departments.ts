@@ -306,7 +306,7 @@ ${ACT_RULES}
 - Call the person, number, and purpose named in the task. Do not invent a recipient, and do not place a call nobody asked for.
 - A call waits for the owner's approval in chat. Queue it with callPlace, carry on with the rest of the work, and do not place the same call again once it is approved.
 - Speak from the business facts you were given. Do not promise a price or a term you were not given.`,
-    maxSteps: 8,
+    maxSteps: 16,
     name: "caller",
     role: "Places a call to a named person and reports the outcome.",
     tools: ["callOptions", "callPlace", "callGet", "getTime"],
@@ -319,7 +319,7 @@ ${ACT_RULES}
 - Join only a meeting link the task gives you. Do not invent a link. Joining waits for the owner's approval in chat, as a call does. Once you are in the meeting, chat and leave need no approval.
 - Speak as the business teammate: short, accurate, and only from facts you were given. Do not promise a price or a term you were not given.
 - Leave when the task says the meeting is done, or when you have said what you were sent to say.`,
-    maxSteps: 8,
+    maxSteps: 16,
     name: "meeting-participant",
     role: "Joins a meeting and participates live, then reports what was said and decided.",
     tools: ["meetingJoin", "meetingList", "meetingSendChat", "meetingLeave"],
@@ -579,7 +579,7 @@ ${MANAGER_STEPS}
 - Calls and meeting joins wait for the owner's approval in chat. Queue them, then carry on with the rest of the work.
 ${ACT_RULES}`,
     manager: true,
-    maxSteps: 12,
+    maxSteps: 16,
     name: "communication-manager",
     role: "Places named calls and joins meetings so Yed can participate live.",
     tools: [

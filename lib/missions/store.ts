@@ -318,6 +318,22 @@ export function listStandaloneApprovals(
     .orderBy(asc(missionApproval.createdAt));
 }
 
+export function listUnknownApprovals(
+  userId: string
+): Promise<MissionApproval[]> {
+  return db
+    .select()
+    .from(missionApproval)
+    .where(
+      and(
+        eq(missionApproval.userId, userId),
+        eq(missionApproval.status, "unknown")
+      )
+    )
+    .orderBy(desc(missionApproval.createdAt))
+    .limit(100);
+}
+
 export function listPendingApprovals(
   userId: string
 ): Promise<MissionApproval[]> {

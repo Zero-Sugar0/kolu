@@ -2,11 +2,17 @@ import "server-only";
 
 import { Composio } from "@composio/core";
 import { VercelProvider } from "@composio/vercel";
-import type { Tool, ToolSet } from "ai";
+import { type Tool, type ToolSet, tool } from "ai";
+import { z } from "zod";
 import { getConnectedToolkitSlugs } from "@/lib/apps";
 import { MULTI_ACCOUNT_SESSION } from "@/lib/apps-accounts";
 import { COMPOSIO_TOOL_CALLS_PER_MONTH } from "@/lib/billing/allowances";
 import { entitledPlanFor } from "@/lib/billing/subscriptions";
+import { APPS_SESSION_FAILURE, appErrorResult } from "@/lib/composio/errors";
+import {
+  attachWriteVerification,
+  batchWriteNames,
+} from "@/lib/composio/verify-write";
 import { releaseMonthlyUnit, reserveMonthlyUnit } from "@/lib/usage/quota";
 
 export const APP_CALL_REFUSAL =
@@ -21,14 +27,14 @@ async function meterAppCalls(userId: string, tools: ToolSet): Promise<ToolSet> {
   const limit = plan ? COMPOSIO_TOOL_CALLS_PER_MONTH[plan] : 0;
   const refusal = plan ? APP_CALL_REFUSAL : APP_NEEDS_PLAN;
   const metered: ToolSet = {};
-  for (const [name, tool] of Object.entries(tools)) {
-    const run = tool.execute;
+  for (const [name, definition] of Object.entries(tools)) {
+    const run = definition.execute;
     if (!run) {
-      metered[name] = tool;
+      metered[name] = definition;
       continue;
     }
     metered[name] = {
-      ...tool,
+      ...definition,
       execute: async (input: never, options: never) => {
         const reserved = await reserveMonthlyUnit({
           kind: "app_call",
@@ -40,10 +46,18 @@ async function meterAppCalls(userId: string, tools: ToolSet): Promise<ToolSet> {
           return { error: reserved.error };
         }
         try {
-          return await run(input, options);
+          const result = await run(input, options);
+          if (name === "COMPOSIO_MULTI_EXECUTE_TOOL") {
+            const writes = batchWriteNames(input);
+            const writeName = writes.find((item) => item.length > 0);
+            return writeName
+              ? attachWriteVerification(writeName, result)
+              : result;
+          }
+          return attachWriteVerification(name, result);
         } catch (error) {
           await releaseMonthlyUnit(reserved.id);
-          throw error;
+          return appErrorResult(error);
         }
       },
     } as Tool;
@@ -89,6 +103,21 @@ export async function getAppsAgentTools(
     console.error("[apps] Unable to create the user's Apps tool session", {
       errorName: error instanceof Error ? error.name : "UnknownError",
     });
-    return {};
+    return appsUnavailableTools();
   }
+}
+
+function appsUnavailableTools(): ToolSet {
+  return {
+    COMPOSIO_SESSION_STATUS: tool({
+      description:
+        "Reports that connected apps could not be loaded. Call this if an app action is needed and no other Apps tools are available.",
+      execute: () => ({
+        error: APPS_SESSION_FAILURE,
+        kind: "oauth",
+        retryable: false,
+      }),
+      inputSchema: z.object({}),
+    }),
+  };
 }

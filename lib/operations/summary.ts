@@ -10,7 +10,10 @@ import {
   composioTriggerEvent,
   mission,
 } from "@/lib/db/schema";
-import { listPendingApprovals } from "@/lib/missions/store";
+import {
+  listPendingApprovals,
+  listUnknownApprovals,
+} from "@/lib/missions/store";
 import {
   listInstalledRecipes,
   listRecipeRuns,
@@ -21,6 +24,7 @@ import { listTimers } from "@/lib/timers/service";
 export async function loadOperationsConsole(userId: string) {
   const [
     approvals,
+    unknownOutcomes,
     missions,
     recipes,
     runs,
@@ -31,6 +35,7 @@ export async function loadOperationsConsole(userId: string) {
     filters,
   ] = await Promise.all([
     listPendingApprovals(userId),
+    listUnknownApprovals(userId),
     db
       .select()
       .from(mission)
@@ -84,6 +89,7 @@ export async function loadOperationsConsole(userId: string) {
     recipes,
     runs,
     timers,
+    unknownOutcomes,
   };
 }
 

@@ -70,6 +70,8 @@ describe("buildCallConfig", () => {
     assert.match(config.think.prompt, /We repair bicycles in Accra/);
     assert.match(config.think.prompt, /\+233555000111/);
     assert.match(config.think.prompt, /2026-12-05T10:00:00.000Z/);
+    assert.match(config.think.prompt, /Current local time:/);
+    assert.match(config.think.prompt, /owner's time zone/);
     assert.match(config.think.prompt, /take_message/);
     assert.match(config.think.prompt, /Use contractions/);
     assert.match(
@@ -230,10 +232,21 @@ describe("Think Live restricted terms", () => {
       "take_message",
       "end_call",
       "log_outcome",
-      "human",
     ]) {
       assert.ok(THINK_LIVE.restrictedTerms.includes(term as never), term);
     }
+    assert.equal(THINK_LIVE.restrictedTerms.includes("human" as never), false);
+    assert.equal(
+      THINK_LIVE.restrictedTerms.includes("transfer_to_owner" as never),
+      true
+    );
+  });
+
+  it("does not restrict the spoken word human", () => {
+    assert.equal(
+      (THINK_LIVE.restrictedTerms as readonly string[]).includes("human"),
+      false
+    );
   });
 });
 
@@ -299,9 +312,9 @@ describe("no false claims", () => {
     );
     assert.match(
       config.think.prompt,
-      /Only say you did something after a tool has confirmed it/
+      /Only say you did something after a tool confirms it/
     );
-    assert.match(config.think.prompt, /Never write tool markup in your reply/);
+    assert.match(config.think.prompt, /Never write tool markup, tool names/);
     assert.match(config.think.prompt, /Never guess that a tool is available/);
   });
 });
@@ -323,6 +336,7 @@ describe("core rules come first", () => {
     assert.match(prompt, /Never say you cannot do something and then do it/);
     assert.match(prompt, /ask one question with the options/);
     assert.match(prompt, /If a tool returns nothing or fails, say so\./);
+    assert.match(prompt, /knowledgeSearch/);
     assert.match(prompt, /Act only on the exact details the caller agreed to/);
   });
 });

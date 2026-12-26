@@ -3,7 +3,7 @@ import "server-only";
 import { generateObject } from "ai";
 import { and, eq } from "drizzle-orm";
 import { loadAgentContext } from "@/lib/ai/agent-context";
-import { DEFAULT_CHAT_MODEL } from "@/lib/ai/models";
+import { unattendedModelId } from "@/lib/ai/models";
 import { getLanguageModel } from "@/lib/ai/providers";
 import { entitledPlanFor } from "@/lib/billing/subscriptions";
 import { db } from "@/lib/db/queries";
@@ -97,7 +97,7 @@ export async function planInteractionFollowup(
   }
   const context = await loadAgentContext(userId, new Date());
   const { object } = await generateObject({
-    model: getLanguageModel(DEFAULT_CHAT_MODEL),
+    model: getLanguageModel(unattendedModelId()),
     prompt: `${interaction.what}\n\nConversation:\n${interaction.transcript}`,
     schema: followupPlanSchema,
     system: `${FOLLOWUP_INSTRUCTIONS}\n\n${context}`,
