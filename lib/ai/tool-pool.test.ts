@@ -113,3 +113,58 @@ describe("active tools stay under the gateway limit", () => {
     assert.ok(active.length > 0);
   });
 });
+
+describe("the cap keeps the tools the model has just loaded", () => {
+  it("keeps the most recently loaded tool when the limit is reached", () => {
+    const names = Array.from({ length: 400 }, (_, i) => `app_tool_${i}`);
+    const tools: Record<string, unknown> = {};
+    for (const name of names) {
+      tools[name] = {};
+    }
+    const loadResult = (loaded: string[]) => ({
+      content: [
+        {
+          output: { type: "json", value: { loaded } },
+          toolCallId: "t",
+          toolName: "findTools",
+          type: "tool-result",
+        },
+      ],
+      role: "tool",
+    });
+    const messages = [
+      loadResult(names.slice(0, 200)),
+      loadResult([names[399] as string]),
+    ] as never;
+    const active = activeToolNames(tools as never, messages);
+    assert.ok(
+      active.includes("app_tool_399"),
+      "the latest load must survive the cap"
+    );
+    assert.ok(active.length <= GATEWAY_TOOL_LIMIT);
+  });
+
+  it("always keeps the Composio and skills tools, whatever is loaded", () => {
+    const tools: Record<string, unknown> = {};
+    for (let i = 0; i < 300; i += 1) {
+      tools[`app_tool_${i}`] = {};
+    }
+    for (const name of [
+      "COMPOSIO_SEARCH_TOOLS",
+      "COMPOSIO_MANAGE_CONNECTIONS",
+      "load_skill",
+      "find_skill",
+    ]) {
+      tools[name] = {};
+    }
+    const active = activeToolNames(tools as never, []);
+    for (const name of [
+      "COMPOSIO_SEARCH_TOOLS",
+      "COMPOSIO_MANAGE_CONNECTIONS",
+      "load_skill",
+      "find_skill",
+    ]) {
+      assert.ok(active.includes(name), name);
+    }
+  });
+});
