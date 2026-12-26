@@ -309,7 +309,7 @@ function AppCard({
         : "Connect";
 
   return (
-    <article className="group flex min-w-0 flex-col gap-3 rounded-xl border border-border/70 bg-card/80 px-3 py-3 transition-[background-color,border-color,transform] duration-200 hover:bg-card sm:px-4">
+    <article className="group flex min-w-0 flex-col gap-3 rounded-xl border border-border bg-card/80 px-3 py-3 transition-[background-color,border-color,transform] duration-200 hover:bg-card sm:px-4">
       <div className="flex min-w-0 items-center gap-3 sm:gap-4">
         <AppLogo app={app} />
         <div className="min-w-0 flex-1">
@@ -478,7 +478,7 @@ function AppCard({
 
       {formOpen && !noAccountRequired ? (
         <form
-          className="flex flex-col gap-2 rounded-lg border border-border/70 bg-background/60 p-3 sm:flex-row sm:items-start"
+          className="flex flex-col gap-2 rounded-lg border border-border bg-background/60 p-3 sm:flex-row sm:items-start"
           onSubmit={submitForm}
         >
           <div className="min-w-0 flex-1">
@@ -665,7 +665,7 @@ export function AppsPage() {
   return (
     <main className="h-dvh min-h-0 min-w-0 overflow-y-auto bg-background">
       <div className="mx-auto flex w-full max-w-5xl flex-col gap-5 px-3 py-3 sm:gap-6 sm:px-5 sm:py-5 lg:px-8">
-        <header className="flex min-w-0 items-start gap-3 border-b border-border/70 pb-4 sm:items-end sm:justify-between">
+        <header className="flex min-w-0 items-start gap-3 border-b border-border pb-4 sm:items-end sm:justify-between">
           <div className="flex min-w-0 items-start gap-3">
             <SidebarTrigger
               aria-label="Toggle sidebar"
@@ -692,7 +692,7 @@ export function AppsPage() {
         <section aria-label="Browse apps" className="flex flex-col gap-4">
           <div
             aria-label="App views"
-            className="inline-flex w-fit items-center gap-1 rounded-xl border border-border/70 bg-card/60 p-1"
+            className="inline-flex w-fit items-center gap-1 rounded-xl border border-border bg-card/60 p-1"
             role="tablist"
           >
             {APP_TABS.map((item) => (
@@ -723,7 +723,7 @@ export function AppsPage() {
               <Input
                 aria-label="Search apps"
                 autoComplete="off"
-                className="h-10 rounded-xl border-border/70 bg-card pl-9"
+                className="h-10 rounded-xl border-border bg-card pl-9"
                 onChange={handleSearchChange}
                 placeholder="Search apps by name"
                 type="search"
@@ -731,7 +731,7 @@ export function AppsPage() {
               />
             </div>
             <Button
-              className="h-10 w-fit shrink-0 gap-2 rounded-xl border-border/70 bg-card px-3"
+              className="h-10 w-fit shrink-0 gap-2 rounded-xl border-border bg-card px-3"
               onClick={openFilters}
               variant="outline"
             >
@@ -754,7 +754,7 @@ export function AppsPage() {
             className="flex w-full flex-col gap-0 p-0 sm:max-w-sm"
             side="right"
           >
-            <SheetHeader className="border-b border-border/70 p-5">
+            <SheetHeader className="border-b border-border p-5">
               <SheetTitle>Filter and sort</SheetTitle>
               <SheetDescription>
                 Choose how apps are ordered and which category to show.
@@ -773,7 +773,7 @@ export function AppsPage() {
                         "rounded-xl border px-3 py-2 text-left text-sm transition-colors",
                         sort === option.value
                           ? "border-foreground/20 bg-secondary text-foreground"
-                          : "border-border/70 bg-card/50 text-muted-foreground hover:bg-accent hover:text-foreground"
+                          : "border-border bg-card/50 text-muted-foreground hover:bg-accent hover:text-foreground"
                       )}
                       key={option.value}
                       onClick={sortHandler(option.value)}
@@ -825,7 +825,7 @@ export function AppsPage() {
                 </div>
               </section>
             </div>
-            <SheetFooter className="flex-row justify-between border-t border-border/70 p-5">
+            <SheetFooter className="flex-row justify-between border-t border-border p-5">
               <Button onClick={resetSortAndCategory} variant="ghost">
                 Reset
               </Button>
@@ -875,7 +875,7 @@ export function AppsPage() {
             </div>
             <nav
               aria-label="Apps pages"
-              className="flex items-center justify-between border-t border-border/70 pt-4"
+              className="flex items-center justify-between border-t border-border pt-4"
             >
               <p className="text-xs text-muted-foreground">
                 Page {data.page} of {data.totalPages}

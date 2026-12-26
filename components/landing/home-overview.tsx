@@ -39,12 +39,12 @@ const handled = [
 
 const benefits = [
   {
-    text: "Each business number is answered by an agent set up with your greeting, rules and hours.",
-    title: "Every call gets answered",
+    text: "After-hours calls, unread enquiries, and unfinished meeting notes land in one place instead of slipping away.",
+    title: "Nothing waits overnight",
   },
   {
-    text: "Agreed next steps are posted in the chat and turned into tasks after the meeting.",
-    title: "Meetings turn into action",
+    text: "Each request is sorted into a call, a meeting follow-up, or scheduled work, with the outcome written down.",
+    title: "Work is sorted as it arrives",
   },
   {
     text: "Payments, commitments and deletions wait for you, and every step is recorded.",
@@ -67,8 +67,9 @@ export function HomeOverview() {
           <em className="text-secondary-foreground">handled.</em>
         </h2>
         <p className="mt-4 max-w-xl text-[15px] leading-relaxed text-secondary-foreground">
-          Yed answers your phone, joins your meetings, and keeps the work moving
-          after the call ends, so nothing slips while you&apos;re with a client.
+          Incoming calls, messages, and unfinished follow-ups are gathered,
+          handled, and written down, so the day does not depend on who noticed
+          first.
         </p>
       </div>
 

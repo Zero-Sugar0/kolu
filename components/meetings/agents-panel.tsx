@@ -213,7 +213,7 @@ export function MeetingAgentsPanel({ base }: { base: string }) {
       </div>
 
       {!isLoading && data && agents.length === 0 ? (
-        <p className="rounded-xl border border-dashed border-border/70 px-4 py-3 text-xs text-muted-foreground">
+        <p className="rounded-xl border border-dashed border-border px-4 py-3 text-xs text-muted-foreground">
           You have no custom agents yet. The General assistant can join any
           meeting, and a custom agent lets you limit its apps and rules.
         </p>
@@ -233,7 +233,7 @@ export function MeetingAgentsPanel({ base }: { base: string }) {
         <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
           {MEETING_AGENT_TEMPLATES.map((template) => (
             <button
-              className="flex h-full min-h-24 flex-col gap-1.5 rounded-xl border border-border/70 bg-card p-3.5 text-left transition-colors hover:bg-accent/50"
+              className="flex h-full min-h-24 flex-col gap-1.5 rounded-lg border border-border bg-card p-3 text-left transition-colors hover:bg-accent/50"
               key={template.id}
               onClick={() => {
                 setDraft(
@@ -294,7 +294,7 @@ function AgentCard({
   const appCount = agent.apps.length;
   return (
     <button
-      className="flex h-full min-h-36 flex-col gap-2.5 rounded-xl border border-border/70 bg-card p-3.5 text-left shadow-[var(--shadow-card)] transition-colors hover:bg-accent/50"
+      className="flex h-full min-h-36 flex-col gap-2.5 rounded-xl border border-border bg-card p-3.5 text-left shadow-[var(--shadow-card)] transition-colors hover:bg-accent/50"
       onClick={onOpen}
       type="button"
     >
@@ -361,7 +361,7 @@ function FormGroup({
   title: string;
 }) {
   return (
-    <fieldset className="flex flex-col gap-3 rounded-xl border border-border/70 bg-card/40 p-3.5">
+    <fieldset className="flex flex-col gap-3 rounded-lg border border-border bg-card p-3.5">
       <legend className="px-1 font-medium text-sm">{title}</legend>
       <p className="-mt-2 text-xs text-muted-foreground">{description}</p>
       {children}

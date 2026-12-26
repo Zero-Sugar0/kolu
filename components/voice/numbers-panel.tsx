@@ -173,14 +173,14 @@ export function NumbersPanel() {
           </p>
         </div>
         {numbers.length === 0 ? (
-          <p className="rounded-2xl border border-border/70 border-dashed p-5 text-muted-foreground text-sm">
+          <p className="rounded-xl border border-border border-dashed p-5 text-muted-foreground text-sm">
             You have no numbers yet. Search below to buy one.
           </p>
         ) : null}
         <ul className="grid gap-3 md:grid-cols-2">
           {numbers.map((number) => (
             <li
-              className="flex flex-col gap-3 rounded-2xl border border-border/70 p-4"
+              className="flex flex-col gap-3 rounded-xl border border-border p-4"
               key={number.id}
             >
               <div className="flex items-start gap-3">
@@ -250,7 +250,7 @@ export function NumbersPanel() {
         </ul>
       </div>
 
-      <div className="flex flex-col gap-3 border-border/60 border-t pt-6">
+      <div className="flex flex-col gap-3 border-border border-t pt-6">
         <div>
           <h2 className="font-medium">Get a number</h2>
           <p className="text-muted-foreground text-sm">
@@ -301,7 +301,7 @@ export function NumbersPanel() {
               No numbers matched. Try another area code.
             </p>
           ) : (
-            <ul className="flex flex-col divide-y divide-border/60 overflow-hidden rounded-2xl border border-border/70">
+            <ul className="flex flex-col divide-y divide-border/60 overflow-hidden rounded-xl border border-border">
               {results.map((number) => (
                 <li
                   className="flex items-center gap-3 px-4 py-3"

@@ -1,0 +1,72 @@
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+import {
+  isPublicWebhookRoute,
+  PUBLIC_WEBHOOK_ROUTES,
+  shouldBootstrapGuest,
+} from "./public-webhook-routes";
+
+describe("public webhook routes", () => {
+  it("lets QStash recipe ticks through the proxy, like the daily check", () => {
+    assert.equal(isPublicWebhookRoute("/api/agent/recipes"), true);
+    assert.equal(isPublicWebhookRoute("/api/agent/daily-check"), true);
+    assert.equal(isPublicWebhookRoute("/api/missions/watchdog"), true);
+    assert.equal(isPublicWebhookRoute("/api/agent/followup"), true);
+  });
+
+  it("still requires a session for ordinary app APIs", () => {
+    assert.equal(isPublicWebhookRoute("/api/recipes"), false);
+    assert.equal(isPublicWebhookRoute("/api/voice/business"), false);
+    assert.equal(isPublicWebhookRoute("/api/apps"), false);
+  });
+
+  it("lists each public route once", () => {
+    assert.equal(
+      new Set(PUBLIC_WEBHOOK_ROUTES).size,
+      PUBLIC_WEBHOOK_ROUTES.length
+    );
+  });
+});
+
+describe("guest bootstrap", () => {
+  it("starts a guest session for an unauthenticated page GET", () => {
+    assert.equal(
+      shouldBootstrapGuest({
+        hasToken: false,
+        method: "GET",
+        routePath: "/",
+      }),
+      true
+    );
+  });
+
+  it("does not start a guest session for HEAD probes of the homepage", () => {
+    assert.equal(
+      shouldBootstrapGuest({
+        hasToken: false,
+        method: "HEAD",
+        routePath: "/",
+      }),
+      false
+    );
+  });
+
+  it("does not redirect API calls or signed-in visits", () => {
+    assert.equal(
+      shouldBootstrapGuest({
+        hasToken: false,
+        method: "POST",
+        routePath: "/api/agent/recipes",
+      }),
+      false
+    );
+    assert.equal(
+      shouldBootstrapGuest({
+        hasToken: true,
+        method: "GET",
+        routePath: "/",
+      }),
+      false
+    );
+  });
+});
