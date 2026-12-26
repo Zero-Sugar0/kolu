@@ -67,3 +67,13 @@ describe("social and ads search tools", () => {
     assert.ok(names.includes("searchTikTokVideos"));
   });
 });
+
+describe("X post search", () => {
+  it("searches X posts through the routed capability, with the query as the only required input", () => {
+    const spec = ROUTED.find((item) => item.name === "searchXPosts");
+    assert.ok(spec, "searchXPosts is defined");
+    assert.equal(spec.catalogId, undefined);
+    assert.equal(spec.contract, "x.search.posts");
+    assert.ok(spec.fields.q?.required, "a search needs words");
+  });
+});
