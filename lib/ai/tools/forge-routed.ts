@@ -21,6 +21,8 @@ type RoutedSpec = {
   // A provider's own catalog id, for a tool the gateway does not route. Called as given,
   // instead of as treg.<contract>. Only set for ids verified in the catalog.
   catalogId?: string;
+  // Sent as a GET with the inputs as the query string, not as a JSON body.
+  query?: boolean;
   summary: string;
   fields: Record<string, Field>;
   // Each group names fields that together identify the subject. One complete group is required.
@@ -71,6 +73,69 @@ export const ROUTED: RoutedSpec[] = [
     name: "searchXPosts",
     summary:
       "Search X posts by words, to see what people are saying about a topic, brand or product, and how many likes each post has.",
+  },
+  // Ads by company domain: Google ads. Catalog id adyntel.google.ads.transparency. The company
+  // domain input is confirmed by the provider's own docs.
+  {
+    catalogId: "adyntel.google.ads.transparency",
+    contract: "adyntel.google.ads.transparency",
+    fields: {
+      company_domain: s(
+        "The company's domain, such as competitor.com, without https:// or www.",
+        true
+      ),
+    },
+    name: "searchGoogleAds",
+    summary:
+      "Find the Google ads a company is running now: search, image and video ads, with their text and advertiser. Use it for competitor research on Google.",
+  },
+  // Ads by company domain: TikTok brand ads. Catalog id adyntel.tiktok-ads.library.search.company.
+  {
+    catalogId: "adyntel.tiktok-ads.library.search.company",
+    contract: "adyntel.tiktok-ads.library.search.company",
+    fields: {
+      company_domain: s(
+        "The company's domain, such as competitor.com, without https:// or www.",
+        true
+      ),
+      influencer_ads: {
+        help: "Also include the creators' sponsored ads. Costs one extra credit.",
+        kind: "boolean",
+      },
+    },
+    name: "searchTikTokAds",
+    summary:
+      "Find the TikTok brand ads a company is running, with optional creator ads. Use it for competitor research on TikTok.",
+  },
+  // Ads by keyword: LinkedIn ads. Catalog id adyntel.linkedin.search.ads.keyword. The keyword
+  // and country inputs follow the same shape as the verified Meta ad search.
+  {
+    catalogId: "adyntel.linkedin.search.ads.keyword",
+    contract: "adyntel.linkedin.search.ads.keyword",
+    fields: {
+      country_code: s("Limit to one country, as a two-letter code such as US."),
+      keyword: s("Search words, such as a topic, product or offer.", true),
+    },
+    name: "searchLinkedInAds",
+    summary:
+      "Search LinkedIn ads running now, by keyword and optionally by country. Use it to see which companies are advertising on a topic.",
+  },
+  // Reddit search posts. Catalog id scrapecreators.reddit.search.posts, sent as a GET. Its query
+  // input is confirmed by the provider's docs; sort and timeframe values are the documented ones.
+  {
+    catalogId: "scrapecreators.reddit.search.posts",
+    contract: "scrapecreators.reddit.search.posts",
+    fields: {
+      query: s("Search words, such as a product, brand or question.", true),
+      sort: s(
+        "Order: relevance, new, top or comment_count. Default relevance."
+      ),
+      timeframe: s("Time window: all, day, week, month or year."),
+    },
+    name: "searchRedditPosts",
+    query: true,
+    summary:
+      "Search Reddit posts by words, to see what people are discussing, recommending or complaining about.",
   },
   // Social search: videos by topic. Catalog id treg.tiktok.search.videos, verified.
   {
@@ -766,13 +831,21 @@ function buildTool(spec: RoutedSpec, userId: string) {
           userId,
           asked,
           async (providerCapUsd) => {
+            const options = {
+              headers: routeHeaders(spec, input),
+              maxCostUsd: providerCapUsd,
+            };
             const reply = await call(
               spec.catalogId ?? `treg.${spec.contract}`,
-              {
-                body,
-                headers: routeHeaders(spec, input),
-                maxCostUsd: providerCapUsd,
-              }
+              spec.query
+                ? {
+                    ...options,
+                    query: body as Record<
+                      string,
+                      string | number | boolean | undefined
+                    >,
+                  }
+                : { ...options, body }
             );
             return { providerCostUsd: reply.costUsd, value: reply };
           }

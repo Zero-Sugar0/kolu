@@ -409,6 +409,10 @@ Rules:
       "searchMetaAds",
       "searchTikTokVideos",
       "searchXPosts",
+      "searchGoogleAds",
+      "searchTikTokAds",
+      "searchLinkedInAds",
+      "searchRedditPosts",
     ],
   },
   {
