@@ -82,6 +82,11 @@ type ConsoleData = {
     label: string;
     status: string;
   }[];
+  unknownOutcomes: {
+    action: string;
+    id: string;
+    summary: string;
+  }[];
 };
 
 const TABS = [
@@ -233,6 +238,22 @@ export function OperationsConsole({ role }: { role: WorkspaceRole }) {
           value={query}
         />
       </div>
+
+      {(data?.unknownOutcomes ?? []).length > 0 ? (
+        <Panel title="Unknown outcomes">
+          {(data?.unknownOutcomes ?? []).map((row) => (
+            <Row key={row.id}>
+              <div className="min-w-0 flex-1">
+                <p className="font-medium text-sm">{row.summary}</p>
+                <p className="text-muted-foreground text-xs">
+                  {row.action} · Outcome unknown. It may or may not have run.
+                  Check the record before acting again.
+                </p>
+              </div>
+            </Row>
+          ))}
+        </Panel>
+      ) : null}
 
       {tab === "approvals" ? (
         <Panel title="Pending approvals">

@@ -28,7 +28,7 @@ Tiers are set in `lib/ai/models.ts`. A model with no tier is not on any plan, an
 ## When credits are charged
 
 - **Chat, standard path:** each model step is charged when it finishes, including steps that call tools. A step that fails is not charged. Before each step the owner must have enough credits for it; if not, the reply stops after the step it has.
-- **Chat, durable path (`DURABLE_CHAT=1`):** each model step is checked before it runs and charged after it succeeds. A step that fails is not charged.
+- **Chat, durable path (default):** each model step is checked before it runs and charged after it succeeds. A step that fails is not charged.
 - **Missions:** one model step is reserved before a cycle runs, so the cycle starts only if its model can run. After the cycle, each model step that ran is charged at the model's tier. A cycle that fails before planning is not charged. A cycle that already acted is charged for the steps it ran, even if a later step errors.
 
 ## Adding a model

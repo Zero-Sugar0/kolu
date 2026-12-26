@@ -38,3 +38,30 @@ export function trimHistory(
   }
   return messages.slice(start);
 }
+
+export function historyMessageText(message: ChatMessage): string {
+  return message.parts
+    .flatMap((part) =>
+      part.type === "text" && "text" in part && typeof part.text === "string"
+        ? [part.text]
+        : []
+    )
+    .join(" ")
+    .trim();
+}
+
+export function droppedHistory(
+  messages: ChatMessage[],
+  budget = HISTORY_BUDGET_CHARS
+): ChatMessage[] {
+  const kept = trimHistory(messages, budget);
+  if (kept.length === messages.length) {
+    return [];
+  }
+  const [firstKept] = kept;
+  if (!firstKept) {
+    return messages;
+  }
+  const index = messages.findIndex((message) => message.id === firstKept.id);
+  return index <= 0 ? [] : messages.slice(0, index);
+}

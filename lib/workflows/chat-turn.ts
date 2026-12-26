@@ -3,6 +3,7 @@ import { hasToolCall, isStepCount, type ModelMessage } from "ai";
 import { getWorkflowMetadata, getWritable } from "workflow";
 import type { ChatToolContext } from "@/lib/ai/chat-tools";
 import { withToolFinderFor } from "@/lib/ai/guest-tools";
+import { stallStopWhen } from "@/lib/ai/loop-guard";
 import { formatModelError } from "@/lib/ai/model-errors";
 import { toolApprovalRules } from "@/lib/ai/tool-approvals";
 import { poolPrepareStep } from "@/lib/ai/tool-pool";
@@ -30,8 +31,7 @@ export type DurableChatInput = {
 
 // One chat turn as a durable run. Each model call is a step, and each tool
 // call runs as a step with retries, so a crash or redeploy resumes the turn
-// instead of losing it. The model can take as many steps as maxSteps allows,
-// where the legacy route stops after 5.
+// instead of losing it. The model can take as many steps as maxSteps allows.
 export async function durableChatTurn(input: DurableChatInput) {
   "use workflow";
 
@@ -90,7 +90,11 @@ export async function durableChatTurn(input: DurableChatInput) {
     repairToolCall: repairDurableToolCall,
     // Purchases wait for the user. The run stops at the request, and the answer
     // comes back as a new turn (see the chat route).
-    stopWhen: [isStepCount(input.maxSteps), hasToolCall("askQuestionnaire")],
+    stopWhen: [
+      isStepCount(input.maxSteps),
+      hasToolCall("askQuestionnaire"),
+      stallStopWhen(),
+    ],
     // No telemetry integration is registered. With telemetry on, the SDK
     // sends each error to a step, and a gateway error object cannot be stored.
     telemetry: { isEnabled: false },

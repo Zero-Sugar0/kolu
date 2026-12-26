@@ -3,7 +3,13 @@ import "server-only";
 
 import { generateText, stepCountIs, type ToolSet } from "ai";
 import { eq } from "drizzle-orm";
-import { DEFAULT_CHAT_MODEL } from "@/lib/ai/models";
+import { AUTOPILOT_MAX_STEPS } from "@/lib/ai/budgets";
+import {
+  capHandoffNote,
+  inspectLoop,
+  stallStopWhen,
+} from "@/lib/ai/loop-guard";
+import { unattendedModelId } from "@/lib/ai/models";
 import { getLanguageModel } from "@/lib/ai/providers";
 import { repairInvalidToolInput } from "@/lib/ai/tool-repair";
 import { getAppsAgentTools } from "@/lib/ai/tools/apps";
@@ -63,7 +69,9 @@ function profileSources(
 export type ModelCall = (args: {
   instructions: string;
   prompt: string;
-  stopWhen: ReturnType<typeof stepCountIs>;
+  stopWhen:
+    | ReturnType<typeof stepCountIs>
+    | Array<ReturnType<typeof stepCountIs> | ReturnType<typeof stallStopWhen>>;
   tools: ToolSet;
 }) => Promise<{
   text: string;
@@ -87,13 +95,23 @@ const defaultModelCall: ModelCall = async ({
 }) => {
   const result = await generateText({
     instructions,
-    model: getLanguageModel(DEFAULT_CHAT_MODEL),
+    model: getLanguageModel(unattendedModelId()),
     prompt,
     repairToolCall: repairInvalidToolInput,
     stopWhen,
     tools,
   });
-  return { text: result.text, usage: result.usage };
+  return {
+    text: capHandoffNote({
+      inspection: inspectLoop({
+        maxSteps: AUTOPILOT_MAX_STEPS,
+        steps: result.steps,
+      }),
+      surface: "autopilot",
+      text: result.text,
+    }),
+    usage: result.usage,
+  };
 };
 
 // Every kind gets the full toolset. What a watch may do is set by its instructions (see kinds.ts).
@@ -186,7 +204,7 @@ async function runCycle(options: CycleOptions) {
         sources: normalizeSources(profileSources(row?.profile)),
         today,
       }),
-      stopWhen: stepCountIs(15),
+      stopWhen: [stepCountIs(AUTOPILOT_MAX_STEPS), stallStopWhen()],
       tools,
     });
     await addSpend(userId, autopilotId, estimateCostCents(usage));
@@ -243,7 +261,7 @@ async function runCycle(options: CycleOptions) {
       target: status.target,
       today,
     }),
-    stopWhen: stepCountIs(15),
+    stopWhen: [stepCountIs(AUTOPILOT_MAX_STEPS), stallStopWhen()],
     tools,
   });
   await addSpend(userId, autopilotId, estimateCostCents(usage));

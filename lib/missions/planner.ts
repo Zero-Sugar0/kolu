@@ -5,7 +5,10 @@ import { createHash } from "node:crypto";
 import { generateText, stepCountIs, type ToolSet, tool } from "ai";
 import { z } from "zod";
 import { loadAgentContext } from "@/lib/ai/agent-context";
+import { stallStopWhen } from "@/lib/ai/loop-guard";
+import { FREE_CHAT_MODEL, unattendedModelId } from "@/lib/ai/models";
 import { getLanguageModel } from "@/lib/ai/providers";
+import { poolPrepareStep, withToolFinder } from "@/lib/ai/tool-pool";
 import { getAppsAgentTools } from "@/lib/ai/tools/apps";
 import { getMemoryFile } from "@/lib/business/memory-files";
 import { createPlan, getPlan } from "@/lib/business/store";
@@ -307,12 +310,12 @@ export async function planCycle({
     describePlan(planState),
     `This is cycle ${cycle} of ${rules.maxCycles}. Do only the steps for this cycle. A goal that lists steps by cycle number is split across cycles, and the waits between cycles are real: do not do a later cycle's work now, and do not write its notes early.`,
     "Call missionDone only when the whole goal is complete and every plan step is done. If this cycle is not the last one and the goal still has steps left, end the cycle without it.",
-    "Read-only tools run now. Actions that send or commit anything run at once unless the owner asked to approve them. Payments and deletions always wait for the owner. Tell the owner what you did or queued, and do not retry a queued action.",
+    "Read-only tools run now. Outreach, follow-ups, bookings and commitments wait for the owner unless they turned auto-approve on for this mission. Payments and deletions always wait for the owner. Tell the owner what you did or queued, and do not retry a queued action. Re-read email, CRM, calendar and record updates before reporting them done.",
     "Call missionNote for progress worth keeping. Call missionDone only when the goal is fully achieved, with a short summary.",
     "Never invent facts about people, prices or commitments.",
   ].join("\n\n");
 
-  const cycleTools = {
+  const cycleTools = withToolFinder({
     ...gatedTools,
     missionDone: tool({
       description:
@@ -398,12 +401,16 @@ export async function planCycle({
       },
       inputSchema: z.object({ name: z.string().min(1).max(64) }),
     }),
-  };
+  });
+
+  const missionModelId =
+    mission.modelId === FREE_CHAT_MODEL ? unattendedModelId() : mission.modelId;
 
   const result = await generateText({
     abortSignal: AbortSignal.timeout(CYCLE_TIME_BUDGET_MS),
     // The model the owner had selected in chat when the mission started.
-    model: getLanguageModel(mission.modelId),
+    model: getLanguageModel(missionModelId),
+    prepareStep: poolPrepareStep(cycleTools),
     prompt: [
       `Cycle ${cycle}.`,
       "Recent history on this mission:",
@@ -411,7 +418,7 @@ export async function planCycle({
       "Decide the next useful steps and take them with the tools.",
     ].join("\n"),
     repairToolCall: repairInvalidToolInput,
-    stopWhen: stepCountIs(MAX_MODEL_STEPS),
+    stopWhen: [stepCountIs(MAX_MODEL_STEPS), stallStopWhen()],
     system: systemPrompt,
     tools: cycleTools,
   });
@@ -427,7 +434,8 @@ export async function planCycle({
     // move, or it is counted as a stall.
     const nudge = await generateText({
       abortSignal: AbortSignal.timeout(CYCLE_TIME_BUDGET_MS),
-      model: getLanguageModel(mission.modelId),
+      model: getLanguageModel(missionModelId),
+      prepareStep: poolPrepareStep(cycleTools),
       prompt: [
         `Cycle ${cycle}. Your plan still has ${plan.open} open step(s), and no step was marked done this cycle.`,
         "If you finished a step, mark it done with updatePlanStep and say what you did.",

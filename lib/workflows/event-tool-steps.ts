@@ -5,6 +5,9 @@ import {
   isEventApproval,
 } from "@/lib/agent-events/approval-cards";
 import { buildEventTools } from "@/lib/agent-events/tools";
+import { EVENT_MAX_STEPS } from "@/lib/ai/budgets";
+import { capHandoffNote } from "@/lib/ai/loop-guard";
+import { unattendedModelId } from "@/lib/ai/models";
 import { externalAgentTools } from "@/lib/ai/tools/agent-toolkit";
 import {
   getPreferredChannelForUser,
@@ -12,6 +15,7 @@ import {
 } from "@/lib/channels/bot";
 import { db, upsertMessage } from "@/lib/db/queries";
 import { composioTriggerEvent } from "@/lib/db/schema";
+import { startMission } from "@/lib/missions/service";
 import { listStandaloneApprovals } from "@/lib/missions/store";
 import { wakeMissionsForEvent } from "@/lib/missions/wake";
 import { gateBackgroundTools } from "@/lib/policy/gate";
@@ -276,4 +280,48 @@ export async function notifyStoppedEventStep({
     text: stoppedNotice(source, error),
     userId,
   });
+}
+
+// When an event run hits its step cap, checkpoint the work and start a mission
+// so the rest is not silently dropped.
+export async function handoffUnfinishedEventStep({
+  chatId,
+  eventId,
+  reply,
+  triggerSlug,
+  userId,
+}: {
+  chatId: string;
+  eventId: string;
+  reply: string;
+  triggerSlug: string;
+  userId: string;
+}) {
+  "use step";
+  const note = capHandoffNote({
+    inspection: {
+      remainingHint:
+        "The job is unfinished. Continue from the last verified tool result.",
+      stalled: false,
+      stallReason: null,
+      stepCount: EVENT_MAX_STEPS,
+      stoppedBy: "step-cap",
+    },
+    surface: "event",
+    text: reply,
+  });
+  try {
+    const mission = await startMission({
+      chatId,
+      goal: `Finish the unfinished ${triggerSlug} event ${eventId}. Last report:\n${reply.slice(0, 1500)}`,
+      modelId: unattendedModelId(),
+      title: `Continue ${triggerSlug}`.slice(0, 200),
+      userId,
+    });
+    return `${note}\nA mission was started to continue the remaining work: ${mission.title}.`;
+  } catch (error) {
+    const message =
+      error instanceof Error ? error.message : "The mission could not start.";
+    return `${note}\nThe remaining work could not be handed to a mission: ${message}`;
+  }
 }

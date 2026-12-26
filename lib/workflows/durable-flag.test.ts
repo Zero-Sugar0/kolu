@@ -26,30 +26,29 @@ describe("durable chat flag", () => {
     restore("DURABLE_CHAT_MAX_STEPS");
   });
 
-  it("is on only for the exact value 1", () => {
+  it("is on by default and only the exact value 0 turns it off", () => {
+    assert.equal(isDurableChatEnabled(), true);
     process.env.DURABLE_CHAT = "1";
     assert.equal(isDurableChatEnabled(), true);
-    for (const value of ["0", "", "true", "yes", " 1"]) {
+    process.env.DURABLE_CHAT = "0";
+    assert.equal(isDurableChatEnabled(), false);
+    for (const value of ["", "true", "yes", " 0"]) {
       process.env.DURABLE_CHAT = value;
       assert.equal(
         isDurableChatEnabled(),
-        false,
+        true,
         `value ${JSON.stringify(value)}`
       );
     }
   });
 
-  it("is off when the variable is removed", () => {
-    assert.equal(isDurableChatEnabled(), false);
-  });
-
-  it("defaults the step budget to 40 and accepts only positive integers", () => {
-    assert.equal(durableChatMaxSteps(), 40);
+  it("defaults the step budget to 48 and accepts only positive integers", () => {
+    assert.equal(durableChatMaxSteps(), 48);
     process.env.DURABLE_CHAT_MAX_STEPS = "12";
     assert.equal(durableChatMaxSteps(), 12);
     for (const value of ["0", "-3", "2.5", "many"]) {
       process.env.DURABLE_CHAT_MAX_STEPS = value;
-      assert.equal(durableChatMaxSteps(), 40, `value ${value}`);
+      assert.equal(durableChatMaxSteps(), 48, `value ${value}`);
     }
   });
 });

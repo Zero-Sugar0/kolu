@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { trimHistory } from "@/lib/ai/history";
+import { droppedHistory, trimHistory } from "@/lib/ai/history";
 import type { ChatMessage } from "@/lib/types";
 
 function message(role: "user" | "assistant", text: string): ChatMessage {
@@ -43,5 +43,15 @@ describe("trimHistory", () => {
     const kept = trimHistory(messages, 150);
     assert.equal(kept[0].role, "user");
     assert.equal(kept.length, 1);
+  });
+
+  it("returns the dropped prefix so it can be compacted", () => {
+    const messages = [
+      message("user", "a".repeat(100)),
+      message("assistant", "b".repeat(100)),
+      message("user", "c".repeat(100)),
+    ];
+    const dropped = droppedHistory(messages, 250);
+    assert.equal(dropped.length, 2);
   });
 });

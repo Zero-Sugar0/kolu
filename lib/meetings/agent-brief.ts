@@ -1,8 +1,9 @@
 // The role and rules of a meeting agent, as the model is told them. Without an
 // agent (the General assistant), the model is told it is the owner's general
-// teammate and may use every app the owner has connected.
+// teammate. App tools are bound only for the apps listed on the meeting agent;
+// an unassigned meeting has no app tools.
 export const GENERAL_BRIEF =
-  "You are Yed, the owner's general business teammate. You can use any app the owner has connected in this meeting. Keep to what the owner would want, and ask before anything that changes something outside the meeting.";
+  "You are Yed, the owner's general business teammate. This meeting has no assigned agent, so you have no connected-app tools. You can use get_business_facts, knowledgeSearch, create_task, send_meeting_chat and leave_meeting. Keep to what the owner would want, and ask before anything that changes something outside the meeting.";
 
 type AgentBriefInput = {
   apps: { name: string }[];

@@ -2,8 +2,15 @@ import "server-only";
 
 import { generateText, stepCountIs, type ToolSet } from "ai";
 import { loadAgentContext } from "@/lib/ai/agent-context";
-import { DEFAULT_CHAT_MODEL } from "@/lib/ai/models";
+import { RECIPE_MAX_STEPS } from "@/lib/ai/budgets";
+import {
+  capHandoffNote,
+  inspectLoop,
+  stallStopWhen,
+} from "@/lib/ai/loop-guard";
+import { unattendedModelId } from "@/lib/ai/models";
 import { getLanguageModel } from "@/lib/ai/providers";
+import { poolPrepareStep, withToolFinder } from "@/lib/ai/tool-pool";
 import { repairInvalidToolInput } from "@/lib/ai/tool-repair";
 import { getAppsAgentTools } from "@/lib/ai/tools/apps";
 import { skillTools } from "@/lib/ai/tools/skill-tools";
@@ -24,17 +31,17 @@ import { alertOwnerFailure } from "@/lib/recovery/alerts";
 import { recordBackgroundFailure } from "@/lib/recovery/failures";
 import { skillInstructions } from "@/lib/skills/catalog";
 
-const RECIPE_INSTRUCTIONS = `You are Yed running an installed business recipe. Follow the steps in order. Use the connected-app tools for the named apps. High-impact actions wait for the owner's approval in code; if a tool returns queued_for_approval, stop that step and continue with work that does not depend on it. Report what you did, what is waiting, and the KPI if you can measure it.`;
+const RECIPE_INSTRUCTIONS = `You are Yed running an installed business recipe. Follow the shared autonomy tiers. Follow the steps in order. Use the connected-app tools for the named apps. Plan, act, verify writes by re-reading the record, then report. High-impact actions wait for the owner's approval in code; if a tool returns queued_for_approval, stop that step and continue with work that does not depend on it. If you hit the step cap or stall, say what is done and what remains; do not claim the recipe finished. Report what you did, what is waiting, and the KPI if you can measure it.`;
 
 export async function recipeTools(
   userId: string,
   recipeRunId: string
 ): Promise<ToolSet> {
-  const tools: ToolSet = {
+  const tools: ToolSet = withToolFinder({
     ...nativeMissionTools(userId, "UTC"),
     ...(await getAppsAgentTools(userId)),
     ...skillTools,
-  };
+  });
   return gateBackgroundTools(tools, {
     chatId: null,
     recipeRunId,
@@ -98,9 +105,10 @@ export async function executeRecipeRun(runId: string): Promise<{
 
   try {
     const tools = await recipeTools(run.userId, run.id);
-    const { text } = await generateText({
+    const result = await generateText({
       instructions: `${RECIPE_INSTRUCTIONS}\n\n${skillInstructions()}\n\n${await loadAgentContext(run.userId, new Date())}`,
-      model: getLanguageModel(DEFAULT_CHAT_MODEL),
+      model: getLanguageModel(unattendedModelId()),
+      prepareStep: poolPrepareStep(tools),
       prompt: [
         buildRecipePrompt(recipe),
         installed.kpiTargets && Object.keys(installed.kpiTargets).length > 0
@@ -113,11 +121,19 @@ export async function executeRecipeRun(runId: string): Promise<{
         .filter(Boolean)
         .join("\n\n"),
       repairToolCall: repairInvalidToolInput,
-      stopWhen: stepCountIs(16),
+      stopWhen: [stepCountIs(RECIPE_MAX_STEPS), stallStopWhen()],
       tools,
     });
-    const summary =
-      text.trim() || "The recipe finished without a written summary.";
+    const inspection = inspectLoop({
+      maxSteps: RECIPE_MAX_STEPS,
+      steps: result.steps,
+    });
+    const summary = capHandoffNote({
+      inspection,
+      surface: "recipe",
+      text:
+        result.text.trim() || "The recipe finished without a written summary.",
+    });
     const waiting = /queued_for_approval/i.test(summary);
     await markRecipeRun(run.id, {
       error: null,

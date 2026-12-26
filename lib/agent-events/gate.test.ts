@@ -14,14 +14,14 @@ describe("event tool decisions", () => {
     );
   });
 
-  it("runs routine replies and updates without asking", () => {
+  it("asks before routine outreach and record updates by default", () => {
     assert.equal(
       eventToolDecision("GMAIL_SEND_EMAIL", { to: "a@b.co" }).decision,
-      "run"
+      "queue"
     );
     assert.equal(
       eventToolDecision("HUBSPOT_UPDATE_CONTACT", { id: "1" }).decision,
-      "run"
+      "queue"
     );
   });
 

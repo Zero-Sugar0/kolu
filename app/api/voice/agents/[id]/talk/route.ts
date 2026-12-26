@@ -1,3 +1,4 @@
+import { getUserTimeZone } from "@/lib/business/store";
 import { mintDeepgramToken } from "@/lib/deepgram/grant";
 import { withBusiness } from "@/lib/voice/agent-config";
 import { currentOwner, unauthorized } from "@/lib/voice/api-auth";
@@ -61,6 +62,7 @@ export async function POST(
   const config = buildCallConfig(withAgent, {
     callerNumber: "",
     now: new Date(),
+    timeZone: (await getUserTimeZone(userId)) ?? "UTC",
   });
   const functions = await callFunctions(call);
   const grant = await mintDeepgramToken("talk");

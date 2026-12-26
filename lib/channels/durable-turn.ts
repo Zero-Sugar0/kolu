@@ -4,7 +4,7 @@ import type { ModelMessage } from "ai";
 import { eq } from "drizzle-orm";
 import { start } from "workflow/api";
 import type { ChatToolContext } from "@/lib/ai/chat-tools";
-import { DEFAULT_CHAT_MODEL } from "@/lib/ai/models";
+import { unattendedModelId } from "@/lib/ai/models";
 import { entitledPlanFor } from "@/lib/billing/subscriptions";
 import { db } from "@/lib/db/queries";
 import { message } from "@/lib/db/schema";
@@ -59,7 +59,7 @@ function nameOf(part: SavedPart, pathname: string): string {
 }
 
 // A channel turn on the durable workflow, the same one the web chat uses
-// (DURABLE_CHAT=1). The run saves its own reply under assistantMessageId, so the
+// (the production default). The run saves its own reply under assistantMessageId, so the
 // channel reads that saved message back instead of building it again.
 export async function runDurableChannelTurn(
   input: ChannelTurnInput
@@ -71,7 +71,7 @@ export async function runDurableChannelTurn(
     channel: true,
     chatId: input.chatId,
     includeChusky: false,
-    modelId: DEFAULT_CHAT_MODEL,
+    modelId: unattendedModelId(),
     providerOptions: {},
     supportsTools: true,
     userId: input.userId,
@@ -86,7 +86,7 @@ export async function runDurableChannelTurn(
       manifest,
       maxSteps: durableChatMaxSteps(),
       messages: input.messages,
-      modelName: DEFAULT_CHAT_MODEL,
+      modelName: unattendedModelId(),
     },
   ]);
   // Nothing reads the run's stream here, so drain it. Otherwise an unread

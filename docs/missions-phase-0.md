@@ -108,7 +108,7 @@ Quiet hours are checked in the owner's time zone. A window can cross midnight
 | Class | Actions | Behaviour |
 |---|---|---|
 | auto | research, draft | Done and logged |
-| ask | send_outreach, send_followup, book_meeting, commit_terms | Run without asking by default (`autoApprove`). The owner can turn asking on for any of them |
+| ask | send_outreach, send_followup, book_meeting, commit_terms | Ask by default. The owner can turn auto-approve on for any of them |
 | confirm | pay, delete | Always waits for the owner's approval. Cannot be switched off |
 
 ## Not done yet

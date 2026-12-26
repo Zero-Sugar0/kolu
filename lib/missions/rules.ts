@@ -70,15 +70,10 @@ export type MissionRules = {
   quietHours: QuietHours | null;
 };
 
-// Missions run on their own. Only payments and deletions stop for the owner.
-// The owner can turn asking on for everything else.
+// Missions ask before outreach, follow-ups, bookings and commitments until the
+// owner turns auto-approve on. Payments and deletions always stop for the owner.
 export const DEFAULT_MISSION_RULES: MissionRules = {
-  autoApprove: [
-    "send_outreach",
-    "send_followup",
-    "book_meeting",
-    "commit_terms",
-  ],
+  autoApprove: [],
   cycleEveryMinutes: 1440,
   maxCycles: 30,
   quietHours: null,

@@ -35,6 +35,7 @@ jobs:
       - run: pnpm test:recipes
       - run: pnpm test:policy
       - run: pnpm test:composio
+      - run: pnpm exec tsx --conditions=react-server --test lib/ai/loop-guard.test.ts lib/ai/prompts-cache.test.ts lib/ai/cross-channel.test.ts lib/ai/models-default.test.ts lib/ai/history.test.ts lib/skills/instructions.test.ts
       - run: pnpm test:onboarding
       - run: pnpm test:documents
       - run: pnpm test:files

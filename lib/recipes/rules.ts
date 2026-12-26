@@ -4,7 +4,7 @@
 import { RECIPE_CATEGORIES, RECIPES, type Recipe } from "@/lib/recipes/catalog";
 
 export const APPROVAL_LINE =
-  "Ask me before any action that sends messages or modifies data in a connected app.";
+  "Follow the shared autonomy tiers: act freely on reads and drafts, act and report on routine replies the business facts cover, and ask first before ask-first actions. If a tool queues an action for approval, do not retry it.";
 
 // The message the agent receives when the owner runs a recipe.
 export function buildRecipePrompt(recipe: Recipe): string {

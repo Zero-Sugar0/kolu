@@ -23,7 +23,7 @@ Yed's goal is to become an efficient, highly proactive, customised agent for eac
 
 Most AI tools are useful in a single conversation but lose momentum when the conversation ends. Yed is designed around continuity.
 
-This template uses the [Vercel AI Gateway](https://vercel.com/docs/ai-gateway) to access multiple AI models through a unified interface. Models are configured in `lib/ai/models.ts` with per-model provider routing. The default is a free-tier NVIDIA Nemotron model; paid options include Moonshot, OpenAI, Google, Anthropic, and xAI.
+This template uses the [Vercel AI Gateway](https://vercel.com/docs/ai-gateway) to access multiple AI models through a unified interface. Models are configured in `lib/ai/models.ts` with per-model provider routing. The default is GPT-6 Luna; the free NVIDIA Nemotron model is for tests and titles. Other options include Moonshot, OpenAI, Google, Anthropic, and xAI.
 
 Yed's intended capabilities include:
 
@@ -70,7 +70,7 @@ The following describes the product direction. Items marked **In progress** or *
 | Reporting | Business status report (open, overdue and finished tasks, active plans) | Available |
 | Sub-agents | Department agents that work on a task and return a summary to the main chat | Available |
 | Purchases | Shopping through the browser, with your approval before any payment | Built; approval flow needs a live test |
-| Durable chat | Chat turns that keep running across restarts, and reconnect after a dropped connection | Preview only (`DURABLE_CHAT=1`) |
+| Durable chat | Chat turns that keep running across restarts, and reconnect after a dropped connection | Available (on by default; `DURABLE_CHAT=0` opts out) |
 
 <!--
 ## Deploy Your Own
@@ -109,13 +109,13 @@ Yed is intended to combine responsive conversational interaction with durable ex
 
 The reliability design includes per-user data ownership, idempotent handling of repeated deliveries, permission-aware execution, and traceable workflow status. The daily check and missions run when the owner is not in the chat.
 
-### Durable chat (preview)
+### Durable chat
 
-- Set `DURABLE_CHAT=1` to run chat turns as workflow runs. It is off by default, and the standard chat path is used otherwise.
-- Each model call and each tool call is a step with its own retries, so a turn can survive a redeploy, and the browser reconnects to a running turn after the 60-second route limit.
+- Chat turns run as workflow runs by default. Set `DURABLE_CHAT=0` to opt out and use the inline path.
+- Each model call and each tool call is a step with its own retries, so a turn can survive a redeploy, and the browser reconnects to a running turn after the 300-second route limit.
 - Stop cancels the run on the server, not only in the browser.
 - Purchases wait for your approval. The run stops at the request, and your answer starts a new turn.
-- `DURABLE_CHAT_MAX_STEPS` sets how many steps one turn may take.
+- `DURABLE_CHAT_MAX_STEPS` sets how many steps one turn may take (default 48).
 - Limits: sub-agent work runs inside one step, so a long sub-agent task may hit the step time limit. Title and status updates are not resent on reconnect.
 
 ## Technology
