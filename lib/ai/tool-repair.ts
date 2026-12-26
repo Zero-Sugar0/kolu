@@ -178,6 +178,19 @@ export const repairInvalidToolInput: ToolCallRepairFunction<ToolSet> = async ({
   toolCall,
   tools,
 }) => {
+  // A tool the model asked for that is not active on this step: either it was never loaded,
+  // or the name is wrong. Search for it instead, so the model gets the real name and can load
+  // it. The failure then shows as a search, not as a missing tool.
+  if (!(toolCall.toolName in tools)) {
+    if (!("findTools" in tools)) {
+      return null;
+    }
+    return {
+      ...toolCall,
+      input: JSON.stringify({ query: toolCall.toolName }),
+      toolName: "findTools",
+    };
+  }
   const tool = tools[toolCall.toolName];
   if (!tool?.inputSchema) {
     return null;

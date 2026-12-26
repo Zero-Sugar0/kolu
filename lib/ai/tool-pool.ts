@@ -33,6 +33,12 @@ export const ALWAYS_ON_TOOLS = [
   "delegate",
   "sandboxFileLink",
   "sandboxPreviewLink",
+  // Task tools. The owner and every department ask for these, so the model must be able to call
+  // them without loading them first. Otherwise it says the tool does not exist.
+  "createTask",
+  "listTasks",
+  "updateTask",
+  "dateMath",
   // Skills: the model finds and loads a skill before it can read its steps.
   "find_skill",
   "list_skills",
