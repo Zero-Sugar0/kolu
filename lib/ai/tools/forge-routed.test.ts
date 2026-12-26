@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { ROUTED } from "./forge-routed";
+import { createRoutedForgeTools, ROUTED } from "./forge-routed";
 
 describe("routed capability specs", () => {
   it("has unique tool names and unique contracts", () => {
@@ -38,5 +38,32 @@ describe("routed capability specs", () => {
       "people.email.find.personal",
       "people.phone.find",
     ]);
+  });
+});
+
+describe("social and ads search tools", () => {
+  it("searches TikTok videos through its routed capability", () => {
+    const spec = ROUTED.find((item) => item.name === "searchTikTokVideos");
+    assert.ok(spec, "searchTikTokVideos is defined");
+    assert.equal(spec.catalogId, undefined);
+    assert.equal(spec.contract, "tiktok.search.videos");
+    assert.ok(spec.fields.q?.required, "a search needs words");
+  });
+
+  it("searches Meta ads through the verified catalog id, with a keyword and a country", () => {
+    const spec = ROUTED.find((item) => item.name === "searchMetaAds");
+    assert.ok(spec, "searchMetaAds is defined");
+    assert.equal(spec.catalogId, "adyntel.meta-ads.library.search");
+    assert.ok(spec.fields.keyword?.required, "an ad search needs a keyword");
+    assert.ok(
+      spec.fields.country_code,
+      "an ad search can be limited to a country"
+    );
+  });
+
+  it("exposes both tools to the agent", () => {
+    const names = Object.keys(createRoutedForgeTools("user-test"));
+    assert.ok(names.includes("searchMetaAds"));
+    assert.ok(names.includes("searchTikTokVideos"));
   });
 });

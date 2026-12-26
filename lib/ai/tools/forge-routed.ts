@@ -18,6 +18,9 @@ type Field = { kind: Kind; help: string; required?: boolean };
 type RoutedSpec = {
   name: string;
   contract: string;
+  // A provider's own catalog id, for a tool the gateway does not route. Called as given,
+  // instead of as treg.<contract>. Only set for ids verified in the catalog.
+  catalogId?: string;
   summary: string;
   fields: Record<string, Field>;
   // Each group names fields that together identify the subject. One complete group is required.
@@ -55,6 +58,29 @@ const LIMIT = "Most rows to return.";
 const CURSOR = "The next_cursor from the previous page.";
 
 export const ROUTED: RoutedSpec[] = [
+  // Social search: videos by topic. Catalog id treg.tiktok.search.videos, verified.
+  {
+    contract: "tiktok.search.videos",
+    fields: {
+      q: s("Search words, such as a topic or a product.", true),
+    },
+    name: "searchTikTokVideos",
+    summary:
+      "Search TikTok videos by topic. Returns the videos with their creators and engagement, to see what is being posted in a field and what gets attention.",
+  },
+  // Ads: Facebook and Instagram ads running now. Catalog id adyntel.meta-ads.library.search,
+  // verified with the POST body keyword + country_code.
+  {
+    catalogId: "adyntel.meta-ads.library.search",
+    contract: "adyntel.meta-ads.library.search",
+    fields: {
+      country_code: s(COUNTRY),
+      keyword: s("Search words, such as a brand, product or offer.", true),
+    },
+    name: "searchMetaAds",
+    summary:
+      "Search Facebook and Instagram ads running now, by keyword and country. Returns the advertiser's page and the ad text, for competitor ad research.",
+  },
   // People: finding and verifying email
   {
     adHashes: true,
@@ -726,11 +752,14 @@ function buildTool(spec: RoutedSpec, userId: string) {
           userId,
           asked,
           async (providerCapUsd) => {
-            const reply = await call(`treg.${spec.contract}`, {
-              body,
-              headers: routeHeaders(spec, input),
-              maxCostUsd: providerCapUsd,
-            });
+            const reply = await call(
+              spec.catalogId ?? `treg.${spec.contract}`,
+              {
+                body,
+                headers: routeHeaders(spec, input),
+                maxCostUsd: providerCapUsd,
+              }
+            );
             return { providerCostUsd: reply.costUsd, value: reply };
           }
         );
@@ -751,6 +780,7 @@ function buildTool(spec: RoutedSpec, userId: string) {
 // What the typed tools cover, by area, so the agent knows what it can do with
 // them before it searches. Built from the same list as the tools, so it stays true.
 const AREAS: Record<string, string> = {
+  adyntel: "Ads (Facebook and Instagram ads running now)",
   "ai-search": "AI answers with sources",
   bing: "Search and SEO (Bing results)",
   companies: "Companies, company contacts and jobs",
@@ -758,7 +788,7 @@ const AREAS: Record<string, string> = {
   instagram: "Social media profiles",
   people: "People and contact details (emails, phones, search)",
   reddit: "Social media posts (Reddit)",
-  tiktok: "Social media profiles (TikTok)",
+  tiktok: "Social media (TikTok profiles and videos)",
   web: "Web pages, backlinks and page metrics (SEO)",
   youtube: "Social media channels (YouTube)",
 };
