@@ -119,14 +119,7 @@ ${RESEARCH_RULES}`,
     maxSteps: 10,
     name: "business-data-analyst",
     role: "Looks up tasks, plans, the business report and dates. Use it for questions about the business's work and numbers.",
-    tools: [
-      "calendarList",
-      "businessReport",
-      "dateMath",
-      "getPlan",
-      "getTime",
-      "listTasks",
-    ],
+    tools: ["businessReport", "dateMath", "getPlan", "getTime", "listTasks"],
   },
   {
     department: "research",
@@ -316,7 +309,7 @@ ${ACT_RULES}
     maxSteps: 8,
     name: "caller",
     role: "Places a call to a named person and reports the outcome.",
-    tools: ["calendarList", "callOptions", "callPlace", "callGet", "getTime"],
+    tools: ["callOptions", "callPlace", "callGet", "getTime"],
   },
   {
     department: "communication",
@@ -329,13 +322,7 @@ ${ACT_RULES}
     maxSteps: 8,
     name: "meeting-participant",
     role: "Joins a meeting and participates live, then reports what was said and decided.",
-    tools: [
-      "calendarList",
-      "meetingJoin",
-      "meetingList",
-      "meetingSendChat",
-      "meetingLeave",
-    ],
+    tools: ["meetingJoin", "meetingList", "meetingSendChat", "meetingLeave"],
   },
 ];
 
@@ -374,7 +361,6 @@ ${DRAFT_RULES}`,
     name: "follow-up-planner",
     role: "Sets follow-up timers, lists what is due, and cancels timers that no longer apply.",
     tools: [
-      "calendarList",
       "dateMath",
       "followupList",
       "getTime",

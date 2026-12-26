@@ -1,7 +1,6 @@
 import { tool } from "ai";
 import { z } from "zod";
 import {
-  CalendarConflictError,
   CalendarError,
   cancelEvent,
   createEvent,
@@ -74,7 +73,6 @@ function errorMessage(error: unknown) {
 
 function summarize(event: CalendarEvent) {
   return {
-    endsAt: event.endsAt?.toISOString() ?? null,
     id: event.id,
     notes: event.notes,
     remindAt: event.remindAt?.toISOString() ?? null,
@@ -114,15 +112,8 @@ export function createCalendarTools(
               startsAt.getTime() - input.remindBeforeMinutes * 60_000
             );
           }
-          const endsAt = input.endsAt
-            ? new Date(input.endsAt)
-            : input.durationMinutes
-              ? new Date(startsAt.getTime() + input.durationMinutes * 60_000)
-              : null;
           const event = await createEvent({
-            allowConflict: input.allowConflict,
             chatId,
-            endsAt,
             notes: input.notes,
             remindAt,
             source,
@@ -133,28 +124,10 @@ export function createCalendarTools(
           });
           return { event: summarize(event) };
         } catch (error) {
-          if (error instanceof CalendarConflictError) {
-            return {
-              conflicts: error.conflicts.map((item) => ({
-                endsAt: item.endsAt?.toISOString() ?? null,
-                id: item.id,
-                startsAt: item.startsAt.toISOString(),
-                title: item.title,
-              })),
-              error:
-                "This time clashes with events already on the calendar. Pick another time, or pass allowConflict: true only if the owner has agreed to the clash.",
-            };
-          }
           return { error: errorMessage(error) };
         }
       },
       inputSchema: z.object({
-        allowConflict: z
-          .boolean()
-          .optional()
-          .describe("Only when the owner has agreed to a clash."),
-        durationMinutes: z.number().int().min(1).max(1440).optional(),
-        endsAt: z.string().optional(),
         notes: z.string().max(2000).optional(),
         remindAt: z.string().optional(),
         remindBeforeMinutes: z.number().int().min(0).optional(),
@@ -211,27 +184,12 @@ export function createCalendarTools(
     calendarUpdate: tool({
       description:
         "Change a calendar event: its title, notes, start time or reminder. Pass remindAt as null to remove the reminder.",
-      execute: async ({
-        allowConflict,
-        endsAt,
-        eventId,
-        notes,
-        remindAt,
-        startsAt,
-        title,
-      }) => {
+      execute: async ({ eventId, notes, remindAt, startsAt, title }) => {
         try {
           const event = await updateEvent({
-            allowConflict,
             chatId,
             eventId,
             patch: {
-              endsAt:
-                endsAt === undefined
-                  ? undefined
-                  : endsAt === null
-                    ? null
-                    : new Date(endsAt),
               notes,
               remindAt:
                 remindAt === undefined
@@ -253,11 +211,6 @@ export function createCalendarTools(
         }
       },
       inputSchema: z.object({
-        allowConflict: z
-          .boolean()
-          .optional()
-          .describe("Only when the owner has agreed to a clash."),
-        endsAt: z.string().nullable().optional(),
         eventId: z.uuid(),
         notes: z.string().max(2000).optional(),
         remindAt: z.string().nullable().optional(),
