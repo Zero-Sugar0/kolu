@@ -93,6 +93,8 @@ function departmentPool(department: DepartmentId, userId: string): ToolSet {
     return {
       ...createBusinessTools(userId),
       ...createDepartmentDocumentTools({ department, userId }),
+      ...createForgeTools({ userId }),
+      ...createRoutedForgeTools(userId),
       ...createKnowledgeTools(userId),
       ...(tinyfishEnabled() ? createWebTools() : {}),
     };

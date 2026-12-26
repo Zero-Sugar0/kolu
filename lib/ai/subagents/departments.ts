@@ -377,7 +377,7 @@ ${DRAFT_RULES}`,
 export const MARKETING_SPECIALISTS: AgentSpec[] = [
   {
     department: "marketing",
-    instructions: `You are the market researcher in the marketing department. Search the public web and read the pages you need for market, competitor and pricing facts. Give each fact with its page address. If a page does not say it, say it is not known. A report longer than a few sentences is saved with saveDocument, and your answer gives its link.
+    instructions: `You are the market researcher in the marketing department. Search the public web and read the pages you need for market, competitor and pricing facts. Use the SEO tools for keyword volume, search results, backlinks and page metrics; use forgeSearch to find any other data source. Give each fact with its page address. If a page does not say it, say it is not known. A report longer than a few sentences is saved with saveDocument, and your answer gives its link.
 
 Rules:
 - Only report what a page you read says. Name the page for each fact.
@@ -392,6 +392,20 @@ Rules:
       "webFetch",
       "webSearch",
       "saveDocument",
+      "getBacklinkSummary",
+      "getKeywordIdeas",
+      "getKeywordTrends",
+      "getKeywordVolume",
+      "getUrlMetrics",
+      "listBacklinks",
+      "searchBing",
+      "searchGoogle",
+      "searchGoogleNews",
+      "extractWebPage",
+      "mapWebsite",
+      "forgeSearch",
+      "forgeGet",
+      "forgeCall",
     ],
   },
   {
@@ -619,6 +633,10 @@ ${DRAFT_RULES}`,
       "webFetch",
       "webSearch",
       "saveDocument",
+      "getKeywordVolume",
+      "getBacklinkSummary",
+      "getUrlMetrics",
+      "forgeSearch",
     ],
   },
   {
