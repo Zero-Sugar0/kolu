@@ -33,6 +33,10 @@ export const ALWAYS_ON_TOOLS = [
   "delegate",
   "sandboxFileLink",
   "sandboxPreviewLink",
+  // Skills: the model finds and loads a skill before it can read its steps.
+  "find_skill",
+  "list_skills",
+  "load_skill",
 ] as const;
 
 // Composio's meta-tools (search, connections, execution) back the Apps flow,
@@ -92,16 +96,21 @@ export function loadedToolNames(messages: ModelMessage[]): string[] {
   return names;
 }
 
+// The model gateway refuses a request with more than 128 tools. The active list stays
+// under that. Always-on tools are never dropped. Loaded tools are kept most recent first,
+// so a tool the model has just loaded is always available for its next step.
+export const GATEWAY_TOOL_LIMIT = 120;
+
 export function activeToolNames(tools: ToolSet, messages: ModelMessage[]) {
-  const active = new Set<string>(
-    Object.keys(tools).filter((name) => isAlwaysOn(name))
-  );
-  for (const name of loadedToolNames(messages)) {
-    if (name in tools) {
-      active.add(name);
+  const always = Object.keys(tools).filter((name) => isAlwaysOn(name));
+  const budget = Math.max(0, GATEWAY_TOOL_LIMIT - always.length);
+  const loaded: string[] = [];
+  for (const name of loadedToolNames(messages).reverse()) {
+    if (name in tools && !isAlwaysOn(name) && !loaded.includes(name)) {
+      loaded.push(name);
     }
   }
-  return [...active];
+  return [...always, ...loaded.slice(0, budget)];
 }
 
 // Per-step tool selection for streamText and generateText.
