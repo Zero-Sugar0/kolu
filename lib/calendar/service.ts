@@ -1,7 +1,6 @@
 import "server-only";
 
-import { and, asc, eq, gte, lt, lte } from "drizzle-orm";
-import { findConflicts } from "@/lib/calendar/conflicts";
+import { and, asc, eq, gte, lte } from "drizzle-orm";
 import { db } from "@/lib/db/queries";
 import { type CalendarEvent, calendarEvent } from "@/lib/db/schema";
 import {
@@ -17,72 +16,6 @@ const MAX_TITLE = 200;
 const MAX_NOTES = 2000;
 
 export class CalendarError extends Error {}
-
-// Raised when a new or moved event would overlap events already on the calendar. It names them, so the
-// agent can choose another time, or repeat the call with allowConflict if the owner has agreed.
-export class CalendarConflictError extends CalendarError {
-  readonly conflicts: {
-    endsAt: Date | null;
-    id: string;
-    startsAt: Date;
-    title: string;
-  }[];
-
-  constructor(
-    conflicts: {
-      endsAt: Date | null;
-      id: string;
-      startsAt: Date;
-      title: string;
-    }[]
-  ) {
-    super("That time clashes with events already on the calendar.");
-    this.conflicts = conflicts;
-  }
-}
-
-// The active events that overlap a span, for the owner's calendar. Looks back a day, so a long event that
-// started before the span is still found.
-async function conflictsFor({
-  allowConflict,
-  end,
-  excludeId,
-  start,
-  userId,
-}: {
-  allowConflict: boolean;
-  end: Date;
-  excludeId?: string;
-  start: Date;
-  userId: string;
-}) {
-  if (allowConflict) {
-    return [];
-  }
-  const near = await db
-    .select({
-      endsAt: calendarEvent.endsAt,
-      id: calendarEvent.id,
-      startsAt: calendarEvent.startsAt,
-      title: calendarEvent.title,
-    })
-    .from(calendarEvent)
-    .where(
-      and(
-        eq(calendarEvent.userId, userId),
-        eq(calendarEvent.status, "active"),
-        lt(calendarEvent.startsAt, end),
-        gte(calendarEvent.startsAt, new Date(start.getTime() - DAY_MS))
-      )
-    );
-  const hits = findConflicts({ end, start }, near, excludeId);
-  if (hits.length > 0) {
-    throw new CalendarConflictError(hits);
-  }
-  return hits;
-}
-
-const DAY_MS = 24 * 60 * 60 * 1000;
 
 function formatWhen(date: Date, timeZone: string) {
   return new Intl.DateTimeFormat("en-GB", {
@@ -155,9 +88,7 @@ function clean(input: { title: string; notes?: string | null }) {
 }
 
 export async function createEvent({
-  allowConflict = false,
   chatId,
-  endsAt,
   notes,
   remindAt,
   source,
@@ -166,9 +97,7 @@ export async function createEvent({
   title,
   userId,
 }: {
-  allowConflict?: boolean;
   chatId?: string;
-  endsAt?: Date | null;
   notes?: string | null;
   remindAt?: Date | null;
   source: "agent" | "owner";
@@ -180,20 +109,10 @@ export async function createEvent({
   if (Number.isNaN(startsAt.getTime())) {
     throw new CalendarError("The start time is not a valid date.");
   }
-  if (endsAt && (Number.isNaN(endsAt.getTime()) || endsAt <= startsAt)) {
-    throw new CalendarError("The end time must be after the start time.");
-  }
   const fields = clean({ notes, title });
-  await conflictsFor({
-    allowConflict,
-    end: endsAt ?? new Date(startsAt.getTime() + 30 * 60_000),
-    start: startsAt,
-    userId,
-  });
   const [row] = await db
     .insert(calendarEvent)
     .values({
-      endsAt: endsAt ?? null,
       notes: fields.notes,
       remindAt: remindAt ?? null,
       source,
@@ -264,18 +183,15 @@ export async function armCalendarReminder({
 }
 
 export async function updateEvent({
-  allowConflict = false,
   chatId,
   eventId,
   patch,
   timeZone = "UTC",
   userId,
 }: {
-  allowConflict?: boolean;
   chatId?: string;
   eventId: string;
   patch: {
-    endsAt?: Date | null;
     notes?: string | null;
     remindAt?: Date | null;
     startsAt?: Date;
@@ -292,20 +208,6 @@ export async function updateEvent({
   if (current?.status !== "active") {
     return null;
   }
-  if (patch.startsAt !== undefined || patch.endsAt !== undefined) {
-    const start = patch.startsAt ?? current.startsAt;
-    const end =
-      patch.endsAt === undefined
-        ? (current.endsAt ?? new Date(start.getTime() + 30 * 60_000))
-        : (patch.endsAt ?? new Date(start.getTime() + 30 * 60_000));
-    await conflictsFor({
-      allowConflict,
-      end,
-      excludeId: eventId,
-      start,
-      userId,
-    });
-  }
   const fields =
     patch.title !== undefined || patch.notes !== undefined
       ? clean({
@@ -314,15 +216,12 @@ export async function updateEvent({
         })
       : null;
   const timeChanged =
-    patch.remindAt !== undefined ||
-    patch.startsAt !== undefined ||
-    patch.endsAt !== undefined;
+    patch.remindAt !== undefined || patch.startsAt !== undefined;
   const [saved] = await db
     .update(calendarEvent)
     .set({
       ...(fields ?? {}),
       ...(patch.startsAt ? { startsAt: patch.startsAt } : {}),
-      ...(patch.endsAt === undefined ? {} : { endsAt: patch.endsAt }),
       ...(patch.remindAt === undefined ? {} : { remindAt: patch.remindAt }),
       updatedAt: new Date(),
     })
