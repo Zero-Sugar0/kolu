@@ -39,3 +39,12 @@ Before executing any loop >10 paid calls:
 ## When a Tool Isn't in the Catalog
 
 If `forgeSearch` finds no suitable endpoint for a recurring business need, submit it via `forgeRequest` with the exact provider/capability needed, then briefly notify the user and fall back to web search or manual alternatives.
+
+## Treg rules every search follows
+
+- **Routed tools pick the provider for you.** A common job (web search, a social profile, a person's contact details) is served by the routed tool. You do not need to name a vendor. Name a provider only when you need a field only it has.
+- **Route variants.** The default route checks its answer and costs more. For a rough first look at a list, the faster route is cheaper. Use the default when someone will be emailed, called or judged on the answer.
+- **Own-key fallback.** If the team's own key for a provider fails, the call is retried once on Treg's key and billed to the balance. Report it when the answer says so.
+- **Opt-outs and refusals.** A refusal that says a person opted out is final for that person. Do not retry the same person with another provider.
+- **Found contacts are not confirmed.** An email or phone number from a search is the provider's best match. Verify it before anyone sends to it.
+- **Price before you spend.** Plan with the price shown by `forgeGet`. Set `maxCostUsd` on every call, and stop before the agreed total in any batch.

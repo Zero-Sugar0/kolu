@@ -36,3 +36,10 @@ After launching a campaign, compare your posts' saves, shares, comments, and wat
 
 - **Algorithm skew & pinned posts:** Always exclude old pinned posts when computing recent engagement averages or trend velocity.
 - **Unfiltered comment noise:** Strip bots, spam links, and emoji-only comments before scoring sentiment.
+
+## Typed social tools (use these first)
+
+- **`searchXPosts`** — X posts by words. Put recency and engagement filters inside the query: `since_time:` for recent posts and `min_faves:` for a minimum number of likes (start around 100 for a broad topic, lower for a niche one). Report the post links.
+- **`searchTikTokVideos`** — TikTok videos by topic. Use it for what is being posted in a field and what gets attention. Report each video's creator and engagement.
+
+**Rule:** a rough list is not a verdict. Read the rows yourself before you rank them, and say when a result set is thin or off-topic.
