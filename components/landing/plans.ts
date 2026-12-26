@@ -52,3 +52,43 @@ export const plans = [
     price: "$1,999",
   },
 ];
+
+export type Plan = (typeof plans)[number];
+
+const starterPlan = plans.find((plan) => plan.id === "starter");
+if (!starterPlan) {
+  throw new Error("Starter plan is missing");
+}
+export const STARTER_PLAN = starterPlan;
+
+// The same allowance rows the pricing page shows, so the homepage cannot drift.
+export function planAllowanceRows(plan: Plan) {
+  return [
+    {
+      label: "chat credits",
+      value: plan.chatCredits.toLocaleString("en-US"),
+    },
+    { label: "run on chat credits", value: "Missions" },
+    {
+      label: "automations",
+      value: plan.automations.toLocaleString("en-US"),
+    },
+    { label: "browser credit", value: `$${plan.browserCredit}` },
+    { label: "call minutes", value: String(plan.calls) },
+    { label: "meeting hours", value: String(plan.meetings) },
+    { label: "free phone number", value: "1" },
+    { label: "agent computer", value: "1" },
+    {
+      label: "Forge and Reach credit, then pay as you go",
+      value: `$${plan.catalogCredit}`,
+    },
+    {
+      label: "app tool calls",
+      value: plan.composioCalls.toLocaleString("en-US"),
+    },
+    { label: "recipes", value: "Unlimited" },
+  ];
+}
+
+export const PLAN_OVERAGE_COPY =
+  "Then $0.14 a minute for calls, $0.10 an hour for browser, and $1.80 an hour for meetings.";

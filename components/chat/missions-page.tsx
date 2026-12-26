@@ -76,8 +76,8 @@ export function MissionsPage() {
 
   return (
     <div className="mx-auto flex w-full max-w-4xl flex-col gap-6 px-4 py-6 md:px-8">
-      <header className="flex items-start gap-3 border-border/60 border-b pb-5">
-        <SidebarTrigger className="mt-0.5 size-8 shrink-0 rounded-lg border border-border/60 text-muted-foreground hover:bg-accent hover:text-foreground" />
+      <header className="flex items-start gap-3 border-border border-b pb-5">
+        <SidebarTrigger className="mt-0.5 size-8 shrink-0 rounded-lg border border-border text-muted-foreground hover:bg-accent hover:text-foreground" />
         <div className="min-w-0 flex-1">
           <h1 className="font-semibold text-2xl tracking-tight">Missions</h1>
           <p className="text-muted-foreground text-sm">
@@ -93,7 +93,7 @@ export function MissionsPage() {
 
       {showForm ? <NewMissionForm onCreated={onCreated} /> : null}
 
-      <section className="flex flex-col gap-3 rounded-2xl border border-border/60 bg-card p-5">
+      <section className="flex flex-col gap-3 rounded-xl border border-border bg-card p-5">
         <div className="flex items-center justify-between">
           <h2 className="font-semibold text-base tracking-tight">
             Waiting for you
@@ -127,7 +127,7 @@ export function MissionsPage() {
         ) : (
           missions.map((mission) => (
             <Link
-              className="flex flex-col gap-2 rounded-2xl border border-border/60 bg-card p-4 transition-colors hover:border-foreground/20 sm:flex-row sm:items-center sm:justify-between"
+              className="flex flex-col gap-2 rounded-xl border border-border bg-card p-4 transition-colors hover:border-foreground/20 sm:flex-row sm:items-center sm:justify-between"
               href={`/missions/${mission.id}`}
               key={mission.id}
             >
@@ -176,7 +176,7 @@ function ApprovalItem({
   // Each block sits in normal flow: the summary, then the link, then the
   // buttons on their own row. Nothing overlaps on a phone.
   return (
-    <div className="flex flex-col gap-4 rounded-xl border border-border/60 p-4">
+    <div className="flex flex-col gap-4 rounded-xl border border-border p-4">
       <div className="flex min-w-0 flex-col gap-2">
         <MessageResponse className="yed-markdown text-sm">
           {approval.summary}
@@ -258,7 +258,7 @@ function NewMissionForm({ onCreated }: { onCreated: () => void }) {
 
   return (
     <form
-      className="flex flex-col gap-3 rounded-xl border border-border/60 p-4"
+      className="flex flex-col gap-3 rounded-xl border border-border p-4"
       onSubmit={submit}
     >
       <div className="flex flex-col gap-1.5">

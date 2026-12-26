@@ -1,7 +1,6 @@
 import {
   CalendarClockIcon,
   CheckIcon,
-  ListChecksIcon,
   MailIcon,
   PhoneIncomingIcon,
 } from "lucide-react";
@@ -145,12 +144,6 @@ function ScenarioCard({
   );
 }
 
-const missionSteps: [string, boolean][] = [
-  ["Review new leads", true],
-  ["Work through the plan", true],
-  ["Follow up on replies", false],
-];
-
 export function HomeScenarios() {
   return (
     <section aria-labelledby="scenarios-title" className="mt-24 md:mt-32">
@@ -235,38 +228,27 @@ export function HomeScenarios() {
         </ScenarioCard>
 
         <ScenarioCard
-          text="Give Yed a goal and a rhythm, such as a weekly lead check. It runs each cycle, works through the plan, and marks each step. Pause, resume, or stop at any time."
-          title="A mission on a weekly rhythm"
+          text="When a caller wants a visit, Yed takes the details, books against your hours, and leaves a record your team can open later."
+          title="A caller who wants to book a visit"
           wash="yed-wash-d"
         >
           <InputBubble
             align="right"
-            icon={ListChecksIcon}
-            meta="Goal · every week"
+            icon={PhoneIncomingIcon}
+            meta="Incoming call · after hours"
           >
-            Run the weekly lead check and tell me what needs my attention.
+            I need someone to come out on Thursday morning if you have a slot.
           </InputBubble>
-          <OutputPanel label="Weekly lead check" note="This cycle">
+          <OutputPanel label="Visit requested" note="Waiting for confirmation">
             <ul className="grid gap-1.5">
-              {missionSteps.map(([label, done]) => (
-                <li className="flex items-center gap-2" key={label}>
-                  <span
-                    className={
-                      done
-                        ? "flex size-4 items-center justify-center rounded-full bg-foreground text-background"
-                        : "size-4 rounded-full border"
-                    }
-                    style={
-                      done ? undefined : { borderColor: "var(--yed-rule)" }
-                    }
-                  >
-                    {done ? <CheckIcon size={10} /> : null}
-                  </span>
-                  <span className={done ? "" : "text-secondary-foreground"}>
-                    {label}
-                  </span>
-                </li>
-              ))}
+              <li className="flex items-center gap-2">
+                <CheckIcon aria-hidden="true" size={13} />
+                Preferred time noted: Thursday morning
+              </li>
+              <li className="flex items-center gap-2">
+                <CheckIcon aria-hidden="true" size={13} />
+                Callback number saved with the request
+              </li>
             </ul>
           </OutputPanel>
         </ScenarioCard>

@@ -156,7 +156,7 @@ export function AgentsPanel() {
           {AGENT_TEMPLATES.map((template) => (
             <li key={template.id}>
               <button
-                className="flex h-full min-h-11 w-full flex-col gap-2 rounded-2xl border border-border/70 p-4 text-left transition-colors hover:bg-accent/50"
+                className="flex h-full min-h-11 w-full flex-col gap-1.5 rounded-xl border border-border bg-card p-3.5 text-left transition-colors hover:bg-accent/50"
                 onClick={() => {
                   setTemplateId(template.id);
                   setEditing("new");
@@ -174,7 +174,7 @@ export function AgentsPanel() {
       </section>
 
       {data && agents.length === 0 ? (
-        <div className="flex flex-col items-start gap-3 rounded-2xl border border-border/70 border-dashed p-6">
+        <div className="flex flex-col items-start gap-3 rounded-xl border border-border border-dashed p-6">
           <p className="font-medium">No agents yet</p>
           <p className="text-muted-foreground text-sm">
             Create one, then assign a number to it on the Numbers tab.
@@ -193,7 +193,7 @@ export function AgentsPanel() {
           return (
             <li className="flex items-stretch gap-2" key={agent.id}>
               <button
-                className="flex min-w-0 flex-1 flex-col gap-3 rounded-2xl border border-border/70 p-4 text-left transition-colors hover:bg-accent/50"
+                className="flex min-w-0 flex-1 flex-col gap-3 rounded-xl border border-border p-4 text-left transition-colors hover:bg-accent/50"
                 onClick={() => setEditing(agent.id)}
                 type="button"
               >
@@ -273,8 +273,11 @@ function AgentEditor({
   }
 
   return (
-    <form className="flex flex-col gap-6" onSubmit={save}>
-      <div className="flex items-center justify-between gap-3">
+    <form
+      className="flex flex-col gap-5 rounded-xl border border-border bg-card p-4 sm:p-5"
+      onSubmit={save}
+    >
+      <div className="flex items-center justify-between gap-3 border-border border-b pb-3">
         <h2 className="font-medium">{agentId ? "Edit agent" : "New agent"}</h2>
         <div className="flex items-center gap-2">
           {agentId ? (
@@ -358,7 +361,7 @@ function AgentEditor({
         Business. Every agent uses them.
       </p>
 
-      <div className="grid gap-4 md:grid-cols-2">
+      <div className="grid gap-3 rounded-lg border border-border p-3 md:grid-cols-2">
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="agent-may">The agent may</Label>
           <Textarea

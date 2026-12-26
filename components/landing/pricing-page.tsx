@@ -3,7 +3,11 @@ import Image from "next/image";
 import Link from "next/link";
 import type { CSSProperties } from "react";
 import { PlanCta } from "@/components/landing/plan-cta";
-import { plans } from "@/components/landing/plans";
+import {
+  PLAN_OVERAGE_COPY,
+  planAllowanceRows,
+  plans,
+} from "@/components/landing/plans";
 
 const included = [
   "Business teammate for planning and day-to-day work",
@@ -78,55 +82,14 @@ export function PricingPage() {
               <PlanCta plan={plan.id} />
 
               <ul className="pricing-allowance-list">
-                <li className="pricing-credit">
-                  <strong>{plan.chatCredits.toLocaleString("en-US")}</strong>
-                  <span>chat credits</span>
-                </li>
-                <li className="pricing-credit">
-                  <strong>Missions</strong>
-                  <span>run on chat credits</span>
-                </li>
-                <li className="pricing-credit">
-                  <strong>{plan.automations.toLocaleString("en-US")}</strong>
-                  <span>automations</span>
-                </li>
-                <li className="pricing-credit">
-                  <strong>${plan.browserCredit}</strong>
-                  <span>browser credit</span>
-                </li>
-                <li className="pricing-credit">
-                  <strong>{plan.calls}</strong>
-                  <span>call minutes</span>
-                </li>
-                <li className="pricing-credit">
-                  <strong>{plan.meetings}</strong>
-                  <span>meeting hours</span>
-                </li>
-                <li className="pricing-credit">
-                  <strong>1</strong>
-                  <span>free phone number</span>
-                </li>
-                <li className="pricing-credit">
-                  <strong>1</strong>
-                  <span>agent computer</span>
-                </li>
-                <li className="pricing-credit">
-                  <strong>${plan.catalogCredit}</strong>
-                  <span>Forge and Reach credit, then pay as you go</span>
-                </li>
-                <li className="pricing-credit">
-                  <strong>{plan.composioCalls.toLocaleString("en-US")}</strong>
-                  <span>app tool calls</span>
-                </li>
-                <li className="pricing-credit">
-                  <strong>Unlimited</strong>
-                  <span>recipes</span>
-                </li>
+                {planAllowanceRows(plan).map((row) => (
+                  <li className="pricing-credit" key={row.label}>
+                    <strong>{row.value}</strong>
+                    <span>{row.label}</span>
+                  </li>
+                ))}
               </ul>
-              <p className="pricing-overage">
-                Then $0.14 a minute for calls, $0.10 an hour for browser, and
-                $1.80 an hour for meetings.
-              </p>
+              <p className="pricing-overage">{PLAN_OVERAGE_COPY}</p>
             </article>
           ))}
         </section>

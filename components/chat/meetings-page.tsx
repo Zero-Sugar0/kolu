@@ -248,8 +248,8 @@ export function MeetingsPage() {
   return (
     <main className="h-dvh min-w-0 overflow-y-auto bg-background">
       <div className="mx-auto flex w-full max-w-6xl flex-col gap-4 px-3 py-3 sm:gap-5 sm:px-5 sm:py-4 lg:px-8">
-        <header className="flex min-w-0 items-start gap-3 border-b border-border/60 pb-3">
-          <SidebarTrigger className="mt-0.5 size-8 shrink-0 rounded-lg border border-border/60 text-muted-foreground hover:bg-accent hover:text-foreground" />
+        <header className="flex min-w-0 items-start gap-3 border-b border-border pb-3">
+          <SidebarTrigger className="mt-0.5 size-8 shrink-0 rounded-lg border border-border text-muted-foreground hover:bg-accent hover:text-foreground" />
           <div className="min-w-0 flex-1">
             <div className="mb-1.5 flex items-center gap-2 text-[11px] font-medium tracking-wide text-muted-foreground">
               <CalendarDaysIcon className="size-3.5" />
@@ -306,7 +306,7 @@ export function MeetingsPage() {
 
         {section === "meetings" ? (
           <>
-            <section className="rounded-xl border border-border/70 bg-card p-3 shadow-[var(--shadow-card)] sm:p-3.5">
+            <section className="rounded-xl border border-border bg-card p-4 shadow-[var(--shadow-card)] sm:p-5">
               <div className="mb-3 flex items-center gap-2.5">
                 <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-secondary text-secondary-foreground">
                   <VideoIcon className="size-4" />
@@ -374,7 +374,7 @@ export function MeetingsPage() {
                     />
                   </div>
                 </div>
-                <div className="flex flex-col gap-2 border-t border-border/60 pt-3 sm:flex-row sm:items-center sm:justify-between">
+                <div className="flex flex-col gap-2 border-t border-border pt-3 sm:flex-row sm:items-center sm:justify-between">
                   <p className="max-w-xl text-[11px] leading-4 text-muted-foreground">
                     Yed identifies itself as an AI participant. The host may
                     need to admit it. Notify attendees and follow applicable
@@ -421,9 +421,9 @@ export function MeetingsPage() {
                 </p>
               ) : null}
               {isLoading && !data ? (
-                <div className="h-28 animate-pulse rounded-xl border border-border/60 bg-card/50" />
+                <div className="h-28 animate-pulse rounded-xl border border-border bg-card/50" />
               ) : meetings.length === 0 ? (
-                <div className="flex min-h-36 flex-col items-center justify-center rounded-xl border border-dashed border-border/70 bg-card/40 px-4 text-center">
+                <div className="flex min-h-36 flex-col items-center justify-center rounded-xl border border-dashed border-border bg-card/40 px-4 text-center">
                   <Mic2Icon className="size-5 text-muted-foreground" />
                   <h3 className="mt-2 text-sm font-medium">No meetings yet</h3>
                   <p className="mt-1 text-xs text-muted-foreground">
@@ -437,7 +437,7 @@ export function MeetingsPage() {
                     const isTerminal = terminalStatuses.includes(item.status);
                     return (
                       <article
-                        className="min-w-0 overflow-hidden rounded-xl border border-border/70 bg-card shadow-[var(--shadow-card)]"
+                        className="min-w-0 overflow-hidden rounded-xl border border-border bg-card shadow-[var(--shadow-card)]"
                         key={item.id}
                       >
                         <div className="flex min-w-0 flex-col gap-2.5 p-3 sm:flex-row sm:items-start sm:justify-between">
@@ -502,7 +502,7 @@ export function MeetingsPage() {
                           </p>
                         ) : null}
 
-                        <div className="flex items-center gap-1 border-y border-border/60 bg-muted/20 px-2 py-1">
+                        <div className="flex items-center gap-1 border-y border-border bg-muted/20 px-2 py-1">
                           <Button
                             className="h-7 rounded-md px-2.5 text-[11px]"
                             data-meeting-id={item.id}

@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { createChannelLinkCode } from "@/app/(chat)/settings/channel-actions";
 import { ChannelIcon } from "@/components/chat/channel-icons";
+import { LanguagePicker } from "@/components/chat/language-picker";
 import { OpenChannelButton } from "@/components/chat/open-channel-button";
 import { ProactiveSettings } from "@/components/chat/proactive-settings";
 import { Button } from "@/components/ui/button";
@@ -88,7 +89,7 @@ const INTRO_POINTS = [
 
 const KNOWLEDGE_NOTES_MAX = 8000;
 
-// Up to eight apps per section, each skippable. Apps connect through the same
+// Up to twelve apps per section, each skippable. Apps connect through the same
 // flow as the Apps page, and the owner comes straight back to this step.
 const APP_SECTIONS = ONBOARDING_APP_SECTIONS;
 
@@ -506,7 +507,7 @@ export function OnboardingDialog({ initial }: { initial: OnboardingInitial }) {
     >
       {/* A fixed height keeps the card still while the owner types. */}
       <DialogContent className="flex h-[min(46rem,calc(100dvh-2rem))] w-[calc(100vw-2rem)] flex-col gap-0 overflow-hidden p-0 sm:max-w-lg">
-        <div className="flex flex-col gap-1 border-border/60 border-b px-5 pt-5 pb-4">
+        <div className="flex flex-col gap-1 border-border border-b px-5 pt-5 pb-4">
           <div className="flex items-center justify-between gap-3">
             <div aria-hidden="true" className="flex gap-1">
               {STEPS.map((item, index) => (
@@ -803,7 +804,7 @@ export function OnboardingDialog({ initial }: { initial: OnboardingInitial }) {
                 const isConnected = connected.has(app.slug);
                 return (
                   <li
-                    className="flex items-center justify-between gap-3 rounded-lg border border-border/60 px-3 py-2.5"
+                    className="flex items-center justify-between gap-3 rounded-lg border border-border px-3 py-2.5"
                     key={app.slug}
                   >
                     <span className="flex min-w-0 items-center gap-2.5">
@@ -860,14 +861,15 @@ export function OnboardingDialog({ initial }: { initial: OnboardingInitial }) {
               </div>
               <div className="flex flex-col gap-2">
                 <Label htmlFor="onboarding-languages">Languages</Label>
-                <Input
-                  className="h-10 text-base sm:text-sm"
+                <LanguagePicker
                   id="onboarding-languages"
-                  maxLength={200}
-                  onChange={(event) => setLanguages(event.target.value)}
-                  placeholder="e.g. English and Twi"
+                  onChange={setLanguages}
                   value={languages}
                 />
+                <p className="text-muted-foreground text-xs">
+                  Choose every language your customers and team use. Yed will
+                  reply in those languages.
+                </p>
               </div>
               <div className="flex flex-col gap-2">
                 <Label htmlFor="onboarding-avoid">
@@ -932,7 +934,7 @@ export function OnboardingDialog({ initial }: { initial: OnboardingInitial }) {
                 const issued = codes[channel.provider];
                 return (
                   <li
-                    className="flex flex-col gap-2 rounded-lg border border-border/60 px-3 py-2.5"
+                    className="flex flex-col gap-2 rounded-lg border border-border px-3 py-2.5"
                     key={channel.provider}
                   >
                     <div className="flex items-center justify-between gap-3">
@@ -1006,7 +1008,7 @@ export function OnboardingDialog({ initial }: { initial: OnboardingInitial }) {
 
           {step === "done" ? (
             <>
-              <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 rounded-lg border border-border/60 px-4 py-3 text-sm">
+              <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 rounded-lg border border-border px-4 py-3 text-sm">
                 <dt className="text-muted-foreground">Name</dt>
                 <dd className="truncate">{name.trim() || "Not set"}</dd>
                 <dt className="text-muted-foreground">Business</dt>
@@ -1046,7 +1048,7 @@ export function OnboardingDialog({ initial }: { initial: OnboardingInitial }) {
           ) : null}
         </div>
 
-        <DialogFooter className="flex-row items-center justify-between gap-2 border-border/60 border-t px-5 py-4">
+        <DialogFooter className="flex-row items-center justify-between gap-2 border-border border-t px-5 py-4">
           {stepIndex > 0 ? (
             <Button
               disabled={saving}

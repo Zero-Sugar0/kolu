@@ -6,6 +6,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 import useSWR from "swr";
 import { HoursEditor } from "@/components/chat/hours-editor";
+import { SearchSelect } from "@/components/chat/search-select";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -15,12 +16,8 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 import { Textarea } from "@/components/ui/textarea";
-
-// A fixed-height box that scrolls inside. field-sizing-fixed stops the box from
-// growing with its text, which is what made long text push the page down.
-const LONG_TEXT_CLASS =
-  "field-sizing-fixed h-40 overflow-y-auto sm:h-48 whitespace-pre-wrap";
-
+import { listCountries, resolveCountry } from "@/lib/geo/countries";
+import { resolveSubdivision, subdivisionsFor } from "@/lib/geo/subdivisions";
 import { fetcher } from "@/lib/utils";
 import {
   type AddressParts,
@@ -29,6 +26,11 @@ import {
   parseWeekHours,
   serializeWeekHours,
 } from "@/lib/voice/business";
+
+// A fixed-height box that scrolls inside. field-sizing-fixed stops the box from
+// growing with its text, which is what made long text push the page down.
+const LONG_TEXT_CLASS =
+  "field-sizing-fixed h-40 overflow-y-auto sm:h-48 whitespace-pre-wrap";
 
 // The business the phone agents speak for. Every agent and every call reads
 // these details, so they are entered once, here.
@@ -106,7 +108,7 @@ function BusinessForm({
   }
 
   return (
-    <section className="rounded-2xl border border-border/70 bg-card/80 p-5 shadow-[var(--shadow-card)] sm:p-6">
+    <section className="rounded-xl border border-border bg-card p-5 shadow-[var(--shadow-card)] sm:p-6">
       <div className="mb-5">
         <h2 className="text-[15px] font-semibold tracking-[-0.02em]">
           Business
@@ -239,15 +241,60 @@ function AddressField({
   const [open, setOpen] = useState(false);
   const [parts, setParts] = useState(value);
   const summary = formatAddress(value);
+  const countries = listCountries();
+  const resolvedCountry = resolveCountry(parts.country);
+  const countryCode = resolvedCountry?.code ?? "";
+  const stateOptions = subdivisionsFor(countryCode);
+  const countryChoices = countries.map((country) => ({
+    label: country.name,
+    value: country.name,
+  }));
+  if (
+    parts.country &&
+    !countryChoices.some((choice) => choice.value === parts.country)
+  ) {
+    countryChoices.unshift({ label: parts.country, value: parts.country });
+  }
+  const stateChoices = stateOptions.map((state) => ({
+    label: state,
+    value: state,
+  }));
+  const resolvedState = resolveSubdivision(countryCode, parts.state);
+  if (
+    resolvedState &&
+    !stateChoices.some((choice) => choice.value === resolvedState)
+  ) {
+    stateChoices.unshift({ label: resolvedState, value: resolvedState });
+  }
 
   function update<K extends keyof AddressParts>(key: K, text: string) {
     setParts((prev) => ({ ...prev, [key]: text }));
   }
 
+  function chooseCountry(country: string) {
+    const next = resolveCountry(country);
+    setParts((prev) => {
+      const nextCode = next?.code ?? "";
+      const nextStates = subdivisionsFor(nextCode);
+      if (nextStates.length === 0) {
+        return {
+          ...prev,
+          country: next?.name ?? country,
+        };
+      }
+      const keptState = resolveSubdivision(nextCode, prev.state);
+      return {
+        ...prev,
+        country: next?.name ?? country,
+        state: nextStates.includes(keptState) ? keptState : "",
+      };
+    });
+  }
+
   return (
     <div className="flex flex-col gap-2">
       <Label>Address</Label>
-      <div className="flex items-center justify-between gap-3 rounded-lg border border-border/70 bg-background px-3 py-2.5">
+      <div className="flex items-center justify-between gap-3 rounded-lg border border-border bg-background px-3 py-2.5">
         <p className="min-w-0 flex-1 truncate text-sm">
           {summary || (
             <span className="text-muted-foreground">No address yet</span>
@@ -319,14 +366,29 @@ function AddressField({
                 </div>
                 <div className="flex flex-col gap-1.5">
                   <Label htmlFor="address-state">State / region</Label>
-                  <Input
-                    autoComplete="address-level1"
-                    className="text-base"
-                    id="address-state"
-                    maxLength={80}
-                    onChange={(event) => update("state", event.target.value)}
-                    value={parts.state}
-                  />
+                  {stateOptions.length > 0 ? (
+                    <SearchSelect
+                      emptyLabel="No matching state or region"
+                      id="address-state"
+                      onChange={(state) =>
+                        update("state", resolveSubdivision(countryCode, state))
+                      }
+                      options={stateChoices}
+                      placeholder="Choose a state or region"
+                      searchPlaceholder="Search states…"
+                      value={resolvedState}
+                    />
+                  ) : (
+                    <Input
+                      autoComplete="address-level1"
+                      className="text-base"
+                      id="address-state"
+                      maxLength={80}
+                      onChange={(event) => update("state", event.target.value)}
+                      placeholder="Optional"
+                      value={parts.state}
+                    />
+                  )}
                 </div>
               </div>
               <div className="grid grid-cols-2 gap-3">
@@ -343,13 +405,14 @@ function AddressField({
                 </div>
                 <div className="flex flex-col gap-1.5">
                   <Label htmlFor="address-country">Country</Label>
-                  <Input
-                    autoComplete="country-name"
-                    className="text-base"
+                  <SearchSelect
+                    emptyLabel="No matching country"
                     id="address-country"
-                    maxLength={80}
-                    onChange={(event) => update("country", event.target.value)}
-                    value={parts.country}
+                    onChange={chooseCountry}
+                    options={countryChoices}
+                    placeholder="Choose a country"
+                    searchPlaceholder="Search countries…"
+                    value={resolvedCountry?.name ?? parts.country}
                   />
                 </div>
               </div>
