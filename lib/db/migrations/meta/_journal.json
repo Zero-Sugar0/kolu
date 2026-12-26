@@ -491,6 +491,13 @@
       "when": 1798295000000,
       "tag": "0069_production_mission_model",
       "breakpoints": true
+    },
+    {
+      "idx": 70,
+      "version": "7",
+      "when": 1798303296452,
+      "tag": "0070_calendar_ends_at_and_mission_model",
+      "breakpoints": true
     }
   ]
 }

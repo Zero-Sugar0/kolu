@@ -20,7 +20,7 @@ import {
 
 export const calculateTool = tool({
   description:
-    'Do exact arithmetic on figures. Give an op and its figures: {op: "sum", values: [numbers]}; {op: "percentChange", from, to}; {op: "ratio", numerator, denominator}; {op: "variance", actual, expected}; {op: "groupSum", rows: [{key, amount}]} for totals per key; {op: "flag", rows, direction: "above" or "below", threshold}; {op: "match", left: rows, right: rows, tolerance}. Numbers can be written as text and lists as text. Use this for every calculation across rows instead of your own arithmetic.',
+    'Do exact arithmetic on figures. Give an op and its figures: {op: "sum", values: [numbers]}; {op: "percentChange", from, to}; {op: "ratio", numerator, denominator}; {op: "variance", actual, expected}; {op: "groupSum", rows: [{key, amount}]} for totals per key; {op: "flag", rows, direction: "above" or "below", threshold}; {op: "match", left: rows, right: rows, tolerance}. Numbers can be written as text and lists as text. You must use this for every figure you report, including simple totals and percentage changes. Never state a computed number without calling it first.',
   execute: (raw) => {
     const read = normaliseCalculateInput(raw);
     if ("error" in read) {

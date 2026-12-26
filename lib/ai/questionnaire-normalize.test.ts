@@ -39,6 +39,35 @@ describe("normalizeQuestionnaireInput", () => {
     );
   });
 
+  it("accepts a free-text question with no choices when the owner may type an answer", () => {
+    const parsed = parseQuestionnaireInput({
+      questions: [
+        {
+          allowCustom: true,
+          choices: [],
+          question: "What email should I use?",
+        },
+      ],
+    });
+    assert.equal(parsed.success, true);
+  });
+
+  it("keeps a single-choice free-text question as free text, not a one-option question", () => {
+    const parsed = parseQuestionnaireInput({
+      questions: [
+        {
+          allowCustom: true,
+          choices: [{ label: "Enter email", value: "email" }],
+          question: "Accountant email?",
+        },
+      ],
+    });
+    assert.equal(parsed.success, true);
+    if (parsed.success) {
+      assert.deepEqual(parsed.data.questions[0].choices, []);
+    }
+  });
+
   it("still refuses a call with fewer than two usable choices", () => {
     const parsed = parseQuestionnaireInput({
       questions: [{ choices: ["Yes"], question: "Only one?" }],
