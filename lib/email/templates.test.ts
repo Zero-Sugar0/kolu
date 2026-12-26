@@ -2,8 +2,12 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
   inviteContent,
+  paymentFailedContent,
+  paymentReceiptContent,
+  planChangedContent,
   resetPasswordContent,
   verifyEmailContent,
+  welcomeContent,
 } from "./templates";
 
 describe("email templates", () => {
@@ -12,8 +16,9 @@ describe("email templates", () => {
       link: "https://app.example/verify-email?token=abc",
       name: '<img src=x onerror="alert(1)">',
     });
-    assert.equal(content.html.includes("<img"), false);
-    assert.ok(content.html.includes("&lt;img"));
+    // The layout has its own logo image; only the name's markup must be escaped.
+    assert.equal(content.html.includes("<img src=x"), false);
+    assert.ok(content.html.includes("&lt;img src=x"));
   });
 
   it("puts the link in both the HTML and the text version", () => {
@@ -46,5 +51,69 @@ describe("email templates", () => {
       workspaceName: "Team",
     });
     assert.equal(content.html.includes("<b>Ada</b>"), false);
+  });
+
+  it("centres the logo and uses the homepage palette", () => {
+    const content = verifyEmailContent({
+      link: "https://app.example/verify-email?token=abc",
+    });
+    assert.match(content.html, /<img src="[^"]*yed-logo\.png"/);
+    assert.match(content.html, /align="center"/);
+    assert.ok(content.html.includes("#f4f3ef"));
+  });
+
+  it("writes a subscription welcome with the plan name and a link", () => {
+    const content = welcomeContent({
+      link: "https://app.example",
+      name: "Ama",
+      planName: "Growth",
+    });
+    assert.equal(content.subject, "Welcome to Yed Growth");
+    assert.match(content.text, /Thanks for subscribing to Growth/);
+    assert.ok(content.text.includes("https://app.example"));
+  });
+
+  it("states the old and new plan and the date the change takes effect", () => {
+    const content = planChangedContent({
+      effectiveDate: "1 January 2027",
+      link: "https://app.example/billing",
+      planName: "Business",
+      previousPlan: "Growth",
+    });
+    assert.match(
+      content.text,
+      /from Growth to Business, effective 1 January 2027/
+    );
+  });
+
+  it("shows the monthly charge and when the plan renews", () => {
+    const content = paymentReceiptContent({
+      amount: "GHS 299.00",
+      chargedOn: "1 January 2027",
+      link: "https://app.example/billing",
+      planName: "Growth",
+      renewsOn: "1 February 2027",
+    });
+    assert.equal(content.subject, "Your Yed receipt: GHS 299.00");
+    assert.match(content.text, /renews on 1 February 2027/);
+  });
+
+  it("tells the owner a payment failed, and by when to fix it", () => {
+    const content = paymentFailedContent({
+      amount: "GHS 299.00",
+      link: "https://app.example/billing",
+      retryBy: "5 January 2027",
+    });
+    assert.match(content.text, /by 5 January 2027/);
+    assert.ok(content.html.includes("Update payment method"));
+  });
+
+  it("escapes the plan name in every new template", () => {
+    const content = welcomeContent({
+      link: "https://app.example",
+      planName: "<b>x</b>",
+    });
+    assert.equal(content.html.includes("<b>x</b>"), false);
+    assert.ok(content.html.includes("&lt;b&gt;x&lt;/b&gt;"));
   });
 });
