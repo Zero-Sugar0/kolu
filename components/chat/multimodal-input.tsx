@@ -59,6 +59,7 @@ import {
 } from "../ai-elements/prompt-input";
 import { Button } from "../ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip";
+import { ApprovalModePicker } from "./approval-mode-picker";
 import { DictationBar, MicButton, useDictation } from "./dictation";
 import { PaperclipIcon, StopIcon } from "./icons";
 import { MessageQueue, type QueuedMessage } from "./message-queue";
@@ -742,6 +743,7 @@ function PureMultimodalInput({
                   onModelChange={onModelChange}
                   selectedModelId={selectedModelId}
                 />
+                <ApprovalModePicker />
               </PromptInputTools>
 
               <div className="flex items-center gap-1.5">

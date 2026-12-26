@@ -39,6 +39,8 @@ jobs:
       - run: pnpm test:onboarding
       - run: pnpm test:documents
       - run: pnpm test:files
+      - run: pnpm test:decisions
+      - run: pnpm test:skills
       - run: pnpm test:tools
       - run: pnpm test:billing
       - run: pnpm test:artifacts

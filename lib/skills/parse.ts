@@ -3,7 +3,7 @@
 
 export const MAX_BODY_LINES = 500;
 export const MAX_DESCRIPTION = 1024;
-const NAME = /^[a-z][a-z0-9-]{0,63}$/;
+const NAME = /^[a-z0-9][a-z0-9-]{0,63}$/;
 const RESERVED = ["anthropic", "claude"];
 
 export type ParsedSkill = {
@@ -37,7 +37,7 @@ export function parseSkill(source: string): ParseResult {
 
   if (!NAME.test(name)) {
     errors.push(
-      "name must be lowercase letters, numbers and hyphens, up to 64 characters."
+      "name must be lowercase letters, numbers and hyphens, up to 64 characters, and must not start with a hyphen."
     );
   }
   if (RESERVED.some((word) => name.includes(word))) {

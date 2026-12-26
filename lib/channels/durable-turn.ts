@@ -71,6 +71,7 @@ export async function runDurableChannelTurn(
     channel: true,
     chatId: input.chatId,
     includeChusky: false,
+    instructions: input.instructions,
     modelId: unattendedModelId(),
     providerOptions: {},
     supportsTools: true,

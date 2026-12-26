@@ -2,6 +2,7 @@ import "server-only";
 
 import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import { listEventFilters } from "@/lib/agent-events/filters";
+import { getToolkitLogos } from "@/lib/apps";
 import { loadAutopilotStatuses } from "@/lib/autopilot/store";
 import { db } from "@/lib/db/queries";
 import {
@@ -73,6 +74,16 @@ export async function loadOperationsConsole(userId: string) {
     (row) => row.status === "processing"
   ).length;
 
+  // The toolkit prefix of each trigger (GMAIL_..., GOOGLECALENDAR_...) names its logo.
+  const toolkits = [
+    ...new Set(
+      events
+        .map((event) => event.triggerSlug.split("_")[0]?.toLowerCase())
+        .filter((slug): slug is string => Boolean(slug))
+    ),
+  ];
+  const toolkitLogos = await getToolkitLogos(toolkits).catch(() => ({}));
+
   return {
     approvals,
     autopilots,
@@ -89,6 +100,7 @@ export async function loadOperationsConsole(userId: string) {
     recipes,
     runs,
     timers,
+    toolkitLogos,
     unknownOutcomes,
   };
 }

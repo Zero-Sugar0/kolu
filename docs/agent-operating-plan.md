@@ -1,5 +1,7 @@
 # Yed Mission Agent: Operating Plan
 
+> **Historical.** This is the original planning document. It is kept for context. Missions, the approval queue, durable chat, and department agents have since shipped. Current behavior is in [missions-phase-0.md](missions-phase-0.md), [design/autonomy.md](design/autonomy.md), [agent-execution.md](agent-execution.md), and [decisions.md](decisions.md). Several "not built" rows and the 60-second chat cap below are outdated.
+
 Status: planning only. No code in this document is built yet.
 Owner: product and engineering.
 Scope: the main agent. Fleets of specialist agents come later.

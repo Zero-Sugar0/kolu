@@ -6,6 +6,12 @@ import { getAppsAgentTools } from "@/lib/ai/tools/apps";
 import { createCalendarTools } from "@/lib/ai/tools/calendar";
 import { createMissionTools } from "@/lib/ai/tools/missions";
 import { createTimerTools } from "@/lib/ai/tools/timers";
+import { isDecisionsEnabled } from "@/lib/decisions/config";
+import {
+  shouldAutoApproveQueuedAction,
+  shouldHoldForSafety,
+} from "@/lib/decisions/enforce";
+import { unifiedApprovalDecision } from "@/lib/decisions/unified";
 import { nativeMissionTools } from "@/lib/missions/native-tools";
 import { createApproval } from "@/lib/missions/store";
 import { gateBackgroundTools } from "@/lib/policy/gate";
@@ -22,9 +28,11 @@ import { loadBusinessPolicy } from "@/lib/policy/store";
 export async function buildEventTools({
   userId,
   chatId,
+  userRequest,
 }: {
   userId: string;
   chatId: string;
+  userRequest?: string | null;
 }): Promise<ToolSet> {
   const tools: ToolSet = {
     ...nativeMissionTools(userId, "UTC"),
@@ -37,6 +45,7 @@ export async function buildEventTools({
     chatId,
     surface: "event",
     userId,
+    userRequest,
   });
 }
 
@@ -62,8 +71,33 @@ export function gateEventTool(
         policy,
         surface: "event",
       });
-      if ((evaluated.decision === "run" && !queueAlways) || !original.execute) {
-        return original.execute?.(input, options);
+      const enforce = {
+        action: evaluated.action,
+        chatId,
+        name,
+        payload: input,
+        userId,
+      };
+      const run = original.execute;
+      if (!run) {
+        return;
+      }
+      if (isDecisionsEnabled()) {
+        const unified = await unifiedApprovalDecision(enforce);
+        if (unified.allow) {
+          return run(input, options);
+        }
+      } else if (queueAlways) {
+        // Legacy subagent calls and meeting joins wait when decisions are off.
+      } else if (evaluated.decision === "run") {
+        if (!(await shouldHoldForSafety(enforce))) {
+          return run(input, options);
+        }
+      } else if (
+        !queueAlways &&
+        (await shouldAutoApproveQueuedAction(enforce))
+      ) {
+        return run(input, options);
       }
       const approval = await createApproval({
         action: evaluated.action,

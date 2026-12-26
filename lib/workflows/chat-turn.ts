@@ -5,9 +5,9 @@ import type { ChatToolContext } from "@/lib/ai/chat-tools";
 import { withToolFinderFor } from "@/lib/ai/guest-tools";
 import { stallStopWhen } from "@/lib/ai/loop-guard";
 import { formatModelError } from "@/lib/ai/model-errors";
-import { toolApprovalRules } from "@/lib/ai/tool-approvals";
 import { poolPrepareStep } from "@/lib/ai/tool-pool";
 import { creditCheckStep } from "@/lib/workflows/credit-steps";
+import { durableToolApprovalRules } from "@/lib/workflows/durable-tool-approval";
 import { repairDurableToolCall } from "@/lib/workflows/repair-step";
 import { takeSteersStep } from "@/lib/workflows/steer-steps";
 import {
@@ -18,6 +18,30 @@ import {
   persistDurableReplyStep,
   runChatToolStep,
 } from "@/lib/workflows/tool-steps";
+
+function latestUserText(messages: ModelMessage[]): string | null {
+  for (let index = messages.length - 1; index >= 0; index -= 1) {
+    const message = messages[index];
+    if (message?.role !== "user") {
+      continue;
+    }
+    if (typeof message.content === "string" && message.content.trim()) {
+      return message.content.trim().slice(0, 4000);
+    }
+    if (Array.isArray(message.content)) {
+      const text = message.content
+        .flatMap((part) =>
+          part.type === "text" && part.text.trim() ? [part.text] : []
+        )
+        .join(" ")
+        .trim();
+      if (text) {
+        return text.slice(0, 4000);
+      }
+    }
+  }
+  return null;
+}
 
 export type DurableChatInput = {
   assistantMessageId: string;
@@ -98,7 +122,12 @@ export async function durableChatTurn(input: DurableChatInput) {
     // No telemetry integration is registered. With telemetry on, the SDK
     // sends each error to a step, and a gateway error object cannot be stored.
     telemetry: { isEnabled: false },
-    toolApproval: toolApprovalRules,
+    toolApproval: durableToolApprovalRules(
+      input.context.userId,
+      input.manifest.map((entry) => entry.name),
+      input.context.chatId,
+      latestUserText(input.messages)
+    ),
     tools,
   });
 

@@ -43,6 +43,30 @@ Read **only** the reference file(s) needed for the active mission—never load a
 | Buying signals, SEC filings, website evolution, local business/Maps intel | `references/14-buying-signals-and-local-intel.md` |
 | Provider selection, credential ladder, spend caps, retries & auth security | `references/15-cost-routing-and-governance.md` |
 
+## Typed Search Tools (Use These First)
+
+These are typed tools with checked inputs. Use one whenever it fits the job. Reach for `forgeSearch`, then `forgeGet`, then `forgeCall`, only when no typed tool covers the platform or field.
+
+| Tool | What it finds | Required input | Optional inputs |
+| --- | --- | --- | --- |
+| `searchXPosts` | Search X posts by words, to see what people are saying about a topic, brand or product, and how many likes each post has. | `q` | none |
+| `searchGoogleAds` | Find the Google ads a company is running now: search, image and video ads, with their text and advertiser. Use it for competitor research on Google. | `company_domain` | none |
+| `searchTikTokAds` | Find the TikTok brand ads a company is running, with optional creator ads. Use it for competitor research on TikTok. | `company_domain` | `influencer_ads` |
+| `searchLinkedInAds` | Search LinkedIn ads running now, by keyword and optionally by country. Use it to see which companies are advertising on a topic. | `keyword` | `country_code` |
+| `searchRedditPosts` | Search Reddit posts by words, to see what people are discussing, recommending or complaining about. | `query` | `sort`, `timeframe` |
+| `searchTikTokVideos` | Search TikTok videos by topic. Returns the videos with their creators and engagement, to see what is being posted in a field and what gets attention. | `q` | none |
+| `searchMetaAds` | Search Facebook and Instagram ads running now, by keyword and country. Returns the advertiser's page and the ad text, for competitor ad research. | `keyword` | `country_code` |
+| `searchCompanies` | Search companies by industry, technology used, name or free text. Returns matching companies and a next_cursor for more. | none | `country`, `cursor`, `domain`, `industry`, `limit`, `name`, `q`, `technology` |
+| `searchGoogle` | Get Google's organic search results for a query, with the ranking of each result. Use it to see who ranks for a term. | `q` | `ai_overview`, `country`, `language`, `limit` |
+| `searchGoogleMaps` | Start here for any list of local businesses in a place, such as plumbers in Sydney or dentists in Accra. It returns each business's name, address, rating and review count. Use the other tools afterwards to check each one's phone, social pages, reviews and ads. Do not use people search for local business lists. | `q` | `country`, `language` |
+| `searchGoogleNews` | Get Google News results for a query: headlines, publishers and dates. Use it to see how a topic or company is covered in the press. | `q` | `country`, `language`, `limit` |
+| `searchGoogleLocal` | Get Google local results for a query, such as businesses near a place. | `q` | `country`, `language` |
+| `searchBing` | Get Bing's organic search results for a query, with the ranking of each result. | `q` | `country`, `language` |
+| `searchWeb` | Search the open web and get matching pages with their titles, links and snippets. Use it to research a topic or find a source. | `q` | `contents`, `limit` |
+| `searchLinkedInPeople` | Search LinkedIn people by name or free text, with an optional job title filter. | none | `first_name`, `full_name`, `last_name`, `q`, `title` |
+
+**Rule:** when a typed tool returns nothing or fails, say so plainly and name the tool. Do not silently switch to another provider without telling the owner.
+
 ## Cross-Reference Power Chains (Think Like a Go-Getter)
 
 When a user asks for a business outcome rather than a single API lookup, chain references naturally:

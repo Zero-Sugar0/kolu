@@ -15,7 +15,11 @@ import { createResumableStreamContext } from "resumable-stream";
 import { start } from "workflow/api";
 import { auth, type UserType } from "@/app/(auth)/auth";
 import { loadAgentContextParts } from "@/lib/ai/agent-context";
-import { buildChatTools, type ChatToolContext } from "@/lib/ai/chat-tools";
+import {
+  buildChatTools,
+  type ChatToolContext,
+  rememberPreloadedSkill,
+} from "@/lib/ai/chat-tools";
 import { compactDroppedHistory } from "@/lib/ai/cross-channel";
 import { maxMessagesPerHour } from "@/lib/ai/entitlements";
 import { generateTitleFromUserMessage } from "@/lib/ai/generate-title";
@@ -38,7 +42,7 @@ import { toPersistedParts } from "@/lib/ai/persisted-parts";
 import { type RequestHints, systemPrompt } from "@/lib/ai/prompts";
 import { getLanguageModel } from "@/lib/ai/providers";
 import { mergeQuestionnaireAnswers } from "@/lib/ai/questionnaire-persist";
-import { isApprovalExpired, toolApprovalRules } from "@/lib/ai/tool-approvals";
+import { isApprovalExpired } from "@/lib/ai/tool-approvals";
 import { poolPrepareStep, toolHintsPrompt } from "@/lib/ai/tool-pool";
 import { repairInvalidToolInput } from "@/lib/ai/tool-repair";
 import { getAppsAgentTools } from "@/lib/ai/tools/apps";
@@ -75,6 +79,8 @@ import {
   upsertMessage,
 } from "@/lib/db/queries";
 import type { DBMessage } from "@/lib/db/schema";
+import { toolApprovalRulesFor } from "@/lib/decisions/chat-approval";
+import { withRoutedSkill } from "@/lib/decisions/skill-router";
 import { YedError } from "@/lib/errors";
 import { withLatestScreenshot } from "@/lib/files/screenshots";
 import { inlineUploadedFiles } from "@/lib/files/uploads";
@@ -330,6 +336,11 @@ export async function POST(request: Request) {
       });
     }
 
+    const latestUserText =
+      message?.role === "user"
+        ? historyMessageText(message as ChatMessage)
+        : "";
+
     const modelConfig = chatModels.find((m) => m.id === chatModel);
     const modelCapabilities = await getCapabilities();
     const capabilities = modelCapabilities[chatModel];
@@ -425,23 +436,29 @@ export async function POST(request: Request) {
         throw new Error("Hint-only tools cannot run.");
       });
       const contextParts = await loadAgentContextParts(session.user.id);
-      const instructions = systemPrompt({
-        agentContext: contextParts.stable,
-        currentTime: [contextParts.currentTime, compactedHistory]
-          .filter(Boolean)
-          .join("\n\n"),
-        hasAppsTools: Object.keys(appsForPrompt).length > 0,
-        isGuest: userType === "guest",
-        memoryFiles,
-        requestHints,
-        supportsTools,
-        toolHints: [
-          supportsTools && CHUSKY_ENABLED() ? CHUSKY_GUIDE : "",
-          toolHintsPrompt(hintTools),
-        ]
-          .filter(Boolean)
-          .join("\n"),
-      });
+      const instructions = await withRoutedSkill(
+        systemPrompt({
+          agentContext: contextParts.stable,
+          currentTime: [contextParts.currentTime, compactedHistory]
+            .filter(Boolean)
+            .join("\n\n"),
+          hasAppsTools: Object.keys(appsForPrompt).length > 0,
+          isGuest: userType === "guest",
+          memoryFiles,
+          requestHints,
+          supportsTools,
+          toolHints: [
+            supportsTools && CHUSKY_ENABLED() ? CHUSKY_GUIDE : "",
+            toolHintsPrompt(hintTools),
+          ]
+            .filter(Boolean)
+            .join("\n"),
+        }),
+        latestUserText,
+        { chatId: id, userId: session.user.id }
+      );
+      await rememberPreloadedSkill(session.user.id, id, instructions);
+      durableContext.instructions = instructions;
 
       const run = await start(durableChatTurn, [
         {
@@ -607,18 +624,20 @@ export async function POST(request: Request) {
         };
         // Every tool is registered here. The model sees hints for the rest
         // and loads full schemas with findTools (see lib/ai/tool-pool.ts).
+        const toolContext = {
+          chatId: id,
+          includeChusky: true,
+          instructions: "",
+          modelId: chatModel,
+          providerOptions,
+          supportsTools,
+          timeZone: userTimeZone ?? undefined,
+          userId: session.user.id,
+          userType,
+        };
         const registeredTools = buildChatTools({
           apps: appsTools,
-          context: {
-            chatId: id,
-            includeChusky: true,
-            modelId: chatModel,
-            providerOptions,
-            supportsTools,
-            timeZone: userTimeZone ?? undefined,
-            userId: session.user.id,
-            userType,
-          },
+          context: toolContext,
           dataStream,
           session,
         });
@@ -634,26 +653,38 @@ export async function POST(request: Request) {
           // Tool schemas go only to models the gateway reports as tool-capable
           // (see prepareStep). Sending them to a model without tool support
           // makes the provider reject the whole request.
-          instructions: systemPrompt({
-            agentContext: (await loadAgentContextParts(session.user.id)).stable,
-            currentTime: [
-              (await loadAgentContextParts(session.user.id)).currentTime,
-              compactedHistory,
-            ]
-              .filter(Boolean)
-              .join("\n\n"),
-            hasAppsTools: Object.keys(appsTools).length > 0,
-            isGuest: userType === "guest",
-            memoryFiles,
-            requestHints,
-            supportsTools,
-            toolHints: [
-              supportsTools && CHUSKY_ENABLED() ? CHUSKY_GUIDE : "",
-              toolHintsPrompt(tools),
-            ]
-              .filter(Boolean)
-              .join("\n"),
-          }),
+          instructions: await (async () => {
+            const routed = await withRoutedSkill(
+              systemPrompt({
+                agentContext: (await loadAgentContextParts(session.user.id))
+                  .stable,
+                currentTime: [
+                  (await loadAgentContextParts(session.user.id)).currentTime,
+                  compactedHistory,
+                ]
+                  .filter(Boolean)
+                  .join("\n\n"),
+                hasAppsTools: Object.keys(appsTools).length > 0,
+                isGuest: userType === "guest",
+                memoryFiles,
+                requestHints,
+                supportsTools,
+                toolHints: [
+                  supportsTools && CHUSKY_ENABLED() ? CHUSKY_GUIDE : "",
+                  toolHintsPrompt(tools),
+                ]
+                  .filter(Boolean)
+                  .join("\n"),
+              }),
+              message?.role === "user"
+                ? historyMessageText(message as ChatMessage)
+                : "",
+              { chatId: id, userId: session.user.id }
+            );
+            await rememberPreloadedSkill(session.user.id, id, routed);
+            toolContext.instructions = routed;
+            return routed;
+          })(),
           messages: modelMessages,
           model: getLanguageModel(chatModel),
           onAbort() {
@@ -783,7 +814,12 @@ export async function POST(request: Request) {
             functionId: "stream-text",
             isEnabled: isProductionEnvironment,
           },
-          toolApproval: toolApprovalRules,
+          toolApproval: toolApprovalRulesFor(
+            session.user.id,
+            Object.keys(tools),
+            id,
+            latestUserText
+          ),
           tools,
         });
 

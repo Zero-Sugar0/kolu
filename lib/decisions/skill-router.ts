@@ -1,0 +1,226 @@
+import { logDecision } from "@/lib/decisions/audit";
+import { decide } from "@/lib/decisions/client";
+import {
+  decisionModelId,
+  isDecisionsEnabled,
+  isDecisionsShadowMode,
+} from "@/lib/decisions/config";
+import {
+  MAX_CHOICE_OPTIONS,
+  SKILL_ROUTE_MIN,
+} from "@/lib/decisions/thresholds";
+import type { ChoiceQuestion, DecisionContext } from "@/lib/decisions/types";
+import { allSkills, findSkill } from "@/lib/skills/catalog";
+
+export type RoutableSkill = {
+  always?: boolean;
+  description: string;
+  name: string;
+};
+
+export type SkillRouteResult = {
+  confidence: number;
+  skillName: string;
+} | null;
+
+export function skillCategory(name: string): string {
+  const letter = name.trim().charAt(0).toLowerCase();
+  return /[a-z]/.test(letter) ? letter : "other";
+}
+
+export function groupSkillsByCategory(
+  skills: RoutableSkill[]
+): Map<string, RoutableSkill[]> {
+  const groups = new Map<string, RoutableSkill[]>();
+  for (const skill of skills) {
+    const category = skillCategory(skill.name);
+    const list = groups.get(category) ?? [];
+    list.push(skill);
+    groups.set(category, list);
+  }
+  return groups;
+}
+
+// Choice questions allow 255 options. Leave one slot for "none", and split a
+// category that is still too large into numbered chunks.
+export function partitionSkillsForChoice(
+  skills: RoutableSkill[]
+): Map<string, RoutableSkill[]> {
+  const chunkSize = MAX_CHOICE_OPTIONS - 1;
+  const parts = new Map<string, RoutableSkill[]>();
+  for (const [category, list] of groupSkillsByCategory(skills)) {
+    if (list.length <= chunkSize) {
+      parts.set(category, list);
+      continue;
+    }
+    for (let index = 0; index < list.length; index += chunkSize) {
+      parts.set(
+        `${category}-${Math.floor(index / chunkSize)}`,
+        list.slice(index, index + chunkSize)
+      );
+    }
+  }
+  return parts;
+}
+
+function choiceQuestion(
+  name: string,
+  instructions: string,
+  skills: RoutableSkill[]
+): ChoiceQuestion {
+  return {
+    choices: skills.map((skill) => ({
+      description: skill.description.slice(0, 180),
+      value: skill.name,
+    })),
+    instructions,
+    name,
+    type: "choice",
+  };
+}
+
+async function chooseSkill(
+  task: string,
+  skills: RoutableSkill[],
+  questionName: string
+): Promise<{ confidence: number; name: string } | null> {
+  if (skills.length === 0) {
+    return null;
+  }
+  const result = await decide({
+    questions: [
+      choiceQuestion(
+        questionName,
+        "Which skill best matches this task? Pick none if no skill fits.",
+        [
+          ...skills,
+          { description: "No skill matches this task.", name: "none" },
+        ]
+      ),
+    ],
+    state: task.slice(0, 4000),
+  });
+  if (!result.ok) {
+    return null;
+  }
+  const answer = result.answers[questionName];
+  if (answer?.type !== "choice" || answer.choice === "none") {
+    return null;
+  }
+  return { confidence: answer.confidence, name: answer.choice };
+}
+
+export async function routeSkill(
+  task: string,
+  context: DecisionContext = {},
+  catalog: RoutableSkill[] = allSkills()
+): Promise<SkillRouteResult> {
+  if (!isDecisionsEnabled()) {
+    return null;
+  }
+  const trimmed = task.trim();
+  if (trimmed.length === 0) {
+    return null;
+  }
+
+  const skills = catalog.filter((skill) => !skill.always);
+  if (skills.length === 0) {
+    return null;
+  }
+
+  try {
+    let picked: { confidence: number; name: string } | null = null;
+
+    if (skills.length + 1 <= MAX_CHOICE_OPTIONS) {
+      picked = await chooseSkill(trimmed, skills, "skill");
+    } else {
+      const groups = partitionSkillsForChoice(skills);
+      const categories = [...groups.keys()].sort();
+      const categoryPick = await decide({
+        questions: [
+          {
+            choices: [
+              ...categories.map((category) => ({
+                description: `Skills whose names start with ${category}.`,
+                value: category,
+              })),
+              { description: "No skill matches this task.", value: "none" },
+            ],
+            instructions:
+              "Which skill category best matches this task? Pick none if none fit.",
+            name: "category",
+            type: "choice",
+          },
+        ],
+        state: trimmed.slice(0, 4000),
+      });
+      if (!categoryPick.ok) {
+        logDecision({
+          ...context,
+          kind: "skill_route",
+          latencyMs: categoryPick.latencyMs,
+          metadata: { error: categoryPick.error },
+          modelId: decisionModelId(),
+          outcome: "fail_open",
+        });
+        return null;
+      }
+      const categoryAnswer = categoryPick.answers.category;
+      if (
+        categoryAnswer?.type !== "choice" ||
+        categoryAnswer.choice === "none"
+      ) {
+        return null;
+      }
+      const grouped = groups.get(categoryAnswer.choice) ?? [];
+      picked = await chooseSkill(trimmed, grouped, "skill");
+    }
+
+    logDecision({
+      ...context,
+      confidence: picked?.confidence ?? null,
+      kind: "skill_route",
+      metadata: { skillName: picked?.name ?? null },
+      modelId: decisionModelId(),
+      outcome: picked ? "matched" : "none",
+    });
+
+    if (
+      !picked ||
+      picked.confidence < SKILL_ROUTE_MIN ||
+      isDecisionsShadowMode()
+    ) {
+      return null;
+    }
+    return { confidence: picked.confidence, skillName: picked.name };
+  } catch {
+    return null;
+  }
+}
+
+export async function routedSkillPrompt(
+  task: string,
+  context: DecisionContext = {}
+): Promise<string | null> {
+  const routed = await routeSkill(task, context);
+  if (!routed) {
+    return null;
+  }
+  const skill = findSkill(routed.skillName);
+  if (!skill) {
+    return null;
+  }
+  return `## Pre-loaded skill: ${skill.name}\n\n${skill.body}`;
+}
+
+export async function withRoutedSkill(
+  instructions: string,
+  task: string,
+  context: DecisionContext = {}
+): Promise<string> {
+  if (!isDecisionsEnabled()) {
+    return instructions;
+  }
+  const extra = await routedSkillPrompt(task, context);
+  return extra ? `${instructions}\n\n${extra}` : instructions;
+}

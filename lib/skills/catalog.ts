@@ -15,11 +15,11 @@ export const SKILL_INSTRUCTIONS = `## Skills
 Skills are short, tested, step-by-step guides for specific tasks and tools. Always-on rules are above and always apply. Every other skill is loaded on demand, so you will not see a list of them.
 
 To use a skill:
-1. When a task is unfamiliar, or a skill is the tested procedure for it, call find_skill with the tool name or the task. Call list_skills when the owner asks what you can do. Ordinary tool calls that you already know how to make do not need a skill lookup first.
+1. Before a tool call, call find_skill with the tool name or the task. Call list_skills when the owner asks what you can do. A skill already loaded in this task does not need to be loaded again.
 2. If a skill matches, call load_skill with its name, and follow its steps in order.
 3. Call read_skill_resource for a reference file only when a step points to it.
 
-If find_skill returns nothing, do not guess. Use the tool's own description. Follow the shared autonomy tiers: ask first only for ask-first actions.`;
+If find_skill returns nothing, use professional judgment and the tool's own description. Follow the shared autonomy tiers. Code will refuse a tool call when a matching skill has not been loaded.`;
 
 export function skillInstructions(): string {
   return [alwaysOnSkillText(), SKILL_INSTRUCTIONS]

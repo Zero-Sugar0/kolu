@@ -77,6 +77,38 @@ export function alwaysAsks(action: MissionAction): boolean {
   return ACTION_CLASS[action] === "confirm";
 }
 
+// The daily check is a read-only surface. This is not an approval mode, so it
+// still blocks high-impact actions when decisions are on or off.
+export function dailyCheckBlocks(
+  surface: BackgroundSurface,
+  action: MissionAction
+): boolean {
+  return surface === "daily-check" && DAILY_CHECK_BLOCKED.has(action);
+}
+
+// When decisions are on, the owner's approval mode is the only approval
+// decision. When they are off, the previous background policy applies.
+// The daily-check block is a surface restriction, not an approval mode.
+export function backgroundActionMayRun(input: {
+  dailyCheckBlocked: boolean;
+  decisionsEnabled: boolean;
+  held: boolean;
+  legacyDecision: ActionDecision;
+  legacyLifted: boolean;
+  unifiedAllow: boolean;
+}): boolean {
+  if (input.dailyCheckBlocked) {
+    return false;
+  }
+  if (input.decisionsEnabled) {
+    return input.unifiedAllow;
+  }
+  if (input.held) {
+    return false;
+  }
+  return input.legacyDecision === "run" || input.legacyLifted;
+}
+
 export function approvalReason(input: {
   action: MissionAction;
   name: string;

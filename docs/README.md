@@ -1,0 +1,55 @@
+# Yed documentation
+
+This index is the map of developer and operator docs. Start with the [root README](../README.md) for setup, then open the guide for the area you are changing.
+
+When a feature changes, update the matching page in the same pull request. See [CONTRIBUTING.md](../CONTRIBUTING.md).
+
+## Start here
+
+| Doc | What it covers |
+| --- | --- |
+| [README](../README.md) | Overview, setup, architecture, repo map, env, tests, deploy |
+| [Architecture](architecture.md) | Runtimes, request gates, major subsystems |
+| [Agent execution](agent-execution.md) | Durable chat, step budgets, stall handling, unattended loops |
+| [Decisions](decisions.md) | Jev, skill routing, event triage, safety, approval modes |
+| [Models](models.md) | Gateway catalogue, tiers, guests, unattended default |
+| [Tools and Composio](tools-and-composio.md) | Tool pool, connected apps, Forge, Reach, browser |
+| [Skills](skills.md) | `.yed/skills` source, catalog build, runtime tools |
+| [Missions](missions-phase-0.md) | How missions run (filename is historical) |
+| [Events](events.md) | Composio triggers, queue, durable event turns |
+| [Memory](memory.md) | Memory files, business memory, knowledge base |
+| [Background work](background-work.md) | Recipes, timers, daily check, autopilot |
+| [Database](database.md) | Schema, migrations, Drizzle commands |
+| [Auth and workspaces](auth-and-workspaces.md) | Sessions, teams, owner admin |
+| [Deployment](deployment.md) | Build, env groups, one-time QStash schedules |
+
+## Operator runbooks
+
+| Doc | What it covers |
+| --- | --- |
+| [Channels: Slack and Telegram](channel-integrations.md) | Webhooks, linking, Redis |
+| [WhatsApp](whatsapp.md) | Meta Cloud API setup |
+| [iMessage](imessage-photon.md) | Photon Beta setup |
+| [Voice calls](voice-calls.md) | Twilio, Railway bridge, outbound rules |
+| [Meetings](meetings-recall-setup.md) | Recall.ai webhooks and transcripts |
+| [Chat credits](billing/chat-credits.md) | Plan pools and model tiers |
+| [Polar billing](payment/polar.md) | Checkout, webhooks, meters |
+| [Autonomy](design/autonomy.md) | Department boundaries and what still asks |
+| [Legal pages](legal-pages.md) | Launch checklist for Terms and Privacy |
+
+## Historical material
+
+These files are kept for context. They are not the current source of truth.
+
+| Doc | Why it is historical |
+| --- | --- |
+| [Agent operating plan](agent-operating-plan.md) | Planning document written before missions and the approval queue shipped |
+| [Outbound calls plan](outbound-calls-plan.md) | Implementation plan; current rules are in [voice-calls.md](voice-calls.md) |
+
+## Nested package notes
+
+| Doc | What it covers |
+| --- | --- |
+| [chuskybrowser tools](../lib/ai/tools/chuskybrowser/README.md) | Browser tool package, with a Yed wiring note at the top |
+
+Runtime agent skills under `.yed/skills/` are operator playbooks for the model, not developer guides. Change them only when the agent's procedure should change, then rebuild with `pnpm exec tsx scripts/build-skills.ts`.

@@ -18,6 +18,10 @@ import {
 import { CHANNEL_PROVIDERS } from "@/lib/channels/providers";
 
 export const user = pgTable("User", {
+  // always_ask | approve_for_me | auto. Used only while DECISIONS_ENABLED is on.
+  approvalMode: varchar("approvalMode", { length: 20 })
+    .notNull()
+    .default("always_ask"),
   checkInDays: integer("checkInDays")
     .array()
     .notNull()
@@ -1791,3 +1795,59 @@ export const backgroundFailure = pgTable(
 );
 
 export type BackgroundFailure = InferSelectModel<typeof backgroundFailure>;
+
+// One row per System 1 decision. Written fire-and-forget; a failed insert never
+// changes routing or approvals.
+export const decisionLog = pgTable(
+  "DecisionLog",
+  {
+    chatId: uuid("chatId"),
+    confidence: real("confidence"),
+    createdAt: timestamp("createdAt", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    id: uuid("id").primaryKey().notNull().defaultRandom(),
+    kind: varchar("kind", { length: 40 }).notNull(),
+    latencyMs: integer("latencyMs"),
+    metadata: jsonb("metadata").$type<Record<string, unknown> | null>(),
+    missionId: uuid("missionId"),
+    modelId: varchar("modelId", { length: 120 }).notNull(),
+    outcome: varchar("outcome", { length: 40 }).notNull(),
+    probabilities: jsonb("probabilities"),
+    shadowMode: boolean("shadowMode").notNull().default(false),
+    userId: uuid("userId").references(() => user.id, { onDelete: "set null" }),
+  },
+  (table) => [
+    index("DecisionLog_userId_createdAt_idx").on(table.userId, table.createdAt),
+    index("DecisionLog_kind_createdAt_idx").on(table.kind, table.createdAt),
+  ]
+);
+
+export type DecisionLog = InferSelectModel<typeof decisionLog>;
+
+// Skills the agent has already loaded for one task scope (chat, call, meeting,
+// mission, recipe). Reused while the task is open so the agent does not reload
+// the same skill before every tool call.
+export const skillLoad = pgTable(
+  "SkillLoad",
+  {
+    createdAt: timestamp("createdAt", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    id: uuid("id").primaryKey().notNull().defaultRandom(),
+    scope: varchar("scope", { length: 120 }).notNull(),
+    skillName: varchar("skillName", { length: 64 }).notNull(),
+    userId: uuid("userId")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+  },
+  (table) => [
+    uniqueIndex("SkillLoad_userId_scope_skillName_idx").on(
+      table.userId,
+      table.scope,
+      table.skillName
+    ),
+  ]
+);
+
+export type SkillLoad = InferSelectModel<typeof skillLoad>;

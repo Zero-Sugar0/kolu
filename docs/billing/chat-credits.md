@@ -6,9 +6,9 @@ Chat and mission work draw from a monthly pool of credits. Each plan gets a pool
 
 | Plan | Credits / month | Models |
 |---|---|---|
-| Starter | 800 | Cheap and mid |
-| Growth | 2,000 | Cheap, mid and premium |
-| Business | 5,000 | All tiers, including frontier |
+| Starter | 1,500 | Cheap and mid |
+| Growth | 5,000 | Cheap, mid and premium |
+| Business | 10,000 | All tiers, including frontier |
 
 Source: `PLAN_CREDITS` and `PLAN_TIERS` in `lib/billing/credit-rules.ts`.
 
@@ -36,7 +36,7 @@ Tiers are set in `lib/ai/models.ts`. A model with no tier is not on any plan, an
 1. Add an entry to `chatModels` in `lib/ai/models.ts`, with `id`, `name`, `provider`, `description` and `tier`.
 2. Pick the tier by its cost. If you're not sure, use the tier of the nearest priced model, and check its price against the table above.
 3. If the model's price is not known, leave out `tier`. It will be listed but not usable until priced.
-4. Run `pnpm test:workflows` and `lib/billing/credit-rules.test.ts`. Add a test if the model is a new kind of case.
+4. Run `pnpm test:billing` and `pnpm test:workflows`. Add a test if the model is a new kind of case.
 
 No other file needs to change. The selector shows the label, and the gate enforces the plan.
 
@@ -44,7 +44,7 @@ No other file needs to change. The selector shows the label, and the gate enforc
 
 - `lib/billing/credit-rules.ts`: plan credits, tier costs, plan access, period dates. Pure, with tests.
 - `lib/billing/credits.ts`: reads the period counter and adds to it. Server-only.
-- `lib/db/schema.ts` and migration `0055_chat_credit_period.sql`: the counter table.
+- `lib/db/schema.ts` and migration `0059_chat_credit_period.sql`: the counter table.
 - `lib/workflows/credit-steps.ts`: the per-step check and charge used by durable chat.
 - `lib/workflows/chat-turn.ts`: calls those steps before and after each model step.
 - `app/(chat)/api/chat/route.ts`: the gate before each chat turn, and the per-step charge on the standard path.
@@ -59,4 +59,4 @@ No other file needs to change. The selector shows the label, and the gate enforc
 
 ## Pricing page
 
-Starter shows its list price of $79 struck through, with the $59 launch price. The real Polar price stays $59. Growth and Business show their current prices. The page lists each plan's chat credits and models. Its copy is in `components/landing/plans.ts` and `components/landing/pricing-page.tsx`.
+The pricing page lists Starter at $299, Growth at $699, and Business at $1,999. Those figures come from `lib/billing/plans.ts` and `components/landing/plans.ts`. The page lists each plan's chat credits and models. Layout copy is in `components/landing/pricing-page.tsx`.

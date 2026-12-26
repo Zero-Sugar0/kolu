@@ -18,6 +18,7 @@ import { fetcher } from "@/lib/utils";
 import { canManageTeam, type WorkspaceRole } from "@/lib/workspace/rules";
 
 type ConsoleData = {
+  toolkitLogos?: Record<string, string>;
   approvals: {
     action: string;
     createdAt: string;
@@ -202,7 +203,7 @@ export function OperationsConsole({ role }: { role: WorkspaceRole }) {
         </div>
       </header>
 
-      <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <section className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <HealthCard
           label="Active automations"
           value={health?.activeAutomations}
@@ -260,54 +261,61 @@ export function OperationsConsole({ role }: { role: WorkspaceRole }) {
           {approvals.length === 0 ? (
             <Empty text="Nothing is waiting for approval." />
           ) : (
-            approvals.map((approval) => (
-              <Row key={approval.id}>
-                <div className="min-w-0 flex-1">
-                  <p className="font-medium text-sm">{approval.summary}</p>
-                  <p className="text-muted-foreground text-xs">
-                    {approval.action}
-                    {approval.reason ? ` · ${approval.reason}` : ""}
-                    {approval.expiresAt
-                      ? ` · expires ${new Date(approval.expiresAt).toLocaleString()}`
-                      : ""}
-                  </p>
-                </div>
-                {canManage ? (
-                  <div className="flex gap-2">
-                    <Button
-                      data-action="approve"
-                      data-id={approval.id}
-                      onClick={onConsoleClick}
-                      size="sm"
-                      type="button"
-                    >
-                      <CheckIcon className="size-4" />
-                      Approve
-                    </Button>
-                    <Button
-                      data-action="reject"
-                      data-id={approval.id}
-                      onClick={onConsoleClick}
-                      size="sm"
-                      type="button"
-                      variant="outline"
-                    >
-                      <XIcon className="size-4" />
-                      Reject
-                    </Button>
+            <Paged
+              items={approvals}
+              // biome-ignore lint/performance/noJsxPropsBind: render is the point of Paged, not a hot path
+              render={(approval) => (
+                <Row key={approval.id}>
+                  <div className="min-w-0 flex-1">
+                    <p className="font-medium text-sm">{approval.summary}</p>
+                    <p className="text-muted-foreground text-xs">
+                      {approval.action}
+                      {approval.reason ? ` · ${approval.reason}` : ""}
+                      {approval.expiresAt
+                        ? ` · expires ${new Date(approval.expiresAt).toLocaleString()}`
+                        : ""}
+                    </p>
                   </div>
-                ) : null}
-              </Row>
-            ))
+                  {canManage ? (
+                    <div className="flex gap-2">
+                      <Button
+                        data-action="approve"
+                        data-id={approval.id}
+                        onClick={onConsoleClick}
+                        size="sm"
+                        type="button"
+                      >
+                        <CheckIcon className="size-4" />
+                        Approve
+                      </Button>
+                      <Button
+                        data-action="reject"
+                        data-id={approval.id}
+                        onClick={onConsoleClick}
+                        size="sm"
+                        type="button"
+                        variant="outline"
+                      >
+                        <XIcon className="size-4" />
+                        Reject
+                      </Button>
+                    </div>
+                  ) : null}
+                </Row>
+              )}
+            />
           )}
         </Panel>
       ) : null}
 
       {tab === "missions" ? (
         <Panel title="Missions">
-          {(data?.missions ?? [])
-            .filter((row) => row.title.toLowerCase().includes(needle))
-            .map((mission) => (
+          <Paged
+            items={(data?.missions ?? []).filter((row) =>
+              row.title.toLowerCase().includes(needle)
+            )}
+            // biome-ignore lint/performance/noJsxPropsBind: render is the point of Paged, not a hot path
+            render={(mission) => (
               <Row key={mission.id}>
                 <div className="min-w-0 flex-1">
                   <p className="font-medium text-sm">{mission.title}</p>
@@ -347,15 +355,19 @@ export function OperationsConsole({ role }: { role: WorkspaceRole }) {
                   </div>
                 ) : null}
               </Row>
-            ))}
+            )}
+          />
         </Panel>
       ) : null}
 
       {tab === "recipes" ? (
         <Panel title="Recipes and runs">
-          {(data?.recipes ?? [])
-            .filter((row) => row.title.toLowerCase().includes(needle))
-            .map((recipe) => (
+          <Paged
+            items={(data?.recipes ?? []).filter((row) =>
+              row.title.toLowerCase().includes(needle)
+            )}
+            // biome-ignore lint/performance/noJsxPropsBind: render is the point of Paged, not a hot path
+            render={(recipe) => (
               <Row key={recipe.id}>
                 <div className="min-w-0 flex-1">
                   <p className="font-medium text-sm">{recipe.title}</p>
@@ -390,7 +402,8 @@ export function OperationsConsole({ role }: { role: WorkspaceRole }) {
                   </div>
                 ) : null}
               </Row>
-            ))}
+            )}
+          />
           {(data?.runs ?? []).slice(0, 12).map((run) => (
             <Row key={run.id}>
               <div className="min-w-0 flex-1">
@@ -406,12 +419,25 @@ export function OperationsConsole({ role }: { role: WorkspaceRole }) {
 
       {tab === "events" ? (
         <Panel title="Event runs">
-          {(data?.events ?? [])
-            .filter((row) => row.triggerSlug.toLowerCase().includes(needle))
-            .map((event) => (
+          <Paged
+            items={(data?.events ?? []).filter((row) =>
+              row.triggerSlug.toLowerCase().includes(needle)
+            )}
+            // biome-ignore lint/performance/noJsxPropsBind: render is the point of Paged, not a hot path
+            render={(event) => (
               <Row key={event.id}>
+                <ToolkitMark
+                  logo={
+                    data?.toolkitLogos?.[
+                      event.triggerSlug.split("_")[0]?.toLowerCase() ?? ""
+                    ]
+                  }
+                  slug={event.triggerSlug.split("_")[0] ?? ""}
+                />
                 <div className="min-w-0 flex-1">
-                  <p className="font-medium text-sm">{event.triggerSlug}</p>
+                  <p className="font-medium text-sm">
+                    {describeTrigger(event.triggerSlug)}
+                  </p>
                   <p className="text-muted-foreground text-xs">
                     {event.status} · attempts {event.attempts}
                     {event.error ? ` · ${event.error}` : ""}
@@ -433,15 +459,19 @@ export function OperationsConsole({ role }: { role: WorkspaceRole }) {
                   </Button>
                 ) : null}
               </Row>
-            ))}
+            )}
+          />
         </Panel>
       ) : null}
 
       {tab === "timers" ? (
         <Panel title="Timers and reminders">
-          {(data?.timers ?? [])
-            .filter((row) => row.label.toLowerCase().includes(needle))
-            .map((timer) => (
+          <Paged
+            items={(data?.timers ?? []).filter((row) =>
+              row.label.toLowerCase().includes(needle)
+            )}
+            // biome-ignore lint/performance/noJsxPropsBind: render is the point of Paged, not a hot path
+            render={(timer) => (
               <Row key={timer.id}>
                 <div className="min-w-0 flex-1">
                   <p className="font-medium text-sm">{timer.label}</p>
@@ -479,38 +509,49 @@ export function OperationsConsole({ role }: { role: WorkspaceRole }) {
                   </div>
                 ) : null}
               </Row>
-            ))}
+            )}
+          />
         </Panel>
       ) : null}
 
       {tab === "autopilot" ? (
         <Panel title="Autopilot">
-          {(data?.autopilots ?? []).map((item) => (
-            <Row key={item.id}>
-              <div className="min-w-0 flex-1">
-                <p className="font-medium text-sm">{item.name}</p>
-                <p className="text-muted-foreground text-xs">
-                  {item.goal} · spent {item.spentCents} / {item.budgetCents}{" "}
-                  cents
-                </p>
-              </div>
-            </Row>
-          ))}
+          <Paged
+            items={data?.autopilots ?? []}
+            // biome-ignore lint/performance/noJsxPropsBind: render is the point of Paged, not a hot path
+            render={(item) => (
+              <Row key={item.id}>
+                <div className="min-w-0 flex-1">
+                  <p className="font-medium text-sm">{item.name}</p>
+                  <p className="text-muted-foreground text-xs">
+                    {item.goal} · spent {item.spentCents} / {item.budgetCents}{" "}
+                    cents
+                  </p>
+                </div>
+              </Row>
+            )}
+          />
         </Panel>
       ) : null}
 
       {(data?.failures ?? []).length > 0 ? (
         <Panel title="Dead letters">
-          {data?.failures.map((failure) => (
-            <Row key={failure.id}>
-              <div>
-                <p className="font-medium text-sm">
-                  {failure.source} · {failure.sourceId}
-                </p>
-                <p className="text-muted-foreground text-xs">{failure.error}</p>
-              </div>
-            </Row>
-          ))}
+          <Paged
+            items={data?.failures ?? []}
+            // biome-ignore lint/performance/noJsxPropsBind: render is the point of Paged, not a hot path
+            render={(failure) => (
+              <Row key={failure.id}>
+                <div>
+                  <p className="font-medium text-sm">
+                    {failure.source} · {failure.sourceId}
+                  </p>
+                  <p className="text-muted-foreground text-xs">
+                    {failure.error}
+                  </p>
+                </div>
+              </Row>
+            )}
+          />
         </Panel>
       ) : null}
     </div>
@@ -529,6 +570,90 @@ function HealthCard({
       <p className="text-muted-foreground text-xs">{label}</p>
       <p className="font-semibold text-2xl tracking-tight">{value ?? "—"}</p>
     </div>
+  );
+}
+
+// Lists show ten rows at a time, with Previous and Next, so a long list never runs on.
+const PAGE_SIZE = 10;
+
+function Paged<T>({
+  items,
+  render,
+}: {
+  items: T[];
+  render: (item: T) => ReactNode;
+}) {
+  const [page, setPage] = useState(0);
+  const goBack = useCallback(
+    () => setPage((value) => Math.max(0, value - 1)),
+    []
+  );
+  const goForward = useCallback(() => setPage((value) => value + 1), []);
+  const pages = Math.max(1, Math.ceil(items.length / PAGE_SIZE));
+  const current = Math.min(page, pages - 1);
+  const shown = items.slice(
+    current * PAGE_SIZE,
+    current * PAGE_SIZE + PAGE_SIZE
+  );
+  return (
+    <>
+      {shown.map((item) => render(item))}
+      {items.length > PAGE_SIZE ? (
+        <nav
+          aria-label="Pages"
+          className="flex items-center justify-between gap-2 pt-1 text-sm"
+        >
+          <Button
+            disabled={current === 0}
+            onClick={goBack}
+            size="sm"
+            type="button"
+            variant="outline"
+          >
+            Previous
+          </Button>
+          <span className="text-muted-foreground text-xs">
+            Page {current + 1} of {pages}
+          </span>
+          <Button
+            disabled={current >= pages - 1}
+            onClick={goForward}
+            size="sm"
+            type="button"
+            variant="outline"
+          >
+            Next
+          </Button>
+        </nav>
+      ) : null}
+    </>
+  );
+}
+
+// "GMAIL_NEW_GMAIL_MESSAGE" becomes "New gmail message".
+function describeTrigger(slug: string): string {
+  const words = slug.toLowerCase().split("_");
+  const text = words.slice(1).join(" ") || words.join(" ");
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
+function ToolkitMark({ logo, slug }: { logo?: string; slug: string }) {
+  if (logo) {
+    return (
+      // biome-ignore lint/performance/noImgElement: a remote toolkit logo
+      <img
+        alt=""
+        className="size-6 shrink-0 rounded-md"
+        height={24}
+        src={logo}
+        width={24}
+      />
+    );
+  }
+  return (
+    <span className="flex size-6 shrink-0 items-center justify-center rounded-md bg-muted font-medium text-xs uppercase">
+      {slug.charAt(0)}
+    </span>
   );
 }
 

@@ -32,6 +32,7 @@ import { collectAttention, weeklyCallCounts } from "@/lib/dashboard/attention";
 import { weekKey } from "@/lib/dashboard/trend-rules";
 import { db } from "@/lib/db/queries";
 import { user } from "@/lib/db/schema";
+import { withRoutedSkill } from "@/lib/decisions/skill-router";
 import { listPendingApprovals } from "@/lib/missions/store";
 import { notifyOwnerNow } from "@/lib/owner/notify";
 import { loadSurfacedAt, markSurfaced } from "@/lib/owner/surfaced";
@@ -41,6 +42,7 @@ import {
   taskSubject,
 } from "@/lib/owner/surfaced-rules";
 import { skillInstructions } from "@/lib/skills/catalog";
+import { withSkillGate } from "@/lib/skills/gate";
 
 const DUE_SOON_MS = 24 * 3_600_000;
 const PAGE_SIZE = 100;
@@ -87,7 +89,10 @@ export async function dailyCheckTools(
   }
   // The owner's connected apps, read-only: searches and reads, never a change.
   const apps = readOnlyAppsTools(await getAppsAgentTools(userId));
-  return { ...tools, ...apps, ...skillTools };
+  return withSkillGate(
+    { ...tools, ...apps, ...skillTools },
+    { scope: userId, userId }
+  );
 }
 
 // Each pass keeps its own timestamp, so a check-in never blocks the morning
@@ -313,7 +318,11 @@ async function reviewOwner(userId: string, now: Date, label: string) {
   ];
 
   const result = await generateText({
-    instructions: `${CHECK_INSTRUCTIONS}\n\n${skillInstructions()}\n\n${await loadAgentContext(userId, now)}`,
+    instructions: await withRoutedSkill(
+      `${CHECK_INSTRUCTIONS}\n\n${skillInstructions()}\n\n${await loadAgentContext(userId, now)}`,
+      lines.join("\n"),
+      { userId }
+    ),
     model: getLanguageModel(unattendedModelId()),
     prompt: `${label}. ${hasWork ? "Items to review" : "Nothing new to review. Check the connected apps for anything the owner should know about"}:\n${lines.join("\n")}`,
     repairToolCall: repairInvalidToolInput,

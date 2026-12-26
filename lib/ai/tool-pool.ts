@@ -43,6 +43,8 @@ export const ALWAYS_ON_TOOLS = [
   "find_skill",
   "list_skills",
   "load_skill",
+  "read_skill_resource",
+  "calculate",
 ] as const;
 
 // Composio's meta-tools (search, connections, execution) back the Apps flow,

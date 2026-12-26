@@ -14,6 +14,7 @@ Telegram linking works.
    - `PHOTON_PROJECT_ID` and `PHOTON_API_KEY`, from the project
    - `PHOTON_IMESSAGE_NUMBER`, the number from step 2. Yed shows it to users.
    - `PUBLIC_API_BASE_URL`, this app's public address
+   - `REDIS_URL`. The Photon webhook returns 503 without it.
 4. In the dashboard, create a webhook destination with the URL
    `<PUBLIC_API_BASE_URL>/api/webhooks/photon`. Subscribe it to
    `message.received`. Photon returns a signing secret (`whsec_...`).

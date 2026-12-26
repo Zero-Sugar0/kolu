@@ -1,0 +1,133 @@
+import assert from "node:assert/strict";
+import { afterEach, beforeEach, describe, it } from "node:test";
+import {
+  partitionSkillsForChoice,
+  type RoutableSkill,
+  routeSkill,
+} from "./skill-router";
+import {
+  enableDecisions,
+  mockDecisionFailure,
+  mockDecisionTransport,
+  resetDecisionTransport,
+  restoreEnv,
+  snapshotEnv,
+} from "./test-helpers";
+
+const saved = snapshotEnv();
+
+function skills(count: number): RoutableSkill[] {
+  return Array.from({ length: count }, (_, index) => ({
+    description: `Skill number ${index}`,
+    name: `skill-${String(index).padStart(3, "0")}`,
+  }));
+}
+
+describe("skill router", () => {
+  beforeEach(() => {
+    enableDecisions();
+  });
+
+  afterEach(() => {
+    resetDecisionTransport();
+    restoreEnv(saved);
+  });
+
+  it("makes zero calls when decisions are off", async () => {
+    process.env.DECISIONS_ENABLED = "0";
+    const { calls } = mockDecisionTransport(() => ({ answers: [] }));
+    const result = await routeSkill("send a gmail", {}, skills(3));
+    assert.equal(result, null);
+    assert.equal(calls.length, 0);
+  });
+
+  it("fails open when the gateway errors", async () => {
+    mockDecisionFailure(new Error("timeout"));
+    const result = await routeSkill("send a gmail", {}, skills(3));
+    assert.equal(result, null);
+  });
+
+  it("uses two-level category routing when there are more than 255 skills", async () => {
+    const catalog = skills(260);
+    const groups = partitionSkillsForChoice(catalog);
+    assert.ok(groups.size > 1);
+    const { calls } = mockDecisionTransport((body) => {
+      const { questions } = body as {
+        questions: { choices: { value: string }[]; name: string }[];
+      };
+      const [question] = questions;
+      if (question?.name === "category") {
+        const choice =
+          question.choices.find((entry) => entry.value !== "none")?.value ??
+          "none";
+        return {
+          answers: [
+            {
+              choice,
+              confidence: 0.91,
+              name: "category",
+              probabilities: [{ probability: 0.91, value: choice }],
+              type: "choice",
+            },
+          ],
+        };
+      }
+      const skillChoice =
+        question?.choices.find((entry) => entry.value !== "none")?.value ??
+        "none";
+      return {
+        answers: [
+          {
+            choice: skillChoice,
+            confidence: 0.88,
+            name: "skill",
+            probabilities: [{ probability: 0.88, value: skillChoice }],
+            type: "choice",
+          },
+        ],
+      };
+    });
+    const result = await routeSkill("do the numbered skill", {}, catalog);
+    assert.equal(calls.length, 2);
+    assert.ok(result?.skillName.startsWith("skill-"));
+    const first = calls[0]?.body as { questions: { choices: unknown[] }[] };
+    assert.ok((first.questions[0]?.choices.length ?? 0) <= 255);
+  });
+
+  it("does not surface a skill below the route threshold", async () => {
+    mockDecisionTransport(() => ({
+      answers: [
+        {
+          choice: "gmail",
+          confidence: 0.69,
+          name: "skill",
+          probabilities: [{ probability: 0.69, value: "gmail" }],
+          type: "choice",
+        },
+      ],
+    }));
+    const result = await routeSkill("email", {}, [
+      { description: "Gmail", name: "gmail" },
+    ]);
+    assert.equal(result, null);
+  });
+
+  it("logs in shadow mode and does not change routing", async () => {
+    process.env.DECISIONS_SHADOW_MODE = "1";
+    mockDecisionTransport(() => ({
+      answers: [
+        {
+          choice: "gmail",
+          confidence: 0.99,
+          name: "skill",
+          probabilities: [{ probability: 0.99, value: "gmail" }],
+          type: "choice",
+        },
+      ],
+    }));
+    const result = await routeSkill("email", {}, [
+      { description: "Gmail", name: "gmail" },
+    ]);
+    assert.equal(result, null);
+  });
+});

@@ -1,5 +1,7 @@
 # Missions: how they run
 
+The filename `missions-phase-0.md` is historical. This page is the current missions runbook.
+
 A mission is a goal Yed works toward over days. It plans in cycles, waits between
 them, asks the owner before anything outbound, and can be paused, resumed, or
 stopped at any time.
@@ -16,8 +18,13 @@ stopped at any time.
 Missions run on **Upstash Workflow (QStash)**. Chat turns stay on Vercel Workflow.
 
 - One Upstash workflow run per mission. The run calls `POST /api/workflows/missions`,
-  which QStash invokes with the mission id. It is public in `proxy.ts`, and QStash's
+  which QStash invokes with the mission id. The route is on the public webhook
+  allowlist in `lib/auth/public-webhook-routes.ts`, enforced by `proxy.ts`. QStash's
   signature check is what protects it.
+- Workflow step budget: `DEFAULT_STEP_BUDGET` is 700. `MISSION_STEP_BUDGET` can lower
+  it for a staging test. A cycle may take up to 60 model steps.
+- Create the watchdog schedule once per deployment with
+  `pnpm exec tsx --conditions=react-server scripts/schedule-mission-watchdog.ts`.
 - Each cycle: plan (`runCycleStep`), settle approvals, then wait for the next cycle.
 - The wait is `waitForEvent` on `mission:<id>:signal` with a timeout of the cycle
   length. A timeout means the cycle is due.
@@ -111,11 +118,16 @@ Quiet hours are checked in the owner's time zone. A window can cross midnight
 | ask | send_outreach, send_followup, book_meeting, commit_terms | Ask by default. The owner can turn auto-approve on for any of them |
 | confirm | pay, delete | Always waits for the owner's approval. Cannot be switched off |
 
+## Migrations
+
+Apply migrations locally with `pnpm db:migrate`. Deploy runs the same migrator
+before `next build`. Mission tables started in `0017` and `0018`; later
+migrations continue the chain. See [database.md](database.md).
+
 ## Not done yet
 
 - Contacts and deals are not stored by Yed. They live in the owner's CRM, Google Sheets or Notion, through Composio.
 - Chat messages from a mission appear after a reload. They do not stream into an open chat.
-- Migrations `0017` and `0018` apply on deploy. Do not run them locally.
 - Failed runs: when a step fails after its retries, the failure callback marks the mission `failed`, records the error, and notifies the owner. Planning cycles retry once, since each one is slow and costly.
 
 ## Quick test (run in chat)
