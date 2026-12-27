@@ -30,7 +30,7 @@ export async function notifyOwner({
             createdAt: new Date(),
             id: randomUUID(),
             // The text stays for search, history and the channels. The structured part lets
-            // the chat show one live card for the mission instead of a bubble per update.
+            // the chat show one finished-mission card instead of a bubble per update.
             parts: [
               { text: `**${mission.title}**\n\n${text}`, type: "text" },
               { missionId, summary: text, type: "mission-update" },

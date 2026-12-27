@@ -110,6 +110,20 @@ describe("isCheckInDue", () => {
     );
   });
 
+  it("is still due at the next hourly tick after a quarter-hour slot", () => {
+    // 07:15 in New York is 12:15 UTC. The next hourly tick is 13:00 UTC.
+    assert.equal(
+      isCheckInDue({
+        days: weekdays,
+        lastCheckInAt: null,
+        now: at("2026-12-16T13:00:00Z"),
+        times: ["07:15"],
+        timeZone: NY,
+      }),
+      true
+    );
+  });
+
   it("does nothing on a day the owner has not chosen", () => {
     // Saturday 19 December.
     assert.equal(

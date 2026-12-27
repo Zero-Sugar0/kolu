@@ -7,7 +7,8 @@ Work that runs when the owner is not in the chat. Most of it needs QStash.
 Reusable automations. Catalog: [`lib/recipes/catalog.ts`](../lib/recipes/catalog.ts). Runner: [`lib/recipes/runner.ts`](../lib/recipes/runner.ts). Durable entry: [`lib/workflows/recipe-turn.ts`](../lib/workflows/recipe-turn.ts).
 
 - Step cap: 28
-- Scheduled tick: `app/api/agent/recipes`
+- Scheduled tick: `app/api/agent/recipes`, hourly (`0 * * * *`)
+- An idle tick only lists due recipes. The catalog, skills, and durable runner load when a recipe is due
 - Trigger recipes start from Composio events
 - Tools go through the background policy gate
 - Skill pre-load uses `withRoutedSkill`
@@ -27,6 +28,8 @@ One-time and recurring timers. [`lib/timers/service.ts`](../lib/timers/service.t
 ## Daily check and proactive check-ins
 
 [`lib/agent-runs/daily-check.ts`](../lib/agent-runs/daily-check.ts) reviews tasks and messages the owner only when something needs them. Step cap: 16. The daily check stays read-only for connected apps. High-impact actions are queued and never run, including when the owner's approval mode is `auto`.
+
+The QStash tick is hourly (`0 * * * *`). Startup registers the schedule; each tick does not list QStash schedules again. An idle tick only queries which owners are due. Skills, tools, and the model load when a check-in actually starts. Check-in times stay on a 15-minute grid; a slot is still run if the next hourly tick falls within 75 minutes.
 
 Users can set check-in times and days. Settings tools: `lib/proactive/tools.ts`.
 
@@ -48,7 +51,7 @@ Inbound stage prompts go through the decisions safety check when decisions are o
 
 ## Missions
 
-Long-running goals. See [missions-phase-0.md](missions-phase-0.md). Watchdog schedule:
+Long-running goals. See [missions-phase-0.md](missions-phase-0.md). The watchdog ticks hourly. Watchdog schedule:
 
 ```bash
 pnpm exec tsx --conditions=react-server scripts/schedule-mission-watchdog.ts

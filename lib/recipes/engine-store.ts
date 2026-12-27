@@ -8,7 +8,6 @@ import {
   type RecipeRun,
   recipeRun,
 } from "@/lib/db/schema";
-import { RECIPES } from "@/lib/recipes/catalog";
 import { isScheduleKind, nextRecipeRunAt } from "@/lib/recipes/next-run";
 
 export const MAX_RECIPE_RETRIES = 3;
@@ -23,6 +22,7 @@ export async function installRecipe(input: {
   triggerSlug?: string | null;
   userId: string;
 }): Promise<InstalledRecipe> {
+  const { RECIPES } = await import("@/lib/recipes/catalog");
   const recipe = RECIPES.find((item) => item.id === input.recipeId);
   if (!recipe) {
     throw new Error("No recipe has that id.");

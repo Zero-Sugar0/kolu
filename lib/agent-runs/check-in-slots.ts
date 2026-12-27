@@ -5,8 +5,9 @@
 export const SLOT_MINUTES = 15;
 export const MAX_CHECK_IN_TIMES = 12;
 // A check-in is still run this long after its time, in case the scheduler was late. After
-// that the slot is skipped, so a check-in never arrives hours late.
-export const SLOT_GRACE_MS = 30 * 60_000;
+// that the slot is skipped, so a check-in never arrives hours late. Hourly ticks can land
+// up to an hour after a quarter-hour slot, so the grace covers that hour plus a short delay.
+export const SLOT_GRACE_MS = 75 * 60_000;
 
 const TIME = /^([01]\d|2[0-3]):(00|15|30|45)$/;
 
