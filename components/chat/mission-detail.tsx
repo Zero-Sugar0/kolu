@@ -583,8 +583,10 @@ function RulesEditor({ id, rules }: { id: string; rules: Rules }) {
           type="checkbox"
         />
         <span>
-          Act without asking me: outreach, follow-ups, bookings and other
-          writes. Payments and deletions always wait for my approval.
+          When decisions are off: act without asking me for outreach,
+          follow-ups, bookings and other writes. Payments and deletions always
+          wait. When decisions are on, the approval mode in chat is the source
+          of truth.
         </span>
       </label>
 

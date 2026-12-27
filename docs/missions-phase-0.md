@@ -3,8 +3,8 @@
 The filename `missions-phase-0.md` is historical. This page is the current missions runbook.
 
 A mission is a goal Yed works toward over days. It plans in cycles, waits between
-them, asks the owner before anything outbound, and can be paused, resumed, or
-stopped at any time.
+them, follows the owner's approval mode before mutating actions, and can be
+paused, resumed, or stopped at any time.
 
 ## Where to find it
 
@@ -28,7 +28,7 @@ Missions run on **Upstash Workflow (QStash)**. Chat turns stay on Vercel Workflo
   it for a staging test. A cycle may take up to 60 model steps.
 - Create the watchdog schedule once per deployment with
   `pnpm exec tsx --conditions=react-server scripts/schedule-mission-watchdog.ts`.
-- Each cycle: plan (`runCycleStep`), settle approvals, then wait for the next cycle.
+- Each cycle: plan (`runCycleStep`), settle every queued approval, then wait for the next cycle. A later approval can finish before an earlier one.
 - The wait is `waitForEvent` on `mission:<id>:signal` with a timeout of the cycle
   length. A timeout means the cycle is due.
 - **Pause** sets status `paused` and signals the run. The run then waits on the same
@@ -68,19 +68,25 @@ Every call goes through a gate:
 | Tool name pattern | Action class | Behaviour |
 |---|---|---|
 | read (GET, LIST, FIND, SEARCH, …) | research | Runs now |
-| deletion (DELETE, REMOVE, DESTROY, TRASH, …) | delete | Always asks the owner |
-| payment-like (PAY, CHARGE, TRANSFER, PURCHASE, REFUND, …) | pay | Always asks the owner |
-| outbound (SEND, REPLY, EMAIL, INVITE, BOOK, …) | send_outreach | Runs by default. The owner can turn asking on |
-| any other write (including batch tools) | commit_terms | Runs by default; the owner can turn asking on |
+| deletion (DELETE, REMOVE, DESTROY, TRASH, …) | delete | Follows the owner's approval mode when decisions are on. When decisions are off, always asks |
+| payment-like (PAY, CHARGE, TRANSFER, PURCHASE, REFUND, …) | pay | Follows the owner's approval mode when decisions are on. When decisions are off, always asks |
+| outbound (SEND, REPLY, EMAIL, INVITE, BOOK, …) | send_outreach | Follows the owner's approval mode when decisions are on. When decisions are off, asks unless the mission turned auto-approve on |
+| any other write (including batch tools) | commit_terms | Same as outbound |
 
 Batch tools (names containing MULTI_EXECUTE, EXECUTE_TOOL or BATCH) are judged by the
 tool slugs in their input, so a deletion or payment inside a batch still asks.
 
 Queued actions are not retried by the model. They run after the owner approves,
-in `executeApprovedActionStep`, which checks the mission status and the limits again.
+in `executeApprovedActionStep`, which loads Composio tools and native mission
+tools, then checks the mission status and the limits again.
 
-The model also gets two internal tools: `missionNote` (progress on the timeline) and
-`missionDone` (ends the mission with a summary).
+The model also gets internal tools: `missionNote`, `missionPlan`, `missionWaitFor`,
+`readMissionReference`, and `missionDone`. `missionDone` re-reads the live plan
+and refuses to finish while any step is still open.
+
+When decisions are on, the owner's approval mode (`always_ask`, `approve_for_me`,
+`auto`) decides whether a mutating action runs. See [decisions.md](decisions.md)
+and [missions-reliability.md](missions-reliability.md).
 
 ## Notifications
 
@@ -98,7 +104,7 @@ mission re-waits with the new interval straight away.
 |---|---|
 | `cycleEveryMinutes` | Minutes between cycles (1 to 43,200) |
 | `maxCycles` | The mission finishes after this many cycles, with no wait after the last one |
-| `autoApprove` | Outbound actions Yed may do without asking |
+| `autoApprove` | Used only when decisions are off. When decisions are on, the owner's approval mode is the source of truth |
 | `quietHours` | `{ startHour, endHour, timeZone }`. Cycles and approved sends are held until the window ends. `null` turns it off |
 
 Quiet hours are checked in the owner's time zone. A window can cross midnight
@@ -110,16 +116,17 @@ Quiet hours are checked in the owner's time zone. A window can cross midnight
   from `/missions` use the model in the `chat-model` cookie.
 - The chat id is stored with the mission. Its start, cycle summaries, approvals,
   pause, resume, stop, and completion are written into that chat as assistant
-  messages, and also posted to Telegram or Slack when linked. Messages appear in
-  the chat after it reloads.
+  messages, and also posted to Telegram or Slack when linked. An open chat checks
+  the saved message count every 3 minutes, so mission notices appear without a
+  reload.
 
 ## Action classes
 
 | Class | Actions | Behaviour |
 |---|---|---|
-| auto | research, draft | Done and logged |
-| ask | send_outreach, send_followup, book_meeting, commit_terms | Ask by default. The owner can turn auto-approve on for any of them |
-| confirm | pay, delete | Always waits for the owner's approval. Cannot be switched off |
+| auto | research, draft | Done and logged, unless the injection guard holds them |
+| ask | send_outreach, send_followup, book_meeting, commit_terms | When decisions are on, follows the owner's approval mode. When decisions are off, asks unless the mission turned auto-approve on |
+| confirm | pay, delete, place_call, join_meeting | When decisions are on, follows the owner's approval mode (`approve_for_me` still asks for critical actions). When decisions are off, always waits |
 
 ## Migrations
 
@@ -130,8 +137,7 @@ migrations continue the chain. See [database.md](database.md).
 ## Not done yet
 
 - Contacts and deals are not stored by Yed. They live in the owner's CRM, Google Sheets or Notion, through Composio.
-- Chat messages from a mission appear after a reload. They do not stream into an open chat.
-- Failed runs: when a step fails after its retries, the failure callback marks the mission `failed`, records the error, and notifies the owner. Planning cycles retry once, since each one is slow and costly.
+- Failed runs: when a step fails after its retries, the failure callback marks the mission `failed`, records the error, and notifies the owner. Planning cycles retry once, since each one is slow and costly. A retry reuses the action log, recovers queued approvals, and does not charge the same cycle twice.
 
 ## Quick test (run in chat)
 

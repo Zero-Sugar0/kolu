@@ -33,7 +33,12 @@ import {
 } from "./schema";
 import { generateHashedPassword } from "./utils";
 
-const client = postgres(process.env.POSTGRES_URL ?? "");
+// Node's test runner waits for open sockets. postgres-js keeps idle
+// connections unless idle_timeout is set, which hung CI once POSTGRES_URL
+// was present for every suite.
+const client = postgres(process.env.POSTGRES_URL ?? "", {
+  idle_timeout: process.env.NODE_TEST_CONTEXT ? 1 : undefined,
+});
 export const db = drizzle(client);
 
 export async function getUser(email: string): Promise<User[]> {

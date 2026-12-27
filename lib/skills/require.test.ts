@@ -9,7 +9,10 @@ import {
   rememberSkillLocal,
   resetLoadedSkillsForTests,
 } from "@/lib/skills/loaded-store";
-import { requireSkillBeforeAction } from "@/lib/skills/require";
+import {
+  requireSkillBeforeAction,
+  SKILL_EXEMPT_TOOLS,
+} from "@/lib/skills/require";
 
 describe("mandatory skills", () => {
   beforeEach(() => {
@@ -40,6 +43,29 @@ describe("mandatory skills", () => {
       userId: "user-1",
     });
     assert.equal(allowed.ok, true);
+  });
+
+  it("lets mission control tools run without a skill", async () => {
+    const toolNames = [
+      "missionDone",
+      "missionNote",
+      "missionPlan",
+      "missionWaitFor",
+      "readMissionReference",
+    ];
+    const results = await Promise.all(
+      toolNames.map((toolName) =>
+        requireSkillBeforeAction({
+          scope: "mission-1",
+          toolName,
+          userId: "user-1",
+        })
+      )
+    );
+    for (const [index, toolName] of toolNames.entries()) {
+      assert.equal(SKILL_EXEMPT_TOOLS.has(toolName), true);
+      assert.deepEqual(results[index], { ok: true, reason: "exempt" });
+    }
   });
 
   it("allows professional judgment when no skill matches", async () => {

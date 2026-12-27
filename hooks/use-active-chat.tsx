@@ -30,6 +30,7 @@ import { viewerCanUseModel } from "@/lib/billing/access-rules";
 import { billingRefusalFrom } from "@/lib/billing/chat-refusal";
 import type { Vote } from "@/lib/db/schema";
 import { YedError } from "@/lib/errors";
+import { chatCountPollMs } from "@/lib/missions/chat-poll";
 import { isNetworkFailure } from "@/lib/network-error";
 import type { ChatMessage, WaitingStatusData } from "@/lib/types";
 import { fetcher, fetchWithErrorHandlers, generateUUID } from "@/lib/utils";
@@ -125,7 +126,7 @@ export function ActiveChatProvider({ children }: { children: ReactNode }) {
       ? null
       : `${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/api/messages/count?chatId=${chatId}`,
     fetcher,
-    { refreshInterval: 180_000, revalidateOnFocus: false }
+    { refreshInterval: chatCountPollMs(), revalidateOnFocus: false }
   );
 
   const initialMessages: ChatMessage[] = isNewChat
