@@ -43,7 +43,8 @@ Missions run on **Upstash Workflow (QStash)**. Chat turns stay on Vercel Workflo
 - Status changes go through `canTransition`, so a late step cannot revive a stopped mission.
 
 Required env: `QSTASH_TOKEN`, `QSTASH_CURRENT_SIGNING_KEY`, `QSTASH_NEXT_SIGNING_KEY`,
-`PUBLIC_API_BASE_URL`.
+`PUBLIC_API_BASE_URL`. When `QSTASH_WORKER_BASE_URL` is set, mission starts and
+Upstash Workflow step callbacks use that origin.
 
 ## Operating guide (`lib/missions/skills/mission-operator`)
 

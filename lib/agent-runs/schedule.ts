@@ -1,6 +1,8 @@
 import "server-only";
 
 import { Client } from "@upstash/qstash";
+import { productionOrigin, qstashCallbackOrigin } from "@/lib/qstash/origin";
+import { reconcilePathSchedule } from "@/lib/qstash/schedules";
 
 // The check-in scheduler ticks hourly. A quarter-hour time the owner picks runs on the
 // next hour tick, within the slot grace window. Each owner is due only at their own times.
@@ -14,29 +16,17 @@ function qstash() {
   return new Client({ token });
 }
 
-// The public https origin of this app, or null when it is not set. Preview and
-// localhost addresses are refused so the schedule does not point at them.
+// The public https origin of this app, or null when it is not set. Localhost
+// addresses are refused so the schedule does not point at them. Recipe ticks
+// stay on this primary origin because they start Vercel Workflow runs.
 export function dailyCheckOrigin() {
-  const configured =
-    process.env.PUBLIC_API_BASE_URL ??
-    (process.env.VERCEL_PROJECT_PRODUCTION_URL
-      ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
-      : undefined);
-  if (!configured) {
-    return null;
-  }
-  try {
-    const url = new URL(configured);
-    if (
-      url.protocol !== "https:" ||
-      /^(localhost|127\.0\.0\.1)$/i.test(url.hostname)
-    ) {
-      return null;
-    }
-    return url.origin;
-  } catch {
-    return null;
-  }
+  return productionOrigin();
+}
+
+// Daily-check ticks are plain QStash HTTP work, so they follow the optional
+// worker origin when QSTASH_WORKER_BASE_URL is set.
+export function dailyCheckCallbackOrigin() {
+  return qstashCallbackOrigin();
 }
 
 export async function ensureDailyCheckSchedule(
@@ -46,27 +36,18 @@ export async function ensureDailyCheckSchedule(
   if (!client) {
     throw new Error("QSTASH_TOKEN is not configured");
   }
-  const destination = `${origin}/api/agent/daily-check`;
-  const existing = await client.schedules.list();
-  const found = existing.find((entry) => entry.destination === destination);
-  if (found && found.cron === DAILY_CHECK_CRON) {
-    return { created: false, scheduleId: found.scheduleId };
-  }
-  // A schedule made with the old 15-minute cron is replaced, so ticks stay hourly.
-  if (found) {
-    await client.schedules.delete(found.scheduleId);
-  }
-  const { scheduleId } = await client.schedules.create({
+  return await reconcilePathSchedule({
+    client,
     cron: DAILY_CHECK_CRON,
-    destination,
+    destination: `${origin}/api/agent/daily-check`,
+    requireCronMatch: true,
   });
-  return { created: true, scheduleId };
 }
 
 // Creates the hourly schedule when the app can reach QStash. Does nothing, and
 // does not throw, when the token or the public address is missing.
 export async function ensureDailyCheckFromEnv() {
-  const origin = dailyCheckOrigin();
+  const origin = dailyCheckCallbackOrigin();
   const client = qstash();
   if (!(origin && client)) {
     return;

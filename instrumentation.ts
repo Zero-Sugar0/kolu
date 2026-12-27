@@ -26,4 +26,15 @@ export async function register() {
     "@/lib/recipes/tick-schedule"
   );
   await ensureRecipeTickFromEnv();
+  const { retargetTimerCallbackSchedules } = await import(
+    "@/lib/timers/service"
+  );
+  try {
+    await retargetTimerCallbackSchedules();
+  } catch (error) {
+    console.error(
+      "[timers] could not retarget callback schedules",
+      error instanceof Error ? error.message : error
+    );
+  }
 }

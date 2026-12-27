@@ -11,7 +11,7 @@ import {
 import { ownersToReview } from "@/lib/agent-runs/owners";
 import {
   continueDailyCheck,
-  dailyCheckOrigin,
+  dailyCheckCallbackOrigin,
 } from "@/lib/agent-runs/schedule";
 import { alertOwnerFailure } from "@/lib/recovery/alerts";
 
@@ -122,7 +122,7 @@ async function handler(): Promise<Response> {
   }
 
   if (paused && (await anyDueAfter(afterId, now))) {
-    const origin = dailyCheckOrigin();
+    const origin = dailyCheckCallbackOrigin();
     if (origin) {
       await continueDailyCheck(origin);
     }

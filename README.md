@@ -175,7 +175,7 @@ Copy [`.env.example`](.env.example). That file is the full list. Groups:
 | Redis | `REDIS_URL` | Channels |
 | Decisions | `DECISIONS_ENABLED`, `DECISIONS_SHADOW_MODE`, `DECISION_MODEL`, `DECISION_TIMEOUT_MS` | Skill routing, triage, approval modes |
 | Durable chat | `DURABLE_CHAT`, `DURABLE_CHAT_MAX_STEPS`, `UNATTENDED_CHAT_MODEL` | Chat and background loops |
-| QStash | `QSTASH_TOKEN`, signing keys | Timers, missions, events, daily check |
+| QStash | `QSTASH_TOKEN`, signing keys, optional `QSTASH_WORKER_BASE_URL` | Timers, missions, events, daily check |
 | Apps | `COMPOSIO_API_KEY` | Connected apps and triggers |
 | Catalogs | `FORGE_API_KEY`, `REACH_API_KEY` | Lead and enrichment tools |
 | Computer | `COMPUTER_PROVIDER_API_KEY` or `DAYTONA_API_KEY` | Sandbox and desktop |
@@ -234,7 +234,7 @@ The app is a Next.js project (`vercel.json`). `pnpm build` applies Drizzle migra
 
 On each deployment that should run background work:
 
-1. Set `PUBLIC_API_BASE_URL` and QStash variables.
+1. Set `PUBLIC_API_BASE_URL` and QStash variables. To run QStash HTTP work on Railway, also set `QSTASH_WORKER_BASE_URL` on both Vercel and Railway. See [docs/deployment.md](docs/deployment.md).
 2. Create the daily-check schedule once:
 
 ```bash

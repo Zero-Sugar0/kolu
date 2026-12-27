@@ -2,7 +2,6 @@ import "server-only";
 
 import { Client } from "@upstash/qstash";
 import { and, eq, lt, or, sql } from "drizzle-orm";
-import { dailyCheckOrigin } from "@/lib/agent-runs/schedule";
 import { db } from "@/lib/db/queries";
 import { interactionFollowup, meeting, voiceCall } from "@/lib/db/schema";
 import {
@@ -32,6 +31,7 @@ import {
 } from "@/lib/followups/rules";
 import { notifyOwnerNow } from "@/lib/owner/notify";
 import { qstashDeduplicationId } from "@/lib/qstash/ids";
+import { qstashCallbackOrigin } from "@/lib/qstash/origin";
 
 // A follow-up that keeps failing is marked failed after this many tries, so a broken
 // job cannot retry forever.
@@ -54,7 +54,7 @@ async function publishFollowup(input: {
   dedupId: string;
   key: string;
 }): Promise<void> {
-  const origin = dailyCheckOrigin();
+  const origin = qstashCallbackOrigin();
   if (!(origin && process.env.QSTASH_TOKEN)) {
     throw new Error("Follow-up scheduling is not configured.");
   }

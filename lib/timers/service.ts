@@ -5,6 +5,10 @@ import { and, asc, eq, inArray, ne, sql } from "drizzle-orm";
 import { db } from "@/lib/db/queries";
 import { type AgentTimer, agentTimer } from "@/lib/db/schema";
 import { qstashId } from "@/lib/qstash/ids";
+import {
+  configuredQstashWorkerOrigin,
+  destinationPath,
+} from "@/lib/qstash/origin";
 
 // Timers are scheduled in QStash and call back into /api/agent/callback with
 // only the timer id. The callback loads the row and uses its stored userId,
@@ -23,11 +27,44 @@ function getQStash() {
 }
 
 export function getCallbackUrl() {
+  const worker = configuredQstashWorkerOrigin();
+  if (worker) {
+    return `${worker}/api/agent/callback`;
+  }
   const host = process.env.VERCEL_PROJECT_PRODUCTION_URL;
   if (!host) {
     throw new Error("VERCEL_PROJECT_PRODUCTION_URL is not set");
   }
   return `https://${host}/api/agent/callback`;
+}
+
+// Recurring timer schedules keep their QStash id. When the worker origin is
+// set, a schedule that still points at Vercel is updated in place.
+export async function retargetTimerCallbackSchedules() {
+  const worker = configuredQstashWorkerOrigin();
+  if (!(worker && process.env.QSTASH_TOKEN)) {
+    return;
+  }
+  const destination = getCallbackUrl();
+  const client = getQStash();
+  const existing = await client.schedules.list();
+  await Promise.all(
+    existing
+      .filter(
+        (entry) =>
+          destinationPath(entry.destination) === "/api/agent/callback" &&
+          entry.destination !== destination
+      )
+      .map((entry) =>
+        client.schedules.create({
+          body: entry.body,
+          cron: entry.cron,
+          destination,
+          headers: { "Content-Type": "application/json" },
+          scheduleId: entry.scheduleId,
+        })
+      )
+  );
 }
 
 export async function scheduleTimer({

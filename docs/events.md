@@ -33,7 +33,7 @@ Event tools go through `gateEventTool` and the shared background gate. When deci
 
 - `COMPOSIO_API_KEY`
 - `QSTASH_TOKEN` and signing keys
-- `PUBLIC_API_BASE_URL`
+- `PUBLIC_API_BASE_URL` (event turns stay on this origin even when `QSTASH_WORKER_BASE_URL` is set, because they start Vercel Workflow)
 
 ## Tests
 
