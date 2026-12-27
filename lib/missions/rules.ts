@@ -275,6 +275,12 @@ export function missionApprovalToken(approvalId: string): string {
   return qstashId(`mission-approval-${approvalId}`);
 }
 
+// One token for every approval on a mission, so a later approval can wake the
+// run even while an earlier one is still pending.
+export function missionApprovalsToken(missionId: string): string {
+  return qstashId(`mission-${missionId}-approvals`);
+}
+
 export type MissionSignal =
   | { type: "stop"; reason?: string }
   | { type: "wake" }

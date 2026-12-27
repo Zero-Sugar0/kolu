@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
+  cycleMadeProgress,
   isStalled,
   needsNudge,
   nextStallCount,
@@ -45,6 +46,39 @@ describe("needsNudge", () => {
     );
     assert.equal(
       needsNudge({ advanced: false, done: true, openSteps: 0 }),
+      false
+    );
+  });
+
+  it("does not nudge a cycle that queued an approval", () => {
+    assert.equal(
+      needsNudge({
+        advanced: false,
+        done: false,
+        openSteps: 2,
+        queuedApprovals: 1,
+      }),
+      false
+    );
+  });
+});
+
+describe("cycleMadeProgress", () => {
+  it("treats a queued approval as progress", () => {
+    assert.equal(
+      cycleMadeProgress({
+        advanced: false,
+        done: false,
+        queuedApprovals: 1,
+      }),
+      true
+    );
+    assert.equal(
+      cycleMadeProgress({
+        advanced: false,
+        done: false,
+        queuedApprovals: 0,
+      }),
       false
     );
   });

@@ -24,6 +24,7 @@ import {
   missionApproval,
   missionEvent,
 } from "@/lib/db/schema";
+import { isCycleApprovalKey } from "@/lib/missions/prompt-frame";
 import {
   APPROVAL_TTL_MS,
   type ApprovalDecision,
@@ -222,6 +223,17 @@ export async function listMissionEvents(
     events,
     nextBefore: hasMore && last ? last.createdAt.toISOString() : null,
   };
+}
+
+export async function findMissionEventByKind(
+  missionId: string,
+  kind: string,
+  cycle: number
+): Promise<MissionEvent | undefined> {
+  const { events } = await listMissionEvents(missionId, { limit: 100 });
+  return events.find(
+    (event) => event.kind === kind && event.data?.cycle === cycle
+  );
 }
 
 export async function createApproval(input: {
@@ -430,6 +442,26 @@ export function listMissionApprovals(
     .where(eq(missionApproval.missionId, missionId))
     .orderBy(desc(missionApproval.createdAt))
     .limit(100);
+}
+
+// Approvals queued in one cycle. A retried cycle recovers these ids even if the
+// planner threw after inserting the rows.
+export async function listCycleApprovalIds(
+  missionId: string,
+  cycle: number
+): Promise<string[]> {
+  const rows = await db
+    .select({
+      createdAt: missionApproval.createdAt,
+      id: missionApproval.id,
+      payload: missionApproval.payload,
+    })
+    .from(missionApproval)
+    .where(eq(missionApproval.missionId, missionId))
+    .orderBy(asc(missionApproval.createdAt));
+  return rows
+    .filter((row) => isCycleApprovalKey(row.payload?.idempotencyKey, cycle))
+    .map((row) => row.id);
 }
 
 export async function expireApproval(id: string) {

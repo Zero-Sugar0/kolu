@@ -7,8 +7,14 @@ import {
   reserveCredits,
   stepCreditsFor,
 } from "@/lib/billing/credits";
+import { minutesUntilRetry } from "@/lib/missions/credit-wait";
+import { nativeMissionTools } from "@/lib/missions/native-tools";
 import { notifyOwner } from "@/lib/missions/notify";
-import { type CycleResult, planCycle } from "@/lib/missions/planner";
+import {
+  type CycleResult,
+  missionRuntimeModelId,
+  planCycle,
+} from "@/lib/missions/planner";
 import {
   approvalDeadline,
   isTerminal,
@@ -22,9 +28,11 @@ import { startMissionRun } from "@/lib/missions/signals";
 import {
   beginCycle,
   claimApprovalForSend,
+  findMissionEventByKind,
   finishApprovalSend,
   getApproval,
   getMission,
+  listCycleApprovalIds,
   listMissionEvents,
   markWaiting,
   recordMissionEvent,
@@ -114,14 +122,58 @@ export async function markWaitingStep(missionId: string) {
 }
 
 // A cycle that could not run for lack of credits or a plan. The workflow waits for
-// resetsAt (null without a plan) and then runs the cycle again.
+// blockedWaitMinutes (computed here so replay stays deterministic) and then runs
+// the cycle again.
 export type CycleStepResult = CycleResult & {
   blocked?: true;
+  blockedWaitMinutes?: number;
   resetsAt?: string | null;
 };
 
-// Runs one planning cycle. A model or tool error is recorded and the mission
-// carries on at the next cycle, instead of failing the run.
+type CycleBilling = {
+  charged: boolean;
+  periodStart: string;
+  reserved: number;
+};
+
+function uniqueIds(ids: string[]): string[] {
+  return [...new Set(ids)];
+}
+
+async function recoverApprovalIds(
+  missionId: string,
+  cycle: number,
+  known: string[]
+): Promise<string[]> {
+  const recovered = await listCycleApprovalIds(missionId, cycle);
+  return uniqueIds([...known, ...recovered]);
+}
+
+function cycleResultFromEvent(
+  data: Record<string, unknown> | null
+): CycleStepResult | null {
+  if (!data) {
+    return null;
+  }
+  const approvalIds = Array.isArray(data.approvalIds)
+    ? data.approvalIds.filter((id): id is string => typeof id === "string")
+    : [];
+  return {
+    approvalIds,
+    done: data.done === true,
+    modelSteps: typeof data.modelSteps === "number" ? data.modelSteps : 0,
+    retryWaitMinutes:
+      typeof data.retryWaitMinutes === "number"
+        ? data.retryWaitMinutes
+        : undefined,
+    stalled: data.stalled === true,
+    summary: typeof data.summary === "string" ? data.summary : "",
+  };
+}
+
+// Runs one planning cycle. Transient errors throw so the workflow can retry
+// once. Completed tool calls replay from the action log, queued approvals are
+// recovered by cycle key, and credits are charged once per cycle.
 export async function runCycleStep(
   missionId: string,
   cycle: number
@@ -135,6 +187,21 @@ export async function runCycleStep(
       summary: "Mission not found.",
     };
   }
+
+  const saved = cycleResultFromEvent(
+    (await findMissionEventByKind(missionId, "cycle", cycle))?.data ?? null
+  );
+  if (saved) {
+    return {
+      ...saved,
+      approvalIds: await recoverApprovalIds(
+        missionId,
+        cycle,
+        saved.approvalIds
+      ),
+    };
+  }
+
   try {
     const { events } = await listMissionEvents(missionId, { limit: 15 });
     // Reserved before the plan runs, atomically, so cycles cannot overspend. Refused
@@ -142,59 +209,124 @@ export async function runCycleStep(
     // (or a daily look, without a plan) and then runs this cycle again.
     // Reserve one model step up front, so a cycle starts only if its model can run at all.
     // The rest of the cycle is charged after its steps have run.
-    const perStep = stepCreditsFor(mission.modelId);
+    const perStep = stepCreditsFor(missionRuntimeModelId(mission.modelId));
     if (perStep <= 0) {
       throw new Error(
         "The mission's model has no credit tier, so it cannot run."
       );
     }
-    const reservation = await reserveCredits({
-      credits: perStep,
-      userId: mission.userId,
-    });
-    if (!reservation.ok) {
-      const status = await creditStatus(mission.userId);
-      await recordMissionEvent({
-        kind: "error",
-        missionId,
-        summary: status.plan
-          ? `Cycle ${cycle} paused: chat credits are used up. It resumes when they reset.`
-          : `Cycle ${cycle} paused: there is no active plan. It resumes once you subscribe.`,
+
+    const existingBilling = (
+      await findMissionEventByKind(missionId, "cycle-billing", cycle)
+    )?.data as CycleBilling | undefined;
+    let billing =
+      existingBilling &&
+      (existingBilling.charged || existingBilling.reserved > 0)
+        ? existingBilling
+        : undefined;
+    if (!billing) {
+      const reservation = await reserveCredits({
+        credits: perStep,
+        userId: mission.userId,
       });
-      return {
-        approvalIds: [],
-        blocked: true,
-        done: false,
-        modelSteps: 0,
-        resetsAt: status.resetsAt?.toISOString() ?? null,
-        summary: "",
+      if (!reservation.ok) {
+        const status = await creditStatus(mission.userId);
+        const resetsAt = status.resetsAt?.toISOString() ?? null;
+        await recordMissionEvent({
+          kind: "error",
+          missionId,
+          summary: status.plan
+            ? `Cycle ${cycle} paused: chat credits are used up. It resumes when they reset.`
+            : `Cycle ${cycle} paused: there is no active plan. It resumes once you subscribe.`,
+        });
+        return {
+          approvalIds: [],
+          blocked: true,
+          blockedWaitMinutes: minutesUntilRetry(resetsAt, Date.now()),
+          done: false,
+          modelSteps: 0,
+          resetsAt,
+          summary: "",
+        };
+      }
+      billing = {
+        charged: false,
+        periodStart: reservation.periodStart.toISOString(),
+        reserved: perStep,
       };
+      await recordMissionEvent({
+        data: { ...billing, cycle },
+        kind: "cycle-billing",
+        missionId,
+        summary: `Reserved credits for cycle ${cycle}.`,
+      });
     }
+
     let result: CycleResult;
     try {
       result = await planCycle({ cycle, events, mission });
     } catch (error) {
-      // A cycle that never ran planning is not charged. Its error is handled below.
-      await releaseCredits({
-        credits: perStep,
-        periodStart: reservation.periodStart,
-        userId: mission.userId,
-      });
+      if (!billing.charged) {
+        await releaseCredits({
+          credits: billing.reserved,
+          periodStart: new Date(billing.periodStart),
+          userId: mission.userId,
+        });
+        await recordMissionEvent({
+          data: {
+            charged: false,
+            cycle,
+            periodStart: billing.periodStart,
+            reserved: 0,
+          },
+          kind: "cycle-billing",
+          missionId,
+          summary: `Released credits for cycle ${cycle} after a failed plan.`,
+        });
+      }
       throw error;
     }
-    // Each model step costs its tier. The first step is already reserved.
-    const extra = perStep * Math.max(1, result.modelSteps) - perStep;
-    await chargeCredits({
-      credits: extra,
-      periodStart: reservation.periodStart,
-      userId: mission.userId,
-    });
-    await recordUsage({
-      kind: "mission_cycle",
-      quantity: 1,
-      userId: mission.userId,
-    });
+
+    result = {
+      ...result,
+      approvalIds: await recoverApprovalIds(
+        missionId,
+        cycle,
+        result.approvalIds
+      ),
+    };
+
+    if (!billing.charged) {
+      // Each model step costs its tier. The first step is already reserved.
+      const extra = perStep * Math.max(1, result.modelSteps) - perStep;
+      await chargeCredits({
+        credits: extra,
+        periodStart: new Date(billing.periodStart),
+        userId: mission.userId,
+      });
+      await recordUsage({
+        kind: "mission_cycle",
+        quantity: 1,
+        userId: mission.userId,
+      });
+      await recordMissionEvent({
+        data: { ...billing, charged: true, cycle },
+        kind: "cycle-billing",
+        missionId,
+        summary: `Charged credits for cycle ${cycle}.`,
+      });
+    }
+
     await recordMissionEvent({
+      data: {
+        approvalIds: result.approvalIds,
+        cycle,
+        done: result.done,
+        modelSteps: result.modelSteps,
+        retryWaitMinutes: result.retryWaitMinutes,
+        stalled: result.stalled === true,
+        summary: result.summary,
+      },
       kind: "cycle",
       missionId,
       summary: `Cycle ${cycle}: ${result.summary || "No update this cycle."}`,
@@ -219,9 +351,9 @@ export async function runCycleStep(
     await recordMissionEvent({
       kind: "error",
       missionId,
-      summary: `Cycle ${cycle} failed and will be retried next cycle: ${message.slice(0, 300)}`,
-    });
-    return { approvalIds: [], done: false, modelSteps: 0, summary: "" };
+      summary: `Cycle ${cycle} failed and will be retried: ${message.slice(0, 300)}`,
+    }).catch(() => undefined);
+    throw error;
   }
 }
 
@@ -325,16 +457,12 @@ export async function executeApprovedActionStep(approvalId: string) {
     toolName?: string;
   };
   const toolName = payload.toolName ?? "";
-  const tools = await getAppsAgentTools(mission.userId);
+  const rules = parseMissionRules(mission.rules);
+  const tools = {
+    ...(await getAppsAgentTools(mission.userId)),
+    ...nativeMissionTools(mission.userId, rules.quietHours?.timeZone ?? "UTC"),
+  };
   const tool = tools[toolName];
-  if (!tool?.execute) {
-    await recordMissionEvent({
-      kind: "error",
-      missionId: mission.id,
-      summary: `Approved ${toolName || "action"} could not run: the app is not connected.`,
-    });
-    return { status: "failed" as const };
-  }
 
   // Claim the approval before sending. If it is no longer "approved", it was already
   // sent or is being sent. A "sending" row here means an earlier run stopped after the
@@ -342,6 +470,20 @@ export async function executeApprovedActionStep(approvalId: string) {
   const claimed = await claimApprovalForSend(approvalId);
   if (!claimed) {
     return resolveUnclaimedApproval(approvalId, mission, toolName);
+  }
+
+  if (!tool?.execute) {
+    await finishApprovalSend(
+      approvalId,
+      "failed",
+      "The approved tool is not available."
+    );
+    await recordMissionEvent({
+      kind: "error",
+      missionId: mission.id,
+      summary: `Approved ${toolName || "action"} could not run: the tool is not available.`,
+    });
+    return { status: "failed" as const };
   }
 
   try {
@@ -400,6 +542,53 @@ export async function approvalWaitStep(
     return { expired: true };
   }
   return nextApprovalWait(Date.now(), approvalDeadline(row).getTime());
+}
+
+export async function scanApprovalsStep(approvalIds: string[]) {
+  const rows = await Promise.all(approvalIds.map((id) => getApproval(id)));
+  return approvalIds.map((id, index) => {
+    const row = rows[index];
+    return {
+      decisionNote: row?.decisionNote ?? null,
+      id,
+      status: row?.status ?? "expired",
+    };
+  });
+}
+
+export async function batchApprovalWaitStep(approvalIds: string[]) {
+  const scans = await scanApprovalsStep(approvalIds);
+  const pending = scans.filter((row) => row.status === "pending");
+  if (pending.length === 0) {
+    return {
+      expired: true as const,
+      expiredIds: [] as string[],
+      waitMinutes: 1,
+    };
+  }
+  const waits = await Promise.all(
+    pending.map(async (row) => ({
+      id: row.id,
+      wait: await approvalWaitStep(row.id),
+    }))
+  );
+  const expiredIds = waits
+    .filter((item) => item.wait.expired)
+    .map((item) => item.id);
+  const open = waits.filter(
+    (
+      item
+    ): item is { id: string; wait: { expired: false; waitMinutes: number } } =>
+      !item.wait.expired
+  );
+  if (open.length === 0) {
+    return { expired: true as const, expiredIds, waitMinutes: 1 };
+  }
+  return {
+    expired: false as const,
+    expiredIds,
+    waitMinutes: Math.min(...open.map((item) => item.wait.waitMinutes)),
+  };
 }
 
 // Sends the approval again to the owner's channel and records the reminder.

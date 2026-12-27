@@ -19,7 +19,7 @@ pnpm db:check      # drizzle-kit check
 pnpm db:studio
 ```
 
-`pnpm build` runs `tsx lib/db/migrate` before `next build`. If `POSTGRES_URL` is unset, the migrator prints a skip and exits 0 so a build without a database can still typecheck. A real deploy needs the URL.
+`pnpm build` runs `tsx lib/db/migrate` before `next build`. If `POSTGRES_URL` is unset, a local build prints a skip and exits 0 so typecheck can still run. On Vercel (`VERCEL=1`) or when `NODE_ENV=production`, a missing `POSTGRES_URL` fails the build so a deploy cannot skip migrations. Set `POSTGRES_URL` in the Vercel build environment.
 
 `pnpm db:migrate` uses `npx tsx lib/db/migrate.ts`. `pnpm build` uses `tsx lib/db/migrate`.
 

@@ -41,6 +41,7 @@ jobs:
       - run: pnpm test:files
       - run: pnpm test:decisions
       - run: pnpm test:skills
+      - run: pnpm exec tsx --test lib/db/migrate-rules.test.ts
       - run: pnpm test:tools
       - run: pnpm test:billing
       - run: pnpm test:artifacts
@@ -51,7 +52,7 @@ jobs:
           MISSION_TEST_DATABASE_URL: ${{ secrets.MISSION_TEST_DATABASE_URL }}
         run: |
           if [ -z "$MISSION_TEST_DATABASE_URL" ]; then
-            echo "::warning::MISSION_TEST_DATABASE_URL is not set; skipping the database mission test"
+            echo "::warning::MISSION_TEST_DATABASE_URL is not set; skipping the database mission test. Set this secret to a staging database, never production."
             exit 0
           fi
           # Bring the branch database up to date first, so the tests never run against an old schema.
@@ -64,7 +65,7 @@ jobs:
           AUTOPILOT_TEST_DATABASE_URL: ${{ secrets.POSTGRES_URL }}
         run: |
           if [ -z "$AUTOPILOT_TEST_DATABASE_URL" ]; then
-            echo "::warning::POSTGRES_URL is not set; skipping the autopilot database tests"
+            echo "::warning::POSTGRES_URL is not set; skipping the autopilot database tests. Set this secret to a Neon test branch, never production."
             exit 0
           fi
           POSTGRES_URL="$AUTOPILOT_TEST_DATABASE_URL" pnpm exec tsx lib/db/migrate.ts

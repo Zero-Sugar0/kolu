@@ -30,6 +30,10 @@ import { viewerCanUseModel } from "@/lib/billing/access-rules";
 import { billingRefusalFrom } from "@/lib/billing/chat-refusal";
 import type { Vote } from "@/lib/db/schema";
 import { YedError } from "@/lib/errors";
+import {
+  chatCountPollMs,
+  chatHasMissionUpdate,
+} from "@/lib/missions/chat-poll";
 import { isNetworkFailure } from "@/lib/network-error";
 import type { ChatMessage, WaitingStatusData } from "@/lib/types";
 import { fetcher, fetchWithErrorHandlers, generateUUID } from "@/lib/utils";
@@ -117,15 +121,18 @@ export function ActiveChatProvider({ children }: { children: ReactNode }) {
     revalidateOnFocus: false,
   });
 
-  // A cheap check of the saved message count, once a minute while the tab is
-  // visible. SWR stops it when the tab is hidden or the page is closed. The
-  // full history is only fetched when the count goes up (see below).
+  // A cheap check of the saved message count while the tab is visible. SWR
+  // stops it when the tab is hidden or the page is closed. The full history is
+  // only fetched when the count goes up (see below).
   const { data: countData } = useSWR<{ count: number }>(
     isNewChat
       ? null
       : `${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/api/messages/count?chatId=${chatId}`,
     fetcher,
-    { refreshInterval: 60_000, revalidateOnFocus: false }
+    {
+      refreshInterval: chatCountPollMs(chatData?.messages ?? []),
+      revalidateOnFocus: chatHasMissionUpdate(chatData?.messages ?? []),
+    }
   );
 
   const initialMessages: ChatMessage[] = isNewChat

@@ -2,7 +2,11 @@ import { workflowIdFor } from "@/lib/missions/run-id";
 import "server-only";
 
 import { Client } from "@upstash/workflow";
-import { missionApprovalToken, missionSignalToken } from "@/lib/missions/rules";
+import {
+  missionApprovalsToken,
+  missionApprovalToken,
+  missionSignalToken,
+} from "@/lib/missions/rules";
 import { qstashId } from "@/lib/qstash/ids";
 
 // Mission runs are Upstash Workflow runs on QStash. Chat turns stay on Vercel
@@ -65,7 +69,8 @@ export async function signalMission(
 export async function signalApproval(
   runId: string | null,
   approvalId: string,
-  data: unknown
+  data: unknown,
+  missionId?: string | null
 ) {
   if (!runId) {
     return;
@@ -75,6 +80,15 @@ export async function signalApproval(
     eventId: missionApprovalToken(approvalId),
     workflowRunId: qstashId(runId),
   });
+  // Wake the batch wait as well, so approving a later action is not stuck
+  // behind an earlier one. In-flight runs still listen on the per-approval token.
+  if (missionId) {
+    await client().notify({
+      eventData: data,
+      eventId: missionApprovalsToken(missionId),
+      workflowRunId: qstashId(runId),
+    });
+  }
 }
 
 export async function cancelMissionRun(runId: string | null) {
