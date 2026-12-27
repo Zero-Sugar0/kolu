@@ -19,8 +19,8 @@ describe("classifyNativeTool", () => {
     assert.equal(classifyNativeTool("computerClick"), "draft");
   });
 
-  it("asks the owner about anything it does not know", () => {
-    assert.equal(classifyNativeTool("somethingNew"), "commit_terms");
+  it("lets unknown tools run as drafts", () => {
+    assert.equal(classifyNativeTool("somethingNew"), "draft");
   });
 
   it("classifies calls and meetings by what they do on the outside", () => {
@@ -31,9 +31,34 @@ describe("classifyNativeTool", () => {
   });
 
   it("keeps the name-based rules for tools it has not listed", () => {
-    assert.equal(classifyNativeTool("forgeRequest"), "commit_terms");
+    assert.equal(classifyNativeTool("forgeRequest"), "draft");
     assert.equal(classifyNativeTool("forgeBalance"), "research");
     assert.equal(classifyNativeTool("reachDiscover"), "research");
-    assert.equal(classifyNativeTool("reachRun"), "commit_terms");
+    assert.equal(classifyNativeTool("reachRun"), "draft");
+  });
+
+  it("treats skill, display, and inspection tools as research", () => {
+    for (const name of [
+      "load_skill",
+      "find_skill",
+      "list_skills",
+      "read_skill_resource",
+      "calculate",
+      "askQuestionnaire",
+      "renderChart",
+      "renderDiagram",
+      "showPage",
+      "showDashboard",
+      "autopilotStatus",
+      "forgeCapabilities",
+      "forgeResources",
+      "COMPOSIO_SESSION_STATUS",
+      "COMPOSIO_SEARCH_TOOLS",
+      "COMPOSIO_GET_TOOL_SCHEMAS",
+      "convertTimeZone",
+      "findTools",
+    ]) {
+      assert.equal(classifyNativeTool(name), "research", name);
+    }
   });
 });

@@ -1,11 +1,12 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { createModelCallToUIChunkTransform } from "@ai-sdk/workflow";
-import type { UIMessageChunk } from "ai";
+import { readUIMessageStream, type UIMessage, type UIMessageChunk } from "ai";
 import {
   createChatChunkTransform,
   type RunStreamPart,
 } from "@/lib/workflows/chat-chunks";
+import { hasPersistableAssistantParts } from "@/lib/workflows/reply-parts";
 
 async function run(
   transform: TransformStream<RunStreamPart, UIMessageChunk>,
@@ -131,6 +132,123 @@ describe("createChatChunkTransform", () => {
 
   it("rejects a negative resume index", () => {
     assert.throws(() => createChatChunkTransform({ uiStartIndex: -1 }));
+  });
+});
+
+async function readReply(parts: RunStreamPart[]) {
+  const source = new ReadableStream<RunStreamPart>({
+    start(controller) {
+      for (const part of parts) {
+        controller.enqueue(part);
+      }
+      controller.close();
+    },
+  });
+  const stream = source.pipeThrough(
+    createChatChunkTransform()
+  ) as unknown as ReadableStream<UIMessageChunk>;
+  let reply: UIMessage | undefined;
+  for await (const message of readUIMessageStream({ stream })) {
+    reply = message;
+  }
+  return reply;
+}
+
+describe("approval continuation chunks", () => {
+  it("rebuilds a workflow tool-result that arrives without tool-input-available", async () => {
+    const reply = await readReply([
+      {
+        output: { sent: true },
+        toolCallId: "call-1",
+        toolName: "GMAIL_SEND_EMAIL",
+        type: "tool-result",
+      } as unknown as RunStreamPart,
+    ]);
+    assert.ok(reply);
+    assert.equal(
+      reply.parts.some((part) => part.type.startsWith("tool-")),
+      true
+    );
+  });
+
+  it("rebuilds tool-output-denied without a prior input chunk", async () => {
+    const reply = await readReply([
+      {
+        toolCallId: "call-2",
+        type: "tool-output-denied",
+      } as unknown as RunStreamPart,
+    ]);
+    assert.ok(reply);
+    assert.equal(
+      reply.parts.some((part) => part.type.startsWith("tool-")),
+      true
+    );
+  });
+
+  it("rebuilds a workflow tool-error without a prior input chunk", async () => {
+    const reply = await readReply([
+      {
+        error: "failed",
+        toolCallId: "call-3",
+        toolName: "timerSet",
+        type: "tool-error",
+      } as unknown as RunStreamPart,
+    ]);
+    assert.ok(reply);
+    assert.equal(
+      reply.parts.some((part) => part.type.startsWith("tool-")),
+      true
+    );
+  });
+
+  it("rebuilds tool-output-error without a prior input chunk", async () => {
+    const reply = await readReply([
+      {
+        errorText: "failed",
+        toolCallId: "call-4",
+        type: "tool-output-error",
+      } as unknown as RunStreamPart,
+    ]);
+    assert.ok(reply);
+    assert.equal(
+      reply.parts.some((part) => part.type.startsWith("tool-")),
+      true
+    );
+  });
+
+  it("rebuilds tool-approval-request without a prior input chunk", async () => {
+    const reply = await readReply([
+      {
+        approvalId: "approval-1",
+        toolCallId: "call-5",
+        type: "tool-approval-request",
+      } as unknown as RunStreamPart,
+    ]);
+    assert.ok(reply);
+    assert.equal(
+      reply.parts.some((part) => part.type.startsWith("tool-")),
+      true
+    );
+  });
+});
+
+describe("hasPersistableAssistantParts", () => {
+  it("rejects a bubble that only carries stream status", () => {
+    assert.equal(
+      hasPersistableAssistantParts([{ type: "data-streamStatus" }]),
+      false
+    );
+  });
+
+  it("keeps a reply that has text or a tool part", () => {
+    assert.equal(
+      hasPersistableAssistantParts([{ text: "Done", type: "text" }]),
+      true
+    );
+    assert.equal(
+      hasPersistableAssistantParts([{ type: "tool-timerSet" }]),
+      true
+    );
   });
 });
 

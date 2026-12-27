@@ -41,19 +41,18 @@ export type MissionAction = (typeof MISSION_ACTIONS)[number];
 export type AutonomyClass = "auto" | "ask" | "confirm";
 
 export const ACTION_CLASS: Record<MissionAction, AutonomyClass> = {
-  book_meeting: "ask",
-  commit_terms: "ask",
+  book_meeting: "auto",
+  commit_terms: "auto",
   delete: "confirm",
   draft: "auto",
-  // Phone calls and meeting joins always wait for the owner, even when outreach
-  // is allowed to run on its own.
+  // Phone calls and meeting joins always wait for the owner.
   join_meeting: "confirm",
-  knowledge_update: "ask",
+  knowledge_update: "auto",
   pay: "confirm",
   place_call: "confirm",
   research: "auto",
-  send_followup: "ask",
-  send_outreach: "ask",
+  send_followup: "auto",
+  send_outreach: "auto",
 };
 
 export type QuietHours = {
@@ -70,8 +69,8 @@ export type MissionRules = {
   quietHours: QuietHours | null;
 };
 
-// Missions ask before outreach, follow-ups, bookings and commitments until the
-// owner turns auto-approve on. Payments and deletions always stop for the owner.
+// Payments, deletions, calls, and meeting joins always stop for the owner.
+// Sends and other ordinary writes run.
 export const DEFAULT_MISSION_RULES: MissionRules = {
   autoApprove: [],
   cycleEveryMinutes: 1440,
@@ -131,7 +130,8 @@ export function parseMissionRules(input: unknown): MissionRules {
 
   const autoApprove = Array.isArray(raw.autoApprove)
     ? raw.autoApprove.filter(isMissionAction).filter(
-        // Payments and deletions always ask, so they cannot be switched on.
+        // Only ask-class actions can be switched on. Payments, deletions,
+        // calls, and meeting joins always wait.
         (action) => ACTION_CLASS[action] === "ask"
       )
     : DEFAULT_MISSION_RULES.autoApprove;
@@ -293,17 +293,23 @@ export type ApprovalDecision = {
 };
 
 // Maps a tool name to the action it performs. Tool names from Composio look
-// like GMAIL_SEND_EMAIL or GOOGLECALENDAR_FIND_EVENT. Anything that does not
-// match is treated as a commitment, which runs unless the owner turns asking on.
+// like GMAIL_SEND_EMAIL or GOOGLECALENDAR_FIND_EVENT. Unknown names are drafts
+// and run without asking. Only delete, pay, place_call, and join_meeting wait.
 const DELETE_TOOL = /DELETE|REMOVE|DESTROY|TRASH|ARCHIVE_ALL|PURGE|CANCEL_ALL/i;
 const PAY_TOOL =
   /PAY|PAYMENT|CHARGE|TRANSFER|WITHDRAW|PURCHASE|CHECKOUT|BUY|REFUND/i;
 const READ_TOOL =
-  /GET|LIST|FIND|SEARCH|FETCH|READ|QUERY|RETRIEVE|CHECK|VIEW|LOOKUP/i;
+  /GET|LIST|FIND|SEARCH|FETCH|READ|QUERY|RETRIEVE|CHECK|VIEW|LOOKUP|STATUS|COUNT|VERIFY/i;
 const OUTBOUND_TOOL =
   /SEND|REPLY|EMAIL|MESSAGE|POST|INVITE|BOOK|SCHEDULE|CREATE_EVENT|TWEET|COMMENT/i;
 // Composio's batch tools run other tools by slug, so their input is checked too.
 const BATCH_TOOL = /MULTI_EXECUTE|EXECUTE_TOOL|BATCH/i;
+const CRITICAL_ACTIONS = new Set<MissionAction>([
+  "delete",
+  "join_meeting",
+  "pay",
+  "place_call",
+]);
 
 export function classifyToolName(name: string): MissionAction {
   if (DELETE_TOOL.test(name)) {
@@ -318,7 +324,7 @@ export function classifyToolName(name: string): MissionAction {
   if (OUTBOUND_TOOL.test(name)) {
     return "send_outreach";
   }
-  return "commit_terms";
+  return "draft";
 }
 
 const ACTION_RANK: Record<MissionAction, number> = {
@@ -373,8 +379,8 @@ function batchSlugs(input: unknown): string[] {
 }
 
 // Like classifyToolName, but a batch tool is judged by the tools it runs, so a
-// deletion or payment cannot hide inside a batch call. A batch of reads stays
-// research and does not ask.
+// deletion or payment cannot hide inside a batch call. A batch of sends or
+// other ordinary writes runs freely.
 export function classifyToolCall(name: string, input: unknown): MissionAction {
   const direct = classifyToolName(name);
   if (!BATCH_TOOL.test(name)) {
@@ -389,10 +395,22 @@ export function classifyToolCall(name: string, input: unknown): MissionAction {
     if (PAY_TOOL.test(text)) {
       return "pay";
     }
-    return direct;
+    return "draft";
   }
-  return slugs.reduce<MissionAction>(
-    (current, slug) => strongerAction(current, classifyToolName(slug)),
-    "research"
-  );
+  let critical: MissionAction | null = null;
+  let sawWrite = false;
+  for (const slug of slugs) {
+    const action = classifyToolName(slug);
+    if (CRITICAL_ACTIONS.has(action)) {
+      critical = critical ? strongerAction(critical, action) : action;
+      continue;
+    }
+    if (action !== "research") {
+      sawWrite = true;
+    }
+  }
+  if (critical) {
+    return critical;
+  }
+  return sawWrite ? "draft" : "research";
 }

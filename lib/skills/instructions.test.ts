@@ -12,6 +12,8 @@ describe("skillInstructions", () => {
     assert.match(text, /professional judgment/);
     assert.match(text, /load_skill/);
     assert.match(text, /read_skill_resource/);
+    assert.match(text, /Loading a skill is optional/);
+    assert.doesNotMatch(text, /Code will refuse a tool call/);
   });
 
   it("does not list the on-demand skills, since there will be many", () => {

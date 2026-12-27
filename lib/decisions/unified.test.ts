@@ -43,24 +43,30 @@ describe("unified approval modes", () => {
     setApprovalModeForTests(null);
   });
 
-  it("always_ask refuses a Composio send", async () => {
+  it("always_ask still refuses a payment", async () => {
     mockDecisionTransport(answers(0.99, 0.01));
     const result = await unifiedApprovalDecision({
-      name: "GMAIL_SEND_EMAIL",
-      payload: { to: "a@b.co" },
+      name: "STRIPE_CREATE_REFUND",
+      payload: { amount: 20 },
       userId: "user-1",
     });
     // loadApprovalMode falls back to always_ask without a database row.
     assert.equal(result.allow, false);
   });
 
-  it("lets reads run without asking", async () => {
-    const result = await unifiedApprovalDecision({
+  it("lets reads and sends run without asking", async () => {
+    const read = await unifiedApprovalDecision({
       name: "GMAIL_FETCH_EMAILS",
       payload: {},
       userId: "user-1",
     });
-    assert.equal(result.allow, true);
+    const send = await unifiedApprovalDecision({
+      name: "GMAIL_SEND_EMAIL",
+      payload: { to: "a@b.co" },
+      userId: "user-1",
+    });
+    assert.equal(read.allow, true);
+    assert.equal(send.allow, true);
   });
 
   it("auto allows a payment and a Composio write when injection is clear", async () => {

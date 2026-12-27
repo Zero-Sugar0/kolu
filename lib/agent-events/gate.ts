@@ -7,7 +7,7 @@ import {
 export type EventToolDecision = "run" | "queue";
 
 // Event runs use the shared workspace policy. Payments, deletions, calls and
-// meeting joins always wait. Outreach follows the workspace autoApprove list.
+// meeting joins always wait. Sends and other ordinary writes run.
 export function eventToolDecision(
   name: string,
   input: unknown,

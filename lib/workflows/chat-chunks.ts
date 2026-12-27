@@ -27,6 +27,21 @@ type TaggedPart = {
 // converter has no case for them, so they are forwarded as they are. A file
 // chunk from a tool is already in UI shape ({ type, url, mediaType }); the
 // converter expects the model's shape and fails on it.
+const TOOL_INPUT_TYPES = new Set([
+  "tool-call",
+  "tool-input-available",
+  "tool-input-start",
+]);
+
+const TOOL_FOLLOWUP_TYPES = new Set([
+  "tool-approval-request",
+  "tool-error",
+  "tool-output-available",
+  "tool-output-denied",
+  "tool-output-error",
+  "tool-result",
+]);
+
 export function isCustomUIChunk(part: unknown): part is UIMessageChunk {
   if (typeof part !== "object" || part === null) {
     return false;
@@ -35,9 +50,33 @@ export function isCustomUIChunk(part: unknown): part is UIMessageChunk {
   return (
     typeof type === "string" &&
     (type.startsWith("data-") ||
+      type === "file" ||
+      type === "tool-approval-request" ||
       type === "tool-output-available" ||
-      type === "file")
+      type === "tool-output-denied" ||
+      type === "tool-output-error")
   );
+}
+
+function toolCallIdOf(part: TaggedPart): string | null {
+  return "toolCallId" in part && typeof part.toolCallId === "string"
+    ? part.toolCallId
+    : null;
+}
+
+function toolNameOf(part: TaggedPart): string {
+  if (
+    "toolName" in part &&
+    typeof part.toolName === "string" &&
+    part.toolName
+  ) {
+    return part.toolName;
+  }
+  return "tool";
+}
+
+function toolInputOf(part: TaggedPart): unknown {
+  return "input" in part ? part.input : {};
 }
 
 // How many executions of one model call are kept at once. More than two are
@@ -69,51 +108,45 @@ export function createChatChunkTransform({
     }
   };
 
+  const ensureToolInput = (
+    controller: TransformStreamDefaultController<UIMessageChunk>,
+    part: TaggedPart
+  ) => {
+    const toolCallId = toolCallIdOf(part);
+    if (
+      !(toolCallId && TOOL_FOLLOWUP_TYPES.has(part.type)) ||
+      seenToolCalls.has(toolCallId)
+    ) {
+      return;
+    }
+    // Approval continuations and tool steps can emit a result, error, denial,
+    // or approval request before this stream has seen the matching input.
+    // The UI reader throws AI_UIMessageStreamError without that input chunk.
+    enqueue(controller, {
+      input: toolInputOf(part),
+      toolCallId,
+      toolName: toolNameOf(part),
+      type: "tool-input-available",
+    });
+    seenToolCalls.add(toolCallId);
+  };
+
   const forward = (
     controller: TransformStreamDefaultController<UIMessageChunk>,
     part: TaggedPart
   ) => {
+    const toolCallId = toolCallIdOf(part);
+    if (toolCallId && TOOL_INPUT_TYPES.has(part.type)) {
+      seenToolCalls.add(toolCallId);
+    }
+    ensureToolInput(controller, part);
     if (isCustomUIChunk(part)) {
-      const toolCallId =
-        "toolCallId" in part && typeof part.toolCallId === "string"
-          ? part.toolCallId
-          : null;
-      if (
-        part.type === "tool-output-available" &&
-        toolCallId &&
-        !seenToolCalls.has(toolCallId)
-      ) {
-        // A tool step can write its output before the model call's input
-        // chunk is forwarded. The UI stream rejects an output with no call.
-        enqueue(controller, {
-          input: {},
-          toolCallId,
-          toolName: "tool",
-          type: "tool-input-available",
-        });
-        seenToolCalls.add(toolCallId);
-      }
-      if (
-        (part.type === "tool-input-available" ||
-          part.type === "tool-input-start") &&
-        toolCallId
-      ) {
-        seenToolCalls.add(toolCallId);
-      }
       enqueue(controller, part);
       return;
     }
-    if (
-      (part.type === "tool-input-available" ||
-        part.type === "tool-input-start" ||
-        part.type === "tool-call") &&
-      "toolCallId" in part &&
-      typeof (part as { toolCallId?: unknown }).toolCallId === "string"
-    ) {
-      seenToolCalls.add((part as { toolCallId: string }).toolCallId);
-    }
     const uiChunk = toUIMessageChunk(part as ModelCallStreamPart);
     if (uiChunk) {
+      ensureToolInput(controller, uiChunk as unknown as TaggedPart);
       enqueue(controller, uiChunk);
     }
   };

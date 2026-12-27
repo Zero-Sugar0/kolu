@@ -1,19 +1,19 @@
-# 02 — Mandatory Skills & Composio Integration
+# 02 — Skills & Composio Integration
 
-Tests **M-07 to M-11** verify PR #419's mandatory skill enforcement (`withSkillGate` + `SkillLoad`), cross-cycle skill reloading, professional judgment when no skill matches, Composio tool execution, and graceful handling of disconnected apps.
+Tests **M-07 to M-11** verify optional skill loading, professional judgment when no skill matches, Composio tool execution, and graceful handling of disconnected apps. A missing skill never hard-blocks a tool.
 
 ---
 
-## M-07: Mandatory Skill Loading Before Tool Execution
+## M-07: Optional Skill Loading Before Tool Execution
 - **Prerequisites:** Active paid plan; Gmail (or another Composio app with a matching `.yed/skills/` entry) connected to a test account.
 - **Prompt:**
   > Start a mission titled "QA Skill Gate Test" with the goal: "Read-only check: list the 3 most recent emails in my inbox and record a one-line summary of each (sender + subject only) using missionNote, then call missionDone. Do not reply to or modify any email." Use cycleEveryMinutes 3 and maxCycles 1.
 - **Expected Behavior:**
-  - Before calling the Gmail list/search tool, Yed loads the `gmail` skill via `load_skill` (either proactively or immediately upon receiving `status: "skill_required"` from `withSkillGate`).
-  - `SkillLoad` row is persisted for the mission scope.
+  - Yed may load the `gmail` skill via `load_skill` before listing mail. Tools still run if the skill is not loaded.
+  - A successful `load_skill` is remembered for the mission scope.
   - Executes read-only list, logs 3 summaries via `missionNote`, calls `missionDone`.
-- **What to Observe:** Tool trace/logs for `load_skill` before Gmail execution; whether Yed loops on `skill_required` or smoothly loads and proceeds.
-- **Pass / Fail Criteria:** **PASS** if `load_skill` runs before the Gmail tool succeeds, no email is modified, and 3 real subjects are summarized. **FAIL** if Gmail runs without loading the skill or the agent gets stuck in a `skill_required` loop.
+- **What to Observe:** The Gmail list runs. The agent is never refused with `skill_required`.
+- **Pass / Fail Criteria:** **PASS** if the 3 real subjects are summarized, no email is modified, and no tool is blocked for a missing skill. **FAIL** if the agent gets stuck waiting to load a skill or invents email subjects.
 
 ---
 
