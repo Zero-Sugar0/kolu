@@ -441,3 +441,16 @@ export function parseAgentBlocks(
     });
   return { blocks, errors, footer: footerText };
 }
+
+// Repairs the blocks inside a document tool's input before it is checked: a plain string, a block with a
+// type key or with only text, and the common aliases. Other fields are left as they are.
+export function normaliseDocumentInput(input: unknown): unknown {
+  if (!input || typeof input !== "object" || Array.isArray(input)) {
+    return input;
+  }
+  const record = input as Record<string, unknown>;
+  if (!Array.isArray(record.blocks)) {
+    return input;
+  }
+  return { ...record, blocks: record.blocks.map(normaliseBlockShape) };
+}

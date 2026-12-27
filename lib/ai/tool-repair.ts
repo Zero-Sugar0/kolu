@@ -1,5 +1,6 @@
 import { asSchema, type ToolCallRepairFunction, type ToolSet } from "ai";
 import { normalizeQuestionnaireInput } from "@/lib/ai/questionnaire-normalize";
+import { normaliseDocumentInput } from "@/lib/documents/block-schema";
 
 type Schema = {
   additionalProperties?: boolean | Schema;
@@ -10,6 +11,24 @@ type Schema = {
   required?: string[];
   type?: string | string[];
 };
+
+// Per-tool repairs for the input shapes a model commonly gets wrong. Each runs before the generic
+// coercion, so a new tool with a known mistake gets its repair here, not a new code path.
+export const INPUT_NORMALIZERS: Record<
+  string,
+  (input: Record<string, unknown>) => unknown
+> = {
+  askQuestionnaire: normalizeQuestionnaireInput,
+  createPdfDocument: normaliseDocumentInput,
+};
+
+export function normalizeToolInput(
+  toolName: string,
+  input: Record<string, unknown>
+): Record<string, unknown> {
+  const normalize = INPUT_NORMALIZERS[toolName];
+  return normalize ? (normalize(input) as Record<string, unknown>) : input;
+}
 
 const isPlainObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
@@ -231,10 +250,7 @@ export const repairInvalidToolInput: ToolCallRepairFunction<ToolSet> = async ({
     cleaned[key] = value;
   }
 
-  const prepared =
-    toolCall.toolName === "askQuestionnaire"
-      ? (normalizeQuestionnaireInput(cleaned) as Record<string, unknown>)
-      : cleaned;
+  const prepared = normalizeToolInput(toolCall.toolName, cleaned);
   const fixed = coerceToSchema(prepared, json) as Record<string, unknown>;
 
   if (JSON.stringify(fixed) === JSON.stringify(input)) {

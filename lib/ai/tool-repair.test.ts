@@ -2,7 +2,10 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { jsonSchema, tool } from "ai";
 import { z } from "zod";
-import { repairInvalidToolInput } from "@/lib/ai/tool-repair";
+import {
+  normalizeToolInput,
+  repairInvalidToolInput,
+} from "@/lib/ai/tool-repair";
 import { createConversationTools } from "@/lib/ai/tools/conversations";
 
 type AnyTool = {
@@ -249,5 +252,30 @@ describe("a call to a tool that is not active", () => {
       listTasks: finderSet.listTasks,
     });
     assert.equal(repaired, null);
+  });
+});
+
+describe("per-tool input normalisers", () => {
+  it("repairs a PDF's plain-string blocks before the tool checks them", () => {
+    const fixed = normalizeToolInput("createPdfDocument", {
+      blocks: ["Summary", { items: ["One"], kind: "bullets" }],
+      title: "Report",
+    }) as { blocks: unknown[] };
+    assert.deepEqual(fixed.blocks[0], { kind: "paragraph", text: "Summary" });
+    assert.deepEqual(fixed.blocks[1], { items: ["One"], kind: "bullets" });
+  });
+
+  it("leaves a tool with no normaliser exactly as it is", () => {
+    const input = { query: "gmail" };
+    assert.equal(normalizeToolInput("findSkill", input), input);
+  });
+
+  it("repairs a questionnaire through the same registry", () => {
+    const fixed = normalizeToolInput("askQuestionnaire", {
+      questions: [
+        { allowCustom: true, choices: [], question: "Accountant email?" },
+      ],
+    }) as { questions: { title: string }[] };
+    assert.equal(fixed.questions[0].title, "Accountant email?");
   });
 });
