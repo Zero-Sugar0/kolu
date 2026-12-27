@@ -2,12 +2,14 @@
 
 Work that runs when the owner is not in the chat. Most of it needs QStash.
 
+When `QSTASH_WORKER_BASE_URL` is set, QStash HTTP callbacks and Upstash Workflow missions go to that origin. Recipe ticks and event turns stay on the primary Vercel origin because they start Vercel Workflow. See [deployment.md](deployment.md).
+
 ## Recipes
 
 Reusable automations. Catalog: [`lib/recipes/catalog.ts`](../lib/recipes/catalog.ts). Runner: [`lib/recipes/runner.ts`](../lib/recipes/runner.ts). Durable entry: [`lib/workflows/recipe-turn.ts`](../lib/workflows/recipe-turn.ts).
 
 - Step cap: 28
-- Scheduled tick: `app/api/agent/recipes`, hourly (`0 * * * *`)
+- Scheduled tick: `app/api/agent/recipes`, hourly (`0 * * * *`). This tick stays on the primary Vercel origin because a due recipe starts `durableRecipeRun`.
 - An idle tick only lists due recipes. The catalog, skills, and durable runner load when a recipe is due
 - Trigger recipes start from Composio events
 - Tools go through the background policy gate
@@ -39,7 +41,7 @@ Create the QStash schedule once per deployment:
 pnpm exec tsx --conditions=react-server scripts/schedule-daily-check.ts
 ```
 
-`PUBLIC_API_BASE_URL` must be an `https://` origin.
+`PUBLIC_API_BASE_URL` must be an `https://` origin. With the optional Railway split, daily-check callbacks use `QSTASH_WORKER_BASE_URL` when that variable is set.
 
 Daily-check policy blocks a fixed set of high-impact actions (`DAILY_CHECK_BLOCKED` in `lib/policy/rules.ts`).
 

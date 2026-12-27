@@ -17,15 +17,32 @@ See [`.env.example`](../.env.example). A production deploy that should run the f
 
 - Core: `AUTH_SECRET`, `POSTGRES_URL`, `AI_GATEWAY_API_KEY`
 - Public URL: `PUBLIC_API_BASE_URL`, `APP_URL`
+- Optional worker split: `QSTASH_WORKER_BASE_URL`
 - Redis if channels are on
 - QStash token and signing keys for timers, missions, events, daily check, autopilot
 - Feature keys for the surfaces you enable (Composio, computer, Recall, Twilio, Polar, channels)
 
 Decisions use the same gateway key as chat. They are on by default.
 
+## Optional Vercel + Railway split
+
+Leave `QSTASH_WORKER_BASE_URL` empty to keep every QStash destination on the current production origin.
+
+To run heavy QStash and Upstash Workflow work on Railway while the UI, live chat, and Vercel Workflow stay on Vercel:
+
+1. Deploy the same repository to Railway. Build with `pnpm build` and start with `pnpm start`. Railway sets `PORT`. Use Node 22 and pnpm 12.17.0.
+2. Give Railway the same `POSTGRES_URL`, Redis, QStash keys, `AI_GATEWAY_API_KEY`, and the other production secrets the worker routes need. `pnpm build` applies migrations, so `POSTGRES_URL` must be present at build time.
+3. Set `PUBLIC_API_BASE_URL` on both deployments to the Vercel production origin.
+4. Set `QSTASH_WORKER_BASE_URL` on both deployments to the Railway public HTTPS origin, with no trailing slash.
+5. Redeploy both. Startup registers daily check, autopilot, watchdog, and number billing against `QSTASH_WORKER_BASE_URL`. Recipe ticks stay on Vercel because they start `durableRecipeRun`. Event jobs stay on Vercel because they start `durableEventTurn`.
+
+Railway does not need `@workflow/world-postgres`. Do not point provider webhooks (Slack, Telegram, Composio, Polar, Recall, Twilio) at Railway; those stay on `PUBLIC_API_BASE_URL`.
+
+Health check: `GET /ping` returns `pong`.
+
 ## One-time schedules
 
-After `PUBLIC_API_BASE_URL` and `QSTASH_TOKEN` are set:
+After `PUBLIC_API_BASE_URL` and `QSTASH_TOKEN` are set. If `QSTASH_WORKER_BASE_URL` is set, the scripts register the daily-check and watchdog schedules against that worker origin:
 
 ```bash
 pnpm exec tsx --conditions=react-server scripts/schedule-daily-check.ts

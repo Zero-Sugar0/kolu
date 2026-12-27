@@ -2,6 +2,7 @@ import "server-only";
 
 import { Client } from "@upstash/qstash";
 import { dailyCheckOrigin } from "@/lib/agent-runs/schedule";
+import { reconcilePathSchedule } from "@/lib/qstash/schedules";
 
 export const RECIPE_TICK_CRON = "0 * * * *";
 
@@ -20,20 +21,12 @@ export async function ensureRecipeTickSchedule(
   if (!client) {
     throw new Error("QSTASH_TOKEN is not configured");
   }
-  const destination = `${origin}/api/agent/recipes`;
-  const existing = await client.schedules.list();
-  const found = existing.find((entry) => entry.destination === destination);
-  if (found && found.cron === RECIPE_TICK_CRON) {
-    return { created: false, scheduleId: found.scheduleId };
-  }
-  if (found) {
-    await client.schedules.delete(found.scheduleId);
-  }
-  const { scheduleId } = await client.schedules.create({
+  return await reconcilePathSchedule({
+    client,
     cron: RECIPE_TICK_CRON,
-    destination,
+    destination: `${origin}/api/agent/recipes`,
+    requireCronMatch: true,
   });
-  return { created: true, scheduleId };
 }
 
 export async function ensureRecipeTickFromEnv() {

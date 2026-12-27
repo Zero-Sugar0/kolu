@@ -6,6 +6,7 @@ import { db } from "@/lib/db/queries";
 import { recallWebhookEvent } from "@/lib/db/schema";
 import { processRecallEvent } from "@/lib/meetings/recall";
 import { qstashId } from "@/lib/qstash/ids";
+import { configuredQstashWorkerOrigin } from "@/lib/qstash/origin";
 
 let qstash: Client | undefined;
 
@@ -18,6 +19,10 @@ function getQStash() {
 }
 
 function getWorkerUrl() {
+  const worker = configuredQstashWorkerOrigin();
+  if (worker) {
+    return `${worker}/api/webhooks/recall/worker`;
+  }
   const baseUrl = process.env.PUBLIC_API_BASE_URL?.replace(/\/$/, "");
   if (!baseUrl) {
     throw new Error("PUBLIC_API_BASE_URL is required for Recall webhooks.");

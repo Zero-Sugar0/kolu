@@ -2,10 +2,13 @@
 // PUBLIC_API_BASE_URL and QSTASH_TOKEN are set:
 //   pnpm exec tsx --conditions=react-server scripts/schedule-mission-watchdog.ts
 import { ensureWatchdogSchedule } from "../lib/missions/watchdog-schedule";
+import { qstashCallbackOrigin } from "../lib/qstash/origin";
 
-const origin = (process.env.PUBLIC_API_BASE_URL ?? "").replace(/\/$/, "");
-if (!origin.startsWith("https://")) {
-  console.error("Set PUBLIC_API_BASE_URL to this app's https address first.");
+const origin = qstashCallbackOrigin();
+if (!origin) {
+  console.error(
+    "Set PUBLIC_API_BASE_URL or QSTASH_WORKER_BASE_URL to this app's https address first."
+  );
   process.exit(1);
 }
 ensureWatchdogSchedule(origin)

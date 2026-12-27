@@ -1,6 +1,8 @@
 import "server-only";
 
 import { Client } from "@upstash/qstash";
+import { configuredQstashWorkerOrigin } from "@/lib/qstash/origin";
+import { reconcilePathSchedule } from "@/lib/qstash/schedules";
 
 // Hourly, at the top of the hour. Each autopilot still runs at most once in twenty hours.
 export const AUTOPILOT_CRON = "0 * * * *";
@@ -13,24 +15,23 @@ export async function ensureAutopilotSchedule(
     throw new Error("QSTASH_TOKEN is not configured");
   }
   const client = new Client({ token });
-  const destination = `${origin}/api/agent/autopilot`;
-  const existing = await client.schedules.list();
-  const found = existing.find((entry) => entry.destination === destination);
-  if (found) {
-    return { created: false, scheduleId: found.scheduleId };
-  }
-  const { scheduleId } = await client.schedules.create({
+  return await reconcilePathSchedule({
+    client,
     cron: AUTOPILOT_CRON,
-    destination,
+    destination: `${origin}/api/agent/autopilot`,
+    requireCronMatch: false,
   });
-  return { created: true, scheduleId };
 }
 
 // Creates the schedule at startup, from the same environment the daily check uses, so nothing is run by
 // hand after a deploy. A failure is logged and never stops the app from starting.
 export async function ensureAutopilotFromEnv(): Promise<void> {
-  const origin = (process.env.PUBLIC_API_BASE_URL ?? "").replace(/\/$/, "");
-  if (!(origin.startsWith("https://") && process.env.QSTASH_TOKEN)) {
+  const worker = configuredQstashWorkerOrigin();
+  const origin =
+    worker ?? (process.env.PUBLIC_API_BASE_URL ?? "").replace(/\/$/, "");
+  if (
+    !((worker || origin.startsWith("https://")) && process.env.QSTASH_TOKEN)
+  ) {
     return;
   }
   try {

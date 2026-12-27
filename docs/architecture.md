@@ -17,6 +17,8 @@ Yed is a Next.js 16 App Router application. The UI talks to route handlers. Thos
 | Upstash Workflow (QStash) | Missions | `lib/missions/workflow.ts`, `POST /api/workflows/missions` |
 | QStash HTTP callbacks | Timers, daily check, recipes tick, autopilot, mission watchdog, Recall worker, extra-number billing | `app/api/agent/*`, `app/api/missions/watchdog` |
 
+Optional split: set `QSTASH_WORKER_BASE_URL` to a Railway deployment of this app. Pure QStash HTTP work and Upstash Workflow missions run there. Chat, event turns, and recipe turns stay on Vercel Workflow. Details: [deployment.md](deployment.md).
+
 Chat and missions intentionally use different workflow engines. See [`lib/missions/signals.ts`](../lib/missions/signals.ts).
 
 ## Agent surfaces
