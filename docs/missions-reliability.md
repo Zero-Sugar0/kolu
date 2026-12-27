@@ -86,7 +86,7 @@ pnpm check
 pnpm exec tsc --noEmit
 ```
 
-CI starts an isolated Postgres service, applies migrations, and runs the database tests. Never point those tests at production.
+CI starts an isolated Postgres service, applies migrations, and runs the database tests. Idle test connections close so the suite can exit. Never point those tests at production.
 
 ## Deploy notes
 

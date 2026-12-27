@@ -7,7 +7,7 @@ This page is the current handoff for the mission reliability work on pull reques
 PR 421 is open against `main` and must not be merged until a person reviews it. It contains:
 
 - The original mission audit fixes: approved native tools, live `missionDone` plan checks, cycle timeout, retry, stall progress, approval-mode copy, deterministic credit waits, skill exemption for `missionWaitFor`, untrusted prompt framing, and chat notices.
-- Review follow-ups: stall retries plan again, original approval workflow step names stay in place, cycle billing is claimed before credits move, CI runs database tests on an isolated Postgres service with trust auth and no stored password, and untrusted frames strip their own delimiters.
+- Review follow-ups: stall retries plan again, original approval workflow step names stay in place, cycle billing is claimed before credits move, CI runs database tests on an isolated Postgres service with trust auth and no stored password, idle test connections close so those suites can exit, and untrusted frames strip their own delimiters.
 - After merging `main`, chat mission cards appear only when a mission has finished, and `/api/messages/count` polling stays at 3 minutes.
 - Production follow-ups: read-only Composio batches and `notifyOwner` no longer ask for approval, approval cards use plain language, leftover harmless pending approvals are released when the mission reads them, QStash notify uses the `wfr_` workflow run id, and a broken chat stream still saves the reply text.
 

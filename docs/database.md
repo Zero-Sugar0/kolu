@@ -37,4 +37,4 @@ Mission docs that say "do not run migrations locally" are outdated. Local setup 
 
 ## Tests
 
-Many unit tests skip database cases when `POSTGRES_URL` is unset. CI can run mission and autopilot database tests when the matching secrets are present. Never point those tests at production.
+Many unit tests skip database cases when `POSTGRES_URL` is unset. CI starts an isolated Postgres service, applies migrations, and runs the database tests. Under the Node test runner, idle database connections close after one second so a suite can exit. Never point those tests at production.

@@ -486,7 +486,7 @@ export async function openTaskCounts(
 ): Promise<{ overdue: number; priority: string; total: number }[]> {
   const rows = await db
     .select({
-      overdue: sql<number>`count(*) filter (where ${task.dueAt} < ${now})::int`,
+      overdue: sql<number>`count(*) filter (where ${task.dueAt} < ${now.toISOString()}::timestamptz)::int`,
       priority: task.priority,
       total: sql<number>`count(*)::int`,
     })
