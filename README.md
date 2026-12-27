@@ -85,7 +85,7 @@ pnpm dev
 
 Open [http://localhost:3000](http://localhost:3000).
 
-`pnpm build` runs migrations, then `next build`. The configured database must be reachable.
+`pnpm build` runs migrations, then `next build`. The configured database must be reachable. On Vercel and in production, a missing `POSTGRES_URL` fails the build instead of skipping migrations.
 
 ## Architecture
 

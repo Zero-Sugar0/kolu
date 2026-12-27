@@ -28,7 +28,7 @@ What should still wait:
 - A card payment. Already waits for approval unless the owner's approval mode is `auto` and the injection guard is clear. See [decisions.md](../decisions.md).
 - Deleting the owner's memory or knowledge. Already waits.
 - A call or a meeting with no named person or link. The communication department is instructed not to invent one. Do not weaken that.
-- A mission that sends email, books, or commits terms with nobody watching. Those wait for the owner until they turn auto-approve on. In `approve_for_me`, payments and deletions still ask. Do not put that ask on the computer.
+- A mission that sends email, books, or commits terms with nobody watching. When decisions are on, those follow the owner's approval mode. When decisions are off, they wait until the mission turns auto-approve on. In `approve_for_me`, payments and deletions still ask. Do not put that ask on the computer.
 
 ## What is already built
 

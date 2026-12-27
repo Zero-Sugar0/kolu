@@ -314,8 +314,9 @@ function NewMissionForm({ onCreated }: { onCreated: () => void }) {
           type="checkbox"
         />
         <span>
-          Let Yed act without asking me each time. Payments and deletions always
-          wait for my approval.
+          When decisions are off, let Yed act without asking each time. Payments
+          and deletions always wait. When decisions are on, the chat approval
+          mode decides.
         </span>
       </label>
       <div className="flex justify-end gap-2">

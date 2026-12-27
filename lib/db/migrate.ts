@@ -2,6 +2,10 @@ import { config } from "dotenv";
 import { drizzle } from "drizzle-orm/postgres-js";
 import { migrate } from "drizzle-orm/postgres-js/migrator";
 import postgres from "postgres";
+import {
+  migrationsAreRequired,
+  missingDatabaseUrlMessage,
+} from "./migrate-rules";
 
 config({
   path: ".env.local",
@@ -9,6 +13,10 @@ config({
 
 const runMigrate = async () => {
   if (!process.env.POSTGRES_URL) {
+    if (migrationsAreRequired()) {
+      console.error(missingDatabaseUrlMessage());
+      process.exit(1);
+    }
     console.log("POSTGRES_URL not defined, skipping migrations");
     process.exit(0);
   }

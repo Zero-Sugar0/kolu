@@ -3,16 +3,10 @@ import "server-only";
 import { randomUUID } from "node:crypto";
 import type { ToolSet } from "ai";
 import { getAppsAgentTools } from "@/lib/ai/tools/apps";
-import {
-  CHUSKY_ENABLED,
-  createChuskyTools,
-} from "@/lib/ai/tools/chuskybrowser/for-user";
-import { createMeetingTools } from "@/lib/ai/tools/meetings";
-import { createMemoryFileTools } from "@/lib/ai/tools/memory-files";
-import { createVoiceCallTools } from "@/lib/ai/tools/voice-calls";
 import { entitledPlanFor } from "@/lib/billing/subscriptions";
 import type { MissionApproval } from "@/lib/db/schema";
 import { applyKnowledgeProposal } from "@/lib/knowledge/store";
+import { nativeMissionTools } from "@/lib/missions/native-tools";
 
 import { notifyOwner } from "@/lib/missions/notify";
 import { isTerminal, parseMissionRules } from "@/lib/missions/rules";
@@ -191,10 +185,15 @@ export async function decideMissionApproval(input: {
   // stored decision when it gets there.
   if (row.missionId) {
     const mission = await getMission(row.missionId);
-    await signalApproval(mission?.runId ?? null, input.approvalId, {
-      decision: input.decision,
-      note: input.note,
-    }).catch(() => undefined);
+    await signalApproval(
+      mission?.runId ?? null,
+      input.approvalId,
+      {
+        decision: input.decision,
+        note: input.note,
+      },
+      row.missionId
+    ).catch(() => undefined);
   }
   // An approved knowledge change takes effect now. Nothing else runs on approval:
   // the agent checks the decision and acts itself.
@@ -226,10 +225,7 @@ async function carryOutApprovedCall(row: MissionApproval): Promise<{
   // from here with the same tools the agent would have used.
   const tools: ToolSet = {
     ...(await getAppsAgentTools(row.userId)),
-    ...createVoiceCallTools(row.userId),
-    ...createMeetingTools(row.userId),
-    ...createMemoryFileTools(row.userId),
-    ...(CHUSKY_ENABLED() ? createChuskyTools(row.userId) : {}),
+    ...nativeMissionTools(row.userId, "UTC"),
   };
   const tool = tools[payload.toolName];
   if (!tool?.execute) {

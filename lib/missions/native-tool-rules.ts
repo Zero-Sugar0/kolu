@@ -45,6 +45,7 @@ const RESEARCH = new Set([
   "sandboxPreviewLink",
   "sandboxReadFile",
   "searchMemoryFiles",
+  "notifyOwner",
 ]);
 
 // Writes the agent makes. The sandbox and the computer are the agent's own machine,

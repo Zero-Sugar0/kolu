@@ -74,8 +74,43 @@ export function createChatChunkTransform({
     part: TaggedPart
   ) => {
     if (isCustomUIChunk(part)) {
+      const toolCallId =
+        "toolCallId" in part && typeof part.toolCallId === "string"
+          ? part.toolCallId
+          : null;
+      if (
+        part.type === "tool-output-available" &&
+        toolCallId &&
+        !seenToolCalls.has(toolCallId)
+      ) {
+        // A tool step can write its output before the model call's input
+        // chunk is forwarded. The UI stream rejects an output with no call.
+        enqueue(controller, {
+          input: {},
+          toolCallId,
+          toolName: "tool",
+          type: "tool-input-available",
+        });
+        seenToolCalls.add(toolCallId);
+      }
+      if (
+        (part.type === "tool-input-available" ||
+          part.type === "tool-input-start") &&
+        toolCallId
+      ) {
+        seenToolCalls.add(toolCallId);
+      }
       enqueue(controller, part);
       return;
+    }
+    if (
+      (part.type === "tool-input-available" ||
+        part.type === "tool-input-start" ||
+        part.type === "tool-call") &&
+      "toolCallId" in part &&
+      typeof (part as { toolCallId?: unknown }).toolCallId === "string"
+    ) {
+      seenToolCalls.add((part as { toolCallId: string }).toolCallId);
     }
     const uiChunk = toUIMessageChunk(part as ModelCallStreamPart);
     if (uiChunk) {
@@ -83,6 +118,7 @@ export function createChatChunkTransform({
     }
   };
 
+  const seenToolCalls = new Set<string>();
   const attempts = new Map<string, TaggedPart[]>();
   let forwardedAttemptId: string | undefined;
   let withheldFrom: number | undefined;
