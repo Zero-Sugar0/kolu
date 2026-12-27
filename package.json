@@ -35,7 +35,7 @@
     "test:billing": "tsx --conditions=react-server --test lib/billing/*.test.ts lib/usage/*.test.ts lib/ai/entitlements.test.ts lib/ai/tool-approvals.test.ts",
     "test:onboarding": "tsx --conditions=react-server --test lib/onboarding/*.test.ts",
     "test:page": "tsx --conditions=react-server --test lib/page/*.test.ts",
-    "test:auth": "tsx --test lib/auth/*.test.ts lib/workspace/*.test.ts lib/email/*.test.ts",
+    "test:auth": "tsx --conditions=react-server --test lib/auth/*.test.ts lib/workspace/*.test.ts lib/email/*.test.ts",
     "test:proactive": "tsx --conditions=react-server --test lib/proactive/*.test.ts lib/agent-runs/*.test.ts lib/dashboard/trend-rules.test.ts lib/owner/*.test.ts",
     "test:audit": "tsx --conditions=react-server --test lib/audit/*.test.ts",
     "test:compute": "tsx --conditions=react-server --test lib/compute/*.test.ts",
