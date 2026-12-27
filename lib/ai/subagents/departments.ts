@@ -64,6 +64,8 @@ const CATALOG = [
   "reachInspect",
   "reachRun",
   "reachRunStatus",
+  "reachListRuns",
+  "reachStopRun",
   "getTime",
 ] as const;
 

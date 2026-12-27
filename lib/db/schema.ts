@@ -1399,6 +1399,38 @@ export const usageEvent = pgTable(
   ]
 );
 
+// One Reach catalog run and its credit hold. The unique run id makes the later
+// settlement idempotent: status polls and key replays cannot charge twice.
+export const reachRunCharge = pgTable(
+  "ReachRunCharge",
+  {
+    askedProviderUsd: real("askedProviderUsd").notNull().default(0),
+    createdAt: timestamp("createdAt", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    id: uuid("id").primaryKey().notNull().defaultRandom(),
+    idempotencyKey: varchar("idempotencyKey", { length: 255 }),
+    overage: boolean("overage").notNull().default(false),
+    reservationId: uuid("reservationId"),
+    runId: varchar("runId", { length: 80 }).notNull(),
+    settled: boolean("settled").notNull().default(false),
+    settledCustomerUsd: real("settledCustomerUsd"),
+    userId: uuid("userId")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+  },
+  (table) => [
+    uniqueIndex("ReachRunCharge_userId_runId_idx").on(
+      table.userId,
+      table.runId
+    ),
+    uniqueIndex("ReachRunCharge_userId_idempotencyKey_idx").on(
+      table.userId,
+      table.idempotencyKey
+    ),
+  ]
+);
+
 // A message the person sent while the agent was still answering. The reply stream
 // takes it in at the next model step; one that arrives too late is sent as the
 // next message instead.

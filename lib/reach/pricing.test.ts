@@ -48,4 +48,58 @@ describe("reachPriceForAgent", () => {
     reachPriceForAgent(body);
     assert.equal(body.price.amount.value, 1);
   });
+
+  it("rewrites discover cards, alternatives, and the settled run cost", () => {
+    const discovered = reachPriceForAgent({
+      items: [
+        {
+          alternatives: [
+            { endpoint: "/free/search", price: { amount: { value: 0 } } },
+          ],
+          price: { amount: { value: 0.01 }, flatFee: { value: 0.002 } },
+        },
+      ],
+    }) as {
+      items: {
+        alternatives: { price: { amount: { value: number } } }[];
+        price: { amount: { value: number }; flatFee: { value: number } };
+      }[];
+    };
+    assert.equal(discovered.items[0]?.price.amount.value, 0.02);
+    assert.equal(discovered.items[0]?.price.flatFee.value, 0.004);
+    assert.equal(discovered.items[0]?.alternatives[0]?.price.amount.value, 0);
+
+    const listed = reachPriceForAgent({
+      items: [
+        {
+          cost: { currency: "USD", value: 0.04 },
+          output: { cost: 12 },
+          price: { amount: { value: 0.01 } },
+          runId: "01JGXYZABCDEFGHJKMNPQRSTVW",
+        },
+      ],
+    }) as {
+      items: {
+        cost: { value: number };
+        output: { cost: number };
+        price: { amount: { value: number } };
+      }[];
+    };
+    assert.equal(listed.items[0]?.price.amount.value, 0.02);
+    assert.equal(listed.items[0]?.cost.value, 0.08);
+    assert.equal(listed.items[0]?.output.cost, 12);
+
+    const run = reachPriceForAgent({
+      cost: { currency: "USD", value: 0.04 },
+      output: { cost: 12 },
+      vendorReportedCost: { currency: "USD", value: 0.04 },
+    }) as {
+      cost: { value: number };
+      output: { cost: number };
+      vendorReportedCost?: unknown;
+    };
+    assert.equal(run.cost.value, 0.08);
+    assert.equal(run.output.cost, 12);
+    assert.equal(run.vendorReportedCost, undefined);
+  });
 });

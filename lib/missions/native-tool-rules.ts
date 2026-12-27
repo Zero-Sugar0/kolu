@@ -19,7 +19,9 @@ const EXPLICIT: Record<string, MissionAction> = {
   meetingSendChat: "send_outreach",
   reachDiscover: "research",
   reachInspect: "research",
+  reachListRuns: "research",
   reachRunStatus: "research",
+  reachStopRun: "research",
 };
 
 const RESEARCH = new Set([

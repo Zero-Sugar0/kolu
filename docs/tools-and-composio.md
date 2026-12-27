@@ -53,6 +53,8 @@ Lead and enrichment departments spend catalog credit. Neither catalog is a separ
 
 Forge tools: `lib/ai/tools/forge.ts`, `lib/ai/tools/forge-routed.ts`. Reach tools: `lib/ai/tools/reach.ts`. Research agents do not receive these tools.
 
+Reach talks to `https://api.monid.ai` with `REACH_API_KEY`. Discover uses `POST /v1/discover/endpoints` and falls back to the older `POST /v1/discover` if that route is missing. A run sends composite input (`body`, `queryParams`, `pathParams`), a provider-side `maxCost`, and an idempotency key. Async runs are polled briefly, then `reachRunStatus` continues. A run that is still going keeps its catalog-credit hold until `reachRunStatus` or `reachStopRun` sees the terminal `cost`, then the owner is billed once at 2×. The same `runId` or `idempotencyKey` is never charged twice. `reachListRuns` finds a lost run and shows the owner's price and cost. `reachStopRun` stops a run only when the catalog marks it stoppable. The agent never sees the catalog wallet.
+
 ## Browser tools
 
 [`lib/ai/tools/chuskybrowser/`](../lib/ai/tools/chuskybrowser/) wraps the chuskybrowser API. Enable with `CHUSKYBROWSER_API_KEY`.

@@ -20,41 +20,108 @@ export const REACH_PRICING = {
   priceUsd: reachCustomerPriceUsd,
 };
 
-// Rewrites a Reach response so every price the agent sees is the owner's price. The
-// provider's own cost fields are removed, so the markup cannot be worked out from them.
-export function reachPriceForAgent(body: unknown): unknown {
-  if (!body || typeof body !== "object" || Array.isArray(body)) {
-    return body;
+function rewriteMoney(holder: unknown) {
+  if (!holder || typeof holder !== "object" || Array.isArray(holder)) {
+    return;
   }
-  const copy = JSON.parse(JSON.stringify(body)) as Record<string, unknown>;
-
-  const price = copy.price as { amount?: { value?: unknown } } | undefined;
-  if (
-    price?.amount &&
-    typeof price.amount.value === "number" &&
-    Number.isFinite(price.amount.value)
-  ) {
-    price.amount.value = reachCustomerPriceUsd(price.amount.value);
+  const record = holder as { value?: unknown };
+  if (typeof record.value === "number" && Number.isFinite(record.value)) {
+    record.value = reachCustomerPriceUsd(record.value);
   }
+}
 
+function rewritePrice(price: unknown) {
+  if (!price || typeof price !== "object" || Array.isArray(price)) {
+    return;
+  }
+  const record = price as {
+    amount?: unknown;
+    flatFee?: unknown;
+  };
+  rewriteMoney(record.amount);
+  rewriteMoney(record.flatFee);
+}
+
+function rewriteBilling(copy: Record<string, unknown>) {
   const billing = copy.billing as Record<string, unknown> | undefined;
   const reported = billing?.reportedCost as
     | { unit?: unknown; value?: unknown }
     | undefined;
-  if (billing && reported) {
-    const providerUsd =
-      reported.unit === "MICRO_DOLLAR" && typeof reported.value === "number"
-        ? reported.value / 1_000_000
-        : null;
-    const rest = Object.fromEntries(
-      Object.entries(billing).filter(([key]) => key !== "reportedCost")
-    );
-    copy.billing = {
-      ...rest,
-      ...(providerUsd === null
-        ? {}
-        : { customerCostUsd: reachCustomerPriceUsd(providerUsd) }),
-    };
+  if (!(billing && reported)) {
+    return;
   }
+  let providerUsd: number | null = null;
+  if (typeof reported.value === "number" && Number.isFinite(reported.value)) {
+    if (reported.unit === "MICRO_DOLLAR") {
+      providerUsd = reported.value / 1_000_000;
+    } else if (reported.unit === "CENT") {
+      providerUsd = reported.value / 100;
+    } else if (reported.unit === "DOLLAR") {
+      providerUsd = reported.value;
+    }
+  }
+  const rest = Object.fromEntries(
+    Object.entries(billing).filter(([key]) => key !== "reportedCost")
+  );
+  copy.billing = {
+    ...rest,
+    ...(providerUsd === null
+      ? {}
+      : { customerCostUsd: reachCustomerPriceUsd(providerUsd) }),
+  };
+}
+
+function rewriteCard(card: unknown) {
+  if (!card || typeof card !== "object" || Array.isArray(card)) {
+    return;
+  }
+  const record = card as Record<string, unknown>;
+  rewritePrice(record.price);
+  rewriteMoney(record.cost);
+  rewriteBilling(record);
+  if ("vendorReportedCost" in record) {
+    record.vendorReportedCost = undefined;
+  }
+  if (Array.isArray(record.alternatives)) {
+    for (const alternative of record.alternatives) {
+      if (alternative && typeof alternative === "object") {
+        rewritePrice((alternative as { price?: unknown }).price);
+      }
+    }
+  }
+  const offer = record.offer as { listPrice?: unknown } | undefined;
+  if (offer) {
+    rewritePrice(offer.listPrice);
+  }
+}
+
+function rewriteCards(value: unknown) {
+  if (!Array.isArray(value)) {
+    return;
+  }
+  for (const card of value) {
+    rewriteCard(card);
+  }
+}
+
+// Rewrites a Reach response so every price the agent sees is the owner's price. The
+// provider's own cost fields are removed, so the markup cannot be worked out from them.
+// Provider output is left alone: a field named cost inside a result is the data, not
+// the catalog charge.
+export function reachPriceForAgent(body: unknown): unknown {
+  if (!body || typeof body !== "object") {
+    return body;
+  }
+  const copy = JSON.parse(JSON.stringify(body)) as
+    | Record<string, unknown>
+    | unknown[];
+  if (Array.isArray(copy)) {
+    rewriteCards(copy);
+    return copy;
+  }
+
+  rewriteCard(copy);
+  rewriteCards(copy.items);
+  rewriteCards(copy.results);
   return copy;
 }
