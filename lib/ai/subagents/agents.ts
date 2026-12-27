@@ -18,6 +18,7 @@ import {
   MANAGER,
   specialistsIn,
 } from "@/lib/ai/subagents/departments";
+import { repairInvalidToolInput } from "@/lib/ai/tool-repair";
 import { createBusinessTools } from "@/lib/ai/tools/business";
 import { calculateTool } from "@/lib/ai/tools/calculate";
 import { createCalendarTools } from "@/lib/ai/tools/calendar";
@@ -215,6 +216,7 @@ export function createSpecialistAgent(spec: AgentSpec, deps: AgentDeps) {
     instructions: `${spec.instructions}\n\n${skillInstructions()}`,
     model: modelFor(deps),
     providerOptions: deps.providerOptions,
+    repairToolCall: repairInvalidToolInput,
     stopWhen: isStepCount(spec.maxSteps),
     tools: toolsFor(spec, deps),
   });
@@ -256,6 +258,7 @@ export function createManagerAgent(deps: AgentDeps, spec: AgentSpec = MANAGER) {
     instructions: `${spec.instructions}\n\n${skillInstructions()}`,
     model: modelFor(deps),
     providerOptions: deps.providerOptions,
+    repairToolCall: repairInvalidToolInput,
     stopWhen: isStepCount(spec.maxSteps),
     tools: {
       ...toolsFor(spec, deps),
