@@ -38,7 +38,7 @@ Duplicate-send protection is unchanged: `claimApprovalForSend` moves the row to 
 
 The nudge turn uses the cycle's remaining time from the original 240-second budget. If fewer than 20 seconds remain, the nudge is skipped so the step can still save before Vercel's 300-second limit.
 
-`runCycleStep` throws on a planning failure. The workflow retries that step once. Completed tool calls replay from `MissionActionLog`. Approvals queued in the cycle are recovered from their `cycle:tool:hash` idempotency key. Credits for a cycle are reserved and charged once; a retry does not bill the same cycle again.
+`runCycleStep` throws on a planning failure. The workflow retries that step once. Completed tool calls replay from `MissionActionLog`. Approvals queued in the cycle are recovered from their `cycle:tool:hash` idempotency key. A finished cycle result is replayed after a crash. A stall retry is not treated as finished: after the wait, the planner runs again. Credits for each attempt are claimed in `MissionCycleBilling` before they are reserved, charged, released, or recorded as usage.
 
 Queuing an approval counts as cycle progress. The planner does not nudge the model to mark an unapproved step done, and it does not increment the stall count while the owner still has to decide.
 
@@ -46,7 +46,7 @@ The credit-block wait is computed inside `runCycleStep` (`blockedWaitMinutes`) s
 
 ### Approvals that do not block each other
 
-A cycle can queue several approvals. The workflow scans every queued approval, runs any that are already approved, and waits on `missionApprovalsToken`. Deciding a later approval wakes the run even if an earlier one is still pending. Per-approval tokens are still signaled so a run that started before this change can wake.
+Approvals still wait one at a time, using the original workflow step names, so a mission that was already waiting when this change deploys keeps its place and does not send an action twice.
 
 ### Approval mode
 
@@ -62,11 +62,11 @@ The mission goal and timeline history are framed as untrusted data. Wake notes f
 
 ### Chat
 
-Mission notices are still saved into the originating chat. The open chat polls the message count every 15 seconds, and on focus when a mission card is already visible, so later notices appear without a reload.
+Mission notices are still saved into the originating chat. A chat with no mission card keeps the 60-second count poll. Once a mission card is present, the chat polls every 15 seconds so later notices appear without a reload.
 
 ### Migrations
 
-`lib/db/migrate.ts` still skips locally when `POSTGRES_URL` is unset. Production and Vercel builds fail instead of skipping. No new migration is required for this change. `POSTGRES_URL` must be present in the Vercel build environment.
+`lib/db/migrate.ts` still skips locally when `POSTGRES_URL` is unset. Production and Vercel builds fail instead of skipping. This change adds migration `0072` (`MissionCycleBilling`). `POSTGRES_URL` must be present in the Vercel build environment.
 
 ## How a cycle works now
 
@@ -86,11 +86,13 @@ pnpm check
 pnpm exec tsc --noEmit
 ```
 
-Database mission tests still skip unless `POSTGRES_URL` or `MISSION_TEST_DATABASE_URL` is set. Never point those tests at production.
+CI starts an isolated Postgres service, applies migrations, and runs the database tests. Never point those tests at production.
 
 ## Deploy notes
 
 - Set `POSTGRES_URL` for Vercel builds.
 - Create the watchdog schedule once: `pnpm exec tsx --conditions=react-server scripts/schedule-mission-watchdog.ts`.
 - No new environment variables were added.
-- Missions already running keep their action log and approval rows. After deploy, a waiting run settles approvals from the database, so a decision made during deploy is not lost.
+- Apply migration `0072` with the normal build migrator.
+- Missions already running keep their action log, approval rows, and original approval wait step names.
+- QStash notify now uses the `wfr_` workflow run id. A decision already stored still continues the mission on the next reminder if an older notify failed.

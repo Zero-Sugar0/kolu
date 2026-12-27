@@ -1,6 +1,7 @@
-// Mission notices are saved into the originating chat. Poll the cheap message
-// count so those notices appear without a reload. SWR stops while the tab is hidden.
-export const CHAT_COUNT_POLL_MS = 15_000;
+// Mission notices are saved into the originating chat. Poll faster only while
+// that chat already shows a mission card. Other chats keep the cheaper interval.
+export const CHAT_COUNT_POLL_MS = 60_000;
+export const CHAT_MISSION_POLL_MS = 15_000;
 
 type PartLike = { type?: unknown };
 
@@ -13,7 +14,9 @@ export function chatHasMissionUpdate(
 }
 
 export function chatCountPollMs(
-  _messages: { parts?: PartLike[] }[] = []
+  messages: { parts?: PartLike[] }[] = []
 ): number {
-  return CHAT_COUNT_POLL_MS;
+  return chatHasMissionUpdate(messages)
+    ? CHAT_MISSION_POLL_MS
+    : CHAT_COUNT_POLL_MS;
 }

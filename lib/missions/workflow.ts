@@ -6,13 +6,13 @@ import {
   type ApprovalDecision,
   isTerminal,
   type MissionSignal,
-  missionApprovalsToken,
+  missionApprovalToken,
   missionSignalToken,
   parseMissionRules,
 } from "@/lib/missions/rules";
 import { isSameMissionRun } from "@/lib/missions/run-id";
 import {
-  batchApprovalWaitStep,
+  approvalWaitStep,
   beginCycleStep,
   clearanceStep,
   continueMissionStep,
@@ -22,10 +22,10 @@ import {
   markWaitingStep,
   missionStatusStep,
   notifyStep,
+  readApprovalStep,
   recordEventStep,
   remindApprovalStep,
   runCycleStep,
-  scanApprovalsStep,
   setStatusStep,
 } from "@/lib/missions/steps";
 
@@ -190,9 +190,11 @@ export async function runMission(context: WorkflowContext<MissionPayload>) {
     }
 
     // Approvals queued this cycle are settled first, even if the goal is done.
-    // Any decided approval is handled as soon as it is ready, so a later one
-    // does not wait behind an earlier pending one.
-    await settleApprovals(flow, missionId, result.approvalIds);
+    // Step names stay the same as earlier runs so a mission waiting across a
+    // deployment keeps its place and does not send an action twice.
+    for (const approvalId of result.approvalIds) {
+      await handleApproval(flow, missionId, approvalId);
+    }
 
     if (result.done) {
       return finish(flow, missionId, `Goal reached. ${result.summary}`);
@@ -289,78 +291,13 @@ async function waitForSignal(
   return result.eventData as MissionSignal;
 }
 
-async function settleApprovals(
+async function handleApproval(
   flow: Flow,
   missionId: string,
-  approvalIds: string[]
+  approvalId: string
 ) {
-  const remaining = new Set(approvalIds);
-  let round = 0;
-  while (remaining.size > 0) {
-    const snapshot = await flow.run(`approvals-scan-${round}`, () =>
-      scanApprovalsStep([...remaining])
-    );
-    for (const row of snapshot) {
-      if (row.status === "pending") {
-        continue;
-      }
-      remaining.delete(row.id);
-      if (row.status === "approved" || row.status === "sending") {
-        await finishSettledApproval(flow, missionId, row.id, {
-          decision: "approved",
-          note: row.decisionNote ?? undefined,
-        });
-        continue;
-      }
-      if (row.status === "rejected" || row.status === "expired") {
-        await finishSettledApproval(flow, missionId, row.id, {
-          decision: "rejected",
-          note: row.decisionNote ?? undefined,
-        });
-      }
-    }
-    if (remaining.size === 0) {
-      return;
-    }
-
-    const plan = await flow.run(`approvals-wait-${round}`, () =>
-      batchApprovalWaitStep([...remaining])
-    );
-    if (plan.expiredIds.length > 0) {
-      for (const approvalId of plan.expiredIds) {
-        await flow.run(`approval-expire-${approvalId}`, () =>
-          expireApprovalStep(approvalId)
-        );
-      }
-    }
-    if (plan.expired) {
-      round += 1;
-      continue;
-    }
-
-    const result = await flow.wait(
-      "approvals",
-      missionApprovalsToken(missionId),
-      minutesDuration(plan.waitMinutes)
-    );
-    if (result.timeout) {
-      for (const approvalId of remaining) {
-        await flow.run(`approval-remind-${approvalId}-${round}`, () =>
-          remindApprovalStep(approvalId)
-        );
-      }
-    }
-    round += 1;
-  }
-}
-
-async function finishSettledApproval(
-  flow: Flow,
-  missionId: string,
-  approvalId: string,
-  decision: ApprovalDecision
-) {
-  await flow.run(`approval-recorded-${approvalId}`, () =>
+  const decision = await waitForApproval(flow, approvalId);
+  await flow.run("approval-recorded", () =>
     recordEventStep(
       missionId,
       decision.decision === "approved" ? "approved" : "rejected",
@@ -375,16 +312,74 @@ async function finishSettledApproval(
   // The send is never retried: a retry after a send that could not be recorded would
   // send the action twice. A held action sends nothing, so it may run again.
   let outcome = await flow.run(
-    `execute-${approvalId}`,
+    "execute",
     () => executeApprovedActionStep(approvalId),
     { retries: 0 }
   );
   while (outcome.status === "held") {
     await waitUntilClear(flow, missionId);
     outcome = await flow.run(
-      `execute-${approvalId}`,
+      "execute",
       () => executeApprovedActionStep(approvalId),
       { retries: 0 }
+    );
+  }
+}
+
+// Waits for the owner until the approval expires. The owner is reminded every
+// reminder interval. A decision already stored, or made while waiting, is used as is.
+async function waitForApproval(
+  flow: Flow,
+  approvalId: string
+): Promise<ApprovalDecision> {
+  const decided = (status: {
+    decisionNote: string | null;
+    status: string;
+  }): ApprovalDecision => ({
+    decision: status.status === "approved" ? "approved" : "rejected",
+    note: status.decisionNote ?? undefined,
+  });
+
+  const existing = await flow.run("approval-status", () =>
+    readApprovalStep(approvalId)
+  );
+  if (existing.status !== "pending") {
+    return decided(existing);
+  }
+
+  for (let round = 0; ; round += 1) {
+    const plan = await flow.run(`approval-plan-${round}`, () =>
+      approvalWaitStep(approvalId)
+    );
+    if (plan.expired) {
+      await flow.run("approval-expire", () => expireApprovalStep(approvalId));
+      // The owner may have decided just before the deadline; expiry leaves that decision alone.
+      const final = await flow.run("approval-final", () =>
+        readApprovalStep(approvalId)
+      );
+      if (final.status !== "expired") {
+        return decided(final);
+      }
+      return { decision: "rejected", note: "Expired with no decision." };
+    }
+
+    const result = await flow.wait(
+      "approval",
+      missionApprovalToken(approvalId),
+      minutesDuration(plan.waitMinutes)
+    );
+    if (!result.timeout) {
+      return result.eventData as ApprovalDecision;
+    }
+
+    const after = await flow.run(`approval-check-${round}`, () =>
+      readApprovalStep(approvalId)
+    );
+    if (after.status !== "pending") {
+      return decided(after);
+    }
+    await flow.run(`approval-remind-${round}`, () =>
+      remindApprovalStep(approvalId)
     );
   }
 }

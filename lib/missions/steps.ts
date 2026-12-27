@@ -7,7 +7,12 @@ import {
   reserveCredits,
   stepCreditsFor,
 } from "@/lib/billing/credits";
+import { isHarmlessApproval } from "@/lib/missions/approval-copy";
 import { minutesUntilRetry } from "@/lib/missions/credit-wait";
+import {
+  nextCycleAttempt,
+  shouldReplaySavedCycle,
+} from "@/lib/missions/cycle-replay";
 import { nativeMissionTools } from "@/lib/missions/native-tools";
 import { notifyOwner } from "@/lib/missions/notify";
 import {
@@ -28,12 +33,18 @@ import { startMissionRun } from "@/lib/missions/signals";
 import {
   beginCycle,
   claimApprovalForSend,
+  claimCycleBilling,
+  decideApproval,
   findMissionEventByKind,
   finishApprovalSend,
   getApproval,
   getMission,
   listCycleApprovalIds,
   listMissionEvents,
+  markCycleCharged,
+  markCycleReleased,
+  markCycleReserved,
+  markCycleUsageRecorded,
   markWaiting,
   recordMissionEvent,
   setMissionStatus,
@@ -130,12 +141,6 @@ export type CycleStepResult = CycleResult & {
   resetsAt?: string | null;
 };
 
-type CycleBilling = {
-  charged: boolean;
-  periodStart: string;
-  reserved: number;
-};
-
 function uniqueIds(ids: string[]): string[] {
   return [...new Set(ids)];
 }
@@ -171,6 +176,12 @@ function cycleResultFromEvent(
   };
 }
 
+function cycleAttemptFromEvent(data: Record<string, unknown> | null): number {
+  return typeof data?.attempt === "number" && data.attempt > 0
+    ? data.attempt
+    : 1;
+}
+
 // Runs one planning cycle. Transient errors throw so the workflow can retry
 // once. Completed tool calls replay from the action log, queued approvals are
 // recovered by cycle key, and credits are charged once per cycle.
@@ -188,10 +199,11 @@ export async function runCycleStep(
     };
   }
 
-  const saved = cycleResultFromEvent(
-    (await findMissionEventByKind(missionId, "cycle", cycle))?.data ?? null
-  );
-  if (saved) {
+  const savedEvent = await findMissionEventByKind(missionId, "cycle", cycle);
+  const saved = cycleResultFromEvent(savedEvent?.data ?? null);
+  // A finished cycle is replayed on a crash retry. A stall retry saved a wait,
+  // so the next call after that wait must run the planner again.
+  if (saved && shouldReplaySavedCycle(saved)) {
     return {
       ...saved,
       approvalIds: await recoverApprovalIds(
@@ -201,6 +213,10 @@ export async function runCycleStep(
       ),
     };
   }
+  const attempt = nextCycleAttempt({
+    attempt: cycleAttemptFromEvent(savedEvent?.data ?? null),
+    retryWaitMinutes: saved?.retryWaitMinutes,
+  });
 
   try {
     const { events } = await listMissionEvents(missionId, { limit: 15 });
@@ -216,15 +232,12 @@ export async function runCycleStep(
       );
     }
 
-    const existingBilling = (
-      await findMissionEventByKind(missionId, "cycle-billing", cycle)
-    )?.data as CycleBilling | undefined;
-    let billing =
-      existingBilling &&
-      (existingBilling.charged || existingBilling.reserved > 0)
-        ? existingBilling
-        : undefined;
-    if (!billing) {
+    let billing = await claimCycleBilling({
+      attempt,
+      cycle,
+      missionId,
+    });
+    if (billing.reserved <= 0 && !billing.charged && !billing.released) {
       const reservation = await reserveCredits({
         credits: perStep,
         userId: mission.userId,
@@ -249,40 +262,40 @@ export async function runCycleStep(
           summary: "",
         };
       }
+      await markCycleReserved({
+        attempt,
+        cycle,
+        missionId,
+        periodStart: reservation.periodStart,
+        reserved: perStep,
+      });
       billing = {
-        charged: false,
-        periodStart: reservation.periodStart.toISOString(),
+        ...billing,
+        periodStart: reservation.periodStart,
         reserved: perStep,
       };
-      await recordMissionEvent({
-        data: { ...billing, cycle },
-        kind: "cycle-billing",
-        missionId,
-        summary: `Reserved credits for cycle ${cycle}.`,
-      });
+    }
+    if (billing.reserved <= 0 || !billing.periodStart) {
+      throw new Error("Cycle billing was claimed without a reservation.");
     }
 
     let result: CycleResult;
     try {
       result = await planCycle({ cycle, events, mission });
     } catch (error) {
-      if (!billing.charged) {
-        await releaseCredits({
-          credits: billing.reserved,
-          periodStart: new Date(billing.periodStart),
-          userId: mission.userId,
-        });
-        await recordMissionEvent({
-          data: {
-            charged: false,
-            cycle,
-            periodStart: billing.periodStart,
-            reserved: 0,
-          },
-          kind: "cycle-billing",
+      if (!billing.charged && billing.periodStart) {
+        const released = await markCycleReleased({
+          attempt,
+          cycle,
           missionId,
-          summary: `Released credits for cycle ${cycle} after a failed plan.`,
         });
+        if (released) {
+          await releaseCredits({
+            credits: billing.reserved,
+            periodStart: billing.periodStart,
+            userId: mission.userId,
+          });
+        }
       }
       throw error;
     }
@@ -296,30 +309,40 @@ export async function runCycleStep(
       ),
     };
 
-    if (!billing.charged) {
-      // Each model step costs its tier. The first step is already reserved.
-      const extra = perStep * Math.max(1, result.modelSteps) - perStep;
-      await chargeCredits({
-        credits: extra,
-        periodStart: new Date(billing.periodStart),
-        userId: mission.userId,
+    if (!billing.charged && billing.periodStart) {
+      const claimedCharge = await markCycleCharged({
+        attempt,
+        cycle,
+        missionId,
       });
+      if (claimedCharge) {
+        // Each model step costs its tier. The first step is already reserved.
+        const extra = perStep * Math.max(1, result.modelSteps) - perStep;
+        await chargeCredits({
+          credits: extra,
+          periodStart: billing.periodStart,
+          userId: mission.userId,
+        });
+      }
+    }
+    if (
+      await markCycleUsageRecorded({
+        attempt,
+        cycle,
+        missionId,
+      })
+    ) {
       await recordUsage({
         kind: "mission_cycle",
         quantity: 1,
         userId: mission.userId,
-      });
-      await recordMissionEvent({
-        data: { ...billing, charged: true, cycle },
-        kind: "cycle-billing",
-        missionId,
-        summary: `Charged credits for cycle ${cycle}.`,
       });
     }
 
     await recordMissionEvent({
       data: {
         approvalIds: result.approvalIds,
+        attempt,
         cycle,
         done: result.done,
         modelSteps: result.modelSteps,
@@ -526,7 +549,22 @@ export async function executeApprovedActionStep(approvalId: string) {
 }
 
 export async function readApprovalStep(approvalId: string) {
-  const row = await getApproval(approvalId);
+  let row = await getApproval(approvalId);
+  const payload = (row?.payload ?? {}) as {
+    input?: unknown;
+    toolName?: string;
+  };
+  if (
+    row?.status === "pending" &&
+    typeof payload.toolName === "string" &&
+    isHarmlessApproval({ payload: payload.input, toolName: payload.toolName })
+  ) {
+    await decideApproval(approvalId, {
+      decision: "approved",
+      note: "This action does not need approval.",
+    });
+    row = await getApproval(approvalId);
+  }
   return row
     ? { decisionNote: row.decisionNote, status: row.status }
     : { decisionNote: null, status: "expired" };

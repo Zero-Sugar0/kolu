@@ -42,4 +42,16 @@ describe("mission reliability wiring", () => {
       /minutesUntilRetry\(result\.resetsAt, Date\.now\(\)\)/
     );
   });
+
+  it("keeps the original approval wait step names", () => {
+    const workflow = source("lib/missions/workflow.ts");
+    assert.match(workflow, /approval-status/);
+    assert.match(workflow, /missionApprovalToken/);
+    assert.match(workflow, /handleApproval/);
+  });
+
+  it("signals the workflow run with the SDK run id prefix", () => {
+    const signals = source("lib/missions/signals.ts");
+    assert.match(signals, /workflowIdFor\(runId\)/);
+  });
 });

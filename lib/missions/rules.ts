@@ -321,19 +321,78 @@ export function classifyToolName(name: string): MissionAction {
   return "commit_terms";
 }
 
+const ACTION_RANK: Record<MissionAction, number> = {
+  book_meeting: 4,
+  commit_terms: 5,
+  delete: 8,
+  draft: 1,
+  join_meeting: 7,
+  knowledge_update: 5,
+  pay: 9,
+  place_call: 7,
+  research: 0,
+  send_followup: 4,
+  send_outreach: 4,
+};
+
+function strongerAction(
+  left: MissionAction,
+  right: MissionAction
+): MissionAction {
+  return ACTION_RANK[right] > ACTION_RANK[left] ? right : left;
+}
+
+function batchSlugs(input: unknown): string[] {
+  if (!input || typeof input !== "object") {
+    return [];
+  }
+  const record = input as Record<string, unknown>;
+  const tools = record.tools ?? record.tool_calls ?? record.calls;
+  if (!Array.isArray(tools)) {
+    const slug = record.tool_slug ?? record.toolSlug ?? record.name;
+    return typeof slug === "string" ? [slug] : [];
+  }
+  const names: string[] = [];
+  for (const item of tools) {
+    if (typeof item === "string") {
+      names.push(item);
+      continue;
+    }
+    if (item && typeof item === "object") {
+      const slug =
+        (item as { tool_slug?: unknown; toolSlug?: unknown; name?: unknown })
+          .tool_slug ??
+        (item as { toolSlug?: unknown }).toolSlug ??
+        (item as { name?: unknown }).name;
+      if (typeof slug === "string") {
+        names.push(slug);
+      }
+    }
+  }
+  return names;
+}
+
 // Like classifyToolName, but a batch tool is judged by the tools it runs, so a
-// deletion or payment cannot hide inside a batch call.
+// deletion or payment cannot hide inside a batch call. A batch of reads stays
+// research and does not ask.
 export function classifyToolCall(name: string, input: unknown): MissionAction {
   const direct = classifyToolName(name);
   if (!BATCH_TOOL.test(name)) {
     return direct;
   }
-  const slugs = JSON.stringify(input ?? {});
-  if (DELETE_TOOL.test(slugs)) {
-    return "delete";
+  const slugs = batchSlugs(input);
+  if (slugs.length === 0) {
+    const text = JSON.stringify(input ?? {});
+    if (DELETE_TOOL.test(text)) {
+      return "delete";
+    }
+    if (PAY_TOOL.test(text)) {
+      return "pay";
+    }
+    return direct;
   }
-  if (PAY_TOOL.test(slugs)) {
-    return "pay";
-  }
-  return direct;
+  return slugs.reduce<MissionAction>(
+    (current, slug) => strongerAction(current, classifyToolName(slug)),
+    "research"
+  );
 }

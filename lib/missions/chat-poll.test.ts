@@ -17,8 +17,12 @@ describe("chat mission polling", () => {
     assert.equal(chatHasMissionUpdate([{ parts: [{ type: "text" }] }]), false);
   });
 
-  it("polls the saved message count often enough for live mission notices", () => {
+  it("polls faster only when the chat already has a mission update", () => {
     assert.equal(chatCountPollMs([]), CHAT_COUNT_POLL_MS);
-    assert.ok(CHAT_COUNT_POLL_MS <= 15_000);
+    assert.equal(
+      chatCountPollMs([{ parts: [{ type: "mission-update" }] }]),
+      15_000
+    );
+    assert.equal(CHAT_COUNT_POLL_MS, 60_000);
   });
 });

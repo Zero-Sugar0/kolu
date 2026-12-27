@@ -22,6 +22,7 @@ import {
   type MissionEvent,
   mission,
   missionApproval,
+  missionCycleBilling,
   missionEvent,
 } from "@/lib/db/schema";
 import { isCycleApprovalKey } from "@/lib/missions/prompt-frame";
@@ -642,4 +643,138 @@ export async function setPlanStallCount(
     .update(mission)
     .set({ planStallCount: count })
     .where(eq(mission.id, id));
+}
+
+export async function getCycleBilling(
+  missionId: string,
+  cycle: number,
+  attempt: number
+) {
+  const [row] = await db
+    .select()
+    .from(missionCycleBilling)
+    .where(
+      and(
+        eq(missionCycleBilling.missionId, missionId),
+        eq(missionCycleBilling.cycle, cycle),
+        eq(missionCycleBilling.attempt, attempt)
+      )
+    )
+    .limit(1);
+  return row;
+}
+
+// Takes the billing row before any credit moves. A retry finds the same row.
+export async function claimCycleBilling(input: {
+  attempt: number;
+  cycle: number;
+  missionId: string;
+}) {
+  await db
+    .insert(missionCycleBilling)
+    .values({
+      attempt: input.attempt,
+      cycle: input.cycle,
+      missionId: input.missionId,
+    })
+    .onConflictDoNothing({
+      target: [
+        missionCycleBilling.missionId,
+        missionCycleBilling.cycle,
+        missionCycleBilling.attempt,
+      ],
+    });
+  const row = await getCycleBilling(
+    input.missionId,
+    input.cycle,
+    input.attempt
+  );
+  if (!row) {
+    throw new Error("Could not claim cycle billing.");
+  }
+  return row;
+}
+
+export async function markCycleReserved(input: {
+  attempt: number;
+  cycle: number;
+  missionId: string;
+  periodStart: Date;
+  reserved: number;
+}) {
+  await db
+    .update(missionCycleBilling)
+    .set({
+      periodStart: input.periodStart,
+      reserved: input.reserved,
+    })
+    .where(
+      and(
+        eq(missionCycleBilling.missionId, input.missionId),
+        eq(missionCycleBilling.cycle, input.cycle),
+        eq(missionCycleBilling.attempt, input.attempt),
+        eq(missionCycleBilling.reserved, 0)
+      )
+    );
+}
+
+export async function markCycleCharged(input: {
+  attempt: number;
+  cycle: number;
+  missionId: string;
+}) {
+  const rows = await db
+    .update(missionCycleBilling)
+    .set({ charged: true })
+    .where(
+      and(
+        eq(missionCycleBilling.missionId, input.missionId),
+        eq(missionCycleBilling.cycle, input.cycle),
+        eq(missionCycleBilling.attempt, input.attempt),
+        eq(missionCycleBilling.charged, false)
+      )
+    )
+    .returning({ id: missionCycleBilling.id });
+  return rows.length > 0;
+}
+
+export async function markCycleUsageRecorded(input: {
+  attempt: number;
+  cycle: number;
+  missionId: string;
+}) {
+  const rows = await db
+    .update(missionCycleBilling)
+    .set({ usageRecorded: true })
+    .where(
+      and(
+        eq(missionCycleBilling.missionId, input.missionId),
+        eq(missionCycleBilling.cycle, input.cycle),
+        eq(missionCycleBilling.attempt, input.attempt),
+        eq(missionCycleBilling.usageRecorded, false)
+      )
+    )
+    .returning({ id: missionCycleBilling.id });
+  return rows.length > 0;
+}
+
+export async function markCycleReleased(input: {
+  attempt: number;
+  cycle: number;
+  missionId: string;
+}) {
+  const rows = await db
+    .update(missionCycleBilling)
+    .set({ released: true, reserved: 0 })
+    .where(
+      and(
+        eq(missionCycleBilling.missionId, input.missionId),
+        eq(missionCycleBilling.cycle, input.cycle),
+        eq(missionCycleBilling.attempt, input.attempt),
+        eq(missionCycleBilling.released, false),
+        eq(missionCycleBilling.charged, false)
+      )
+    )
+    .returning({ id: missionCycleBilling.id });
+  return rows.length > 0;
 }

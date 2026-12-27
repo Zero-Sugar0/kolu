@@ -22,6 +22,7 @@ import {
   failAction,
   finishAction,
 } from "@/lib/missions/action-log";
+import { approvalSummary } from "@/lib/missions/approval-copy";
 import { MAX_APPROVALS_PER_CYCLE } from "@/lib/missions/budget";
 import {
   CYCLE_TIME_BUDGET_MS,
@@ -263,7 +264,7 @@ export async function planCycle({
       missionId: mission.id,
       payload: { contact, input, toolName: name },
       reason: `Mission "${mission.goal.slice(0, 200)}" planned this step in cycle ${cycle}.`,
-      summary: `${name}${contact ? ` to ${contact}` : ""}`,
+      summary: approvalSummary({ contact, payload: input, toolName: name }),
       userId: mission.userId,
     });
     return {

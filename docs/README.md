@@ -18,6 +18,7 @@ When a feature changes, update the matching page in the same pull request. See [
 | [Missions](missions-phase-0.md) | How missions run (filename is historical) |
 | [Mission reliability](missions-reliability.md) | Where to start after the mission audit, what was fixed, and how it works |
 | [Mission QA suite](reach/mission-audit/README.md) | Manual mission tests; outside runtime skills |
+| [Developer handoff](developer-handoff.md) | Current mission work, how to continue, and the pull request workflow |
 | [Events](events.md) | Composio triggers, queue, durable event turns |
 | [Memory](memory.md) | Memory files, business memory, knowledge base |
 | [Background work](background-work.md) | Recipes, timers, daily check, autopilot |

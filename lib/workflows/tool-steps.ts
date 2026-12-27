@@ -207,6 +207,19 @@ export async function persistDurableReplyStep(
   await persistDurableReply(args);
 }
 
+async function replyTextFromStream(runId: string): Promise<string> {
+  const chunks = getRun(runId)
+    .getReadable()
+    .pipeThrough(createChatChunkTransform());
+  let text = "";
+  for await (const chunk of chunks as unknown as AsyncIterable<UIMessageChunk>) {
+    if (chunk.type === "text-delta" && "delta" in chunk) {
+      text += String((chunk as { delta?: unknown }).delta ?? "");
+    }
+  }
+  return text.trim();
+}
+
 // Kept outside the step so the cancel route can save a stopped reply, which
 // never reaches the workflow's final step.
 export async function persistDurableReply(
@@ -216,8 +229,24 @@ export async function persistDurableReply(
   const uiChunks = runStream.pipeThrough(createChatChunkTransform());
 
   let reply: UIMessage | undefined;
-  for await (const message of readUIMessageStream({ stream: uiChunks })) {
-    reply = message;
+  try {
+    for await (const message of readUIMessageStream({ stream: uiChunks })) {
+      reply = message;
+    }
+  } catch (error) {
+    console.error("[chat] could not rebuild the reply stream", {
+      errorName: error instanceof Error ? error.name : "UnknownError",
+      runId: args.runId,
+    });
+    // Keep whatever text already arrived rather than dropping the reply.
+    const fallback = await replyTextFromStream(args.runId);
+    if (fallback) {
+      reply = {
+        id: args.messageId,
+        parts: [{ text: fallback, type: "text" }],
+        role: "assistant",
+      };
+    }
   }
 
   const { upsertMessage } = await import("@/lib/db/queries");

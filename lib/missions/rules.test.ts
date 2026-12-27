@@ -121,7 +121,25 @@ describe("classifyToolName", () => {
       classifyToolCall("COMPOSIO_MULTI_EXECUTE", {
         tools: [{ tool_slug: "GMAIL_FETCH_EMAILS" }],
       }),
-      "commit_terms"
+      "research"
+    );
+    assert.equal(
+      classifyToolCall("COMPOSIO_MULTI_EXECUTE_TOOL", {
+        tools: [
+          { tool_slug: "NOTION_FETCH_PAGE" },
+          { tool_slug: "LINEAR_LIST_ISSUES" },
+        ],
+      }),
+      "research"
+    );
+    assert.equal(
+      classifyToolCall("COMPOSIO_MULTI_EXECUTE_TOOL", {
+        tools: [
+          { tool_slug: "GMAIL_FETCH_EMAILS" },
+          { tool_slug: "GMAIL_SEND_EMAIL" },
+        ],
+      }),
+      "send_outreach"
     );
   });
 });
