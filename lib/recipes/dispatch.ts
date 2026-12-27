@@ -1,14 +1,16 @@
 import "server-only";
 
-import { start } from "workflow/api";
 import {
   createRecipeRun,
   listDueRecipes,
   listRecipesForTrigger,
 } from "@/lib/recipes/engine-store";
-import { durableRecipeRun } from "@/lib/workflows/recipe-turn";
 
-export function startRecipeRun(runId: string) {
+export async function startRecipeRun(runId: string) {
+  const [{ start }, { durableRecipeRun }] = await Promise.all([
+    import("workflow/api"),
+    import("@/lib/workflows/recipe-turn"),
+  ]);
   return start(durableRecipeRun, [{ runId }], {
     experimental_hook: { token: `recipe-run:${runId}` },
   });
@@ -16,6 +18,9 @@ export function startRecipeRun(runId: string) {
 
 export async function dispatchDueRecipes(now = new Date()) {
   const due = await listDueRecipes(now);
+  if (due.length === 0) {
+    return { due: 0, started: 0 };
+  }
   const results = await Promise.allSettled(
     due.map(async (recipe) => {
       const slot = recipe.nextRunAt?.toISOString() ?? now.toISOString();

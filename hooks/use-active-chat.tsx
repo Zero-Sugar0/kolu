@@ -117,7 +117,7 @@ export function ActiveChatProvider({ children }: { children: ReactNode }) {
     revalidateOnFocus: false,
   });
 
-  // A cheap check of the saved message count, once a minute while the tab is
+  // A cheap check of the saved message count, every 3 minutes while the tab is
   // visible. SWR stops it when the tab is hidden or the page is closed. The
   // full history is only fetched when the count goes up (see below).
   const { data: countData } = useSWR<{ count: number }>(
@@ -125,7 +125,7 @@ export function ActiveChatProvider({ children }: { children: ReactNode }) {
       ? null
       : `${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/api/messages/count?chatId=${chatId}`,
     fetcher,
-    { refreshInterval: 60_000, revalidateOnFocus: false }
+    { refreshInterval: 180_000, revalidateOnFocus: false }
   );
 
   const initialMessages: ChatMessage[] = isNewChat

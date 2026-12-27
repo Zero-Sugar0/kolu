@@ -3,7 +3,7 @@ import "server-only";
 import { Client } from "@upstash/qstash";
 import { dailyCheckOrigin } from "@/lib/agent-runs/schedule";
 
-export const RECIPE_TICK_CRON = "*/15 * * * *";
+export const RECIPE_TICK_CRON = "0 * * * *";
 
 function qstash() {
   const token = process.env.QSTASH_TOKEN;

@@ -2,8 +2,8 @@ import { auth } from "@/app/(auth)/auth";
 import { getPlan } from "@/lib/business/store";
 import { getMission, listMissionEvents } from "@/lib/missions/store";
 
-// The live state a mission card in the chat shows. Owner only: a mission the owner does not own
-// is reported as not found.
+// The state a finished mission card in the chat shows. Owner only: a mission the owner does not own
+// is reported as not found. The chat card loads this once and does not poll.
 export async function GET(
   _request: Request,
   { params }: { params: Promise<{ id: string }> }

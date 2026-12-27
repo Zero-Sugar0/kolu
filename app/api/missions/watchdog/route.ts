@@ -2,7 +2,7 @@ import { verifySignatureAppRouter } from "@upstash/qstash/nextjs";
 import { requeueStaleTriggerEvents } from "@/lib/agent-events/service";
 import { runMissionWatchdog } from "@/lib/missions/watchdog";
 
-// Called every 15 minutes by QStash. verifySignatureAppRouter rejects any request whose
+// Called hourly by QStash. verifySignatureAppRouter rejects any request whose
 // signature does not match. The same tick also re-queues agent events that
 // stopped moving, so a lost event is retried within the hour.
 export const maxDuration = 300;
