@@ -15,6 +15,7 @@ import { normalizeQuestionnaireInput } from "@/lib/ai/questionnaire-normalize";
 import { getAppsAgentTools } from "@/lib/ai/tools/apps";
 import type { ChatMessage } from "@/lib/types";
 import { createChatChunkTransform } from "@/lib/workflows/chat-chunks";
+import { hasPersistableAssistantParts } from "@/lib/workflows/reply-parts";
 import { logStepEvent, withStepErrors } from "@/lib/workflows/step-errors";
 import {
   settleToolOutput,
@@ -264,6 +265,21 @@ export async function persistDurableReply(
       type: "text" as const,
     },
   ];
+  const parts = [
+    ...replyParts,
+    ...(args.status !== "completed" && !hasText ? failureParts : []),
+  ];
+
+  // Approval continuations can rebuild to a message that only has stream
+  // status. Saving that leaves a blank bubble, so skip it.
+  if (args.status === "completed" && !hasPersistableAssistantParts(parts)) {
+    logStepEvent("info", "chat.reply.skipped_empty", {
+      chatId: args.chatId,
+      runId: args.runId,
+      status: args.status,
+    });
+    return;
+  }
 
   logStepEvent("info", "chat.reply.saved", {
     chatId: args.chatId,
@@ -278,8 +294,7 @@ export async function persistDurableReply(
       createdAt: new Date(),
       id: args.messageId,
       parts: [
-        ...replyParts,
-        ...(args.status !== "completed" && !hasText ? failureParts : []),
+        ...parts,
         {
           data: { status: args.status },
           id: `stream-status-${args.messageId}`,

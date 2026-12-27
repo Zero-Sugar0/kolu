@@ -26,6 +26,7 @@ One-time and recurring timers. [`lib/timers/service.ts`](../lib/timers/service.t
 - Step cap: 16
 - A timer that cannot be scheduled is marked failed
 - Without `QSTASH_TOKEN`, timers return an error and are not scheduled
+- `timerSet` is idempotent even when the model omits `idempotencyKey`. A second call for the same user, chat, label, payload, and fire time within three minutes reuses the scheduled reminder.
 
 ## Daily check and proactive check-ins
 

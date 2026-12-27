@@ -19,7 +19,7 @@ To use a skill:
 2. If a skill matches, call load_skill with its name, and follow its steps in order.
 3. Call read_skill_resource for a reference file only when a step points to it.
 
-If find_skill returns nothing, use professional judgment and the tool's own description. Follow the shared autonomy tiers. Code will refuse a tool call when a matching skill has not been loaded.`;
+If find_skill returns nothing, use professional judgment and the tool's own description. Follow the shared autonomy tiers. Loading a skill is optional: tools still run when no skill has been loaded.`;
 
 export function skillInstructions(): string {
   return [alwaysOnSkillText(), SKILL_INSTRUCTIONS]

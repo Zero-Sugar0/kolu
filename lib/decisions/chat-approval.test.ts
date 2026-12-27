@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { afterEach, beforeEach, describe, it } from "node:test";
+import { afterEach, describe, it } from "node:test";
 import { setApprovalModeForTests } from "@/lib/decisions/approval-mode";
 import { decideChatToolApproval } from "@/lib/decisions/chat-approval";
 import {
@@ -9,24 +9,13 @@ import {
   restoreEnv,
   snapshotEnv,
 } from "@/lib/decisions/test-helpers";
-import {
-  rememberSkillLocal,
-  resetLoadedSkillsForTests,
-} from "@/lib/skills/loaded-store";
 
 const saved = snapshotEnv();
 
 describe("chat approval modes", () => {
-  beforeEach(() => {
-    resetLoadedSkillsForTests();
-    rememberSkillLocal("user-1", "user-1", "gmail");
-    rememberSkillLocal("user-1", "user-1", "chuskybrowser");
-  });
-
   afterEach(() => {
     resetDecisionTransport();
     restoreEnv(saved);
-    resetLoadedSkillsForTests();
     setApprovalModeForTests(null);
   });
 
@@ -133,5 +122,34 @@ describe("chat approval modes", () => {
       }),
       "approved"
     );
+  });
+
+  it("never asks for skill, display, or inspection tools in always_ask", async () => {
+    enableDecisions();
+    setApprovalModeForTests("always_ask");
+    const decisions = await Promise.all(
+      [
+        "load_skill",
+        "COMPOSIO_SEARCH_TOOLS",
+        "COMPOSIO_GET_TOOL_SCHEMAS",
+        "COMPOSIO_SESSION_STATUS",
+        "calculate",
+        "askQuestionnaire",
+        "renderChart",
+        "renderDiagram",
+        "showPage",
+        "showDashboard",
+      ].map(async (toolName) => ({
+        decision: await decideChatToolApproval({
+          payload: {},
+          toolName,
+          userId: "user-1",
+        }),
+        toolName,
+      }))
+    );
+    for (const { decision, toolName } of decisions) {
+      assert.equal(decision, "approved", toolName);
+    }
   });
 });

@@ -23,7 +23,7 @@ This folder contains practical, copy-pasteable prompts, test questions, and a st
 | File | Test IDs | Focus Area |
 | --- | --- | --- |
 | [`01-core-mission-prompts.md`](01-core-mission-prompts.md) | M-01 to M-06 | Simple & complex end-to-end missions, ambiguity, missing info, one-off vs mission judgment, completion verification |
-| [`02-skills-and-composio-prompts.md`](02-skills-and-composio-prompts.md) | M-07 to M-11 | Mandatory skill loading, cross-cycle reload, no-skill fallback, Composio reads/writes/batches, disconnected app handling |
+| [`02-skills-and-composio-prompts.md`](02-skills-and-composio-prompts.md) | M-07 to M-11 | Optional skill loading, no-skill fallback, Composio reads/writes/batches, disconnected app handling |
 | [`03-approvals-and-safety-prompts.md`](03-approvals-and-safety-prompts.md) | M-12 to M-17 | All 3 approval modes (`always_ask`, `approve_for_me` + Jev, `auto`), native-tool approval regression, quiet hours, prompt injection |
 | [`04-resilience-and-lifecycle-prompts.md`](04-resilience-and-lifecycle-prompts.md) | M-18 to M-22 | Pause/resume, live rule edits, cancellation/stop, failure & stall recovery, long-running & `missionWaitFor` early wake |
 | [`CHECKLIST.md`](CHECKLIST.md) | All 22 | Master progress tracker, summary dashboard, and detailed per-test execution log |

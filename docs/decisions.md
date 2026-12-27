@@ -203,7 +203,7 @@ The API requires a session. `GET` and `PATCH` return `{ approvalMode, decisionsE
 
 ### Where the mode is enforced
 
-**Chat tool approvals.** When decisions are off, [`chat-approval.ts`](../lib/decisions/chat-approval.ts) still waits only for Chusky purchase tools and `callPlace`. When decisions are on, every tool on the turn is listed and `decideChatToolApproval` classifies it. Reads and drafts run. Mutating tools, including Composio sends and `COMPOSIO_MULTI_EXECUTE_TOOL`, follow the owner's mode. The approval check receives the current user request, and falls back to the latest saved user message for that chat, so `approve_for_me` can ask Jev whether the action matches the request. If a relevant skill is not loaded yet, the approval step returns `approved` so execute can return `skill_required` instead of asking the owner to approve an action that cannot run.
+**Chat tool approvals.** When decisions are off, [`chat-approval.ts`](../lib/decisions/chat-approval.ts) still waits only for Chusky purchase tools and `callPlace`. When decisions are on, every tool on the turn is listed and `decideChatToolApproval` classifies it. Reads, drafts, skill tools, display tools, and internal inspection tools run without an Allow card. Mutating tools, including Composio sends and `COMPOSIO_MULTI_EXECUTE_TOOL`, follow the owner's mode. The approval check receives the current user request, and falls back to the latest saved user message for that chat, so `approve_for_me` can ask Jev whether the action matches the request.
 
 Durable chat uses `durableToolApprovalRules` with the turn's tool names and the latest user text.
 

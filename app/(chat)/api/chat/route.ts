@@ -95,6 +95,7 @@ import {
   durableChatMaxSteps,
   isDurableChatEnabled,
 } from "@/lib/workflows/durable-flag";
+import { hasPersistableAssistantParts } from "@/lib/workflows/reply-parts";
 import { DURABLE_RUN_HEADER } from "@/lib/workflows/resumable-stream";
 import { bridgeToolManifest } from "@/lib/workflows/tool-bridge";
 import { resolveToolManifestStep } from "@/lib/workflows/tool-steps";
@@ -913,13 +914,24 @@ export async function POST(request: Request) {
 
         await Promise.all(
           messagesToPersist.map(async (finishedMessage) => {
+            const parts = getPersistedParts(finishedMessage);
+            // Approval continuations can finish with only stream status.
+            // Saving that message leaves a blank bubble after refresh.
+            if (
+              finishedMessage.role === "assistant" &&
+              finalStatus === "completed" &&
+              !modelErrorMessage &&
+              !hasPersistableAssistantParts(parts)
+            ) {
+              return;
+            }
             await upsertMessage({
               message: {
                 attachments: [],
                 chatId: id,
                 createdAt: new Date(),
                 id: finishedMessage.id,
-                parts: getPersistedParts(finishedMessage),
+                parts,
                 role: finishedMessage.role,
               },
             });

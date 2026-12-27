@@ -4,6 +4,14 @@ import { join } from "node:path";
 import { describe, it } from "node:test";
 import { isApprovalExpired, toolApprovalRules } from "@/lib/ai/tool-approvals";
 import { chuskyApprovalRules } from "@/lib/ai/tools/chuskybrowser/approval-rules";
+import { setApprovalModeForTests } from "@/lib/decisions/approval-mode";
+import { decideChatToolApproval } from "@/lib/decisions/chat-approval";
+import {
+  enableDecisions,
+  restoreEnv,
+  snapshotEnv,
+} from "@/lib/decisions/test-helpers";
+import { classifyBackgroundTool } from "@/lib/policy/classify";
 
 describe("toolApprovalRules", () => {
   it("makes every outbound call wait for the owner, whatever the input", () => {
@@ -42,6 +50,77 @@ describe("approval wiring", () => {
       assert.doesNotMatch(source, /toolApproval:\s*chuskyApprovalRules/);
     });
   }
+});
+
+describe("read-only chat tools never ask in always_ask", () => {
+  const saved = snapshotEnv();
+
+  it("classifies skill, display, and inspection tools as research", () => {
+    for (const name of [
+      "load_skill",
+      "find_skill",
+      "list_skills",
+      "read_skill_resource",
+      "calculate",
+      "askQuestionnaire",
+      "renderChart",
+      "renderDiagram",
+      "showPage",
+      "showDashboard",
+      "autopilotStatus",
+      "forgeCapabilities",
+      "forgeResources",
+      "COMPOSIO_SESSION_STATUS",
+      "COMPOSIO_SEARCH_TOOLS",
+      "COMPOSIO_GET_TOOL_SCHEMAS",
+    ]) {
+      assert.equal(classifyBackgroundTool(name, {}), "research", name);
+    }
+    assert.equal(
+      classifyBackgroundTool("GMAIL_SEND_EMAIL", { to: "a@b.co" }),
+      "send_outreach"
+    );
+    assert.equal(classifyBackgroundTool("callPlace", {}), "place_call");
+  });
+
+  it("does not ask for those tools when the owner always asks", async () => {
+    enableDecisions();
+    setApprovalModeForTests("always_ask");
+    try {
+      const decisions = await Promise.all(
+        [
+          "load_skill",
+          "COMPOSIO_SEARCH_TOOLS",
+          "calculate",
+          "askQuestionnaire",
+          "renderChart",
+          "showPage",
+          "forgeCapabilities",
+        ].map(async (toolName) => ({
+          decision: await decideChatToolApproval({
+            payload: {},
+            toolName,
+            userId: "user-1",
+          }),
+          toolName,
+        }))
+      );
+      for (const { decision, toolName } of decisions) {
+        assert.equal(decision, "approved", toolName);
+      }
+      assert.equal(
+        await decideChatToolApproval({
+          payload: { to: "a@b.co" },
+          toolName: "GMAIL_SEND_EMAIL",
+          userId: "user-1",
+        }),
+        "user-approval"
+      );
+    } finally {
+      restoreEnv(saved);
+      setApprovalModeForTests(null);
+    }
+  });
 });
 
 describe("isApprovalExpired", () => {

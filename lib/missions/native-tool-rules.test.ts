@@ -36,4 +36,29 @@ describe("classifyNativeTool", () => {
     assert.equal(classifyNativeTool("reachDiscover"), "research");
     assert.equal(classifyNativeTool("reachRun"), "commit_terms");
   });
+
+  it("treats skill, display, and inspection tools as research", () => {
+    for (const name of [
+      "load_skill",
+      "find_skill",
+      "list_skills",
+      "read_skill_resource",
+      "calculate",
+      "askQuestionnaire",
+      "renderChart",
+      "renderDiagram",
+      "showPage",
+      "showDashboard",
+      "autopilotStatus",
+      "forgeCapabilities",
+      "forgeResources",
+      "COMPOSIO_SESSION_STATUS",
+      "COMPOSIO_SEARCH_TOOLS",
+      "COMPOSIO_GET_TOOL_SCHEMAS",
+      "convertTimeZone",
+      "findTools",
+    ]) {
+      assert.equal(classifyNativeTool(name), "research", name);
+    }
+  });
 });
