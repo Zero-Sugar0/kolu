@@ -1,6 +1,6 @@
 // How a mission's native tools are gated. Pure, so the mapping is testable.
-// Anything not listed uses the name-based rules, which ask the owner first, so a
-// new tool that touches the owner's world is never run unseen by accident.
+// Unknown names use the name-based rules. Only payments, deletions, calls, and
+// meeting joins wait for the owner.
 import { classifyToolName, type MissionAction } from "@/lib/missions/rules";
 
 // Tools that act on the outside world, classified by what they do.

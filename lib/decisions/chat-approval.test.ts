@@ -39,7 +39,7 @@ describe("chat approval modes", () => {
     );
   });
 
-  it("asks before a Composio send in the default always_ask mode", async () => {
+  it("lets a Composio send run in the default always_ask mode", async () => {
     enableDecisions();
     mockDecisionTransport(() => ({
       answers: [{ name: "injection", probability: 0.01, type: "predicate" }],
@@ -50,12 +50,28 @@ describe("chat approval modes", () => {
         toolName: "GMAIL_SEND_EMAIL",
         userId: "user-1",
       }),
+      "approved"
+    );
+  });
+
+  it("asks before a payment in the default always_ask mode", async () => {
+    enableDecisions();
+    mockDecisionTransport(() => ({
+      answers: [{ name: "injection", probability: 0.01, type: "predicate" }],
+    }));
+    assert.equal(
+      await decideChatToolApproval({
+        payload: { amount: 20 },
+        toolName: "STRIPE_CREATE_REFUND",
+        userId: "user-1",
+      }),
       "user-approval"
     );
   });
 
   it("gives Jev the user request when approving for the owner", async () => {
     enableDecisions();
+    setApprovalModeForTests("approve_for_me");
     const transport = mockDecisionTransport((body) => {
       const { questions } = body as { questions: { name: string }[] };
       if (questions.some((question) => question.name === "injection")) {
@@ -74,14 +90,14 @@ describe("chat approval modes", () => {
       };
     });
     await decideChatToolApproval({
-      payload: { to: "a@b.co" },
-      toolName: "GMAIL_SEND_EMAIL",
+      payload: { amount: 20 },
+      toolName: "STRIPE_CREATE_REFUND",
       userId: "user-1",
-      userRequest: "send the invoice to a@b.co",
+      userRequest: "refund the order",
     });
     assert.ok(
       transport.calls.some((call) =>
-        JSON.stringify(call.body).includes("send the invoice to a@b.co")
+        JSON.stringify(call.body).includes("refund the order")
       )
     );
   });

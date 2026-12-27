@@ -50,11 +50,11 @@ Approvals still wait one at a time, using the original workflow step names, so a
 
 ### Approval mode
 
-When decisions are on, `User.approvalMode` is the only approval source of truth: `always_ask`, `approve_for_me`, or `auto`. Per-mission `autoApprove` is used only when decisions are off. The daily check stays read-only in every mode.
+When decisions are on, `User.approvalMode` is the only approval source of truth: `always_ask`, `approve_for_me`, or `auto`. Only payments, deletions, phone calls, and meeting joins follow that mode. Sends and other ordinary writes run. Per-mission `autoApprove` is used only when decisions are off. The daily check stays read-only in every mode.
 
 ### Skills
 
-Every agent still loads a matching skill before acting. If no skill matches, professional judgment is allowed. Internal mission-control tools covered by the mission operator skill are exempt: `missionDone`, `missionNote`, `missionPlan`, `missionWaitFor`, and `readMissionReference`.
+Skill loading is optional. If no skill matches, professional judgment is allowed. A missing skill never blocks a tool.
 
 ### Untrusted text
 

@@ -10,7 +10,7 @@ Guests can use document tools and `getWeather` only.
 
 ## Chat approvals
 
-When decisions are off, purchases and outbound calls wait for the owner. When decisions are on, every mutating chat tool, including Composio, follows the owner's approval mode. Skill tools, `calculate`, questionnaires, charts, diagrams, pages, dashboards, and Composio search or schema lookups are research and never show an Allow card. The chat approval check also sends the current user request to Jev:
+When decisions are off, purchases and outbound calls wait for the owner. When decisions are on, only payments, deletions, phone calls, and meeting joins follow the owner's approval mode. Sends, timers, memory, documents, catalog calls, and Composio search or schema lookups run without an Allow card. The chat approval check also sends the current user request to Jev:
 
 - `chusky_buy` when `confirm === true`
 - `chusky_pay_arm`

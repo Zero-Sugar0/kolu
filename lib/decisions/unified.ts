@@ -6,8 +6,15 @@ import { resolveUserRequest } from "@/lib/decisions/request-context";
 import type { MissionAction } from "@/lib/missions/rules";
 import { classifyBackgroundTool } from "@/lib/policy/classify";
 
+const APPROVAL_ACTIONS = new Set<MissionAction>([
+  "delete",
+  "join_meeting",
+  "pay",
+  "place_call",
+]);
+
 export function actionNeedsApprovalMode(action: MissionAction): boolean {
-  return action !== "research" && action !== "draft";
+  return APPROVAL_ACTIONS.has(action);
 }
 
 // Single source of truth for the three approval modes. When decisions are off,
@@ -44,7 +51,10 @@ export async function unifiedApprovalDecision(input: {
     });
     return held
       ? { allow: false, reason: "Prompt-injection guard held this action." }
-      : { allow: true, reason: "Read or draft." };
+      : {
+          allow: true,
+          reason: "Not a payment, deletion, call, or meeting join.",
+        };
   }
 
   if (!isDecisionsEnabled()) {

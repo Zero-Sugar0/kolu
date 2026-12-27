@@ -71,8 +71,8 @@ Every call goes through a gate:
 | read (GET, LIST, FIND, SEARCH, …) | research | Runs now |
 | deletion (DELETE, REMOVE, DESTROY, TRASH, …) | delete | Follows the owner's approval mode when decisions are on. When decisions are off, always asks |
 | payment-like (PAY, CHARGE, TRANSFER, PURCHASE, REFUND, …) | pay | Follows the owner's approval mode when decisions are on. When decisions are off, always asks |
-| outbound (SEND, REPLY, EMAIL, INVITE, BOOK, …) | send_outreach | Follows the owner's approval mode when decisions are on. When decisions are off, asks unless the mission turned auto-approve on |
-| any other write (including batch tools) | commit_terms | Same as outbound |
+| outbound (SEND, REPLY, EMAIL, INVITE, BOOK, …) | send_outreach | Runs. Sends are not approval-gated |
+| any other write (including batch tools) | draft | Runs unless an inner tool is a payment, deletion, call, or meeting join |
 
 Batch tools (names containing MULTI_EXECUTE, EXECUTE_TOOL or BATCH) are judged by the
 tool slugs in their input, so a deletion or payment inside a batch still asks.
@@ -125,8 +125,7 @@ Quiet hours are checked in the owner's time zone. A window can cross midnight
 
 | Class | Actions | Behaviour |
 |---|---|---|
-| auto | research, draft | Done and logged, unless the injection guard holds them |
-| ask | send_outreach, send_followup, book_meeting, commit_terms | When decisions are on, follows the owner's approval mode. When decisions are off, asks unless the mission turned auto-approve on |
+| auto | research, draft, send_outreach, send_followup, book_meeting, commit_terms, knowledge_update | Done and logged, unless the injection guard holds them |
 | confirm | pay, delete, place_call, join_meeting | When decisions are on, follows the owner's approval mode (`approve_for_me` still asks for critical actions). When decisions are off, always waits |
 
 ## Migrations

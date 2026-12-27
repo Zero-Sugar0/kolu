@@ -43,8 +43,8 @@ export async function decideChatToolApproval(input: {
 }
 
 // Chat tools that wait for the owner. When decisions are off, this is the
-// same map as toolApprovalRules. When they are on, every mutating tool is
-// listed by the caller and the three modes decide.
+// same map as toolApprovalRules. When they are on, only payments, deletions,
+// calls, and meeting joins follow the owner's approval mode.
 export function toolApprovalRulesFor(
   userId: string,
   toolNames: string[] = Object.keys(BASE_RULES),
