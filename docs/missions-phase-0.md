@@ -12,6 +12,9 @@ stopped at any time.
 - `/missions/[id]` shows the goal, limits, pending approvals, the timeline, and the
   Pause, Resume and Stop controls.
 - In chat: `missionCreate`, `missionList`, `missionPause`, `missionResume`, `missionStop`.
+  Chat shows a mission card only after the mission has finished, with the completion
+  summary. In-progress missions are followed on `/missions/[id]`. The chat card loads
+  once and does not poll.
 
 ## Durable shape (`lib/missions/workflow.ts`)
 

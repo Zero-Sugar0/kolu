@@ -27,7 +27,11 @@ Each model needs a `tier` or chat refuses it. Tiers and credit costs are in [bil
 | `deepseek/deepseek-v4.1-flash-1017` | DeepSeek V4.1 Flash | cheap |
 | `google/gemini-4-argon` | Gemini 4 Argon | premium |
 | `google/gemini-4-carbon` | Gemini 4 Carbon | premium |
-| `google/gemini-4-neon` | Gemini 4 Neon | cheap |
+| `google/gemini-4-neon` | Gemini 4 Neon | premium |
+| `google/gemini-3.8-flash` | Gemini 3.8 Flash | mid |
+| `google/gemini-4-hydrogen` | Gemini 4 Hydrogen | mid |
+| `anthropic/claude-fable-5.2` | Claude Fable 5.2 | frontier |
+| `nvidia/nemotron-3.5-super-vl` | Nemotron 3.5 Super VL | cheap |
 | `google/gemini-helium` | Gemini Helium | mid |
 | `openai/gpt-oss-120b` | GPT OSS 120B | cheap |
 | `openai/gpt-oss-20b` | GPT OSS 20B | cheap |

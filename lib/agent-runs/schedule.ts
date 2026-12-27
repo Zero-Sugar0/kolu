@@ -2,9 +2,9 @@ import "server-only";
 
 import { Client } from "@upstash/qstash";
 
-// The check-in scheduler ticks every 15 minutes, so a time the owner picks on the quarter hour
-// runs within 15 minutes of that time. Each owner is due only at their own chosen times.
-export const DAILY_CHECK_CRON = "*/15 * * * *";
+// The check-in scheduler ticks hourly. A quarter-hour time the owner picks runs on the
+// next hour tick, within the slot grace window. Each owner is due only at their own times.
+export const DAILY_CHECK_CRON = "0 * * * *";
 
 function qstash() {
   const token = process.env.QSTASH_TOKEN;
@@ -52,7 +52,7 @@ export async function ensureDailyCheckSchedule(
   if (found && found.cron === DAILY_CHECK_CRON) {
     return { created: false, scheduleId: found.scheduleId };
   }
-  // A schedule made with the old hourly cron is replaced, so every owner gets the 15-minute tick.
+  // A schedule made with the old 15-minute cron is replaced, so ticks stay hourly.
   if (found) {
     await client.schedules.delete(found.scheduleId);
   }
@@ -82,7 +82,7 @@ export async function ensureDailyCheckFromEnv() {
 }
 
 // Asks QStash to run the check again now, so owners still due are not left
-// until the next hour.
+// until the next hourly tick.
 export async function continueDailyCheck(origin: string) {
   const client = qstash();
   if (!client) {

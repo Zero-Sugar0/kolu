@@ -1,7 +1,7 @@
 import {
   SCHEDULE_OPTIONS,
   type ScheduleOptionId,
-} from "@/lib/recipes/schedule";
+} from "@/lib/recipes/schedule-options";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 

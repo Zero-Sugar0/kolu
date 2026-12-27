@@ -758,7 +758,8 @@ const PurePreviewMessage = ({
     </>
   );
 
-  // A mission's update is a card, not a bubble. Only the latest update for a mission shows it.
+  // A mission's update is a card, not a bubble. Only the latest update for a finished
+  // mission shows it; in-progress missions stay on the mission page.
   const missionUpdate = message.parts.find(
     (part) => (part as { type?: unknown }).type === MISSION_UPDATE_PART
   ) as { missionId?: string; summary?: string } | undefined;

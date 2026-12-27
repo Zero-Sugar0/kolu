@@ -3,8 +3,8 @@ import "server-only";
 import { Client } from "@upstash/qstash";
 import { dailyCheckOrigin } from "@/lib/agent-runs/schedule";
 
-// The watchdog runs every 15 minutes, so a stalled mission is noticed within the hour.
-export const WATCHDOG_CRON = "*/15 * * * *";
+// The watchdog runs hourly, so a stalled mission is noticed within the hour.
+export const WATCHDOG_CRON = "0 * * * *";
 
 export async function ensureWatchdogSchedule(
   origin: string
@@ -17,8 +17,12 @@ export async function ensureWatchdogSchedule(
   const destination = `${origin}/api/missions/watchdog`;
   const existing = await client.schedules.list();
   const found = existing.find((entry) => entry.destination === destination);
-  if (found) {
+  if (found && found.cron === WATCHDOG_CRON) {
     return { created: false, scheduleId: found.scheduleId };
+  }
+  // A schedule made with the old 15-minute cron is replaced, so ticks stay hourly.
+  if (found) {
+    await client.schedules.delete(found.scheduleId);
   }
   const { scheduleId } = await client.schedules.create({
     cron: WATCHDOG_CRON,

@@ -1,5 +1,4 @@
 import { verifySignatureAppRouter } from "@upstash/qstash/nextjs";
-import { ownersToReview, runCheckIn } from "@/lib/agent-runs/daily-check";
 import {
   clearOwnerFailures,
   recordOwnerFailure,
@@ -9,16 +8,18 @@ import {
   isSuspended,
   type OwnerSchedule,
 } from "@/lib/agent-runs/owner-due";
+import { ownersToReview } from "@/lib/agent-runs/owners";
 import {
   continueDailyCheck,
   dailyCheckOrigin,
-  ensureDailyCheckFromEnv,
 } from "@/lib/agent-runs/schedule";
 import { alertOwnerFailure } from "@/lib/recovery/alerts";
 
 // Called hourly by QStash. QStash signs each request; verifySignatureAppRouter rejects
 // anything else. Each owner gets up to three passes, chosen by code checks before any
 // model call: the daily review, a timed check-in, and a digest. Everything starts off.
+// Idle ticks only query who is due. The runner, skills, and model load only when a
+// check-in actually starts. The QStash schedule is registered on startup, not here.
 export const maxDuration = 300;
 const BUDGET_MS = 240_000;
 
@@ -27,6 +28,8 @@ type Owner = OwnerSchedule & {
   proactiveFailedAt: Date | null;
   proactiveFailures: number;
 };
+
+type RunCheckIn = (userId: string, now?: Date) => Promise<boolean>;
 
 // Whether any owner after this point is still due, so a follow-up run is only scheduled
 // when there is work for it.
@@ -51,13 +54,13 @@ async function anyDueAfter(
 }
 
 async function handler(): Promise<Response> {
-  await ensureDailyCheckFromEnv();
   const started = Date.now();
   const now = new Date();
   let afterId: string | undefined;
   let checked = 0;
   let ran = 0;
   let paused = false;
+  let runCheckIn: RunCheckIn | undefined;
 
   while (!paused) {
     // biome-ignore lint/performance/noAwaitInLoops: pages are walked in order
@@ -88,7 +91,10 @@ async function handler(): Promise<Response> {
       checked += 1;
       let clean = true;
       try {
-        // biome-ignore lint/performance/noAwaitInLoops: owners are checked in turn
+        if (!runCheckIn) {
+          // biome-ignore lint/performance/noAwaitInLoops: load the runner once, on first due owner
+          ({ runCheckIn } = await import("@/lib/agent-runs/daily-check"));
+        }
         if (await runCheckIn(owner.id, now)) {
           ran += 1;
         }

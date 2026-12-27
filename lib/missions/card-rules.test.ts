@@ -1,11 +1,10 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
-  CARD_POLL_MS,
   isTerminalMissionStatus,
   latestMissionUpdateIds,
   missionOutcome,
-  missionPollMs,
+  showMissionCardInChat,
 } from "@/lib/missions/card-rules";
 
 describe("latestMissionUpdateIds", () => {
@@ -34,11 +33,20 @@ describe("latestMissionUpdateIds", () => {
 });
 
 describe("mission status", () => {
-  it("treats completed, failed and stopped as finished, and does not poll them", () => {
+  it("treats completed, failed and stopped as finished", () => {
     assert.equal(isTerminalMissionStatus("completed"), true);
     assert.equal(isTerminalMissionStatus("active"), false);
-    assert.equal(missionPollMs("failed"), 0);
-    assert.equal(missionPollMs("waiting"), CARD_POLL_MS);
+    assert.equal(isTerminalMissionStatus("failed"), true);
+    assert.equal(isTerminalMissionStatus("waiting"), false);
+  });
+
+  it("shows a chat card only after the mission has finished", () => {
+    assert.equal(showMissionCardInChat("completed"), true);
+    assert.equal(showMissionCardInChat("failed"), true);
+    assert.equal(showMissionCardInChat("stopped"), true);
+    assert.equal(showMissionCardInChat("active"), false);
+    assert.equal(showMissionCardInChat("waiting"), false);
+    assert.equal(showMissionCardInChat("paused"), false);
   });
 });
 
