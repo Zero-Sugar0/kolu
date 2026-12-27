@@ -2,7 +2,7 @@ import { repairInvalidToolInput } from "@/lib/ai/tool-repair";
 import "server-only";
 
 import { generateText, stepCountIs, type ToolSet } from "ai";
-import { and, asc, eq, gt, isNull } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 import {
   DAILY_CHECK_TOOL_NAMES,
   isDailyCheckTool,
@@ -45,7 +45,6 @@ import { skillInstructions } from "@/lib/skills/catalog";
 import { withSkillGate } from "@/lib/skills/gate";
 
 const DUE_SOON_MS = 24 * 3_600_000;
-const PAGE_SIZE = 100;
 
 const CHECK_INSTRUCTIONS = `You are Yed, the business teammate, reviewing things for the owner. Find what needs the owner's attention, and take the safe steps yourself.
 
@@ -345,28 +344,4 @@ async function reviewOwner(userId: string, now: Date, label: string) {
     replied: text.length > 0,
   });
   return true;
-}
-
-// Owners to look at, one page at a time, with each one's proactive settings and
-// last run times. Guests are skipped. The code checks decide what is due.
-export function ownersToReview(afterId?: string) {
-  return db
-    .select({
-      checkInDays: user.checkInDays,
-      checkInTimes: user.checkInTimes,
-      id: user.id,
-      lastCheckInAt: user.lastCheckInAt,
-      proactiveFailedAt: user.proactiveFailedAt,
-      proactiveFailures: user.proactiveFailures,
-      timeZone: user.timeZone,
-    })
-    .from(user)
-    .where(
-      and(
-        eq(user.isAnonymous, false),
-        ...(afterId ? [gt(user.id, afterId)] : [])
-      )
-    )
-    .orderBy(asc(user.id))
-    .limit(PAGE_SIZE);
 }

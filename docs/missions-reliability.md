@@ -62,7 +62,7 @@ The mission goal and timeline history are framed as untrusted data. Wake notes f
 
 ### Chat
 
-Mission notices are still saved into the originating chat. A chat with no mission card keeps the 60-second count poll. Once a mission card is present, the chat polls every 15 seconds so later notices appear without a reload.
+Mission notices are still saved into the originating chat. The open chat checks the saved message count every 3 minutes, so later notices appear without a reload. Chat shows a mission card only after the mission has finished, with the completion summary and a link to `/missions/[id]`. The chat card loads once and does not poll.
 
 ### Migrations
 

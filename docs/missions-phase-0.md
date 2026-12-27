@@ -12,6 +12,9 @@ paused, resumed, or stopped at any time.
 - `/missions/[id]` shows the goal, limits, pending approvals, the timeline, and the
   Pause, Resume and Stop controls.
 - In chat: `missionCreate`, `missionList`, `missionPause`, `missionResume`, `missionStop`.
+  Chat shows a mission card only after the mission has finished, with the completion
+  summary. In-progress missions are followed on `/missions/[id]`. The chat card loads
+  once and does not poll.
 
 ## Durable shape (`lib/missions/workflow.ts`)
 
@@ -113,8 +116,9 @@ Quiet hours are checked in the owner's time zone. A window can cross midnight
   from `/missions` use the model in the `chat-model` cookie.
 - The chat id is stored with the mission. Its start, cycle summaries, approvals,
   pause, resume, stop, and completion are written into that chat as assistant
-  messages, and also posted to Telegram or Slack when linked. An open chat polls
-  for new saved messages, so mission notices appear without a reload.
+  messages, and also posted to Telegram or Slack when linked. An open chat checks
+  the saved message count every 3 minutes, so mission notices appear without a
+  reload.
 
 ## Action classes
 
