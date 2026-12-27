@@ -1,5 +1,6 @@
 import { verifySignatureAppRouter } from "@upstash/qstash/nextjs";
 import { saveMessages } from "@/lib/db/queries";
+import { settleForgeCall } from "@/lib/forge/ledger";
 import { decidePoll, type PollMessage, type TaskView } from "@/lib/forge/poll";
 import { pollMessageSchema, scheduleForgePoll } from "@/lib/forge/queue";
 import { forgeEnabled, task } from "@/lib/forge/sdk";
@@ -27,9 +28,9 @@ async function postToChat(message: PollMessage, text: string) {
   });
 }
 
-async function readView(callId: string): Promise<TaskView> {
+async function readView(callId: string, userId: string): Promise<TaskView> {
   try {
-    const reply = await task(callId);
+    const reply = await task(callId, userId);
     if (reply.ok && typeof reply.body === "object" && reply.body !== null) {
       return reply.body as TaskView;
     }
@@ -65,7 +66,7 @@ async function handler(request: Request) {
   }
 
   const message = parsed.data;
-  const view = await readView(message.callId);
+  const view = await readView(message.callId, message.userId);
   const decision = decidePoll(view, {
     attempt: message.attempt,
     elapsedSeconds: (Date.now() - message.startedAt) / 1000,
@@ -80,6 +81,7 @@ async function handler(request: Request) {
     return Response.json({ nextPollInSeconds: decision.delaySeconds });
   }
 
+  await settleForgeCall(message.userId, message.callId);
   await postToChat(message, decision.message);
   return Response.json({ outcome: decision.outcome });
 }

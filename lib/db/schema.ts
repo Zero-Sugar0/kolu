@@ -1911,3 +1911,30 @@ export const skillLoad = pgTable(
 );
 
 export type SkillLoad = InferSelectModel<typeof skillLoad>;
+
+// One billed Forge call. The unique call id makes a Treg idempotent replay and
+// an async settlement apply once. pending stays true until charged_micro is final.
+export const forgeCall = pgTable(
+  "ForgeCall",
+  {
+    billedCustomerUsd: real("billedCustomerUsd").notNull().default(0),
+    billedProviderUsd: real("billedProviderUsd").notNull().default(0),
+    callId: varchar("callId", { length: 120 }).primaryKey().notNull(),
+    createdAt: timestamp("createdAt", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    overage: boolean("overage").notNull().default(false),
+    pending: boolean("pending").notNull().default(false),
+    settled: boolean("settled").notNull().default(false),
+    updatedAt: timestamp("updatedAt", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    usageEventId: uuid("usageEventId"),
+    userId: uuid("userId")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+  },
+  (table) => [index("ForgeCall_userId_idx").on(table.userId)]
+);
+
+export type ForgeCall = InferSelectModel<typeof forgeCall>;

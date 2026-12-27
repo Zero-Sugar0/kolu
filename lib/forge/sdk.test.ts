@@ -4,6 +4,7 @@ import type { AddressInfo } from "node:net";
 import { after, before, describe, it } from "node:test";
 import {
   call,
+  callResult,
   catalogSearch,
   checkToolId,
   clip,
@@ -150,6 +151,7 @@ describe("HTTP requests", () => {
     assert.equal(request.headers["x-treg-token"], "test-token");
     assert.equal(request.headers["x-treg-route-verify"], "true");
     assert.equal(request.headers["x-treg-route-max-cost"], "0.5000");
+    assert.equal(request.headers["x-treg-meta"], undefined);
     assert.deepEqual(JSON.parse(request.body), {
       domain: "acme.com",
       full_name: "Jane Smith",
@@ -189,6 +191,62 @@ describe("HTTP requests", () => {
     assert.match(request.url ?? "", /q=backlinks/);
     assert.match(request.url ?? "", /added_within_days=30/);
     assert.equal(request.body, "");
+  });
+
+  it("tags the owner, route, free option and live refresh on a call", async () => {
+    seen = [];
+    nextResponse = {
+      body: { output: {} },
+      headers: {
+        "X-Treg-Cache": "hit",
+        "X-Treg-Call-Id": "call_2",
+        "X-Treg-Cost-Micro": "0",
+        "X-Treg-Idempotent-Replay": "true",
+        "X-Treg-Original-Cost-Micro": "2500",
+        "X-Treg-Result-State": "empty",
+        "X-Treg-Served-Via": "own-key-fallback",
+      },
+      status: 200,
+    };
+    const reply = await call("treg.people.email.find", {
+      body: { domain: "acme.com", full_name: "Jane Smith" },
+      dailyFree: true,
+      liveRefresh: true,
+      maxCostUsd: 0.25,
+      route: "flash",
+      userId: "user-123",
+    });
+    const [request] = seen;
+    assert.equal(request.url, "/call/treg.people.email.find:flash:free");
+    assert.equal(request.headers["x-treg-meta"], "customer=user-123");
+    assert.equal(request.headers["x-treg-route"], "flash");
+    assert.equal(request.headers["cache-control"], "no-cache");
+    assert.equal(request.headers["x-treg-route-max-cost"], "0.2500");
+    assert.equal(reply.replayed, true);
+    assert.equal(reply.costUsd, 0);
+    assert.equal(reply.originalCostUsd, 0.0025);
+    assert.equal(reply.resultState, "empty");
+    assert.equal(reply.servedVia, "own-key-fallback");
+    assert.equal(reply.cacheHit, true);
+  });
+
+  it("reads a stored result with paging and projection query parameters", async () => {
+    seen = [];
+    nextResponse = { body: { stored: true }, status: 200 };
+    await callResult("call_9", {
+      fields: ["items[].name"],
+      maxChars: 100,
+      maxItems: 5,
+      offset: 20,
+      userId: "user-123",
+    });
+    const [request] = seen;
+    assert.match(request.url ?? "", /^\/calls\/call_9\/result\?/);
+    assert.match(request.url ?? "", /offset=20/);
+    assert.match(request.url ?? "", /max_chars=100/);
+    assert.match(request.url ?? "", /limit=100/);
+    assert.match(request.url ?? "", /max_items=5/);
+    assert.match(request.url ?? "", /fields=items/);
   });
 
   it("polls a task at its own path", async () => {

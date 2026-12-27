@@ -53,6 +53,8 @@ Lead and enrichment departments spend catalog credit. Neither catalog is a separ
 
 Forge tools: `lib/ai/tools/forge.ts`, `lib/ai/tools/forge-routed.ts`. Reach tools: `lib/ai/tools/reach.ts`. Research agents do not receive these tools.
 
+Forge talks to Treg at `FORGE_BASE_URL` (default `https://treg.to`) with `FORGE_API_KEY` and optional `FORGE_ORG`. The server tags every call with `X-Treg-Meta: customer=<userId>`. Catalog search and get show the owner price, twice Treg's charge (`FORGE_MARKUP = 2`). `maxCostUsd` is that owner price; the provider ceiling sent to Treg is half of it. An idempotent replay bills the original charge only when that call was not already billed. Slow jobs reserve on the first call and settle later from `GET /calls/{callId}` `charged_micro`. `forgeCallResult` can page a stored answer, and `forgeResources` lists team provider objects without returning keys or wallet details.
+
 Reach talks to `https://api.monid.ai` with `REACH_API_KEY`. Discover uses `POST /v1/discover/endpoints` and falls back to the older `POST /v1/discover` if that route is missing. A run sends composite input (`body`, `queryParams`, `pathParams`), a provider-side `maxCost`, and an idempotency key. Async runs are polled briefly, then `reachRunStatus` continues. A run that is still going keeps its catalog-credit hold until `reachRunStatus` or `reachStopRun` sees the terminal `cost`, then the owner is billed once at 2×. The same `runId` or `idempotencyKey` is never charged twice. `reachListRuns` finds a lost run and shows the owner's price and cost. `reachStopRun` stops a run only when the catalog marks it stoppable. The agent never sees the catalog wallet.
 
 ## Browser tools

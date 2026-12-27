@@ -58,6 +58,7 @@ const CATALOG = [
   "forgeGet",
   "forgeCall",
   "forgeCallResult",
+  "forgeResources",
   "forgeWatchTask",
   "forgeTaskStatus",
   "reachDiscover",

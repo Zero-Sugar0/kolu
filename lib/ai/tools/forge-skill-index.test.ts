@@ -31,5 +31,7 @@ describe("the agent's catalog has the Forge typed-tool section", () => {
       forge.body.includes("`searchRedditPosts`"),
       "newest tool missing from the catalog"
     );
+    assert.equal(forge.body.includes("0% markup"), false);
+    assert.ok(forge.body.includes("owner's price"));
   });
 });

@@ -39,7 +39,14 @@ export type CatalogRunResult<T> = {
 };
 
 export type CatalogCredit<T> =
-  | { costUsd: number; hold?: CatalogHold; ok: true; value: T }
+  | {
+      costUsd: number;
+      hold?: CatalogHold;
+      ok: true;
+      overage: boolean;
+      usageEventId: string | null;
+      value: T;
+    }
   | { ok: false; error: string };
 
 function monthStart(now: Date = new Date()) {
@@ -107,12 +114,20 @@ export async function withCatalogCredit<T>(
         userId,
       },
       ok: true,
+      overage: false,
+      usageEventId: reserved.id,
       value: outcome.value,
     };
   }
   const costUsd = pricing.chargeUsd(outcome.providerCostUsd);
   await settleReservation(reserved.id, costUsd);
-  return { costUsd, ok: true, value: outcome.value };
+  return {
+    costUsd,
+    ok: true,
+    overage: false,
+    usageEventId: costUsd > 0 ? reserved.id : null,
+    value: outcome.value,
+  };
 }
 
 // Settles a reservation that was left open for an async catalog run. A second
@@ -228,6 +243,8 @@ async function runCatalogOverage<T>(
         userId,
       },
       ok: true,
+      overage: true,
+      usageEventId: null,
       value: outcome.value,
     };
   }
@@ -236,11 +253,11 @@ async function runCatalogOverage<T>(
     outcome.providerCostUsd !== null && outcome.providerCostUsd > 0
       ? pricing.chargeUsd(outcome.providerCostUsd)
       : 0;
+  let usageEventId: string | null = null;
   if (costUsd > 0) {
-    await recordUsage({
+    usageEventId = await recordCatalogUsage({
       costUsd,
       kind: "catalog_overage",
-      quantity: 1,
       userId,
     });
     await reportOverageCents({
@@ -250,5 +267,28 @@ async function runCatalogOverage<T>(
       userId,
     });
   }
-  return { costUsd, ok: true, value: outcome.value };
+  return {
+    costUsd,
+    ok: true,
+    overage: costUsd > 0,
+    usageEventId,
+    value: outcome.value,
+  };
+}
+
+async function recordCatalogUsage(input: {
+  costUsd: number;
+  kind: "catalog_call" | "catalog_overage";
+  userId: string;
+}): Promise<string | null> {
+  const [row] = await db
+    .insert(usageEvent)
+    .values({
+      costUsd: input.costUsd,
+      kind: input.kind,
+      quantity: 1,
+      userId: input.userId,
+    })
+    .returning({ id: usageEvent.id });
+  return row?.id ?? null;
 }

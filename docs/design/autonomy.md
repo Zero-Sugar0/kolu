@@ -15,7 +15,7 @@ The main agent hands work to a department with `delegate`. A manager can hand a 
 | Communication | Places a named call. Joins a meeting and talks live | Invents a number or a meeting link. Promises a price it was not given |
 | Sales, marketing, support | Additional department fleets in `lib/ai/subagents/departments.ts` | Tools outside that department's pool |
 
-Forge and Reach bill included credits. Reach is 4,300+ endpoints. Forge chooses the provider and falls back. Neither is a subscription the owner buys beside Yed. The cost cap on a catalog call (default $0.50, hard max $5) is the spend guard. The department does not ask before a lookup inside that cap.
+Forge and Reach bill included credits at twice the catalog charge. Reach is 4,300+ endpoints. Forge chooses the provider and falls back. Neither is a subscription the owner buys beside Yed. The cost cap on a catalog call (default $0.50 owner price, hard max $5) is the spend guard. The department does not ask before a lookup inside that cap.
 
 Composio stays on the main agent. It searches the app catalog and runs the action. Departments do not each grow a second copy of every app.
 

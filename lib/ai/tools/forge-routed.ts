@@ -1,7 +1,8 @@
 import { type ToolSet, tool } from "ai";
 import { z } from "zod";
-import { call, clip, type Reply } from "@/lib/forge/sdk";
-import { withCatalogCredit } from "@/lib/usage/catalog-credit";
+import { withForgeCharge } from "@/lib/forge/charge";
+import { downloadsOf } from "@/lib/forge/result";
+import { call, clip, publicErrorBody, type Reply } from "@/lib/forge/sdk";
 
 // Typed tools for the gateway's routed capabilities. Each one mirrors a contract
 // in the gateway's catalog: its identity groups (which fields name the subject),
@@ -698,12 +699,22 @@ function fieldSchema(field: Field) {
 
 function describeFailure(body: unknown): string {
   if (typeof body === "object" && body !== null) {
-    const { detail } = body as { detail?: { message?: string } | string };
-    if (typeof detail === "string") {
-      return detail;
+    const record = body as {
+      detail?: { message?: string } | string;
+      message?: string;
+    };
+    if (typeof record.message === "string") {
+      return record.message;
     }
-    if (detail && typeof detail === "object" && detail.message) {
-      return detail.message;
+    if (typeof record.detail === "string") {
+      return record.detail;
+    }
+    if (
+      record.detail &&
+      typeof record.detail === "object" &&
+      record.detail.message
+    ) {
+      return record.detail.message;
     }
   }
   return typeof body === "string" ? body.slice(0, 500) : "The call failed.";
@@ -713,8 +724,13 @@ function answerOf(reply: Reply) {
   const body = reply.body as { output?: unknown; raw?: unknown } | undefined;
   if (!reply.ok) {
     return {
-      error: describeFailure(reply.body),
+      error: describeFailure(publicErrorBody(reply)),
+      guidance:
+        reply.status === 451
+          ? "This person opted out. Do not retry the same person with another provider."
+          : undefined,
       refusedBy: reply.refusedBy,
+      routedTool: reply.routedTool,
       status: reply.status,
     };
   }
@@ -727,11 +743,19 @@ function answerOf(reply: Reply) {
     };
   }
   return {
+    cacheHit: reply.cacheHit || undefined,
     callId: reply.callId,
+    downloads: downloadsOf(reply.body),
+    optedOutRows: reply.optedOutRows ?? undefined,
     output: body?.output ?? null,
     raw: clip(body?.raw ?? null, 8000),
+    resultState: reply.resultState,
+    routedTool: reply.routedTool,
+    routeVariant: reply.routeVariant,
     servedBy: reply.servedBy,
+    servedVia: reply.servedVia,
     status: reply.status,
+    upstreamFailed: reply.upstreamFailed,
   };
 }
 
@@ -751,6 +775,9 @@ function routeHeaders(
   }
   if (spec.adHashes && input.adHashes === true) {
     headers["X-Treg-Route-Ad-Hashes"] = "true";
+  }
+  if (input.liveRefresh === true) {
+    headers["Cache-Control"] = "no-cache";
   }
   return Object.keys(headers).length ? headers : undefined;
 }
@@ -798,8 +825,22 @@ function buildTool(spec: RoutedSpec, userId: string) {
     .max(MAX_COST_USD)
     .optional()
     .describe(
-      `Most this call may cost in USD. Defaults to $${DEFAULT_MAX_COST_USD.toFixed(2)}.`
+      `Most this call may cost the owner in USD. Defaults to $${DEFAULT_MAX_COST_USD.toFixed(2)}.`
     );
+  shape.route = z
+    .enum(["pro", "flash"])
+    .optional()
+    .describe(
+      "pro is the default checked route. flash is the cheaper rough lookup."
+    );
+  shape.dailyFree = z
+    .boolean()
+    .optional()
+    .describe("Use the catalog's daily free option when the tool offers one.");
+  shape.liveRefresh = z
+    .boolean()
+    .optional()
+    .describe("Force a live call instead of a cached answer.");
 
   const { anyOf } = spec;
   const base = z.object(shape);
@@ -827,15 +868,23 @@ function buildTool(spec: RoutedSpec, userId: string) {
           typeof input.maxCostUsd === "number"
             ? input.maxCostUsd
             : DEFAULT_MAX_COST_USD;
-        const credit = await withCatalogCredit(
+        const credit = await withForgeCharge(
           userId,
           asked,
-          async (providerCapUsd) => {
+          (providerCapUsd) => {
+            const route: "flash" | "pro" | undefined =
+              input.route === "flash" || input.route === "pro"
+                ? input.route
+                : undefined;
             const options = {
+              dailyFree: input.dailyFree === true,
               headers: routeHeaders(spec, input),
+              liveRefresh: input.liveRefresh === true,
               maxCostUsd: providerCapUsd,
+              route,
+              userId,
             };
-            const reply = await call(
+            return call(
               spec.catalogId ?? `treg.${spec.contract}`,
               spec.query
                 ? {
@@ -847,7 +896,6 @@ function buildTool(spec: RoutedSpec, userId: string) {
                   }
                 : { ...options, body }
             );
-            return { providerCostUsd: reply.costUsd, value: reply };
           }
         );
         if (!credit.ok) {
