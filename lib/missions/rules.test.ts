@@ -7,6 +7,7 @@ import {
   classifyToolName,
   DEFAULT_MISSION_RULES,
   isQuietHour,
+  missionApprovalsToken,
   missionApprovalToken,
   missionSignalToken,
   parseMissionRules,
@@ -120,7 +121,25 @@ describe("classifyToolName", () => {
       classifyToolCall("COMPOSIO_MULTI_EXECUTE", {
         tools: [{ tool_slug: "GMAIL_FETCH_EMAILS" }],
       }),
-      "commit_terms"
+      "research"
+    );
+    assert.equal(
+      classifyToolCall("COMPOSIO_MULTI_EXECUTE_TOOL", {
+        tools: [
+          { tool_slug: "NOTION_FETCH_PAGE" },
+          { tool_slug: "LINEAR_LIST_ISSUES" },
+        ],
+      }),
+      "research"
+    );
+    assert.equal(
+      classifyToolCall("COMPOSIO_MULTI_EXECUTE_TOOL", {
+        tools: [
+          { tool_slug: "GMAIL_FETCH_EMAILS" },
+          { tool_slug: "GMAIL_SEND_EMAIL" },
+        ],
+      }),
+      "send_outreach"
     );
   });
 });
@@ -197,8 +216,10 @@ describe("workflow event ids", () => {
     const id = "cfc1f302-d829-46dc-9aa5-10c8df939c23";
     assert.match(missionSignalToken(id), valid);
     assert.match(missionApprovalToken(id), valid);
+    assert.match(missionApprovalsToken(id), valid);
     assert.equal(missionSignalToken(id).includes(":"), false);
     assert.equal(missionApprovalToken(`${id}:retry`).includes(":"), false);
+    assert.equal(missionApprovalsToken(id).includes(":"), false);
   });
 });
 

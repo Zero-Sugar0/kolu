@@ -931,6 +931,35 @@ export const missionActionLog = pgTable(
   (table) => [index("MissionActionLog_missionId_idx").on(table.missionId)]
 );
 
+// One billing claim per mission cycle attempt. The unique key is taken before
+// credits move, so a crash cannot reserve or charge the same attempt twice.
+export const missionCycleBilling = pgTable(
+  "MissionCycleBilling",
+  {
+    attempt: integer("attempt").notNull(),
+    charged: boolean("charged").notNull().default(false),
+    createdAt: timestamp("createdAt", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    cycle: integer("cycle").notNull(),
+    id: uuid("id").primaryKey().notNull().defaultRandom(),
+    missionId: uuid("missionId")
+      .notNull()
+      .references(() => mission.id, { onDelete: "cascade" }),
+    periodStart: timestamp("periodStart", { withTimezone: true }),
+    released: boolean("released").notNull().default(false),
+    reserved: integer("reserved").notNull().default(0),
+    usageRecorded: boolean("usageRecorded").notNull().default(false),
+  },
+  (table) => [
+    uniqueIndex("MissionCycleBilling_mission_cycle_attempt_idx").on(
+      table.missionId,
+      table.cycle,
+      table.attempt
+    ),
+  ]
+);
+
 export const missionEvent = pgTable(
   "MissionEvent",
   {

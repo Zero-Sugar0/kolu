@@ -19,7 +19,7 @@ pnpm db:check      # drizzle-kit check
 pnpm db:studio
 ```
 
-`pnpm build` runs `tsx lib/db/migrate` before `next build`. If `POSTGRES_URL` is unset, the migrator prints a skip and exits 0 so a build without a database can still typecheck. A real deploy needs the URL.
+`pnpm build` runs `tsx lib/db/migrate` before `next build`. If `POSTGRES_URL` is unset, a local build prints a skip and exits 0 so typecheck can still run. On Vercel (`VERCEL=1`) or when `NODE_ENV=production`, a missing `POSTGRES_URL` fails the build so a deploy cannot skip migrations. Set `POSTGRES_URL` in the Vercel build environment.
 
 `pnpm db:migrate` uses `npx tsx lib/db/migrate.ts`. `pnpm build` uses `tsx lib/db/migrate`.
 
@@ -31,10 +31,10 @@ pnpm db:studio
 4. Run `pnpm db:check`.
 5. Apply locally with `pnpm db:migrate`.
 
-The latest migration on this tree is `0071` (`SkillLoad`). `0070_decisions_approval` added `User.approvalMode` and `DecisionLog`. See [decisions.md](decisions.md) and [skills.md](skills.md).
+The latest migration on this tree is `0072` (`MissionCycleBilling`). `0071` added `SkillLoad`. `0070_decisions_approval` added `User.approvalMode` and `DecisionLog`. See [decisions.md](decisions.md) and [skills.md](skills.md).
 
 Mission docs that say "do not run migrations locally" are outdated. Local setup uses `pnpm db:migrate`.
 
 ## Tests
 
-Many unit tests skip database cases when `POSTGRES_URL` is unset. CI can run mission and autopilot database tests when the matching secrets are present. Never point those tests at production.
+Many unit tests skip database cases when `POSTGRES_URL` is unset. CI starts an isolated Postgres service, applies migrations, and runs the database tests. Under the Node test runner, idle database connections close after one second so a suite can exit. Never point those tests at production.

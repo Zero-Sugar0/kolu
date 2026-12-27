@@ -58,14 +58,15 @@ export async function signalMission(
   await client().notify({
     eventData: data,
     eventId: missionSignalToken(missionId),
-    workflowRunId: qstashId(runId),
+    workflowRunId: workflowIdFor(runId),
   });
 }
 
 export async function signalApproval(
   runId: string | null,
   approvalId: string,
-  data: unknown
+  data: unknown,
+  missionId?: string | null
 ) {
   if (!runId) {
     return;
@@ -73,8 +74,15 @@ export async function signalApproval(
   await client().notify({
     eventData: data,
     eventId: missionApprovalToken(approvalId),
-    workflowRunId: qstashId(runId),
+    workflowRunId: workflowIdFor(runId),
   });
+  if (missionId) {
+    await client().notify({
+      eventData: { type: "wake" },
+      eventId: missionSignalToken(missionId),
+      workflowRunId: workflowIdFor(runId),
+    });
+  }
 }
 
 export async function cancelMissionRun(runId: string | null) {

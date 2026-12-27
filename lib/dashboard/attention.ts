@@ -128,7 +128,7 @@ export async function weeklyCallCounts(
   const weekStart = new Date(now.getTime() - WEEK_MS);
   const [row] = await db
     .select({
-      current: sql<number>`count(*) filter (where ${voiceCall.startedAt} >= ${weekStart})::int`,
+      current: sql<number>`count(*) filter (where ${voiceCall.startedAt} >= ${weekStart.toISOString()}::timestamptz)::int`,
       total: sql<number>`count(*)::int`,
     })
     .from(voiceCall)

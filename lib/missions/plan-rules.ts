@@ -40,8 +40,23 @@ export function needsNudge(input: {
   advanced: boolean;
   done: boolean;
   openSteps: number;
+  queuedApprovals?: number;
 }): boolean {
-  return input.openSteps > 0 && !input.advanced && !input.done;
+  return (
+    input.openSteps > 0 &&
+    !input.advanced &&
+    !input.done &&
+    (input.queuedApprovals ?? 0) === 0
+  );
+}
+
+// Waiting for the owner is progress: the action cannot finish until they decide.
+export function cycleMadeProgress(input: {
+  advanced: boolean;
+  done: boolean;
+  queuedApprovals: number;
+}): boolean {
+  return input.advanced || input.done || input.queuedApprovals > 0;
 }
 
 export function nextStallCount(previous: number, advanced: boolean): number {

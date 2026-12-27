@@ -18,6 +18,7 @@ export const SKILL_EXEMPT_TOOLS = new Set([
   "missionDone",
   "missionNote",
   "missionPlan",
+  "missionWaitFor",
   "readMissionReference",
   "read_skill_resource",
 ]);

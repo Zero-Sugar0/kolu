@@ -2,7 +2,6 @@
 
 import type { WorkflowContext } from "@upstash/workflow";
 import { resolveStepBudget } from "@/lib/missions/budget";
-import { minutesUntilRetry } from "@/lib/missions/credit-wait";
 import {
   type ApprovalDecision,
   isTerminal,
@@ -182,7 +181,7 @@ export async function runMission(context: WorkflowContext<MissionPayload>) {
       const waited = await waitForSignal(
         flow,
         missionId,
-        minutesUntilRetry(result.resetsAt, Date.now())
+        result.blockedWaitMinutes ?? 1
       );
       if (waited.type === "stop") {
         return finishStopped(flow, missionId, waited.reason);
@@ -191,6 +190,8 @@ export async function runMission(context: WorkflowContext<MissionPayload>) {
     }
 
     // Approvals queued this cycle are settled first, even if the goal is done.
+    // Step names stay the same as earlier runs so a mission waiting across a
+    // deployment keeps its place and does not send an action twice.
     for (const approvalId of result.approvalIds) {
       await handleApproval(flow, missionId, approvalId);
     }
