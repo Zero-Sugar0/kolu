@@ -1,4 +1,9 @@
+import { resolveJoinAt } from "@/lib/meetings/join-at";
 import type { MeetingModelId, MeetingVoiceId } from "@/lib/meetings/options";
+import {
+  automaticVideoOutput,
+  webpageOutput,
+} from "@/lib/meetings/output-media";
 import type { ServerFunction } from "@/lib/meetings/think-function-config";
 
 export type CreateMeetingOptions = {
@@ -9,6 +14,11 @@ export type CreateMeetingOptions = {
   meetingContext?: string;
   agentId?: string | null;
   greeting?: string;
+  cameraJpegB64?: string;
+  cameraPageUrl?: string;
+  inspectScreen?: boolean;
+  joinAt?: string;
+  screensharePageUrl?: string;
 };
 
 export type MeetingTools = {
@@ -96,16 +106,31 @@ export function automaticLeaveConfig(): Record<string, unknown> {
   };
 }
 
+export function videoWebsocketUrl(publicUrl: string): string {
+  const url = new URL(publicUrl);
+  url.protocol = url.protocol === "http:" ? "ws:" : "wss:";
+  url.pathname = "/api/webhooks/recall/video";
+  url.search = "";
+  return url.toString().replace(/\/$/, "");
+}
+
 export function buildCreateBotPayload(
   options: CreateMeetingOptions,
   publicUrl: string,
   tools: MeetingTools,
   extras: {
+    joinAt?: string;
+    now?: Date;
     thinkLiveProvider: unknown;
     thinkProvider: unknown;
+    videoWebsocketUrl?: string | null;
   }
 ): Record<string, unknown> {
+  const join = extras.joinAt
+    ? { iso: extras.joinAt, scheduled: true }
+    : resolveJoinAt(options.joinAt, extras.now);
   const recordingConfig: Record<string, unknown> = {
+    audio_mixed_mp3: {},
     include_bot_in_recording: { audio: true },
     realtime_endpoints: [
       {
@@ -126,7 +151,68 @@ export function buildCreateBotPayload(
     },
   };
 
-  return {
+  if (options.inspectScreen) {
+    recordingConfig.video_mixed_layout = "gallery_view_v2";
+    recordingConfig.video_separate_png = {};
+    const websocketUrl = extras.videoWebsocketUrl;
+    if (websocketUrl) {
+      const endpoints = recordingConfig.realtime_endpoints as Record<
+        string,
+        unknown
+      >[];
+      endpoints.push({
+        events: ["video_separate_png.data"],
+        type: "websocket",
+        url: websocketUrl,
+      });
+    }
+  }
+
+  const outputMedia: Record<string, unknown> = {
+    audio: {
+      config: {
+        agent: {
+          greeting: options.greeting?.trim() || DEFAULT_GREETING,
+          language: "en",
+          listen: {
+            provider: {
+              eager_eot_threshold: 0.5,
+              eot_threshold: 0.7,
+              eot_timeout_ms: 2500,
+              keyterms: KOLO_KEYTERMS,
+              model: "flux-general-en",
+              type: "deepgram",
+              version: "v2",
+            },
+          },
+          speak: {
+            provider: {
+              expressivity: 1,
+              model: options.voiceModel,
+              speed: 1.05,
+              type: "deepgram",
+              version: "v2",
+            },
+          },
+          think: {
+            functions: tools.functions,
+            prompt: tools.prompt,
+            provider: extras.thinkProvider,
+          },
+          think_live: { provider: extras.thinkLiveProvider },
+        },
+      },
+      kind: "deepgram",
+    },
+  };
+  if (options.cameraPageUrl?.trim()) {
+    outputMedia.camera = webpageOutput(options.cameraPageUrl);
+  }
+  if (options.screensharePageUrl?.trim()) {
+    outputMedia.screenshare = webpageOutput(options.screensharePageUrl);
+  }
+
+  const payload: Record<string, unknown> = {
     automatic_leave: automaticLeaveConfig(),
     bot_name:
       options.botName?.trim().slice(0, 100) || "Yed — Business Teammate",
@@ -137,45 +223,9 @@ export function buildCreateBotPayload(
         send_to: "everyone",
       },
     },
-    join_at: new Date().toISOString(),
+    join_at: join.iso,
     meeting_url: options.meetingUrl,
-    output_media: {
-      audio: {
-        config: {
-          agent: {
-            greeting: options.greeting?.trim() || DEFAULT_GREETING,
-            language: "en",
-            listen: {
-              provider: {
-                eager_eot_threshold: 0.5,
-                eot_threshold: 0.7,
-                eot_timeout_ms: 2500,
-                keyterms: KOLO_KEYTERMS,
-                model: "flux-general-en",
-                type: "deepgram",
-                version: "v2",
-              },
-            },
-            speak: {
-              provider: {
-                expressivity: 1,
-                model: options.voiceModel,
-                speed: 1.05,
-                type: "deepgram",
-                version: "v2",
-              },
-            },
-            think: {
-              functions: tools.functions,
-              prompt: tools.prompt,
-              provider: extras.thinkProvider,
-            },
-            think_live: { provider: extras.thinkLiveProvider },
-          },
-        },
-        kind: "deepgram",
-      },
-    },
+    output_media: outputMedia,
     recording_config: recordingConfig,
     variant: {
       google_meet: "web_4_core",
@@ -184,4 +234,12 @@ export function buildCreateBotPayload(
       zoom: "web_4_core",
     },
   };
+
+  if (options.cameraJpegB64?.trim() && !options.cameraPageUrl?.trim()) {
+    payload.automatic_video_output = automaticVideoOutput(
+      options.cameraJpegB64
+    );
+  }
+
+  return payload;
 }

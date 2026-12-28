@@ -64,7 +64,7 @@ Workspace identity: `session.user.id` is the workspace owner used for data scope
 | Daytona | Computer runtime | `COMPUTER_PROVIDER_API_KEY` or `DAYTONA_API_KEY` |
 | chuskybrowser | Browser and purchase tools | `CHUSKYBROWSER_API_KEY` |
 | QStash | Schedules and mission workflows | `QSTASH_TOKEN` and signing keys |
-| Recall.ai | Meeting bots | `RECALL_API_KEY` |
+| Recall.ai | Meeting bots, Calendar V2, recordings | `RECALL_API_KEY`, optional calendar OAuth |
 | Twilio + Railway bridge | Voice | `TWILIO_*`, `VOICE_BRIDGE_*` |
 | Polar | Subscriptions | Polar tokens and product IDs |
 | Resend | Auth email | `RESEND_API_KEY`, `EMAIL_FROM` |

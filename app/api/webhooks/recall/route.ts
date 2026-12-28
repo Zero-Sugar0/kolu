@@ -3,6 +3,7 @@ import {
   enqueueRecallWebhook,
   processRecallEventInline,
 } from "@/lib/meetings/recall-webhooks";
+import { storeScreenshareFrame } from "@/lib/meetings/screenshare-store";
 
 export async function POST(request: Request) {
   const raw = await request.text();
@@ -50,6 +51,10 @@ export async function POST(request: Request) {
       event.event === "participant_events.chat_message"
     ) {
       await processRecallEventInline(eventId, event);
+    } else if (event.event === "video_separate_png.data") {
+      // Frames arrive about twice a second. Keep only the latest screenshare
+      // and do not write every frame into the webhook inbox.
+      await storeScreenshareFrame(event);
     } else {
       await enqueueRecallWebhook(eventId, event);
     }

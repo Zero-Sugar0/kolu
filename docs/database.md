@@ -31,7 +31,7 @@ pnpm db:studio
 4. Run `pnpm db:check`.
 5. Apply locally with `pnpm db:migrate`.
 
-The latest migration on this tree is `0075` (`Meeting.chat`). `0074` added `ForgeCall`. `0073` added `ReachRunCharge`. `0072` added `MissionCycleBilling`. `0071` added `SkillLoad`. `0070_decisions_approval` added `User.approvalMode` and `DecisionLog`. See [decisions.md](decisions.md) and [skills.md](skills.md).
+The latest migration on this tree is `0076` (`meeting_bundle2`). It adds meeting `joinAt`, screenshare metadata, post-meeting media flags, and Calendar V2 tables. `0075` added `Meeting.chat`. `0074` added `ForgeCall`. `0073` added `ReachRunCharge`. `0072` added `MissionCycleBilling`. `0071` added `SkillLoad`. `0070_decisions_approval` added `User.approvalMode` and `DecisionLog`. See [decisions.md](decisions.md) and [skills.md](skills.md).
 
 Mission docs that say "do not run migrations locally" are outdated. Local setup uses `pnpm db:migrate`.
 

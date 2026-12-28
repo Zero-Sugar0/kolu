@@ -325,7 +325,15 @@ ${ACT_RULES}
     maxSteps: 16,
     name: "meeting-participant",
     role: "Joins a meeting and participates live, then reports what was said and decided.",
-    tools: ["meetingJoin", "meetingList", "meetingSendChat", "meetingLeave"],
+    tools: [
+      "meetingJoin",
+      "meetingList",
+      "meetingSendChat",
+      "meetingLeave",
+      "meetingInspectScreen",
+      "meetingShareMedia",
+      "meetingCalendarList",
+    ],
   },
 ];
 
@@ -593,6 +601,9 @@ ${ACT_RULES}`,
       "meetingJoin",
       "meetingLeave",
       "meetingSendChat",
+      "meetingInspectScreen",
+      "meetingShareMedia",
+      "meetingCalendarList",
     ],
   },
   {

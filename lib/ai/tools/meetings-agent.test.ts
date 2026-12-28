@@ -43,4 +43,22 @@ describe("meeting agent selection", () => {
     assert.ok(list, "meetingAgentList must exist");
     assert.equal(list.inputSchema?.safeParse({}).success, true);
   });
+
+  it("lets meetingJoin take a future joinAt timestamp", () => {
+    const schema = tools.meetingJoin.inputSchema;
+    assert.ok(schema);
+    assert.equal(
+      schema.safeParse({
+        joinAt: "2026-12-29T16:00:00.000Z",
+        meetingUrl: "https://meet.google.com/abc-defg-hij",
+      }).success,
+      true
+    );
+  });
+
+  it("exposes screenshare, output media, and calendar list tools", () => {
+    assert.ok(tools.meetingInspectScreen);
+    assert.ok(tools.meetingShareMedia);
+    assert.ok(tools.meetingCalendarList);
+  });
 });

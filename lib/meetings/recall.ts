@@ -18,12 +18,15 @@ import {
   buildCreateBotPayload,
   type CreateMeetingOptions,
   type MeetingTools,
+  videoWebsocketUrl,
 } from "@/lib/meetings/bot-payload";
 import {
   appendChatMessage,
   chatMessageFromRecallEvent,
 } from "@/lib/meetings/chat";
 import { meetingHours } from "@/lib/meetings/duration";
+import { resolveJoinAt } from "@/lib/meetings/join-at";
+import { persistMeetingMedia } from "@/lib/meetings/media";
 import { MEETING_GUIDE } from "@/lib/meetings/meeting-guide";
 import {
   isMeetingVoice,
@@ -31,6 +34,7 @@ import {
   resolveMeetingModel,
 } from "@/lib/meetings/options";
 import { applyParticipantEvent } from "@/lib/meetings/roster";
+import { storeScreenshareFrame } from "@/lib/meetings/screenshare-store";
 import { meetingThinkToken } from "@/lib/meetings/think-auth";
 import { withServerEndpoints } from "@/lib/meetings/think-function-config";
 import { meetingThinkTools } from "@/lib/meetings/think-tools";
@@ -157,7 +161,30 @@ async function recall<T>(path: string, init: RequestInit = {}): Promise<T> {
       `Recall.ai ${response.status}: ${detail.slice(0, 500) || response.statusText}`
     );
   }
-  return response.json() as Promise<T>;
+  if (response.status === 204) {
+    return undefined as T;
+  }
+  const text = await response.text();
+  if (!text) {
+    return undefined as T;
+  }
+  return JSON.parse(text) as T;
+}
+
+export function meetingBotPayload(
+  options: CreateMeetingOptions,
+  publicUrl: string,
+  tools: MeetingTools,
+  extras?: { joinAt?: string }
+): Record<string, unknown> {
+  return buildCreateBotPayload(options, publicUrl, tools, {
+    joinAt: extras?.joinAt,
+    thinkLiveProvider: MEETING_THINK_LIVE_PROVIDER,
+    thinkProvider: thinkProviderConfig(tools.think),
+    videoWebsocketUrl:
+      process.env.RECALL_VIDEO_WEBSOCKET_URL?.trim() ||
+      videoWebsocketUrl(publicUrl),
+  });
 }
 
 export function validMeetingUrl(value: string): boolean {
@@ -176,7 +203,7 @@ export function validMeetingUrl(value: string): boolean {
 
 // Loads the owner's tools for this meeting and turns them into server functions. The prompt is
 // the meeting's own prompt, the meeting guidance, and the agent's business brief.
-async function buildMeetingTools(
+export async function buildMeetingTools(
   userId: string,
   meetingId: string,
   options: CreateMeetingOptions,
@@ -217,7 +244,12 @@ function buildYedPrompt(meetingContext?: string): string {
 // Statuses that mean the bot has not yet started transcribing. Receiving
 // transcript words proves the bot is in the call and recording, so the
 // meeting moves to live even if a status webhook was missed.
-const PRE_LIVE_STATUSES = ["joining", "waiting_room", "in_meeting"];
+const PRE_LIVE_STATUSES = [
+  "joining",
+  "scheduled",
+  "waiting_room",
+  "in_meeting",
+];
 
 function appendActivity(
   current: MeetingActivity[],
@@ -244,6 +276,7 @@ export async function createMeeting(
   if (!isMeetingVoice(options.voiceModel)) {
     throw new Error("Choose a supported Deepgram voice.");
   }
+  const join = resolveJoinAt(options.joinAt);
   const id = randomUUID();
   const botName =
     options.botName?.trim().slice(0, 100) || "Yed — Business Teammate";
@@ -254,10 +287,11 @@ export async function createMeeting(
   const tools = await buildMeetingTools(userId, id, options, agent, publicUrl);
   const bot = await recall<{ id: string }>("/bot/", {
     body: JSON.stringify({
-      ...buildCreateBotPayload({ ...options, botName }, publicUrl, tools, {
-        thinkLiveProvider: MEETING_THINK_LIVE_PROVIDER,
-        thinkProvider: thinkProviderConfig(tools.think),
-      }),
+      ...meetingBotPayload(
+        { ...options, botName, joinAt: join.iso },
+        publicUrl,
+        tools
+      ),
       metadata: { yed_meeting_id: id, yed_user_id: userId },
     }),
     method: "POST",
@@ -269,7 +303,9 @@ export async function createMeeting(
         {
           createdAt: new Date().toISOString(),
           id: randomUUID(),
-          message: "Yed was scheduled to join this meeting.",
+          message: join.scheduled
+            ? `Yed is scheduled to join this meeting at ${join.iso}.`
+            : "Yed was scheduled to join this meeting.",
           type: "created",
         },
       ],
@@ -278,8 +314,10 @@ export async function createMeeting(
       botId: bot.id,
       botName,
       id,
+      inspectScreen: Boolean(options.inspectScreen),
+      joinAt: new Date(join.iso),
       meetingUrl: options.meetingUrl,
-      status: "joining",
+      status: join.scheduled ? "scheduled" : "joining",
       transcript: [],
       userId,
       voiceModel: options.voiceModel,
@@ -338,10 +376,16 @@ export async function leaveMeeting(userId: string, id: string) {
   }
   if (!["done", "fatal", "call_ended", "left"].includes(item.status)) {
     try {
-      await recall(`/bot/${encodeURIComponent(item.botId)}/leave_call/`, {
-        body: "{}",
-        method: "POST",
-      });
+      if (item.status === "scheduled") {
+        await recall(`/bot/${encodeURIComponent(item.botId)}/`, {
+          method: "DELETE",
+        });
+      } else {
+        await recall(`/bot/${encodeURIComponent(item.botId)}/leave_call/`, {
+          body: "{}",
+          method: "POST",
+        });
+      }
     } catch (error) {
       // Recall refuses the command when the bot is not in the call. If its own
       // status says it has already ended, record that. Otherwise report the real
@@ -367,7 +411,9 @@ export async function leaveMeeting(userId: string, id: string) {
         activity: appendActivity(
           item.activity,
           "left",
-          "Yed left the meeting."
+          item.status === "scheduled"
+            ? "The scheduled join was cancelled."
+            : "Yed left the meeting."
         ),
         endedAt: leftAt,
         status: "left",
@@ -408,6 +454,10 @@ export async function processRecallEvent(
   event: RecallEvent,
   webhookId?: string
 ): Promise<void> {
+  if (event.event === "video_separate_png.data") {
+    await storeScreenshareFrame(event);
+    return;
+  }
   const botId = event.data?.bot?.id;
   if (!botId) {
     return;
@@ -565,6 +615,10 @@ export async function processRecallEvent(
     })
     .where(eq(meeting.id, item.id));
 
+  if (status === "done") {
+    await persistMeetingMedia(item.id, item.botId);
+  }
+
   // Once Recall has finished processing and something was said, queue the follow-up.
   // It runs a few minutes later, after the transcript has settled.
   if (
@@ -592,7 +646,9 @@ export async function sendMeetingMessage(
   if (!item) {
     throw new Error("Meeting not found.");
   }
-  if (["done", "fatal", "call_ended", "left"].includes(item.status)) {
+  if (
+    ["done", "fatal", "call_ended", "left", "scheduled"].includes(item.status)
+  ) {
     throw new Error("Meeting has ended.");
   }
   await recall(`/bot/${encodeURIComponent(item.botId)}/send_chat_message/`, {
