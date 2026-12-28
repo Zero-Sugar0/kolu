@@ -19,7 +19,7 @@
     "test": "export PLAYWRIGHT=True && pnpm exec playwright test",
     "test:business": "tsx --test lib/business/*.test.ts",
     "test:computer": "tsx --test lib/sandbox/*.test.ts",
-    "test:meetings": "tsx --conditions=react-server --test lib/meetings/*.test.ts",
+    "test:meetings": "tsx --conditions=react-server --test lib/meetings/*.test.ts lib/agents/*.test.ts",
     "test:subagents": "tsx --conditions=react-server --test lib/ai/subagents/*.test.ts",
     "test:workflows": "tsx --test lib/workflows/*.test.ts lib/agent-events/*.test.ts",
     "test:voice": "tsx --conditions=react-server --test lib/voice/*.test.ts",

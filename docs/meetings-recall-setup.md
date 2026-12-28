@@ -94,6 +94,10 @@ When a bot is created, Yed sets Recall's `automatic_leave` protections:
 - `bot_detection.using_participant_names`: leave when every remaining participant name matches a known notetaker string
 - `bot_detection.using_participant_events`: leave when remaining participants never speak or share a screen
 
+## Meeting agents and templates
+
+The Meetings page has an Agents tab. Saved agents keep their own role, voice, rules, and apps. The General assistant can join any meeting. Starting templates fill role, audience, tone, greeting, rules, escalation, and background; the owner can change everything before saving. Template ids stay stable. Templates live in `lib/meetings/agent-input.ts`.
+
 ## Live awareness
 
 - Incoming meeting chat is stored on the meeting, shown on the Meetings page, and available to the speaking agent through `read_meeting_chat` and the live context attached to tool results.

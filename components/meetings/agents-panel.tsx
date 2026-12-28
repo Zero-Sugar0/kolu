@@ -1,16 +1,17 @@
 // biome-ignore-all lint/performance/noJsxPropsBind: handlers are inline on purpose in these short lists; each row re-renders cheaply.
 "use client";
 
-import {
-  BotIcon,
-  CheckIcon,
-  ChevronLeftIcon,
-  PlusIcon,
-  Trash2Icon,
-} from "lucide-react";
+import { CheckIcon, ChevronLeftIcon, PlusIcon, Trash2Icon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import useSWR, { useSWRConfig } from "swr";
+import {
+  AGENT_PILL_ICONS,
+  AgentMetaPill,
+  GeneralAgentCard,
+  SavedAgentCard,
+  TemplateLibraryRow,
+} from "@/components/agents/library-cards";
 import { type AppChoice, AppPicker } from "@/components/apps/app-picker";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -192,11 +193,11 @@ export function MeetingAgentsPanel({ base }: { base: string }) {
       </div>
 
       <div className="grid gap-2.5 sm:grid-cols-2">
-        <GeneralCard />
+        <GeneralAgentCard />
         {isLoading && !data
           ? [0, 1].map((index) => (
               <div
-                className="h-36 animate-pulse rounded-xl border border-border/60 bg-card/50"
+                className="h-28 animate-pulse rounded-xl border border-border/60 bg-card/50"
                 key={index}
               />
             ))
@@ -230,12 +231,14 @@ export function MeetingAgentsPanel({ base }: { base: string }) {
             before you save.
           </p>
         </div>
-        <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid gap-2">
           {MEETING_AGENT_TEMPLATES.map((template) => (
-            <button
-              className="flex h-full min-h-24 flex-col gap-1.5 rounded-lg border border-border bg-card p-3 text-left transition-colors hover:bg-accent/50"
+            <TemplateLibraryRow
+              accent={template.accent}
+              icon={template.icon}
               key={template.id}
-              onClick={() => {
+              name={template.name}
+              onUse={() => {
                 setDraft(
                   applyTemplate(
                     { ...EMPTY_DRAFT, name: template.name },
@@ -244,43 +247,12 @@ export function MeetingAgentsPanel({ base }: { base: string }) {
                 );
                 setEditing("new");
               }}
-              type="button"
-            >
-              <span className="font-medium text-sm">{template.name}</span>
-              <span className="text-muted-foreground text-xs leading-5">
-                {template.summary}
-              </span>
-              <span className="mt-auto pt-1 text-[11px] text-primary">
-                Use this template
-              </span>
-            </button>
+              summary={template.summary}
+            />
           ))}
         </div>
       </section>
     </section>
-  );
-}
-
-function GeneralCard() {
-  return (
-    <div className="flex h-full min-h-36 flex-col gap-2.5 rounded-xl border border-primary/30 bg-primary/5 p-3.5">
-      <div className="flex items-center gap-3">
-        <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground">
-          <BotIcon className="size-5" />
-        </span>
-        <div className="min-w-0">
-          <p className="truncate font-medium text-sm">General assistant</p>
-          <p className="truncate text-[11px] text-muted-foreground">
-            Built in · any meeting · all your connected apps
-          </p>
-        </div>
-      </div>
-      <p className="text-muted-foreground text-xs leading-5">
-        A general teammate for any meeting. It has no extra rules, and it can
-        use every app you have connected. Use a custom agent when a meeting
-        needs narrower limits.
-      </p>
-    </div>
   );
 }
 
@@ -293,41 +265,31 @@ function AgentCard({
 }) {
   const appCount = agent.apps.length;
   return (
-    <button
-      className="flex h-full min-h-36 flex-col gap-2.5 rounded-xl border border-border bg-card p-3.5 text-left shadow-[var(--shadow-card)] transition-colors hover:bg-accent/50"
-      onClick={onOpen}
-      type="button"
-    >
-      <span className="flex items-center gap-3">
-        <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-muted">
-          <BotIcon className="size-5" />
-        </span>
-        <span className="min-w-0">
-          <span className="block truncate font-medium text-sm">
-            {agent.name}
-          </span>
-          <span className="block truncate text-[11px] text-muted-foreground">
-            {modelLabel(agent.aiModel)} · {voiceLabel(agent.voiceModel)}
-          </span>
-        </span>
-      </span>
-      <span className="line-clamp-2 text-muted-foreground text-xs leading-5">
-        {agent.role || agent.mayDo || "No role yet."}
-      </span>
-      <span className="mt-auto flex flex-wrap gap-1.5 text-[11px] text-muted-foreground">
-        <span className="rounded-md bg-muted px-1.5 py-0.5">
-          {appCount === 0
-            ? "No apps"
-            : `${appCount} app${appCount === 1 ? "" : "s"}`}
-        </span>
-        {agent.tone ? (
-          <span className="rounded-md bg-muted px-1.5 py-0.5">Has a tone</span>
-        ) : null}
-        {agent.escalation ? (
-          <span className="rounded-md bg-muted px-1.5 py-0.5">Asks first</span>
-        ) : null}
-      </span>
-    </button>
+    <SavedAgentCard
+      description={agent.role || agent.mayDo || "No role yet."}
+      meta={`${modelLabel(agent.aiModel)} · ${voiceLabel(agent.voiceModel)}`}
+      name={agent.name}
+      onOpen={onOpen}
+      pills={
+        <>
+          <AgentMetaPill icon={AGENT_PILL_ICONS.apps} tone="sky">
+            {appCount === 0
+              ? "No apps"
+              : `${appCount} app${appCount === 1 ? "" : "s"}`}
+          </AgentMetaPill>
+          {agent.tone ? (
+            <AgentMetaPill icon={AGENT_PILL_ICONS.tone} tone="violet">
+              Has a tone
+            </AgentMetaPill>
+          ) : null}
+          {agent.escalation ? (
+            <AgentMetaPill icon={AGENT_PILL_ICONS.ask} tone="amber">
+              Asks first
+            </AgentMetaPill>
+          ) : null}
+        </>
+      }
+    />
   );
 }
 
