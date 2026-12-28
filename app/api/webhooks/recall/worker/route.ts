@@ -2,6 +2,7 @@ import { Receiver } from "@upstash/qstash";
 import { and, eq, lt, or, sql } from "drizzle-orm";
 import { db } from "@/lib/db/queries";
 import { recallWebhookEvent } from "@/lib/db/schema";
+import { processCalendarWebhook } from "@/lib/meetings/calendar";
 import { processRecallEvent } from "@/lib/meetings/recall";
 
 function getReceiver() {
@@ -105,10 +106,18 @@ export async function POST(request: Request) {
   }
 
   try {
-    await processRecallEvent(
-      claimed.payload as Parameters<typeof processRecallEvent>[0],
-      eventId
-    );
+    const payload = claimed.payload as Parameters<
+      typeof processRecallEvent
+    >[0] &
+      Record<string, unknown>;
+    if (
+      payload.event === "calendar.sync_events" ||
+      payload.event === "calendar.update"
+    ) {
+      await processCalendarWebhook(payload);
+    } else {
+      await processRecallEvent(payload, eventId);
+    }
     await db
       .update(recallWebhookEvent)
       .set({ error: null, status: "processed", updatedAt: new Date() })

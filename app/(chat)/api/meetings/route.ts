@@ -35,6 +35,11 @@ export async function POST(request: Request) {
     action?: unknown;
     meetingId?: unknown;
     agentId?: unknown;
+    cameraJpegB64?: unknown;
+    cameraPageUrl?: unknown;
+    inspectScreen?: unknown;
+    joinAt?: unknown;
+    screensharePageUrl?: unknown;
   } | null;
   if (!body) {
     return Response.json({ error: "Invalid request." }, { status: 400 });
@@ -78,8 +83,18 @@ export async function POST(request: Request) {
       agentId: agent?.id ?? null,
       aiModel,
       botName: body.botName,
+      cameraJpegB64:
+        typeof body.cameraJpegB64 === "string" ? body.cameraJpegB64 : undefined,
+      cameraPageUrl:
+        typeof body.cameraPageUrl === "string" ? body.cameraPageUrl : undefined,
       greeting: agent?.greeting,
+      inspectScreen: body.inspectScreen === true,
+      joinAt: typeof body.joinAt === "string" ? body.joinAt : undefined,
       meetingUrl: body.meetingUrl,
+      screensharePageUrl:
+        typeof body.screensharePageUrl === "string"
+          ? body.screensharePageUrl
+          : undefined,
       voiceModel,
     });
     return Response.json({ meeting: item }, { status: 201 });

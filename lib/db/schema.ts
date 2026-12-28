@@ -592,6 +592,28 @@ export type MeetingParticipant = {
   present: boolean;
 };
 
+// Latest screenshare PNG kept for the meeting agent. Bytes live in Blob when
+// configured; Postgres only stores this metadata so frames cannot flood the row.
+export type MeetingScreenshareFrame = {
+  blobPath: string | null;
+  capturedAt: string;
+  participantId: number | null;
+  participantName: string | null;
+  relativeSeconds: number | null;
+};
+
+// Artifact availability after bot.done. Signed download URLs are never stored:
+// they expire, so the media route fetches a fresh URL from Recall on demand.
+export type MeetingMedia = {
+  audioMixed: boolean;
+  fetchedAt: string;
+  participantEvents: boolean;
+  recordingId: string | null;
+  speakerTimeline: boolean;
+  transcript: boolean;
+  videoMixed: boolean;
+};
+
 export const meeting = pgTable(
   "Meeting",
   {
@@ -605,15 +627,22 @@ export const meeting = pgTable(
       .default("openai/gpt-6-luna"),
     botId: text("botId").notNull(),
     botName: varchar("botName", { length: 100 }).notNull(),
+    calendarEventId: text("calendarEventId"),
     createdAt: timestamp("createdAt").notNull().defaultNow(),
     endedAt: timestamp("endedAt"),
     error: text("error"),
     id: uuid("id").primaryKey().notNull().defaultRandom(),
+    inspectScreen: boolean("inspectScreen").notNull().default(false),
+    joinAt: timestamp("joinAt", { withTimezone: true }),
+    media: jsonb("media").$type<MeetingMedia | null>(),
     meetingUrl: text("meetingUrl").notNull(),
     participants: jsonb("participants")
       .$type<MeetingParticipant[]>()
       .notNull()
       .default([]),
+    screenshareFrame: jsonb(
+      "screenshareFrame"
+    ).$type<MeetingScreenshareFrame | null>(),
     status: varchar("status", { length: 40 }).notNull().default("joining"),
     transcript: json("transcript")
       .$type<MeetingUtterance[]>()
@@ -630,9 +659,78 @@ export const meeting = pgTable(
   (table) => [
     index("Meeting_userId_createdAt_idx").on(table.userId, table.createdAt),
     uniqueIndex("Meeting_botId_idx").on(table.botId),
+    index("Meeting_calendarEventId_idx").on(table.calendarEventId),
   ]
 );
 export type Meeting = InferSelectModel<typeof meeting>;
+
+export const meetingCalendar = pgTable(
+  "MeetingCalendar",
+  {
+    autoJoinDefault: boolean("autoJoinDefault").notNull().default(false),
+    createdAt: timestamp("createdAt", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    email: text("email"),
+    id: uuid("id").primaryKey().notNull().defaultRandom(),
+    platform: varchar("platform", { length: 40 }).notNull(),
+    recallCalendarId: text("recallCalendarId").notNull(),
+    status: varchar("status", { length: 40 }).notNull().default("connecting"),
+    updatedAt: timestamp("updatedAt", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    userId: uuid("userId")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+  },
+  (table) => [
+    uniqueIndex("MeetingCalendar_recallCalendarId_idx").on(
+      table.recallCalendarId
+    ),
+    uniqueIndex("MeetingCalendar_userId_platform_idx").on(
+      table.userId,
+      table.platform
+    ),
+    index("MeetingCalendar_userId_idx").on(table.userId),
+  ]
+);
+export type MeetingCalendar = InferSelectModel<typeof meetingCalendar>;
+
+export const meetingCalendarEvent = pgTable(
+  "MeetingCalendarEvent",
+  {
+    autoJoin: boolean("autoJoin").notNull().default(false),
+    botId: text("botId"),
+    calendarId: uuid("calendarId")
+      .notNull()
+      .references(() => meetingCalendar.id, { onDelete: "cascade" }),
+    endTime: timestamp("endTime", { withTimezone: true }),
+    id: text("id").primaryKey().notNull(),
+    isDeleted: boolean("isDeleted").notNull().default(false),
+    meetingId: uuid("meetingId").references(() => meeting.id, {
+      onDelete: "set null",
+    }),
+    meetingUrl: text("meetingUrl"),
+    startTime: timestamp("startTime", { withTimezone: true }),
+    title: text("title").notNull().default(""),
+    updatedAt: timestamp("updatedAt", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    userId: uuid("userId")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+  },
+  (table) => [
+    index("MeetingCalendarEvent_userId_startTime_idx").on(
+      table.userId,
+      table.startTime
+    ),
+    index("MeetingCalendarEvent_calendarId_idx").on(table.calendarId),
+  ]
+);
+export type MeetingCalendarEvent = InferSelectModel<
+  typeof meetingCalendarEvent
+>;
 
 /**
  * Durable inbox for Recall.ai webhooks. The raw payload is retained so a

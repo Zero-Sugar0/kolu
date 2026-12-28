@@ -11,6 +11,11 @@ import { db } from "@/lib/db/queries";
 import { meeting } from "@/lib/db/schema";
 import { isDecisionsEnabled } from "@/lib/decisions/config";
 import { unifiedApprovalDecision } from "@/lib/decisions/unified";
+import { inspectMeetingScreen } from "@/lib/meetings/inspect-screen";
+import {
+  startMeetingOutputMedia,
+  stopMeetingOutputMedia,
+} from "@/lib/meetings/output-media-control";
 import { leaveMeeting, sendMeetingMessage } from "@/lib/meetings/recall";
 import {
   argsKey,
@@ -84,6 +89,12 @@ export async function meetingThinkTools(
       execute: async () => getBusinessFacts(userId),
       inputSchema: z.object({}),
     }),
+    inspect_screen: tool({
+      description:
+        "Look at the latest screenshare in this meeting. Use it when someone is presenting and you need to know what is on screen.",
+      execute: async () => inspectMeetingScreen({ meetingId, userId }),
+      inputSchema: z.object({}),
+    }),
     knowledgeRead: knowledge.knowledgeRead,
     knowledgeSearch: knowledge.knowledgeSearch,
     leave_meeting: tool({
@@ -101,6 +112,35 @@ export async function meetingThinkTools(
       execute: async (input) =>
         sendMeetingMessage(userId, meetingId, input.message),
       inputSchema: z.object({ message: z.string().min(1).max(2000) }),
+    }),
+    share_meeting_media: tool({
+      description:
+        "Start or stop sharing a public HTTPS webpage on the bot camera or screenshare.",
+      execute: async (input) => {
+        if (input.action === "stop") {
+          return await stopMeetingOutputMedia({
+            meetingId,
+            target: input.target,
+            userId,
+          });
+        }
+        if (!input.url || input.target === "all") {
+          return {
+            error: "Provide an HTTPS URL and choose camera or screenshare.",
+          };
+        }
+        return await startMeetingOutputMedia({
+          meetingId,
+          target: input.target,
+          url: input.url,
+          userId,
+        });
+      },
+      inputSchema: z.object({
+        action: z.enum(["start", "stop"]),
+        target: z.enum(["camera", "screenshare", "all"]),
+        url: z.string().url().optional(),
+      }),
     }),
   };
   const raw = { ...tools, ...skillTools };

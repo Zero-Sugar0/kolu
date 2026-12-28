@@ -34,7 +34,7 @@ When a feature changes, update the matching page in the same pull request. See [
 | [WhatsApp](whatsapp.md) | Meta Cloud API setup |
 | [iMessage](imessage-photon.md) | Photon Beta setup |
 | [Voice calls](voice-calls.md) | Twilio, Railway bridge, outbound rules |
-| [Meetings](meetings-recall-setup.md) | Recall.ai webhooks and transcripts |
+| [Meetings](meetings-recall-setup.md) | Recall.ai webhooks, transcripts, Calendar V2, screenshare, and post-meeting media |
 | [Chat credits](billing/chat-credits.md) | Plan pools and model tiers |
 | [Polar billing](payment/polar.md) | Checkout, webhooks, meters |
 | [Autonomy](design/autonomy.md) | Department boundaries and what still asks |

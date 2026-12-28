@@ -526,6 +526,13 @@
       "when": 1798410000000,
       "tag": "0074_forge_call",
       "breakpoints": true
+    },
+    {
+      "idx": 75,
+      "version": "7",
+      "when": 1798413600000,
+      "tag": "0075_meeting_bundle2",
+      "breakpoints": true
     }
   ]
 }

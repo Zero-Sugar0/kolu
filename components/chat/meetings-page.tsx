@@ -12,6 +12,7 @@ import {
   Mic2Icon,
   PlusIcon,
   VideoIcon,
+  Volume2Icon,
 } from "lucide-react";
 import type { ChangeEvent, FormEvent, MouseEvent } from "react";
 import { useCallback, useMemo, useState } from "react";
@@ -22,6 +23,7 @@ import {
   type MeetingAgentRow,
   MeetingAgentsPanel,
 } from "@/components/meetings/agents-panel";
+import { MeetingCalendarPanel } from "@/components/meetings/calendar-panel";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -59,6 +61,13 @@ type Meeting = {
   voiceModel: string;
   createdAt: string;
   endedAt?: string | null;
+  joinAt?: string | null;
+  media?: {
+    audioMixed?: boolean;
+    speakerTimeline?: boolean;
+    transcript?: boolean;
+    videoMixed?: boolean;
+  } | null;
 };
 type MeetingsResponse = { meetings: Meeting[] };
 type MeetingTab = "activity" | "transcript";
@@ -68,7 +77,13 @@ const SECTIONS: { id: Section; label: string }[] = [
   { id: "agents", label: "Agents" },
 ];
 
-const activeStatuses = ["joining", "waiting_room", "in_meeting", "live"];
+const activeStatuses = [
+  "scheduled",
+  "joining",
+  "waiting_room",
+  "in_meeting",
+  "live",
+];
 const terminalStatuses = ["done", "fatal", "call_ended", "left"];
 const statusLabels: Record<string, string> = {
   call_ended: "Processing",
@@ -78,6 +93,7 @@ const statusLabels: Record<string, string> = {
   joining: "Joining",
   left: "Left",
   live: "Live",
+  scheduled: "Scheduled",
   waiting_room: "Waiting room",
 };
 const modelLabels = Object.fromEntries(
@@ -120,6 +136,9 @@ export function MeetingsPage() {
   );
   const [meetingUrl, setMeetingUrl] = useState("");
   const [botName, setBotName] = useState("Yed — Business Teammate");
+  const [joinAt, setJoinAt] = useState("");
+  const [inspectScreen, setInspectScreen] = useState(false);
+  const [cameraPageUrl, setCameraPageUrl] = useState("");
   const [section, setSection] = useState<Section>("meetings");
   const [chosenAgentId, setChosenAgentId] = useState<string>("");
   const { data: agentsData } = useSWR<{ agents: MeetingAgentRow[] }>(
@@ -172,6 +191,9 @@ export function MeetingsPage() {
             agentId: selectedAgent?.id ?? null,
             aiModel: MEETING_MODELS[0].id,
             botName,
+            cameraPageUrl: cameraPageUrl.trim() || undefined,
+            inspectScreen,
+            joinAt: joinAt ? new Date(joinAt).toISOString() : undefined,
             meetingUrl,
             voiceModel: MEETING_VOICES[0].id,
           }),
@@ -183,8 +205,13 @@ export function MeetingsPage() {
           throw new Error(body.error ?? "Could not join meeting.");
         }
         setMeetingUrl("");
+        setJoinAt("");
         await mutate();
-        toast.success("Yed is preparing to join.");
+        toast.success(
+          joinAt
+            ? "Yed is scheduled to join at that time."
+            : "Yed is preparing to join."
+        );
       } catch (requestError) {
         toast.error(
           requestError instanceof Error
@@ -195,7 +222,16 @@ export function MeetingsPage() {
         setBusy(false);
       }
     },
-    [base, botName, meetingUrl, mutate, selectedAgent?.id]
+    [
+      base,
+      botName,
+      cameraPageUrl,
+      inspectScreen,
+      joinAt,
+      meetingUrl,
+      mutate,
+      selectedAgent?.id,
+    ]
   );
 
   const leaveMeeting = useCallback(
@@ -306,6 +342,7 @@ export function MeetingsPage() {
 
         {section === "meetings" ? (
           <>
+            <MeetingCalendarPanel base={base} />
             <section className="rounded-xl border border-border bg-card p-4 shadow-[var(--shadow-card)] sm:p-5">
               <div className="mb-3 flex items-center gap-2.5">
                 <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-secondary text-secondary-foreground">
@@ -373,6 +410,43 @@ export function MeetingsPage() {
                       value={botName}
                     />
                   </div>
+                  <div className="grid min-w-0 gap-1.5">
+                    <Label className="text-xs" htmlFor="meeting-join-at">
+                      Join at (optional)
+                    </Label>
+                    <Input
+                      className="h-9 text-sm"
+                      id="meeting-join-at"
+                      onChange={(event) => setJoinAt(event.currentTarget.value)}
+                      type="datetime-local"
+                      value={joinAt}
+                    />
+                  </div>
+                  <div className="grid min-w-0 gap-1.5">
+                    <Label className="text-xs" htmlFor="meeting-camera-url">
+                      Camera webpage (optional)
+                    </Label>
+                    <Input
+                      className="h-9 text-sm"
+                      id="meeting-camera-url"
+                      onChange={(event) =>
+                        setCameraPageUrl(event.currentTarget.value)
+                      }
+                      placeholder="https://"
+                      type="url"
+                      value={cameraPageUrl}
+                    />
+                  </div>
+                  <label className="flex items-center gap-2 text-xs sm:col-span-2">
+                    <input
+                      checked={inspectScreen}
+                      onChange={(event) =>
+                        setInspectScreen(event.currentTarget.checked)
+                      }
+                      type="checkbox"
+                    />
+                    Let Yed see screenshare frames during the meeting
+                  </label>
                 </div>
                 <div className="flex flex-col gap-2 border-t border-border pt-3 sm:flex-row sm:items-center sm:justify-between">
                   <p className="max-w-xl text-[11px] leading-4 text-muted-foreground">
@@ -390,7 +464,11 @@ export function MeetingsPage() {
                     ) : (
                       <PlusIcon className="mr-1.5 size-3.5" />
                     )}
-                    {busy ? "Joining…" : "Join meeting"}
+                    {busy
+                      ? "Joining…"
+                      : joinAt
+                        ? "Schedule join"
+                        : "Join meeting"}
                   </Button>
                 </div>
               </form>
@@ -471,7 +549,11 @@ export function MeetingsPage() {
                               <ExternalLinkIcon className="size-3 shrink-0" />
                             </a>
                             <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[10px] text-muted-foreground">
-                              <span>{formatDate(item.createdAt)}</span>
+                              <span>
+                                {item.joinAt
+                                  ? `Join ${formatDate(item.joinAt)}`
+                                  : formatDate(item.createdAt)}
+                              </span>
                               <span>
                                 {modelLabels[item.aiModel] ?? item.aiModel}
                               </span>
@@ -532,7 +614,36 @@ export function MeetingsPage() {
                               {item.transcript.length}
                             </span>
                           </Button>
-                          {isTerminal ? (
+                          {item.status === "done" ? (
+                            <div className="ml-auto flex flex-wrap items-center gap-1">
+                              <a
+                                className="inline-flex h-7 items-center rounded-md px-2 text-[11px] hover:bg-accent"
+                                href={`${base}/api/meetings/${item.id}/media?kind=video`}
+                              >
+                                <VideoIcon className="mr-1 size-3" /> Watch
+                                video
+                              </a>
+                              <a
+                                className="inline-flex h-7 items-center rounded-md px-2 text-[11px] hover:bg-accent"
+                                href={`${base}/api/meetings/${item.id}/media?kind=audio`}
+                              >
+                                <Volume2Icon className="mr-1 size-3" /> Listen
+                                audio
+                              </a>
+                              <a
+                                className="inline-flex h-7 items-center rounded-md px-2 text-[11px] hover:bg-accent"
+                                href={`${base}/api/meetings/${item.id}/media?kind=transcript`}
+                              >
+                                Download transcript
+                              </a>
+                              <a
+                                className="inline-flex h-7 items-center rounded-md px-2 text-[11px] hover:bg-accent"
+                                href={`${base}/api/meetings/${item.id}/media?kind=speaker_timeline`}
+                              >
+                                Speaker timeline
+                              </a>
+                            </div>
+                          ) : isTerminal ? (
                             <span className="ml-auto inline-flex items-center gap-1 text-[10px] text-muted-foreground">
                               <CheckIcon className="size-3" /> Saved
                             </span>

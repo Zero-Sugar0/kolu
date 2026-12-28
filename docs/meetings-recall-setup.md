@@ -8,6 +8,8 @@ This page explains how a meeting bot's status and transcript reach the Meetings 
 |---|---|---|
 | Transcript words (live) | Realtime endpoint, event `transcript.data`, set in `recording_config.realtime_endpoints` when the bot is created | `app/api/webhooks/recall/route.ts` → `processRecallTranscriptInline` → `processRecallEvent` |
 | Bot status (joining, in meeting, left, done, failed) | Status change webhooks, configured in the Recall dashboard. They cannot be subscribed through `realtime_endpoints`. | same route → QStash worker `app/api/webhooks/recall/worker` → `processRecallEvent` |
+| Calendar V2 updates | Dashboard webhooks `calendar.sync_events` and `calendar.update` | same route → QStash worker → `processCalendarWebhook` |
+| Screenshare PNG frames | Recall sends `video_separate_png.data` over a websocket realtime endpoint. HTTP ingest is also accepted at `/api/webhooks/recall/video`. | `storeScreenshareFrame` keeps only the latest screenshare, at most once every 5 seconds |
 
 Recall's own guidance is to listen for status webhooks rather than poll the bot. We follow that. The Meetings page refreshes every 3 seconds while a meeting is active.
 
@@ -25,9 +27,12 @@ Recall's own guidance is to listen for status webhooks rather than poll the bot.
    - `bot.call_ended`
    - `bot.done`
    - `bot.fatal`
-3. Copy the endpoint's signing secret (it starts with `whsec_`) into `RECALL_SVIX_WEBHOOK_SECRET` in the deployment environment, then redeploy. If that variable is empty, the route falls back to `RECALL_WORKSPACE_VERIFICATION_SECRET`.
-4. Set `RECALL_API_KEY`. `RECALL_REGION` defaults to `us-west-2`.
-5. Keep `PUBLIC_API_BASE_URL` and `QSTASH_CURRENT_SIGNING_KEY` / `QSTASH_NEXT_SIGNING_KEY` set. The worker needs them.
+3. Subscribe to these Calendar V2 events on the same endpoint:
+   - `calendar.sync_events`
+   - `calendar.update`
+4. Copy the endpoint's signing secret (it starts with `whsec_`) into `RECALL_SVIX_WEBHOOK_SECRET` in the deployment environment, then redeploy. If that variable is empty, the route falls back to `RECALL_WORKSPACE_VERIFICATION_SECRET`.
+5. Set `RECALL_API_KEY`. `RECALL_REGION` defaults to `us-west-2`.
+6. Keep `PUBLIC_API_BASE_URL` and `QSTASH_CURRENT_SIGNING_KEY` / `QSTASH_NEXT_SIGNING_KEY` set. The worker needs them.
 
 If step 2 is missing, the Meetings page stays on "Joining" after the bot is in the call. Transcript words still arrive, and in that case the app now marks the meeting "Live" as soon as the first transcript words arrive, so the page does not stay stuck.
 
@@ -35,20 +40,43 @@ If step 2 is missing, the Meetings page stays on "Joining" after the bot is in t
 
 | Recall event | Yed status | Meaning |
 |---|---|---|
+| scheduled `join_at` | `scheduled` | Bot will join later |
 | `bot.joining_call` | `joining` | Bot is connecting |
 | `bot.in_waiting_room` | `waiting_room` | Host must admit the bot |
 | `bot.in_call_not_recording` | `in_meeting` | In the call, not yet recording |
 | `bot.in_call_recording` | `live` | In the call and recording |
 | first `transcript.data` | `live` (if still joining or in meeting) | Transcription is running |
 | `bot.call_ended` | `call_ended` | The bot left the call; the file is still being processed |
-| `bot.done` | `done` | Processing complete |
+| `bot.done` | `done` | Processing complete; post-meeting media can be fetched |
 | `bot.fatal` | `fatal` | Bot failed; see the error on the meeting |
+
+## Scheduling and Calendar V2
+
+- `join_at` on Create Bot is an optional ISO-8601 timestamp. Omit it to join immediately. A future time creates a scheduled bot.
+- Calendar V2 uses Recall `/api/v2/calendars/` and `/api/v2/calendar-events/`. Yed runs the Google or Microsoft OAuth code flow, then creates the Recall calendar with the refresh token.
+- Connect stays off until the matching OAuth client is configured:
+  - Google: `GOOGLE_CALENDAR_OAUTH_CLIENT_ID`, `GOOGLE_CALENDAR_OAUTH_CLIENT_SECRET`. Scopes: `calendar.events.readonly` and `userinfo.email`. Redirect URI: `https://<your-domain>/api/meetings/calendar/callback`.
+  - Outlook: `MICROSOFT_OUTLOOK_OAUTH_CLIENT_ID`, `MICROSOFT_OUTLOOK_OAUTH_CLIENT_SECRET`. Scopes: `offline_access openid email Calendars.Read`. Same redirect URI.
+- On `calendar.sync_events`, Yed lists events with `updated_at__gte` set to `last_updated_ts`, stores upcoming meetings, and calls Schedule Bot For Calendar Event (`POST /api/v2/calendar-events/{id}/bot/`) when auto-join is on and the event has a meeting URL.
+- Turning auto-join off calls `DELETE /api/v2/calendar-events/{id}/bot/`. Disconnect calls `DELETE /api/v2/calendars/{id}/`.
+
+## Visual presence and screenshare vision
+
+- Optional `automatic_video_output` JPEG/Base64 avatar, or `output_media.camera` / `output_media.screenshare` webpage URLs.
+- In a live meeting, `share_meeting_media` / `meetingShareMedia` start or stop Output Media (`POST`/`DELETE /api/v1/bot/{id}/output_media/`).
+- Screenshare vision needs `inspectScreen`. The bot is created with `video_mixed_layout: gallery_view_v2` and `video_separate_png`. Recall delivers `video_separate_png.data` on a websocket. Set `RECALL_VIDEO_WEBSOCKET_URL` to a public `wss://` receiver that can accept Recall's connection and forward frames, or terminate TLS in front of `/api/webhooks/recall/video`. Webcam frames are ignored. Only the latest screenshare is stored.
+
+## Post-meeting media
+
+When `bot.done` arrives, the worker calls `GET /api/v1/bot/{id}` and stores which artifacts are ready. Signed download URLs expire, so they are not saved. The Meetings page uses `GET /api/meetings/[id]/media?kind=video|audio|transcript|speaker_timeline|participants`, which fetches a fresh URL from Recall and redirects the owner.
+
+Mixed video is produced by default. Mixed audio needs `recording_config.audio_mixed_mp3`, which Yed now requests on every bot.
 
 ## Transcript quality
 
 - Recall sends one word per entry. Words are joined with spaces, and punctuation is attached to the word before it (`lib/meetings/transcript.ts`).
-- Transcription uses Deepgram `nova-3` with the language hint `en`. The old `multi` hint mixed in words from other languages in English meetings. `MEETING_TRANSCRIPT_LANGUAGE` is a constant in `lib/meetings/recall.ts`, not an environment variable. Change that constant if a meeting is in another language.
-- Meeting tools are served at `/api/meetings/tools/[meetingId]/[name]`. The in-meeting agent can call `knowledgeSearch` before stating a policy, price, or FAQ answer.
+- Transcription uses Deepgram `nova-3` with the language hint `en`. The old `multi` hint mixed in words from other languages in English meetings. `MEETING_TRANSCRIPT_LANGUAGE` is a constant in `lib/meetings/bot-config.ts`, not an environment variable. Change that constant if a meeting is in another language.
+- Meeting tools are served at `/api/meetings/tools/[meetingId]/[name]`. The in-meeting agent can call `knowledgeSearch` before stating a policy, price, or FAQ answer, `inspect_screen` to read the latest screenshare, and `share_meeting_media` to show a webpage.
 - Transcripts saved before this fix still have words run together. They are not rewritten.
 
 ## Checking that it works
@@ -57,3 +85,4 @@ If step 2 is missing, the Meetings page stays on "Joining" after the bot is in t
 2. The card should go Joining → Live within a few seconds of the bot entering the call.
 3. Speak a sentence. The transcript line should appear with normal spacing.
 4. Remove the bot from the call. The card should move to Processing, then Completed.
+5. After Completed, Watch video, Listen audio, Download transcript, and Speaker timeline should open fresh Recall media.

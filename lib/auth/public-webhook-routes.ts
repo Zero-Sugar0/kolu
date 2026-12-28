@@ -9,6 +9,7 @@ export const PUBLIC_WEBHOOK_ROUTES = [
   "/api/forge/poll",
   "/api/webhooks/composio",
   "/api/webhooks/recall",
+  "/api/webhooks/recall/video",
   "/api/webhooks/recall/worker",
   "/api/webhooks/photon",
   "/api/webhooks/polar",
