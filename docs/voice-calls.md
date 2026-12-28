@@ -29,9 +29,16 @@ brain, greeting, rules, transfer number).
 
 - Each business gets its own Twilio subaccount on first use. Its numbers and
   calls use that subaccount.
-- The price shown is Twilio's monthly price for a US local number, plus
-  `VOICE_NUMBER_MARKUP_CENTS` (default 25 cents). If Twilio's price cannot be
-  read, $1.15 is used.
+- The owner can buy a local or toll-free number in the United States (`US`) or
+  Canada (`CA`). Search defaults to `US` when the country is omitted. Area codes
+  are any three NANP digits; Twilio decides whether that code exists in the
+  chosen country. US and Canadian local and toll-free numbers need no Regulatory
+  Bundle. Both countries use `+1` E.164 numbers, so inbound and outbound calling
+  stay the same.
+- The price shown is Twilio's monthly price for that country and number type,
+  plus `VOICE_NUMBER_MARKUP_CENTS` (default 25 cents). If Twilio's price cannot
+  be read, $1.15 is used for a local number and $2.15 for a toll-free number.
+  The bought number stores `country` as `US` or `CA`.
 - Each plan includes one number. Extra numbers are billed monthly at the number price plus `EXTRA_NUMBER_FEE_CENTS` (25) in `lib/voice/number-rules.ts`. See `lib/voice/number-billing.ts` and the Polar meter `yed.extra_number_cents`. The displayed buy price uses `VOICE_NUMBER_MARKUP_CENTS`.
 - If a number cannot be recorded after it is bought, Yed releases it.
 
@@ -55,6 +62,10 @@ brain, greeting, rules, transfer number).
   the greeting and the may / must-not rules. The business still adds its own
   details and a transfer number. Template ids stay stable so tests and saved
   drafts keep working. Templates live in `lib/voice/templates.ts`.
+- Greetings may include `{{business_name}}` (and the older `[Business name]`
+  form). Before a call, a Play preview, a Talk test, or a sample, Yed replaces
+  those tokens with the name in Settings → Business. If that name is empty, the
+  token is removed so the agent never speaks the placeholder.
 
 ## Outbound calls
 

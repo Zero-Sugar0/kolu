@@ -5,6 +5,7 @@ import { CheckIcon, ChevronLeftIcon, PlusIcon, Trash2Icon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import useSWR, { useSWRConfig } from "swr";
+import { GreetingVariables } from "@/components/agents/greeting-variables";
 import {
   AGENT_PILL_ICONS,
   AgentMetaPill,
@@ -25,6 +26,7 @@ import {
 } from "@/lib/meetings/agent-input";
 import { MEETING_MODELS, MEETING_VOICES } from "@/lib/meetings/options";
 import { cn, fetcher } from "@/lib/utils";
+import type { BusinessFacts } from "@/lib/voice/business";
 import { VOICE_OPTIONS } from "@/lib/voice/options";
 
 export type MeetingAgentRow = {
@@ -346,6 +348,11 @@ function AgentEditor({
 }) {
   const { mutate } = useSWRConfig();
   const [draft, setDraft] = useState<Draft>(initial);
+  const { data: business } = useSWR<BusinessFacts>(
+    "/api/voice/business",
+    fetcher
+  );
+  const businessName = business?.name.trim() ?? "";
   const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState(false);
   // Deleting takes two clicks, so an agent is not removed by accident.
@@ -572,6 +579,18 @@ function AgentEditor({
             onChange={(event) => set("greeting", event.target.value)}
             rows={2}
             value={draft.greeting}
+          />
+          <GreetingVariables
+            businessName={businessName}
+            greeting={draft.greeting}
+            onInsert={(token) =>
+              set(
+                "greeting",
+                draft.greeting.trim()
+                  ? `${draft.greeting.trimEnd()} ${token}`
+                  : token
+              )
+            }
           />
         </Field>
       </FormGroup>

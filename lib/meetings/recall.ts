@@ -1,3 +1,5 @@
+import { resolveAgentTemplateVariables } from "@/lib/agents/template-variables";
+import { loadAgentTemplateVariables } from "@/lib/agents/template-vars-server";
 import { meetingNeedsFollowup } from "@/lib/followups/rules";
 import { queueFollowupQuietly } from "@/lib/followups/service";
 import "server-only";
@@ -285,13 +287,25 @@ export async function createMeeting(
   const agent = options.agentId
     ? await getMeetingAgent(userId, options.agentId)
     : undefined;
+  const variables = await loadAgentTemplateVariables(userId);
   const tools = await buildMeetingTools(userId, id, options, agent, publicUrl);
+  const spokenGreeting = options.greeting
+    ? resolveAgentTemplateVariables(options.greeting, variables)
+    : options.greeting;
   const bot = await recall<{ id: string }>("/bot/", {
     body: JSON.stringify({
       ...meetingBotPayload(
-        { ...options, botName, joinAt: join.iso },
+        {
+          ...options,
+          botName,
+          greeting: spokenGreeting,
+          joinAt: join.iso,
+        },
         publicUrl,
-        tools
+        {
+          ...tools,
+          prompt: resolveAgentTemplateVariables(tools.prompt, variables),
+        }
       ),
       metadata: { yed_meeting_id: id, yed_user_id: userId },
     }),

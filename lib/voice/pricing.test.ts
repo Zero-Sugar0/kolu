@@ -2,6 +2,9 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
   DEFAULT_MARKUP_CENTS,
+  FALLBACK_BASE_CENTS,
+  FALLBACK_TOLL_FREE_CENTS,
+  fallbackBaseCents,
   markupFromEnv,
   priceWithMarkup,
 } from "./pricing";
@@ -27,5 +30,19 @@ describe("markupFromEnv", () => {
 
   it("reads a whole number of cents", () => {
     assert.equal(markupFromEnv("30"), 30);
+  });
+});
+
+describe("fallbackBaseCents", () => {
+  it("uses the local fallback for US and Canadian local numbers", () => {
+    assert.equal(FALLBACK_BASE_CENTS, 115);
+    assert.equal(fallbackBaseCents("local"), 115);
+    assert.equal(priceWithMarkup(fallbackBaseCents("local"), 25), 140);
+  });
+
+  it("uses the toll-free fallback when Twilio's price cannot be read", () => {
+    assert.equal(FALLBACK_TOLL_FREE_CENTS, 215);
+    assert.equal(fallbackBaseCents("tollFree"), 215);
+    assert.equal(priceWithMarkup(fallbackBaseCents("tollFree"), 25), 240);
   });
 });

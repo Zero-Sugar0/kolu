@@ -91,4 +91,11 @@ describe("agent templates", () => {
     assert.equal(templateById("dental-office")?.name, "Dental office");
     assert.equal(templateById("missing"), undefined);
   });
+
+  it("uses {{business_name}} instead of a spoken placeholder", () => {
+    for (const template of AGENT_TEMPLATES) {
+      assert.match(template.greeting, /\{\{business_name\}\}/);
+      assert.doesNotMatch(template.greeting, /\[[^\]]+name\]/i);
+    }
+  });
 });

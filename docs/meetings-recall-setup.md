@@ -96,7 +96,7 @@ When a bot is created, Yed sets Recall's `automatic_leave` protections:
 
 ## Meeting agents and templates
 
-The Meetings page has an Agents tab. Saved agents keep their own role, voice, rules, and apps. The General assistant can join any meeting. Starting templates fill role, audience, tone, greeting, rules, escalation, and background; the owner can change everything before saving. Template ids stay stable. Templates live in `lib/meetings/agent-input.ts`.
+The Meetings page has an Agents tab. Saved agents keep their own role, voice, rules, and apps. The General assistant can join any meeting. Starting templates fill role, audience, tone, greeting, rules, escalation, and background; the owner can change everything before saving. Template ids stay stable. Templates live in `lib/meetings/agent-input.ts`. Meeting greetings and prompts use the same `{{business_name}}` tokens as Calls; Yed fills them from Settings → Business before the bot joins, and strips the token when the business name is empty.
 
 ## Live awareness
 

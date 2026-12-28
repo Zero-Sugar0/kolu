@@ -2,6 +2,10 @@
 import { z } from "zod";
 import { briefSchema } from "@/lib/voice/brief";
 import { isCurrencyCode, normalizeDomain } from "@/lib/voice/business";
+import {
+  DEFAULT_NUMBER_COUNTRY,
+  NUMBER_COUNTRIES,
+} from "@/lib/voice/number-country";
 import { THINK_OPTIONS, thinkKey, VOICE_OPTIONS } from "@/lib/voice/options";
 
 const E164 = /^\+[1-9]\d{6,14}$/;
@@ -96,7 +100,14 @@ export function agentColumns(input: AgentInput) {
   };
 }
 
+export const numberCountrySchema = z
+  .string()
+  .trim()
+  .toUpperCase()
+  .pipe(z.enum(NUMBER_COUNTRIES));
+
 export const buyNumberSchema = z.object({
+  country: numberCountrySchema.default(DEFAULT_NUMBER_COUNTRY),
   e164: z.string().regex(E164, "Use a full number starting with +"),
   locality: z.string().max(120).nullable().optional(),
   region: z.string().max(60).nullable().optional(),

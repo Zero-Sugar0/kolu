@@ -1215,6 +1215,8 @@ export const voicePhoneNumber = pgTable(
     agentId: uuid("agentId").references(() => voiceAgent.id, {
       onDelete: "set null",
     }),
+    // ISO country the number was bought in. Existing rows default to US.
+    country: varchar("country", { length: 2 }).notNull().default("US"),
     createdAt: timestamp("createdAt", { withTimezone: true })
       .notNull()
       .defaultNow(),
