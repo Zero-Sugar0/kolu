@@ -1,4 +1,3 @@
-import { verifySignatureAppRouter } from "@upstash/qstash/nextjs";
 import { generateText, stepCountIs } from "ai";
 import { z } from "zod";
 import { TIMER_MAX_STEPS } from "@/lib/ai/budgets";
@@ -28,6 +27,7 @@ import { saveMessages } from "@/lib/db/queries";
 import type { AgentTimer } from "@/lib/db/schema";
 import { withRoutedSkill } from "@/lib/decisions/skill-router";
 import { gateBackgroundTools } from "@/lib/policy/gate";
+import { verifyQStashAppRouter } from "@/lib/qstash/verify";
 import { alertOwnerFailure } from "@/lib/recovery/alerts";
 import { recordBackgroundFailure } from "@/lib/recovery/failures";
 import { skillInstructions } from "@/lib/skills/catalog";
@@ -270,4 +270,4 @@ async function handler(request: Request) {
   }
 }
 
-export const POST = verifySignatureAppRouter(handler);
+export const POST = verifyQStashAppRouter(handler);
