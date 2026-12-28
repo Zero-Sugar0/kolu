@@ -24,29 +24,19 @@ describe("MEETING_GUIDE", () => {
     );
   });
 
-  it("tells the agent to read meeting chat and the live roster", () => {
+  it("lets the agent answer out loud before any tool call", () => {
+    assert.match(
+      MEETING_GUIDE,
+      /Answer a greeting or a direct question out loud first/
+    );
+    assert.match(MEETING_GUIDE, /Do not call a tool before that spoken reply/);
     assert.match(MEETING_GUIDE, /read_meeting_chat/);
-    assert.match(MEETING_GUIDE, /meeting_roster/);
     assert.match(MEETING_GUIDE, /inspect_screen/);
+    assert.doesNotMatch(MEETING_GUIDE, /meeting_roster/);
+    assert.doesNotMatch(MEETING_GUIDE, /notifyOwner/);
   });
 
-  it("lists the built-in tools, including reminders, memory and a silent owner ping", () => {
-    for (const name of [
-      "timerSet",
-      "listTasks",
-      "updateTask",
-      "writeMemoryFile",
-      "getTime",
-      "calculate",
-      "notifyOwner",
-    ]) {
-      assert.match(MEETING_GUIDE, new RegExp(name));
-    }
-    assert.match(MEETING_GUIDE, /Do not say that ping out loud/);
-  });
-
-  it("tells the agent to use known participant names and never invent one", () => {
-    assert.match(MEETING_GUIDE, /meeting_roster/);
+  it("tells the agent to use a known name and never invent one", () => {
     assert.match(MEETING_GUIDE, /two or more people/);
     assert.match(MEETING_GUIDE, /one-on-one meeting/);
     assert.match(MEETING_GUIDE, /Never invent a name/);

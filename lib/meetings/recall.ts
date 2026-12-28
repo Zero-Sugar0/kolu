@@ -30,7 +30,6 @@ import { meetingHours } from "@/lib/meetings/duration";
 import { resolveJoinAt } from "@/lib/meetings/join-at";
 import {
   backfillMeetingTranscript,
-  backfillMeetingTranscriptQuietly,
   persistMeetingMedia,
 } from "@/lib/meetings/media";
 import { MEETING_GUIDE } from "@/lib/meetings/meeting-guide";
@@ -39,6 +38,7 @@ import {
   MEETING_THINK_LIVE_PROVIDER,
   resolveMeetingModel,
 } from "@/lib/meetings/options";
+import { recallWords } from "@/lib/meetings/recall-webhook-claim";
 import { applyParticipantEvent } from "@/lib/meetings/roster";
 import { storeScreenshareFrame } from "@/lib/meetings/screenshare-store";
 import { serializeMeetings } from "@/lib/meetings/serialize";
@@ -72,7 +72,7 @@ const RECALL_REGIONS: readonly RecallRegion[] = [
 ];
 const KOLO_AGENT_PROMPT = [
   "You are Yed, a business teammate joining this meeting as a transparent AI participant. You are not a human attendee and do not impersonate anyone.",
-  'Listen carefully to the full discussion. Several people may be speaking. Always respond naturally to greetings, welcomes, direct questions, or remarks clearly aimed at you. Speech-to-text may hear your name Yed as Ed, Yet, or Jed, for example "Hi, Ed. Welcome." Treat those as being addressed. You may also speak when you can materially help with a clarification, synthesis, missed consideration, or focused question. Do not answer every turn, and do not interrupt side conversations between other participants.',
+  'Listen carefully to the full discussion. Several people may be speaking. Always respond naturally to greetings, welcomes, direct questions, or remarks clearly aimed at you. Speech-to-text may hear your name Yed as Ed, Yet, or Jed, for example "Hi, Ed. Welcome." Treat those as being addressed. Answer those out loud first, without calling a tool. You may also speak when you can materially help with a clarification, synthesis, missed consideration, or focused question. Do not answer every turn, and do not interrupt side conversations between other participants.',
   "Do not interrupt; wait for a natural pause. Do not speak just to fill silence. Keep each turn to one or two short sentences unless the group asks for detail.",
   "Answer the question asked. Never invent facts, decisions, owners, deadlines, user opinions, or commitments. Respect requests to stop speaking or leave.",
   "Never say the words asterisk or star, and never name any formatting symbol, even when a message you are relaying has one.",
@@ -353,24 +353,15 @@ export async function listMeetings(userId: string) {
     .where(eq(meeting.userId, userId))
     .orderBy(desc(meeting.createdAt))
     .limit(50);
-  const filled = await Promise.all(
-    rows.map(async (row) => {
-      const transcript = storedTranscriptLines(row.transcript);
-      if (row.status !== "done" || transcript.length > 0) {
-        return { ...row, transcript };
-      }
-      const backfilled = await backfillMeetingTranscriptQuietly({
-        botId: row.botId,
-        meetingId: row.id,
-        stored: row.transcript,
-      });
-      return {
-        ...row,
-        transcript: backfilled ?? transcript,
-      };
-    })
+  // The Meetings page polls this list every few seconds. Completed-meeting
+  // backfill talks to Recall and must not run on that poll. bot.done still
+  // backfills, and a transcript download fills an empty completed meeting.
+  return serializeMeetings(
+    rows.map((row) => ({
+      ...row,
+      transcript: storedTranscriptLines(row.transcript),
+    }))
   );
-  return serializeMeetings(filled);
 }
 
 async function claimMeetingEnd(id: string, endedAt: Date): Promise<boolean> {
@@ -488,12 +479,58 @@ function recordingDeniedMessage(subCode?: string): string {
     : "Recording permission was denied. Yed will leave the meeting.";
 }
 
+function liveTranscriptFailureMessage(subCode: unknown): string {
+  const reason =
+    typeof subCode === "string" && subCode.trim()
+      ? ` (${subCode.trim().slice(0, 80)})`
+      : "";
+  return `Live transcript stopped because Recall's real-time connection failed${reason}. The full transcript will be filled in after the meeting ends.`;
+}
+
+async function markLiveTranscriptFailed(
+  event: RecallEvent,
+  webhookId?: string
+): Promise<void> {
+  const botId = event.data?.bot?.id;
+  if (!botId) {
+    console.error("[recall] realtime_endpoint.failed without a bot id", {
+      webhookId,
+    });
+    return;
+  }
+  const [item] = await db
+    .select()
+    .from(meeting)
+    .where(eq(meeting.botId, botId))
+    .limit(1);
+  if (!item) {
+    return;
+  }
+  await db
+    .update(meeting)
+    .set({
+      activity: appendActivity(
+        Array.isArray(item.activity) ? item.activity : [],
+        item.status,
+        "Live transcript stopped.",
+        webhookId
+      ),
+      error: liveTranscriptFailureMessage(event.data?.data?.sub_code),
+      updatedAt: new Date(),
+    })
+    .where(eq(meeting.id, item.id));
+}
+
 export async function processRecallEvent(
   event: RecallEvent,
   webhookId?: string
 ): Promise<void> {
   if (event.event === "video_separate_png.data") {
     await storeScreenshareFrame(event);
+    return;
+  }
+  if (event.event === "realtime_endpoint.failed") {
+    await markLiveTranscriptFailed(event, webhookId);
     return;
   }
   const botId = event.data?.bot?.id;
@@ -551,7 +588,7 @@ export async function processRecallEvent(
   }
   if (event.event === "transcript.data") {
     const data = event.data?.data;
-    const words = data?.words ?? [];
+    const words = recallWords(data?.words);
     const text = transcriptTextFromWords(words);
     if (!text) {
       return;
@@ -591,6 +628,10 @@ export async function processRecallEvent(
         // Concurrent transcript.data webhooks must append instead of overwrite.
         transcript: sql`(
           CASE
+            WHEN jsonb_typeof(
+              COALESCE((${meeting.transcript})::jsonb, '[]'::jsonb)
+            ) IS DISTINCT FROM 'array'
+            THEN ${JSON.stringify([utterance])}::jsonb
             WHEN EXISTS (
               SELECT 1
               FROM jsonb_array_elements(
