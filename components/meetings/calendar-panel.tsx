@@ -6,7 +6,6 @@ import { useCallback, useState } from "react";
 import { toast } from "sonner";
 import useSWR from "swr";
 import { Button } from "@/components/ui/button";
-import { fetcher } from "@/lib/utils";
 
 type CalendarRow = {
   autoJoinDefault: boolean;
@@ -27,23 +26,55 @@ type EventRow = {
 type CalendarResponse = {
   calendars: CalendarRow[];
   configured: { any: boolean; google: boolean; outlook: boolean };
+  enabled?: boolean;
   events: EventRow[];
 };
+
+async function readJson(response: Response): Promise<unknown> {
+  const text = await response.text();
+  if (!text) {
+    return null;
+  }
+  try {
+    return JSON.parse(text) as unknown;
+  } catch {
+    return null;
+  }
+}
+
+async function loadCalendar(url: string): Promise<CalendarResponse> {
+  const response = await fetch(url);
+  const payload = await readJson(response);
+  if (
+    !response.ok ||
+    !payload ||
+    typeof payload !== "object" ||
+    !("calendars" in payload) ||
+    !Array.isArray(payload.calendars)
+  ) {
+    throw new Error("Calendar could not be loaded.");
+  }
+  return payload as CalendarResponse;
+}
 
 function formatWhen(value: string | null): string {
   if (!value) {
     return "Time unknown";
   }
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) {
+    return "Time unknown";
+  }
   return new Intl.DateTimeFormat(undefined, {
     dateStyle: "medium",
     timeStyle: "short",
-  }).format(new Date(value));
+  }).format(date);
 }
 
 export function MeetingCalendarPanel({ base }: { base: string }) {
   const { data, error, isLoading, mutate } = useSWR<CalendarResponse>(
     `${base}/api/meetings/calendar`,
-    fetcher
+    loadCalendar
   );
   const [busyId, setBusyId] = useState<string | null>(null);
 
@@ -54,9 +85,9 @@ export function MeetingCalendarPanel({ base }: { base: string }) {
         headers: { "Content-Type": "application/json" },
         method: "POST",
       });
-      const payload = await response.json();
+      const payload = (await readJson(response)) as { error?: string } | null;
       if (!response.ok) {
-        throw new Error(payload.error ?? "Calendar request failed.");
+        throw new Error(payload?.error ?? "Calendar request failed.");
       }
       await mutate();
     },

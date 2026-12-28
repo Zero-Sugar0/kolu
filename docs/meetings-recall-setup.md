@@ -61,9 +61,11 @@ If step 2 is missing, the Meetings page stays on "Joining" after the bot is in t
 
 - `join_at` on Create Bot is an optional ISO-8601 timestamp. Omit it to join immediately. A future time creates a scheduled bot.
 - Calendar V2 uses Recall `/api/v2/calendars/` and `/api/v2/calendar-events/`. Yed runs the Google or Microsoft OAuth code flow, then creates the Recall calendar with the refresh token.
+- Calendar auto-join is optional. The Meetings page hides the Calendar auto-join card, and does not call `/api/meetings/calendar`, unless a Google or Outlook OAuth client is configured. Set `RECALL_CALENDAR_AUTO_JOIN_ENABLED=0` to keep it hidden even after those credentials are added.
 - Connect stays off until the matching OAuth client is configured:
   - Google: `GOOGLE_CALENDAR_OAUTH_CLIENT_ID`, `GOOGLE_CALENDAR_OAUTH_CLIENT_SECRET`. Scopes: `calendar.events.readonly` and `userinfo.email`. Redirect URI: `https://<your-domain>/api/meetings/calendar/callback`.
   - Outlook: `MICROSOFT_OUTLOOK_OAUTH_CLIENT_ID`, `MICROSOFT_OUTLOOK_OAUTH_CLIENT_SECRET`. Scopes: `offline_access openid email Calendars.Read`. Same redirect URI.
+- If `/api/meetings/calendar` is called while auto-join is off, it returns HTTP 200 with `{ enabled: false, calendars: [], events: [], providers: { google: false, outlook: false } }`.
 - On `calendar.sync_events`, Yed lists events with `updated_at__gte` set to `last_updated_ts`, stores upcoming meetings, and calls Schedule Bot For Calendar Event (`POST /api/v2/calendar-events/{id}/bot/`) when auto-join is on and the event has a meeting URL.
 - Turning auto-join off calls `DELETE /api/v2/calendar-events/{id}/bot/`. Disconnect calls `DELETE /api/v2/calendars/{id}/`.
 

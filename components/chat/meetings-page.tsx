@@ -139,22 +139,49 @@ function isActive(status: string): boolean {
   return activeStatuses.includes(status);
 }
 
+async function readJson(response: Response): Promise<unknown> {
+  const text = await response.text();
+  if (!text) {
+    return null;
+  }
+  try {
+    return JSON.parse(text) as unknown;
+  } catch {
+    return null;
+  }
+}
+
 async function loadMeetings(url: string): Promise<MeetingsResponse> {
   const response = await fetch(url);
-  if (!response.ok) {
+  const payload = await readJson(response);
+  if (
+    !response.ok ||
+    !payload ||
+    typeof payload !== "object" ||
+    !("meetings" in payload) ||
+    !Array.isArray(payload.meetings)
+  ) {
     throw new Error("Meetings could not be loaded.");
   }
-  return response.json();
+  return payload as MeetingsResponse;
 }
 
 function formatDate(value: string): string {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) {
+    return "Time unknown";
+  }
   return new Intl.DateTimeFormat(undefined, {
     dateStyle: "medium",
     timeStyle: "short",
-  }).format(new Date(value));
+  }).format(date);
 }
 
-export function MeetingsPage() {
+export function MeetingsPage({
+  calendarAutoJoinEnabled = false,
+}: {
+  calendarAutoJoinEnabled?: boolean;
+}) {
   const base = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
   const { data, error, isLoading, mutate } = useSWR<MeetingsResponse>(
     `${base}/api/meetings`,
@@ -232,9 +259,9 @@ export function MeetingsPage() {
           headers: { "Content-Type": "application/json" },
           method: "POST",
         });
-        const body = await response.json();
+        const body = (await readJson(response)) as { error?: string } | null;
         if (!response.ok) {
-          throw new Error(body.error ?? "Could not join meeting.");
+          throw new Error(body?.error ?? "Could not join meeting.");
         }
         setMeetingUrl("");
         setJoinAt("");
@@ -275,9 +302,9 @@ export function MeetingsPage() {
           headers: { "Content-Type": "application/json" },
           method: "POST",
         });
-        const body = await response.json();
+        const body = (await readJson(response)) as { error?: string } | null;
         if (!response.ok) {
-          throw new Error(body.error ?? "Could not leave meeting.");
+          throw new Error(body?.error ?? "Could not leave meeting.");
         }
         await mutate();
         toast.success("Yed left the meeting.");
@@ -377,7 +404,9 @@ export function MeetingsPage() {
 
         {section === "meetings" ? (
           <>
-            <MeetingCalendarPanel base={base} />
+            {calendarAutoJoinEnabled ? (
+              <MeetingCalendarPanel base={base} />
+            ) : null}
             <section className="rounded-xl border border-border bg-card p-4 shadow-[var(--shadow-card)] sm:p-5">
               <div className="mb-3 flex items-center gap-2.5">
                 <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-secondary text-secondary-foreground">

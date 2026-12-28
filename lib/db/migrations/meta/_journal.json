@@ -540,6 +540,13 @@
       "when": 1798413600000,
       "tag": "0076_meeting_bundle2",
       "breakpoints": true
+    },
+    {
+      "idx": 77,
+      "version": "7",
+      "when": 1798428000000,
+      "tag": "0077_meeting_schema_repair",
+      "breakpoints": true
     }
   ]
 }

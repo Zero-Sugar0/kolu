@@ -2,27 +2,26 @@ import "server-only";
 
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { appUrl } from "@/lib/auth/app-url";
+import {
+  googleCalendarConfigured,
+  microsoftOutlookConfigured,
+} from "@/lib/meetings/calendar-config";
 
 export type CalendarPlatform = "google_calendar" | "microsoft_outlook";
+
+export {
+  calendarAutoJoinEnabled,
+  calendarOAuthConfigured,
+  calendarProviders,
+  disabledCalendarResponse,
+  googleCalendarConfigured,
+  microsoftOutlookConfigured,
+} from "@/lib/meetings/calendar-config";
 
 const STATE_TTL_MS = 10 * 60 * 1000;
 
 export function isCalendarPlatform(value: unknown): value is CalendarPlatform {
   return value === "google_calendar" || value === "microsoft_outlook";
-}
-
-export function googleCalendarConfigured(): boolean {
-  return Boolean(
-    process.env.GOOGLE_CALENDAR_OAUTH_CLIENT_ID &&
-      process.env.GOOGLE_CALENDAR_OAUTH_CLIENT_SECRET
-  );
-}
-
-export function microsoftOutlookConfigured(): boolean {
-  return Boolean(
-    process.env.MICROSOFT_OUTLOOK_OAUTH_CLIENT_ID &&
-      process.env.MICROSOFT_OUTLOOK_OAUTH_CLIENT_SECRET
-  );
 }
 
 export function calendarPlatformConfigured(
@@ -31,10 +30,6 @@ export function calendarPlatformConfigured(
   return platform === "google_calendar"
     ? googleCalendarConfigured()
     : microsoftOutlookConfigured();
-}
-
-export function calendarOAuthConfigured(): boolean {
-  return googleCalendarConfigured() || microsoftOutlookConfigured();
 }
 
 function oauthSecret(): string {

@@ -1,10 +1,10 @@
-ALTER TABLE "Meeting" ADD COLUMN "calendarEventId" text;--> statement-breakpoint
-ALTER TABLE "Meeting" ADD COLUMN "inspectScreen" boolean DEFAULT false NOT NULL;--> statement-breakpoint
-ALTER TABLE "Meeting" ADD COLUMN "joinAt" timestamp with time zone;--> statement-breakpoint
-ALTER TABLE "Meeting" ADD COLUMN "media" jsonb;--> statement-breakpoint
-ALTER TABLE "Meeting" ADD COLUMN "screenshareFrame" jsonb;--> statement-breakpoint
-CREATE INDEX "Meeting_calendarEventId_idx" ON "Meeting" USING btree ("calendarEventId");--> statement-breakpoint
-CREATE TABLE "MeetingCalendar" (
+ALTER TABLE "Meeting" ADD COLUMN IF NOT EXISTS "calendarEventId" text;--> statement-breakpoint
+ALTER TABLE "Meeting" ADD COLUMN IF NOT EXISTS "inspectScreen" boolean DEFAULT false NOT NULL;--> statement-breakpoint
+ALTER TABLE "Meeting" ADD COLUMN IF NOT EXISTS "joinAt" timestamp with time zone;--> statement-breakpoint
+ALTER TABLE "Meeting" ADD COLUMN IF NOT EXISTS "media" jsonb;--> statement-breakpoint
+ALTER TABLE "Meeting" ADD COLUMN IF NOT EXISTS "screenshareFrame" jsonb;--> statement-breakpoint
+CREATE INDEX IF NOT EXISTS "Meeting_calendarEventId_idx" ON "Meeting" USING btree ("calendarEventId");--> statement-breakpoint
+CREATE TABLE IF NOT EXISTS "MeetingCalendar" (
 	"autoJoinDefault" boolean DEFAULT false NOT NULL,
 	"createdAt" timestamp with time zone DEFAULT now() NOT NULL,
 	"email" text,
@@ -16,7 +16,7 @@ CREATE TABLE "MeetingCalendar" (
 	"userId" uuid NOT NULL
 );
 --> statement-breakpoint
-CREATE TABLE "MeetingCalendarEvent" (
+CREATE TABLE IF NOT EXISTS "MeetingCalendarEvent" (
 	"autoJoin" boolean DEFAULT false NOT NULL,
 	"botId" text,
 	"calendarId" uuid NOT NULL,
@@ -31,12 +31,28 @@ CREATE TABLE "MeetingCalendarEvent" (
 	"userId" uuid NOT NULL
 );
 --> statement-breakpoint
-ALTER TABLE "MeetingCalendar" ADD CONSTRAINT "MeetingCalendar_userId_User_id_fk" FOREIGN KEY ("userId") REFERENCES "public"."User"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "MeetingCalendarEvent" ADD CONSTRAINT "MeetingCalendarEvent_calendarId_MeetingCalendar_id_fk" FOREIGN KEY ("calendarId") REFERENCES "public"."MeetingCalendar"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "MeetingCalendarEvent" ADD CONSTRAINT "MeetingCalendarEvent_meetingId_Meeting_id_fk" FOREIGN KEY ("meetingId") REFERENCES "public"."Meeting"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "MeetingCalendarEvent" ADD CONSTRAINT "MeetingCalendarEvent_userId_User_id_fk" FOREIGN KEY ("userId") REFERENCES "public"."User"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-CREATE UNIQUE INDEX "MeetingCalendar_recallCalendarId_idx" ON "MeetingCalendar" USING btree ("recallCalendarId");--> statement-breakpoint
-CREATE UNIQUE INDEX "MeetingCalendar_userId_platform_idx" ON "MeetingCalendar" USING btree ("userId","platform");--> statement-breakpoint
-CREATE INDEX "MeetingCalendar_userId_idx" ON "MeetingCalendar" USING btree ("userId");--> statement-breakpoint
-CREATE INDEX "MeetingCalendarEvent_userId_startTime_idx" ON "MeetingCalendarEvent" USING btree ("userId","startTime");--> statement-breakpoint
-CREATE INDEX "MeetingCalendarEvent_calendarId_idx" ON "MeetingCalendarEvent" USING btree ("calendarId");
+DO $$ BEGIN
+ ALTER TABLE "MeetingCalendar" ADD CONSTRAINT "MeetingCalendar_userId_User_id_fk" FOREIGN KEY ("userId") REFERENCES "public"."User"("id") ON DELETE cascade ON UPDATE no action;
+EXCEPTION
+ WHEN duplicate_object THEN NULL;
+END $$;--> statement-breakpoint
+DO $$ BEGIN
+ ALTER TABLE "MeetingCalendarEvent" ADD CONSTRAINT "MeetingCalendarEvent_calendarId_MeetingCalendar_id_fk" FOREIGN KEY ("calendarId") REFERENCES "public"."MeetingCalendar"("id") ON DELETE cascade ON UPDATE no action;
+EXCEPTION
+ WHEN duplicate_object THEN NULL;
+END $$;--> statement-breakpoint
+DO $$ BEGIN
+ ALTER TABLE "MeetingCalendarEvent" ADD CONSTRAINT "MeetingCalendarEvent_meetingId_Meeting_id_fk" FOREIGN KEY ("meetingId") REFERENCES "public"."Meeting"("id") ON DELETE set null ON UPDATE no action;
+EXCEPTION
+ WHEN duplicate_object THEN NULL;
+END $$;--> statement-breakpoint
+DO $$ BEGIN
+ ALTER TABLE "MeetingCalendarEvent" ADD CONSTRAINT "MeetingCalendarEvent_userId_User_id_fk" FOREIGN KEY ("userId") REFERENCES "public"."User"("id") ON DELETE cascade ON UPDATE no action;
+EXCEPTION
+ WHEN duplicate_object THEN NULL;
+END $$;--> statement-breakpoint
+CREATE UNIQUE INDEX IF NOT EXISTS "MeetingCalendar_recallCalendarId_idx" ON "MeetingCalendar" USING btree ("recallCalendarId");--> statement-breakpoint
+CREATE UNIQUE INDEX IF NOT EXISTS "MeetingCalendar_userId_platform_idx" ON "MeetingCalendar" USING btree ("userId","platform");--> statement-breakpoint
+CREATE INDEX IF NOT EXISTS "MeetingCalendar_userId_idx" ON "MeetingCalendar" USING btree ("userId");--> statement-breakpoint
+CREATE INDEX IF NOT EXISTS "MeetingCalendarEvent_userId_startTime_idx" ON "MeetingCalendarEvent" USING btree ("userId","startTime");--> statement-breakpoint
+CREATE INDEX IF NOT EXISTS "MeetingCalendarEvent_calendarId_idx" ON "MeetingCalendarEvent" USING btree ("calendarId");
