@@ -404,7 +404,15 @@ export async function planCycle({
             });
             await setMissionPlanId(mission.id, created.plan.id);
             planId = created.plan.id;
-            return { ok: true, steps: created.steps.length };
+            return {
+              ok: true,
+              planId: created.plan.id,
+              steps: created.steps.map((step) => ({
+                id: step.id,
+                position: step.position,
+                title: step.title,
+              })),
+            };
           },
           inputSchema: z.object({
             steps: z.array(z.string().min(3).max(300)).min(1).max(30),

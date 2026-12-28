@@ -34,6 +34,8 @@ Duplicate-send protection is unchanged: `claimApprovalForSend` moves the row to 
 
 `missionDone` re-reads the plan with `openPlanSteps`. A cycle that finishes its last open step can complete in that same cycle. A cycle that creates a plan cannot call `missionDone` while those new steps are still open.
 
+The cycle checklist (`describePlan`) shows the plan id and each step id. `missionPlan` returns the created plan id and the steps with id, position, and title, so `updatePlanStep` can be called with that exact `stepId`.
+
 `missionPlan` re-reads the mission row, so a second call in the same cycle cannot create a duplicate plan.
 
 ### Time, retries, and stalls

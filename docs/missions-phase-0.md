@@ -91,8 +91,11 @@ permission within its caps, and not to retry a rejected or expired one. The
 timeline event for a decision includes the approval summary.
 
 The model also gets internal tools: `missionNote`, `missionPlan`, `missionWaitFor`,
-`readMissionReference`, and `missionDone`. `missionDone` re-reads the live plan
-and refuses to finish while any step is still open.
+`readMissionReference`, and `missionDone`. Each cycle's checklist includes the
+plan id and every step id. `missionPlan` returns the created plan id and each
+step's id, position, and title, so the cycle can pass that exact `stepId` to
+`updatePlanStep`. `missionDone` re-reads the live plan and refuses to finish
+while any step is still open.
 
 When decisions are on, the owner's approval mode (`always_ask`, `approve_for_me`,
 `auto`) decides whether a mutating action runs. See [decisions.md](decisions.md)
