@@ -78,4 +78,24 @@ describe("mission reliability wiring", () => {
     const signals = source("lib/missions/signals.ts");
     assert.match(signals, /workflowIdFor\(runId\)/);
   });
+
+  it("sends the stop signal only when cancel fails", () => {
+    const service = source("lib/missions/service.ts");
+    assert.match(
+      service,
+      /try \{\s*await cancelMissionRun\(row\.runId\);\s*\} catch \{\s*await signalMission\(row\.runId, id, \{ reason, type: "stop" \}\)/
+    );
+    assert.doesNotMatch(
+      service,
+      /await cancelMissionRun\(row\.runId\)\.catch\(\(\) => undefined\);\s*await signalMission\(row\.runId, id, \{ reason, type: "stop" \}\)/
+    );
+  });
+
+  it("treats a rules notify failure as best-effort", () => {
+    const service = source("lib/missions/service.ts");
+    assert.match(
+      service,
+      /await signalMission\(row\.runId, id, \{ type: "rules" \}\)\.catch\(\s*\(\) => undefined\s*\)/
+    );
+  });
 });

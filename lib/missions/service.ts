@@ -92,7 +92,9 @@ export async function editMissionRules(
     }.`,
     userId: current.userId,
   });
-  await signalMission(row.runId, id, { type: "rules" });
+  // Rules are already saved. A notify 400 (run already finished) must not
+  // surface as an edit failure, same as pause, resume, and stop.
+  await signalMission(row.runId, id, { type: "rules" }).catch(() => undefined);
   return { ok: true as const, rules };
 }
 
@@ -118,12 +120,16 @@ export async function stopMission(
     userId: row.userId,
   });
 
-  // Cancelling ends any step in flight and any wait, at once. The stop signal
-  // is a fallback in case the cancel call fails.
-  await cancelMissionRun(row.runId).catch(() => undefined);
-  await signalMission(row.runId, id, { reason, type: "stop" }).catch(
-    () => undefined
-  );
+  // Cancelling ends any step in flight and any wait, at once. Notify on a
+  // cancelled run returns 400 from /v2/notify, so the stop signal is sent
+  // only when cancel fails.
+  try {
+    await cancelMissionRun(row.runId);
+  } catch {
+    await signalMission(row.runId, id, { reason, type: "stop" }).catch(
+      () => undefined
+    );
+  }
   return { alreadyEnded: false, ok: true as const, status: "stopped" as const };
 }
 
