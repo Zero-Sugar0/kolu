@@ -43,4 +43,16 @@ describe("callToolDefinitions", () => {
       type: "object",
     });
   });
+
+  it("gives a loose record schema an object properties map for Deepgram", () => {
+    const [definition] = callToolDefinitions({
+      calculate: {
+        description: "Do exact arithmetic.",
+        inputSchema: z.record(z.string(), z.unknown()),
+      },
+    });
+    assert.equal(definition?.parameters.type, "object");
+    assert.equal(typeof definition?.parameters.properties, "object");
+    assert.equal(definition?.parameters.$schema, undefined);
+  });
 });

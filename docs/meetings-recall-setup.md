@@ -102,6 +102,8 @@ When a bot is created, Yed sets Recall's `automatic_leave` protections:
 - Recall sends one word per entry. Words are joined with spaces, and punctuation is attached to the word before it (`lib/meetings/transcript.ts`).
 - Transcription uses Deepgram `nova-3` with the language hint `en`. The old `multi` hint mixed in words from other languages in English meetings. `MEETING_TRANSCRIPT_LANGUAGE` is a constant in `lib/meetings/bot-payload.ts`, not an environment variable. Change that constant if a meeting is in another language.
 - Meeting tools are served at `/api/meetings/tools/[meetingId]/[name]`. The in-meeting agent can call `knowledgeSearch` before stating a policy, price, or FAQ answer, `inspect_screen` to read the latest screenshare, and `share_meeting_media` to show a webpage.
+- Built-in meeting tools also include reminders (`timerSet`, `timerList`), time and dates (`getTime`, `dateMath`), tasks (`listTasks`, `updateTask`, `create_task`), memory files (`searchMemoryFiles`, `readMemoryFile`, `writeMemoryFile`), a silent owner ping (`notifyOwner`), and exact math (`calculate`). These tools are scoped to the owner. A reminder set in a meeting has no web chat id, so when it fires it goes to the owner's linked channel, or to their latest chat if no channel is linked.
+- Only payments, deletions, phone calls and meeting joins wait for the owner's approval during a meeting.
 - Transcripts saved before this fix still have words run together. They are not rewritten.
 
 ## Checking that it works

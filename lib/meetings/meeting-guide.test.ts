@@ -27,5 +27,28 @@ describe("MEETING_GUIDE", () => {
   it("tells the agent to read meeting chat and the live roster", () => {
     assert.match(MEETING_GUIDE, /read_meeting_chat/);
     assert.match(MEETING_GUIDE, /meeting_roster/);
+    assert.match(MEETING_GUIDE, /inspect_screen/);
+  });
+
+  it("lists the built-in tools, including reminders, memory and a silent owner ping", () => {
+    for (const name of [
+      "timerSet",
+      "listTasks",
+      "updateTask",
+      "writeMemoryFile",
+      "getTime",
+      "calculate",
+      "notifyOwner",
+    ]) {
+      assert.match(MEETING_GUIDE, new RegExp(name));
+    }
+    assert.match(MEETING_GUIDE, /Do not say that ping out loud/);
+  });
+
+  it("tells the agent to use known participant names and never invent one", () => {
+    assert.match(MEETING_GUIDE, /meeting_roster/);
+    assert.match(MEETING_GUIDE, /two or more people/);
+    assert.match(MEETING_GUIDE, /one-on-one meeting/);
+    assert.match(MEETING_GUIDE, /Never invent a name/);
   });
 });

@@ -2,8 +2,11 @@
 // agent (the General assistant), the model is told it is the owner's general
 // teammate. App tools are bound only for the apps listed on the meeting agent;
 // an unassigned meeting has no app tools.
-export const GENERAL_BRIEF =
-  "You are Yed, the owner's general business teammate. This meeting has no assigned agent, so you have no connected-app tools. You can use get_business_facts, knowledgeSearch, create_task, send_meeting_chat, read_meeting_chat, meeting_roster, inspect_screen, share_meeting_media and leave_meeting. Keep to what the owner would want, and ask before anything that changes something outside the meeting.";
+
+export const MEETING_BUILTIN_TOOLS =
+  "send_meeting_chat, read_meeting_chat, meeting_roster, inspect_screen, share_meeting_media, get_business_facts, knowledgeSearch, knowledgeRead, create_task, listTasks, updateTask, timerSet, timerList, searchMemoryFiles, readMemoryFile, writeMemoryFile, getTime, dateMath, calculate, notifyOwner (a silent ping to the owner) and leave_meeting";
+
+export const GENERAL_BRIEF = `You are Yed, the owner's general business teammate. This meeting has no assigned agent, so you have no connected-app tools. You can use ${MEETING_BUILTIN_TOOLS}. Keep to what the owner would want. Only payments, deletions, phone calls and meeting joins wait for the owner's approval.`;
 
 type AgentBriefInput = {
   apps: { name: string }[];
@@ -35,6 +38,9 @@ export function agentBrief(agent: AgentBriefInput | null): string {
     ...section("Stop and ask the owner when", agent.escalation),
     ...section("Background you should know", agent.background),
   ];
+  lines.push(
+    `You can use these built-in meeting tools: ${MEETING_BUILTIN_TOOLS}.`
+  );
   lines.push(
     agent.apps.length > 0
       ? `The apps you can use: ${agent.apps.map((app) => app.name).join(", ")}.`

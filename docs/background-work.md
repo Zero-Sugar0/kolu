@@ -27,6 +27,7 @@ One-time and recurring timers. [`lib/timers/service.ts`](../lib/timers/service.t
 - A timer that cannot be scheduled is marked failed
 - Without `QSTASH_TOKEN`, timers return an error and are not scheduled
 - `timerSet` is idempotent even when the model omits `idempotencyKey`. A second call for the same user, chat, label, payload, and fire time within three minutes reuses the scheduled reminder.
+- A timer can be set without a web `chatId` (calls, meetings, and other unattended work). When it fires, the result is posted to the owner's linked channel. If there is no channel and no `chatId`, it is posted to the owner's latest chat.
 
 ## Daily check and proactive check-ins
 
