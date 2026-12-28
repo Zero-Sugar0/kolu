@@ -35,6 +35,7 @@ import {
 } from "@/lib/meetings/options";
 import { applyParticipantEvent } from "@/lib/meetings/roster";
 import { storeScreenshareFrame } from "@/lib/meetings/screenshare-store";
+import { serializeMeetings } from "@/lib/meetings/serialize";
 import { meetingThinkToken } from "@/lib/meetings/think-auth";
 import { withServerEndpoints } from "@/lib/meetings/think-function-config";
 import { meetingThinkTools } from "@/lib/meetings/think-tools";
@@ -326,13 +327,14 @@ export async function createMeeting(
   return saved;
 }
 
-export function listMeetings(userId: string) {
-  return db
+export async function listMeetings(userId: string) {
+  const rows = await db
     .select()
     .from(meeting)
     .where(eq(meeting.userId, userId))
     .orderBy(desc(meeting.createdAt))
     .limit(50);
+  return serializeMeetings(rows);
 }
 
 async function claimMeetingEnd(id: string, endedAt: Date): Promise<boolean> {

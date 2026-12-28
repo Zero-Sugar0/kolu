@@ -7,35 +7,76 @@ import {
   setCalendarEventAutoJoin,
 } from "@/lib/meetings/calendar";
 import {
-  calendarOAuthConfigured,
-  googleCalendarConfigured,
-  microsoftOutlookConfigured,
-} from "@/lib/meetings/calendar-oauth";
+  calendarAutoJoinEnabled,
+  calendarProviders,
+  disabledCalendarResponse,
+} from "@/lib/meetings/calendar-config";
+import { toIsoString } from "@/lib/meetings/serialize";
+
+function serializeCalendar(
+  row: Awaited<ReturnType<typeof listMeetingCalendars>>[number]
+) {
+  return {
+    autoJoinDefault: row.autoJoinDefault,
+    email: row.email,
+    id: row.id,
+    platform: row.platform,
+    status: row.status,
+  };
+}
+
+function serializeEvent(
+  row: Awaited<ReturnType<typeof listUpcomingCalendarEvents>>[number]
+) {
+  return {
+    autoJoin: row.autoJoin,
+    id: row.id,
+    meetingUrl: row.meetingUrl,
+    startTime: toIsoString(row.startTime),
+    title: row.title,
+  };
+}
 
 export async function GET() {
   const session = await auth();
   if (!session?.user?.id || session.user.type === "guest") {
     return Response.json({ error: "Unauthorized" }, { status: 401 });
   }
-  const [calendars, events] = await Promise.all([
-    listMeetingCalendars(session.user.id),
-    listUpcomingCalendarEvents(session.user.id),
-  ]);
-  return Response.json({
-    calendars,
-    configured: {
-      any: calendarOAuthConfigured(),
-      google: googleCalendarConfigured(),
-      outlook: microsoftOutlookConfigured(),
-    },
-    events,
-  });
+  if (!calendarAutoJoinEnabled()) {
+    return Response.json(disabledCalendarResponse());
+  }
+  try {
+    const [calendars, events] = await Promise.all([
+      listMeetingCalendars(session.user.id),
+      listUpcomingCalendarEvents(session.user.id),
+    ]);
+    const providers = calendarProviders();
+    return Response.json({
+      calendars: calendars.map(serializeCalendar),
+      configured: {
+        any: providers.google || providers.outlook,
+        google: providers.google,
+        outlook: providers.outlook,
+      },
+      enabled: true,
+      events: events.map(serializeEvent),
+      providers,
+    });
+  } catch {
+    return Response.json(
+      { error: "Calendar could not be loaded." },
+      { status: 500 }
+    );
+  }
 }
 
 export async function POST(request: Request) {
   const session = await auth();
   if (!session?.user?.id || session.user.type === "guest") {
     return Response.json({ error: "Unauthorized" }, { status: 401 });
+  }
+  if (!calendarAutoJoinEnabled()) {
+    return Response.json(disabledCalendarResponse());
   }
   const body = (await request.json().catch(() => null)) as {
     action?: unknown;

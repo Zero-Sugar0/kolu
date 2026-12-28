@@ -13,7 +13,14 @@ export async function GET() {
   if (!session?.user?.id || session.user.type === "guest") {
     return Response.json({ error: "Unauthorized" }, { status: 401 });
   }
-  return Response.json({ meetings: await listMeetings(session.user.id) });
+  try {
+    return Response.json({ meetings: await listMeetings(session.user.id) });
+  } catch {
+    return Response.json(
+      { error: "Meetings could not be loaded." },
+      { status: 500 }
+    );
+  }
 }
 
 export async function POST(request: Request) {
