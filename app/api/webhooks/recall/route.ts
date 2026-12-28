@@ -30,15 +30,15 @@ function recallEventName(
 }
 
 function recallBotId(event: Record<string, unknown>): string | null {
-  const data = event.data;
+  const { data } = event;
   if (!data || typeof data !== "object" || Array.isArray(data)) {
     return null;
   }
   const bot = "bot" in data ? data.bot : null;
-  if (!bot || typeof bot !== "object" || Array.isArray(bot)) {
+  if (!bot || typeof bot !== "object" || Array.isArray(bot) || !("id" in bot)) {
     return null;
   }
-  return "id" in bot && typeof bot.id === "string" ? bot.id : null;
+  return typeof bot.id === "string" ? bot.id : null;
 }
 
 export async function POST(request: Request) {
