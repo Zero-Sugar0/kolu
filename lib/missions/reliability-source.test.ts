@@ -16,6 +16,21 @@ describe("mission reliability wiring", () => {
     assert.match(steps, /finishApprovalSend\(\s*approvalId,\s*"failed"/);
   });
 
+  it("scopes mission approval requests and grants permission-only approvals", () => {
+    const nativeTools = source("lib/missions/native-tools.ts");
+    const approvals = source("lib/ai/tools/approvals.ts");
+    const planner = source("lib/missions/planner.ts");
+    const steps = source("lib/missions/steps.ts");
+    assert.match(nativeTools, /createApprovalTools\(userId, missionId\)/);
+    assert.match(approvals, /missionId: missionId \?\? null/);
+    assert.match(planner, /nativeMissionTools\([\s\S]*mission\.id/);
+    assert.match(planner, /describeDecidedApprovals/);
+    assert.match(planner, /APPROVAL_DECISION_INSTRUCTION/);
+    assert.match(steps, /isPermissionOnlyApproval/);
+    assert.match(steps, /status: "granted"/);
+    assert.match(steps, /recordApprovalDecisionStep/);
+  });
+
   it("checks live plan steps before missionDone", () => {
     const planner = source("lib/missions/planner.ts");
     assert.match(planner, /await openPlanSteps\(mission\.id\)/);

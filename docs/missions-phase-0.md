@@ -83,6 +83,13 @@ Queued actions are not retried by the model. They run after the owner approves,
 in `executeApprovedActionStep`, which loads Composio tools and native mission
 tools, then checks the mission status and the limits again.
 
+`approvalRequest` inside a mission stores that mission's id. A permission-only
+approval (no tool payload) is recorded as granted and is not executed as a tool.
+The next cycle prompt lists this mission's decided approvals (id, decision,
+time, summary, reason, and note) and tells the model to act on an approved
+permission within its caps, and not to retry a rejected or expired one. The
+timeline event for a decision includes the approval summary.
+
 The model also gets internal tools: `missionNote`, `missionPlan`, `missionWaitFor`,
 `readMissionReference`, and `missionDone`. `missionDone` re-reads the live plan
 and refuses to finish while any step is still open.

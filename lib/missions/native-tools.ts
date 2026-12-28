@@ -28,7 +28,11 @@ import { reachEnabled } from "@/lib/reach/sdk";
 // can do what the chat can. Timers, missions and subagents stay out: they need a
 // chat or schedule themselves. Purchases are gated in classifyNativeTool, not
 // removed.
-export function nativeMissionTools(userId: string, timeZone: string): ToolSet {
+export function nativeMissionTools(
+  userId: string,
+  timeZone: string,
+  missionId?: string | null
+): ToolSet {
   return {
     ...createBusinessTools(userId, timeZone),
     ...createComputerTools(userId),
@@ -39,7 +43,7 @@ export function nativeMissionTools(userId: string, timeZone: string): ToolSet {
     ...createVoiceCallTools(userId),
     ...createKnowledgeTools(userId),
     ...createConversationTools(userId),
-    ...createApprovalTools(userId),
+    ...createApprovalTools(userId, missionId),
     ...createOwnerNotifyTools(userId),
     ...(CHUSKY_ENABLED() ? createChuskyTools(userId) : {}),
     ...(forgeEnabled()

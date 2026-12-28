@@ -8,6 +8,7 @@ import {
   catalogSearch,
   checkToolId,
   clip,
+  isFreeForgeCall,
   microToUsd,
   parseAsyncDescriptor,
   task,
@@ -106,6 +107,15 @@ describe("microToUsd and clip", () => {
     };
     assert.equal(cut.truncated, true);
     assert.equal(cut.totalChars, 100);
+  });
+});
+
+describe("isFreeForgeCall", () => {
+  it("treats dailyFree and a :free id as free", () => {
+    assert.equal(isFreeForgeCall("treg.people.email.find", true), true);
+    assert.equal(isFreeForgeCall("treg.people.email.find:free"), true);
+    assert.equal(isFreeForgeCall("treg.people.email.find:flash:free"), true);
+    assert.equal(isFreeForgeCall("treg.people.email.find"), false);
   });
 });
 
@@ -218,7 +228,7 @@ describe("HTTP requests", () => {
     });
     const [request] = seen;
     assert.equal(request.url, "/call/treg.people.email.find:flash:free");
-    assert.equal(request.headers["x-treg-meta"], "customer=user-123");
+    assert.equal(request.headers["x-treg-meta"], undefined);
     assert.equal(request.headers["x-treg-route"], "flash");
     assert.equal(request.headers["cache-control"], "no-cache");
     assert.equal(request.headers["x-treg-route-max-cost"], "0.2500");
@@ -228,6 +238,24 @@ describe("HTTP requests", () => {
     assert.equal(reply.resultState, "empty");
     assert.equal(reply.servedVia, "own-key-fallback");
     assert.equal(reply.cacheHit, true);
+  });
+
+  it("tags a paid call with the owner and omits the tag on a free call", async () => {
+    seen = [];
+    nextResponse = { body: { output: {} }, status: 200 };
+    await call("treg.people.email.find", {
+      body: { domain: "acme.com", full_name: "Jane Smith" },
+      userId: "user-123",
+    });
+    assert.equal(seen[0]?.headers["x-treg-meta"], "customer=user-123");
+
+    seen = [];
+    await call("treg.people.email.find:free", {
+      body: { domain: "acme.com", full_name: "Jane Smith" },
+      userId: "user-123",
+    });
+    assert.equal(seen[0]?.url, "/call/treg.people.email.find:free");
+    assert.equal(seen[0]?.headers["x-treg-meta"], undefined);
   });
 
   it("reads a stored result with paging and projection query parameters", async () => {

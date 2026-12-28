@@ -7,8 +7,9 @@ import {
 } from "@/lib/missions/store";
 
 // Approvals the agent can see and ask for. It cannot decide one: the owner decides
-// in the workbook or the missions page.
-export function createApprovalTools(userId: string) {
+// in the workbook or the missions page. Pass missionId when the request is made
+// inside a mission, so the run can wait for the decision and feed it back.
+export function createApprovalTools(userId: string, missionId?: string | null) {
   return {
     approvalList: tool({
       description:
@@ -32,7 +33,7 @@ export function createApprovalTools(userId: string) {
       execute: async ({ action, reason, summary }) => {
         const approval = await createApproval({
           action,
-          missionId: null,
+          missionId: missionId ?? null,
           reason,
           summary: summary.slice(0, 2000),
           userId,
