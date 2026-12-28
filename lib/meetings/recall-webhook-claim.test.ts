@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
+  isLiveRecallEvent,
   recallEventAlreadySettled,
   recallEventClaimable,
   recallWords,
@@ -26,6 +27,13 @@ describe("recall webhook claim", () => {
   it("reclaims a processing event after the stale window", () => {
     const stale = new Date(now.getTime() - 3 * 60 * 1000);
     assert.equal(recallEventClaimable("processing", stale, now), true);
+  });
+
+  it("treats transcript and chat as live meeting events", () => {
+    assert.equal(isLiveRecallEvent("transcript.data"), true);
+    assert.equal(isLiveRecallEvent("participant_events.chat_message"), true);
+    assert.equal(isLiveRecallEvent("participant_events.speech_on"), false);
+    assert.equal(isLiveRecallEvent("bot.done"), false);
   });
 
   it("ignores transcript words that are not an array", () => {

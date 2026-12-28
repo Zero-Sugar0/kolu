@@ -32,8 +32,8 @@ describe("MEETING_GUIDE", () => {
     assert.match(MEETING_GUIDE, /Do not call a tool before that spoken reply/);
     assert.match(MEETING_GUIDE, /read_meeting_chat/);
     assert.match(MEETING_GUIDE, /inspect_screen/);
-    assert.doesNotMatch(MEETING_GUIDE, /meeting_roster/);
-    assert.doesNotMatch(MEETING_GUIDE, /notifyOwner/);
+    assert.match(MEETING_GUIDE, /meeting_roster/);
+    assert.match(MEETING_GUIDE, /notifyOwner/);
   });
 
   it("tells the agent to use a known name and never invent one", () => {

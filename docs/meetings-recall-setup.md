@@ -6,8 +6,8 @@ This page explains how a meeting bot's status, transcript, chat, and participant
 
 | What | How it arrives | Where we handle it |
 |---|---|---|
-| Transcript words (live) | Realtime endpoint, event `transcript.data`, set in `recording_config.realtime_endpoints` when the bot is created | `app/api/webhooks/recall/route.ts` persists the event, queues the worker, returns 2xx, then processes it. The worker is the durable fallback. |
-| Meeting chat | Realtime endpoint, event `participant_events.chat_message` | same durable handoff; messages are stored on `Meeting.chat` |
+| Transcript words (live) | Realtime endpoint, event `transcript.data`, set in `recording_config.realtime_endpoints` when the bot is created | `app/api/webhooks/recall/route.ts` stores the line on `Meeting.transcript` before it returns 2xx. If that write fails, the event is queued for the worker. |
+| Meeting chat | Realtime endpoint, event `participant_events.chat_message` | same live write; messages are stored on `Meeting.chat` before the 2xx |
 | Participant join, leave, update, speech, camera, and screenshare | Realtime endpoint, events `participant_events.join`, `leave`, `update`, `speech_on`, `speech_off`, `webcam_on`, `webcam_off`, `screenshare_on`, `screenshare_off` | same route persists and queues `app/api/webhooks/recall/worker` before the 2xx. The worker runs `processRecallEvent`. When `QSTASH_WORKER_BASE_URL` is set, that worker stays on Railway. |
 | Bot status (joining, in meeting, left, done, failed, recording denied) | Status change webhooks, configured in the Recall dashboard. They cannot be subscribed through `realtime_endpoints`. | same durable handoff → QStash worker → `processRecallEvent` |
 | Calendar V2 updates | Dashboard webhooks `calendar.sync_events` and `calendar.update` | same route → QStash worker → `processCalendarWebhook` |
@@ -44,7 +44,9 @@ Recall's own guidance is to listen for status webhooks rather than poll the bot.
 
 If step 2 is missing, the Meetings page stays on "Joining" after the bot is in the call. Transcript words still arrive, and in that case the app now marks the meeting "Live" as soon as the first transcript words arrive, so the page does not stay stuck.
 
-Rejected Recall webhooks (HTTP 401) and handoff failures (HTTP 503) log the event name, including `transcript.data`, so Vercel logs show whether those events arrived. A duplicate delivery of an event that is already queued or being processed returns 200. The Meetings page poll only reads stored meetings. It does not download Recall's completed transcript. That backfill runs on `bot.done`, and again if someone downloads a transcript that is still empty.
+Rejected Recall webhooks (HTTP 401) and handoff failures (HTTP 503) log the event name, including `transcript.data`, so Vercel logs show whether those events arrived. A successful live transcript write logs `[recall] stored transcript line`. Creating a bot logs `[meetings] created Recall bot` with `PUBLIC_API_BASE_URL`, the realtime webhook URL, and the tool host. A duplicate delivery of an event that is already stored or being processed returns 200. The Meetings page poll only reads stored meetings. It does not download Recall's completed transcript. That backfill runs on `bot.done`, and again if someone downloads a transcript that is still empty.
+
+The live conversation does not run on Vercel or Railway. Recall connects the bot to Deepgram's Voice Agent. Deepgram runs listen, think, and speak from the settings in `lib/meetings/bot-payload.ts`. Think uses Deepgram's managed model from `lib/voice/think-provider.ts`. Deepgram calls Yed only when the model uses a tool, at `${PUBLIC_API_BASE_URL}/api/meetings/tools/[meetingId]/[name]`. Railway receives QStash worker jobs, including `/api/webhooks/recall/worker`, when `QSTASH_WORKER_BASE_URL` is set. Post-meeting follow-up planning can log AI SDK warnings on Railway. Those warnings are not the live meeting reply.
 
 ## Status mapping
 
@@ -81,7 +83,7 @@ Rejected Recall webhooks (HTTP 401) and handoff failures (HTTP 503) log the even
 
 ## Post-meeting media
 
-When `bot.done` arrives, the worker calls `GET /api/v1/bot/{id}` and stores which artifacts are ready. Signed download URLs expire, so they are not saved. After that, Yed downloads Recall's completed transcript from `media_shortcuts.transcript.data.download_url` and saves it on `Meeting.transcript` when the stored transcript is empty or shorter. Completed meetings with an empty transcript also run that backfill when `GET /api/meetings` loads, so a meeting whose live `transcript.data` webhooks were missed still shows the captured conversation. Repeat backfill attempts are cached for a few minutes.
+When `bot.done` arrives, the worker calls `GET /api/v1/bot/{id}` and stores which artifacts are ready. Signed download URLs expire, so they are not saved. After that, Yed downloads Recall's completed transcript from `media_shortcuts.transcript.data.download_url` and saves it on `Meeting.transcript` when the stored transcript is empty or shorter. The Meetings page poll does not run that backfill. A transcript download fills an empty completed meeting. Repeat backfill attempts are cached for a few minutes.
 
 The Meetings page uses `GET /api/meetings/[id]/media?kind=video|audio|transcript|speaker_timeline|participants`. Video and audio are streamed through that route so the page can play them inline. Transcript downloads are a plain-text file with speaker names and timestamps. Speaker timeline opens as a plain-text summary. Participants still redirect to a fresh Recall URL.
 
@@ -116,7 +118,7 @@ The Meetings page has an Agents tab. Saved agents keep their own role, voice, ru
 - Live `transcript.data` events append with an atomic SQL update, so two webhook deliveries cannot overwrite each other. A transcript value that is not an array is replaced with the new line instead of failing the webhook. If those live events never arrive, `bot.done` backfills from Recall's completed transcript JSON.
 - Transcription uses Deepgram `nova-3` with the language hint `en`. The old `multi` hint mixed in words from other languages in English meetings. `MEETING_TRANSCRIPT_LANGUAGE` is a constant in `lib/meetings/bot-payload.ts`, not an environment variable. Change that constant if a meeting is in another language.
 - Meeting tools are served at `/api/meetings/tools/[meetingId]/[name]`. The in-meeting agent can call `knowledgeSearch` before stating a policy, price, or FAQ answer, `inspect_screen` to read the latest screenshare, and `share_meeting_media` to show a webpage. A greeting or a direct question is answered out loud first, without a tool call.
-- The live speaking agent keeps the earlier meeting tools: chat, business facts, knowledge, `create_task`, screenshare, leave, the owner's connected apps, and the skill tools. Reminders, memory-file tools, and the silent owner ping are not on that live function list.
+- The live speaking agent keeps the meeting tools: chat, roster, business facts, knowledge, tasks, timers, memory files, time and date math, calculate, the silent owner ping, screenshare, leave, the owner's connected apps, and the skill tools.
 - Only payments, deletions, phone calls and meeting joins wait for the owner's approval during a meeting.
 - Transcripts saved before this fix still have words run together. They are not rewritten.
 
@@ -124,7 +126,7 @@ The Meetings page has an Agents tab. Saved agents keep their own role, voice, ru
 
 1. Start a meeting with a Google Meet link.
 2. The card should go Joining → Live within a few seconds of the bot entering the call.
-3. Speak a sentence. The transcript line should appear with normal spacing.
+3. Speak a sentence. The transcript line should appear with normal spacing. On Vercel, `/api/webhooks/recall` should log `[recall] webhook received` and `[recall] stored transcript line` for `transcript.data`.
 4. Type a chat message. It should appear on the Chat tab.
 5. Join with a second participant. The roster should list who is in the call.
 6. Remove the bot from the call. The card should move to Processing, then Completed.

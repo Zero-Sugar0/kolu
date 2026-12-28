@@ -71,6 +71,7 @@ export async function POST(
   });
   // One line per call, so a meeting's tool use can be followed from the logs.
   console.info("[meetings] tool call", {
+    meetingId,
     ms: Date.now() - started,
     name,
     outcome: text.startsWith("That is taking too long")

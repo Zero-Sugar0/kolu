@@ -24,13 +24,13 @@ describe("meeting native tools", () => {
     assert.equal("forgetMemory" in tools, false);
   });
 
-  it("is not exposed on the live meeting agent", () => {
+  it("is exposed on the live meeting agent", () => {
     const source = readFileSync(
       new URL("./think-tools.ts", import.meta.url),
       "utf8"
     );
-    assert.doesNotMatch(source, /createMeetingNativeTools/);
-    assert.doesNotMatch(source, /meeting_roster/);
+    assert.match(source, /createMeetingNativeTools/);
+    assert.match(source, /meeting_roster/);
     assert.match(source, /read_meeting_chat/);
     assert.match(source, /inspect_screen/);
   });

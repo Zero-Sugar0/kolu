@@ -98,6 +98,10 @@ export async function POST(request: Request) {
     } else {
       await processRecallEvent(payload, eventId);
     }
+    console.info("[recall] worker processed event", {
+      event: typeof payload.event === "string" ? payload.event : "unknown",
+      eventId,
+    });
     await db
       .update(recallWebhookEvent)
       .set({ error: null, status: "processed", updatedAt: new Date() })

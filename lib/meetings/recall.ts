@@ -316,6 +316,33 @@ export async function createMeeting(
     }),
     method: "POST",
   });
+  const vercelHost = process.env.VERCEL_PROJECT_PRODUCTION_URL?.trim() || null;
+  console.info("[meetings] created Recall bot", {
+    botId: bot.id,
+    functionCount: tools.functions.length,
+    meetingId: id,
+    model: tools.think.model,
+    promptChars: tools.prompt.length,
+    provider: tools.think.provider,
+    publicApiBaseUrl: publicUrl,
+    realtimeWebhookUrl: `${publicUrl}/api/webhooks/recall`,
+    toolHost: publicUrl,
+    vercelProductionHost: vercelHost,
+    voice: options.voiceModel,
+    workerBaseUrl: process.env.QSTASH_WORKER_BASE_URL?.trim() || null,
+  });
+  if (
+    vercelHost &&
+    new URL(publicUrl).hostname !== vercelHost.replace(/^https?:\/\//, "")
+  ) {
+    console.warn(
+      "[meetings] PUBLIC_API_BASE_URL host differs from the Vercel production host",
+      {
+        publicApiBaseUrl: publicUrl,
+        vercelProductionHost: vercelHost,
+      }
+    );
+  }
   const [saved] = await db
     .insert(meeting)
     .values({
@@ -535,6 +562,10 @@ export async function processRecallEvent(
   }
   const botId = event.data?.bot?.id;
   if (!botId) {
+    console.error("[recall] event dropped because the bot id is missing", {
+      event: event.event ?? "unknown",
+      webhookId,
+    });
     return;
   }
   const [item] = await db
@@ -543,6 +574,11 @@ export async function processRecallEvent(
     .where(eq(meeting.botId, botId))
     .limit(1);
   if (!item) {
+    console.error("[recall] event dropped because no meeting matches the bot", {
+      botId,
+      event: event.event ?? "unknown",
+      webhookId,
+    });
     return;
   }
   const now = new Date();
@@ -647,6 +683,12 @@ export async function processRecallEvent(
         updatedAt: now,
       })
       .where(eq(meeting.id, item.id));
+    console.info("[recall] stored transcript line", {
+      chars: text.length,
+      meetingId: item.id,
+      speaker: utterance.speaker,
+      webhookId,
+    });
     return;
   }
   const statusMap: Record<string, string> = {
