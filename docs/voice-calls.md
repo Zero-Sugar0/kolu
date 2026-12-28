@@ -51,6 +51,10 @@ brain, greeting, rules, transfer number).
   rule, or FAQ answer.
 - The agent can take messages (saved on the call and posted to the owner's
   preferred channel), transfer to the owner's number, and end the call.
+- The Agents tab lists saved agents and starting templates. A template fills
+  the greeting and the may / must-not rules. The business still adds its own
+  details and a transfer number. Template ids stay stable so tests and saved
+  drafts keep working. Templates live in `lib/voice/templates.ts`.
 
 ## Outbound calls
 
