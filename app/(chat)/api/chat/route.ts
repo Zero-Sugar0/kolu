@@ -16,6 +16,10 @@ import { start } from "workflow/api";
 import { auth, type UserType } from "@/app/(auth)/auth";
 import { loadAgentContextParts } from "@/lib/ai/agent-context";
 import {
+  continuationAlreadyPersisted,
+  lastAssistantMessageId,
+} from "@/lib/ai/approval-continuation";
+import {
   buildChatTools,
   type ChatToolContext,
   rememberPreloadedSkill,
@@ -212,6 +216,34 @@ export async function POST(request: Request) {
     if (message?.role === "user") {
       // Proactive results go to the chat the user last wrote in.
       await setLastChatId({ chatId: id, userId: session.user.id });
+    }
+
+    // A finished approval continuation can be posted again if the browser still
+    // holds the old approval-responded part. Do not run the tool or model twice.
+    if (
+      isToolApprovalFlow &&
+      messages &&
+      continuationAlreadyPersisted({
+        incomingMessages: messages,
+        savedMessages: convertToUIMessages(messagesFromDb),
+      })
+    ) {
+      const resumeMessageId = lastAssistantMessageId(
+        convertToUIMessages(messagesFromDb)
+      );
+      return createUIMessageStreamResponse({
+        stream: createUIMessageStream({
+          execute: ({ writer }) => {
+            writer.write({
+              ...(resumeMessageId ? { messageId: resumeMessageId } : {}),
+              type: "start",
+            });
+            writer.write({ type: "finish" });
+          },
+          generateId: () => resumeMessageId ?? generateUUID(),
+          onEnd: () => undefined,
+        }),
+      });
     }
 
     let uiMessages: ChatMessage[];
