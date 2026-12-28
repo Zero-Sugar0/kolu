@@ -25,6 +25,7 @@ Durable chat is on unless `DURABLE_CHAT=0`.
 - [`createChatChunkTransform`](../lib/workflows/chat-chunks.ts) synthesizes `tool-input-available` when an approval continuation emits a tool result, error, denial, or approval request without the matching input chunk. Empty assistant bubbles that contain only `data-streamStatus` are not saved.
 - After the owner approves a tool, the browser continues the turn once. [`shouldSendChatAutomatically`](../lib/ai/chat-auto-continue.ts) looks only at the last step and records the approval id, so a leftover `approval-responded` part from an earlier step cannot start another reply. Denials stay on the card and do not auto-continue.
 - [`continuationAlreadyPersisted`](../lib/ai/approval-continuation.ts) drops a repeat approval or questionnaire continuation after that call already has a stored result or a later assistant reply. The duplicate request gets a finished stream and does not start another model run.
+- On an approval or questionnaire continuation, the chat route appends [`continuationPrompt`](../lib/ai/prompts.ts) to the system instructions for both the durable workflow and the inline path. The model is told the user just answered, to continue from the new tool result or answer, and not to restate the previous status message or earlier reply.
 - The browser reconnects with the workflow run id header `x-workflow-run-id`.
 - Stop cancels the server run.
 
@@ -76,7 +77,7 @@ Events, recipes, timers, daily check, autopilot, and channel unattended bits use
 
 ## Prompt layout
 
-Static instructions and always-on skills come first. Geo, the memory-file list, and the current time come last so the prefix can cache. Skill lookup is not required before every ordinary tool call. See [`lib/skills/catalog.ts`](../lib/skills/catalog.ts).
+Static instructions and always-on skills come first. Geo, the memory-file list, and the current time come last so the prefix can cache. On an approval or questionnaire continuation, the continuation instruction is appended after that assembled prompt. Skill lookup is not required before every ordinary tool call. See [`lib/skills/catalog.ts`](../lib/skills/catalog.ts).
 
 ## Related docs
 

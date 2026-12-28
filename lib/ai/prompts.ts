@@ -142,6 +142,21 @@ export const toolPoolPrompt = (hints: string) =>
 const guestPrompt =
   "This person is not signed in. You can only create and edit documents and check the weather. For anything else, such as email, calendar, apps, calls, meetings or files, say that you can do it once they sign in to their account. Do not call any other tool or claim that a tool is missing.";
 
+// Approval and questionnaire answers start a new chat turn. Tell the model
+// to continue from that result instead of restating the earlier reply.
+export const continuationPrompt =
+  "The user just answered the pending approval or question. Continue directly from the new tool result or answer. Do not repeat or restate your previous status message or earlier reply.";
+
+export const withContinuationInstruction = (
+  instructions: string,
+  isContinuation: boolean
+) => {
+  if (!isContinuation) {
+    return instructions;
+  }
+  return `${instructions}\n\n${continuationPrompt}`;
+};
+
 export const systemPrompt = ({
   agentContext = "",
   currentTime = "",

@@ -43,7 +43,11 @@ import {
   getReasoningProviderOptions,
 } from "@/lib/ai/models";
 import { toPersistedParts } from "@/lib/ai/persisted-parts";
-import { type RequestHints, systemPrompt } from "@/lib/ai/prompts";
+import {
+  type RequestHints,
+  systemPrompt,
+  withContinuationInstruction,
+} from "@/lib/ai/prompts";
 import { getLanguageModel } from "@/lib/ai/providers";
 import { mergeQuestionnaireAnswers } from "@/lib/ai/questionnaire-persist";
 import { isApprovalExpired } from "@/lib/ai/tool-approvals";
@@ -469,26 +473,29 @@ export async function POST(request: Request) {
         throw new Error("Hint-only tools cannot run.");
       });
       const contextParts = await loadAgentContextParts(session.user.id);
-      const instructions = await withRoutedSkill(
-        systemPrompt({
-          agentContext: contextParts.stable,
-          currentTime: [contextParts.currentTime, compactedHistory]
-            .filter(Boolean)
-            .join("\n\n"),
-          hasAppsTools: Object.keys(appsForPrompt).length > 0,
-          isGuest: userType === "guest",
-          memoryFiles,
-          requestHints,
-          supportsTools,
-          toolHints: [
-            supportsTools && CHUSKY_ENABLED() ? CHUSKY_GUIDE : "",
-            toolHintsPrompt(hintTools),
-          ]
-            .filter(Boolean)
-            .join("\n"),
-        }),
-        latestUserText,
-        { chatId: id, userId: session.user.id }
+      const instructions = withContinuationInstruction(
+        await withRoutedSkill(
+          systemPrompt({
+            agentContext: contextParts.stable,
+            currentTime: [contextParts.currentTime, compactedHistory]
+              .filter(Boolean)
+              .join("\n\n"),
+            hasAppsTools: Object.keys(appsForPrompt).length > 0,
+            isGuest: userType === "guest",
+            memoryFiles,
+            requestHints,
+            supportsTools,
+            toolHints: [
+              supportsTools && CHUSKY_ENABLED() ? CHUSKY_GUIDE : "",
+              toolHintsPrompt(hintTools),
+            ]
+              .filter(Boolean)
+              .join("\n"),
+          }),
+          latestUserText,
+          { chatId: id, userId: session.user.id }
+        ),
+        isToolApprovalFlow
       );
       await rememberPreloadedSkill(session.user.id, id, instructions);
       durableContext.instructions = instructions;
@@ -687,32 +694,35 @@ export async function POST(request: Request) {
           // (see prepareStep). Sending them to a model without tool support
           // makes the provider reject the whole request.
           instructions: await (async () => {
-            const routed = await withRoutedSkill(
-              systemPrompt({
-                agentContext: (await loadAgentContextParts(session.user.id))
-                  .stable,
-                currentTime: [
-                  (await loadAgentContextParts(session.user.id)).currentTime,
-                  compactedHistory,
-                ]
-                  .filter(Boolean)
-                  .join("\n\n"),
-                hasAppsTools: Object.keys(appsTools).length > 0,
-                isGuest: userType === "guest",
-                memoryFiles,
-                requestHints,
-                supportsTools,
-                toolHints: [
-                  supportsTools && CHUSKY_ENABLED() ? CHUSKY_GUIDE : "",
-                  toolHintsPrompt(tools),
-                ]
-                  .filter(Boolean)
-                  .join("\n"),
-              }),
-              message?.role === "user"
-                ? historyMessageText(message as ChatMessage)
-                : "",
-              { chatId: id, userId: session.user.id }
+            const routed = withContinuationInstruction(
+              await withRoutedSkill(
+                systemPrompt({
+                  agentContext: (await loadAgentContextParts(session.user.id))
+                    .stable,
+                  currentTime: [
+                    (await loadAgentContextParts(session.user.id)).currentTime,
+                    compactedHistory,
+                  ]
+                    .filter(Boolean)
+                    .join("\n\n"),
+                  hasAppsTools: Object.keys(appsTools).length > 0,
+                  isGuest: userType === "guest",
+                  memoryFiles,
+                  requestHints,
+                  supportsTools,
+                  toolHints: [
+                    supportsTools && CHUSKY_ENABLED() ? CHUSKY_GUIDE : "",
+                    toolHintsPrompt(tools),
+                  ]
+                    .filter(Boolean)
+                    .join("\n"),
+                }),
+                message?.role === "user"
+                  ? historyMessageText(message as ChatMessage)
+                  : "",
+                { chatId: id, userId: session.user.id }
+              ),
+              isToolApprovalFlow
             );
             await rememberPreloadedSkill(session.user.id, id, routed);
             toolContext.instructions = routed;
