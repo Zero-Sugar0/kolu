@@ -42,6 +42,8 @@ Recall's own guidance is to listen for status webhooks rather than poll the bot.
 
 If step 2 is missing, the Meetings page stays on "Joining" after the bot is in the call. Transcript words still arrive, and in that case the app now marks the meeting "Live" as soon as the first transcript words arrive, so the page does not stay stuck.
 
+Rejected Recall webhooks (HTTP 401) and inline processing failures (HTTP 503) log the event name, including `transcript.data`, so Vercel logs show whether those events arrived.
+
 ## Status mapping
 
 | Recall event | Yed status | Meaning |
@@ -77,7 +79,9 @@ If step 2 is missing, the Meetings page stays on "Joining" after the bot is in t
 
 ## Post-meeting media
 
-When `bot.done` arrives, the worker calls `GET /api/v1/bot/{id}` and stores which artifacts are ready. Signed download URLs expire, so they are not saved. The Meetings page uses `GET /api/meetings/[id]/media?kind=video|audio|transcript|speaker_timeline|participants`, which fetches a fresh URL from Recall and redirects the owner.
+When `bot.done` arrives, the worker calls `GET /api/v1/bot/{id}` and stores which artifacts are ready. Signed download URLs expire, so they are not saved. After that, Yed downloads Recall's completed transcript from `media_shortcuts.transcript.data.download_url` and saves it on `Meeting.transcript` when the stored transcript is empty or shorter. Completed meetings with an empty transcript also run that backfill when `GET /api/meetings` loads, so a meeting whose live `transcript.data` webhooks were missed still shows the captured conversation. Repeat backfill attempts are cached for a few minutes.
+
+The Meetings page uses `GET /api/meetings/[id]/media?kind=video|audio|transcript|speaker_timeline|participants`. Video and audio are streamed through that route so the page can play them inline. Transcript downloads are a plain-text file with speaker names and timestamps. Speaker timeline opens as a plain-text summary. Participants still redirect to a fresh Recall URL.
 
 Mixed video is produced by default. Mixed audio needs `recording_config.audio_mixed_mp3`, which Yed now requests on every bot.
 
@@ -106,6 +110,7 @@ The Meetings page has an Agents tab. Saved agents keep their own role, voice, ru
 ## Transcript quality
 
 - Recall sends one word per entry. Words are joined with spaces, and punctuation is attached to the word before it (`lib/meetings/transcript.ts`).
+- Live `transcript.data` events append with an atomic SQL update, so two webhook deliveries cannot overwrite each other. If those live events never arrive, `bot.done` and the Meetings page backfill from Recall's completed transcript JSON.
 - Transcription uses Deepgram `nova-3` with the language hint `en`. The old `multi` hint mixed in words from other languages in English meetings. `MEETING_TRANSCRIPT_LANGUAGE` is a constant in `lib/meetings/bot-payload.ts`, not an environment variable. Change that constant if a meeting is in another language.
 - Meeting tools are served at `/api/meetings/tools/[meetingId]/[name]`. The in-meeting agent can call `knowledgeSearch` before stating a policy, price, or FAQ answer, `inspect_screen` to read the latest screenshare, and `share_meeting_media` to show a webpage.
 - Built-in meeting tools also include reminders (`timerSet`, `timerList`), time and dates (`getTime`, `dateMath`), tasks (`listTasks`, `updateTask`, `create_task`), memory files (`searchMemoryFiles`, `readMemoryFile`, `writeMemoryFile`), a silent owner ping (`notifyOwner`), and exact math (`calculate`). These tools are scoped to the owner. A reminder set in a meeting has no web chat id, so when it fires it goes to the owner's linked channel, or to their latest chat if no channel is linked.
@@ -120,4 +125,4 @@ The Meetings page has an Agents tab. Saved agents keep their own role, voice, ru
 4. Type a chat message. It should appear on the Chat tab.
 5. Join with a second participant. The roster should list who is in the call.
 6. Remove the bot from the call. The card should move to Processing, then Completed.
-7. After Completed, Watch video, Listen audio, Download transcript, and Speaker timeline should open fresh Recall media.
+7. After Completed, Watch video and Listen audio should play inline. Download transcript should save a readable `.txt` file, and Speaker timeline should open a readable summary.

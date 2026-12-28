@@ -5,6 +5,30 @@ import {
 } from "@/lib/meetings/recall-webhooks";
 import { storeScreenshareFrame } from "@/lib/meetings/screenshare-store";
 
+function recallEventName(
+  raw: string,
+  parsed?: Record<string, unknown>
+): string {
+  if (typeof parsed?.event === "string" && parsed.event) {
+    return parsed.event;
+  }
+  try {
+    const value: unknown = JSON.parse(raw);
+    if (
+      value &&
+      typeof value === "object" &&
+      "event" in value &&
+      typeof value.event === "string" &&
+      value.event
+    ) {
+      return value.event;
+    }
+  } catch {
+    // Signature failures can still carry a readable event name.
+  }
+  return "unknown";
+}
+
 export async function POST(request: Request) {
   const raw = await request.text();
 
@@ -14,7 +38,10 @@ export async function POST(request: Request) {
       payload: raw,
     });
   } catch (error) {
-    console.error("[recall] rejected webhook", error);
+    console.error("[recall] rejected webhook", {
+      error,
+      event: recallEventName(raw),
+    });
     return Response.json(
       { error: "Invalid webhook signature." },
       { status: 401 }
@@ -62,7 +89,10 @@ export async function POST(request: Request) {
   } catch (error) {
     // Do not acknowledge an event that has not been handed to durable
     // processing. Recall can retry; the inbox primary key deduplicates it.
-    console.error("[recall] failed to persist or enqueue webhook", error);
+    console.error("[recall] failed to persist or enqueue webhook", {
+      error,
+      event: recallEventName(raw, event),
+    });
     return Response.json(
       { error: "Webhook temporarily unavailable." },
       { status: 503 }

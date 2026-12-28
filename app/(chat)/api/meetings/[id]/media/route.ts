@@ -1,6 +1,15 @@
 import { auth } from "@/app/(auth)/auth";
-import { freshMeetingMediaUrl } from "@/lib/meetings/media";
+import {
+  formattedMeetingTranscript,
+  formattedSpeakerTimeline,
+  freshMeetingMediaUrl,
+  streamMeetingMediaFile,
+} from "@/lib/meetings/media";
 import { isMeetingMediaKind } from "@/lib/meetings/media-shortcuts";
+
+function attachmentName(meetingId: string, suffix: string): string {
+  return `meeting-${meetingId}-${suffix}`;
+}
 
 export async function GET(
   request: Request,
@@ -16,6 +25,57 @@ export async function GET(
     return Response.json({ error: "Unknown media kind." }, { status: 400 });
   }
   try {
+    if (kind === "audio" || kind === "video") {
+      const streamed = await streamMeetingMediaFile({
+        kind,
+        meetingId: id,
+        range: request.headers.get("range"),
+        userId: session.user.id,
+      });
+      if (!streamed) {
+        return Response.json(
+          { error: "That recording artifact is not ready yet." },
+          { status: 404 }
+        );
+      }
+      return streamed;
+    }
+    if (kind === "transcript") {
+      const text = await formattedMeetingTranscript({
+        meetingId: id,
+        userId: session.user.id,
+      });
+      if (!text) {
+        return Response.json(
+          { error: "That recording artifact is not ready yet." },
+          { status: 404 }
+        );
+      }
+      return new Response(text, {
+        headers: {
+          "Content-Disposition": `attachment; filename="${attachmentName(id, "transcript.txt")}"`,
+          "Content-Type": "text/plain; charset=utf-8",
+        },
+      });
+    }
+    if (kind === "speaker_timeline") {
+      const text = await formattedSpeakerTimeline({
+        meetingId: id,
+        userId: session.user.id,
+      });
+      if (!text) {
+        return Response.json(
+          { error: "That recording artifact is not ready yet." },
+          { status: 404 }
+        );
+      }
+      return new Response(text, {
+        headers: {
+          "Content-Disposition": `inline; filename="${attachmentName(id, "speaker-timeline.txt")}"`,
+          "Content-Type": "text/plain; charset=utf-8",
+        },
+      });
+    }
     const downloadUrl = await freshMeetingMediaUrl({
       kind,
       meetingId: id,
