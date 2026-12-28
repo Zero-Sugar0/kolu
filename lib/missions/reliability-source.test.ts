@@ -40,6 +40,15 @@ describe("mission reliability wiring", () => {
     );
   });
 
+  it("returns the created plan id and step ids from missionPlan", () => {
+    const planner = source("lib/missions/planner.ts");
+    assert.match(planner, /planId: created\.plan\.id/);
+    assert.match(planner, /id: step\.id/);
+    assert.match(planner, /position: step\.position/);
+    assert.match(planner, /title: step\.title/);
+    assert.doesNotMatch(planner, /steps: created\.steps\.length/);
+  });
+
   it("lets a failed cycle throw so the workflow can retry", () => {
     const steps = source("lib/missions/steps.ts");
     assert.match(steps, /throw error;/);
