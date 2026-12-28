@@ -46,7 +46,14 @@ describe("meeting native tools", () => {
     for (const definition of configured) {
       assert.equal(definition.parameters.type, "object");
       assert.equal(typeof definition.parameters.properties, "object");
+      assert.equal(definition.parameters.additionalProperties, false);
       assert.equal(definition.parameters.$schema, undefined);
+      assert.equal(definition.parameters.propertyNames, undefined);
+      assert.equal(
+        JSON.stringify(definition.parameters).includes('"minimum"'),
+        false,
+        definition.name
+      );
       assert.doesNotThrow(() => JSON.stringify(definition));
       assert.equal(
         definition.endpoint.url,

@@ -131,9 +131,8 @@ export function buildCreateBotPayload(
     : resolveJoinAt(options.joinAt, extras.now);
   const recordingConfig: Record<string, unknown> = {
     audio_mixed_mp3: {},
-    // The agent's own voice must stay out of the mixed audio it listens to. Recall warns that
-    // including the bot's audio feeds it back into the agent, which hears itself and cuts off
-    // its own replies. The trade-off: the agent's own words are not in the recording.
+    // Recall's default. audio true also copies the bot into audio_mixed_raw, and Recall
+    // warns that feeding that stream back into an agent causes a feedback loop.
     include_bot_in_recording: { audio: false },
     realtime_endpoints: [
       {
