@@ -84,10 +84,13 @@ const RESEARCH = new Set([
   // Forge routed lookups whose names do not match the read-verb regex.
   "answerFromWeb",
   "askAnswerEngine",
+  "askChatGPT",
+  "askGemini",
   "countPeople",
   "crawlWebsite",
   "enrichCompany",
   "enrichPerson",
+  "extractStructuredPage",
   "extractWebPage",
   "mapWebsite",
   "resolvePersonFromEmail",

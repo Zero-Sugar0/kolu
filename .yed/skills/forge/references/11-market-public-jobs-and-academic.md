@@ -32,6 +32,14 @@ Overlay economic indicators, FX shifts, seasonality, or regional weather data ag
 ### 5. Talent Market Mapping
 Analyze open job postings across a role family to extract median/band salary ranges, required skill stacks, remote vs. hybrid ratios, and which competitors are competing hardest for the same talent.
 
+## Typed job tools
+
+- **`searchLinkedInJobs`** — LinkedIn jobs by `search`, `location` or `companyId`. Sent as a GET.
+- **`searchIndeedJobs`** — Indeed US jobs by `query`, optional `location`.
+- **`searchGlassdoorJobs`** — Glassdoor jobs by `query`, optional `remote`.
+- **`searchRemoteOkJobs`** — Remote OK jobs, optional `keyword` or `tag`.
+- **`searchWeWorkRemotelyJobs`** — We Work Remotely jobs, optional `category` and `keyword`.
+
 ## Guardrails & Gotchas
 
 - **Live vs. delayed market data:** Always stamp exact UTC/local date and time on stock/crypto quotes and note whether figures are delayed or end-of-day.

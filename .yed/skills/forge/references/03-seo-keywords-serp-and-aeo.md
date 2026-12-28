@@ -25,6 +25,12 @@ Compare target domain vs. 2–3 competitors:
 - **Keyword Gap:** High-intent terms competitors rank #1–10 for where you don't rank.
 - **SERP Feature Changes:** Track featured snippets, People Also Ask, video packs, and local packs stealing organic clicks.
 
+## Typed search tools
+
+- **`searchYahoo`** — Yahoo organic results, by `q`, optional `country` and `language`.
+- **`searchNews`** — recent news across providers, by `q`. `searchGoogleNews` stays the Google News tool.
+- **`askChatGPT`** and **`askGemini`** — the live answer and cited sources, by `q` or `prompt`.
+
 ### 3. AI Visibility / AEO Optimization
 **Example:** *"Check which brands and cited URLs appear for our top 10 buyer questions in Google AI Overviews and AI answer engines."*
 - **Execution:** Pull AI Overview citations and cited-source lists; identify what formats earn citations (comparison tables, clear definitions, original stats, third-party review pages) and recommend exact content upgrades.

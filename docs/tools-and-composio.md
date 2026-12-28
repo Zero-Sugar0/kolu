@@ -51,7 +51,9 @@ Lead and enrichment departments spend catalog credit. Neither catalog is a separ
 | Forge | `FORGE_API_KEY` | `https://treg.to` (`FORGE_BASE_URL`, optional `FORGE_ORG`) |
 | Reach | `REACH_API_KEY` | `https://api.monid.ai` (`REACH_BASE_URL`) |
 
-Forge tools: `lib/ai/tools/forge.ts`, `lib/ai/tools/forge-routed.ts`. Reach tools: `lib/ai/tools/reach.ts`. Research agents do not receive these tools.
+Forge tools: `lib/ai/tools/forge.ts`, `lib/ai/tools/forge-routed.ts`. Reach tools: `lib/ai/tools/reach.ts`. Research agents do not receive these tools. The typed routed tools are on chat, the agent toolkit, and mission and department pools when `FORGE_API_KEY` is set. They are not on the live meeting tool set.
+
+Adyntel ad tools (`searchGoogleAds`, `searchTikTokAds`, `searchLinkedInAds`, `searchMetaAds`) do not offer `dailyFree`. Those catalog ids have no `:free` variant. The free Meta search is `searchMetaAdLibrary` (`treg.meta-ads.library.search`). The free LinkedIn ad search is `searchLinkedInAdLibrary` (`harvestapi.linkedin.ads.search`, a GET). `searchGoogleNews` stays the Google News tool; `searchNews` is the wider news search.
 
 Forge talks to Treg at `FORGE_BASE_URL` (default `https://treg.to`) with `FORGE_API_KEY` and optional `FORGE_ORG`. The server tags every call with `X-Treg-Meta: customer=<userId>`. Catalog search and get show the owner price, twice Treg's charge (`FORGE_MARKUP = 2`). `maxCostUsd` is that owner price; the provider ceiling sent to Treg is half of it. An idempotent replay bills the original charge only when that call was not already billed. Slow jobs reserve on the first call and settle later from `GET /calls/{callId}` `charged_micro`. `forgeCallResult` can page a stored answer, and `forgeResources` lists team provider objects without returning keys or wallet details.
 

@@ -31,6 +31,12 @@ Track keyword ranks, recent release-note cadence, rating velocity after updates,
 ### 5. Sales Enablement & Social Proof Mining
 Extract crisp, high-trust 5★ quotes mentioning concrete outcomes (`"cut onboarding from 2 weeks to 2 days"`) for landing pages, battlecards, and sales decks. Preserve exact reviewer attribution and platform link.
 
+## Typed review tools
+
+- **`getGoogleMapsReviews`** — reviews for one place, by `place_id`.
+- **`getG2Reviews`** — G2 reviews, by product `product` slug.
+- **`getCapterraReviews`** — Capterra reviews, by the product page `url`.
+
 ## Guardrails & Gotchas
 
 - **Recency beats lifetime average:** A product with 4.6★ lifetime can still be collapsing if the last 30 days dropped to 3.4★ after a broken release—always check recent velocity.
