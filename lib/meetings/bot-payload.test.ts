@@ -185,3 +185,25 @@ describe("videoWebsocketUrl", () => {
     );
   });
 });
+
+describe("bot audio is not fed back to the agent", () => {
+  it("keeps the bot's own audio out of the recording the agent listens to", () => {
+    const payload = buildCreateBotPayload(
+      {
+        aiModel: "openai/gpt-6-luna",
+        meetingUrl: "https://meet.google.com/abc-defg-hij",
+        voiceModel: "flux-alexis-en",
+      },
+      "https://app.example",
+      tools,
+      {
+        thinkLiveProvider: { type: "deepgram" },
+        thinkProvider: { type: "open_ai" },
+      }
+    );
+    const recording = payload.recording_config as {
+      include_bot_in_recording: { audio: boolean };
+    };
+    assert.equal(recording.include_bot_in_recording.audio, false);
+  });
+});
