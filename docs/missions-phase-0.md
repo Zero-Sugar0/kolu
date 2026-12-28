@@ -35,7 +35,7 @@ Missions run on **Upstash Workflow (QStash)**. Chat turns stay on Vercel Workflo
   event with a 7-day timeout, and loops back to wait again if it times out while still paused.
 - **Resume** sets status `active` and signals the run.
 - **Rule edits** signal `rules`, so the run re-waits with the new interval.
-- **Stop** sets status `stopped`, cancels the run, and sends a stop signal as a fallback.
+- **Stop** sets status `stopped` and cancels the run. The stop signal is sent only if cancel fails, because notifying a cancelled run returns HTTP 400 from QStash `/v2/notify`. Rule-edit signals are best-effort after the rules are saved.
 - An approval waits on `mission-approval:<id>` for up to 7 days. An approved action that
   is reached while the mission is paused or in quiet hours is held until it may run.
 - Signals are sent with the run id, so QStash keeps them if the run is not waiting yet.

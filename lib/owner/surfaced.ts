@@ -37,12 +37,15 @@ export async function markSurfaced(
   subjects: string[],
   now: Date
 ): Promise<void> {
-  if (subjects.length === 0) {
+  // Postgres rejects ON CONFLICT DO UPDATE when the same key appears twice
+  // in one INSERT. Deduplicate first; skip the write when nothing remains.
+  const unique = [...new Set(subjects)];
+  if (unique.length === 0) {
     return;
   }
   await db
     .insert(ownerSurfaced)
-    .values(subjects.map((subject) => ({ subject, surfacedAt: now, userId })))
+    .values(unique.map((subject) => ({ subject, surfacedAt: now, userId })))
     .onConflictDoUpdate({
       set: { surfacedAt: now },
       target: [ownerSurfaced.userId, ownerSurfaced.subject],

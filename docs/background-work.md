@@ -47,6 +47,8 @@ pnpm exec tsx --conditions=react-server scripts/schedule-daily-check.ts
 
 Daily-check policy blocks a fixed set of high-impact actions (`DAILY_CHECK_BLOCKED` in `lib/policy/rules.ts`).
 
+When a check-in pass throws, the hourly route logs a truncated error name, message, code, and cause. Shown-item keys are deduplicated before they are written, so a repeated subject in one batch does not fail the insert.
+
 ## Autopilot
 
 Workbook autopilot cycles. [`lib/autopilot/run.ts`](../lib/autopilot/run.ts). Step cap: 20. Hourly QStash route: `app/api/agent/autopilot`. Tools: `lib/ai/tools/autopilot.ts`.
