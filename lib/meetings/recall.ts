@@ -5,7 +5,7 @@ import { queueFollowupQuietly } from "@/lib/followups/service";
 import "server-only";
 
 import { randomUUID } from "node:crypto";
-import { and, desc, eq, isNull } from "drizzle-orm";
+import { and, desc, eq, isNull, sql } from "drizzle-orm";
 import { db } from "@/lib/db/queries";
 import {
   type MeetingActivity,
@@ -28,7 +28,11 @@ import {
 } from "@/lib/meetings/chat";
 import { meetingHours } from "@/lib/meetings/duration";
 import { resolveJoinAt } from "@/lib/meetings/join-at";
-import { persistMeetingMedia } from "@/lib/meetings/media";
+import {
+  backfillMeetingTranscript,
+  backfillMeetingTranscriptQuietly,
+  persistMeetingMedia,
+} from "@/lib/meetings/media";
 import { MEETING_GUIDE } from "@/lib/meetings/meeting-guide";
 import {
   isMeetingVoice,
@@ -42,6 +46,7 @@ import { meetingThinkToken } from "@/lib/meetings/think-auth";
 import { withServerEndpoints } from "@/lib/meetings/think-function-config";
 import { meetingThinkTools } from "@/lib/meetings/think-tools";
 import { transcriptTextFromWords } from "@/lib/meetings/transcript";
+import { storedTranscriptLines } from "@/lib/meetings/transcript-format";
 import { recordMeetingUsage } from "@/lib/usage/usage";
 import { callToolDefinitions } from "@/lib/voice/call-tool-schema";
 import { CLIENT_SESSION_GUIDE } from "@/lib/voice/client-session-guide";
@@ -67,7 +72,7 @@ const RECALL_REGIONS: readonly RecallRegion[] = [
 ];
 const KOLO_AGENT_PROMPT = [
   "You are Yed, a business teammate joining this meeting as a transparent AI participant. You are not a human attendee and do not impersonate anyone.",
-  "Listen carefully to the full discussion. Several people may be speaking. Speak in natural, concise sentences when directly addressed or when you can materially help with a clarification, synthesis, missed consideration, or focused question. Do not answer every turn.",
+  'Listen carefully to the full discussion. Several people may be speaking. Always respond naturally to greetings, welcomes, direct questions, or remarks clearly aimed at you. Speech-to-text may hear your name Yed as Ed, Yet, or Jed, for example "Hi, Ed. Welcome." Treat those as being addressed. You may also speak when you can materially help with a clarification, synthesis, missed consideration, or focused question. Do not answer every turn, and do not interrupt side conversations between other participants.',
   "Do not interrupt; wait for a natural pause. Do not speak just to fill silence. Keep each turn to one or two short sentences unless the group asks for detail.",
   "Answer the question asked. Never invent facts, decisions, owners, deadlines, user opinions, or commitments. Respect requests to stop speaking or leave.",
   "Never say the words asterisk or star, and never name any formatting symbol, even when a message you are relaying has one.",
@@ -348,7 +353,24 @@ export async function listMeetings(userId: string) {
     .where(eq(meeting.userId, userId))
     .orderBy(desc(meeting.createdAt))
     .limit(50);
-  return serializeMeetings(rows);
+  const filled = await Promise.all(
+    rows.map(async (row) => {
+      const transcript = storedTranscriptLines(row.transcript);
+      if (row.status !== "done" || transcript.length > 0) {
+        return { ...row, transcript };
+      }
+      const backfilled = await backfillMeetingTranscriptQuietly({
+        botId: row.botId,
+        meetingId: row.id,
+        stored: row.transcript,
+      });
+      return {
+        ...row,
+        transcript: backfilled ?? transcript,
+      };
+    })
+  );
+  return serializeMeetings(filled);
 }
 
 async function claimMeetingEnd(id: string, endedAt: Date): Promise<boolean> {
@@ -534,10 +556,13 @@ export async function processRecallEvent(
     if (!text) {
       return;
     }
+    const storedTranscript = Array.isArray(item.transcript)
+      ? item.transcript
+      : [];
     const id =
       webhookId ??
-      `${data?.participant?.id ?? "speaker"}-${words[0]?.start_timestamp?.relative ?? now.getTime()}-${text.slice(0, 24)}`;
-    if (item.transcript.some((line) => line.id === id)) {
+      `${data?.participant?.id ?? "speaker"}-${words.at(0)?.start_timestamp?.relative ?? now.getTime()}-${text.slice(0, 24)}`;
+    if (storedTranscript.some((line) => line.id === id)) {
       return;
     }
     const utterance: MeetingUtterance = {
@@ -547,7 +572,7 @@ export async function processRecallEvent(
         typeof data?.participant?.id === "number" ? data.participant.id : null,
       receivedAt: now.toISOString(),
       speaker: data?.participant?.name || "Participant",
-      startSeconds: words[0]?.start_timestamp?.relative ?? null,
+      startSeconds: words.at(0)?.start_timestamp?.relative ?? null,
       text,
     };
     const isPreLive = PRE_LIVE_STATUSES.includes(item.status);
@@ -556,13 +581,28 @@ export async function processRecallEvent(
       .set({
         activity: isPreLive
           ? appendActivity(
-              item.activity,
+              Array.isArray(item.activity) ? item.activity : [],
               "live",
               "Live transcription started. Yed is in the meeting."
             )
           : item.activity,
         status: isPreLive ? "live" : item.status,
-        transcript: [...item.transcript, utterance],
+        // json has no || operator in Postgres, so join as jsonb and cast back.
+        // Concurrent transcript.data webhooks must append instead of overwrite.
+        transcript: sql`(
+          CASE
+            WHEN EXISTS (
+              SELECT 1
+              FROM jsonb_array_elements(
+                COALESCE((${meeting.transcript})::jsonb, '[]'::jsonb)
+              ) AS elem
+              WHERE elem->>'id' = ${id}
+            )
+            THEN COALESCE((${meeting.transcript})::jsonb, '[]'::jsonb)
+            ELSE COALESCE((${meeting.transcript})::jsonb, '[]'::jsonb)
+              || ${JSON.stringify([utterance])}::jsonb
+          END
+        )::json`,
         updatedAt: now,
       })
       .where(eq(meeting.id, item.id));
@@ -588,8 +628,31 @@ export async function processRecallEvent(
   // ID so that retry is safe for lifecycle events as well as transcripts.
   if (
     webhookId &&
+    Array.isArray(item.activity) &&
     item.activity.some((activity) => activity.id === webhookId)
   ) {
+    if (status === "done") {
+      await persistMeetingMedia(item.id, item.botId);
+      await backfillMeetingTranscript(item.id, item.botId);
+      const [latest] = await db
+        .select({ transcript: meeting.transcript })
+        .from(meeting)
+        .where(eq(meeting.id, item.id))
+        .limit(1);
+      if (
+        meetingNeedsFollowup({
+          status,
+          transcriptLines: Array.isArray(latest?.transcript)
+            ? latest.transcript.length
+            : 0,
+        })
+      ) {
+        await queueFollowupQuietly(item.userId, {
+          id: item.id,
+          kind: "meeting",
+        });
+      }
+    }
     return;
   }
   const terminal = ["done", "fatal", "call_ended"].includes(status);
@@ -633,16 +696,25 @@ export async function processRecallEvent(
 
   if (status === "done") {
     await persistMeetingMedia(item.id, item.botId);
+    await backfillMeetingTranscript(item.id, item.botId);
   }
+
+  const [latest] = await db
+    .select({ transcript: meeting.transcript })
+    .from(meeting)
+    .where(eq(meeting.id, item.id))
+    .limit(1);
 
   // Once Recall has finished processing and something was said, queue the follow-up.
   // It runs a few minutes later, after the transcript has settled.
   if (
     meetingNeedsFollowup({
       status,
-      transcriptLines: Array.isArray(item.transcript)
-        ? item.transcript.length
-        : 0,
+      transcriptLines: Array.isArray(latest?.transcript)
+        ? latest.transcript.length
+        : Array.isArray(item.transcript)
+          ? item.transcript.length
+          : 0,
     })
   ) {
     await queueFollowupQuietly(item.userId, { id: item.id, kind: "meeting" });
