@@ -16,7 +16,7 @@
 // Auth: X-Treg-Token from the server environment only. It is never a tool input
 // and is never returned to the model. X-Treg-Org names the team when the token is
 // a personal sign-in token. X-Treg-Meta tags the owner for spend reconciliation
-// and is set here, never by the model.
+// on paid calls and is set here, never by the model. Free (`:free`) calls omit it.
 
 const DEFAULT_BASE_URL = "https://treg.to";
 const REQUEST_TIMEOUT_MS = 55_000;
@@ -185,6 +185,8 @@ async function send(
     body?: unknown;
     headers?: Record<string, string>;
     userId?: string;
+    // Free catalog calls (`:free` / dailyFree) must not carry X-Treg-Meta.
+    omitMeta?: boolean;
   } = {}
 ): Promise<Reply> {
   const config = forgeConfig();
@@ -194,7 +196,8 @@ async function send(
       url.searchParams.set(key, String(value));
     }
   }
-  const meta = options.userId ? customerMeta(options.userId) : null;
+  const meta =
+    options.omitMeta || !options.userId ? null : customerMeta(options.userId);
   const headers: Record<string, string> = {
     Accept: "application/json",
     "X-Treg-Token": config.token,
@@ -250,6 +253,13 @@ function endpointWithOptions(endpointId: string, options: CallOptions): string {
   return checkToolId(id);
 }
 
+export function isFreeForgeCall(
+  endpointId: string,
+  dailyFree?: boolean
+): boolean {
+  return dailyFree === true || endpointId.includes(":free");
+}
+
 // Calls a catalog tool, a routed capability (routed ids start with "treg.") or a team tool.
 export function call(
   endpointId: string,
@@ -268,12 +278,14 @@ export function call(
   if (options.liveRefresh) {
     headers["Cache-Control"] = "no-cache";
   }
+  const resolvedId = endpointWithOptions(endpointId, options);
   return send(
     options.method ?? (options.body === undefined ? "GET" : "POST"),
-    `/call/${endpointWithOptions(endpointId, options)}`,
+    `/call/${resolvedId}`,
     {
       body: options.body,
       headers,
+      omitMeta: isFreeForgeCall(resolvedId, options.dailyFree),
       query: options.query,
       userId: options.userId,
     }

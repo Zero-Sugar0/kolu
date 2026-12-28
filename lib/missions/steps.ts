@@ -8,6 +8,10 @@ import {
   stepCreditsFor,
 } from "@/lib/billing/credits";
 import { isHarmlessApproval } from "@/lib/missions/approval-copy";
+import {
+  approvalDecisionEventSummary,
+  isPermissionOnlyApproval,
+} from "@/lib/missions/approval-feedback";
 import { minutesUntilRetry } from "@/lib/missions/credit-wait";
 import {
   nextCycleAttempt,
@@ -464,6 +468,23 @@ export async function executeApprovedActionStep(approvalId: string) {
   ) {
     return { status: "skipped" as const };
   }
+  const payload = (approval.payload ?? {}) as {
+    contact?: string | null;
+    input?: unknown;
+    toolName?: string;
+  };
+  // A permission request from approvalRequest has no tool to run. Record the
+  // grant and leave the row approved, so the next cycle can act on it.
+  if (isPermissionOnlyApproval(payload)) {
+    await recordMissionEvent({
+      data: { approvalId },
+      kind: "approved",
+      missionId: mission.id,
+      summary: `Permission granted: ${approval.summary.slice(0, 200)}`,
+    });
+    return { status: "granted" as const };
+  }
+
   if (
     mission.status === "paused" ||
     quietMinutesRemaining(
@@ -474,16 +495,15 @@ export async function executeApprovedActionStep(approvalId: string) {
     return { status: "held" as const };
   }
 
-  const payload = (approval.payload ?? {}) as {
-    contact?: string | null;
-    input?: unknown;
-    toolName?: string;
-  };
   const toolName = payload.toolName ?? "";
   const rules = parseMissionRules(mission.rules);
   const tools = {
     ...(await getAppsAgentTools(mission.userId)),
-    ...nativeMissionTools(mission.userId, rules.quietHours?.timeZone ?? "UTC"),
+    ...nativeMissionTools(
+      mission.userId,
+      rules.quietHours?.timeZone ?? "UTC",
+      mission.id
+    ),
   };
   const tool = tools[toolName];
 
@@ -546,6 +566,24 @@ export async function executeApprovedActionStep(approvalId: string) {
     })
   );
   return { status: "done" as const };
+}
+
+export async function recordApprovalDecisionStep(
+  missionId: string,
+  approvalId: string,
+  decision: { decision: string; note?: string }
+) {
+  const approval = await getApproval(approvalId);
+  await recordMissionEvent({
+    data: { approvalId },
+    kind: decision.decision === "approved" ? "approved" : "rejected",
+    missionId,
+    summary: approvalDecisionEventSummary({
+      decision: decision.decision,
+      note: decision.note,
+      summary: approval?.summary,
+    }),
+  });
 }
 
 export async function readApprovalStep(approvalId: string) {

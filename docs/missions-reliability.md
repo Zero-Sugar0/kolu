@@ -24,6 +24,8 @@ The mission audit on `main` found launch blockers in approval execution, complet
 
 After the owner approves, `executeApprovedActionStep` loads both Composio app tools and `nativeMissionTools`. Voice calls, meeting joins, browser actions, Reach, Forge, memory, files, and the other native tools can run. If the tool is missing, the approval is marked `failed` instead of staying `approved`.
 
+Mission cycles pass the mission id into `nativeMissionTools`, so `approvalRequest` stores that id. A permission-only approval has no `payload.toolName`; `executeApprovedActionStep` records it as granted and leaves the row `approved`. It does not mark that row `failed` or `unknown`. Each cycle prompt lists decided approvals for the mission, and the recorded decision event includes the approval summary.
+
 The same native tool pool is used when a standalone (non-mission) approval is carried out.
 
 Duplicate-send protection is unchanged: `claimApprovalForSend` moves the row to `sending` first, and an interrupted send is marked `unknown` and never repeated.
