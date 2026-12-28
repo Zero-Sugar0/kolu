@@ -27,7 +27,7 @@ Recall's own guidance is to listen for status webhooks rather than poll the bot.
    - `bot.fatal`
 3. Copy the endpoint's signing secret (it starts with `whsec_`) into `RECALL_SVIX_WEBHOOK_SECRET` in the deployment environment, then redeploy. If that variable is empty, the route falls back to `RECALL_WORKSPACE_VERIFICATION_SECRET`.
 4. Set `RECALL_API_KEY`. `RECALL_REGION` defaults to `us-west-2`.
-5. Keep `PUBLIC_API_BASE_URL` and `QSTASH_CURRENT_SIGNING_KEY` / `QSTASH_NEXT_SIGNING_KEY` set. The worker needs them.
+5. Keep `PUBLIC_API_BASE_URL` and `QSTASH_CURRENT_SIGNING_KEY` / `QSTASH_NEXT_SIGNING_KEY` set. The worker needs them. When the worker runs on Railway, also set `QSTASH_WORKER_BASE_URL` to that public HTTPS origin so `/api/webhooks/recall/worker` can match the URL QStash signed.
 
 If step 2 is missing, the Meetings page stays on "Joining" after the bot is in the call. Transcript words still arrive, and in that case the app now marks the meeting "Live" as soon as the first transcript words arrive, so the page does not stay stuck.
 

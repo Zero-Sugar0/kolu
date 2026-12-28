@@ -1,9 +1,9 @@
-import { verifySignatureAppRouter } from "@upstash/qstash/nextjs";
 import { saveMessages } from "@/lib/db/queries";
 import { settleForgeCall } from "@/lib/forge/ledger";
 import { decidePoll, type PollMessage, type TaskView } from "@/lib/forge/poll";
 import { pollMessageSchema, scheduleForgePoll } from "@/lib/forge/queue";
 import { forgeEnabled, task } from "@/lib/forge/sdk";
+import { verifyQStashAppRouter } from "@/lib/qstash/verify";
 
 // One poll of an async task, run by QStash. A task still running is scheduled
 // again after the gateway's interval. A finished one is posted to its chat.
@@ -86,4 +86,4 @@ async function handler(request: Request) {
   return Response.json({ outcome: decision.outcome });
 }
 
-export const POST = verifySignatureAppRouter(handler);
+export const POST = verifyQStashAppRouter(handler);
