@@ -32,7 +32,7 @@ Structured entries the agent searches before stating a policy, price, hours rule
 | Tools | knowledge tools from `createKnowledgeTools` |
 | HTTP | `/api/knowledge/*` |
 
-Voice and meetings also expose `knowledgeSearch`. See `lib/voice/prompt.ts` and `lib/meetings/meeting-guide.ts`.
+Voice and meetings also expose `knowledgeSearch`. The in-meeting agent can also search, read and write memory files. It cannot delete a memory file or forget a business memory during a meeting. See `lib/voice/prompt.ts` and `lib/meetings/meeting-guide.ts`.
 
 ## Cross-channel context
 

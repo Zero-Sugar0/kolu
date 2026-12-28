@@ -126,6 +126,7 @@ const DRAFT = new Set([
   "createTask",
   "delegate",
   "replanSteps",
+  "timerSet",
   "updatePlanStep",
   "updateTask",
   "writeMemoryFile",

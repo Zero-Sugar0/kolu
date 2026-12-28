@@ -11,7 +11,25 @@ export type CallToolDefinition = {
 const FUNCTION_NAME = /^[a-zA-Z0-9_-]{1,64}$/;
 const MAX_DESCRIPTION = 900;
 
+function asObjectSchema(
+  json: Record<string, unknown>
+): Record<string, unknown> {
+  const rest: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(json)) {
+    if (key !== "$schema") {
+      rest[key] = value;
+    }
+  }
+  const properties =
+    rest.properties && typeof rest.properties === "object"
+      ? rest.properties
+      : {};
+  return { ...rest, properties, type: "object" };
+}
+
 // Turns a tool's input schema into the JSON schema the voice agent needs.
+// Deepgram expects an object with a properties map. Loose records such as
+// calculate still serialize, with an empty properties object.
 export function parameterSchema(schema: unknown): Record<string, unknown> {
   try {
     if (schema && typeof schema === "object" && "_zod" in schema) {
@@ -19,12 +37,12 @@ export function parameterSchema(schema: unknown): Record<string, unknown> {
         string,
         unknown
       >;
-      return { ...json, type: "object" };
+      return asObjectSchema(json);
     }
     if (schema && typeof schema === "object" && "jsonSchema" in schema) {
       const json = (schema as { jsonSchema: Record<string, unknown> })
         .jsonSchema;
-      return { ...json, type: "object" };
+      return asObjectSchema(json);
     }
   } catch {
     // A schema that cannot be converted still lets the call go out with no fields.

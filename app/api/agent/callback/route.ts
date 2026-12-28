@@ -1,5 +1,6 @@
 import { generateText, stepCountIs } from "ai";
 import { z } from "zod";
+import { resolveProactiveChatId } from "@/lib/agent-events/target";
 import { TIMER_MAX_STEPS } from "@/lib/ai/budgets";
 import {
   capHandoffNote,
@@ -100,14 +101,19 @@ async function postToChat(
     text: `${timer.label}\n\n${text}`.slice(0, 3000),
     userId: timer.userId,
   });
-  if (!timer.chatId) {
+  // Meeting and call timers have no web chatId. Prefer the linked channel,
+  // then the owner's latest chat, so a reminder still reaches them.
+  const chatId =
+    timer.chatId ??
+    (channel ? null : await resolveProactiveChatId(timer.userId));
+  if (!chatId) {
     return { channel, chat: false };
   }
   await saveMessages({
     messages: [
       {
         attachments: [],
-        chatId: timer.chatId,
+        chatId,
         createdAt: new Date(),
         id: crypto.randomUUID(),
         parts: [{ text: `**${timer.label}**\n\n${text}`, type: "text" }],

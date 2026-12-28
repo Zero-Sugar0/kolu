@@ -6,7 +6,7 @@ import { z } from "zod";
 import { getAppsAgentTools } from "@/lib/ai/tools/apps";
 import { createKnowledgeTools } from "@/lib/ai/tools/knowledge";
 import { skillTools } from "@/lib/ai/tools/skill-tools";
-import { createTask } from "@/lib/business/store";
+import { createTask, getUserTimeZone } from "@/lib/business/store";
 import { db } from "@/lib/db/queries";
 import { meeting } from "@/lib/db/schema";
 import { isDecisionsEnabled } from "@/lib/decisions/config";
@@ -14,6 +14,7 @@ import { unifiedApprovalDecision } from "@/lib/decisions/unified";
 import { chatSummary } from "@/lib/meetings/chat";
 import { inspectMeetingScreen } from "@/lib/meetings/inspect-screen";
 import { meetingLiveContext } from "@/lib/meetings/live-context";
+import { createMeetingNativeTools } from "@/lib/meetings/native-tools";
 import {
   startMeetingOutputMedia,
   stopMeetingOutputMedia,
@@ -78,8 +79,11 @@ export async function meetingThinkTools(
 ): Promise<ToolSet> {
   const apps = await getAppsAgentTools(userId, appSlugs);
   const knowledge = createKnowledgeTools(userId);
+  const zone = (await getUserTimeZone(userId)) ?? "UTC";
+  const native = createMeetingNativeTools(userId, zone);
   const tools: ToolSet = {
     ...apps,
+    ...native,
     create_task: tool({
       description:
         "Create a task for the business owner: a follow-up or an action item agreed in the meeting.",
