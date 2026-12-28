@@ -540,6 +540,14 @@ export type MeetingActivity = {
   message: string;
   createdAt: string;
 };
+export type MeetingChatMessage = {
+  id: string;
+  speaker: string;
+  participantId: number | null;
+  text: string;
+  to: string | null;
+  receivedAt: string;
+};
 
 // A tool the meeting agent ran, and what came back. The agent is shown these
 // on every reply so it knows what really happened.
@@ -590,6 +598,9 @@ export type MeetingParticipant = {
   id: number;
   name: string;
   present: boolean;
+  screenshareOn?: boolean;
+  speaking?: boolean;
+  webcamOn?: boolean;
 };
 
 export const meeting = pgTable(
@@ -605,6 +616,7 @@ export const meeting = pgTable(
       .default("openai/gpt-6-luna"),
     botId: text("botId").notNull(),
     botName: varchar("botName", { length: 100 }).notNull(),
+    chat: jsonb("chat").$type<MeetingChatMessage[]>().notNull().default([]),
     createdAt: timestamp("createdAt").notNull().defaultNow(),
     endedAt: timestamp("endedAt"),
     error: text("error"),

@@ -1,20 +1,16 @@
-import { verifyRequestFromRecall } from "@/lib/meetings/recall";
+import { verifyRecallWebhookRequest } from "@/lib/meetings/recall-verify";
 import {
   enqueueRecallWebhook,
-  processRecallTranscriptInline,
+  processRecallEventInline,
 } from "@/lib/meetings/recall-webhooks";
 
 export async function POST(request: Request) {
   const raw = await request.text();
 
   try {
-    verifyRequestFromRecall({
+    verifyRecallWebhookRequest({
       headers: Object.fromEntries(request.headers.entries()),
       payload: raw,
-      secret:
-        process.env.RECALL_SVIX_WEBHOOK_SECRET ??
-        process.env.RECALL_WORKSPACE_VERIFICATION_SECRET ??
-        "",
     });
   } catch (error) {
     console.error("[recall] rejected webhook", error);
@@ -49,8 +45,11 @@ export async function POST(request: Request) {
   }
 
   try {
-    if (event.event === "transcript.data") {
-      await processRecallTranscriptInline(eventId, event);
+    if (
+      event.event === "transcript.data" ||
+      event.event === "participant_events.chat_message"
+    ) {
+      await processRecallEventInline(eventId, event);
     } else {
       await enqueueRecallWebhook(eventId, event);
     }

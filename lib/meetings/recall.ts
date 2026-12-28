@@ -2,38 +2,50 @@ import { meetingNeedsFollowup } from "@/lib/followups/rules";
 import { queueFollowupQuietly } from "@/lib/followups/service";
 import "server-only";
 
-import { createHmac, randomUUID, timingSafeEqual } from "node:crypto";
+import { randomUUID } from "node:crypto";
 import { and, desc, eq, isNull } from "drizzle-orm";
 import { db } from "@/lib/db/queries";
 import {
   type MeetingActivity,
+  type MeetingChatMessage,
   type MeetingParticipant,
   type MeetingUtterance,
   meeting,
 } from "@/lib/db/schema";
 import { agentBrief } from "@/lib/meetings/agent-brief";
 import { getMeetingAgent } from "@/lib/meetings/agents";
+import {
+  buildCreateBotPayload,
+  type CreateMeetingOptions,
+  type MeetingTools,
+} from "@/lib/meetings/bot-payload";
+import {
+  appendChatMessage,
+  chatMessageFromRecallEvent,
+} from "@/lib/meetings/chat";
 import { meetingHours } from "@/lib/meetings/duration";
 import { MEETING_GUIDE } from "@/lib/meetings/meeting-guide";
 import {
   isMeetingVoice,
   MEETING_THINK_LIVE_PROVIDER,
-  type MeetingModelId,
-  type MeetingVoiceId,
   resolveMeetingModel,
 } from "@/lib/meetings/options";
 import { applyParticipantEvent } from "@/lib/meetings/roster";
 import { meetingThinkToken } from "@/lib/meetings/think-auth";
-import {
-  type ServerFunction,
-  withServerEndpoints,
-} from "@/lib/meetings/think-function-config";
+import { withServerEndpoints } from "@/lib/meetings/think-function-config";
 import { meetingThinkTools } from "@/lib/meetings/think-tools";
 import { transcriptTextFromWords } from "@/lib/meetings/transcript";
 import { recordMeetingUsage } from "@/lib/usage/usage";
 import { callToolDefinitions } from "@/lib/voice/call-tool-schema";
 import { CLIENT_SESSION_GUIDE } from "@/lib/voice/client-session-guide";
 import { thinkProviderConfig } from "@/lib/voice/think-provider";
+
+export type { CreateMeetingOptions } from "@/lib/meetings/bot-payload";
+export { MEETING_TRANSCRIPT_LANGUAGE } from "@/lib/meetings/bot-payload";
+export {
+  verifyRecallWebhookRequest,
+  verifyRequestFromRecall,
+} from "@/lib/meetings/recall-verify";
 
 export type RecallRegion =
   | "us-west-2"
@@ -54,28 +66,6 @@ const KOLO_AGENT_PROMPT = [
   "Never say the words asterisk or star, and never name any formatting symbol, even when a message you are relaying has one.",
   "Do not keep restating that you are an AI. Say it when you join and when someone asks; after that, just take part in the meeting.",
 ].join("\n\n");
-const DEFAULT_JOIN_MESSAGE =
-  "Yed is an AI participant. This call is being recorded for a transcript and follow-up; I can help with context or next steps when useful.";
-const DEFAULT_GREETING =
-  "Hi, Yed here. I’m an AI meeting assistant, and this call is being recorded for the transcript.";
-const KOLO_KEYTERMS = [
-  "Yed",
-  "Recall.ai",
-  "Deepgram",
-  "meeting agenda",
-  "decision owner",
-  "follow-up owner",
-  "next steps",
-  "risk register",
-  "blocker",
-  "escalation",
-  "customer success",
-  "product roadmap",
-  "quarterly planning",
-  "OKRs",
-  "KPIs",
-];
-
 function getRecallRegion(): RecallRegion {
   const region = (process.env.RECALL_REGION ?? "us-west-2").toLowerCase();
   if (!RECALL_REGIONS.includes(region as RecallRegion)) {
@@ -184,13 +174,6 @@ export function validMeetingUrl(value: string): boolean {
   }
 }
 
-// What the bot's thinking step needs: the model, the prompt, and the tools as server functions.
-type MeetingTools = {
-  functions: ServerFunction[];
-  prompt: string;
-  think: { model: string; provider: string };
-};
-
 // Loads the owner's tools for this meeting and turns them into server functions. The prompt is
 // the meeting's own prompt, the meeting guidance, and the agent's business brief.
 async function buildMeetingTools(
@@ -221,20 +204,6 @@ async function buildMeetingTools(
   };
 }
 
-export type CreateMeetingOptions = {
-  meetingUrl: string;
-  botName?: string;
-  aiModel: MeetingModelId;
-  voiceModel: MeetingVoiceId;
-  meetingContext?: string;
-  agentId?: string | null;
-  greeting?: string;
-};
-
-// English meetings transcribe best with a fixed English hint. "multi" mixed in
-// other languages and produced words that were not spoken.
-const MEETING_TRANSCRIPT_LANGUAGE = "en";
-
 function buildYedPrompt(meetingContext?: string): string {
   const context = meetingContext?.trim();
   return context
@@ -243,108 +212,6 @@ function buildYedPrompt(meetingContext?: string): string {
         `Private meeting context, only to inform relevant answers; do not recite or disclose it unnecessarily:\n${context}`,
       ].join("\n\n")
     : KOLO_AGENT_PROMPT;
-}
-
-function buildCreateBotPayload(
-  options: CreateMeetingOptions,
-  publicUrl: string,
-  tools: MeetingTools
-): Record<string, unknown> {
-  const recordingConfig: Record<string, unknown> = {
-    include_bot_in_recording: { audio: true },
-    realtime_endpoints: [
-      {
-        events: [
-          "transcript.data",
-          "participant_events.join",
-          "participant_events.leave",
-          "participant_events.update",
-        ],
-        type: "webhook",
-        url: `${publicUrl}/api/webhooks/recall`,
-      },
-    ],
-    transcript: {
-      diarization: { use_separate_streams_when_available: true },
-      provider: {
-        deepgram_streaming: {
-          language: MEETING_TRANSCRIPT_LANGUAGE,
-          mip_opt_out: true,
-          model: "nova-3",
-        },
-      },
-    },
-  };
-
-  return {
-    // Leave on our own once everyone else has gone, so the bot does not stay
-    // in an empty meeting or keep recording after it ends.
-    automatic_leave: {
-      everyone_left_timeout: { activate_after: null, timeout: 120 },
-      waiting_room_timeout: 1200,
-    },
-    bot_name:
-      options.botName?.trim().slice(0, 100) || "Yed — Business Teammate",
-    chat: {
-      on_bot_join: {
-        message: DEFAULT_JOIN_MESSAGE,
-        pin: true,
-        send_to: "everyone",
-      },
-    },
-    join_at: new Date().toISOString(),
-    meeting_url: options.meetingUrl,
-    output_media: {
-      audio: {
-        config: {
-          agent: {
-            greeting: options.greeting?.trim() || DEFAULT_GREETING,
-            language: "en",
-            listen: {
-              provider: {
-                // Turn-taking for a group: answer after 2.5 seconds of silence at most.
-                eager_eot_threshold: 0.5,
-                eot_threshold: 0.7,
-                eot_timeout_ms: 2500,
-                keyterms: KOLO_KEYTERMS,
-                model: "flux-general-en",
-                type: "deepgram",
-                version: "v2",
-              },
-            },
-            speak: {
-              provider: {
-                expressivity: 1,
-                model: options.voiceModel,
-                speed: 1.05,
-                type: "deepgram",
-                version: "v2",
-              },
-            },
-            think: {
-              // The same model path as calls: Deepgram runs the model. The tools are server
-              // functions that Deepgram calls on our server, each bound to this meeting by
-              // its token.
-              functions: tools.functions,
-              prompt: tools.prompt,
-              provider: thinkProviderConfig(tools.think),
-            },
-            // Think Live manages conversational timing without replacing the
-            // selected AI Gateway reasoning model.
-            think_live: { provider: MEETING_THINK_LIVE_PROVIDER },
-          },
-        },
-        kind: "deepgram",
-      },
-    },
-    recording_config: recordingConfig,
-    variant: {
-      google_meet: "web_4_core",
-      microsoft_teams: "web_4_core",
-      webex: "web_4_core",
-      zoom: "web_4_core",
-    },
-  };
 }
 
 // Statuses that mean the bot has not yet started transcribing. Receiving
@@ -387,7 +254,10 @@ export async function createMeeting(
   const tools = await buildMeetingTools(userId, id, options, agent, publicUrl);
   const bot = await recall<{ id: string }>("/bot/", {
     body: JSON.stringify({
-      ...buildCreateBotPayload({ ...options, botName }, publicUrl, tools),
+      ...buildCreateBotPayload({ ...options, botName }, publicUrl, tools, {
+        thinkLiveProvider: MEETING_THINK_LIVE_PROVIDER,
+        thinkProvider: thinkProviderConfig(tools.think),
+      }),
       metadata: { yed_meeting_id: id, yed_user_id: userId },
     }),
     method: "POST",
@@ -510,53 +380,6 @@ export async function leaveMeeting(userId: string, id: string) {
   return item;
 }
 
-export function verifyRequestFromRecall({
-  secret,
-  headers,
-  payload,
-}: {
-  secret: string;
-  headers: Record<string, string>;
-  payload: string | Buffer | null;
-}): void {
-  const messageId = headers["webhook-id"] ?? headers["svix-id"];
-  const timestamp = headers["webhook-timestamp"] ?? headers["svix-timestamp"];
-  const signatureHeader =
-    headers["webhook-signature"] ?? headers["svix-signature"];
-  if (!secret?.startsWith("whsec_")) {
-    throw new Error("Recall verification secret is missing or invalid.");
-  }
-  if (
-    !messageId ||
-    !timestamp ||
-    !signatureHeader ||
-    Math.abs(Date.now() / 1000 - Number(timestamp)) > 300
-  ) {
-    throw new Error("Recall webhook headers are missing or expired.");
-  }
-  const signingKey = Buffer.from(secret.slice("whsec_".length), "base64");
-  const body = Buffer.isBuffer(payload)
-    ? payload.toString("utf8")
-    : (payload ?? "");
-  const expected = createHmac("sha256", signingKey)
-    .update(`${messageId}.${timestamp}.${body}`)
-    .digest();
-  for (const versionedSignature of signatureHeader.split(" ")) {
-    const [version, signature] = versionedSignature.split(",");
-    if (version !== "v1" || !signature) {
-      continue;
-    }
-    const received = Buffer.from(signature, "base64");
-    if (
-      received.length === expected.length &&
-      timingSafeEqual(received, expected)
-    ) {
-      return;
-    }
-  }
-  throw new Error("No matching Recall signature found.");
-}
-
 type RecallEvent = {
   event?: string;
   data?: {
@@ -569,9 +392,17 @@ type RecallEvent = {
       }>;
       participant?: { id?: number | string; name?: string | null };
       sub_code?: string;
+      timestamp?: { absolute?: string; relative?: number };
+      data?: { text?: string | null; to?: string | null } | null;
     };
   };
 };
+
+function recordingDeniedMessage(subCode?: string): string {
+  return subCode
+    ? `Recording permission was denied (${subCode}). Yed will leave the meeting.`
+    : "Recording permission was denied. Yed will leave the meeting.";
+}
 
 export async function processRecallEvent(
   event: RecallEvent,
@@ -590,6 +421,24 @@ export async function processRecallEvent(
     return;
   }
   const now = new Date();
+  if (event.event === "participant_events.chat_message") {
+    const message = chatMessageFromRecallEvent(event, webhookId);
+    if (!message) {
+      return;
+    }
+    const chat = appendChatMessage(item.chat ?? [], message);
+    if (chat === (item.chat ?? [])) {
+      return;
+    }
+    await db
+      .update(meeting)
+      .set({
+        chat: chat as MeetingChatMessage[],
+        updatedAt: now,
+      })
+      .where(eq(meeting.id, item.id));
+    return;
+  }
   if (event.event?.startsWith("participant_events.")) {
     const participant = event.data?.data?.participant;
     const roster = applyParticipantEvent(
@@ -604,7 +453,10 @@ export async function processRecallEvent(
     if (roster !== item.participants) {
       await db
         .update(meeting)
-        .set({ participants: roster as MeetingParticipant[] })
+        .set({
+          participants: roster as MeetingParticipant[],
+          updatedAt: now,
+        })
         .where(eq(meeting.id, item.id));
     }
     return;
@@ -659,7 +511,7 @@ export async function processRecallEvent(
     "bot.in_waiting_room": "waiting_room",
     "bot.joining_call": "joining",
     "bot.recording_permission_allowed": "in_meeting",
-    "bot.recording_permission_denied": "in_meeting",
+    "bot.recording_permission_denied": "recording_denied",
   };
   const status = event.event ? statusMap[event.event] : undefined;
   if (!status) {
@@ -688,6 +540,8 @@ export async function processRecallEvent(
     in_meeting: "Yed joined the meeting.",
     joining: "Yed is joining the meeting.",
     live: "Live recording and transcription started.",
+    recording_denied:
+      "Recording permission was denied. Yed will leave the meeting.",
     waiting_room: "Yed is waiting to be admitted.",
   };
   await db
@@ -700,11 +554,12 @@ export async function processRecallEvent(
         webhookId
       ),
       endedAt: terminal ? now : item.endedAt,
-      error: ["bot.fatal", "bot.recording_permission_denied"].includes(
-        event.event ?? ""
-      )
-        ? (event.data?.data?.sub_code ?? "Meeting bot error.")
-        : item.error,
+      error:
+        event.event === "bot.fatal"
+          ? (event.data?.data?.sub_code ?? "Meeting bot error.")
+          : event.event === "bot.recording_permission_denied"
+            ? recordingDeniedMessage(event.data?.data?.sub_code)
+            : item.error,
       status,
       updatedAt: now,
     })
