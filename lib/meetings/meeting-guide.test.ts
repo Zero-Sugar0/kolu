@@ -23,4 +23,9 @@ describe("MEETING_GUIDE", () => {
       /Never say the work is done until the tool has returned a result/
     );
   });
+
+  it("tells the agent to read meeting chat and the live roster", () => {
+    assert.match(MEETING_GUIDE, /read_meeting_chat/);
+    assert.match(MEETING_GUIDE, /meeting_roster/);
+  });
 });

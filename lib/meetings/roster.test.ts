@@ -11,17 +11,44 @@ describe("applyParticipantEvent", () => {
       { id: 7, name: "Seyyid Annan", type: "participant_events.join" },
       BOT
     );
-    assert.deepEqual(roster, [{ id: 7, name: "Seyyid Annan", present: true }]);
+    assert.deepEqual(roster, [
+      {
+        id: 7,
+        name: "Seyyid Annan",
+        present: true,
+        screenshareOn: false,
+        speaking: false,
+        webcamOn: false,
+      },
+    ]);
     roster = applyParticipantEvent(
       roster,
       { id: 7, name: "Seyyid Annan", type: "participant_events.leave" },
       BOT
     );
-    assert.deepEqual(roster, [{ id: 7, name: "Seyyid Annan", present: false }]);
+    assert.deepEqual(roster, [
+      {
+        id: 7,
+        name: "Seyyid Annan",
+        present: false,
+        screenshareOn: false,
+        speaking: false,
+        webcamOn: false,
+      },
+    ]);
   });
 
   it("does not bring someone back on an update", () => {
-    const roster = [{ id: 7, name: "Ama", present: false }];
+    const roster = [
+      {
+        id: 7,
+        name: "Ama",
+        present: false,
+        screenshareOn: false,
+        speaking: false,
+        webcamOn: false,
+      },
+    ];
     assert.equal(
       applyParticipantEvent(
         roster,
@@ -58,6 +85,64 @@ describe("applyParticipantEvent", () => {
       roster
     );
   });
+
+  it("tracks speaking, camera, and screenshare", () => {
+    let roster = applyParticipantEvent(
+      [],
+      { id: 4, name: "Ama", type: "participant_events.join" },
+      BOT
+    );
+    roster = applyParticipantEvent(
+      roster,
+      { id: 4, name: "Ama", type: "participant_events.speech_on" },
+      BOT
+    );
+    roster = applyParticipantEvent(
+      roster,
+      { id: 4, name: "Ama", type: "participant_events.webcam_on" },
+      BOT
+    );
+    roster = applyParticipantEvent(
+      roster,
+      { id: 4, name: "Ama", type: "participant_events.screenshare_on" },
+      BOT
+    );
+    assert.deepEqual(roster, [
+      {
+        id: 4,
+        name: "Ama",
+        present: true,
+        screenshareOn: true,
+        speaking: true,
+        webcamOn: true,
+      },
+    ]);
+    roster = applyParticipantEvent(
+      roster,
+      { id: 4, name: "Ama", type: "participant_events.speech_off" },
+      BOT
+    );
+    roster = applyParticipantEvent(
+      roster,
+      { id: 4, name: "Ama", type: "participant_events.webcam_off" },
+      BOT
+    );
+    roster = applyParticipantEvent(
+      roster,
+      { id: 4, name: "Ama", type: "participant_events.screenshare_off" },
+      BOT
+    );
+    assert.deepEqual(roster, [
+      {
+        id: 4,
+        name: "Ama",
+        present: true,
+        screenshareOn: false,
+        speaking: false,
+        webcamOn: false,
+      },
+    ]);
+  });
 });
 
 describe("rosterSummary", () => {
@@ -73,6 +158,30 @@ describe("rosterSummary", () => {
     assert.match(text, /People in the meeting now: Seyyid Annan, Ama\./);
     assert.doesNotMatch(text, /Kofi/);
     assert.match(text, /most recent speaker is Seyyid Annan/);
+  });
+
+  it("reports who is speaking, on camera, or sharing a screen", () => {
+    const text = rosterSummary(
+      [
+        {
+          id: 1,
+          name: "Ama",
+          present: true,
+          speaking: true,
+          webcamOn: true,
+        },
+        {
+          id: 2,
+          name: "Kofi",
+          present: true,
+          screenshareOn: true,
+        },
+      ],
+      "Ama"
+    );
+    assert.match(text, /Currently speaking: Ama\./);
+    assert.match(text, /Camera on: Ama\./);
+    assert.match(text, /Sharing a screen: Kofi\./);
   });
 
   it("is empty when nothing is known", () => {

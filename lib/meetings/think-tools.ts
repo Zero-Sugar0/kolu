@@ -11,7 +11,10 @@ import { db } from "@/lib/db/queries";
 import { meeting } from "@/lib/db/schema";
 import { isDecisionsEnabled } from "@/lib/decisions/config";
 import { unifiedApprovalDecision } from "@/lib/decisions/unified";
+import { chatSummary } from "@/lib/meetings/chat";
+import { meetingLiveContext } from "@/lib/meetings/live-context";
 import { leaveMeeting, sendMeetingMessage } from "@/lib/meetings/recall";
+import { rosterSummary } from "@/lib/meetings/roster";
 import {
   argsKey,
   findDoneAction,
@@ -33,7 +36,9 @@ import { getBusinessFacts } from "@/lib/voice/store";
 async function meetingRequest(meetingId: string): Promise<string> {
   const [row] = await db
     .select({
+      chat: meeting.chat,
       meetingUrl: meeting.meetingUrl,
+      participants: meeting.participants,
       transcript: meeting.transcript,
     })
     .from(meeting)
@@ -46,7 +51,16 @@ async function meetingRequest(meetingId: string): Promise<string> {
     .slice(-8)
     .map((line) => `${line.speaker}: ${line.text}`)
     .join("\n");
-  return [`Meeting ${row.meetingUrl}`, recent]
+  const lastSpeaker = row.transcript.at(-1)?.speaker;
+  return [
+    `Meeting ${row.meetingUrl}`,
+    meetingLiveContext({
+      chat: row.chat ?? [],
+      lastSpeaker,
+      participants: row.participants ?? [],
+    }),
+    recent,
+  ]
     .filter(Boolean)
     .join("\n")
     .slice(0, 4000);
@@ -92,6 +106,40 @@ export async function meetingThinkTools(
       execute: async () => {
         await leaveMeeting(userId, meetingId);
         return { left: true };
+      },
+      inputSchema: z.object({}),
+    }),
+    meeting_roster: tool({
+      description:
+        "See who is in the meeting now, who is speaking, and who has a camera or screen share on.",
+      execute: async () => {
+        const [row] = await db
+          .select({
+            participants: meeting.participants,
+            transcript: meeting.transcript,
+          })
+          .from(meeting)
+          .where(eq(meeting.id, meetingId))
+          .limit(1);
+        const summary = rosterSummary(
+          row?.participants ?? [],
+          row?.transcript.at(-1)?.speaker
+        );
+        return summary || "No participants are listed yet.";
+      },
+      inputSchema: z.object({}),
+    }),
+    read_meeting_chat: tool({
+      description:
+        "Read recent messages people typed in the meeting chat. Use it when someone refers to the chat, pastes a link, or asks a question in writing.",
+      execute: async () => {
+        const [row] = await db
+          .select({ chat: meeting.chat })
+          .from(meeting)
+          .where(eq(meeting.id, meetingId))
+          .limit(1);
+        const summary = chatSummary(row?.chat ?? []);
+        return summary || "No meeting chat messages have arrived yet.";
       },
       inputSchema: z.object({}),
     }),
