@@ -24,13 +24,15 @@ describe("meeting native tools", () => {
     assert.equal("forgetMemory" in tools, false);
   });
 
-  it("is included by meetingThinkTools", () => {
+  it("is not exposed on the live meeting agent", () => {
     const source = readFileSync(
       new URL("./think-tools.ts", import.meta.url),
       "utf8"
     );
-    assert.match(source, /createMeetingNativeTools/);
-    assert.match(source, /\.\.\.native/);
+    assert.doesNotMatch(source, /createMeetingNativeTools/);
+    assert.doesNotMatch(source, /meeting_roster/);
+    assert.match(source, /read_meeting_chat/);
+    assert.match(source, /inspect_screen/);
   });
 
   it("serializes every native tool as a Deepgram function with an object schema", () => {

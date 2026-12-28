@@ -4,7 +4,12 @@ import { Client } from "@upstash/qstash";
 import { and, eq, lt, or, sql } from "drizzle-orm";
 import { db } from "@/lib/db/queries";
 import { recallWebhookEvent } from "@/lib/db/schema";
+import { processCalendarWebhook } from "@/lib/meetings/calendar";
 import { processRecallEvent } from "@/lib/meetings/recall";
+import {
+  recallEventAlreadySettled,
+  recallEventClaimable,
+} from "@/lib/meetings/recall-webhook-claim";
 import { qstashId } from "@/lib/qstash/ids";
 import { configuredQstashWorkerOrigin } from "@/lib/qstash/origin";
 
@@ -34,9 +39,21 @@ function getWorkerUrl() {
   return `${url.origin}/api/webhooks/recall/worker`;
 }
 
+async function readRecallWebhook(eventId: string) {
+  const [row] = await db
+    .select()
+    .from(recallWebhookEvent)
+    .where(eq(recallWebhookEvent.id, eventId))
+    .limit(1);
+  return row;
+}
+
 /**
- * Persist first, then publish. If publishing fails, the pending inbox row is
- * retained and the Recall endpoint responds 503 so Recall retries delivery.
+ * Persist first, then publish. The Recall route returns 2xx only after this
+ * handoff. If publishing fails, the pending inbox row stays and the route
+ * returns 503 so Recall retries. The QStash worker is the durable fallback
+ * when later background processing dies. Railway still receives the worker
+ * URL when QSTASH_WORKER_BASE_URL is set.
  */
 export async function enqueueRecallWebhook(
   eventId: string,
@@ -47,16 +64,16 @@ export async function enqueueRecallWebhook(
     .values({ id: eventId, payload, status: "pending" })
     .onConflictDoNothing({ target: recallWebhookEvent.id });
 
-  const [row] = await db
-    .select()
-    .from(recallWebhookEvent)
-    .where(eq(recallWebhookEvent.id, eventId))
-    .limit(1);
-
+  const row = await readRecallWebhook(eventId);
   if (!row) {
     throw new Error("Recall webhook could not be persisted.");
   }
-  if (row.status === "processed") {
+  if (recallEventAlreadySettled(row.status)) {
+    return;
+  }
+  // A duplicate delivery of work that is already queued or in flight is
+  // already durable. Do not publish again and do not fail the webhook.
+  if (row.status === "queued" || row.status === "processing") {
     return;
   }
 
@@ -76,50 +93,41 @@ export async function enqueueRecallWebhook(
       status: "queued",
       updatedAt: new Date(),
     })
-    .where(eq(recallWebhookEvent.id, eventId));
+    .where(
+      and(
+        eq(recallWebhookEvent.id, eventId),
+        eq(recallWebhookEvent.status, "pending")
+      )
+    );
 }
 
-/**
- * Transcript chunks and meeting chat use a synchronous fast path so live
- * meeting content does not wait for a QStash round trip. The payload is still
- * durably stored first; a failed fast-path attempt is handed to QStash before
- * returning 503.
- */
-export async function processRecallEventInline(
-  eventId: string,
-  payload: Record<string, unknown>
-) {
-  await db
-    .insert(recallWebhookEvent)
-    .values({ id: eventId, payload, status: "pending" })
-    .onConflictDoNothing({ target: recallWebhookEvent.id });
-
-  const [existing] = await db
-    .select()
-    .from(recallWebhookEvent)
-    .where(eq(recallWebhookEvent.id, eventId))
-    .limit(1);
-
+async function claimRecallWebhook(eventId: string) {
+  const existing = await readRecallWebhook(eventId);
   if (!existing) {
-    throw new Error("Recall transcript could not be persisted.");
+    throw new Error("Recall webhook could not be persisted.");
   }
-  if (existing.status === "processed" || existing.status === "queued") {
-    return;
+  if (recallEventAlreadySettled(existing.status)) {
+    return null;
+  }
+  const now = new Date();
+  if (!recallEventClaimable(existing.status, existing.updatedAt, now)) {
+    return null;
   }
 
-  const staleBefore = new Date(Date.now() - 2 * 60 * 1000);
+  const staleBefore = new Date(now.getTime() - 2 * 60 * 1000);
   const [claimed] = await db
     .update(recallWebhookEvent)
     .set({
       attempts: sql`${recallWebhookEvent.attempts} + 1`,
       status: "processing",
-      updatedAt: new Date(),
+      updatedAt: now,
     })
     .where(
       and(
         eq(recallWebhookEvent.id, eventId),
         or(
           eq(recallWebhookEvent.status, "pending"),
+          eq(recallWebhookEvent.status, "queued"),
           and(
             eq(recallWebhookEvent.status, "processing"),
             lt(recallWebhookEvent.updatedAt, staleBefore)
@@ -129,34 +137,56 @@ export async function processRecallEventInline(
     )
     .returning();
 
+  return claimed ?? null;
+}
+
+async function markRecallWebhook(
+  eventId: string,
+  status: "pending" | "processed",
+  error: string | null
+) {
+  await db
+    .update(recallWebhookEvent)
+    .set({
+      error,
+      status,
+      updatedAt: new Date(),
+    })
+    .where(eq(recallWebhookEvent.id, eventId));
+}
+
+/**
+ * Process an event that was already persisted and queued. A duplicate that
+ * finds the row processed, queued, or freshly processing returns without
+ * throwing, so the caller can acknowledge it.
+ */
+export async function processRecallEventInline(
+  eventId: string,
+  payload: Record<string, unknown>
+) {
+  const claimed = await claimRecallWebhook(eventId);
   if (!claimed) {
-    throw new Error("Recall transcript is already being processed.");
+    return;
   }
 
   try {
-    await processRecallEvent(
-      payload as Parameters<typeof processRecallEvent>[0],
-      eventId
-    );
-    await db
-      .update(recallWebhookEvent)
-      .set({ error: null, status: "processed", updatedAt: new Date() })
-      .where(eq(recallWebhookEvent.id, eventId));
+    const event = payload as Parameters<typeof processRecallEvent>[0] &
+      Record<string, unknown>;
+    if (
+      event.event === "calendar.sync_events" ||
+      event.event === "calendar.update"
+    ) {
+      await processCalendarWebhook(event);
+    } else {
+      await processRecallEvent(event, eventId);
+    }
+    await markRecallWebhook(eventId, "processed", null);
   } catch (error) {
-    await db
-      .update(recallWebhookEvent)
-      .set({
-        error:
-          error instanceof Error
-            ? error.message.slice(0, 2000)
-            : "Unknown error",
-        status: "pending",
-        updatedAt: new Date(),
-      })
-      .where(eq(recallWebhookEvent.id, eventId));
-
-    // Durable fallback; the original webhook still returns a retryable 503.
-    await enqueueRecallWebhook(eventId, payload);
+    await markRecallWebhook(
+      eventId,
+      "pending",
+      error instanceof Error ? error.message.slice(0, 2000) : "Unknown error"
+    );
     throw error;
   }
 }

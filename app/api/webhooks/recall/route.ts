@@ -1,9 +1,9 @@
+import { after } from "next/server";
 import { verifyRecallWebhookRequest } from "@/lib/meetings/recall-verify";
 import {
   enqueueRecallWebhook,
   processRecallEventInline,
 } from "@/lib/meetings/recall-webhooks";
-import { storeScreenshareFrame } from "@/lib/meetings/screenshare-store";
 
 function recallEventName(
   raw: string,
@@ -73,18 +73,20 @@ export async function POST(request: Request) {
   }
 
   try {
-    if (
-      event.event === "transcript.data" ||
-      event.event === "participant_events.chat_message"
-    ) {
-      await processRecallEventInline(eventId, event);
-    } else if (event.event === "video_separate_png.data") {
-      // Frames arrive about twice a second. Keep only the latest screenshare
-      // and do not write every frame into the webhook inbox.
-      await storeScreenshareFrame(event);
-    } else {
-      await enqueueRecallWebhook(eventId, event);
-    }
+    // Persist and queue before the response. after() is only a faster path
+    // for the live page. If that background work dies, the queued row remains
+    // and the worker still processes it.
+    await enqueueRecallWebhook(eventId, event);
+    after(async () => {
+      try {
+        await processRecallEventInline(eventId, event);
+      } catch (error) {
+        console.error("[recall] background event failed", {
+          error,
+          event: recallEventName(raw, event),
+        });
+      }
+    });
     return Response.json({ received: true });
   } catch (error) {
     // Do not acknowledge an event that has not been handed to durable

@@ -6,7 +6,7 @@ import { z } from "zod";
 import { getAppsAgentTools } from "@/lib/ai/tools/apps";
 import { createKnowledgeTools } from "@/lib/ai/tools/knowledge";
 import { skillTools } from "@/lib/ai/tools/skill-tools";
-import { createTask, getUserTimeZone } from "@/lib/business/store";
+import { createTask } from "@/lib/business/store";
 import { db } from "@/lib/db/queries";
 import { meeting } from "@/lib/db/schema";
 import { isDecisionsEnabled } from "@/lib/decisions/config";
@@ -14,13 +14,11 @@ import { unifiedApprovalDecision } from "@/lib/decisions/unified";
 import { chatSummary } from "@/lib/meetings/chat";
 import { inspectMeetingScreen } from "@/lib/meetings/inspect-screen";
 import { meetingLiveContext } from "@/lib/meetings/live-context";
-import { createMeetingNativeTools } from "@/lib/meetings/native-tools";
 import {
   startMeetingOutputMedia,
   stopMeetingOutputMedia,
 } from "@/lib/meetings/output-media-control";
 import { leaveMeeting, sendMeetingMessage } from "@/lib/meetings/recall";
-import { rosterSummary } from "@/lib/meetings/roster";
 import {
   argsKey,
   findDoneAction,
@@ -79,11 +77,11 @@ export async function meetingThinkTools(
 ): Promise<ToolSet> {
   const apps = await getAppsAgentTools(userId, appSlugs);
   const knowledge = createKnowledgeTools(userId);
-  const zone = (await getUserTimeZone(userId)) ?? "UTC";
-  const native = createMeetingNativeTools(userId, zone);
+  // Live speech stays responsive with the Dec 27 tool set, plus the meeting
+  // chat and screenshare tools that are actually used during a call. Roster,
+  // reminders, memory files, and owner pings stay off this function list.
   const tools: ToolSet = {
     ...apps,
-    ...native,
     create_task: tool({
       description:
         "Create a task for the business owner: a follow-up or an action item agreed in the meeting.",
@@ -121,26 +119,6 @@ export async function meetingThinkTools(
       execute: async () => {
         await leaveMeeting(userId, meetingId);
         return { left: true };
-      },
-      inputSchema: z.object({}),
-    }),
-    meeting_roster: tool({
-      description:
-        "See who is in the meeting now, who is speaking, and who has a camera or screen share on.",
-      execute: async () => {
-        const [row] = await db
-          .select({
-            participants: meeting.participants,
-            transcript: meeting.transcript,
-          })
-          .from(meeting)
-          .where(eq(meeting.id, meetingId))
-          .limit(1);
-        const summary = rosterSummary(
-          row?.participants ?? [],
-          row?.transcript.at(-1)?.speaker
-        );
-        return summary || "No participants are listed yet.";
       },
       inputSchema: z.object({}),
     }),
