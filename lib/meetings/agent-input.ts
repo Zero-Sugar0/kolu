@@ -64,7 +64,7 @@ export const MEETING_AGENT_TEMPLATES: MeetingAgentTemplate[] = [
     escalation:
       "Stop and ask the owner before any refund, credit, SLA exception, account change, data export, or promise of a fix date.",
     greeting:
-      "Hi, I'm here to help work through the support issue. I'll check the account and keep the next steps clear.",
+      "Hi from {{business_name}}. I'm here to help work through the support issue. I'll check the account and keep the next steps clear.",
     icon: "headset",
     id: "support",
     mayDo:
@@ -85,7 +85,7 @@ export const MEETING_AGENT_TEMPLATES: MeetingAgentTemplate[] = [
     escalation:
       "Stop and ask the owner before granting access, changing a setting, sharing credentials, or confirming pay, benefits, or a start date.",
     greeting:
-      "Hi, I'm here to help you get set up. We'll go one step at a time and turn anything outstanding into a clear task.",
+      "Hi from {{business_name}}. I'm here to help you get set up. We'll go one step at a time and turn anything outstanding into a clear task.",
     icon: "graduation-cap",
     id: "onboarding",
     mayDo:
@@ -105,7 +105,7 @@ export const MEETING_AGENT_TEMPLATES: MeetingAgentTemplate[] = [
     escalation:
       "Ask the owner when a decision, owner, deadline, or customer commitment is unclear instead of guessing.",
     greeting:
-      "Hi, I'll keep the decisions and next steps organised. I'll confirm each commitment before I write it down.",
+      "Hi from {{business_name}}. I'll keep the decisions and next steps organised. I'll confirm each commitment before I write it down.",
     icon: "clipboard-check",
     id: "follow-up",
     mayDo:
@@ -125,7 +125,7 @@ export const MEETING_AGENT_TEMPLATES: MeetingAgentTemplate[] = [
     escalation:
       "Stop and ask the owner before quoting a price, promising a date, agreeing a discount, or committing to a scope.",
     greeting:
-      "Hi, I'll help keep this conversation focused on your goals, constraints, and the next step.",
+      "Hi from {{business_name}}. I'll help keep this conversation focused on your goals, constraints, and the next step.",
     icon: "handshake",
     id: "sales-discovery",
     mayDo:
@@ -145,7 +145,7 @@ export const MEETING_AGENT_TEMPLATES: MeetingAgentTemplate[] = [
     escalation:
       "Ask the owner when scope, owners, dates, or commercial terms are unclear instead of guessing.",
     greeting:
-      "Hi, I'll help keep this kickoff organised and turn what we agree into a clear first plan.",
+      "Hi from {{business_name}}. I'll help keep this kickoff organised and turn what we agree into a clear first plan.",
     icon: "flag",
     id: "client-kickoff",
     mayDo:
@@ -165,7 +165,7 @@ export const MEETING_AGENT_TEMPLATES: MeetingAgentTemplate[] = [
     escalation:
       "Stop and ask the owner before sharing a hiring decision, score, or candidate details outside the meeting.",
     greeting:
-      "Hi, I'll help organise the interview feedback and the hiring team's next step.",
+      "Hi from {{business_name}}. I'll help organise the interview feedback and the hiring team's next step.",
     icon: "users",
     id: "hiring-debrief",
     mayDo:
@@ -184,7 +184,7 @@ export const MEETING_AGENT_TEMPLATES: MeetingAgentTemplate[] = [
     escalation:
       "Ask the owner when a priority, owner, or deadline is unclear, or when a blocker needs a decision the room cannot make.",
     greeting:
-      "Hi, I'll keep this standup on blockers, owners, and the next steps.",
+      "Hi from {{business_name}}. I'll keep this standup on blockers, owners, and the next steps.",
     icon: "calendar-clock",
     id: "ops-standup",
     mayDo:
@@ -204,7 +204,7 @@ export const MEETING_AGENT_TEMPLATES: MeetingAgentTemplate[] = [
     escalation:
       "Stop and ask the owner when a priority conflicts, a deadline will slip, spend is proposed, or a decision needs the owner rather than the room.",
     greeting:
-      "Hi, I'll keep this leadership meeting on priorities, blockers, owners, and deadlines.",
+      "Hi from {{business_name}}. I'll keep this leadership meeting on priorities, blockers, owners, and deadlines.",
     icon: "briefcase",
     id: "chief-of-staff",
     mayDo:
@@ -225,7 +225,7 @@ export const MEETING_AGENT_TEMPLATES: MeetingAgentTemplate[] = [
     escalation:
       "Stop and ask the owner before quoting ROI, offering a discount, agreeing a renewal term, or committing to a roadmap date.",
     greeting:
-      "Hi, I'll help run this review: results, risks, and the next commercial step.",
+      "Hi from {{business_name}}. I'll help run this review: results, risks, and the next commercial step.",
     icon: "trending-up",
     id: "account-review",
     mayDo:
@@ -245,7 +245,7 @@ export const MEETING_AGENT_TEMPLATES: MeetingAgentTemplate[] = [
     escalation:
       "Stop and ask the owner before agreeing spend, a discount, an SLA, a legal term, a security exception, or a public partnership statement.",
     greeting:
-      "Hi, I'll capture the commercial terms, SLAs, and open redlines. I will not agree spend or terms in this meeting.",
+      "Hi from {{business_name}}. I'll capture the commercial terms, SLAs, and open redlines. I will not agree spend or terms in this meeting.",
     icon: "scale",
     id: "vendor-negotiator",
     mayDo:
@@ -266,7 +266,7 @@ export const MEETING_AGENT_TEMPLATES: MeetingAgentTemplate[] = [
     escalation:
       "Stop and ask the owner before offering a discount, changing a renewal date, agreeing a new term, or promising a product fix.",
     greeting:
-      "Hi, I'll help with this renewal check-in: what's working, what's stuck, and what you need next.",
+      "Hi from {{business_name}}. I'll help with this renewal check-in: what's working, what's stuck, and what you need next.",
     icon: "heart-handshake",
     id: "renewal-retention",
     mayDo:
@@ -287,7 +287,7 @@ export const MEETING_AGENT_TEMPLATES: MeetingAgentTemplate[] = [
     escalation:
       "Ask the owner when a customer asks for a roadmap commitment, a custom build, or a confidentiality exception.",
     greeting:
-      "Hi, I'll help capture how you work today, where it breaks, and what a better outcome looks like.",
+      "Hi from {{business_name}}. I'll help capture how you work today, where it breaks, and what a better outcome looks like.",
     icon: "lightbulb",
     id: "product-discovery",
     mayDo:
@@ -308,7 +308,7 @@ export const MEETING_AGENT_TEMPLATES: MeetingAgentTemplate[] = [
     escalation:
       "Stop and ask the owner before sharing financials, a forecast, a fundraising term, or board materials outside the meeting.",
     greeting:
-      "Hi, I'll distil the metrics, decisions, risks, and action items into a tight summary.",
+      "Hi from {{business_name}}. I'll distil the metrics, decisions, risks, and action items into a tight summary.",
     icon: "landmark",
     id: "investor-scribe",
     mayDo:

@@ -107,6 +107,8 @@ describe("meeting agent templates", () => {
         parsed.success,
         `${template.id}: ${JSON.stringify(parsed.error?.issues)}`
       );
+      assert.match(template.greeting, /\{\{business_name\}\}/);
+      assert.doesNotMatch(template.greeting, /\[[^\]]+name\]/i);
     }
   });
 });

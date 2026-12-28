@@ -31,7 +31,7 @@ export const AGENT_TEMPLATES: AgentTemplate[] = [
   {
     accent: "blue",
     greeting:
-      "Thanks for calling. I can help with orders, accounts, and product questions. What can I do for you?",
+      "Thanks for calling {{business_name}}. I can help with orders, accounts, and product questions. What can I do for you?",
     icon: "headset",
     id: "customer-support",
     mayDo:
@@ -44,7 +44,7 @@ export const AGENT_TEMPLATES: AgentTemplate[] = [
   {
     accent: "cyan",
     greeting:
-      "Thanks for calling. Are you calling to book, to reschedule, or about an urgent problem?",
+      "Thanks for calling {{business_name}}. Are you calling to book, to reschedule, or about an urgent problem?",
     icon: "smile",
     id: "dental-office",
     mayDo:
@@ -57,7 +57,7 @@ export const AGENT_TEMPLATES: AgentTemplate[] = [
   {
     accent: "violet",
     greeting:
-      "Thanks for calling. Are you calling about an order, a return, or a product?",
+      "Thanks for calling {{business_name}}. Are you calling about an order, a return, or a product?",
     icon: "shopping-bag",
     id: "ecommerce-store",
     mayDo:
@@ -70,7 +70,7 @@ export const AGENT_TEMPLATES: AgentTemplate[] = [
   {
     accent: "amber",
     greeting:
-      "Thanks for calling. Would you like to book a table, order takeout, or ask a question?",
+      "Thanks for calling {{business_name}}. Would you like to book a table, order takeout, or ask a question?",
     icon: "utensils",
     id: "restaurant",
     mayDo:
@@ -82,7 +82,8 @@ export const AGENT_TEMPLATES: AgentTemplate[] = [
   },
   {
     accent: "emerald",
-    greeting: "Thanks for calling. Are you looking to buy, sell, or rent?",
+    greeting:
+      "Thanks for calling {{business_name}}. Are you looking to buy, sell, or rent?",
     icon: "house",
     id: "real-estate",
     mayDo:
@@ -95,7 +96,7 @@ export const AGENT_TEMPLATES: AgentTemplate[] = [
   {
     accent: "orange",
     greeting:
-      "Thanks for calling. Is this an emergency, or would you like to book a visit or an estimate?",
+      "Thanks for calling {{business_name}}. Is this an emergency, or would you like to book a visit or an estimate?",
     icon: "wrench",
     id: "home-services",
     mayDo:
@@ -108,7 +109,7 @@ export const AGENT_TEMPLATES: AgentTemplate[] = [
   {
     accent: "sky",
     greeting:
-      "Hello, this is an automated call about your upcoming appointment.",
+      "Hello, this is an automated call from {{business_name}} about your upcoming appointment.",
     icon: "bell",
     id: "appointment-reminder",
     mayDo:
@@ -121,7 +122,7 @@ export const AGENT_TEMPLATES: AgentTemplate[] = [
   {
     accent: "rose",
     greeting:
-      "Thanks for calling. Would you like to book an appointment or ask about a service?",
+      "Thanks for calling {{business_name}}. Would you like to book an appointment or ask about a service?",
     icon: "scissors",
     id: "salon-spa",
     mayDo:
@@ -134,7 +135,7 @@ export const AGENT_TEMPLATES: AgentTemplate[] = [
   {
     accent: "indigo",
     greeting:
-      "Thanks for calling. Are you a new client, or calling about an existing matter?",
+      "Thanks for calling {{business_name}}. Are you a new client, or calling about an existing matter?",
     icon: "scale",
     id: "legal-intake",
     mayDo:
@@ -147,7 +148,7 @@ export const AGENT_TEMPLATES: AgentTemplate[] = [
   {
     accent: "teal",
     greeting:
-      "Thanks for calling. Are you calling about a booking, a current stay, or a question about the property?",
+      "Thanks for calling {{business_name}}. Are you calling about a booking, a current stay, or a question about the property?",
     icon: "bed",
     id: "hotel-front-desk",
     mayDo:
@@ -160,7 +161,7 @@ export const AGENT_TEMPLATES: AgentTemplate[] = [
   {
     accent: "slate",
     greeting:
-      "Thanks for calling. Is this about a repair, a service booking, or a vehicle already in the workshop?",
+      "Thanks for calling {{business_name}}. Is this about a repair, a service booking, or a vehicle already in the workshop?",
     icon: "car",
     id: "auto-repair",
     mayDo:
@@ -173,7 +174,7 @@ export const AGENT_TEMPLATES: AgentTemplate[] = [
   {
     accent: "lime",
     greeting:
-      "Thanks for calling. Are you calling about a pet, to book a visit, or is this urgent?",
+      "Thanks for calling {{business_name}}. Are you calling about a pet, to book a visit, or is this urgent?",
     icon: "paw-print",
     id: "veterinary-clinic",
     mayDo:
@@ -186,7 +187,7 @@ export const AGENT_TEMPLATES: AgentTemplate[] = [
   {
     accent: "blue",
     greeting:
-      "Thanks for calling. Are you calling about a policy, a claim, or a quote?",
+      "Thanks for calling {{business_name}}. Are you calling about a policy, a claim, or a quote?",
     icon: "shield",
     id: "insurance-agency",
     mayDo:
@@ -199,7 +200,7 @@ export const AGENT_TEMPLATES: AgentTemplate[] = [
   {
     accent: "orange",
     greeting:
-      "Thanks for calling. Are you a tenant, an owner, or calling about a property?",
+      "Thanks for calling {{business_name}}. Are you a tenant, an owner, or calling about a property?",
     icon: "building",
     id: "property-management",
     mayDo:
@@ -212,7 +213,7 @@ export const AGENT_TEMPLATES: AgentTemplate[] = [
   {
     accent: "amber",
     greeting:
-      "Thanks for calling. Are you calling about an order, an account, or a product for your business?",
+      "Thanks for calling {{business_name}}. Are you calling about an order, an account, or a product for your business?",
     icon: "package",
     id: "wholesale-orders",
     mayDo:
@@ -225,7 +226,7 @@ export const AGENT_TEMPLATES: AgentTemplate[] = [
   {
     accent: "indigo",
     greeting:
-      "Thanks for calling. I can take a message, share opening hours, or connect you with the team.",
+      "Thanks for calling {{business_name}}. I can take a message, share opening hours, or connect you with the team.",
     icon: "moon",
     id: "after-hours-desk",
     mayDo:
@@ -238,7 +239,7 @@ export const AGENT_TEMPLATES: AgentTemplate[] = [
   {
     accent: "emerald",
     greeting:
-      "Thanks for calling. I can book a time, take a message, or connect you with the team. How can I help?",
+      "Thanks for calling {{business_name}}. I can book a time, take a message, or connect you with the team. How can I help?",
     icon: "phone",
     id: "inbound-receptionist",
     mayDo:
@@ -251,7 +252,7 @@ export const AGENT_TEMPLATES: AgentTemplate[] = [
   {
     accent: "violet",
     greeting:
-      "Thanks for calling. Are you looking to book a conversation with the team, or do you already work with us?",
+      "Thanks for calling {{business_name}}. Are you looking to book a conversation with the team, or do you already work with us?",
     icon: "target",
     id: "sales-qualification",
     mayDo:
@@ -263,7 +264,8 @@ export const AGENT_TEMPLATES: AgentTemplate[] = [
   },
   {
     accent: "amber",
-    greeting: "Hello, this is an automated call about an outstanding invoice.",
+    greeting:
+      "Hello, this is an automated call from {{business_name}} about an outstanding invoice.",
     icon: "receipt",
     id: "invoice-follow-up",
     mayDo:
@@ -276,7 +278,7 @@ export const AGENT_TEMPLATES: AgentTemplate[] = [
   {
     accent: "cyan",
     greeting:
-      "Thanks for calling. Are you checking on an order, a delivery, or a supplier booking?",
+      "Thanks for calling {{business_name}}. Are you checking on an order, a delivery, or a supplier booking?",
     icon: "truck",
     id: "vendor-order-status",
     mayDo:
@@ -289,7 +291,7 @@ export const AGENT_TEMPLATES: AgentTemplate[] = [
   {
     accent: "rose",
     greeting:
-      "Hello, this is an automated check-in from the team. Do you have a minute?",
+      "Hello, this is an automated check-in from {{business_name}}. Do you have a minute?",
     icon: "message-circle-heart",
     id: "client-check-in",
     mayDo:

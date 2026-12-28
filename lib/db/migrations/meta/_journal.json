@@ -547,6 +547,13 @@
       "when": 1798428000000,
       "tag": "0077_meeting_schema_repair",
       "breakpoints": true
+    },
+    {
+      "idx": 78,
+      "version": "7",
+      "when": 1798431600000,
+      "tag": "0078_voice_number_country",
+      "breakpoints": true
     }
   ]
 }

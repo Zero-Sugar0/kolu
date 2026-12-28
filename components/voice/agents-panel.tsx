@@ -4,6 +4,7 @@
 import { useState } from "react";
 import { toast } from "sonner";
 import useSWR from "swr";
+import { GreetingVariables } from "@/components/agents/greeting-variables";
 import {
   AGENT_PILL_ICONS,
   AgentMetaPill,
@@ -22,6 +23,7 @@ import { TestCallButton } from "@/components/voice/test-call-button";
 import { useVoiceRefresh } from "@/components/voice/use-voice-refresh";
 import { VoicePicker } from "@/components/voice/voice-picker";
 import { fetcher } from "@/lib/utils";
+import type { BusinessFacts } from "@/lib/voice/business";
 import {
   DEFAULT_THINK,
   DEFAULT_VOICE,
@@ -251,6 +253,11 @@ function AgentEditor({
   const [talking, setTalking] = useState(false);
   const [draft, setDraft] = useState<Draft>(initial);
   const [saving, setSaving] = useState(false);
+  const { data: business } = useSWR<BusinessFacts>(
+    "/api/voice/business",
+    fetcher
+  );
+  const businessName = business?.name.trim() ?? "";
 
   function set<K extends keyof Draft>(key: K, value: Draft[K]) {
     setDraft((prev) => ({ ...prev, [key]: value }));
@@ -366,6 +373,18 @@ function AgentEditor({
           placeholder="Hello, thanks for calling. How can I help you today?"
           rows={2}
           value={draft.greeting}
+        />
+        <GreetingVariables
+          businessName={businessName}
+          greeting={draft.greeting}
+          onInsert={(token) =>
+            set(
+              "greeting",
+              draft.greeting.trim()
+                ? `${draft.greeting.trimEnd()} ${token}`
+                : token
+            )
+          }
         />
       </div>
 

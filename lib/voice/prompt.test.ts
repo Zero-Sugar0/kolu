@@ -84,6 +84,41 @@ describe("buildCallConfig", () => {
     );
   });
 
+  it("speaks the saved business name in place of greeting variables", () => {
+    const named = buildCallConfig(
+      {
+        ...agent,
+        greeting: "Thanks for calling {{business_name}}. How can I help?",
+      },
+      { callerNumber: "", now }
+    );
+    assert.equal(
+      named.greeting,
+      "Thanks for calling Pedal Works. How can I help?"
+    );
+    const legacy = buildCallConfig(
+      {
+        ...agent,
+        greeting: "Thanks for calling [Business name]. How can I help?",
+      },
+      { callerNumber: "", now }
+    );
+    assert.equal(
+      legacy.greeting,
+      "Thanks for calling Pedal Works. How can I help?"
+    );
+    const unnamed = buildCallConfig(
+      {
+        ...agent,
+        business: { ...agent.business, name: "" },
+        greeting: "Thanks for calling {{business_name}}. How can I help?",
+      },
+      { callerNumber: "", now }
+    );
+    assert.equal(unnamed.greeting, "Thanks for calling. How can I help?");
+    assert.doesNotMatch(unnamed.greeting, /\{\{|\[|\]/);
+  });
+
   it("falls back to safe defaults when the agent has none", () => {
     const config = buildCallConfig(
       { ...agent, thinkModel: "unknown", thinkProvider: "nope", voice: "" },

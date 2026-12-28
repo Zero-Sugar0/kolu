@@ -1,6 +1,7 @@
 // Turns a saved agent into the settings the voice bridge sends to Deepgram.
 // Pure, so it can be tested without a database.
 
+import { resolveAgentTemplateVariables } from "@/lib/agents/template-variables";
 import { spokenSharedKernel } from "@/lib/ai/cross-channel";
 import type { VoiceBrief } from "@/lib/db/schema";
 import { outboundDisclosure, renderBriefSection } from "@/lib/voice/brief";
@@ -22,6 +23,7 @@ export type AgentFields = {
   mayDo: string;
   mayNotDo: string;
   name: string;
+  ownerName?: string | null;
   thinkModel: string;
   thinkProvider: string;
   transferNumber: string | null;
@@ -99,6 +101,18 @@ function clip(value: string): string {
   return value.trim().slice(0, MAX_FIELD_CHARS);
 }
 
+function spokenField(
+  value: string,
+  agent: Pick<AgentFields, "business" | "ownerName">
+): string {
+  return clip(
+    resolveAgentTemplateVariables(value, {
+      businessName: agent.business.name,
+      ownerName: agent.ownerName,
+    })
+  );
+}
+
 // Agents saved before Flux was the default may still hold an Aura voice. Those
 // fall back to the default Flux voice.
 export function voiceFor(voice: string): string {
@@ -172,11 +186,11 @@ export function buildPrompt(
       : `You have no access to any apps for ${business}. If a caller asks for something that needs one, say you do not have access to that here.`,
     "",
     "You may:",
-    clip(agent.mayDo) ||
+    spokenField(agent.mayDo, agent) ||
       "Answer general questions, take messages and book call-backs.",
     "",
     "You must not:",
-    clip(agent.mayNotDo) ||
+    spokenField(agent.mayNotDo, agent) ||
       "Quote prices, promise dates or make commitments the owner has not approved.",
     "",
     `Caller's number: ${call.callerNumber || "unknown"}. ${formatCallLocalTime(call.now, call.timeZone || "UTC")}`,
@@ -234,7 +248,7 @@ export function buildCallConfig(
     functions: [],
     greeting: call.brief
       ? outboundDisclosure(agent.name, agent.business.name)
-      : clip(agent.greeting) || FALLBACK_GREETING,
+      : spokenField(agent.greeting, agent) || FALLBACK_GREETING,
     listen: {
       provider: {
         eager_eot_threshold: CALL_TUNING.eagerEotThreshold,
