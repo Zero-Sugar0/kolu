@@ -21,9 +21,21 @@ const agent = {
 const BUILTIN_NAMES = [
   "send_meeting_chat",
   "read_meeting_chat",
+  "meeting_roster",
   "inspect_screen",
   "share_meeting_media",
   "create_task",
+  "listTasks",
+  "updateTask",
+  "timerSet",
+  "timerList",
+  "searchMemoryFiles",
+  "readMemoryFile",
+  "writeMemoryFile",
+  "getTime",
+  "dateMath",
+  "calculate",
+  "notifyOwner",
   "leave_meeting",
 ];
 
@@ -52,10 +64,10 @@ describe("agentBrief", () => {
     for (const name of BUILTIN_NAMES) {
       assert.match(text, new RegExp(name));
     }
-    assert.doesNotMatch(text, /meeting_roster/);
-    assert.doesNotMatch(text, /notifyOwner/);
+    assert.match(text, /meeting_roster/);
+    assert.match(text, /notifyOwner/);
     assert.match(text, /The apps you can use: Zendesk\./);
-    assert.doesNotMatch(MEETING_BUILTIN_TOOLS, /notifyOwner/);
+    assert.match(MEETING_BUILTIN_TOOLS, /notifyOwner/);
   });
 
   it("leaves out empty parts and says when there are no apps", () => {

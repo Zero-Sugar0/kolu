@@ -1,7 +1,7 @@
 import { after } from "next/server";
 import { verifyRecallWebhookRequest } from "@/lib/meetings/recall-verify";
 import {
-  enqueueRecallWebhook,
+  acceptRecallWebhook,
   processRecallEventInline,
 } from "@/lib/meetings/recall-webhooks";
 
@@ -27,6 +27,18 @@ function recallEventName(
     // Signature failures can still carry a readable event name.
   }
   return "unknown";
+}
+
+function recallBotId(event: Record<string, unknown>): string | null {
+  const data = event.data;
+  if (!data || typeof data !== "object" || Array.isArray(data)) {
+    return null;
+  }
+  const bot = "bot" in data ? data.bot : null;
+  if (!bot || typeof bot !== "object" || Array.isArray(bot)) {
+    return null;
+  }
+  return "id" in bot && typeof bot.id === "string" ? bot.id : null;
 }
 
 export async function POST(request: Request) {
@@ -72,28 +84,39 @@ export async function POST(request: Request) {
     );
   }
 
+  const eventName = recallEventName(raw, event);
+  console.info("[recall] webhook received", {
+    botId: recallBotId(event),
+    event: eventName,
+    eventId,
+  });
+
   try {
-    // Persist and queue before the response. after() is only a faster path
-    // for the live page. If that background work dies, the queued row remains
-    // and the worker still processes it.
-    await enqueueRecallWebhook(eventId, event);
-    after(async () => {
-      try {
-        await processRecallEventInline(eventId, event);
-      } catch (error) {
-        console.error("[recall] background event failed", {
-          error,
-          event: recallEventName(raw, event),
-        });
-      }
-    });
+    // Live transcript and chat are written before this response. A 200 on
+    // this route then means the Meetings page can already read the line.
+    // Other events are queued, and after() is only a faster path for those.
+    const accepted = await acceptRecallWebhook(eventId, event);
+    if (accepted.queued) {
+      after(async () => {
+        try {
+          await processRecallEventInline(eventId, event);
+        } catch (error) {
+          console.error("[recall] background event failed", {
+            error,
+            event: eventName,
+            eventId,
+          });
+        }
+      });
+    }
     return Response.json({ received: true });
   } catch (error) {
-    // Do not acknowledge an event that has not been handed to durable
-    // processing. Recall can retry; the inbox primary key deduplicates it.
+    // Do not acknowledge an event that has not been stored or queued.
+    // Recall can retry; the inbox primary key deduplicates it.
     console.error("[recall] failed to persist or enqueue webhook", {
       error,
-      event: recallEventName(raw, event),
+      event: eventName,
+      eventId,
     });
     return Response.json(
       { error: "Webhook temporarily unavailable." },

@@ -4,6 +4,15 @@
 
 export const RECALL_EVENT_STALE_MS = 2 * 60 * 1000;
 
+// These two events are what the Meetings page shows while the call is live.
+// They are stored on the webhook request itself. Other Recall events can wait
+// for the worker.
+export function isLiveRecallEvent(event: unknown): boolean {
+  return (
+    event === "transcript.data" || event === "participant_events.chat_message"
+  );
+}
+
 export function recallEventAlreadySettled(status: string | undefined): boolean {
   return status === "processed";
 }

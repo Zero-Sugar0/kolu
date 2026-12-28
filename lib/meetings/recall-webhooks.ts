@@ -7,6 +7,7 @@ import { recallWebhookEvent } from "@/lib/db/schema";
 import { processCalendarWebhook } from "@/lib/meetings/calendar";
 import { processRecallEvent } from "@/lib/meetings/recall";
 import {
+  isLiveRecallEvent,
   recallEventAlreadySettled,
   recallEventClaimable,
 } from "@/lib/meetings/recall-webhook-claim";
@@ -48,14 +49,7 @@ async function readRecallWebhook(eventId: string) {
   return row;
 }
 
-/**
- * Persist first, then publish. The Recall route returns 2xx only after this
- * handoff. If publishing fails, the pending inbox row stays and the route
- * returns 503 so Recall retries. The QStash worker is the durable fallback
- * when later background processing dies. Railway still receives the worker
- * URL when QSTASH_WORKER_BASE_URL is set.
- */
-export async function enqueueRecallWebhook(
+export async function persistRecallWebhook(
   eventId: string,
   payload: Record<string, unknown>
 ) {
@@ -68,6 +62,21 @@ export async function enqueueRecallWebhook(
   if (!row) {
     throw new Error("Recall webhook could not be persisted.");
   }
+  return row;
+}
+
+/**
+ * Persist first, then publish. The Recall route returns 2xx only after this
+ * handoff. If publishing fails, the pending inbox row stays and the route
+ * returns 503 so Recall retries. The QStash worker is the durable fallback
+ * when later background processing dies. Railway still receives the worker
+ * URL when QSTASH_WORKER_BASE_URL is set.
+ */
+export async function enqueueRecallWebhook(
+  eventId: string,
+  payload: Record<string, unknown>
+) {
+  const row = await persistRecallWebhook(eventId, payload);
   if (recallEventAlreadySettled(row.status)) {
     return;
   }
@@ -188,5 +197,56 @@ export async function processRecallEventInline(
       error instanceof Error ? error.message.slice(0, 2000) : "Unknown error"
     );
     throw error;
+  }
+}
+
+function recallPayloadEvent(payload: Record<string, unknown>): string {
+  return typeof payload.event === "string" && payload.event
+    ? payload.event
+    : "unknown";
+}
+
+/**
+ * Accept a verified Recall webhook. Live transcript and chat are stored
+ * before the route returns 200, which is the path that worked before the
+ * Railway worker split. Other events are queued. If the preferred path
+ * fails, the other path still runs so one bad hop does not drop the event.
+ * A duplicate that is already stored or in flight returns without throwing.
+ */
+export async function acceptRecallWebhook(
+  eventId: string,
+  payload: Record<string, unknown>
+): Promise<{ live: boolean; queued: boolean }> {
+  const event = recallPayloadEvent(payload);
+  const live = isLiveRecallEvent(payload.event);
+  await persistRecallWebhook(eventId, payload);
+
+  if (live) {
+    try {
+      await processRecallEventInline(eventId, payload);
+      console.info("[recall] accepted live event", { event, eventId });
+      return { live: true, queued: false };
+    } catch (error) {
+      console.error("[recall] live event store failed; queueing fallback", {
+        error,
+        event,
+        eventId,
+      });
+      await enqueueRecallWebhook(eventId, payload);
+      return { live: true, queued: true };
+    }
+  }
+
+  try {
+    await enqueueRecallWebhook(eventId, payload);
+    return { live: false, queued: true };
+  } catch (error) {
+    console.error("[recall] queue failed; processing inline", {
+      error,
+      event,
+      eventId,
+    });
+    await processRecallEventInline(eventId, payload);
+    return { live: false, queued: false };
   }
 }
