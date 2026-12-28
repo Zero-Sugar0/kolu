@@ -178,6 +178,7 @@ test("research agents do not get Forge, Reach, the machine, or the phone", () =>
     "forgetMemory",
     "timerSet",
     "chusky_buy",
+    "chusky_pay_arm",
     "forgeCall",
     "reachRun",
     "findWorkEmail",

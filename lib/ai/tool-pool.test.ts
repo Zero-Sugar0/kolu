@@ -10,6 +10,7 @@ import {
   MAX_MATCHES,
   withToolFinder,
 } from "@/lib/ai/tool-pool";
+import { chuskyTools } from "@/lib/ai/tools/chuskybrowser/tools";
 
 const fakeTool = (name: string) => ({
   description: `${name} does a thing for the owner.`,
@@ -80,6 +81,31 @@ describe("findTools", () => {
     const { findTools, ...rest } = withToolFinder(tools);
     assert.ok(findTools);
     assert.deepEqual(Object.keys(rest), Object.keys(tools));
+  });
+});
+
+describe("chuskybrowser tools", () => {
+  it("registers all 58 vendored browser tools", () => {
+    assert.equal(Object.keys(chuskyTools).length, 58);
+    for (const name of [
+      "chusky_activate",
+      "chusky_ax",
+      "chusky_actionables",
+      "chusky_table_rows",
+      "chusky_mouse_wheel",
+      "chusky_drag",
+      "chusky_init_script",
+      "chusky_export_storage_state",
+      "chusky_import_local_storage",
+      "chusky_back",
+      "chusky_forward",
+      "chusky_refresh",
+      "chusky_press",
+      "chusky_links",
+      "chusky_images",
+    ]) {
+      assert.ok(name in chuskyTools, name);
+    }
   });
 });
 

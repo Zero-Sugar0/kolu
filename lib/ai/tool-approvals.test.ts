@@ -32,6 +32,18 @@ describe("toolApprovalRules", () => {
     const rule = toolApprovalRules.chusky_buy;
     assert.equal(rule?.({ confirm: false }), "approved");
   });
+
+  it("does not add a chat approval wait for session-state browser tools", () => {
+    for (const name of [
+      "chusky_evaluate",
+      "chusky_import_cookies",
+      "chusky_init_script",
+      "chusky_export_storage_state",
+      "chusky_import_local_storage",
+    ]) {
+      assert.equal(name in toolApprovalRules, false, name);
+    }
+  });
 });
 
 // The chat route and the durable chat workflow must both use the approval map that
