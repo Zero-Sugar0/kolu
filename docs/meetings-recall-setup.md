@@ -38,7 +38,7 @@ Recall's own guidance is to listen for status webhooks rather than poll the bot.
    - Accounts created **on or after 15 December 2025** sign dashboard status webhooks with the workspace verification secret and `webhook-*` headers. `RECALL_SVIX_WEBHOOK_SECRET` can stay empty on those accounts.
    - Incoming requests succeed if **any** configured secret verifies the signature. Set both secrets on a legacy account so status webhooks and realtime webhooks both verify.
 5. Set `RECALL_API_KEY`. `RECALL_REGION` defaults to `us-west-2`.
-6. Keep `PUBLIC_API_BASE_URL` and `QSTASH_CURRENT_SIGNING_KEY` / `QSTASH_NEXT_SIGNING_KEY` set. The worker needs them.
+6. Keep `PUBLIC_API_BASE_URL` and `QSTASH_CURRENT_SIGNING_KEY` / `QSTASH_NEXT_SIGNING_KEY` set. The worker needs them. When the worker runs on Railway, also set `QSTASH_WORKER_BASE_URL` to that public HTTPS origin so `/api/webhooks/recall/worker` can match the URL QStash signed.
 
 If step 2 is missing, the Meetings page stays on "Joining" after the bot is in the call. Transcript words still arrive, and in that case the app now marks the meeting "Live" as soon as the first transcript words arrive, so the page does not stay stuck.
 

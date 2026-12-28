@@ -1,4 +1,3 @@
-import { verifySignatureAppRouter } from "@upstash/qstash/nextjs";
 import {
   clearOwnerFailures,
   recordOwnerFailure,
@@ -13,9 +12,10 @@ import {
   continueDailyCheck,
   dailyCheckCallbackOrigin,
 } from "@/lib/agent-runs/schedule";
+import { verifyQStashAppRouter } from "@/lib/qstash/verify";
 import { alertOwnerFailure } from "@/lib/recovery/alerts";
 
-// Called hourly by QStash. QStash signs each request; verifySignatureAppRouter rejects
+// Called hourly by QStash. QStash signs each request; verifyQStashAppRouter rejects
 // anything else. Each owner gets up to three passes, chosen by code checks before any
 // model call: the daily review, a timed check-in, and a digest. Everything starts off.
 // Idle ticks only query who is due. The runner, skills, and model load only when a
@@ -130,4 +130,4 @@ async function handler(): Promise<Response> {
   return Response.json({ checked, continued: paused, ran });
 }
 
-export const POST = verifySignatureAppRouter(handler);
+export const POST = verifyQStashAppRouter(handler);

@@ -1,8 +1,8 @@
-import { verifySignatureAppRouter } from "@upstash/qstash/nextjs";
+import { verifyQStashAppRouter } from "@/lib/qstash/verify";
 import { dispatchDueRecipes } from "@/lib/recipes/dispatch";
 
 // Called hourly by QStash. QStash signs each request;
-// verifySignatureAppRouter rejects anything else. The proxy lets this route
+// verifyQStashAppRouter rejects anything else. The proxy lets this route
 // through with no browser session so that signature check can run.
 // An idle tick only lists due recipes. The catalog, skills, and durable runner
 // load only when a recipe is actually due.
@@ -13,4 +13,4 @@ async function handler() {
   return Response.json(result);
 }
 
-export const POST = verifySignatureAppRouter(handler);
+export const POST = verifyQStashAppRouter(handler);

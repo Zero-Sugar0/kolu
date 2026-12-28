@@ -44,7 +44,9 @@ Missions run on **Upstash Workflow (QStash)**. Chat turns stay on Vercel Workflo
 
 Required env: `QSTASH_TOKEN`, `QSTASH_CURRENT_SIGNING_KEY`, `QSTASH_NEXT_SIGNING_KEY`,
 `PUBLIC_API_BASE_URL`. When `QSTASH_WORKER_BASE_URL` is set, mission starts and
-Upstash Workflow step callbacks use that origin.
+Upstash Workflow step callbacks use that origin. The serve route passes that
+public origin as `baseUrl` so Railway's reverse proxy cannot rewrite callbacks
+to localhost.
 
 ## Operating guide (`lib/missions/skills/mission-operator`)
 

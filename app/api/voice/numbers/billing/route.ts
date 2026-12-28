@@ -1,9 +1,9 @@
-import { verifySignatureAppRouter } from "@upstash/qstash/nextjs";
+import { verifyQStashAppRouter } from "@/lib/qstash/verify";
 import { notifyOwner } from "@/lib/voice/notify";
 import { billExtraNumbers } from "@/lib/voice/number-billing";
 import { releasePhoneNumber } from "@/lib/voice/service";
 
-// Called monthly by QStash. QStash signs each request; verifySignatureAppRouter rejects
+// Called monthly by QStash. QStash signs each request; verifyQStashAppRouter rejects
 // anything else.
 export const maxDuration = 300;
 
@@ -13,4 +13,4 @@ async function handler(): Promise<Response> {
   );
 }
 
-export const POST = verifySignatureAppRouter(handler);
+export const POST = verifyQStashAppRouter(handler);

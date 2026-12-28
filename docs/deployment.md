@@ -36,6 +36,8 @@ To run heavy QStash and Upstash Workflow work on Railway while the UI, live chat
 4. Set `QSTASH_WORKER_BASE_URL` on both deployments to the Railway public HTTPS origin, with no trailing slash.
 5. Redeploy both. Startup registers daily check, autopilot, watchdog, and number billing against `QSTASH_WORKER_BASE_URL`. Recipe ticks stay on Vercel because they start `durableRecipeRun`. Event jobs stay on Vercel because they start `durableEventTurn`.
 
+QStash signs the public destination URL. On Railway, Next.js sits behind a reverse proxy, so `request.url` is `https://localhost:8080/...` (or `http://localhost:8080/...`). Every QStash and Upstash Workflow route verifies against the public URL instead: `x-forwarded-host` plus `x-forwarded-proto` when the host is public, otherwise `QSTASH_WORKER_BASE_URL`, `RAILWAY_PUBLIC_DOMAIN`, or `PUBLIC_API_BASE_URL`. Keep `QSTASH_WORKER_BASE_URL` equal to the Railway HTTPS origin QStash publishes to.
+
 Railway does not need `@workflow/world-postgres`. Do not point provider webhooks (Slack, Telegram, Composio, Polar, Recall, Twilio) at Railway; those stay on `PUBLIC_API_BASE_URL`.
 
 Health check: `GET /ping` returns `pong`.
