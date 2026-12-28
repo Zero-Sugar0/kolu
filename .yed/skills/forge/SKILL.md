@@ -64,6 +64,41 @@ These are typed tools with checked inputs. Use one whenever it fits the job. Rea
 | `searchBing` | Get Bing's organic search results for a query, with the ranking of each result. | `q` | `country`, `language` |
 | `searchWeb` | Search the open web and get matching pages with their titles, links and snippets. Use it to research a topic or find a source. | `q` | `contents`, `limit` |
 | `searchLinkedInPeople` | Search LinkedIn people by name or free text, with an optional job title filter. | none | `first_name`, `full_name`, `last_name`, `q`, `title` |
+| `searchInstagramReels` | Search Instagram reels by keyword. | `q` | `cursor` |
+| `searchThreadsPosts` | Search Threads posts by keyword. GET. | `query` | `start_date`, `end_date`, `trim` |
+| `searchBilibiliVideos` | Search Bilibili videos by keyword. | `q` | `limit` |
+| `searchYahoo` | Get Yahoo organic results for a query. | `q` | `country`, `language` |
+| `searchNews` | Search recent news across providers. `searchGoogleNews` stays the Google News tool. | `q` | `limit` |
+| `searchMetaAdLibrary` | Free daily Meta Ad Library search. `searchMetaAds` is the paid Adyntel search and does not take `dailyFree`. | `q` | `country` |
+| `searchLinkedInAdLibrary` | Free daily LinkedIn ad search. GET. `searchLinkedInAds` is the paid Adyntel search and does not take `dailyFree`. | one of `keyword` or `accountOwner` | `countries`, `dateOption`, `startdate`, `enddate`, `paginationToken` |
+| `searchLinkedInJobs` | Search LinkedIn jobs. GET. | one of `search`, `location` or `companyId` | `workplaceType`, `employmentType`, `postedLimit`, `page` |
+| `searchIndeedJobs` | Search Indeed US jobs. | `query` | `location`, `limit`, `start` |
+| `searchGlassdoorJobs` | Search Glassdoor jobs. | `query` | `limit`, `remote` |
+| `searchRemoteOkJobs` | List Remote OK jobs, optionally filtered. | none | `keyword`, `tag`, `limit` |
+| `searchWeWorkRemotelyJobs` | List We Work Remotely jobs in a category. | none | `category`, `keyword`, `limit` |
+| `searchEtsyProducts` | Search Etsy listings by keyword. | `query` | `limit`, `page` |
+
+## Other typed tools
+
+| Tool | What it finds | Required input | Optional inputs |
+| --- | --- | --- | --- |
+| `getLinkedInCompanyPosts` | A LinkedIn company's recent posts. | one of `linkedin_url` or `linkedin_id` | `limit` |
+| `getLinkedInPosts` | A LinkedIn person's recent posts. | one of `linkedin_url` or `linkedin_handle` | `limit`, `cursor` |
+| `getYouTubeComments` | Comments on a YouTube video. | one of `video_id` or `url` | `cursor` |
+| `getFacebookPosts` | Public posts of a Facebook profile or page. | one of `profile_id` or `url` | `cursor` |
+| `getDouyinVideo` | One Douyin video. | one of `video_id` or `url` | none |
+| `getWeiboPost` | One Weibo post. | `post_id` | none |
+| `askChatGPT` | ChatGPT's live answer and cited sources. | one of `q` or `prompt` | `country`, `language` |
+| `askGemini` | Gemini's live answer and cited sources. | one of `q` or `prompt` | `country`, `language` |
+| `extractStructuredPage` | Typed JSON from one web page. | `url` plus `schema` or `instruction` | the other of `schema` or `instruction` |
+| `getMetaAdvertiserAds` | Meta ads one advertiser is running. | one of `page_id`, `company_name`, `company_domain` or `facebook_url` | `cursor` |
+| `getGoogleMapsReviews` | Google Maps reviews for one place. | `place_id` | `limit`, `sort`, `cursor` |
+| `getG2Reviews` | G2 reviews for a product slug. | `product` | `limit` |
+| `getCapterraReviews` | Capterra reviews from a product page URL. | `url` | `limit` |
+| `getAmazonProduct` | One Amazon product by ASIN. | `asin` | `country` |
+| `getAmazonProductReviews` | Amazon reviews for one product. | one of `asin` or `url` | `limit` |
+
+Adyntel ad tools (`searchGoogleAds`, `searchTikTokAds`, `searchLinkedInAds`, `searchMetaAds`) have no daily free option. Use `searchMetaAdLibrary` or `searchLinkedInAdLibrary` when a free call is enough.
 
 **Rule:** when a typed tool returns nothing or fails, say so plainly and name the tool. Do not silently switch to another provider without telling the owner.
 

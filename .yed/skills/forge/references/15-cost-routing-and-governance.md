@@ -47,7 +47,7 @@ If `forgeSearch` finds no suitable endpoint for a recurring business need, submi
 
 - **Routed tools pick the provider for you.** A common job (web search, a social profile, a person's contact details) is served by the routed tool. You do not need to name a vendor. Name a provider only when you need a field only it has.
 - **Route variants.** The default `pro` route checks its answer and costs more. For a rough first look at a list, `route: "flash"` or a `:flash` id is cheaper. Use the default when someone will be emailed, called or judged on the answer.
-- **Daily free.** When a tool offers it, `dailyFree` or a `:free` id uses that free call. Do not drop `:free` unless the user allows a paid call.
+- **Daily free.** When a tool offers it, `dailyFree` or a `:free` id uses that free call. Do not drop `:free` unless the user allows a paid call. Adyntel ad tools (`searchGoogleAds`, `searchTikTokAds`, `searchLinkedInAds`, `searchMetaAds`) have no `:free` variant, so they do not offer `dailyFree`. For a free Meta search use `searchMetaAdLibrary`. For a free LinkedIn ad search use `searchLinkedInAdLibrary`.
 - **Cache.** A repeated question may be served from cache (`cacheHit`). Set `liveRefresh` when the answer must be current.
 - **Own-key fallback.** If the team's own key for a provider fails, the call is retried once on the catalog key and billed. Report it when the answer says `own-key-fallback`.
 - **Empty, failed, and opted-out answers.** `resultState: "empty"` is a miss and can still be billed. `upstreamFailed` means the provider failed inside a 2xx. A 451 opt-out is final for that person. Do not retry the same person with another provider. If `optedOutRows` is set, page with the provider cursor.

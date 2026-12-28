@@ -41,7 +41,11 @@ Extract destination URLs from top competitor ads (pair with `references/07-web-s
 
 ## Typed tools first (use these before forgeSearch)
 
-- **`searchMetaAds`** — Facebook and Instagram ads running now, by `keyword` and optional `country_code` (ISO code such as `US`). Use it for competitor ads on Meta. Returns the advertiser's page and the ad text.
-- Ads that are not typed yet (Google, TikTok, LinkedIn): use `forgeSearch` with the platform name, then `forgeGet` to check the price and the inputs, then `forgeCall`. Do not guess their inputs; read them from `forgeGet` first.
+- **`searchMetaAds`** — Facebook and Instagram ads running now, by `keyword` and optional `country_code` (ISO code such as `US`). This Adyntel tool has no `dailyFree`. Returns the advertiser's page and the ad text.
+- **`searchMetaAdLibrary`** — the free daily Meta search, by `q` and optional `country`.
+- **`getMetaAdvertiserAds`** — one advertiser's Meta ads, by `page_id`, `company_name`, `company_domain` or `facebook_url`.
+- **`searchLinkedInAds`** — paid Adyntel LinkedIn ad search, by `keyword`. It has no `dailyFree`.
+- **`searchLinkedInAdLibrary`** — the free daily LinkedIn ad search, by `keyword` or `accountOwner`. Sent as a GET.
+- **`searchGoogleAds`** and **`searchTikTokAds`** — ads by `company_domain`. These Adyntel tools have no `dailyFree`.
 
 **Rule:** a typed tool is cheaper and checked. Reach for `forgeSearch` only when no typed tool fits the platform.

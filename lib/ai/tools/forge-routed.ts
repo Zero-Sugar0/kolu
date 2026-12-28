@@ -12,9 +12,15 @@ import { call, clip, publicErrorBody, type Reply } from "@/lib/forge/sdk";
 const MAX_COST_USD = 5;
 const DEFAULT_MAX_COST_USD = 0.5;
 
-type Kind = "string" | "integer" | "boolean" | "strings";
+type Kind = "string" | "integer" | "boolean" | "strings" | "json";
 
-type Field = { kind: Kind; help: string; required?: boolean };
+type Field = {
+  kind: Kind;
+  help: string;
+  required?: boolean;
+  min?: number;
+  max?: number;
+};
 
 type RoutedSpec = {
   name: string;
@@ -24,6 +30,9 @@ type RoutedSpec = {
   catalogId?: string;
   // Sent as a GET with the inputs as the query string, not as a JSON body.
   query?: boolean;
+  // False when the catalog id has no :free variant. dailyFree is then left off
+  // the tool, so a free request cannot call a missing id.
+  dailyFree?: boolean;
   summary: string;
   fields: Record<string, Field>;
   // Each group names fields that together identify the subject. One complete group is required.
@@ -46,10 +55,20 @@ const s = (help: string, required?: boolean): Field => ({
   kind: "string",
   required,
 });
-const n = (help: string): Field => ({ help, kind: "integer" });
+const n = (help: string, bounds?: { min?: number; max?: number }): Field => ({
+  help,
+  kind: "integer",
+  max: bounds?.max,
+  min: bounds?.min,
+});
 const strs = (help: string, required?: boolean): Field => ({
   help,
   kind: "strings",
+  required,
+});
+const json = (help: string, required?: boolean): Field => ({
+  help,
+  kind: "json",
   required,
 });
 
@@ -76,10 +95,11 @@ export const ROUTED: RoutedSpec[] = [
       "Search X posts by words, to see what people are saying about a topic, brand or product, and how many likes each post has.",
   },
   // Ads by company domain: Google ads. Catalog id adyntel.google.ads.transparency. The company
-  // domain input is confirmed by the provider's own docs.
+  // domain input is confirmed by the provider's own docs. This id has no :free variant.
   {
     catalogId: "adyntel.google.ads.transparency",
     contract: "adyntel.google.ads.transparency",
+    dailyFree: false,
     fields: {
       company_domain: s(
         "The company's domain, such as competitor.com, without https:// or www.",
@@ -91,9 +111,11 @@ export const ROUTED: RoutedSpec[] = [
       "Find the Google ads a company is running now: search, image and video ads, with their text and advertiser. Use it for competitor research on Google.",
   },
   // Ads by company domain: TikTok brand ads. Catalog id adyntel.tiktok-ads.library.search.company.
+  // This id has no :free variant.
   {
     catalogId: "adyntel.tiktok-ads.library.search.company",
     contract: "adyntel.tiktok-ads.library.search.company",
+    dailyFree: false,
     fields: {
       company_domain: s(
         "The company's domain, such as competitor.com, without https:// or www.",
@@ -109,10 +131,12 @@ export const ROUTED: RoutedSpec[] = [
       "Find the TikTok brand ads a company is running, with optional creator ads. Use it for competitor research on TikTok.",
   },
   // Ads by keyword: LinkedIn ads. Catalog id adyntel.linkedin.search.ads.keyword. The keyword
-  // and country inputs follow the same shape as the verified Meta ad search.
+  // and country inputs follow the same shape as the verified Meta ad search. This id has no
+  // :free variant; the free LinkedIn ad search is harvestapi.linkedin.ads.search.
   {
     catalogId: "adyntel.linkedin.search.ads.keyword",
     contract: "adyntel.linkedin.search.ads.keyword",
+    dailyFree: false,
     fields: {
       country_code: s("Limit to one country, as a two-letter code such as US."),
       keyword: s("Search words, such as a topic, product or offer.", true),
@@ -149,10 +173,12 @@ export const ROUTED: RoutedSpec[] = [
       "Search TikTok videos by topic. Returns the videos with their creators and engagement, to see what is being posted in a field and what gets attention.",
   },
   // Ads: Facebook and Instagram ads running now. Catalog id adyntel.meta-ads.library.search,
-  // verified with the POST body keyword + country_code.
+  // verified with the POST body keyword + country_code. This id has no :free variant; the free
+  // Meta Ad Library search is treg.meta-ads.library.search.
   {
     catalogId: "adyntel.meta-ads.library.search",
     contract: "adyntel.meta-ads.library.search",
+    dailyFree: false,
     fields: {
       country_code: s(COUNTRY),
       keyword: s("Search words, such as a brand, product or offer.", true),
@@ -673,6 +699,386 @@ export const ROUTED: RoutedSpec[] = [
     summary:
       "Search LinkedIn people by name or free text, with an optional job title filter.",
   },
+  // Social posts. Catalog ids and inputs verified against the live Treg catalog.
+  {
+    anyOf: [["linkedin_url"], ["linkedin_id"]],
+    contract: "linkedin.company.posts",
+    fields: {
+      limit: n(LIMIT),
+      linkedin_id: s("Numeric LinkedIn company id."),
+      linkedin_url: s("LinkedIn company page URL."),
+    },
+    name: "getLinkedInCompanyPosts",
+    summary:
+      "List a LinkedIn company's recent posts from its page URL or numeric LinkedIn id. Use it to see what a company is publishing.",
+  },
+  {
+    contract: "instagram.search.reels",
+    fields: {
+      cursor: s(CURSOR),
+      q: s("Search words, such as a topic, product or creator style.", true),
+    },
+    name: "searchInstagramReels",
+    summary:
+      "Search Instagram reels by keyword. Returns the reels with their captions, creators and engagement, to see what is being posted on a topic.",
+  },
+  {
+    anyOf: [["linkedin_url"], ["linkedin_handle"]],
+    contract: "linkedin.user.posts",
+    fields: {
+      cursor: s(CURSOR),
+      limit: n(LIMIT),
+      linkedin_handle: s("LinkedIn handle without the URL."),
+      linkedin_url: s(LINKEDIN_URL),
+    },
+    name: "getLinkedInPosts",
+    summary:
+      "Read a LinkedIn person's recent posts from their profile URL or handle. Use it to see what someone has been publishing.",
+  },
+  {
+    anyOf: [["video_id"], ["url"]],
+    contract: "youtube.video.comments",
+    fields: {
+      cursor: s(CURSOR),
+      url: s("The YouTube video URL."),
+      video_id: s("The YouTube video id."),
+    },
+    name: "getYouTubeComments",
+    summary:
+      "Read the comments on a YouTube video, from its video id or URL. Use it to see what viewers are saying about a product, review or topic.",
+  },
+  {
+    anyOf: [["profile_id"], ["url"]],
+    contract: "facebook.user.posts",
+    fields: {
+      cursor: s(CURSOR),
+      profile_id: s("Facebook profile or page id."),
+      url: s("Facebook profile or page URL."),
+    },
+    name: "getFacebookPosts",
+    summary:
+      "List the public posts of a Facebook profile or page, from its id or URL. Use it to see what a person or business is posting.",
+  },
+  {
+    catalogId: "scrapecreators.v1-threads-search",
+    contract: "scrapecreators.v1-threads-search",
+    fields: {
+      end_date: s("Last date to include, as YYYY-MM-DD."),
+      query: s("Search words, such as a product, brand or question.", true),
+      start_date: s("First date to include, as YYYY-MM-DD."),
+      trim: {
+        help: "Return a shorter version of each result.",
+        kind: "boolean",
+      },
+    },
+    name: "searchThreadsPosts",
+    query: true,
+    summary:
+      "Search Threads posts by keyword. Returns up to 10 posts with caption text, likes, reshares, replies and the author.",
+  },
+  {
+    anyOf: [["video_id"], ["url"]],
+    contract: "douyin.video.detail",
+    fields: {
+      url: s("The Douyin share URL."),
+      video_id: s("The Douyin video id, also called the aweme id."),
+    },
+    name: "getDouyinVideo",
+    summary:
+      "Get one Douyin video from its aweme id or share URL, including the provider's video details. Use it to inspect a video the user names.",
+  },
+  {
+    contract: "bilibili.search.videos",
+    fields: {
+      limit: n(LIMIT),
+      q: s("Search words, such as a topic or a product.", true),
+    },
+    name: "searchBilibiliVideos",
+    summary:
+      "Search Bilibili videos by keyword. Returns the matching videos, to see what is being posted on a topic.",
+  },
+  {
+    contract: "weibo.post.detail",
+    fields: { post_id: s("The Weibo post id.", true) },
+    name: "getWeiboPost",
+    summary:
+      "Get one Weibo post by its id, including the post text and the provider's own post details.",
+  },
+  // Search, answer engines, extraction and news.
+  {
+    contract: "yahoo.serp.organic",
+    fields: {
+      country: s(COUNTRY),
+      language: s(LANGUAGE),
+      q: s("The search query, exactly as a user would type it.", true),
+    },
+    name: "searchYahoo",
+    summary:
+      "Get Yahoo's organic search results for a query, with the ranking of each result. Use it to see who ranks for a term on Yahoo.",
+  },
+  {
+    anyOf: [["q"], ["prompt"]],
+    contract: "ai-search.chatgpt.scrape",
+    fields: {
+      country: s(COUNTRY),
+      language: s(LANGUAGE),
+      prompt: s("The prompt to send to ChatGPT."),
+      q: s("The question to ask ChatGPT."),
+    },
+    name: "askChatGPT",
+    summary:
+      "Ask ChatGPT a question and get the answer the live page shows, with its cited sources. Use it to see how ChatGPT describes a brand or topic.",
+  },
+  {
+    anyOf: [["q"], ["prompt"]],
+    contract: "ai-search.gemini.scrape",
+    fields: {
+      country: s(COUNTRY),
+      language: s(LANGUAGE),
+      prompt: s("The prompt to send to Gemini."),
+      q: s("The question to ask Gemini."),
+    },
+    name: "askGemini",
+    summary:
+      "Ask Gemini a question and get the answer the live page shows, with its cited sources. Use it to see how Gemini describes a brand or topic.",
+  },
+  {
+    anyOf: [
+      ["url", "schema"],
+      ["url", "instruction"],
+    ],
+    contract: "web.extract.structured",
+    fields: {
+      instruction: s(
+        "A plain-English instruction for what to extract from the page."
+      ),
+      schema: json(
+        "A JSON schema describing the fields to extract from the page."
+      ),
+      url: s("The page URL to extract from."),
+    },
+    name: "extractStructuredPage",
+    summary:
+      "Extract typed JSON from one web page, using a JSON schema, a plain-English instruction, or both. Use it when a page's fields matter more than its full text.",
+  },
+  {
+    contract: "web.search.news",
+    fields: {
+      limit: n(LIMIT),
+      q: s("The news query.", true),
+    },
+    name: "searchNews",
+    summary:
+      "Search recent news across providers and return matching articles. Use it when the coverage may be wider than Google News. searchGoogleNews stays the Google News tool.",
+  },
+  // Ads. The Adyntel tools above stay the paid searches. These are the free daily variants.
+  {
+    anyOf: [
+      ["page_id"],
+      ["company_name"],
+      ["company_domain"],
+      ["facebook_url"],
+    ],
+    contract: "meta-ads.library.advertiser",
+    fields: {
+      company_domain: s(DOMAIN),
+      company_name: s("Company or advertiser name."),
+      cursor: s(CURSOR),
+      facebook_url: s("Facebook page URL."),
+      page_id: s("Facebook page id."),
+    },
+    name: "getMetaAdvertiserAds",
+    summary:
+      "List the Meta ads one advertiser is running, from a Facebook page id, company name, domain or Facebook URL. Use it for one company's ads rather than a keyword search.",
+  },
+  {
+    contract: "meta-ads.library.search",
+    fields: {
+      country: s(COUNTRY),
+      q: s("Search words, such as a brand, product or offer.", true),
+    },
+    name: "searchMetaAdLibrary",
+    summary:
+      "Search the Meta Ad Library by keyword and optional country. This is the free daily Meta search. searchMetaAds is the paid Adyntel search and does not take dailyFree.",
+  },
+  {
+    anyOf: [["keyword"], ["accountOwner"]],
+    catalogId: "harvestapi.linkedin.ads.search",
+    contract: "harvestapi.linkedin.ads.search",
+    fields: {
+      accountOwner: s("Company or advertiser name."),
+      countries: s(
+        "One country code, or several separated by commas, such as US,GB. ALL searches every country."
+      ),
+      dateOption: s(
+        "Date filter: last-30-days, current-month, current-year, last-year or custom-date-range."
+      ),
+      enddate: s("End date for custom-date-range, as YYYY-MM-DD."),
+      keyword: s("Search words, such as a topic, product or offer."),
+      paginationToken: s("The pagination token from the previous page."),
+      startdate: s("Start date for custom-date-range, as YYYY-MM-DD."),
+    },
+    name: "searchLinkedInAdLibrary",
+    query: true,
+    summary:
+      "Search LinkedIn ads by keyword or advertiser, as a GET. This is the free daily LinkedIn ad search. searchLinkedInAds is the paid Adyntel search and does not take dailyFree.",
+  },
+  // Jobs
+  {
+    anyOf: [["search"], ["location"], ["companyId"]],
+    catalogId: "harvestapi.linkedin.search.jobs",
+    contract: "harvestapi.linkedin.search.jobs",
+    fields: {
+      companyId: s(
+        "LinkedIn company id, one value or several separated by commas."
+      ),
+      employmentType: s(
+        "Employment type, one or several separated by commas: full-time, part-time, contract, temporary or internship."
+      ),
+      experienceLevel: s(
+        "Experience level, one or several separated by commas: internship, entry, associate, mid-senior, director or executive."
+      ),
+      location: s("Job location text, such as Berlin or Remote."),
+      page: n("Page number, starting at 1."),
+      postedLimit: s("How recently posted: 24h, week or month."),
+      salary: s(
+        "Minimum salary band: 40k+, 60k+, 80k+, 100k+, 120k+, 140k+, 160k+, 180k+ or 200k+."
+      ),
+      search: s("Job title or search words, such as Software Engineer."),
+      sortBy: s("Order: relevance or date."),
+      workplaceType: s(
+        "Workplace type, one or several separated by commas: office, hybrid or remote."
+      ),
+    },
+    name: "searchLinkedInJobs",
+    query: true,
+    summary:
+      "Search LinkedIn jobs by title, company, location and workplace type. Use it for hiring signals and open roles on LinkedIn.",
+  },
+  {
+    catalogId: "crawl4ai.indeed.search.jobs",
+    contract: "crawl4ai.indeed.search.jobs",
+    fields: {
+      limit: n("Most rows to return, at most 50.", { max: 50 }),
+      location: s(
+        "US city, state or Remote. Leave empty to search nationwide."
+      ),
+      query: s("Job title or search words, such as rust developer.", true),
+      start: n("Result offset. Indeed pages by 10, up to 990.", {
+        max: 990,
+        min: 0,
+      }),
+    },
+    name: "searchIndeedJobs",
+    summary:
+      "Search Indeed's US job listings. Returns title, company, location, salary text, job type and posting age.",
+  },
+  {
+    catalogId: "crawl4ai.glassdoor.search.jobs",
+    contract: "crawl4ai.glassdoor.search.jobs",
+    fields: {
+      limit: n("Most rows to return, at most 30.", { max: 30 }),
+      query: s("Job title or search words, such as rust developer.", true),
+      remote: { help: "Only remote jobs.", kind: "boolean" },
+    },
+    name: "searchGlassdoorJobs",
+    summary:
+      "Search Glassdoor jobs by query. Returns title, employer and rating, location, pay range and posting age.",
+  },
+  {
+    catalogId: "crawl4ai.remoteok.search.jobs",
+    contract: "crawl4ai.remoteok.search.jobs",
+    fields: {
+      keyword: s("Keep jobs whose title, company or tags mention this word."),
+      limit: n(LIMIT),
+      tag: s("Keep jobs with this tag, such as rust or design."),
+    },
+    name: "searchRemoteOkJobs",
+    summary:
+      "List remote jobs from Remote OK, optionally filtered by keyword or tag. Returns title, company, tags, location, salary range, date and apply link.",
+  },
+  {
+    catalogId: "crawl4ai.weworkremotely.search.jobs",
+    contract: "crawl4ai.weworkremotely.search.jobs",
+    fields: {
+      category: s(
+        "Category: programming, design, devops, support, sales, product, management, other or all. Default programming."
+      ),
+      keyword: s("Keep jobs whose title or company mentions this word."),
+      limit: n("Most rows to return, at most 100.", { max: 100 }),
+    },
+    name: "searchWeWorkRemotelyJobs",
+    summary:
+      "List the newest We Work Remotely jobs in a category, optionally filtered by keyword. Returns title, company, link, region, job type and time.",
+  },
+  // Reviews
+  {
+    contract: "google.maps.reviews",
+    fields: {
+      cursor: s(CURSOR),
+      limit: n(LIMIT),
+      place_id: s("The Google Maps place id.", true),
+      sort: s("Order: newest, or the provider's relevant order when empty."),
+    },
+    name: "getGoogleMapsReviews",
+    summary:
+      "Read the Google Maps reviews for one place, by its place id. Use it to see what customers are saying about a local business.",
+  },
+  {
+    contract: "g2.product.reviews",
+    fields: {
+      limit: n(LIMIT),
+      product: s("The G2 product slug, such as the name in the G2 URL.", true),
+    },
+    name: "getG2Reviews",
+    summary:
+      "Read a software product's G2 reviews, newest first, from its G2 slug. Use it for product reputation and competitor review research.",
+  },
+  {
+    contract: "capterra.product.reviews",
+    fields: {
+      limit: n(LIMIT),
+      url: s("The product's Capterra page URL.", true),
+    },
+    name: "getCapterraReviews",
+    summary:
+      "Read a software product's Capterra reviews, newest first, from its Capterra page URL. Use it for product reputation and competitor review research.",
+  },
+  // E-commerce
+  {
+    contract: "amazon.product.detail",
+    fields: {
+      asin: s("The Amazon ASIN.", true),
+      country: s("Marketplace country, such as us, gb or de. Default us."),
+    },
+    name: "getAmazonProduct",
+    summary:
+      "Get one Amazon product by ASIN, including the provider's product details, price and rating. Use it to inspect a listing the user names.",
+  },
+  {
+    anyOf: [["asin"], ["url"]],
+    contract: "amazon.product.reviews",
+    fields: {
+      asin: s("The Amazon ASIN."),
+      limit: n("Most reviews to return, at most 100.", { max: 100 }),
+      url: s("The Amazon product URL."),
+    },
+    name: "getAmazonProductReviews",
+    summary:
+      "Read customer reviews of one Amazon product, from its ASIN or product URL. Use it to see what buyers praise or complain about.",
+  },
+  {
+    catalogId: "crawl4ai.etsy.search.products",
+    contract: "crawl4ai.etsy.search.products",
+    fields: {
+      limit: n("Most rows to return, at most 64.", { max: 64 }),
+      page: n("Results page, starting at 1."),
+      query: s("Search words, such as a product or a material.", true),
+    },
+    name: "searchEtsyProducts",
+    summary:
+      "Search Etsy listings by keyword. Returns title, link, price, star rating, shop, free shipping and the Bestseller badge.",
+  },
 ];
 
 function fieldSchema(field: Field) {
@@ -682,13 +1088,20 @@ function fieldSchema(field: Field) {
       schema = z.string().min(1).max(2000);
       break;
     case "integer":
-      schema = z.number().int().min(1).max(1000);
+      schema = z
+        .number()
+        .int()
+        .min(field.min ?? 1)
+        .max(field.max ?? 1000);
       break;
     case "boolean":
       schema = z.boolean();
       break;
     case "strings":
       schema = z.array(z.string().min(1).max(500)).min(1).max(50);
+      break;
+    case "json":
+      schema = z.record(z.string(), z.unknown());
       break;
     default:
       throw new Error("unknown field kind");
@@ -833,10 +1246,15 @@ function buildTool(spec: RoutedSpec, userId: string) {
     .describe(
       "pro is the default checked route. flash is the cheaper rough lookup."
     );
-  shape.dailyFree = z
-    .boolean()
-    .optional()
-    .describe("Use the catalog's daily free option when the tool offers one.");
+  const offersDailyFree = spec.dailyFree !== false;
+  if (offersDailyFree) {
+    shape.dailyFree = z
+      .boolean()
+      .optional()
+      .describe(
+        "Use the catalog's daily free option when the tool offers one."
+      );
+  }
   shape.liveRefresh = z
     .boolean()
     .optional()
@@ -877,7 +1295,7 @@ function buildTool(spec: RoutedSpec, userId: string) {
                 ? input.route
                 : undefined;
             const options = {
-              dailyFree: input.dailyFree === true,
+              dailyFree: offersDailyFree && input.dailyFree === true,
               headers: routeHeaders(spec, input),
               liveRefresh: input.liveRefresh === true,
               maxCostUsd: providerCapUsd,
@@ -915,17 +1333,30 @@ function buildTool(spec: RoutedSpec, userId: string) {
 // What the typed tools cover, by area, so the agent knows what it can do with
 // them before it searches. Built from the same list as the tools, so it stays true.
 const AREAS: Record<string, string> = {
-  adyntel: "Ads (Facebook and Instagram ads running now)",
+  adyntel: "Ads (Google, TikTok, LinkedIn and Meta libraries)",
   "ai-search": "AI answers with sources",
+  amazon: "E-commerce (Amazon products and reviews)",
+  bilibili: "Social video (Bilibili)",
   bing: "Search and SEO (Bing results)",
+  capterra: "Software reviews (Capterra)",
   companies: "Companies, company contacts and jobs",
-  google: "Search and SEO (Google results, keywords, maps, news)",
-  instagram: "Social media profiles",
+  crawl4ai: "Jobs and marketplace search",
+  douyin: "Social video (Douyin)",
+  facebook: "Social posts (Facebook)",
+  g2: "Software reviews (G2)",
+  google: "Search and SEO (Google results, keywords, maps, news, reviews)",
+  harvestapi: "LinkedIn ads and jobs",
+  instagram: "Social media (Instagram profiles and reels)",
+  linkedin: "LinkedIn profiles, people and posts",
+  "meta-ads": "Ads (Meta Ad Library)",
   people: "People and contact details (emails, phones, search)",
   reddit: "Social media posts (Reddit)",
+  scrapecreators: "Social posts (Reddit and Threads)",
   tiktok: "Social media (TikTok profiles and videos)",
-  web: "Web pages, backlinks and page metrics (SEO)",
-  youtube: "Social media channels (YouTube)",
+  web: "Web pages, backlinks, news and page metrics (SEO)",
+  weibo: "Social posts (Weibo)",
+  yahoo: "Search (Yahoo results)",
+  youtube: "Social media (YouTube channels and comments)",
 };
 
 export function forgeCapabilitiesReply() {
