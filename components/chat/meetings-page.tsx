@@ -9,8 +9,10 @@ import {
   Clock3Icon,
   ExternalLinkIcon,
   LoaderCircleIcon,
+  MessageSquareIcon,
   Mic2Icon,
   PlusIcon,
+  UsersIcon,
   VideoIcon,
   Volume2Icon,
 } from "lucide-react";
@@ -49,6 +51,21 @@ type Activity = {
   message: string;
   createdAt: string;
 };
+type ChatMessage = {
+  id: string;
+  speaker: string;
+  text: string;
+  to?: string | null;
+  receivedAt?: string;
+};
+type Participant = {
+  id: number;
+  name: string;
+  present: boolean;
+  screenshareOn?: boolean;
+  speaking?: boolean;
+  webcamOn?: boolean;
+};
 type Meeting = {
   id: string;
   botName: string;
@@ -57,6 +74,8 @@ type Meeting = {
   error: string | null;
   transcript: TranscriptLine[];
   activity: Activity[];
+  chat?: ChatMessage[];
+  participants?: Participant[];
   aiModel: string;
   voiceModel: string;
   createdAt: string;
@@ -70,7 +89,7 @@ type Meeting = {
   } | null;
 };
 type MeetingsResponse = { meetings: Meeting[] };
-type MeetingTab = "activity" | "transcript";
+type MeetingTab = "activity" | "transcript" | "chat";
 type Section = "meetings" | "agents";
 const SECTIONS: { id: Section; label: string }[] = [
   { id: "meetings", label: "Meetings" },
@@ -83,8 +102,20 @@ const activeStatuses = [
   "waiting_room",
   "in_meeting",
   "live",
+  "recording_denied",
 ];
 const terminalStatuses = ["done", "fatal", "call_ended", "left"];
+function statusVariant(
+  status: string
+): "default" | "destructive" | "secondary" {
+  if (status === "live") {
+    return "default";
+  }
+  if (status === "fatal" || status === "recording_denied") {
+    return "destructive";
+  }
+  return "secondary";
+}
 const statusLabels: Record<string, string> = {
   call_ended: "Processing",
   done: "Completed",
@@ -93,6 +124,7 @@ const statusLabels: Record<string, string> = {
   joining: "Joining",
   left: "Left",
   live: "Live",
+  recording_denied: "Recording denied",
   scheduled: "Scheduled",
   waiting_room: "Waiting room",
 };
@@ -274,7 +306,10 @@ export function MeetingsPage() {
 
   const handleTab = useCallback((event: MouseEvent<HTMLButtonElement>) => {
     const { meetingId, tab } = event.currentTarget.dataset;
-    if (meetingId && (tab === "activity" || tab === "transcript")) {
+    if (
+      meetingId &&
+      (tab === "activity" || tab === "transcript" || tab === "chat")
+    ) {
       setTabs((current) => ({ ...current, [meetingId]: tab }));
     }
   }, []);
@@ -526,13 +561,7 @@ export function MeetingsPage() {
                               </h3>
                               <Badge
                                 className="h-5 px-1.5 text-[10px]"
-                                variant={
-                                  item.status === "live"
-                                    ? "default"
-                                    : item.status === "fatal"
-                                      ? "destructive"
-                                      : "secondary"
-                                }
+                                variant={statusVariant(item.status)}
                               >
                                 {statusLabels[item.status] ?? item.status}
                               </Badge>
@@ -584,6 +613,38 @@ export function MeetingsPage() {
                           </p>
                         ) : null}
 
+                        {(item.participants ?? []).some(
+                          (person) => person.present
+                        ) ? (
+                          <div className="mx-3 mb-2 rounded-lg border border-border bg-muted/20 px-2.5 py-2">
+                            <p className="mb-1.5 flex items-center gap-1 text-[10px] font-medium tracking-wide text-muted-foreground">
+                              <UsersIcon className="size-3" />
+                              IN THE MEETING
+                            </p>
+                            <ul className="flex flex-wrap gap-1.5">
+                              {(item.participants ?? [])
+                                .filter((person) => person.present)
+                                .map((person) => (
+                                  <li key={person.id}>
+                                    <Badge
+                                      className="h-5 px-1.5 text-[10px]"
+                                      variant={
+                                        person.speaking
+                                          ? "default"
+                                          : "secondary"
+                                      }
+                                    >
+                                      {person.name}
+                                      {person.speaking ? " · speaking" : ""}
+                                      {person.webcamOn ? " · camera" : ""}
+                                      {person.screenshareOn ? " · sharing" : ""}
+                                    </Badge>
+                                  </li>
+                                ))}
+                            </ul>
+                          </div>
+                        ) : null}
+
                         <div className="flex items-center gap-1 border-y border-border bg-muted/20 px-2 py-1">
                           <Button
                             className="h-7 rounded-md px-2.5 text-[11px]"
@@ -612,6 +673,21 @@ export function MeetingsPage() {
                             <Mic2Icon className="mr-1 size-3" /> Transcript
                             <span className="ml-1 text-muted-foreground">
                               {item.transcript.length}
+                            </span>
+                          </Button>
+                          <Button
+                            className="h-7 rounded-md px-2.5 text-[11px]"
+                            data-meeting-id={item.id}
+                            data-tab="chat"
+                            onClick={handleTab}
+                            size="sm"
+                            variant={
+                              currentTab === "chat" ? "secondary" : "ghost"
+                            }
+                          >
+                            <MessageSquareIcon className="mr-1 size-3" /> Chat
+                            <span className="ml-1 text-muted-foreground">
+                              {(item.chat ?? []).length}
                             </span>
                           </Button>
                           {item.status === "done" ? (
@@ -651,7 +727,31 @@ export function MeetingsPage() {
                         </div>
 
                         <div className="min-h-28 min-w-0 p-3">
-                          {currentTab === "activity" ? (
+                          {currentTab === "chat" ? (
+                            (item.chat ?? []).length ? (
+                              <div className="max-h-72 space-y-3 overflow-y-auto overscroll-contain pr-1">
+                                {(item.chat ?? []).map((message) => (
+                                  <div
+                                    className="grid min-w-0 grid-cols-[minmax(76px,104px)_minmax(0,1fr)] gap-2 text-xs"
+                                    key={message.id}
+                                  >
+                                    <span className="truncate font-medium text-muted-foreground">
+                                      {message.speaker}
+                                    </span>
+                                    <p className="min-w-0 whitespace-pre-wrap leading-5">
+                                      {message.text}
+                                    </p>
+                                  </div>
+                                ))}
+                              </div>
+                            ) : (
+                              <p className="text-xs text-muted-foreground">
+                                {isActive(item.status)
+                                  ? "Chat messages will appear here as people type."
+                                  : "No chat messages were captured for this meeting."}
+                              </p>
+                            )
+                          ) : currentTab === "activity" ? (
                             item.activity.length ? (
                               <ol className="max-h-72 space-y-2 overflow-y-auto overscroll-contain pr-1">
                                 {item.activity

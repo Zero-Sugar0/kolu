@@ -540,6 +540,14 @@ export type MeetingActivity = {
   message: string;
   createdAt: string;
 };
+export type MeetingChatMessage = {
+  id: string;
+  speaker: string;
+  participantId: number | null;
+  text: string;
+  to: string | null;
+  receivedAt: string;
+};
 
 // A tool the meeting agent ran, and what came back. The agent is shown these
 // on every reply so it knows what really happened.
@@ -590,6 +598,9 @@ export type MeetingParticipant = {
   id: number;
   name: string;
   present: boolean;
+  screenshareOn?: boolean;
+  speaking?: boolean;
+  webcamOn?: boolean;
 };
 
 // Latest screenshare PNG kept for the meeting agent. Bytes live in Blob when
@@ -628,6 +639,7 @@ export const meeting = pgTable(
     botId: text("botId").notNull(),
     botName: varchar("botName", { length: 100 }).notNull(),
     calendarEventId: text("calendarEventId"),
+    chat: jsonb("chat").$type<MeetingChatMessage[]>().notNull().default([]),
     createdAt: timestamp("createdAt").notNull().defaultNow(),
     endedAt: timestamp("endedAt"),
     error: text("error"),

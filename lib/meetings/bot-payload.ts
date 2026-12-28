@@ -1,16 +1,25 @@
 import { resolveJoinAt } from "@/lib/meetings/join-at";
-import {
-  isMeetingVoice,
-  MEETING_THINK_LIVE_PROVIDER,
-  type MeetingModelId,
-  type MeetingVoiceId,
-} from "@/lib/meetings/options";
+import type { MeetingModelId, MeetingVoiceId } from "@/lib/meetings/options";
 import {
   automaticVideoOutput,
   webpageOutput,
 } from "@/lib/meetings/output-media";
 import type { ServerFunction } from "@/lib/meetings/think-function-config";
-import { thinkProviderConfig } from "@/lib/voice/think-provider";
+
+export type CreateMeetingOptions = {
+  meetingUrl: string;
+  botName?: string;
+  aiModel: MeetingModelId;
+  voiceModel: MeetingVoiceId;
+  meetingContext?: string;
+  agentId?: string | null;
+  greeting?: string;
+  cameraJpegB64?: string;
+  cameraPageUrl?: string;
+  inspectScreen?: boolean;
+  joinAt?: string;
+  screensharePageUrl?: string;
+};
 
 export type MeetingTools = {
   functions: ServerFunction[];
@@ -18,20 +27,37 @@ export type MeetingTools = {
   think: { model: string; provider: string };
 };
 
-export type CreateMeetingOptions = {
-  agentId?: string | null;
-  aiModel: MeetingModelId;
-  botName?: string;
-  cameraJpegB64?: string;
-  cameraPageUrl?: string;
-  greeting?: string;
-  inspectScreen?: boolean;
-  joinAt?: string;
-  meetingContext?: string;
-  meetingUrl: string;
-  screensharePageUrl?: string;
-  voiceModel: MeetingVoiceId;
-};
+export const MEETING_TRANSCRIPT_LANGUAGE = "en";
+
+export const REALTIME_WEBHOOK_EVENTS = [
+  "transcript.data",
+  "participant_events.join",
+  "participant_events.leave",
+  "participant_events.update",
+  "participant_events.chat_message",
+  "participant_events.speech_on",
+  "participant_events.speech_off",
+  "participant_events.webcam_on",
+  "participant_events.webcam_off",
+  "participant_events.screenshare_on",
+  "participant_events.screenshare_off",
+] as const;
+
+// Recall matches these as case-insensitive substrings of participant names.
+export const BOT_DETECTION_NAME_MATCHES = [
+  "notetaker",
+  "recorder",
+  "assistant",
+  "copilot",
+  "grain",
+  "fellow",
+  "tl;dv",
+  "read.ai",
+  "fathom",
+  "otter",
+  "fireflies",
+  "meeting notes",
+] as const;
 
 const DEFAULT_JOIN_MESSAGE =
   "Yed is an AI participant. This call is being recorded for a transcript and follow-up; I can help with context or next steps when useful.";
@@ -54,38 +80,61 @@ const KOLO_KEYTERMS = [
   "OKRs",
   "KPIs",
 ];
-const MEETING_TRANSCRIPT_LANGUAGE = "en";
+
+export function automaticLeaveConfig(): Record<string, unknown> {
+  return {
+    bot_detection: {
+      using_participant_events: {
+        activate_after: 1200,
+        timeout: 600,
+      },
+      using_participant_names: {
+        activate_after: 120,
+        matches: [...BOT_DETECTION_NAME_MATCHES],
+        timeout: 600,
+      },
+    },
+    everyone_left_timeout: { activate_after: null, timeout: 120 },
+    in_call_not_recording_timeout: 3600,
+    noone_joined_timeout: 1200,
+    recording_permission_denied_timeout: 30,
+    silence_detection: {
+      activate_after: 1200,
+      timeout: 3600,
+    },
+    waiting_room_timeout: 1200,
+  };
+}
+
+export function videoWebsocketUrl(publicUrl: string): string {
+  const url = new URL(publicUrl);
+  url.protocol = url.protocol === "http:" ? "ws:" : "wss:";
+  url.pathname = "/api/webhooks/recall/video";
+  url.search = "";
+  return url.toString().replace(/\/$/, "");
+}
 
 export function buildCreateBotPayload(
   options: CreateMeetingOptions,
   publicUrl: string,
   tools: MeetingTools,
-  extras?: {
+  extras: {
     joinAt?: string;
     now?: Date;
+    thinkLiveProvider: unknown;
+    thinkProvider: unknown;
     videoWebsocketUrl?: string | null;
   }
 ): Record<string, unknown> {
-  if (!isMeetingVoice(options.voiceModel)) {
-    throw new Error("Choose a supported Deepgram voice.");
-  }
-  const join = extras?.joinAt
+  const join = extras.joinAt
     ? { iso: extras.joinAt, scheduled: true }
-    : resolveJoinAt(options.joinAt, extras?.now);
-  const realtimeEvents = [
-    "transcript.data",
-    "participant_events.join",
-    "participant_events.leave",
-    "participant_events.update",
-    "participant_events.screenshare_on",
-    "participant_events.screenshare_off",
-  ];
+    : resolveJoinAt(options.joinAt, extras.now);
   const recordingConfig: Record<string, unknown> = {
     audio_mixed_mp3: {},
     include_bot_in_recording: { audio: true },
     realtime_endpoints: [
       {
-        events: realtimeEvents,
+        events: [...REALTIME_WEBHOOK_EVENTS],
         type: "webhook",
         url: `${publicUrl}/api/webhooks/recall`,
       },
@@ -105,7 +154,7 @@ export function buildCreateBotPayload(
   if (options.inspectScreen) {
     recordingConfig.video_mixed_layout = "gallery_view_v2";
     recordingConfig.video_separate_png = {};
-    const websocketUrl = extras?.videoWebsocketUrl;
+    const websocketUrl = extras.videoWebsocketUrl;
     if (websocketUrl) {
       const endpoints = recordingConfig.realtime_endpoints as Record<
         string,
@@ -148,9 +197,9 @@ export function buildCreateBotPayload(
           think: {
             functions: tools.functions,
             prompt: tools.prompt,
-            provider: thinkProviderConfig(tools.think),
+            provider: extras.thinkProvider,
           },
-          think_live: { provider: MEETING_THINK_LIVE_PROVIDER },
+          think_live: { provider: extras.thinkLiveProvider },
         },
       },
       kind: "deepgram",
@@ -164,10 +213,7 @@ export function buildCreateBotPayload(
   }
 
   const payload: Record<string, unknown> = {
-    automatic_leave: {
-      everyone_left_timeout: { activate_after: null, timeout: 120 },
-      waiting_room_timeout: 1200,
-    },
+    automatic_leave: automaticLeaveConfig(),
     bot_name:
       options.botName?.trim().slice(0, 100) || "Yed — Business Teammate",
     chat: {
@@ -189,8 +235,6 @@ export function buildCreateBotPayload(
     },
   };
 
-  // A webpage camera already occupies the bot video. A static JPEG is only
-  // used when the camera is otherwise idle.
   if (options.cameraJpegB64?.trim() && !options.cameraPageUrl?.trim()) {
     payload.automatic_video_output = automaticVideoOutput(
       options.cameraJpegB64
@@ -198,12 +242,4 @@ export function buildCreateBotPayload(
   }
 
   return payload;
-}
-
-export function videoWebsocketUrl(publicUrl: string): string {
-  const url = new URL(publicUrl);
-  url.protocol = url.protocol === "http:" ? "ws:" : "wss:";
-  url.pathname = "/api/webhooks/recall/video";
-  url.search = "";
-  return url.toString().replace(/\/$/, "");
 }

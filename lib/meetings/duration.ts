@@ -2,7 +2,7 @@
 // Waiting to be admitted does not count. A connected stretch rounds up to the
 // next minute, then becomes hours so the existing hourly rate still applies.
 
-const JOINED = new Set(["in_meeting", "live"]);
+const JOINED = new Set(["in_meeting", "live", "recording_denied"]);
 const MAX_SECONDS = 24 * 60 * 60;
 
 export function meetingJoinedAt(

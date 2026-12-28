@@ -80,11 +80,12 @@ export async function enqueueRecallWebhook(
 }
 
 /**
- * Transcript chunks use a synchronous fast path so the realtime transcript
- * does not wait for a QStash round trip. The payload is still durably stored
- * first; a failed fast-path attempt is handed to QStash before returning 503.
+ * Transcript chunks and meeting chat use a synchronous fast path so live
+ * meeting content does not wait for a QStash round trip. The payload is still
+ * durably stored first; a failed fast-path attempt is handed to QStash before
+ * returning 503.
  */
-export async function processRecallTranscriptInline(
+export async function processRecallEventInline(
   eventId: string,
   payload: Record<string, unknown>
 ) {

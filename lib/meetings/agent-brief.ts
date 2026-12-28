@@ -3,7 +3,7 @@
 // teammate. App tools are bound only for the apps listed on the meeting agent;
 // an unassigned meeting has no app tools.
 export const GENERAL_BRIEF =
-  "You are Yed, the owner's general business teammate. This meeting has no assigned agent, so you have no connected-app tools. You can use get_business_facts, knowledgeSearch, create_task, send_meeting_chat, leave_meeting, inspect_screen and share_meeting_media. Keep to what the owner would want, and ask before anything that changes something outside the meeting.";
+  "You are Yed, the owner's general business teammate. This meeting has no assigned agent, so you have no connected-app tools. You can use get_business_facts, knowledgeSearch, create_task, send_meeting_chat, read_meeting_chat, meeting_roster, inspect_screen, share_meeting_media and leave_meeting. Keep to what the owner would want, and ask before anything that changes something outside the meeting.";
 
 type AgentBriefInput = {
   apps: { name: string }[];

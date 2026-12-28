@@ -1,7 +1,7 @@
-import { verifyRequestFromRecall } from "@/lib/meetings/recall";
+import { verifyRecallWebhookRequest } from "@/lib/meetings/recall-verify";
 import {
   enqueueRecallWebhook,
-  processRecallTranscriptInline,
+  processRecallEventInline,
 } from "@/lib/meetings/recall-webhooks";
 import { storeScreenshareFrame } from "@/lib/meetings/screenshare-store";
 
@@ -9,13 +9,9 @@ export async function POST(request: Request) {
   const raw = await request.text();
 
   try {
-    verifyRequestFromRecall({
+    verifyRecallWebhookRequest({
       headers: Object.fromEntries(request.headers.entries()),
       payload: raw,
-      secret:
-        process.env.RECALL_SVIX_WEBHOOK_SECRET ??
-        process.env.RECALL_WORKSPACE_VERIFICATION_SECRET ??
-        "",
     });
   } catch (error) {
     console.error("[recall] rejected webhook", error);
@@ -50,8 +46,11 @@ export async function POST(request: Request) {
   }
 
   try {
-    if (event.event === "transcript.data") {
-      await processRecallTranscriptInline(eventId, event);
+    if (
+      event.event === "transcript.data" ||
+      event.event === "participant_events.chat_message"
+    ) {
+      await processRecallEventInline(eventId, event);
     } else if (event.event === "video_separate_png.data") {
       // Frames arrive about twice a second. Keep only the latest screenshare
       // and do not write every frame into the webhook inbox.

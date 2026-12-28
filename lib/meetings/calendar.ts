@@ -8,6 +8,7 @@ import {
   meetingCalendar,
   meetingCalendarEvent,
 } from "@/lib/db/schema";
+import { buildCreateBotPayload } from "@/lib/meetings/bot-payload";
 import {
   type CalendarEventLike,
   calendarDedupKey,
@@ -20,13 +21,18 @@ import {
   calendarPlatformConfigured,
   exchangeCalendarOAuthCode,
 } from "@/lib/meetings/calendar-oauth";
-import { MEETING_MODELS, MEETING_VOICES } from "@/lib/meetings/options";
-import { buildMeetingTools, meetingBotPayload } from "@/lib/meetings/recall";
+import {
+  MEETING_MODELS,
+  MEETING_THINK_LIVE_PROVIDER,
+  MEETING_VOICES,
+} from "@/lib/meetings/options";
+import { buildMeetingTools } from "@/lib/meetings/recall";
 import {
   getPublicApiBaseUrl,
   recallV2,
   recallV2Url,
 } from "@/lib/meetings/recall-http";
+import { thinkProviderConfig } from "@/lib/voice/think-provider";
 
 type RecallCalendar = {
   id: string;
@@ -273,8 +279,12 @@ async function calendarBotConfig(input: {
     undefined,
     publicUrl
   );
-  const payload = meetingBotPayload(options, publicUrl, tools, {
+  const payload = buildCreateBotPayload(options, publicUrl, tools, {
     joinAt: input.joinAt,
+    thinkLiveProvider: MEETING_THINK_LIVE_PROVIDER,
+    thinkProvider: thinkProviderConfig(tools.think),
+    videoWebsocketUrl:
+      process.env.RECALL_VIDEO_WEBSOCKET_URL?.trim() || undefined,
   });
   return {
     ...payload,

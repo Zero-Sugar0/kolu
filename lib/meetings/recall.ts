@@ -2,11 +2,12 @@ import { meetingNeedsFollowup } from "@/lib/followups/rules";
 import { queueFollowupQuietly } from "@/lib/followups/service";
 import "server-only";
 
-import { createHmac, randomUUID, timingSafeEqual } from "node:crypto";
+import { randomUUID } from "node:crypto";
 import { and, desc, eq, isNull } from "drizzle-orm";
 import { db } from "@/lib/db/queries";
 import {
   type MeetingActivity,
+  type MeetingChatMessage,
   type MeetingParticipant,
   type MeetingUtterance,
   meeting,
@@ -18,13 +19,20 @@ import {
   type CreateMeetingOptions,
   type MeetingTools,
   videoWebsocketUrl,
-} from "@/lib/meetings/bot-config";
+} from "@/lib/meetings/bot-payload";
+import {
+  appendChatMessage,
+  chatMessageFromRecallEvent,
+} from "@/lib/meetings/chat";
 import { meetingHours } from "@/lib/meetings/duration";
 import { resolveJoinAt } from "@/lib/meetings/join-at";
 import { persistMeetingMedia } from "@/lib/meetings/media";
 import { MEETING_GUIDE } from "@/lib/meetings/meeting-guide";
-import { isMeetingVoice, resolveMeetingModel } from "@/lib/meetings/options";
-import { getPublicApiBaseUrl, recall } from "@/lib/meetings/recall-http";
+import {
+  isMeetingVoice,
+  MEETING_THINK_LIVE_PROVIDER,
+  resolveMeetingModel,
+} from "@/lib/meetings/options";
 import { applyParticipantEvent } from "@/lib/meetings/roster";
 import { storeScreenshareFrame } from "@/lib/meetings/screenshare-store";
 import { meetingThinkToken } from "@/lib/meetings/think-auth";
@@ -34,10 +42,26 @@ import { transcriptTextFromWords } from "@/lib/meetings/transcript";
 import { recordMeetingUsage } from "@/lib/usage/usage";
 import { callToolDefinitions } from "@/lib/voice/call-tool-schema";
 import { CLIENT_SESSION_GUIDE } from "@/lib/voice/client-session-guide";
+import { thinkProviderConfig } from "@/lib/voice/think-provider";
 
-export type { CreateMeetingOptions } from "@/lib/meetings/bot-config";
-export type { RecallRegion } from "@/lib/meetings/recall-http";
+export type { CreateMeetingOptions } from "@/lib/meetings/bot-payload";
+export { MEETING_TRANSCRIPT_LANGUAGE } from "@/lib/meetings/bot-payload";
+export {
+  verifyRecallWebhookRequest,
+  verifyRequestFromRecall,
+} from "@/lib/meetings/recall-verify";
 
+export type RecallRegion =
+  | "us-west-2"
+  | "us-east-1"
+  | "eu-central-1"
+  | "ap-northeast-1";
+const RECALL_REGIONS: readonly RecallRegion[] = [
+  "us-west-2",
+  "us-east-1",
+  "eu-central-1",
+  "ap-northeast-1",
+];
 const KOLO_AGENT_PROMPT = [
   "You are Yed, a business teammate joining this meeting as a transparent AI participant. You are not a human attendee and do not impersonate anyone.",
   "Listen carefully to the full discussion. Several people may be speaking. Speak in natural, concise sentences when directly addressed or when you can materially help with a clarification, synthesis, missed consideration, or focused question. Do not answer every turn.",
@@ -46,8 +70,122 @@ const KOLO_AGENT_PROMPT = [
   "Never say the words asterisk or star, and never name any formatting symbol, even when a message you are relaying has one.",
   "Do not keep restating that you are an AI. Say it when you join and when someone asks; after that, just take part in the meeting.",
 ].join("\n\n");
+function getRecallRegion(): RecallRegion {
+  const region = (process.env.RECALL_REGION ?? "us-west-2").toLowerCase();
+  if (!RECALL_REGIONS.includes(region as RecallRegion)) {
+    throw new Error(
+      `Invalid RECALL_REGION '${region}'. Supported values: ${RECALL_REGIONS.join(", ")}.`
+    );
+  }
+  return region as RecallRegion;
+}
 
-export { recall } from "@/lib/meetings/recall-http";
+function getRecallApiKey(): string {
+  const key = process.env.RECALL_API_KEY;
+  if (!key) {
+    throw new Error("RECALL_API_KEY environment variable is missing.");
+  }
+  return key;
+}
+
+function getPublicApiBaseUrl(): string {
+  const value = process.env.PUBLIC_API_BASE_URL?.replace(/\/$/, "");
+  if (!value) {
+    throw new Error("PUBLIC_API_BASE_URL is required for Recall callbacks.");
+  }
+  const url = new URL(value);
+  if (
+    url.protocol !== "https:" ||
+    url.hostname === "localhost" ||
+    url.hostname.endsWith(".localhost")
+  ) {
+    throw new Error(
+      "PUBLIC_API_BASE_URL must be a publicly reachable HTTPS URL."
+    );
+  }
+  return url.origin;
+}
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function retryDelay(response: Response): number | null {
+  if (response.status === 429) {
+    const retryAfter = Number.parseInt(
+      response.headers.get("Retry-After") ?? "",
+      10
+    );
+    return Number.isFinite(retryAfter) ? retryAfter * 1000 : 5000;
+  }
+  if (response.status === 503) {
+    return 10_000;
+  }
+  if (response.status === 507) {
+    return 30_000;
+  }
+  return null;
+}
+
+async function fetchWithRetry(
+  url: string,
+  options: RequestInit,
+  attempt = 1
+): Promise<Response> {
+  const response = await fetch(url, options);
+  const delay = retryDelay(response);
+  if (delay === null || attempt >= 6) {
+    return response;
+  }
+  await sleep(delay + Math.ceil(Math.random() * 5) * 1000);
+  return fetchWithRetry(url, options, attempt + 1);
+}
+
+async function recall<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const response = await fetchWithRetry(
+    `https://${getRecallRegion()}.recall.ai/api/v1${path}`,
+    {
+      ...init,
+      cache: "no-store",
+      headers: {
+        Accept: "application/json",
+        Authorization: getRecallApiKey(),
+        "Content-Type": "application/json",
+        ...init.headers,
+      },
+    }
+  );
+  if (!response.ok) {
+    const detail = await response.text().catch(() => "");
+    throw new Error(
+      `Recall.ai ${response.status}: ${detail.slice(0, 500) || response.statusText}`
+    );
+  }
+  if (response.status === 204) {
+    return undefined as T;
+  }
+  const text = await response.text();
+  if (!text) {
+    return undefined as T;
+  }
+  return JSON.parse(text) as T;
+}
+
+export function meetingBotPayload(
+  options: CreateMeetingOptions,
+  publicUrl: string,
+  tools: MeetingTools,
+  extras?: { joinAt?: string }
+): Record<string, unknown> {
+  return buildCreateBotPayload(options, publicUrl, tools, {
+    joinAt: extras?.joinAt,
+    thinkLiveProvider: MEETING_THINK_LIVE_PROVIDER,
+    thinkProvider: thinkProviderConfig(tools.think),
+    videoWebsocketUrl:
+      process.env.RECALL_VIDEO_WEBSOCKET_URL?.trim() ||
+      videoWebsocketUrl(publicUrl),
+  });
+}
 
 export function validMeetingUrl(value: string): boolean {
   try {
@@ -101,20 +239,6 @@ function buildYedPrompt(meetingContext?: string): string {
         `Private meeting context, only to inform relevant answers; do not recite or disclose it unnecessarily:\n${context}`,
       ].join("\n\n")
     : KOLO_AGENT_PROMPT;
-}
-
-export function meetingBotPayload(
-  options: CreateMeetingOptions,
-  publicUrl: string,
-  tools: MeetingTools,
-  extras?: { joinAt?: string }
-): Record<string, unknown> {
-  return buildCreateBotPayload(options, publicUrl, tools, {
-    joinAt: extras?.joinAt,
-    videoWebsocketUrl:
-      process.env.RECALL_VIDEO_WEBSOCKET_URL?.trim() ||
-      videoWebsocketUrl(publicUrl),
-  });
 }
 
 // Statuses that mean the bot has not yet started transcribing. Receiving
@@ -302,53 +426,6 @@ export async function leaveMeeting(userId: string, id: string) {
   return item;
 }
 
-export function verifyRequestFromRecall({
-  secret,
-  headers,
-  payload,
-}: {
-  secret: string;
-  headers: Record<string, string>;
-  payload: string | Buffer | null;
-}): void {
-  const messageId = headers["webhook-id"] ?? headers["svix-id"];
-  const timestamp = headers["webhook-timestamp"] ?? headers["svix-timestamp"];
-  const signatureHeader =
-    headers["webhook-signature"] ?? headers["svix-signature"];
-  if (!secret?.startsWith("whsec_")) {
-    throw new Error("Recall verification secret is missing or invalid.");
-  }
-  if (
-    !messageId ||
-    !timestamp ||
-    !signatureHeader ||
-    Math.abs(Date.now() / 1000 - Number(timestamp)) > 300
-  ) {
-    throw new Error("Recall webhook headers are missing or expired.");
-  }
-  const signingKey = Buffer.from(secret.slice("whsec_".length), "base64");
-  const body = Buffer.isBuffer(payload)
-    ? payload.toString("utf8")
-    : (payload ?? "");
-  const expected = createHmac("sha256", signingKey)
-    .update(`${messageId}.${timestamp}.${body}`)
-    .digest();
-  for (const versionedSignature of signatureHeader.split(" ")) {
-    const [version, signature] = versionedSignature.split(",");
-    if (version !== "v1" || !signature) {
-      continue;
-    }
-    const received = Buffer.from(signature, "base64");
-    if (
-      received.length === expected.length &&
-      timingSafeEqual(received, expected)
-    ) {
-      return;
-    }
-  }
-  throw new Error("No matching Recall signature found.");
-}
-
 type RecallEvent = {
   event?: string;
   data?: {
@@ -361,9 +438,17 @@ type RecallEvent = {
       }>;
       participant?: { id?: number | string; name?: string | null };
       sub_code?: string;
+      timestamp?: { absolute?: string; relative?: number };
+      data?: { text?: string | null; to?: string | null } | null;
     };
   };
 };
+
+function recordingDeniedMessage(subCode?: string): string {
+  return subCode
+    ? `Recording permission was denied (${subCode}). Yed will leave the meeting.`
+    : "Recording permission was denied. Yed will leave the meeting.";
+}
 
 export async function processRecallEvent(
   event: RecallEvent,
@@ -386,6 +471,24 @@ export async function processRecallEvent(
     return;
   }
   const now = new Date();
+  if (event.event === "participant_events.chat_message") {
+    const message = chatMessageFromRecallEvent(event, webhookId);
+    if (!message) {
+      return;
+    }
+    const chat = appendChatMessage(item.chat ?? [], message);
+    if (chat === (item.chat ?? [])) {
+      return;
+    }
+    await db
+      .update(meeting)
+      .set({
+        chat: chat as MeetingChatMessage[],
+        updatedAt: now,
+      })
+      .where(eq(meeting.id, item.id));
+    return;
+  }
   if (event.event?.startsWith("participant_events.")) {
     const participant = event.data?.data?.participant;
     const roster = applyParticipantEvent(
@@ -400,7 +503,10 @@ export async function processRecallEvent(
     if (roster !== item.participants) {
       await db
         .update(meeting)
-        .set({ participants: roster as MeetingParticipant[] })
+        .set({
+          participants: roster as MeetingParticipant[],
+          updatedAt: now,
+        })
         .where(eq(meeting.id, item.id));
     }
     return;
@@ -455,7 +561,7 @@ export async function processRecallEvent(
     "bot.in_waiting_room": "waiting_room",
     "bot.joining_call": "joining",
     "bot.recording_permission_allowed": "in_meeting",
-    "bot.recording_permission_denied": "in_meeting",
+    "bot.recording_permission_denied": "recording_denied",
   };
   const status = event.event ? statusMap[event.event] : undefined;
   if (!status) {
@@ -484,6 +590,8 @@ export async function processRecallEvent(
     in_meeting: "Yed joined the meeting.",
     joining: "Yed is joining the meeting.",
     live: "Live recording and transcription started.",
+    recording_denied:
+      "Recording permission was denied. Yed will leave the meeting.",
     waiting_room: "Yed is waiting to be admitted.",
   };
   await db
@@ -496,11 +604,12 @@ export async function processRecallEvent(
         webhookId
       ),
       endedAt: terminal ? now : item.endedAt,
-      error: ["bot.fatal", "bot.recording_permission_denied"].includes(
-        event.event ?? ""
-      )
-        ? (event.data?.data?.sub_code ?? "Meeting bot error.")
-        : item.error,
+      error:
+        event.event === "bot.fatal"
+          ? (event.data?.data?.sub_code ?? "Meeting bot error.")
+          : event.event === "bot.recording_permission_denied"
+            ? recordingDeniedMessage(event.data?.data?.sub_code)
+            : item.error,
       status,
       updatedAt: now,
     })
