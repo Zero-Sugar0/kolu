@@ -51,4 +51,13 @@ describe("MEETING_GUIDE", () => {
     assert.match(MEETING_GUIDE, /one-on-one meeting/);
     assert.match(MEETING_GUIDE, /Never invent a name/);
   });
+
+  it("tells the agent to answer greetings and speech-to-text variants of Yed", () => {
+    assert.match(MEETING_GUIDE, /greetings, welcomes, direct questions/);
+    assert.match(MEETING_GUIDE, /Ed, Yet, or Jed for Yed/);
+    assert.match(
+      MEETING_GUIDE,
+      /side conversations between other participants/
+    );
+  });
 });
