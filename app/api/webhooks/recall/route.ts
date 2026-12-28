@@ -1,4 +1,5 @@
 import { after } from "next/server";
+import { meetingAgentLog } from "@/lib/meetings/agent-log";
 import { verifyRecallWebhookRequest } from "@/lib/meetings/recall-verify";
 import {
   acceptRecallWebhook,
@@ -90,6 +91,19 @@ export async function POST(request: Request) {
     event: eventName,
     eventId,
   });
+  const agentLog = meetingAgentLog(event);
+  if (
+    agentLog &&
+    (agentLog.level === "error" || agentLog.level === "warning")
+  ) {
+    console.error("[recall] voice agent event", {
+      botId: agentLog.botId,
+      event: agentLog.event,
+      eventId,
+      level: agentLog.level,
+      message: agentLog.message,
+    });
+  }
 
   try {
     // Live transcript and chat are written before this response. A 200 on

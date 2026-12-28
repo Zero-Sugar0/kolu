@@ -11,43 +11,185 @@ export type CallToolDefinition = {
 const FUNCTION_NAME = /^[a-zA-Z0-9_-]{1,64}$/;
 const MAX_DESCRIPTION = 900;
 
-function asObjectSchema(
-  json: Record<string, unknown>
-): Record<string, unknown> {
-  const rest: Record<string, unknown> = {};
-  for (const [key, value] of Object.entries(json)) {
-    if (key !== "$schema") {
-      rest[key] = value;
+// Deepgram's function examples use type, properties, required, description, enum,
+// and items. Anthropic's strict tool schema returns 400 for minimum, maximum,
+// propertyNames, and for additionalProperties set to anything other than false.
+// Deepgram reports that failure as THINK_REQUEST_FAILED, then FAILED_TO_THINK,
+// which speaks nothing. The greeting has already played, because it is not a
+// model turn.
+const SCHEMA_TYPES = new Set([
+  "array",
+  "boolean",
+  "integer",
+  "number",
+  "object",
+  "string",
+]);
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return Boolean(value) && typeof value === "object" && !Array.isArray(value);
+}
+
+function schemaType(value: unknown): string | undefined {
+  if (typeof value === "string" && SCHEMA_TYPES.has(value)) {
+    return value;
+  }
+  if (!Array.isArray(value)) {
+    return;
+  }
+  const picked = value.find(
+    (item) => item !== "null" && SCHEMA_TYPES.has(item)
+  );
+  return typeof picked === "string" ? picked : undefined;
+}
+
+function schemaEnum(value: unknown): unknown[] | undefined {
+  if (!Array.isArray(value)) {
+    return;
+  }
+  const items = value.filter(
+    (item) =>
+      item === null ||
+      typeof item === "string" ||
+      typeof item === "number" ||
+      typeof item === "boolean"
+  );
+  return items.length > 0 ? items : undefined;
+}
+
+function nonNullBranch(value: unknown): Record<string, unknown> | undefined {
+  if (!Array.isArray(value)) {
+    return;
+  }
+  for (const branch of value) {
+    const cleaned = cleanSchemaNode(branch);
+    if (cleaned?.type && cleaned.type !== "null") {
+      return cleaned;
     }
   }
-  const properties =
-    rest.properties && typeof rest.properties === "object"
-      ? rest.properties
-      : {};
-  return { ...rest, properties, type: "object" };
+}
+
+// Drops keywords a think provider rejects, and closes every object. Runtime
+// validation still uses the original Zod schema when the tool runs.
+function cleanSchemaNode(value: unknown): Record<string, unknown> | undefined {
+  if (!isRecord(value)) {
+    return;
+  }
+  const fromUnion = value.type ? undefined : nonNullBranch(value.anyOf);
+  const source = fromUnion ? { ...fromUnion, ...value } : value;
+  const type = schemaType(source.type) ?? (fromUnion ? undefined : "object");
+  if (!type) {
+    return fromUnion;
+  }
+  const cleaned: Record<string, unknown> = { type };
+  if (typeof source.description === "string" && source.description.trim()) {
+    cleaned.description = source.description;
+  }
+  const values = schemaEnum(source.enum);
+  if (values) {
+    cleaned.enum = values;
+  }
+  if (type === "array") {
+    const items = cleanSchemaNode(source.items);
+    if (items) {
+      cleaned.items = items;
+    }
+    return cleaned;
+  }
+  if (type !== "object") {
+    return cleaned;
+  }
+  const properties: Record<string, unknown> = {};
+  if (isRecord(source.properties)) {
+    for (const [name, property] of Object.entries(source.properties)) {
+      const child = cleanSchemaNode(property);
+      if (child) {
+        properties[name] = child;
+      }
+    }
+  }
+  cleaned.additionalProperties = false;
+  cleaned.properties = properties;
+  if (Array.isArray(source.required)) {
+    const required = source.required.filter(
+      (name) => typeof name === "string" && name in properties
+    );
+    if (required.length > 0) {
+      cleaned.required = required;
+    }
+  }
+  return cleaned;
+}
+
+function emptyParameters(): Record<string, unknown> {
+  return { additionalProperties: false, properties: {}, type: "object" };
 }
 
 // Turns a tool's input schema into the JSON schema the voice agent needs.
-// Deepgram expects an object with a properties map. Loose records such as
-// calculate still serialize, with an empty properties object.
+// Deepgram's function examples are an object with a properties map. A loose
+// record such as calculate becomes that empty object; the tool description
+// still tells the model which fields to send, and the tool checks them.
 export function parameterSchema(schema: unknown): Record<string, unknown> {
   try {
     if (schema && typeof schema === "object" && "_zod" in schema) {
-      const json = z.toJSONSchema(schema as z.ZodType) as Record<
-        string,
-        unknown
-      >;
-      return asObjectSchema(json);
+      const json = z.toJSONSchema(schema as z.ZodType);
+      const cleaned = cleanSchemaNode(json);
+      return cleaned?.type === "object" ? cleaned : emptyParameters();
     }
     if (schema && typeof schema === "object" && "jsonSchema" in schema) {
       const json = (schema as { jsonSchema: Record<string, unknown> })
         .jsonSchema;
-      return asObjectSchema(json);
+      const cleaned = cleanSchemaNode(json);
+      return cleaned?.type === "object" ? cleaned : emptyParameters();
     }
   } catch {
     // A schema that cannot be converted still lets the call go out with no fields.
   }
-  return { properties: {}, type: "object" };
+  return emptyParameters();
+}
+
+// Keywords a managed think request must not forward. Logged at bot create so a
+// later meeting shows whether a function schema still carries one.
+const UNSAFE_PARAMETER_KEYS = new Set([
+  "$schema",
+  "allOf",
+  "anyOf",
+  "default",
+  "format",
+  "maxLength",
+  "maximum",
+  "minLength",
+  "minimum",
+  "oneOf",
+  "pattern",
+  "propertyNames",
+]);
+
+export function unsafeParameterKeywords(
+  parameters: Record<string, unknown>
+): string[] {
+  const keys = new Set<string>();
+  const walk = (value: unknown) => {
+    if (!isRecord(value)) {
+      return;
+    }
+    for (const [key, child] of Object.entries(value)) {
+      if (UNSAFE_PARAMETER_KEYS.has(key)) {
+        keys.add(key);
+      }
+      if (key === "properties" && isRecord(child)) {
+        for (const property of Object.values(child)) {
+          walk(property);
+        }
+        continue;
+      }
+      if (key === "items" || UNSAFE_PARAMETER_KEYS.has(key)) {
+        walk(child);
+      }
+    }
+  };
+  walk(parameters);
+  return [...keys].sort();
 }
 
 // Every tool that has a valid name becomes a function the agent can call.

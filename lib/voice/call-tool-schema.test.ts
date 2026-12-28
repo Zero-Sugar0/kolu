@@ -39,6 +39,7 @@ describe("callToolDefinitions", () => {
       plain: { inputSchema: undefined },
     });
     assert.deepEqual(definition?.parameters, {
+      additionalProperties: false,
       properties: {},
       type: "object",
     });
@@ -53,6 +54,33 @@ describe("callToolDefinitions", () => {
     });
     assert.equal(definition?.parameters.type, "object");
     assert.equal(typeof definition?.parameters.properties, "object");
+    assert.equal(definition?.parameters.additionalProperties, false);
     assert.equal(definition?.parameters.$schema, undefined);
+    assert.equal(definition?.parameters.propertyNames, undefined);
+  });
+
+  it("drops keywords that make the first think request fail", () => {
+    const [definition] = callToolDefinitions({
+      timerSet: {
+        description: "Set a reminder.",
+        inputSchema: z.object({
+          delaySeconds: z.number().int().min(1).max(60),
+          kind: z.enum(["reminder", "check"]).catch("check"),
+          note: z.string().min(1).max(20).nullable(),
+          taskId: z.uuid(),
+        }),
+      },
+    });
+    assert.deepEqual(definition?.parameters, {
+      additionalProperties: false,
+      properties: {
+        delaySeconds: { type: "integer" },
+        kind: { enum: ["reminder", "check"], type: "string" },
+        note: { type: "string" },
+        taskId: { type: "string" },
+      },
+      required: ["delaySeconds", "kind", "note", "taskId"],
+      type: "object",
+    });
   });
 });

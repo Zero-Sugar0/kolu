@@ -15,6 +15,7 @@ import {
   meeting,
 } from "@/lib/db/schema";
 import { agentBrief } from "@/lib/meetings/agent-brief";
+import { meetingAgentLog } from "@/lib/meetings/agent-log";
 import { getMeetingAgent } from "@/lib/meetings/agents";
 import {
   buildCreateBotPayload,
@@ -48,7 +49,10 @@ import { meetingThinkTools } from "@/lib/meetings/think-tools";
 import { transcriptTextFromWords } from "@/lib/meetings/transcript";
 import { storedTranscriptLines } from "@/lib/meetings/transcript-format";
 import { recordMeetingUsage } from "@/lib/usage/usage";
-import { callToolDefinitions } from "@/lib/voice/call-tool-schema";
+import {
+  callToolDefinitions,
+  unsafeParameterKeywords,
+} from "@/lib/voice/call-tool-schema";
 import { CLIENT_SESSION_GUIDE } from "@/lib/voice/client-session-guide";
 import { thinkProviderConfig } from "@/lib/voice/think-provider";
 
@@ -326,7 +330,13 @@ export async function createMeeting(
     provider: tools.think.provider,
     publicApiBaseUrl: publicUrl,
     realtimeWebhookUrl: `${publicUrl}/api/webhooks/recall`,
+    speakVersion: "v2",
     toolHost: publicUrl,
+    unsafeSchemaKeywords: [
+      ...new Set(
+        tools.functions.flatMap((fn) => unsafeParameterKeywords(fn.parameters))
+      ),
+    ],
     vercelProductionHost: vercelHost,
     voice: options.voiceModel,
     workerBaseUrl: process.env.QSTASH_WORKER_BASE_URL?.trim() || null,
@@ -548,10 +558,64 @@ async function markLiveTranscriptFailed(
     .where(eq(meeting.id, item.id));
 }
 
+async function recordVoiceAgentLog(event: RecallEvent): Promise<void> {
+  const entry = meetingAgentLog(event);
+  if (!entry) {
+    return;
+  }
+  const payload = {
+    botId: entry.botId,
+    event: entry.event,
+    level: entry.level,
+    message: entry.message,
+  };
+  if (entry.level === "error" || entry.level === "warning") {
+    console.error("[meetings] voice agent event", payload);
+  } else {
+    console.info("[meetings] voice agent event", payload);
+  }
+  if (
+    !entry.botId ||
+    (entry.event !== "bot.log" && entry.event !== "bot.output_log") ||
+    (entry.level !== "error" && entry.level !== "warning")
+  ) {
+    return;
+  }
+  try {
+    const [item] = await db
+      .select()
+      .from(meeting)
+      .where(eq(meeting.botId, entry.botId))
+      .limit(1);
+    if (!item) {
+      return;
+    }
+    await db
+      .update(meeting)
+      .set({
+        activity: appendActivity(
+          Array.isArray(item.activity) ? item.activity : [],
+          item.status,
+          entry.message.slice(0, 240)
+        ),
+        error: entry.message,
+        updatedAt: new Date(),
+      })
+      .where(eq(meeting.id, item.id));
+  } catch (error) {
+    console.error("[meetings] could not store a voice agent event", {
+      botId: entry.botId,
+      errorName: error instanceof Error ? error.name : "UnknownError",
+      event: entry.event,
+    });
+  }
+}
+
 export async function processRecallEvent(
   event: RecallEvent,
   webhookId?: string
 ): Promise<void> {
+  await recordVoiceAgentLog(event);
   if (event.event === "video_separate_png.data") {
     await storeScreenshareFrame(event);
     return;
