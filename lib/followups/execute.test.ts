@@ -41,4 +41,8 @@ describe("FOLLOWUP_INSTRUCTIONS", () => {
     assert.match(FOLLOWUP_INSTRUCTIONS, /Never invent/);
     assert.match(FOLLOWUP_INSTRUCTIONS, /You never send it/);
   });
+
+  it("keeps private instructions out of participant-facing text", () => {
+    assert.match(FOLLOWUP_INSTRUCTIONS, /private owner instructions/i);
+  });
 });

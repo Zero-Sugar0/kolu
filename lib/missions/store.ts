@@ -40,12 +40,28 @@ import {
 export async function createMission(input: {
   chatId?: string | null;
   goal: string;
+  idempotencyKey?: string;
   modelId?: string;
   rules?: unknown;
   startAt?: Date | null;
   title: string;
   userId: string;
 }): Promise<Mission> {
+  if (input.idempotencyKey) {
+    const [existing] = await db
+      .select()
+      .from(mission)
+      .where(
+        and(
+          eq(mission.userId, input.userId),
+          eq(mission.idempotencyKey, input.idempotencyKey)
+        )
+      )
+      .limit(1);
+    if (existing) {
+      return existing;
+    }
+  }
   const rules: MissionRules = parseMissionRules({
     ...DEFAULT_MISSION_RULES,
     ...(input.rules && typeof input.rules === "object" ? input.rules : {}),
@@ -55,6 +71,7 @@ export async function createMission(input: {
     .values({
       chatId: input.chatId ?? null,
       goal: input.goal,
+      idempotencyKey: input.idempotencyKey ?? null,
       modelId: input.modelId ?? DEFAULT_MODEL_ID,
       rules,
       startAt: input.startAt ?? null,

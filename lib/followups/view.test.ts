@@ -1,14 +1,15 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import type { FollowupPlan } from "@/lib/followups/plan";
+import { type FollowupPlan, followupPlanSchema } from "@/lib/followups/plan";
 import {
   checkNote,
   followupItems,
   followupState,
   needsLiveRefresh,
+  skipReason,
 } from "@/lib/followups/view";
 
-const plan: FollowupPlan = {
+const plan: FollowupPlan = followupPlanSchema.parse({
   items: [
     {
       channel: null,
@@ -42,7 +43,7 @@ const plan: FollowupPlan = {
     },
   ],
   summary: "Agreed to send the policy.",
-};
+});
 
 describe("followupState", () => {
   it("is waiting while queued and working while running", () => {
@@ -87,33 +88,58 @@ describe("followupItems", () => {
     );
   });
 
+  it("does not count a created task as done until the task itself is finished", () => {
+    const items = followupItems({
+      completed: [0, 1, 2],
+      linked: {
+        0: { taskStatus: "open" },
+        1: { approvalStatus: "pending" },
+        2: { missionStatus: "active" },
+      },
+      plan,
+      started: [0, 1, 2],
+    });
+    assert.equal(items[0]?.state, "working");
+    assert.equal(items[1]?.state, "working");
+    assert.equal(items[2]?.state, "working");
+    const finished = followupItems({
+      completed: [0, 1, 2],
+      linked: {
+        0: { taskStatus: "done" },
+        1: { approvalStatus: "approved" },
+        2: { missionStatus: "completed" },
+      },
+      plan,
+      started: [0, 1, 2],
+    });
+    assert.equal(finished[0]?.state, "done");
+    assert.equal(finished[1]?.state, "done");
+    assert.equal(finished[2]?.state, "done");
+  });
+
   it("gives each item its kind, state and where to find it", () => {
-    const items = followupItems({ completed: [0], plan, started: [0] });
+    const items = followupItems({ completed: [], plan, started: [] });
     assert.deepEqual(
       items.map((item) => item.kind),
-      ["Quick action", "Task", "Waiting for approval"]
+      ["Task", "Waiting for approval", "Quick action"]
     );
-    assert.equal(items[0].state, "done");
-    assert.equal(items[1].state, "waiting");
-    assert.equal(items[2].state, "waiting");
-    assert.equal(items[2].where?.href, "/missions");
-    assert.equal(items[1].where?.href, "/workbook?tab=tasks");
+    assert.equal(items[0]?.where?.href, "/workbook?tab=tasks");
+    assert.equal(items[1]?.where?.href, "/missions");
   });
 
   it("marks an interrupted non-task step as needing a check, not as working", () => {
-    // Step 0 was started and never finished: a crash mid-step.
-    const items = followupItems({ completed: [], plan, started: [0] });
-    assert.equal(items[0].state, "check");
+    const items = followupItems({ completed: [], plan, started: [2] });
+    assert.equal(items[2]?.state, "check");
   });
 
   it("does not mark an interrupted task as needing a check, since tasks are retried safely", () => {
-    const items = followupItems({ completed: [], plan, started: [1] });
-    assert.equal(items[1].state, "working");
+    const items = followupItems({ completed: [], plan, started: [0] });
+    assert.equal(items[0]?.state, "working");
   });
 
   it("shows an approval by its summary, so nothing outside is named as sent", () => {
     const items = followupItems({ completed: [], plan, started: [] });
-    assert.match(items[2].title, /Nothing is sent until you approve/);
+    assert.match(items[1]?.title ?? "", /Nothing is sent until you approve/);
   });
 });
 
@@ -125,5 +151,15 @@ describe("checkNote", () => {
     );
     assert.equal(checkNote("Please check them.", "done"), null);
     assert.equal(checkNote(null, "check"), null);
+  });
+});
+
+describe("skipReason", () => {
+  it("shows why a finished follow-up did no work", () => {
+    assert.equal(
+      skipReason("This plan does not include follow-ups.", "done"),
+      "This plan does not include follow-ups."
+    );
+    assert.equal(skipReason(null, "done"), null);
   });
 });

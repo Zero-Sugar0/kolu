@@ -1,7 +1,6 @@
 import { resolveAgentTemplateVariables } from "@/lib/agents/template-variables";
 import { loadAgentTemplateVariables } from "@/lib/agents/template-vars-server";
-import { meetingNeedsFollowup } from "@/lib/followups/rules";
-import { queueFollowupQuietly } from "@/lib/followups/service";
+import { finalizeInteraction } from "@/lib/followups/finalize";
 import "server-only";
 
 import { randomUUID } from "node:crypto";
@@ -802,27 +801,15 @@ export async function processRecallEvent(
     Array.isArray(item.activity) &&
     item.activity.some((activity) => activity.id === webhookId)
   ) {
-    if (status === "done") {
-      await persistMeetingMedia(item.id, item.botId);
-      await backfillMeetingTranscript(item.id, item.botId);
-      const [latest] = await db
-        .select({ transcript: meeting.transcript })
-        .from(meeting)
-        .where(eq(meeting.id, item.id))
-        .limit(1);
-      if (
-        meetingNeedsFollowup({
-          status,
-          transcriptLines: Array.isArray(latest?.transcript)
-            ? latest.transcript.length
-            : 0,
-        })
-      ) {
-        await queueFollowupQuietly(item.userId, {
-          id: item.id,
-          kind: "meeting",
-        });
+    if (status === "done" || status === "fatal") {
+      if (status === "done") {
+        await persistMeetingMedia(item.id, item.botId);
+        await backfillMeetingTranscript(item.id, item.botId);
       }
+      await finalizeInteraction(item.userId, {
+        id: item.id,
+        kind: "meeting",
+      });
     }
     return;
   }
@@ -870,25 +857,11 @@ export async function processRecallEvent(
     await backfillMeetingTranscript(item.id, item.botId);
   }
 
-  const [latest] = await db
-    .select({ transcript: meeting.transcript })
-    .from(meeting)
-    .where(eq(meeting.id, item.id))
-    .limit(1);
-
-  // Once Recall has finished processing and something was said, queue the follow-up.
-  // It runs a few minutes later, after the transcript has settled.
-  if (
-    meetingNeedsFollowup({
-      status,
-      transcriptLines: Array.isArray(latest?.transcript)
-        ? latest.transcript.length
-        : Array.isArray(item.transcript)
-          ? item.transcript.length
-          : 0,
-    })
-  ) {
-    await queueFollowupQuietly(item.userId, { id: item.id, kind: "meeting" });
+  // Once the meeting has ended and something was said, queue the follow-up.
+  // Fatal meetings with transcript lines are included. Later signals reuse the
+  // same unique key, so the follow-up is queued only once.
+  if (status === "done" || status === "fatal") {
+    await finalizeInteraction(item.userId, { id: item.id, kind: "meeting" });
   }
 }
 

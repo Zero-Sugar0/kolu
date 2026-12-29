@@ -19,6 +19,14 @@ export function followupToolResult(data: FollowupsTabData) {
     selected: data.selected
       ? {
           checkNote: data.selected.checkNote,
+          commitments: data.selected.commitments.map((item) => ({
+            assignee: item.assignee,
+            assigneeType: item.assigneeType,
+            description: item.description,
+            dueAt: item.dueAt,
+            status: item.status,
+          })),
+          decisions: data.selected.decisions,
           error: data.selected.state === "failed" ? data.selected.error : null,
           items: data.selected.items.map((item) => ({
             kind: item.kind,
@@ -27,6 +35,8 @@ export function followupToolResult(data: FollowupsTabData) {
           })),
           key: data.selected.key,
           label: data.selected.label,
+          outcome: data.selected.outcome,
+          skipReason: data.selected.skipReason,
           status: data.selected.stateLabel,
           summary: data.selected.summary,
         }

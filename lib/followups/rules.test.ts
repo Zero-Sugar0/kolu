@@ -40,13 +40,20 @@ describe("meetingNeedsFollowup", () => {
     );
   });
 
-  it("is not due when the bot failed or nobody spoke", () => {
+  it("is due when a fatal meeting still has transcript lines", () => {
     assert.equal(
       meetingNeedsFollowup({ status: "fatal", transcriptLines: 4 }),
+      true
+    );
+  });
+
+  it("is not due when nobody spoke", () => {
+    assert.equal(
+      meetingNeedsFollowup({ status: "done", transcriptLines: 0 }),
       false
     );
     assert.equal(
-      meetingNeedsFollowup({ status: "done", transcriptLines: 0 }),
+      meetingNeedsFollowup({ status: "fatal", transcriptLines: 0 }),
       false
     );
   });

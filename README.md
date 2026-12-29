@@ -50,6 +50,7 @@ Connected apps stay with the main agent. Composio searches the catalog and runs 
 | Connected apps | `lib/composio`, `lib/ai/tools/apps.ts` | Available when `COMPOSIO_API_KEY` is set |
 | Computer | `lib/sandbox` | Available when a computer provider key is set |
 | Calls and meetings | `lib/voice`, `lib/meetings` | Available when Twilio/Recall env is set |
+| Follow-ups after meetings and calls | `lib/followups`, `/workbook?tab=followups` | Available; see [docs/follow-through.md](docs/follow-through.md) |
 | Channels | `lib/channels` | Slack, Telegram, WhatsApp, iMessage |
 | Billing | `lib/billing`, Polar | Available when Polar env is set |
 | Owner dashboard | `/yed/admin` | `PLATFORM_OWNER_EMAIL` only |

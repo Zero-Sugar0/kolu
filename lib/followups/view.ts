@@ -54,6 +54,13 @@ export type FollowupItemView = {
   where: { href: string; label: string } | null;
 };
 
+export type LinkedWork = {
+  approvalStatus?: string | null;
+  calendarStatus?: string | null;
+  missionStatus?: string | null;
+  taskStatus?: string | null;
+};
+
 function kindOf(step: FollowupStep): {
   kind: string;
   where: FollowupItemView["where"];
@@ -93,10 +100,47 @@ function titleOf(step: FollowupStep): string {
   return step.type === "approval" ? step.summary : step.title;
 }
 
+function workFinished(
+  step: FollowupStep,
+  linked: LinkedWork | undefined
+): boolean {
+  if (!linked) {
+    return false;
+  }
+  if (step.type === "task") {
+    return linked.taskStatus === "done" || linked.taskStatus === "cancelled";
+  }
+  if (step.type === "quick" || step.type === "mission") {
+    return (
+      linked.missionStatus === "completed" ||
+      linked.missionStatus === "stopped" ||
+      linked.missionStatus === "failed"
+    );
+  }
+  if (step.type === "calendar") {
+    return (
+      linked.calendarStatus === "active" ||
+      linked.calendarStatus === "cancelled"
+    );
+  }
+  if (step.type === "approval") {
+    return (
+      linked.approvalStatus === "approved" ||
+      linked.approvalStatus === "rejected" ||
+      linked.approvalStatus === "expired" ||
+      linked.approvalStatus === "sent"
+    );
+  }
+  return false;
+}
+
 // The items of one follow-up, in order, each with its state. Until a plan exists the
 // list is empty, and the tab says the plan is still being made.
+// An item is done only when the underlying task, mission, calendar event or
+// approval is actually finished, not when the follow-up merely created it.
 export function followupItems(input: {
   completed: number[];
+  linked?: Record<number, LinkedWork>;
   plan: FollowupPlan | null;
   started: number[];
 }): FollowupItemView[] {
@@ -115,7 +159,12 @@ export function followupItems(input: {
   return steps.map((step) => {
     const { kind, where } = kindOf(step);
     let state: ItemState = "waiting";
-    if (completed.has(step.index)) {
+    const linked = input.linked?.[step.index];
+    if (linked) {
+      state = workFinished(step, linked) ? "done" : "working";
+    } else if (completed.has(step.index)) {
+      // Older rows have no linked ids. Keep the previous created-means-done
+      // reading only when nothing newer is stored.
       state = "done";
     } else if (needsCheck.has(step.index)) {
       state = "check";
@@ -132,4 +181,14 @@ export function checkNote(
   state: FollowupState
 ): string | null {
   return state === "check" && error ? error : null;
+}
+
+export function skipReason(
+  error: string | null,
+  state: FollowupState
+): string | null {
+  if (state !== "done" || !error || error.startsWith(UNCONFIRMED_PREFIX)) {
+    return null;
+  }
+  return error;
 }

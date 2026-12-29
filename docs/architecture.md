@@ -35,6 +35,7 @@ Chat and missions intentionally use different workflow engines. See [`lib/missio
 | Missions | `POST /api/workflows/missions` | Model stored on the mission |
 | Voice | Railway bridge → `/api/voice/bridge/*` | Deepgram-managed brain on the call |
 | Meetings | Recall webhooks and `/api/meetings/tools/*` | Meeting agent prompt |
+| Follow-ups | `POST /api/agent/followup` after a meeting or call ends | Unattended model |
 
 Unattended model: `unattendedModelId()` in [`lib/ai/models.ts`](../lib/ai/models.ts). Default `openai/gpt-6-luna`. Override with `UNATTENDED_CHAT_MODEL` when that id is in the registry.
 

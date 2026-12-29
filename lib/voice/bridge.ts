@@ -1,6 +1,8 @@
 import "server-only";
 import { getUserTimeZone } from "@/lib/business/store";
 import type { VoiceCall } from "@/lib/db/schema";
+import { finalizeInteraction } from "@/lib/followups/finalize";
+import { shouldSuppressCallEndNotice } from "@/lib/followups/rules";
 import { withBusiness } from "@/lib/voice/agent-config";
 import { callFunctions, runCallTool } from "@/lib/voice/call-tools";
 import { recordCallMinutes } from "@/lib/voice/charge";
@@ -304,13 +306,21 @@ export async function endCall(input: {
       await markCallEnded(call.id, endedReason);
     }
     const minutes = voiceMinutes(duration);
-    await notifyOwner(
-      call.userId,
-      minutes > 0
-        ? `**Call ${call.direction === "inbound" ? "from" : "to"} ${call.direction === "inbound" ? call.fromNumber : call.toNumber}** ended after ${minutes} min.`
-        : `**Call ${call.direction === "inbound" ? "from" : "to"} ${call.direction === "inbound" ? call.fromNumber : call.toNumber}** ended.`
-    );
+    if (
+      !shouldSuppressCallEndNotice({
+        durationSeconds: duration,
+        status: "completed",
+      })
+    ) {
+      await notifyOwner(
+        call.userId,
+        minutes > 0
+          ? `**Call ${call.direction === "inbound" ? "from" : "to"} ${call.direction === "inbound" ? call.fromNumber : call.toNumber}** ended after ${minutes} min.`
+          : `**Call ${call.direction === "inbound" ? "from" : "to"} ${call.direction === "inbound" ? call.fromNumber : call.toNumber}** ended.`
+      );
+    }
   }
+  await finalizeInteraction(call.userId, { id: call.id, kind: "call" });
   if (!claimed) {
     return;
   }

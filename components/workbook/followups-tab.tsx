@@ -8,8 +8,9 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { ListPager } from "@/components/ui/list-pager";
 import type {
   FollowupDetailView,
@@ -146,12 +147,67 @@ function FollowupDetail({
         </div>
       ) : null}
 
+      {detail.skipReason ? (
+        <p className="text-sm text-muted-foreground" role="status">
+          {detail.skipReason}
+        </p>
+      ) : null}
+
+      {detail.state === "failed" ? (
+        <RetryFollowup followupKey={detail.key} />
+      ) : null}
+
       {detail.summary ? (
         <section className="flex flex-col gap-1.5">
           <h3 className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
             What was agreed
           </h3>
           <p className="text-sm leading-relaxed">{detail.summary}</p>
+        </section>
+      ) : null}
+
+      {detail.outcome ? (
+        <section className="flex flex-col gap-1.5">
+          <h3 className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+            Goal result
+          </h3>
+          <p className="text-sm leading-relaxed">
+            {detail.outcome.result.replaceAll("_", " ")}
+            {detail.outcome.evidence ? ` — ${detail.outcome.evidence}` : ""}
+          </p>
+        </section>
+      ) : null}
+
+      {detail.decisions.length > 0 ? (
+        <section className="flex flex-col gap-1.5">
+          <h3 className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+            Decisions
+          </h3>
+          <ul className="list-disc pl-5 text-sm">
+            {detail.decisions.map((decision) => (
+              <li key={decision}>{decision}</li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
+
+      {detail.commitments.length > 0 ? (
+        <section className="flex flex-col gap-1.5">
+          <h3 className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+            Commitments
+          </h3>
+          <ul className="flex flex-col divide-y divide-border/70 rounded-lg border border-border/70">
+            {detail.commitments.map((item) => (
+              <li className="flex flex-col gap-1 px-3 py-2.5" key={item.key}>
+                <p className="text-sm">{item.description}</p>
+                <p className="text-xs text-muted-foreground">
+                  {item.assignee || item.assigneeType}
+                  {item.dueAt ? ` · due ${item.dueAt.slice(0, 10)}` : ""}
+                  {` · ${item.status}`}
+                </p>
+              </li>
+            ))}
+          </ul>
         </section>
       ) : null}
 
@@ -206,6 +262,29 @@ function FollowupDetail({
         </Link>
       </footer>
     </article>
+  );
+}
+
+function RetryFollowup({ followupKey }: { followupKey: string }) {
+  const router = useRouter();
+  const [pending, setPending] = useState(false);
+  const retry = useCallback(async () => {
+    setPending(true);
+    try {
+      await fetch("/api/followups/retry", {
+        body: JSON.stringify({ key: followupKey }),
+        headers: { "Content-Type": "application/json" },
+        method: "POST",
+      });
+      router.refresh();
+    } finally {
+      setPending(false);
+    }
+  }, [followupKey, router]);
+  return (
+    <Button disabled={pending} onClick={retry} size="sm" type="button">
+      {pending ? "Retrying…" : "Retry"}
+    </Button>
   );
 }
 

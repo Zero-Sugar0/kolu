@@ -27,6 +27,7 @@ type ApprovalRow = {
   createdAt: string;
   id: string;
   missionId: string;
+  reason?: string | null;
   summary: string;
 };
 
@@ -181,6 +182,9 @@ function ApprovalItem({
         <MessageResponse className="yed-markdown text-sm">
           {approval.summary}
         </MessageResponse>
+        {approval.reason ? (
+          <p className="text-muted-foreground text-xs">{approval.reason}</p>
+        ) : null}
         <Link
           className="text-muted-foreground text-xs underline-offset-2 hover:underline"
           href={`/missions/${approval.missionId}`}

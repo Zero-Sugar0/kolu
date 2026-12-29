@@ -1,10 +1,12 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
+  dedupePlanAgainstTasks,
   FOLLOWUP_MAX_ITEMS,
   type FollowupPlan,
   followupPlanSchema,
   planSteps,
+  stripPrivateInstructions,
 } from "@/lib/followups/plan";
 
 const base = {
@@ -18,12 +20,15 @@ const base = {
 
 function plan(items: Partial<FollowupPlan["items"][number]>[]): FollowupPlan {
   return {
+    commitments: [],
+    decisions: [],
     items: items.map((item) => ({
       ...base,
       kind: "task",
       title: "x",
       ...item,
     })),
+    outcome: { evidence: "", openQuestions: [], result: "unknown" },
     summary: "Agreed the next steps.",
   };
 }
@@ -55,31 +60,38 @@ describe("followupPlanSchema", () => {
 });
 
 describe("planSteps", () => {
-  it("turns a plain task into a task step with its owner stated", () => {
+  it("writes the stated owner onto the task step", () => {
     const [step] = planSteps(
       plan([{ owner: "Derek", title: "Send the policy" }])
     );
     assert.equal(step.type, "task");
-    assert.match(
-      step.type === "task" ? step.description : "",
-      /Owner: Derek\./
-    );
+    assert.equal(step.type === "task" ? step.assignee : null, "Derek");
   });
 
-  it("turns a multi-day check into a mission with its goal", () => {
-    const [step] = planSteps(
+  it("groups multi-day checks into one tracking mission", () => {
+    const steps = planSteps(
       plan([
         {
           details: "Confirm each part of the deal is signed off.",
           kind: "mission",
           title: "Check Calcium",
         },
+        {
+          details: "Chase the second signature.",
+          kind: "mission",
+          title: "Check second signer",
+        },
       ])
     );
-    assert.equal(step.type, "mission");
-    assert.equal(
-      step.type === "mission" ? step.goal : "",
-      "Confirm each part of the deal is signed off."
+    assert.equal(steps.length, 1);
+    assert.equal(steps[0]?.type, "mission");
+    assert.match(
+      steps[0]?.type === "mission" ? steps[0].goal : "",
+      /Check Calcium/
+    );
+    assert.match(
+      steps[0]?.type === "mission" ? steps[0].goal : "",
+      /Check second signer/
     );
   });
 
@@ -131,35 +143,43 @@ describe("planSteps", () => {
     assert.equal(call.type === "approval" ? call.action : "", "place_call");
   });
 
-  it("keeps the order of the items", () => {
+  it("keeps owner work in order, then one grouped agent run", () => {
     const steps = planSteps(
       plan([
         { title: "First" },
-        { kind: "mission", title: "Second" },
+        { kind: "quick", title: "Look up the file" },
         { title: "Third" },
       ])
     );
     assert.deepEqual(
-      steps.map((step) => step.index),
-      [0, 1, 2]
+      steps.map((step) => step.type),
+      ["task", "task", "quick"]
     );
   });
 
-  it("runs a one-time agent action now as a quick step, not a multi-day mission", () => {
-    const [step] = planSteps(
+  it("groups one-time agent actions into one quick run", () => {
+    const steps = planSteps(
       plan([
         {
           details: "Pull the signed policy from the drive.",
           kind: "quick",
           title: "Find the policy",
         },
-      ])
+        {
+          details: "Draft the cover note.",
+          kind: "quick",
+          title: "Draft the note",
+        },
+      ]),
+      { purpose: "Renewal", sourceKey: "meeting:abc" }
     );
-    assert.equal(step.type, "quick");
-    assert.equal(
-      step.type === "quick" ? step.goal : "",
-      "Pull the signed policy from the drive."
-    );
+    assert.equal(steps.length, 1);
+    assert.equal(steps[0]?.type, "quick");
+    const goal = steps[0]?.type === "quick" ? steps[0].goal : "";
+    assert.match(goal, /Find the policy/);
+    assert.match(goal, /Draft the note/);
+    assert.match(goal, /meeting:abc/);
+    assert.match(goal, /Renewal/);
   });
 
   it("keeps work for the owner as a task, not something the agent starts", () => {
@@ -167,5 +187,34 @@ describe("planSteps", () => {
       plan([{ kind: "task", title: "Sign the contract" }])
     );
     assert.equal(step.type, "task");
+  });
+});
+
+describe("dedupePlanAgainstTasks", () => {
+  it("drops items that match a task created during the interaction", () => {
+    const next = dedupePlanAgainstTasks(
+      plan([{ title: "Send the policy" }, { title: "Book the room" }]),
+      ["Send the policy"]
+    );
+    assert.deepEqual(
+      next.items.map((item) => item.title),
+      ["Book the room"]
+    );
+  });
+});
+
+describe("stripPrivateInstructions", () => {
+  it("removes private instructions from the summary and drafts", () => {
+    const next = stripPrivateInstructions(
+      plan([
+        {
+          draft: "Please mention the secret budget of 12.",
+          kind: "outside_contact",
+          title: "Write to Pat",
+        },
+      ]),
+      "secret budget of 12"
+    );
+    assert.equal(next.items[0]?.draft?.includes("secret budget of 12"), false);
   });
 });

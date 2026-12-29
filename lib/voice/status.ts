@@ -1,8 +1,11 @@
 import "server-only";
 
 import type { VoiceCall } from "@/lib/db/schema";
-import { callNeedsFollowup } from "@/lib/followups/rules";
-import { queueFollowupQuietly } from "@/lib/followups/service";
+import { finalizeInteraction } from "@/lib/followups/finalize";
+import {
+  callNeedsFollowup,
+  shouldSuppressCallEndNotice,
+} from "@/lib/followups/rules";
 import { isTerminal, mapTwilioStatus } from "@/lib/voice/call-status";
 import { scheduleCallbackCall } from "@/lib/voice/callback";
 import {
@@ -21,6 +24,7 @@ import {
   applyCallStatus,
   claimCallDuration,
   findCallByTwilioSid,
+  getCallById,
   getVoiceAccountBySid,
 } from "@/lib/voice/store";
 import { cleanupTestRows, TEST_CALL_PURPOSE } from "@/lib/voice/test-call";
@@ -130,11 +134,14 @@ export async function handleStatusCallback(input: {
   if (call.purpose === TEST_CALL_PURPOSE) {
     await cleanupTestRows(call.userId);
   }
+  const latest = (await getCallById(call.id)) ?? call;
+  const latestSeconds =
+    seconds || latest.durationSeconds || call.durationSeconds || 0;
+  const latestStatus = latest.status;
   if (
-    changed &&
-    callNeedsFollowup({ durationSeconds: seconds, status: mapped.status })
+    callNeedsFollowup({ durationSeconds: latestSeconds, status: latestStatus })
   ) {
-    await queueFollowupQuietly(call.userId, { id: call.id, kind: "call" });
+    await finalizeInteraction(call.userId, { id: call.id, kind: "call" });
   }
   // A caller who reached the business but got no answer, or hit a busy or failed line,
   // is worth knowing about. Nothing else would tell the owner.
@@ -151,7 +158,14 @@ export async function handleStatusCallback(input: {
       `Missed call from ${call.fromNumber ?? "an unknown number"}${call.purpose ? ` about ${call.purpose}` : ""} (${mapped.endedReason}). Open Calls to call back or follow up.`
     );
   }
-  if (changed && call.direction === "outbound") {
+  if (
+    changed &&
+    call.direction === "outbound" &&
+    !shouldSuppressCallEndNotice({
+      durationSeconds: latestSeconds,
+      status: latestStatus,
+    })
+  ) {
     await notifyOwner(
       call.userId,
       `Outbound call${call.purpose ? ` (${call.purpose})` : ""} ended: ${mapped.endedReason}.`

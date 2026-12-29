@@ -11,6 +11,7 @@ import { fetcher } from "@/lib/utils";
 type ApprovalStatus = {
   action: string;
   id: string;
+  payload?: { contact?: string | null; draft?: string | null } | null;
   reason: string | null;
   status: "pending" | "approved" | "rejected";
   summary: string;
@@ -137,6 +138,14 @@ export function OwnerApprovalCard({
           {parts.text}
         </p>
       )}
+      {approval?.payload?.contact ? (
+        <p className="text-sm">To: {approval.payload.contact}</p>
+      ) : null}
+      {approval?.payload?.draft ? (
+        <p className="whitespace-pre-wrap break-words text-sm">
+          Draft: {approval.payload.draft}
+        </p>
+      ) : null}
       {status === "pending" && (
         <div className="flex items-center gap-2">
           <Button

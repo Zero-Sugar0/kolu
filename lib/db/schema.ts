@@ -478,6 +478,8 @@ export const calendarEvent = pgTable(
     cancelledAt: timestamp("cancelledAt", { withTimezone: true }),
     createdAt: timestamp("createdAt").notNull().defaultNow(),
     id: uuid("id").primaryKey().notNull().defaultRandom(),
+    // Set when a follow-up creates the event, so a retry reuses the same row.
+    idempotencyKey: text("idempotencyKey"),
     notes: text("notes"),
     remindAt: timestamp("remindAt", { withTimezone: true }),
     source: varchar("source", { enum: ["agent", "owner"] })
@@ -498,6 +500,10 @@ export const calendarEvent = pgTable(
   },
   (table) => [
     index("CalendarEvent_userId_startsAt_idx").on(table.userId, table.startsAt),
+    uniqueIndex("CalendarEvent_userId_idempotencyKey_idx").on(
+      table.userId,
+      table.idempotencyKey
+    ),
   ]
 );
 
@@ -967,6 +973,9 @@ export const channelLinkAttempt = pgTable(
 export type MissionRulesJson = {
   autoApprove: string[];
   cycleEveryMinutes: number;
+  // When true, messages and outreach wait for the owner even though they
+  // normally run alone. Set on missions started from a meeting or call.
+  holdExternalSends?: boolean;
   maxCycles: number;
   quietHours: { endHour: number; startHour: number; timeZone: string } | null;
 };
@@ -982,6 +991,8 @@ export const mission = pgTable(
     cycles: integer("cycles").notNull().default(0),
     goal: text("goal").notNull(),
     id: uuid("id").primaryKey().notNull().defaultRandom(),
+    // Set when a follow-up starts the mission, so a retry reuses the same row.
+    idempotencyKey: text("idempotencyKey"),
     lastError: text("lastError"),
     modelId: varchar("modelId", { length: 120 })
       .notNull()
@@ -1013,7 +1024,13 @@ export const mission = pgTable(
       .references(() => user.id),
     waitKey: text("waitKey"),
   },
-  (table) => [index("Mission_userId_status_idx").on(table.userId, table.status)]
+  (table) => [
+    index("Mission_userId_status_idx").on(table.userId, table.status),
+    uniqueIndex("Mission_userId_idempotencyKey_idx").on(
+      table.userId,
+      table.idempotencyKey
+    ),
+  ]
 );
 
 // One row per side-effecting action a mission cycle takes. The key is derived from what
@@ -1567,6 +1584,12 @@ export const chatSteer = pgTable(
   (table) => [index("ChatSteer_chatId_idx").on(table.chatId, table.consumedAt)]
 );
 
+export type FollowupOutcome = {
+  evidence: string;
+  openQuestions: string[];
+  result: "achieved" | "partial" | "not_achieved" | "unknown";
+};
+
 // One row per meeting or call that is due a follow-up. The key (kind and id) is the
 // primary key, so the same interaction can be queued only once, even when a webhook
 // is retried. status moves queued, then running, then done or failed.
@@ -1581,10 +1604,14 @@ export const interactionFollowup = pgTable(
     createdAt: timestamp("createdAt", { withTimezone: true })
       .notNull()
       .defaultNow(),
+    // Decisions recorded from the conversation. Empty until the plan is made.
+    decisions: json("decisions").$type<string[]>().notNull().default([]),
     // How many times the run waited for a transcript that was still changing.
     deferrals: integer("deferrals").notNull().default(0),
     error: text("error"),
     key: text("key").primaryKey(),
+    // Goal result for this interaction. Null until the plan is made.
+    outcome: json("outcome").$type<FollowupOutcome | null>(),
     // The agent's plan, saved before anything runs, so a retry uses the same plan.
     plan: json("plan"),
     // Steps begun. Recorded before each step runs, so a crash mid-step is detected on
@@ -1605,6 +1632,86 @@ export const interactionFollowup = pgTable(
   },
   (table) => [index("InteractionFollowup_userId_idx").on(table.userId)]
 );
+
+// One commitment extracted from a meeting or call. Phase 2 and 3 read this
+// table for recaps and chasers. chaseCount and lastChasedAt stay at their
+// defaults until then.
+export const interactionCommitment = pgTable(
+  "InteractionCommitment",
+  {
+    approvalId: uuid("approvalId").references(() => missionApproval.id, {
+      onDelete: "set null",
+    }),
+    assignee: text("assignee"),
+    assigneeType: varchar("assigneeType", {
+      enum: ["yed", "owner", "teammate", "external"],
+      length: 16,
+    })
+      .notNull()
+      .default("owner"),
+    calendarEventId: uuid("calendarEventId").references(
+      () => calendarEvent.id,
+      {
+        onDelete: "set null",
+      }
+    ),
+    chaseCount: integer("chaseCount").notNull().default(0),
+    createdAt: timestamp("createdAt", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    description: text("description").notNull(),
+    dueAt: timestamp("dueAt", { withTimezone: true }),
+    evidenceQuote: text("evidenceQuote"),
+    followupKey: text("followupKey")
+      .notNull()
+      .references(() => interactionFollowup.key, { onDelete: "cascade" }),
+    id: uuid("id").primaryKey().notNull().defaultRandom(),
+    key: text("key").notNull(),
+    lastChasedAt: timestamp("lastChasedAt", { withTimezone: true }),
+    missionId: uuid("missionId").references(() => mission.id, {
+      onDelete: "set null",
+    }),
+    priority: varchar("priority", {
+      enum: ["low", "medium", "high", "urgent"],
+      length: 16,
+    })
+      .notNull()
+      .default("medium"),
+    sourceId: text("sourceId").notNull(),
+    sourceKind: varchar("sourceKind", {
+      enum: ["meeting", "call"],
+      length: 16,
+    }).notNull(),
+    status: varchar("status", {
+      enum: ["open", "done", "cancelled"],
+      length: 16,
+    })
+      .notNull()
+      .default("open"),
+    taskId: uuid("taskId").references(() => task.id, { onDelete: "set null" }),
+    updatedAt: timestamp("updatedAt", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    userId: uuid("userId")
+      .notNull()
+      .references(() => user.id),
+  },
+  (table) => [
+    uniqueIndex("InteractionCommitment_userId_key_idx").on(
+      table.userId,
+      table.key
+    ),
+    index("InteractionCommitment_followupKey_idx").on(table.followupKey),
+    index("InteractionCommitment_userId_status_idx").on(
+      table.userId,
+      table.status
+    ),
+  ]
+);
+
+export type InteractionCommitment = InferSelectModel<
+  typeof interactionCommitment
+>;
 
 // One row per item the agent has reviewed for the owner, keyed by what the item was
 // and its state (for example "task:<id>:overdue"). A check-in skips anything

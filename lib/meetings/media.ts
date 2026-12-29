@@ -7,6 +7,7 @@ import {
   type MeetingUtterance,
   meeting,
 } from "@/lib/db/schema";
+import { finalizeInteraction } from "@/lib/followups/finalize";
 import {
   downloadUrlForKind,
   extractMeetingMedia,
@@ -117,6 +118,19 @@ export async function backfillMeetingTranscript(
         updatedAt: new Date(),
       })
       .where(eq(meeting.id, meetingId));
+    if (stored.length === 0 && incoming.length > 0) {
+      const [owner] = await db
+        .select({ userId: meeting.userId })
+        .from(meeting)
+        .where(eq(meeting.id, meetingId))
+        .limit(1);
+      if (owner) {
+        await finalizeInteraction(owner.userId, {
+          id: meetingId,
+          kind: "meeting",
+        });
+      }
+    }
     return incoming;
   } catch (error) {
     rememberBackfillAttempt(meetingId);
@@ -216,11 +230,18 @@ export async function formattedMeetingTranscript(input: {
           { botName: item.botName }
         );
         if (shouldReplaceStoredTranscript(lines, incoming)) {
+          const wasEmpty = lines.length === 0;
           lines = incoming;
           await db
             .update(meeting)
             .set({ transcript: incoming, updatedAt: new Date() })
             .where(eq(meeting.id, item.id));
+          if (wasEmpty && incoming.length > 0) {
+            await finalizeInteraction(input.userId, {
+              id: item.id,
+              kind: "meeting",
+            });
+          }
         }
       }
     } catch (error) {

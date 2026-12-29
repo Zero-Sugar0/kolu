@@ -62,6 +62,23 @@ describe("autonomyFor", () => {
     );
   });
 
+  it("holds outside messages when the mission came from a meeting or call", () => {
+    assert.equal(
+      autonomyFor("send_followup", {
+        autoApprove: [],
+        holdExternalSends: true,
+      }),
+      "confirm"
+    );
+    assert.equal(
+      autonomyFor("send_outreach", {
+        autoApprove: [],
+        holdExternalSends: true,
+      }),
+      "confirm"
+    );
+  });
+
   it("always asks for payments and deletions, even when allowed", () => {
     assert.equal(
       autonomyFor("pay", { autoApprove: ["pay" as never] }),
