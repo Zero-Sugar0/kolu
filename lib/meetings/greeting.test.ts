@@ -1,10 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import {
-  firstTurnIntroduction,
-  isLegacyTemplateGreeting,
-  meetingGreeting,
-} from "./greeting";
+import { isLegacyTemplateGreeting, meetingGreeting } from "./greeting";
 
 describe("meetingGreeting", () => {
   it("introduces Yed with the owner's first name and the topic", () => {
@@ -124,20 +120,5 @@ describe("meetingGreeting", () => {
       }),
       "Hi everyone, I'm Yed, Jane's assistant."
     );
-  });
-});
-
-describe("firstTurnIntroduction", () => {
-  it("asks the agent to introduce itself once after the first spoken turn", () => {
-    const instruction = firstTurnIntroduction(
-      "Hi everyone, I'm Yed, Jane's assistant."
-    );
-    assert.match(instruction, /You have not introduced yourself yet/);
-    assert.match(
-      instruction,
-      /say exactly: 'Hi everyone, I'm Yed, Jane's assistant.'/
-    );
-    assert.match(instruction, /Introduce yourself only once/);
-    assert.match(instruction, /overrides any stay-quiet rule/);
   });
 });

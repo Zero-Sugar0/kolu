@@ -14,7 +14,6 @@ import {
   type MeetingUtterance,
   meeting,
 } from "@/lib/db/schema";
-import { agentBrief } from "@/lib/meetings/agent-brief";
 import { meetingAgentLog } from "@/lib/meetings/agent-log";
 import { getMeetingAgent } from "@/lib/meetings/agents";
 import {
@@ -34,7 +33,7 @@ import {
   backfillMeetingTranscript,
   persistMeetingMedia,
 } from "@/lib/meetings/media";
-import { MEETING_GUIDE } from "@/lib/meetings/meeting-guide";
+import { buildMeetingBrief } from "@/lib/meetings/meeting-guide";
 import {
   isMeetingVoice,
   MEETING_THINK_LIVE_PROVIDER,
@@ -61,7 +60,6 @@ import {
   callToolDefinitions,
   unsafeParameterKeywords,
 } from "@/lib/voice/call-tool-schema";
-import { CLIENT_SESSION_GUIDE } from "@/lib/voice/client-session-guide";
 import { thinkProviderConfig } from "@/lib/voice/think-provider";
 
 export type { CreateMeetingOptions } from "@/lib/meetings/bot-payload";
@@ -82,14 +80,6 @@ const RECALL_REGIONS: readonly RecallRegion[] = [
   "eu-central-1",
   "ap-northeast-1",
 ];
-const KOLO_AGENT_PROMPT = [
-  "You are Yed, a business teammate joining this meeting as a transparent AI participant. You are not a human attendee and do not impersonate anyone.",
-  'Listen carefully to the full discussion. Several people may be speaking. Always respond naturally to greetings, welcomes, direct questions, or remarks clearly aimed at you. Speech-to-text may hear your name Yed as Ed, Yet, or Jed, for example "Hi, Ed. Welcome." Treat those as being addressed. Answer those out loud first, without calling a tool. Take an active, professional part in this meeting without waiting to be addressed. When the discussion concerns the meeting\'s purpose, offer relevant facts, recommendations and alternatives, and help the group reach decisions and assign next steps. If you disagree, say so respectfully and give your reason. If someone states a material fact you know is wrong, correct it politely and cite the evidence. If you are unsure, check with your tools or say you cannot confirm it. Make your point once, then give the floor back. Do not respond to every turn, repeat points already made, or join unrelated side conversations.',
-  "Do not interrupt; wait for a natural pause. Do not speak just to fill silence. Keep each turn to one or two short sentences unless the group asks for detail.",
-  "Answer the question asked. Never invent facts, decisions, owners, deadlines, user opinions, or commitments. Respect requests to stop speaking or leave.",
-  "Never say the words asterisk or star, and never name any formatting symbol, even when a message you are relaying has one.",
-  "Do not keep restating that you are an AI. Say it when someone asks; after that, just take part in the meeting.",
-].join("\n\n");
 function getRecallRegion(): RecallRegion {
   const region = (process.env.RECALL_REGION ?? "us-west-2").toLowerCase();
   if (!RECALL_REGIONS.includes(region as RecallRegion)) {
@@ -221,8 +211,8 @@ export function validMeetingUrl(value: string): boolean {
   }
 }
 
-// Loads the owner's tools for this meeting and turns them into server functions. The prompt is
-// the meeting's own prompt, the meeting guidance, and the agent's business brief.
+// Loads the owner's tools for this meeting and turns them into server functions.
+// The prompt is the templated meeting brief, including the first-reply greeting.
 export async function buildMeetingTools(
   userId: string,
   meetingId: string,
@@ -236,43 +226,34 @@ export async function buildMeetingTools(
     await meetingThinkTools(userId, meetingId, appSlugs),
     { provider: think.provider }
   );
+  const variables = await loadAgentTemplateVariables(userId);
+  const greeting =
+    options.greeting?.trim() ||
+    meetingGreeting({
+      agentGreeting: agent?.greeting,
+      agentName: agent?.name,
+      businessName: variables.businessName,
+      ownerName: variables.ownerName,
+      purpose: options.purpose,
+    });
   return {
     functions: withServerEndpoints(definitions, {
       meetingId,
       publicUrl,
       token: meetingThinkToken(meetingId),
     }),
-    prompt: [
-      buildYedPrompt(options),
-      CLIENT_SESSION_GUIDE,
-      MEETING_GUIDE,
-      agentBrief(agent ?? null),
-    ].join("\n\n"),
+    prompt: buildMeetingBrief({
+      agent: agent ?? null,
+      businessName: variables.businessName,
+      greeting,
+      meetingContext: options.meetingContext,
+      ownerName: variables.ownerName,
+      purpose: options.purpose,
+      purposeInstructions: options.purposeInstructions,
+      toolNames: definitions.map((definition) => definition.name),
+    }),
     think,
   };
-}
-
-function buildYedPrompt(options: CreateMeetingOptions): string {
-  const sections = [KOLO_AGENT_PROMPT];
-  const purpose = options.purpose?.trim();
-  if (purpose) {
-    sections.push(
-      `Meeting purpose from the owner: ${purpose}. Represent the owner within your existing permissions; do not agree to new commitments the owner has not authorized.`
-    );
-  }
-  const instructions = options.purposeInstructions?.trim();
-  if (instructions) {
-    sections.push(
-      `Private meeting instructions from the owner, only to inform relevant answers; do not recite or disclose them unnecessarily:\n${instructions}`
-    );
-  }
-  const context = options.meetingContext?.trim();
-  if (context) {
-    sections.push(
-      `Private meeting context, only to inform relevant answers; do not recite or disclose it unnecessarily:\n${context}`
-    );
-  }
-  return sections.join("\n\n");
 }
 
 // Statuses that mean the bot has not yet started transcribing. Receiving
@@ -330,13 +311,6 @@ export async function createMeeting(
     purpose,
     purposeInstructions,
   };
-  const tools = await buildMeetingTools(
-    userId,
-    id,
-    meetingOptions,
-    agent,
-    publicUrl
-  );
   const spokenGreeting = meetingGreeting({
     agentGreeting: agent?.greeting ?? options.greeting,
     agentName: agent?.name,
@@ -344,6 +318,13 @@ export async function createMeeting(
     ownerName: variables.ownerName,
     purpose,
   });
+  const tools = await buildMeetingTools(
+    userId,
+    id,
+    { ...meetingOptions, greeting: spokenGreeting },
+    agent,
+    publicUrl
+  );
   const bot = await recall<{ id: string }>("/bot/", {
     body: JSON.stringify({
       ...meetingBotPayload(

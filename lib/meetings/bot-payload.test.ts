@@ -185,13 +185,10 @@ describe("buildCreateBotPayload", () => {
       on_bot_join: { message: string; pin: boolean };
     };
     assert.equal(media.audio.config.agent.greeting, undefined);
-    assert.match(
+    assert.equal(media.audio.config.agent.think.prompt, "prompt");
+    assert.doesNotMatch(
       media.audio.config.agent.think.prompt,
       /You have not introduced yourself yet/
-    );
-    assert.equal(
-      media.audio.config.agent.think.prompt.includes(greeting),
-      true
     );
     assert.equal(
       chat.on_bot_join.message,

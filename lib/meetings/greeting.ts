@@ -120,7 +120,3 @@ export function meetingGreeting(input: MeetingGreetingInput): string {
   }
   return intro;
 }
-
-export function firstTurnIntroduction(greeting: string): string {
-  return `You have not introduced yourself yet. After the first turn anyone speaks, whether or not they address you, say exactly: '${greeting}'. If that person asked you a direct question, answer it briefly after the introduction. Introduce yourself only once. Do not add a question to the introduction. This introduction overrides any stay-quiet rule.`;
-}

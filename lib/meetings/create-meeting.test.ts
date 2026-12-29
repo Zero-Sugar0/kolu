@@ -82,7 +82,7 @@ describe("createMeeting purpose persistence", { skip: !hasDatabase }, () => {
     assert.equal(body.output_media.audio.config.agent.greeting, undefined);
     assert.match(
       body.output_media.audio.config.agent.think.prompt,
-      /Meeting purpose from the owner: last quarter's losses/
+      /Purpose from Jane: last quarter's losses/
     );
     assert.match(
       body.output_media.audio.config.agent.think.prompt,

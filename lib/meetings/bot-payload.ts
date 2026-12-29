@@ -1,4 +1,3 @@
-import { firstTurnIntroduction } from "@/lib/meetings/greeting";
 import { resolveJoinAt } from "@/lib/meetings/join-at";
 import type { MeetingModelId, MeetingVoiceId } from "@/lib/meetings/options";
 import {
@@ -174,12 +173,9 @@ export function buildCreateBotPayload(
     }
   }
 
-  const spokenGreeting = options.greeting?.trim() ?? "";
-  const thinkPrompt = spokenGreeting
-    ? `${tools.prompt}\n\n${firstTurnIntroduction(spokenGreeting)}`
-    : tools.prompt;
   // Deepgram documents agent.greeting as optional. Omitting it keeps the agent
-  // silent until someone speaks, then the first-turn prompt introduces Yed.
+  // silent until someone speaks. The meeting brief already contains the first
+  // reply, so this payload does not append a second introduction rule.
   const outputMedia: Record<string, unknown> = {
     audio: {
       config: {
@@ -207,7 +203,7 @@ export function buildCreateBotPayload(
           },
           think: {
             functions: tools.functions,
-            prompt: thinkPrompt,
+            prompt: tools.prompt,
             provider: extras.thinkProvider,
           },
           think_live: { provider: extras.thinkLiveProvider },

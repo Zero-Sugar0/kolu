@@ -125,7 +125,7 @@ describe("calendar meeting purpose persistence", { skip: !hasDatabase }, () => {
     };
     assert.match(
       body.bot_config.output_media.audio.config.agent.think.prompt,
-      /Meeting purpose from the owner: Board sync/
+      /Purpose from Jane: Board sync/
     );
     assert.match(
       body.bot_config.output_media.audio.config.agent.think.prompt,
