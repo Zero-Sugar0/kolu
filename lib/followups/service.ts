@@ -608,6 +608,7 @@ export async function runInteractionFollowup(
           key,
           label: await interactionLabel(row.userId, source),
           link: appUrl(followupDigestPath(key)),
+          needsVerifiedEmail: recap.needsVerifiedEmail,
           plan,
           recapApprovalMode: approvalRecord?.recapApprovalMode,
           recapApprovalReason: approvalRecord?.recapApprovalReason,

@@ -196,10 +196,11 @@ function FollowupDetail({
         </section>
       ) : null}
 
-      {detail.unresolvedParticipants.length > 0 ? (
+      {detail.unresolvedParticipants.length > 0 || detail.needsVerifiedEmail ? (
         <ConfirmContact
           followupKey={detail.key}
           names={detail.unresolvedParticipants}
+          needsVerifiedEmail={detail.needsVerifiedEmail}
         />
       ) : null}
 
@@ -308,9 +309,11 @@ function FollowupDetail({
 function ConfirmContact({
   followupKey,
   names,
+  needsVerifiedEmail,
 }: {
   followupKey: string;
   names: string[];
+  needsVerifiedEmail: boolean;
 }) {
   const router = useRouter();
   const [address, setAddress] = useState("");
@@ -360,30 +363,35 @@ function ConfirmContact({
   return (
     <section className="flex flex-col gap-2">
       <h3 className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-        No verified contact
+        {needsVerifiedEmail && names.length === 0
+          ? "Email needed"
+          : "No verified contact"}
       </h3>
       <p className="text-sm">
-        {names.join(", ")} cannot be messaged until you confirm an email or
-        phone number.
+        {needsVerifiedEmail && names.length === 0
+          ? "This call contact has a phone number only. Confirm a verified email to send the recap and later chasers."
+          : `${names.join(", ")} cannot be messaged until you confirm an email or phone number.`}
       </p>
-      <label
-        className="flex flex-col gap-1 text-sm"
-        htmlFor="confirm-contact-name"
-      >
-        This address belongs to
-        <select
-          className="min-h-11 rounded-lg border border-border bg-background px-3"
-          id="confirm-contact-name"
-          onChange={onNameChange}
-          value={selectedName}
+      {names.length > 0 ? (
+        <label
+          className="flex flex-col gap-1 text-sm"
+          htmlFor="confirm-contact-name"
         >
-          {names.map((name) => (
-            <option key={name} value={name}>
-              {name}
-            </option>
-          ))}
-        </select>
-      </label>
+          This address belongs to
+          <select
+            className="min-h-11 rounded-lg border border-border bg-background px-3"
+            id="confirm-contact-name"
+            onChange={onNameChange}
+            value={selectedName}
+          >
+            {names.map((name) => (
+              <option key={name} value={name}>
+                {name}
+              </option>
+            ))}
+          </select>
+        </label>
+      ) : null}
       <label className="flex flex-col gap-1 text-sm" htmlFor="confirm-contact">
         Confirm an address
         <input
@@ -394,7 +402,9 @@ function ConfirmContact({
         />
       </label>
       <Button
-        disabled={pending || !address.trim() || !selectedName}
+        disabled={
+          pending || !address.trim() || (names.length > 0 && !selectedName)
+        }
         onClick={confirm}
         size="sm"
         type="button"

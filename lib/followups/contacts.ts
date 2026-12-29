@@ -19,6 +19,7 @@ import {
   callCounterpartyNumber,
   normalizeAddress,
   normalizeEmail,
+  phonesFromLeadProfile,
 } from "@/lib/followups/contact-rules";
 import type { FollowupSource } from "@/lib/followups/rules";
 import { followupKey } from "@/lib/followups/rules";
@@ -50,6 +51,215 @@ async function leadForEmail(userId: string, email: string) {
     )
     .limit(1);
   return lead ?? null;
+}
+
+async function leadForPhone(userId: string, phone: string) {
+  const rows = await db
+    .select({
+      company: autopilotLead.company,
+      email: autopilotLead.email,
+      id: autopilotLead.id,
+      name: autopilotLead.name,
+      profile: autopilotLead.profile,
+    })
+    .from(autopilotLead)
+    .where(eq(autopilotLead.userId, userId));
+  const matches = rows.filter((row) => {
+    const email = normalizeEmail(row.email);
+    return Boolean(email) && phonesFromLeadProfile(row.profile).includes(phone);
+  });
+  return matches.length === 1 ? (matches[0] ?? null) : null;
+}
+
+async function leadById(userId: string, leadId: string) {
+  const [lead] = await db
+    .select({
+      company: autopilotLead.company,
+      email: autopilotLead.email,
+      id: autopilotLead.id,
+      name: autopilotLead.name,
+    })
+    .from(autopilotLead)
+    .where(and(eq(autopilotLead.userId, userId), eq(autopilotLead.id, leadId)))
+    .limit(1);
+  return lead ?? null;
+}
+
+async function identifierOwner(userId: string, value: string) {
+  const [row] = await db
+    .select({ contact })
+    .from(contactIdentifier)
+    .innerJoin(contact, eq(contact.id, contactIdentifier.contactId))
+    .where(
+      and(
+        eq(contactIdentifier.userId, userId),
+        eq(contactIdentifier.value, value)
+      )
+    )
+    .limit(1);
+  return row?.contact ?? null;
+}
+
+async function addIdentifier(input: {
+  contactId: string;
+  kind: "email" | "phone";
+  userId: string;
+  value: string;
+}) {
+  await db
+    .insert(contactIdentifier)
+    .values({
+      contactId: input.contactId,
+      kind: input.kind,
+      userId: input.userId,
+      value: input.value,
+    })
+    .onConflictDoNothing();
+}
+
+async function movePhoneToContact(input: {
+  fromContactId: string;
+  phone: string;
+  toContactId: string;
+  userId: string;
+}) {
+  if (input.fromContactId === input.toContactId) {
+    return;
+  }
+  await db
+    .update(contactIdentifier)
+    .set({ contactId: input.toContactId })
+    .where(
+      and(
+        eq(contactIdentifier.userId, input.userId),
+        eq(contactIdentifier.contactId, input.fromContactId),
+        eq(contactIdentifier.value, input.phone)
+      )
+    );
+  const links = await db
+    .select()
+    .from(contactInteraction)
+    .where(
+      and(
+        eq(contactInteraction.userId, input.userId),
+        eq(contactInteraction.contactId, input.fromContactId)
+      )
+    );
+  for (const link of links) {
+    // biome-ignore lint/performance/noAwaitInLoops: each interaction link is moved onto the surviving contact
+    await db
+      .insert(contactInteraction)
+      .values({
+        contactId: input.toContactId,
+        followupKey: link.followupKey,
+        kind: link.kind,
+        occurredAt: link.occurredAt,
+        replyText: link.replyText,
+        summary: link.summary,
+        userId: input.userId,
+      })
+      .onConflictDoNothing();
+  }
+  await db
+    .delete(contactInteraction)
+    .where(
+      and(
+        eq(contactInteraction.userId, input.userId),
+        eq(contactInteraction.contactId, input.fromContactId)
+      )
+    );
+}
+
+async function attachVerifiedEmail(input: {
+  company?: string | null;
+  contactId: string;
+  email: string;
+  followupKey: string;
+  leadId?: string | null;
+  name?: string | null;
+  source: ContactSource;
+  userId: string;
+}): Promise<ResolvedContact> {
+  const owner = await identifierOwner(input.userId, input.email);
+  const targetId = owner?.id ?? input.contactId;
+  if (owner && owner.id !== input.contactId) {
+    const { phones } = await identifiersFor(input.contactId);
+    for (const phone of phones) {
+      // biome-ignore lint/performance/noAwaitInLoops: each phone moves onto the contact that already owns the email
+      await movePhoneToContact({
+        fromContactId: input.contactId,
+        phone,
+        toContactId: owner.id,
+        userId: input.userId,
+      });
+    }
+  } else {
+    await addIdentifier({
+      contactId: input.contactId,
+      kind: "email",
+      userId: input.userId,
+      value: input.email,
+    });
+  }
+  const [current] = await db
+    .select()
+    .from(contact)
+    .where(eq(contact.id, targetId))
+    .limit(1);
+  if (!current) {
+    throw new Error("Could not save the contact.");
+  }
+  const [updated] = await db
+    .update(contact)
+    .set({
+      company: input.company ?? current.company,
+      leadId: input.leadId ?? current.leadId,
+      name: input.name ?? current.name,
+      source: input.source,
+      updatedAt: new Date(),
+      verified: true,
+      verifiedAt: new Date(),
+    })
+    .where(eq(contact.id, targetId))
+    .returning();
+  await linkInteraction({
+    contactId: targetId,
+    followupKey: input.followupKey,
+    userId: input.userId,
+  });
+  return withAddresses(updated ?? current);
+}
+
+async function attachLeadEmailIfKnown(input: {
+  contact: ResolvedContact;
+  followupKey: string;
+  phone: string;
+  userId: string;
+}): Promise<ResolvedContact> {
+  if (input.contact.emails.length > 0) {
+    return input.contact;
+  }
+  const linkedLead = input.contact.leadId
+    ? await leadById(input.userId, input.contact.leadId)
+    : null;
+  const phoneLead = linkedLead
+    ? null
+    : await leadForPhone(input.userId, input.phone);
+  const lead = linkedLead ?? phoneLead;
+  const email = normalizeEmail(lead?.email);
+  if (!(lead && email)) {
+    return input.contact;
+  }
+  return attachVerifiedEmail({
+    company: lead.company,
+    contactId: input.contact.id,
+    email,
+    followupKey: input.followupKey,
+    leadId: lead.id,
+    name: input.contact.name ?? lead.name,
+    source: "existing_lead",
+    userId: input.userId,
+  });
 }
 
 async function identifiersFor(contactId: string) {
@@ -213,16 +423,32 @@ export async function confirmOwnerContact(input: {
     address.addressKind === "email"
       ? await leadForEmail(input.userId, address.addressKey)
       : null;
-  const saved = await upsertContact({
-    addressKind: address.addressKind,
-    addressValue: address.addressKey,
-    company: lead?.company ?? null,
-    followupKey: input.followupKey,
-    leadId: lead?.id ?? null,
-    name: input.name?.trim() || lead?.name || null,
-    source: lead ? "existing_lead" : "owner_confirmed",
-    userId: input.userId,
-  });
+  const linked = await listInteractionContacts(input.userId, input.followupKey);
+  const phoneOnly = linked.filter(
+    (item) => item.phones.length > 0 && item.emails.length === 0
+  );
+  const saved =
+    address.addressKind === "email" && phoneOnly.length === 1 && phoneOnly[0]
+      ? await attachVerifiedEmail({
+          company: lead?.company ?? phoneOnly[0].company,
+          contactId: phoneOnly[0].id,
+          email: address.addressKey,
+          followupKey: input.followupKey,
+          leadId: lead?.id ?? phoneOnly[0].leadId,
+          name: input.name?.trim() || phoneOnly[0].name || lead?.name || null,
+          source: lead ? "existing_lead" : "owner_confirmed",
+          userId: input.userId,
+        })
+      : await upsertContact({
+          addressKind: address.addressKind,
+          addressValue: address.addressKey,
+          company: lead?.company ?? null,
+          followupKey: input.followupKey,
+          leadId: lead?.id ?? null,
+          name: input.name?.trim() || lead?.name || null,
+          source: lead ? "existing_lead" : "owner_confirmed",
+          userId: input.userId,
+        });
   const [followup] = await db
     .select({
       unresolvedParticipants: interactionFollowup.unresolvedParticipants,
@@ -251,6 +477,11 @@ export async function confirmOwnerContact(input: {
         eq(interactionFollowup.userId, input.userId)
       )
     );
+  const { resumeFollowupAfterContact } = await import("@/lib/followups/resume");
+  await resumeFollowupAfterContact({
+    followupKey: input.followupKey,
+    userId: input.userId,
+  });
   return saved;
 }
 
@@ -280,13 +511,19 @@ export async function resolveInteractionContacts(
         })
       : null;
     if (phone) {
+      const saved = await upsertContact({
+        addressKind: "phone",
+        addressValue: phone,
+        followupKey: key,
+        name: null,
+        source: "call_number",
+        userId,
+      });
       contacts.push(
-        await upsertContact({
-          addressKind: "phone",
-          addressValue: phone,
+        await attachLeadEmailIfKnown({
+          contact: saved,
           followupKey: key,
-          name: null,
-          source: "call_number",
+          phone,
           userId,
         })
       );
@@ -347,6 +584,33 @@ export async function resolveInteractionContacts(
     }
   }
 
+  return { contacts, unresolved };
+}
+
+export async function contactsForFollowup(
+  userId: string,
+  source: FollowupSource
+): Promise<ResolvedContacts> {
+  const resolved = await resolveInteractionContacts(userId, source);
+  const linked = await listInteractionContacts(userId, followupKey(source));
+  const byId = new Map<string, ResolvedContact>();
+  for (const person of [...resolved.contacts, ...linked]) {
+    byId.set(person.id, person);
+  }
+  const contacts: ResolvedContact[] = [];
+  for (const person of byId.values()) {
+    // biome-ignore lint/performance/noAwaitInLoops: each merged contact reloads its identifiers
+    contacts.push(await withAddresses(person));
+  }
+  const unresolved = resolved.unresolved.filter((name) => {
+    const needle = name.trim().toLowerCase();
+    return !contacts.some(
+      (item) =>
+        item.name &&
+        item.name.trim().toLowerCase() === needle &&
+        item.emails.length > 0
+    );
+  });
   return { contacts, unresolved };
 }
 

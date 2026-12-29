@@ -46,6 +46,57 @@ export function callCounterpartyNumber(input: {
   );
 }
 
+const LEAD_PHONE_KEYS = [
+  "e164",
+  "mobile",
+  "phone",
+  "phoneNumber",
+  "phone_number",
+  "telephone",
+] as const;
+
+function phonesFromUnknown(value: unknown, into: Set<string>) {
+  if (typeof value === "string") {
+    const phone = normalizePhone(value);
+    if (phone) {
+      into.add(phone);
+    }
+    return;
+  }
+  if (!Array.isArray(value)) {
+    return;
+  }
+  for (const item of value) {
+    if (typeof item === "string") {
+      const phone = normalizePhone(item);
+      if (phone) {
+        into.add(phone);
+      }
+    }
+  }
+}
+
+// Reads E.164 phones stored on a lead profile. A name or a local number is
+// never turned into an address.
+export function phonesFromLeadProfile(profile: unknown): string[] {
+  if (!profile || typeof profile !== "object" || Array.isArray(profile)) {
+    return [];
+  }
+  const row = profile as Record<string, unknown>;
+  const found = new Set<string>();
+  for (const key of LEAD_PHONE_KEYS) {
+    phonesFromUnknown(row[key], found);
+  }
+  return [...found];
+}
+
+export function contactNeedsVerifiedEmail(input: {
+  emails: string[];
+  phones: string[];
+}): boolean {
+  return input.phones.length > 0 && input.emails.length === 0;
+}
+
 type CalendarAttendee = {
   email: string;
   name: string | null;

@@ -12,6 +12,8 @@ import {
   voiceCall,
 } from "@/lib/db/schema";
 import { listCommitments, saveCommitments } from "@/lib/followups/commitments";
+import { contactNeedsVerifiedEmail } from "@/lib/followups/contact-rules";
+import { listInteractionContacts } from "@/lib/followups/contacts";
 import {
   assignCommitmentKeys,
   type FollowupOutcome,
@@ -67,6 +69,7 @@ export type FollowupDetailView = FollowupRowView & {
   recapStatus: string | null;
   skipReason: string | null;
   summary: string | null;
+  needsVerifiedEmail: boolean;
   unresolvedParticipants: string[];
 };
 
@@ -391,6 +394,7 @@ export async function loadFollowupsTab(input: {
         detailLabels.get(row.key) ?? "Conversation"
       );
       const commitments = await listCommitments(input.userId, row.key);
+      const contacts = await listInteractionContacts(input.userId, row.key);
       selected = {
         ...base,
         checkNote: checkNote(row.error, base.state),
@@ -410,6 +414,9 @@ export async function loadFollowupsTab(input: {
           plan: keyed,
           started: row.startedSteps,
         }),
+        needsVerifiedEmail: contacts.some((person) =>
+          contactNeedsVerifiedEmail(person)
+        ),
         outcome: row.outcome ?? keyed?.outcome ?? null,
         recap: row.recap ?? keyed?.recap ?? null,
         recapApprovalMode: row.recapApprovalMode,
