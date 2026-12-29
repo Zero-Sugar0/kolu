@@ -80,7 +80,7 @@ export async function backfillMeetingTranscript(
 ): Promise<MeetingUtterance[] | null> {
   try {
     const [item] = await db
-      .select({ transcript: meeting.transcript })
+      .select({ botName: meeting.botName, transcript: meeting.transcript })
       .from(meeting)
       .where(eq(meeting.id, meetingId))
       .limit(1);
@@ -103,7 +103,8 @@ export async function backfillMeetingTranscript(
       return stored;
     }
     const incoming = utterancesFromRecallTranscript(
-      await downloadRecallJson(downloadUrl)
+      await downloadRecallJson(downloadUrl),
+      { botName: item.botName }
     );
     rememberBackfillAttempt(meetingId);
     if (!shouldReplaceStoredTranscript(stored, incoming)) {
@@ -211,7 +212,8 @@ export async function formattedMeetingTranscript(input: {
       });
       if (loaded?.downloadUrl) {
         const incoming = utterancesFromRecallTranscript(
-          await downloadRecallJson(loaded.downloadUrl)
+          await downloadRecallJson(loaded.downloadUrl),
+          { botName: item.botName }
         );
         if (shouldReplaceStoredTranscript(lines, incoming)) {
           lines = incoming;

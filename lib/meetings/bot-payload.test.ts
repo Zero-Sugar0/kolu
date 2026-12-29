@@ -186,8 +186,8 @@ describe("videoWebsocketUrl", () => {
   });
 });
 
-describe("bot audio is not fed back to the agent", () => {
-  it("keeps the bot's own audio out of the recording the agent listens to", () => {
+describe("bot audio is included in the recording and transcript", () => {
+  it("includes the bot's own audio so Recall can transcribe the agent", () => {
     const payload = buildCreateBotPayload(
       {
         aiModel: "openai/gpt-6-luna",
@@ -203,7 +203,14 @@ describe("bot audio is not fed back to the agent", () => {
     );
     const recording = payload.recording_config as {
       include_bot_in_recording: { audio: boolean };
+      transcript: {
+        diarization: { use_separate_streams_when_available: boolean };
+      };
     };
-    assert.equal(recording.include_bot_in_recording.audio, false);
+    assert.equal(recording.include_bot_in_recording.audio, true);
+    assert.equal(
+      recording.transcript.diarization.use_separate_streams_when_available,
+      true
+    );
   });
 });

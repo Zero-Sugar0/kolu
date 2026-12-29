@@ -112,7 +112,7 @@ The Meetings page has an Agents tab. Saved agents keep their own role, voice, ru
 
 - Incoming meeting chat is stored on the meeting, shown on the Meetings page, and available to the speaking agent through `read_meeting_chat` and the live context attached to tool results.
 - The participant roster tracks who is present, speaking, on camera, or sharing a screen. The Meetings page shows that roster. The speaking agent answers from the conversation and does not have to call a roster tool before a reply.
-- `include_bot_in_recording.audio` stays false, which is Recall's default. Setting it to true also copies the bot into `audio_mixed_raw`. Recall warns that feeding that stream back into an agent causes a feedback loop. The managed Deepgram agent receives the meeting mix from Recall; this flag controls the recording and `audio_mixed_raw`.
+- `include_bot_in_recording.audio` is true so Recall can transcribe the agent's spoken lines. Perfect diarization is already on (`use_separate_streams_when_available: true`). Recall assigns that bot speech participant id `2147483647` and a null name; live `transcript.data` events and post-meeting backfill label those lines with the meeting's `botName`. Setting the flag also copies the bot into `audio_mixed_raw`. Recall warns that feeding that stream back into an agent causes a feedback loop. Yed uses `output_media.audio.kind` `"deepgram"` and does not consume `audio_mixed_raw`. The Deepgram output-media docs say Recall sends the agent "the meeting audio mix" and do not say whether that mix includes the bot's own audio when this flag is on.
 - Function parameters sent to Deepgram keep `type`, `properties`, `required`, `description`, `enum`, and `items`. `minimum`, `maximum`, `format`, `pattern`, `propertyNames`, and an open `additionalProperties` schema are removed before the bot is created. Anthropic's strict tool schema returns HTTP 400 for `minimum`, `maximum`, `propertyNames`, and for `additionalProperties` set to anything other than `false`. Deepgram reports a failed think request as `THINK_REQUEST_FAILED` and, when every attempt fails, `FAILED_TO_THINK`, which speaks nothing. The greeting has already played, because it is `agent.greeting` and does not call the model. The tool still checks its own arguments when it runs.
 
 ## Transcript quality
@@ -129,7 +129,7 @@ The Meetings page has an Agents tab. Saved agents keep their own role, voice, ru
 
 1. Start a meeting with a Google Meet link.
 2. The card should go Joining → Live within a few seconds of the bot entering the call.
-3. Speak a sentence. The transcript line should appear with normal spacing. On Vercel, `/api/webhooks/recall` should log `[recall] webhook received` and `[recall] stored transcript line` for `transcript.data`.
+3. Speak a sentence. The transcript line should appear with normal spacing. On Vercel, `/api/webhooks/recall` should log `[recall] webhook received` and `[recall] stored transcript line` for `transcript.data`. After the agent speaks, its lines should appear live and after backfill with the meeting bot name. Confirm the Deepgram agent does not echo or interrupt itself.
 4. Type a chat message. It should appear on the Chat tab.
 5. Join with a second participant. The roster should list who is in the call.
 6. Remove the bot from the call. The card should move to Processing, then Completed.
