@@ -48,8 +48,14 @@ brain, greeting, rules, transfer number).
   expressivity 1 are fixed for now. Agents saved with an older Aura voice use
   the default voice.
 - The brain is one of the managed models Deepgram runs (default Claude Haiku
-  4.5; also GPT-4.1 mini and nano, and Gemini 2.5 Flash). Listening uses Flux
+  5.5; also GPT-4.1 mini and nano, and Gemini 2.5 Flash). Listening uses Flux
   STT with turn-taking set to end-of-turn 0.75, eager 0.55 and a 1.2 s timeout.
+  `lib/voice/think-provider.ts` omits `think.provider.temperature` for
+  `claude-haiku-5-5`, `claude-sonnet-5`, `claude-sonnet-5-5`, and `gpt-5.5`.
+  Other brains still send temperature. OpenAI `gpt-6-luna`, `gpt-6.1-terra`,
+  `gpt-5.6-luna`, and `gpt-5.6-terra` also send `reasoning_mode: "none"` so
+  function tools work. Google function schemas omit `additionalProperties`.
+  Calls, talk tests, and meetings share these helpers.
 - Transfer and end-of-call are deferred until the turn is confirmed, so a
   caller who keeps talking does not hang up by accident.
 - The prompt is built from the business description, the may and must-not

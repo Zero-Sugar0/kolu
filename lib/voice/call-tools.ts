@@ -305,9 +305,10 @@ import { runTool } from "@/lib/voice/call-tool-run";
 
 // The functions to advertise to the voice agent for this call.
 export async function callFunctions(
-  call: VoiceCall
+  call: VoiceCall,
+  provider: string
 ): Promise<CallToolDefinition[]> {
-  return callToolDefinitions(await callTools(call));
+  return callToolDefinitions(await callTools(call), { provider });
 }
 
 // Runs one function the agent asked for, using this call's tool set.

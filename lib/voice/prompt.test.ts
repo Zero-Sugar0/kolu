@@ -50,7 +50,6 @@ describe("buildCallConfig", () => {
     });
     assert.deepEqual(config.think.provider, {
       model: "claude-haiku-5-5",
-      temperature: 0.5,
       type: "anthropic",
     });
     assert.equal(
@@ -145,18 +144,47 @@ describe("buildCallConfig", () => {
     );
   });
 
-  it("sets sampling temperature for every managed brain", () => {
+  it("sets sampling temperature except for models that reject it", () => {
     const openai = buildCallConfig(
-      { ...agent, thinkModel: "gpt-6-luna", thinkProvider: "open_ai" },
+      { ...agent, thinkModel: "gpt-4o-mini", thinkProvider: "open_ai" },
       { callerNumber: "", now }
     );
     assert.equal(
       (openai.think.provider as { temperature: number }).temperature,
       0.5
     );
-    const claude = buildCallConfig(agent, { callerNumber: "", now });
+    const claude5 = buildCallConfig(agent, { callerNumber: "", now });
+    assert.equal("temperature" in claude5.think.provider, false);
+    const gpt55 = buildCallConfig(
+      { ...agent, thinkModel: "gpt-5.5", thinkProvider: "open_ai" },
+      { callerNumber: "", now }
+    );
+    assert.equal("temperature" in gpt55.think.provider, false);
+    const claude4 = buildCallConfig(
+      {
+        ...agent,
+        thinkModel: "claude-haiku-4-5",
+        thinkProvider: "anthropic",
+      },
+      { callerNumber: "", now }
+    );
     assert.equal(
-      (claude.think.provider as { temperature: number }).temperature,
+      (claude4.think.provider as { temperature: number }).temperature,
+      0.5
+    );
+  });
+
+  it("disables reasoning for OpenAI brains whose tools conflict with it", () => {
+    const openai = buildCallConfig(
+      { ...agent, thinkModel: "gpt-6-luna", thinkProvider: "open_ai" },
+      { callerNumber: "", now }
+    );
+    assert.equal(
+      (openai.think.provider as { reasoning_mode: string }).reasoning_mode,
+      "none"
+    );
+    assert.equal(
+      (openai.think.provider as { temperature: number }).temperature,
       0.5
     );
   });

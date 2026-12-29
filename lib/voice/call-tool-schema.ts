@@ -57,25 +57,44 @@ function schemaEnum(value: unknown): unknown[] | undefined {
   return items.length > 0 ? items : undefined;
 }
 
-function nonNullBranch(value: unknown): Record<string, unknown> | undefined {
+function nonNullBranch(
+  value: unknown,
+  closeObjects: boolean
+): Record<string, unknown> | undefined {
   if (!Array.isArray(value)) {
     return;
   }
   for (const branch of value) {
-    const cleaned = cleanSchemaNode(branch);
+    const cleaned = cleanSchemaNode(branch, closeObjects);
     if (cleaned?.type && cleaned.type !== "null") {
       return cleaned;
     }
   }
 }
 
-// Drops keywords a think provider rejects, and closes every object. Runtime
-// validation still uses the original Zod schema when the tool runs.
-function cleanSchemaNode(value: unknown): Record<string, unknown> | undefined {
+export type CallToolSchemaOptions = {
+  provider?: string;
+};
+
+// Google rejects additionalProperties on function parameters. Other providers
+// keep additionalProperties: false so extra keys stay closed.
+function closesAdditionalProperties(provider?: string): boolean {
+  return provider !== "google";
+}
+
+// Drops keywords a think provider rejects, and closes every object except
+// for Google. Runtime validation still uses the original Zod schema when
+// the tool runs.
+function cleanSchemaNode(
+  value: unknown,
+  closeObjects: boolean
+): Record<string, unknown> | undefined {
   if (!isRecord(value)) {
     return;
   }
-  const fromUnion = value.type ? undefined : nonNullBranch(value.anyOf);
+  const fromUnion = value.type
+    ? undefined
+    : nonNullBranch(value.anyOf, closeObjects);
   const source = fromUnion ? { ...fromUnion, ...value } : value;
   const type = schemaType(source.type) ?? (fromUnion ? undefined : "object");
   if (!type) {
@@ -90,7 +109,7 @@ function cleanSchemaNode(value: unknown): Record<string, unknown> | undefined {
     cleaned.enum = values;
   }
   if (type === "array") {
-    const items = cleanSchemaNode(source.items);
+    const items = cleanSchemaNode(source.items, closeObjects);
     if (items) {
       cleaned.items = items;
     }
@@ -102,13 +121,15 @@ function cleanSchemaNode(value: unknown): Record<string, unknown> | undefined {
   const properties: Record<string, unknown> = {};
   if (isRecord(source.properties)) {
     for (const [name, property] of Object.entries(source.properties)) {
-      const child = cleanSchemaNode(property);
+      const child = cleanSchemaNode(property, closeObjects);
       if (child) {
         properties[name] = child;
       }
     }
   }
-  cleaned.additionalProperties = false;
+  if (closeObjects) {
+    cleaned.additionalProperties = false;
+  }
   cleaned.properties = properties;
   if (Array.isArray(source.required)) {
     const required = source.required.filter(
@@ -121,31 +142,42 @@ function cleanSchemaNode(value: unknown): Record<string, unknown> | undefined {
   return cleaned;
 }
 
-function emptyParameters(): Record<string, unknown> {
-  return { additionalProperties: false, properties: {}, type: "object" };
+function emptyParameters(closeObjects: boolean): Record<string, unknown> {
+  if (closeObjects) {
+    return { additionalProperties: false, properties: {}, type: "object" };
+  }
+  return { properties: {}, type: "object" };
 }
 
 // Turns a tool's input schema into the JSON schema the voice agent needs.
 // Deepgram's function examples are an object with a properties map. A loose
 // record such as calculate becomes that empty object; the tool description
 // still tells the model which fields to send, and the tool checks them.
-export function parameterSchema(schema: unknown): Record<string, unknown> {
+export function parameterSchema(
+  schema: unknown,
+  options: CallToolSchemaOptions = {}
+): Record<string, unknown> {
+  const closeObjects = closesAdditionalProperties(options.provider);
   try {
     if (schema && typeof schema === "object" && "_zod" in schema) {
       const json = z.toJSONSchema(schema as z.ZodType);
-      const cleaned = cleanSchemaNode(json);
-      return cleaned?.type === "object" ? cleaned : emptyParameters();
+      const cleaned = cleanSchemaNode(json, closeObjects);
+      return cleaned?.type === "object"
+        ? cleaned
+        : emptyParameters(closeObjects);
     }
     if (schema && typeof schema === "object" && "jsonSchema" in schema) {
       const json = (schema as { jsonSchema: Record<string, unknown> })
         .jsonSchema;
-      const cleaned = cleanSchemaNode(json);
-      return cleaned?.type === "object" ? cleaned : emptyParameters();
+      const cleaned = cleanSchemaNode(json, closeObjects);
+      return cleaned?.type === "object"
+        ? cleaned
+        : emptyParameters(closeObjects);
     }
   } catch {
     // A schema that cannot be converted still lets the call go out with no fields.
   }
-  return emptyParameters();
+  return emptyParameters(closeObjects);
 }
 
 // Keywords a managed think request must not forward. Logged at bot create so a
@@ -194,7 +226,8 @@ export function unsafeParameterKeywords(
 
 // Every tool that has a valid name becomes a function the agent can call.
 export function callToolDefinitions(
-  tools: Record<string, unknown>
+  tools: Record<string, unknown>,
+  options: CallToolSchemaOptions = {}
 ): CallToolDefinition[] {
   return Object.entries(tools)
     .filter(([name]) => FUNCTION_NAME.test(name))
@@ -208,7 +241,7 @@ export function callToolDefinitions(
       return {
         description: description.slice(0, MAX_DESCRIPTION),
         name,
-        parameters: parameterSchema(tool.inputSchema),
+        parameters: parameterSchema(tool.inputSchema, options),
       };
     });
 }

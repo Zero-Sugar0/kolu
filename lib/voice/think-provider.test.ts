@@ -18,17 +18,69 @@ describe("thinkProviderConfig", () => {
     );
   });
 
-  it("sends temperature for Anthropic and OpenAI managed models", () => {
-    assert.equal(
+  it("omits temperature for the verified Anthropic and OpenAI models", () => {
+    for (const choice of [
+      { model: "claude-haiku-5-5", provider: "anthropic" },
+      { model: "claude-sonnet-5", provider: "anthropic" },
+      { model: "claude-sonnet-5-5", provider: "anthropic" },
+      { model: "gpt-5.5", provider: "open_ai" },
+    ]) {
+      assert.equal("temperature" in thinkProviderConfig(choice), false);
+    }
+    assert.deepEqual(
       thinkProviderConfig({
-        model: "claude-sonnet-5-5",
+        model: "claude-haiku-5-5",
         provider: "anthropic",
-      }).temperature,
-      0.5
+      }),
+      {
+        model: "claude-haiku-5-5",
+        type: "anthropic",
+      }
     );
-    assert.equal(
-      thinkProviderConfig({ model: "gpt-6-luna", provider: "open_ai" }).type,
-      "open_ai"
+    assert.deepEqual(
+      thinkProviderConfig({ model: "gpt-5.5", provider: "open_ai" }),
+      {
+        model: "gpt-5.5",
+        type: "open_ai",
+      }
+    );
+  });
+
+  it("sets reasoning_mode none for OpenAI models whose tools conflict with reasoning", () => {
+    for (const model of [
+      "gpt-6-luna",
+      "gpt-6.1-terra",
+      "gpt-5.6-luna",
+      "gpt-5.6-terra",
+    ]) {
+      assert.deepEqual(thinkProviderConfig({ model, provider: "open_ai" }), {
+        model,
+        reasoning_mode: "none",
+        temperature: 0.5,
+        type: "open_ai",
+      });
+    }
+  });
+
+  it("keeps temperature and omits reasoning_mode for other managed models", () => {
+    assert.deepEqual(
+      thinkProviderConfig({
+        model: "claude-haiku-4-5",
+        provider: "anthropic",
+      }),
+      {
+        model: "claude-haiku-4-5",
+        temperature: 0.5,
+        type: "anthropic",
+      }
+    );
+    assert.deepEqual(
+      thinkProviderConfig({ model: "gpt-4o-mini", provider: "open_ai" }),
+      {
+        model: "gpt-4o-mini",
+        temperature: 0.5,
+        type: "open_ai",
+      }
     );
   });
 });
