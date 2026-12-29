@@ -57,10 +57,7 @@ import {
   runDurableChannelTurn,
 } from "@/lib/channels/durable-turn";
 import { ACK_EMOJI, feedbackForReaction } from "@/lib/channels/feedback";
-import {
-  parseChannelLinkCommand,
-  slashCommandText,
-} from "@/lib/channels/link-code";
+import { parseChannelLinkCommand } from "@/lib/channels/link-code";
 import {
   clearReactionFeedback,
   deleteLinkedMessage,
@@ -77,6 +74,10 @@ import {
   telegramConfigured,
   whatsappConfigured,
 } from "@/lib/channels/providers";
+import {
+  inboundFromSlashCommand,
+  shouldHandleChannelInbound,
+} from "@/lib/channels/slash-inbound";
 import { singleAsteriskEmphasis } from "@/lib/channels/text-emphasis";
 import { db, saveMessages, setLastChatId } from "@/lib/db/queries";
 import { channelConnection, type DBMessage, message } from "@/lib/db/schema";
@@ -183,7 +184,7 @@ async function postPairingInstructions(
 ) {
   const command = provider === "telegram" ? "/link CODE" : "link CODE";
   await thread.post(
-    `To link this conversation, open Yed → Settings → Channels, generate a one-time code, then send \`${command}\` here. The code expires after 10 minutes and can only be used once.`
+    `To link this conversation, open Yed → Settings → Channels, generate a one-time code, then send ${command} here. The code expires after 10 minutes and can only be used once.`
   );
 }
 
@@ -226,7 +227,12 @@ async function handleChannelMessage(
 
   // In a group, only people who are already linked get a reply. Linking and the
   // pairing instructions happen in a private chat, so a group never fills with them.
-  if (!(channel?.isDM || existing)) {
+  if (
+    !shouldHandleChannelInbound({
+      existing: Boolean(existing),
+      isDM: Boolean(channel?.isDM),
+    })
+  ) {
     return;
   }
 
@@ -803,20 +809,24 @@ channelBot.onMessageDeleted(async (event) => {
 // Telegram reads a message that starts with "/" as a bot command. "/link CODE"
 // and "/start" therefore never reach onDirectMessage, and the bot stayed silent.
 // They are routed here and handled exactly like a plain message.
+//
+// Chat SDK 4.45 builds event.channel without isDM, so ChannelImpl defaults it
+// to false. Passing event.channel made handleChannelMessage drop unlinked DM
+// slash commands. thread.channel uses adapter.isDM(threadId), which is true
+// for a Telegram private chat and false for a group. The same onSlashCommand
+// handler also receives Slack slash commands, and thread.channel is correct
+// there too: Slack DM channel IDs start with D.
 for (const command of ["/link", "/start"]) {
   channelBot.onSlashCommand(command, (event) => {
     console.info("[channels] slash command received", {
       command,
       provider: getProvider(event.channel.id),
     });
-    return handleInbound(
-      channelBot.thread(event.channel.id),
-      {
-        author: event.user,
-        text: slashCommandText(event.command, event.text),
-      },
-      event.channel
+    const inbound = inboundFromSlashCommand(
+      (channelId) => channelBot.thread(channelId),
+      event
     );
+    return handleInbound(inbound.thread, inbound.incoming, inbound.channel);
   });
 }
 
