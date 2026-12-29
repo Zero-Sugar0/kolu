@@ -35,6 +35,7 @@ export type FollowupSendPayload = {
 };
 
 export type SendOutcome = {
+  accountLabel?: string | null;
   error: string | null;
   providerMessageId: string | null;
   status: "sent" | "failed" | "unknown" | "owner_task" | "sending";
@@ -417,14 +418,11 @@ async function executeMailSend(
       }
     }
   }
-  const account =
-    payload.accountId && payload.accountLabel
-      ? {
-          accountId: payload.accountId,
-          accountLabel: payload.accountLabel,
-          ok: true as const,
-        }
-      : await resolveMailSendAccount(userId, toolkit);
+  const account = await resolveAccountForApprovedSend(
+    userId,
+    toolkit,
+    payload.accountId
+  );
   if (!account.ok) {
     return {
       error: account.error,
@@ -452,9 +450,61 @@ async function executeMailSend(
     return { error, providerMessageId: null, status: "failed" };
   }
   return {
-    error: null,
+    accountLabel: account.accountLabel,
+    error: account.fellBack ? `Sent from ${account.accountLabel}.` : null,
     providerMessageId: providerMessageId(result),
     status: "sent",
+  };
+}
+
+async function connectedMailAccounts(
+  userId: string,
+  toolkit: MailToolkit
+): Promise<{ id: string; label: string }[]> {
+  if (mailAccountsForTests) {
+    return mailAccountsForTests[toolkit] ?? [];
+  }
+  return (
+    (await getConnectedAccountsByToolkit(userId).catch(() => new Map())).get(
+      toolkit
+    ) ?? []
+  );
+}
+
+async function resolveAccountForApprovedSend(
+  userId: string,
+  toolkit: MailToolkit,
+  draftedAccountId: string | null | undefined
+): Promise<
+  | {
+      accountId: string;
+      accountLabel: string;
+      fellBack: boolean;
+      ok: true;
+    }
+  | { error: string; ok: false }
+> {
+  const accounts = await connectedMailAccounts(userId, toolkit);
+  if (draftedAccountId) {
+    const drafted = accounts.find((account) => account.id === draftedAccountId);
+    if (drafted) {
+      return {
+        accountId: drafted.id,
+        accountLabel: drafted.label,
+        fellBack: false,
+        ok: true,
+      };
+    }
+  }
+  const fallback = await resolveMailSendAccount(userId, toolkit);
+  if (!fallback.ok) {
+    return fallback;
+  }
+  return {
+    ...fallback,
+    fellBack: Boolean(
+      draftedAccountId && draftedAccountId !== fallback.accountId
+    ),
   };
 }
 
@@ -519,6 +569,7 @@ export async function sendApprovedFollowup(input: {
     const outcome = await executeMailSend(input.userId, payload);
     const note = [
       outcome.status === "sent" ? "Sent." : null,
+      outcome.accountLabel ? `Account: ${outcome.accountLabel}.` : null,
       outcome.providerMessageId
         ? `Provider message id: ${outcome.providerMessageId}.`
         : null,

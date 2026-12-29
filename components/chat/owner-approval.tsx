@@ -13,12 +13,15 @@ type ApprovalStatus = {
   id: string;
   decisionNote?: string | null;
   payload?: {
+    accountLabel?: string | null;
     body?: string | null;
     channel?: string | null;
     contact?: string | null;
     draft?: string | null;
+    mailbox?: string | null;
     recipients?: { address: string; name: string | null }[];
     subject?: string | null;
+    toolName?: string | null;
   } | null;
   reason: string | null;
   status: "pending" | "approved" | "rejected";
@@ -160,6 +163,16 @@ export function OwnerApprovalCard({
       ) : null}
       {approval?.payload?.channel ? (
         <p className="text-sm">Channel: {approval.payload.channel}</p>
+      ) : null}
+      {approval?.payload?.mailbox === "gmail" ||
+      approval?.payload?.toolName === "GMAIL_SEND_EMAIL" ? (
+        <p className="text-sm">Mailbox: Gmail</p>
+      ) : approval?.payload?.mailbox === "outlook" ||
+        approval?.payload?.toolName === "OUTLOOK_SEND_EMAIL" ? (
+        <p className="text-sm">Mailbox: Outlook</p>
+      ) : null}
+      {approval?.payload?.accountLabel ? (
+        <p className="text-sm">Account: {approval.payload.accountLabel}</p>
       ) : null}
       {approval?.payload?.subject ? (
         <p className="text-sm">Subject: {approval.payload.subject}</p>

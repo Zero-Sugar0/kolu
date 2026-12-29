@@ -215,6 +215,15 @@ export async function decideMissionApproval(input: {
   // A payment or deletion queued by an event run has no mission to resume. Its
   // approval carries the call out, once, and records the result.
   if (!row.missionId && input.decision === "approved") {
+    const { saveApprovalProvenance } = await import("@/lib/followups/approval");
+    if (row.approvedBy !== "yed") {
+      await saveApprovalProvenance({
+        approvalId: row.id,
+        approvedBy: "owner",
+        mode: null,
+        reason: "Approved by the owner.",
+      });
+    }
     const outcome = await carryOutApprovedCall(row);
     if (outcome) {
       const current = await getApproval(row.id);
@@ -224,20 +233,14 @@ export async function decideMissionApproval(input: {
       await noteApprovalOutcome(row.id, note);
       return {
         ...row,
+        approvalReason:
+          row.approvedBy === "yed"
+            ? row.approvalReason
+            : "Approved by the owner.",
+        approvedBy: row.approvedBy === "yed" ? "yed" : "owner",
         carriedOut: outcome.ok,
         decisionNote: note,
       };
-    }
-  }
-  if (!row.missionId && input.decision === "approved") {
-    const { saveApprovalProvenance } = await import("@/lib/followups/approval");
-    if (row.approvedBy !== "yed") {
-      await saveApprovalProvenance({
-        approvalId: row.id,
-        approvedBy: "owner",
-        mode: null,
-        reason: "Approved by the owner.",
-      });
     }
   }
   if (!row.missionId && input.decision === "rejected") {

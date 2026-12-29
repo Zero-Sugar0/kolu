@@ -36,6 +36,7 @@ import {
   sendApprovedFollowup,
   setConnectedMailAppsForTests,
   setFollowupSendForTests,
+  setMailAccountsForTests,
   setMailToolkitForTests,
 } from "@/lib/followups/send";
 import { runInteractionFollowup } from "@/lib/followups/service";
@@ -81,6 +82,7 @@ describe("follow-through phase 2", { skip: !hasDatabase }, () => {
     setFollowupSendForTests(null);
     setMailToolkitForTests(undefined);
     setConnectedMailAppsForTests(undefined);
+    setMailAccountsForTests(undefined);
     setAppSessionExecuteForTests(null);
     setCalendarAttendeesForTests(null);
     if (!userId) {
@@ -1132,6 +1134,125 @@ describe("follow-through phase 2", { skip: !hasDatabase }, () => {
         { address: "copy@selithub.test", name: null },
         { address: "hidden@selithub.test", name: null },
       ]
+    );
+  });
+
+  it("records owner provenance when a recap is approved", async () => {
+    setFollowupSendForTests(() => ({
+      error: null,
+      providerMessageId: "owner-1",
+      status: "sent",
+    }));
+    const approval = await createApproval({
+      action: "send_followup",
+      missionId: null,
+      payload: {
+        body: "Thanks.",
+        channel: "email",
+        followupRecap: true,
+        input: { recipient_email: "ama@selithub.test" },
+        recipients: [{ address: "ama@selithub.test", name: "Ama" }],
+        sourceKey: "meeting:owner-provenance",
+        subject: "Recap",
+        toolName: "GMAIL_SEND_EMAIL",
+      },
+      reason: "Recap.",
+      summary: "Send recap",
+      userId,
+    });
+    await decideMissionApproval({
+      approvalId: approval.id,
+      decision: "approved",
+    });
+    const [stored] = await db
+      .select()
+      .from(missionApproval)
+      .where(eq(missionApproval.id, approval.id));
+    assert.equal(stored?.approvedBy, "owner");
+    assert.equal(stored?.approvalReason, "Approved by the owner.");
+  });
+
+  it("falls back to the remaining mail account when the drafted one is gone", async () => {
+    setMailToolkitForTests("gmail");
+    setFollowupSendForTests(null);
+    setMailAccountsForTests({
+      gmail: [{ id: "ca_personal", label: "Personal" }],
+    });
+    const calls: { account?: string }[] = [];
+    setAppSessionExecuteForTests((_tool, _input, options) => {
+      calls.push({ account: options?.account });
+      return Promise.resolve({
+        data: { id: "fallback-1" },
+        resultType: "completed",
+      });
+    });
+    const approval = await createApproval({
+      action: "send_followup",
+      missionId: null,
+      payload: {
+        accountId: "ca_work",
+        accountLabel: "Work",
+        body: "Thanks.",
+        channel: "email",
+        input: { recipient_email: "ama@selithub.test" },
+        mailbox: "gmail",
+        recipients: [{ address: "ama@selithub.test", name: "Ama" }],
+        sourceKey: "meeting:account-fallback",
+        subject: "Recap",
+        toolName: "GMAIL_SEND_EMAIL",
+      },
+      reason: "Recap.",
+      summary: "Send recap",
+      userId,
+    });
+    await decideApproval(approval.id, { decision: "approved" });
+    const outcome = await sendApprovedFollowup({
+      approvalId: approval.id,
+      userId,
+    });
+    assert.equal(outcome.status, "sent");
+    assert.equal(outcome.accountLabel, "Personal");
+    assert.equal(calls[0]?.account, "ca_personal");
+    assert.match(outcome.error ?? "", /Sent from Personal/);
+  });
+
+  it("fails when the drafted account is gone and no default can be chosen", async () => {
+    setMailToolkitForTests("gmail");
+    setFollowupSendForTests(null);
+    setMailAccountsForTests({
+      gmail: [
+        { id: "ca_one", label: "One" },
+        { id: "ca_two", label: "Two" },
+      ],
+    });
+    const approval = await createApproval({
+      action: "send_followup",
+      missionId: null,
+      payload: {
+        accountId: "ca_gone",
+        accountLabel: "Gone",
+        body: "Thanks.",
+        channel: "email",
+        input: { recipient_email: "ama@selithub.test" },
+        mailbox: "gmail",
+        recipients: [{ address: "ama@selithub.test", name: "Ama" }],
+        sourceKey: "meeting:account-missing",
+        subject: "Recap",
+        toolName: "GMAIL_SEND_EMAIL",
+      },
+      reason: "Recap.",
+      summary: "Send recap",
+      userId,
+    });
+    await decideApproval(approval.id, { decision: "approved" });
+    const outcome = await sendApprovedFollowup({
+      approvalId: approval.id,
+      userId,
+    });
+    assert.equal(outcome.status, "failed");
+    assert.match(
+      outcome.error ?? "",
+      /Choose which Gmail account to send from/
     );
   });
 });
