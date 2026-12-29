@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, eq, inArray, isNull, sql } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, isNotNull, isNull } from "drizzle-orm";
 import { executeAppTool } from "@/lib/ai/tools/apps";
 import { getUserEvents } from "@/lib/app-events";
 import { getConnectedToolkitSlugs } from "@/lib/apps";
@@ -16,7 +16,14 @@ import {
 } from "@/lib/db/schema";
 import { normalizeEmail, normalizePhone } from "@/lib/followups/contact-rules";
 import { refreshFollowupLoop } from "@/lib/followups/loop";
-import { connectedMailToolkit } from "@/lib/followups/send";
+import {
+  gmailReplyQuery,
+  messagesHaveReplySince,
+} from "@/lib/followups/reply-rules";
+import {
+  connectedMailToolkit,
+  resolveMailSendAccount,
+} from "@/lib/followups/send";
 import { notifyOwnerNow } from "@/lib/owner/notify";
 
 export const MAIL_REPLY_TRIGGERS = [
@@ -90,19 +97,6 @@ async function mailTriggersConnected(userId: string): Promise<boolean> {
   }
 }
 
-function gmailHasMessages(result: unknown): boolean {
-  if (!result || typeof result !== "object") {
-    return false;
-  }
-  const row = result as Record<string, unknown>;
-  const data =
-    row.data && typeof row.data === "object"
-      ? (row.data as Record<string, unknown>)
-      : row;
-  const messages = data.messages ?? data.emails ?? data.items;
-  return Array.isArray(messages) && messages.length > 0;
-}
-
 async function mailboxHasReply(input: {
   email: string;
   since: Date;
@@ -115,23 +109,37 @@ async function mailboxHasReply(input: {
   if (!toolkit) {
     return false;
   }
-  const day = input.since.toISOString().slice(0, 10).replaceAll("-", "/");
+  const account = await resolveMailSendAccount(input.userId, toolkit);
+  if (!account.ok) {
+    return false;
+  }
   try {
     if (toolkit === "gmail") {
-      // Official slug and query operators: GMAIL_FETCH_EMAILS query, max_results.
-      const result = await executeAppTool(input.userId, "GMAIL_FETCH_EMAILS", {
-        max_results: 5,
-        query: `from:${input.email} after:${day}`,
-        verbose: false,
-      });
-      return gmailHasMessages(result);
+      // Official slug: GMAIL_FETCH_EMAILS. after:YYYY/MM/DD is whole UTC days,
+      // so the query uses epoch seconds and timestamps are checked against since.
+      const result = await executeAppTool(
+        input.userId,
+        "GMAIL_FETCH_EMAILS",
+        {
+          max_results: 5,
+          query: gmailReplyQuery(input.email, input.since),
+          verbose: false,
+        },
+        { account: account.accountId }
+      );
+      return messagesHaveReplySince(result, input.since);
     }
-    // Official slug: OUTLOOK_QUERY_EMAILS. from/emailAddress/address is filterable.
-    const result = await executeAppTool(input.userId, "OUTLOOK_QUERY_EMAILS", {
-      filter: `from/emailAddress/address eq '${input.email.replaceAll("'", "''")}' and receivedDateTime ge ${input.since.toISOString()}`,
-      top: 5,
-    });
-    return gmailHasMessages(result);
+    // Official slug: OUTLOOK_QUERY_EMAILS. Graph lists messages on data.value.
+    const result = await executeAppTool(
+      input.userId,
+      "OUTLOOK_QUERY_EMAILS",
+      {
+        filter: `from/emailAddress/address eq '${input.email.replaceAll("'", "''")}' and receivedDateTime ge ${input.since.toISOString()}`,
+        top: 5,
+      },
+      { account: account.accountId }
+    );
+    return messagesHaveReplySince(result, input.since);
   } catch {
     return false;
   }
@@ -167,31 +175,24 @@ export async function recordContactReply(input: {
   if (!contactId) {
     return 0;
   }
-  const links = await db
-    .select({ followupKey: contactInteraction.followupKey })
-    .from(contactInteraction)
-    .where(
-      and(
-        eq(contactInteraction.userId, input.userId),
-        eq(contactInteraction.contactId, contactId)
-      )
-    );
-  if (links.length === 0) {
-    return 0;
-  }
-  const keys = links.map((row) => row.followupKey);
   const now = new Date();
-  await db
+  const changed = await db
     .update(interactionCommitment)
     .set({ repliedAt: now, updatedAt: now })
     .where(
       and(
         eq(interactionCommitment.userId, input.userId),
-        inArray(interactionCommitment.followupKey, keys),
+        eq(interactionCommitment.contactId, contactId),
+        eq(interactionCommitment.assigneeType, "external"),
         eq(interactionCommitment.status, "open"),
         isNull(interactionCommitment.repliedAt)
       )
-    );
+    )
+    .returning({ followupKey: interactionCommitment.followupKey });
+  if (changed.length === 0) {
+    return 0;
+  }
+  const keys = [...new Set(changed.map((row) => row.followupKey))];
   await db
     .update(interactionFollowup)
     .set({
@@ -209,7 +210,6 @@ export async function recordContactReply(input: {
   await db
     .update(contactInteraction)
     .set({
-      kind: "reply",
       replyText: input.summary.slice(0, 800),
     })
     .where(
@@ -227,7 +227,7 @@ export async function recordContactReply(input: {
     text: `A contact replied, so chasing stopped. ${input.summary.slice(0, 240)} Open Follow-ups for the thread.`,
     userId: input.userId,
   }).catch(() => undefined);
-  return keys.length;
+  return changed.length;
 }
 
 export async function handleMailTriggerReply(input: {
@@ -283,11 +283,13 @@ export async function contactHasRepliedSince(input: {
       and(
         eq(interactionCommitment.userId, input.userId),
         eq(interactionCommitment.contactId, input.contactId),
-        sql`${interactionCommitment.repliedAt} IS NOT NULL`
+        isNotNull(interactionCommitment.repliedAt),
+        gte(interactionCommitment.repliedAt, input.since)
       )
     )
+    .orderBy(desc(interactionCommitment.repliedAt))
     .limit(1);
-  if (open?.repliedAt && open.repliedAt.getTime() >= input.since.getTime()) {
+  if (open?.repliedAt) {
     return true;
   }
   const [lead] = await db
@@ -304,11 +306,14 @@ export async function contactHasRepliedSince(input: {
       .where(
         and(
           eq(autopilotTouch.userId, input.userId),
-          eq(autopilotTouch.leadId, lead.leadId)
+          eq(autopilotTouch.leadId, lead.leadId),
+          isNotNull(autopilotTouch.replyAt),
+          gte(autopilotTouch.replyAt, input.since)
         )
       )
+      .orderBy(desc(autopilotTouch.replyAt))
       .limit(1);
-    if (touch?.replyAt && touch.replyAt.getTime() >= input.since.getTime()) {
+    if (touch?.replyAt) {
       return true;
     }
   }

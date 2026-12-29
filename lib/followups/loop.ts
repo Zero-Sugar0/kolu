@@ -35,12 +35,13 @@ export async function refreshCommitmentFromLinkedWork(
   if (!row || row.status === "done" || row.status === "cancelled") {
     return;
   }
+  const linkedTaskId = row.escalationTaskId ?? row.taskId;
   const [taskRow, missionRow, approvalRow, calendarRow] = await Promise.all([
-    row.taskId
+    linkedTaskId
       ? db
           .select({ status: task.status })
           .from(task)
-          .where(and(eq(task.id, row.taskId), eq(task.userId, userId)))
+          .where(and(eq(task.id, linkedTaskId), eq(task.userId, userId)))
           .limit(1)
           .then((rows) => rows[0] ?? null)
       : Promise.resolve(null),

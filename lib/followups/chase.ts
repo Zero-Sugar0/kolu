@@ -8,6 +8,7 @@ import {
   contact,
   interactionCommitment,
   interactionFollowup,
+  missionApproval,
 } from "@/lib/db/schema";
 import {
   decideFollowupSend,
@@ -20,10 +21,12 @@ import {
   chainDelaySeconds,
   chaseDelayDays,
   chaserDraft,
-  chaseTimerKey,
+  chaseTimerIdempotencyKey,
   delaySecondsUntil,
+  escalationDelayDays,
   escalationTaskTitle,
   MAX_OUTSIDE_CHASES,
+  matchExternalContact,
   nextBusinessInstant,
   ownerReminderText,
   ownerTimeZone,
@@ -47,15 +50,27 @@ import {
   sendApprovedFollowup,
 } from "@/lib/followups/send";
 import { loadFollowupPhase3Settings } from "@/lib/followups/settings";
-import { createApproval, decideApproval } from "@/lib/missions/store";
+import {
+  createApproval,
+  decideApproval,
+  expireApproval,
+} from "@/lib/missions/store";
 import { notifyOwnerNow } from "@/lib/owner/notify";
 import { MAX_DELAY_SECONDS, scheduleTimer } from "@/lib/timers/service";
 
 type ChasePayload = {
   commitmentKey: string;
   followupKey: string;
+  hop: number;
   stage: ChaseStage;
   targetAt: string;
+};
+
+type ChaseAttempt = {
+  blocked: boolean;
+  message: string;
+  sent: boolean;
+  waiting: boolean;
 };
 
 function parsePayload(raw: string): ChasePayload | null {
@@ -67,7 +82,10 @@ function parsePayload(raw: string): ChasePayload | null {
       typeof value.stage === "string" &&
       typeof value.targetAt === "string"
     ) {
-      return value;
+      return {
+        ...value,
+        hop: typeof value.hop === "number" ? value.hop : 0,
+      };
     }
     return null;
   } catch {
@@ -77,24 +95,35 @@ function parsePayload(raw: string): ChasePayload | null {
 
 async function scheduleChaseTimer(input: {
   commitmentKey: string;
+  deferredAt?: Date;
   followupKey: string;
+  hop?: number;
+  now: Date;
   stage: ChaseStage;
   targetAt: Date;
   userId: string;
 }): Promise<void> {
-  const delaySeconds = delaySecondsUntil(input.targetAt);
+  const delaySeconds = delaySecondsUntil(input.targetAt, input.now);
   const chain = chainDelaySeconds(delaySeconds);
-  const stage = chain ? "chain" : input.stage;
-  const key = chaseTimerKey(input.followupKey, input.commitmentKey, stage);
+  const hop = input.hop ?? 0;
+  const key = chaseTimerIdempotencyKey({
+    commitmentKey: input.commitmentKey,
+    deferredAt: input.deferredAt,
+    followupKey: input.followupKey,
+    hop,
+    stage: input.stage,
+    targetAt: input.targetAt,
+  });
   const payload: ChasePayload = {
     commitmentKey: input.commitmentKey,
     followupKey: input.followupKey,
+    hop,
     stage: input.stage,
     targetAt: input.targetAt.toISOString(),
   };
   await scheduleTimer({
     delaySeconds: chain ?? Math.min(delaySeconds, MAX_DELAY_SECONDS),
-    idempotencyKey: chain ? `${key}:${input.targetAt.toISOString()}` : key,
+    idempotencyKey: key,
     kind: "followup",
     label: `Follow-up check: ${input.commitmentKey}`.slice(0, 200),
     payload: JSON.stringify(payload),
@@ -104,8 +133,10 @@ async function scheduleChaseTimer(input: {
 
 export async function scheduleCommitmentChecks(input: {
   followupKey: string;
+  now?: Date;
   userId: string;
 }): Promise<number> {
+  const now = input.now ?? new Date();
   const zone = ownerTimeZone(await getUserTimeZone(input.userId));
   const rows = await db
     .select()
@@ -123,18 +154,16 @@ export async function scheduleCommitmentChecks(input: {
   );
   let scheduled = 0;
   for (const row of rows) {
-    const matched =
-      contacts.find(
-        (person) =>
-          person.name &&
-          row.assignee &&
-          person.name.trim().toLowerCase() === row.assignee.trim().toLowerCase()
-      ) ?? (contacts.length === 1 ? contacts[0] : null);
+    const matched = matchExternalContact({
+      assignee: row.assignee,
+      assigneeType: row.assigneeType,
+      contacts,
+    });
     if (matched && !row.contactId) {
       // biome-ignore lint/performance/noAwaitInLoops: each commitment is linked then scheduled
       await db
         .update(interactionCommitment)
-        .set({ contactId: matched.id, updatedAt: new Date() })
+        .set({ contactId: matched.id, updatedAt: now })
         .where(eq(interactionCommitment.id, row.id));
     }
     if (row.dueAt) {
@@ -146,6 +175,7 @@ export async function scheduleCommitmentChecks(input: {
       await scheduleChaseTimer({
         commitmentKey: row.key,
         followupKey: input.followupKey,
+        now,
         stage: "pre_due",
         targetAt: preDue,
         userId: input.userId,
@@ -153,19 +183,17 @@ export async function scheduleCommitmentChecks(input: {
       await scheduleChaseTimer({
         commitmentKey: row.key,
         followupKey: input.followupKey,
+        now,
         stage: "on_due",
         targetAt: onDue,
         userId: input.userId,
       });
     } else {
-      const checkin = addBusinessDays(
-        new Date(),
-        UNDATED_CHECKIN_BUSINESS_DAYS,
-        zone
-      );
+      const checkin = addBusinessDays(now, UNDATED_CHECKIN_BUSINESS_DAYS, zone);
       await scheduleChaseTimer({
         commitmentKey: row.key,
         followupKey: input.followupKey,
+        now,
         stage: "undated_checkin",
         targetAt: checkin,
         userId: input.userId,
@@ -261,18 +289,106 @@ async function batchOwnerReminders(userId: string, now: Date): Promise<string> {
   return `Reminded the owner about ${due.length} open commitment(s).`;
 }
 
+async function blockChase(input: {
+  commitment: typeof interactionCommitment.$inferSelect;
+  now: Date;
+  reason: string;
+  taskId: string;
+  userId: string;
+}): Promise<ChaseAttempt> {
+  await db
+    .update(interactionCommitment)
+    .set({
+      blockedReason: input.reason.slice(0, 400),
+      chaseStage: "blocked",
+      status: "blocked",
+      taskId: input.taskId,
+      updatedAt: input.now,
+    })
+    .where(eq(interactionCommitment.id, input.commitment.id));
+  await refreshFollowupLoop(input.userId, input.commitment.followupKey);
+  return {
+    blocked: true,
+    message: input.reason,
+    sent: false,
+    waiting: false,
+  };
+}
+
+async function markChaseSent(input: {
+  commitment: typeof interactionCommitment.$inferSelect;
+  now: Date;
+  userId: string;
+}): Promise<void> {
+  const nextCount = input.commitment.chaseCount + 1;
+  await db
+    .update(interactionCommitment)
+    .set({
+      chaseCount: nextCount,
+      chaseStage: nextCount === 1 ? "chase_1" : "chase_2",
+      lastChasedAt: input.now,
+      updatedAt: input.now,
+    })
+    .where(eq(interactionCommitment.id, input.commitment.id));
+  await db
+    .update(interactionFollowup)
+    .set({ loopStage: "chasing", updatedAt: input.now })
+    .where(eq(interactionFollowup.key, input.commitment.followupKey));
+}
+
+export async function recordChaseSent(input: {
+  commitmentKey: string;
+  now?: Date;
+  userId: string;
+}): Promise<void> {
+  const now = input.now ?? new Date();
+  const commitment = await loadCommitment(input.userId, input.commitmentKey);
+  if (commitment?.status !== "open" || commitment.repliedAt) {
+    return;
+  }
+  if (commitment.chaseCount >= MAX_OUTSIDE_CHASES) {
+    return;
+  }
+  await markChaseSent({ commitment, now, userId: input.userId });
+  const refreshed = await loadCommitment(input.userId, input.commitmentKey);
+  if (!refreshed) {
+    return;
+  }
+  const settings = await loadFollowupPhase3Settings(input.userId);
+  const zone = ownerTimeZone(await getUserTimeZone(input.userId));
+  await scheduleNextChase({
+    cadence: settings.followupChaseCadence,
+    commitment: refreshed,
+    now,
+    stage: refreshed.chaseCount === 1 ? "chase_1" : "chase_2",
+    userId: input.userId,
+    zone,
+  });
+}
+
 async function chaseOutsideParty(input: {
   cadence: ChaseCadence;
   commitment: typeof interactionCommitment.$inferSelect;
   now: Date;
   userId: string;
-}): Promise<string> {
+  zone: string;
+}): Promise<ChaseAttempt> {
   const settings = await loadFollowupPhase3Settings(input.userId);
   if (!settings.followupChasersEnabled) {
-    return "Chasers are off.";
+    return {
+      blocked: false,
+      message: "Chasers are off.",
+      sent: false,
+      waiting: false,
+    };
   }
   if (input.commitment.repliedAt) {
-    return "The contact already replied.";
+    return {
+      blocked: false,
+      message: "The contact already replied.",
+      sent: false,
+      waiting: false,
+    };
   }
   const since =
     input.commitment.lastChasedAt ?? input.commitment.createdAt ?? input.now;
@@ -288,7 +404,12 @@ async function chaseOutsideParty(input: {
       summary: "A mailbox or autopilot reply arrived before the next chase.",
       userId: input.userId,
     });
-    return "Stopped: the contact replied.";
+    return {
+      blocked: false,
+      message: "Stopped: the contact replied.",
+      sent: false,
+      waiting: false,
+    };
   }
   if (input.commitment.chaseCount >= MAX_OUTSIDE_CHASES) {
     const who =
@@ -303,7 +424,7 @@ async function chaseOutsideParty(input: {
           )[0]?.name
         : null) ||
       "The contact";
-    await createTask({
+    const created = await createTask({
       description: input.commitment.description,
       idempotencyKey: `${input.commitment.key}:escalate`,
       title: escalationTaskTitle(who, input.commitment.description),
@@ -314,12 +435,18 @@ async function chaseOutsideParty(input: {
       .set({
         chaseStage: "escalate",
         escalatedAt: input.now,
+        escalationTaskId: created.task.id,
         status: "escalated",
         updatedAt: input.now,
       })
       .where(eq(interactionCommitment.id, input.commitment.id));
     await refreshFollowupLoop(input.userId, input.commitment.followupKey);
-    return "Escalated to an owner task.";
+    return {
+      blocked: false,
+      message: "Escalated to an owner task.",
+      sent: false,
+      waiting: false,
+    };
   }
 
   const contacts = await listInteractionContacts(
@@ -328,7 +455,11 @@ async function chaseOutsideParty(input: {
   );
   const person =
     contacts.find((item) => item.id === input.commitment.contactId) ??
-    (contacts.length === 1 ? contacts[0] : null);
+    matchExternalContact({
+      assignee: input.commitment.assignee,
+      assigneeType: input.commitment.assigneeType,
+      contacts,
+    });
   const email = person?.emails[0];
   const toolkit = await connectedMailToolkit(input.userId);
   const draft = chaserDraft({
@@ -337,7 +468,7 @@ async function chaseOutsideParty(input: {
     dueAt: input.commitment.dueAt,
   });
   if (!(email && toolkit && person?.verified)) {
-    await createTask({
+    const created = await createTask({
       description: draft.body,
       idempotencyKey: `${input.commitment.key}:chase-task:${input.commitment.chaseCount + 1}`,
       title:
@@ -347,7 +478,13 @@ async function chaseOutsideParty(input: {
         ),
       userId: input.userId,
     });
-    return "No verified email, so an owner task was created.";
+    return blockChase({
+      commitment: input.commitment,
+      now: input.now,
+      reason: "No verified email, so an owner task was created.",
+      taskId: created.task.id,
+      userId: input.userId,
+    });
   }
   const payload: FollowupSendPayload = {
     body: draft.body,
@@ -373,23 +510,77 @@ async function chaseOutsideParty(input: {
     userId: input.userId,
   });
   if (decision.disposition === "owner_task") {
-    await createTask({
+    const created = await createTask({
       description: `${decision.reason}\n\n${draft.body}`,
       idempotencyKey: `${input.commitment.key}:chase-limit:${input.commitment.chaseCount + 1}`,
       title: `Send this chase to ${email}`.slice(0, 200),
       userId: input.userId,
     });
-    return decision.reason;
+    return blockChase({
+      commitment: input.commitment,
+      now: input.now,
+      reason: decision.reason,
+      taskId: created.task.id,
+      userId: input.userId,
+    });
   }
+
+  if (input.commitment.approvalId) {
+    const [existing] = await db
+      .select()
+      .from(missionApproval)
+      .where(
+        and(
+          eq(missionApproval.id, input.commitment.approvalId),
+          eq(missionApproval.userId, input.userId)
+        )
+      )
+      .limit(1);
+    if (existing?.status === "pending") {
+      const expired =
+        existing.expiresAt &&
+        existing.expiresAt.getTime() <= input.now.getTime();
+      if (!expired) {
+        return {
+          blocked: false,
+          message: "Chase is waiting for approval.",
+          sent: false,
+          waiting: true,
+        };
+      }
+      await expireApproval(existing.id);
+    }
+    if (existing?.status === "sent") {
+      await markChaseSent({
+        commitment: input.commitment,
+        now: input.now,
+        userId: input.userId,
+      });
+      return {
+        blocked: false,
+        message: "Chase sent.",
+        sent: true,
+        waiting: false,
+      };
+    }
+  }
+
+  const attemptKey = input.commitment.approvalId
+    ? `${input.commitment.key}:chase:${input.commitment.chaseCount + 1}:${input.commitment.approvalId}`
+    : `${input.commitment.key}:chase:${input.commitment.chaseCount + 1}`;
   const approval = await createApproval({
     action: "send_followup",
-    idempotencyKey: `${input.commitment.key}:chase:${input.commitment.chaseCount + 1}`,
+    idempotencyKey: attemptKey,
     missionId: null,
     payload: fullPayload,
     reason: decision.reason,
     summary: `Chase ${email}: ${draft.subject}\n${draft.body}`,
     userId: input.userId,
   });
+  await db
+    .update(interactionCommitment)
+    .set({ approvalId: approval.id, updatedAt: input.now })
+    .where(eq(interactionCommitment.id, input.commitment.id));
   if (decision.allow && approval.status === "pending") {
     await decideApproval(approval.id, {
       decision: "approved",
@@ -401,38 +592,63 @@ async function chaseOutsideParty(input: {
       mode: decision.approvalMode,
       reason: decision.reason,
     });
-    await sendApprovedFollowup({
+    const outcome = await sendApprovedFollowup({
       approvalId: approval.id,
       userId: input.userId,
     });
-  } else {
-    await saveApprovalProvenance({
-      approvalId: approval.id,
-      approvedBy: "owner",
-      mode: decision.approvalMode,
-      reason: decision.reason,
+    if (outcome.status === "sent") {
+      await markChaseSent({
+        commitment: input.commitment,
+        now: input.now,
+        userId: input.userId,
+      });
+      return {
+        blocked: false,
+        message: "Chase sent.",
+        sent: true,
+        waiting: false,
+      };
+    }
+    if (outcome.status === "sending") {
+      return {
+        blocked: false,
+        message: "Chase send is still in progress.",
+        sent: false,
+        waiting: true,
+      };
+    }
+    const created = await createTask({
+      description: `${outcome.error ?? "The chase was not sent."}\n\n${draft.body}`,
+      idempotencyKey: `${input.commitment.key}:chase-send:${input.commitment.chaseCount + 1}`,
+      title: `Send this chase to ${email}`.slice(0, 200),
+      userId: input.userId,
+    });
+    return blockChase({
+      commitment: input.commitment,
+      now: input.now,
+      reason: outcome.error ?? "The chase was not sent.",
+      taskId: created.task.id,
+      userId: input.userId,
     });
   }
-  const nextCount = input.commitment.chaseCount + 1;
-  await db
-    .update(interactionCommitment)
-    .set({
-      chaseCount: nextCount,
-      chaseStage: nextCount === 1 ? "chase_1" : "chase_2",
-      lastChasedAt: input.now,
-      updatedAt: input.now,
-    })
-    .where(eq(interactionCommitment.id, input.commitment.id));
-  await db
-    .update(interactionFollowup)
-    .set({ loopStage: "chasing", updatedAt: input.now })
-    .where(eq(interactionFollowup.key, input.commitment.followupKey));
-  return decision.allow ? "Chase sent." : "Chase is waiting for approval.";
+  await saveApprovalProvenance({
+    approvalId: approval.id,
+    approvedBy: "owner",
+    mode: decision.approvalMode,
+    reason: decision.reason,
+  });
+  return {
+    blocked: false,
+    message: "Chase is waiting for approval.",
+    sent: false,
+    waiting: true,
+  };
 }
 
 async function scheduleNextChase(input: {
   cadence: ChaseCadence;
   commitment: typeof interactionCommitment.$inferSelect;
+  now: Date;
   stage: ChaseStage;
   userId: string;
   zone: string;
@@ -442,12 +658,13 @@ async function scheduleNextChase(input: {
   }
   if (input.stage === "on_due" || input.stage === "pre_due") {
     const next = nextBusinessInstant(
-      addBusinessDays(new Date(), chaseDelayDays(input.cadence, 1), input.zone),
+      addBusinessDays(input.now, chaseDelayDays(input.cadence, 1), input.zone),
       input.zone
     );
     await scheduleChaseTimer({
       commitmentKey: input.commitment.key,
       followupKey: input.commitment.followupKey,
+      now: input.now,
       stage: "chase_1",
       targetAt: next,
       userId: input.userId,
@@ -456,12 +673,13 @@ async function scheduleNextChase(input: {
   }
   if (input.stage === "chase_1") {
     const next = nextBusinessInstant(
-      addBusinessDays(new Date(), chaseDelayDays(input.cadence, 2), input.zone),
+      addBusinessDays(input.now, chaseDelayDays(input.cadence, 2), input.zone),
       input.zone
     );
     await scheduleChaseTimer({
       commitmentKey: input.commitment.key,
       followupKey: input.commitment.followupKey,
+      now: input.now,
       stage: "chase_2",
       targetAt: next,
       userId: input.userId,
@@ -469,14 +687,44 @@ async function scheduleNextChase(input: {
     return;
   }
   if (input.stage === "chase_2") {
+    const next = nextBusinessInstant(
+      addBusinessDays(
+        input.now,
+        escalationDelayDays(input.cadence),
+        input.zone
+      ),
+      input.zone
+    );
     await scheduleChaseTimer({
       commitmentKey: input.commitment.key,
       followupKey: input.commitment.followupKey,
+      now: input.now,
       stage: "escalate",
-      targetAt: nextBusinessInstant(new Date(), input.zone),
+      targetAt: next,
       userId: input.userId,
     });
   }
+}
+
+async function schedulePendingRecheck(input: {
+  commitment: typeof interactionCommitment.$inferSelect;
+  now: Date;
+  stage: ChaseStage;
+  userId: string;
+  zone: string;
+}): Promise<void> {
+  const next = nextBusinessInstant(
+    addBusinessDays(input.now, 1, input.zone),
+    input.zone
+  );
+  await scheduleChaseTimer({
+    commitmentKey: input.commitment.key,
+    followupKey: input.commitment.followupKey,
+    now: input.now,
+    stage: input.stage,
+    targetAt: next,
+    userId: input.userId,
+  });
 }
 
 export async function runFollowupTimer(
@@ -493,6 +741,8 @@ export async function runFollowupTimer(
     await scheduleChaseTimer({
       commitmentKey: payload.commitmentKey,
       followupKey: payload.followupKey,
+      hop: payload.hop + 1,
+      now,
       stage: payload.stage,
       targetAt: target,
       userId: timer.userId,
@@ -514,7 +764,10 @@ export async function runFollowupTimer(
   if (businessNow.getTime() - now.getTime() > 60_000) {
     await scheduleChaseTimer({
       commitmentKey: payload.commitmentKey,
+      deferredAt: businessNow,
       followupKey: payload.followupKey,
+      hop: payload.hop,
+      now,
       stage: payload.stage === "chain" ? "on_due" : payload.stage,
       targetAt: businessNow,
       userId: timer.userId,
@@ -530,27 +783,48 @@ export async function runFollowupTimer(
     payload.stage !== "undated_checkin"
   ) {
     if (payload.stage === "escalate") {
-      result = await chaseOutsideParty({
+      const attempt = await chaseOutsideParty({
         cadence: settings.followupChaseCadence,
         commitment: { ...latest, chaseCount: MAX_OUTSIDE_CHASES },
         now,
         userId: timer.userId,
+        zone,
       });
+      result = attempt.message;
     } else if (payload.stage === "chase_1" || payload.stage === "chase_2") {
-      result = await chaseOutsideParty({
+      const attempt = await chaseOutsideParty({
         cadence: settings.followupChaseCadence,
         commitment: latest,
         now,
         userId: timer.userId,
+        zone,
       });
+      result = attempt.message;
       const refreshed = await loadCommitment(
         timer.userId,
         payload.commitmentKey
       );
-      if (refreshed?.status === "open" && !refreshed.repliedAt) {
+      if (
+        attempt.sent &&
+        refreshed?.status === "open" &&
+        !refreshed.repliedAt
+      ) {
         await scheduleNextChase({
           cadence: settings.followupChaseCadence,
           commitment: refreshed,
+          now,
+          stage: payload.stage,
+          userId: timer.userId,
+          zone,
+        });
+      } else if (
+        attempt.waiting &&
+        refreshed?.status === "open" &&
+        !refreshed.repliedAt
+      ) {
+        await schedulePendingRecheck({
+          commitment: refreshed,
+          now,
           stage: payload.stage,
           userId: timer.userId,
           zone,
@@ -561,6 +835,7 @@ export async function runFollowupTimer(
       await scheduleNextChase({
         cadence: settings.followupChaseCadence,
         commitment: latest,
+        now,
         stage: "on_due",
         userId: timer.userId,
         zone,

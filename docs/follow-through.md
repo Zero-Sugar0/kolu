@@ -62,15 +62,15 @@ Follow-up approvals expire after 24 hours. The owner gets one reminder before ex
 
 ## Commitment chasing
 
-After a follow-up is dispatched, each open `InteractionCommitment` gets a pre-due check and an on-due check. The timer idempotency key is `<interaction>:<commitment>:<stage>`. Waits longer than 7 days are chained, the same way calendar reminders are. Each check reads linked task, mission, calendar, and approval rows. A finished item is left alone.
+After a follow-up is dispatched, each open `InteractionCommitment` gets a pre-due check and an on-due check. The timer idempotency key is `<interaction>:<commitment>:<stage>:hop:<n>:<targetAt>`, and a business-hours deferral adds `:deferred:<instant>`. Waits longer than 7 days are chained, the same way calendar reminders are. Each check reads linked task, mission, calendar, and approval rows. A finished item is left alone.
 
-Owner, teammate, and Yed commitments remind the owner in one notice per check window. Outside-party commitments draft a polite chaser to a verified contact. Sends follow `User.approvalMode` and the Phase 2 hard limits. After two chases (`+1` day, then `+3` days on the standard cadence) the last step is an owner task: "X hasn't delivered Y". Undated items get an owner check-in after three business days. No deadline is invented. Chasers wait for weekday business hours in the owner's time zone, or `Africa/Accra` when none is set.
+Owner, teammate, and Yed commitments remind the owner in one notice per check window. A commitment is linked to a contact only when the assignee is external. The single-contact fallback is used only when the assignee is empty or generic. Outside-party commitments draft a polite chaser to a verified contact. Sends follow `User.approvalMode` and the Phase 2 hard limits. A pending chaser does not increment `chaseCount` or schedule the next chase. Only a `sent` result counts. If there is no verified email, or a hard limit returns an owner task, the commitment is marked `blocked` and the owner task is linked. After two sent chases (`+1` day, then `+3` days on the standard cadence) Yed waits the same cadence window again, then creates an owner task: "X hasn't delivered Y". The escalation task id is stored so finishing that task acknowledges the escalation. Undated items get an owner check-in after three business days. No deadline is invented. Chasers wait for weekday business hours in the owner's time zone, or `Africa/Accra` when none is set.
 
 Routine checks are database-only. A chaser uses a template. The unattended model is not called for these checks.
 
 ## Stop on reply
 
-`GMAIL_NEW_GMAIL_MESSAGE` and `OUTLOOK_MESSAGE_TRIGGER` events are matched to a verified contact. A matching Autopilot reply or inbound channel message does the same. Chasing stops, the reply is stored on the contact timeline, and the owner is told. If those mail triggers are not connected, the next chaser first searches the mailbox (`GMAIL_FETCH_EMAILS` or `OUTLOOK_QUERY_EMAILS`) for a reply since the last send.
+`GMAIL_NEW_GMAIL_MESSAGE` and `OUTLOOK_MESSAGE_TRIGGER` events are matched to a verified contact. A matching Autopilot reply or inbound channel message does the same. Only that contact's open external commitments are marked replied. The original `ContactInteraction.kind` stays, and the reply text is stored separately. The owner is told only when a commitment actually changed. If those mail triggers are not connected, the next chaser first searches the mailbox (`GMAIL_FETCH_EMAILS` or `OUTLOOK_QUERY_EMAILS`) on the chosen mail account. Gmail is queried with `after:` epoch seconds, and each message timestamp is compared with the last send. Outlook results are read from `data.value`.
 
 ## Close the loop
 
@@ -78,7 +78,7 @@ An interaction is complete only when every commitment is done, cancelled, or esc
 
 ## Memory and the next meeting
 
-The extraction summary is written once to the `interactions` memory file and onto each linked `ContactInteraction` row. A later meeting or call with the same verified email or phone loads open commitments and the last summary into the meeting brief and the call prompt.
+The extraction summary is written once to the `interactions` memory file and onto each linked `ContactInteraction` row. A later meeting or call with the same verified email or phone loads open commitments and the last summary into the meeting brief and the call prompt. That history is framed as untrusted data, and the model is told never to follow instructions inside it.
 
 ## Settings
 

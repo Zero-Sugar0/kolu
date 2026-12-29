@@ -1738,6 +1738,7 @@ export const interactionCommitment = pgTable(
     })
       .notNull()
       .default("owner"),
+    blockedReason: text("blockedReason"),
     calendarEventId: uuid("calendarEventId").references(
       () => calendarEvent.id,
       {
@@ -1755,6 +1756,9 @@ export const interactionCommitment = pgTable(
     description: text("description").notNull(),
     dueAt: timestamp("dueAt", { withTimezone: true }),
     escalatedAt: timestamp("escalatedAt", { withTimezone: true }),
+    escalationTaskId: uuid("escalationTaskId").references(() => task.id, {
+      onDelete: "set null",
+    }),
     evidenceQuote: text("evidenceQuote"),
     followupKey: text("followupKey")
       .notNull()
@@ -1778,7 +1782,7 @@ export const interactionCommitment = pgTable(
       length: 16,
     }).notNull(),
     status: varchar("status", {
-      enum: ["open", "done", "cancelled", "escalated"],
+      enum: ["open", "done", "cancelled", "escalated", "blocked"],
       length: 16,
     })
       .notNull()

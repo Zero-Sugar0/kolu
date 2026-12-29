@@ -54,12 +54,20 @@ export async function handleAmdCallback(input: {
   };
   if (settings.followupVoicemailBehavior === "leave_message") {
     const script = voicemailScript(call.brief?.purpose ?? call.purpose);
-    await updateLiveCall(credentials, callSid, {
-      twiml: `<Response><Say>${escapeXml(script)}</Say><Hangup/></Response>`,
-    });
+    try {
+      await updateLiveCall(credentials, callSid, {
+        twiml: `<Response><Say>${escapeXml(script)}</Say><Hangup/></Response>`,
+      });
+    } catch {
+      // The call may already be closed. The AMD result is still stored.
+    }
     return { ok: true };
   }
-  await updateLiveCall(credentials, callSid, { status: "completed" });
+  try {
+    await updateLiveCall(credentials, callSid, { status: "completed" });
+  } catch {
+    // Hang up can fail if Twilio already closed the call. Still draft the task.
+  }
   const draft = `We called ${call.toNumber} and reached voicemail about ${call.purpose ?? "the agreed follow-up"}. Please send a short written follow-up.`;
   await createTask({
     description: draft,

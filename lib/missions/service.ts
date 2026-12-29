@@ -261,6 +261,7 @@ async function carryOutApprovedCall(row: MissionApproval): Promise<{
   const payload = row.payload as {
     body?: unknown;
     channel?: unknown;
+    commitmentKey?: unknown;
     contact?: unknown;
     draft?: unknown;
     followupRecap?: unknown;
@@ -280,6 +281,16 @@ async function carryOutApprovedCall(row: MissionApproval): Promise<{
       approvalId: row.id,
       userId: row.userId,
     });
+    if (
+      outcome.status === "sent" &&
+      typeof payload.commitmentKey === "string"
+    ) {
+      const { recordChaseSent } = await import("@/lib/followups/chase");
+      await recordChaseSent({
+        commitmentKey: payload.commitmentKey,
+        userId: row.userId,
+      });
+    }
     if (payload.followupRecap === true) {
       await markRecapFromApproval({
         approvalId: row.id,

@@ -43,6 +43,65 @@ export function chaseTimerKey(
   return `${followupKey}:${commitmentKey}:${stage}`;
 }
 
+export function chaseTimerIdempotencyKey(input: {
+  commitmentKey: string;
+  deferredAt?: Date | null;
+  followupKey: string;
+  hop: number;
+  stage: string;
+  targetAt: Date;
+}): string {
+  const base = `${chaseTimerKey(input.followupKey, input.commitmentKey, input.stage)}:hop:${input.hop}:${input.targetAt.toISOString()}`;
+  if (input.deferredAt) {
+    return `${base}:deferred:${input.deferredAt.toISOString()}`;
+  }
+  return base;
+}
+
+const GENERIC_ASSIGNEES = new Set([
+  "",
+  "client",
+  "contact",
+  "counterparty",
+  "customer",
+  "external",
+  "participant",
+  "the contact",
+  "them",
+  "they",
+]);
+
+export function isGenericAssignee(
+  assignee: string | null | undefined
+): boolean {
+  return GENERIC_ASSIGNEES.has(assignee?.trim().toLowerCase() ?? "");
+}
+
+export function matchExternalContact<
+  T extends { id: string; name: string | null },
+>(input: {
+  assignee: string | null | undefined;
+  assigneeType: string;
+  contacts: T[];
+}): T | null {
+  if (input.assigneeType !== "external") {
+    return null;
+  }
+  const named = input.contacts.find(
+    (person) =>
+      person.name &&
+      input.assignee &&
+      person.name.trim().toLowerCase() === input.assignee.trim().toLowerCase()
+  );
+  if (named) {
+    return named;
+  }
+  if (isGenericAssignee(input.assignee) && input.contacts.length === 1) {
+    return input.contacts[0] ?? null;
+  }
+  return null;
+}
+
 export function chaseDelayDays(
   cadence: ChaseCadence,
   chaseNumber: 1 | 2
@@ -51,6 +110,10 @@ export function chaseDelayDays(
     return chaseNumber === 1 ? 2 : 5;
   }
   return chaseNumber === 1 ? 1 : 3;
+}
+
+export function escalationDelayDays(cadence: ChaseCadence): number {
+  return chaseDelayDays(cadence, 2);
 }
 
 export function ownerTimeZone(value: string | null | undefined): string {
@@ -184,6 +247,9 @@ export function commitmentIsClosed(
     linked.status === "escalated"
   ) {
     return linked.status !== "escalated";
+  }
+  if (linked.status === "blocked") {
+    return linked.taskStatus === "done" || linked.taskStatus === "cancelled";
   }
   if (linked.taskStatus === "done" || linked.taskStatus === "cancelled") {
     return true;

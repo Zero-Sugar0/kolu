@@ -3,11 +3,14 @@ import { describe, it } from "node:test";
 import {
   chainDelaySeconds,
   chaseDelayDays,
+  chaseTimerIdempotencyKey,
   chaseTimerKey,
   commitmentIsClosed,
   DEFAULT_FOLLOWUP_TIME_ZONE,
+  escalationDelayDays,
   isBusinessHours,
   loopIsComplete,
+  matchExternalContact,
   nextBusinessInstant,
   ownerTimeZone,
 } from "@/lib/followups/chase-rules";
@@ -46,6 +49,75 @@ describe("chase rules", () => {
       commitmentIsClosed({ status: "open", taskStatus: "done" }),
       true
     );
+  });
+
+  it("keeps chained and deferred timer keys distinct", () => {
+    const fireAt = new Date("2026-12-29T08:00:00.000Z");
+    const first = chaseTimerIdempotencyKey({
+      commitmentKey: "meeting:abc:0",
+      followupKey: "meeting:abc",
+      hop: 0,
+      stage: "pre_due",
+      targetAt: fireAt,
+    });
+    const secondHop = chaseTimerIdempotencyKey({
+      commitmentKey: "meeting:abc:0",
+      followupKey: "meeting:abc",
+      hop: 1,
+      stage: "pre_due",
+      targetAt: fireAt,
+    });
+    const onDue = chaseTimerIdempotencyKey({
+      commitmentKey: "meeting:abc:0",
+      followupKey: "meeting:abc",
+      hop: 0,
+      stage: "on_due",
+      targetAt: fireAt,
+    });
+    const deferred = chaseTimerIdempotencyKey({
+      commitmentKey: "meeting:abc:0",
+      deferredAt: fireAt,
+      followupKey: "meeting:abc",
+      hop: 0,
+      stage: "on_due",
+      targetAt: fireAt,
+    });
+    assert.notEqual(first, secondHop);
+    assert.notEqual(first, onDue);
+    assert.notEqual(onDue, deferred);
+  });
+
+  it("links a single contact only for a generic external assignee", () => {
+    const alice = { id: "alice", name: "Alice" };
+    assert.equal(
+      matchExternalContact({
+        assignee: "Bob",
+        assigneeType: "external",
+        contacts: [alice],
+      }),
+      null
+    );
+    assert.equal(
+      matchExternalContact({
+        assignee: "Owner",
+        assigneeType: "owner",
+        contacts: [alice],
+      }),
+      null
+    );
+    assert.equal(
+      matchExternalContact({
+        assignee: "",
+        assigneeType: "external",
+        contacts: [alice],
+      })?.id,
+      "alice"
+    );
+  });
+
+  it("waits the second-chase cadence before escalation", () => {
+    assert.equal(escalationDelayDays("standard"), 3);
+    assert.equal(escalationDelayDays("relaxed"), 5);
   });
 
   it("closes the loop only when escalations are acknowledged", () => {
