@@ -233,6 +233,7 @@ export function buildCallConfig(
     brief?: VoiceBrief | null;
     callerNumber: string;
     direction?: "inbound" | "outbound";
+    followupContext?: string | null;
     now: Date;
     timeZone?: string;
   }
@@ -269,9 +270,16 @@ export function buildCallConfig(
       },
     },
     think: {
-      prompt: call.brief
-        ? `${buildPrompt(agent, call)}\n\n${renderBriefSection(call.brief)}`
-        : buildPrompt(agent, call),
+      prompt: [
+        call.brief
+          ? `${buildPrompt(agent, call)}\n\n${renderBriefSection(call.brief)}`
+          : buildPrompt(agent, call),
+        call.followupContext?.trim()
+          ? `Prior contact history (do not invent beyond this):\n${call.followupContext.trim().slice(0, 900)}`
+          : null,
+      ]
+        .filter(Boolean)
+        .join("\n\n"),
       provider,
     },
     thinkLive: {

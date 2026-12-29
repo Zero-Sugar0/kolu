@@ -338,14 +338,23 @@ export function listTimers({
     "scheduled",
     "firing",
   ]);
-  // Arm timers are internal calendar steps, so they are not listed as timers.
+  // Arm timers and follow-up checks are internal steps, so they are not listed.
   return db
     .select()
     .from(agentTimer)
     .where(
       includeFinished
-        ? and(eq(agentTimer.userId, userId), ne(agentTimer.kind, "arm"))
-        : and(eq(agentTimer.userId, userId), active, ne(agentTimer.kind, "arm"))
+        ? and(
+            eq(agentTimer.userId, userId),
+            ne(agentTimer.kind, "arm"),
+            ne(agentTimer.kind, "followup")
+          )
+        : and(
+            eq(agentTimer.userId, userId),
+            active,
+            ne(agentTimer.kind, "arm"),
+            ne(agentTimer.kind, "followup")
+          )
     )
     .orderBy(asc(agentTimer.fireAt))
     .limit(100);

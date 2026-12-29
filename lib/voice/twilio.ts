@@ -212,20 +212,35 @@ export async function releaseNumber(
 
 export async function placeCall(
   account: TwilioCredentials,
-  call: { from: string; statusCallback: string; to: string; url: string }
+  call: {
+    amdCallback?: string;
+    from: string;
+    statusCallback: string;
+    to: string;
+    url: string;
+  }
 ): Promise<string> {
+  const form = new URLSearchParams({
+    From: call.from,
+    Method: "POST",
+    StatusCallback: call.statusCallback,
+    StatusCallbackMethod: "POST",
+    To: call.to,
+    Url: call.url,
+  });
+  // Official AMD parameters: MachineDetection, AsyncAmd, AsyncAmdStatusCallback.
+  // DetectMessageEnd waits for the greeting to finish so a scripted message can play.
+  if (call.amdCallback) {
+    form.set("MachineDetection", "DetectMessageEnd");
+    form.set("AsyncAmd", "true");
+    form.set("AsyncAmdStatusCallback", call.amdCallback);
+    form.set("AsyncAmdStatusCallbackMethod", "POST");
+  }
   const created = await twilioRequest<{ sid: string }>(
     account,
     `${API}/Accounts/${account.accountSid}/Calls.json`,
     {
-      form: new URLSearchParams({
-        From: call.from,
-        Method: "POST",
-        StatusCallback: call.statusCallback,
-        StatusCallbackMethod: "POST",
-        To: call.to,
-        Url: call.url,
-      }),
+      form,
       method: "POST",
     }
   );
@@ -233,6 +248,27 @@ export async function placeCall(
     throw new Error("Twilio did not return the call");
   }
   return created.sid;
+}
+
+// Updates a live call. Status=completed hangs up. Twiml replaces the current
+// instructions, for example to leave a short voicemail and hang up.
+export async function updateLiveCall(
+  account: TwilioCredentials,
+  callSid: string,
+  update: { status?: "completed"; twiml?: string }
+): Promise<void> {
+  const form = new URLSearchParams();
+  if (update.status) {
+    form.set("Status", update.status);
+  }
+  if (update.twiml) {
+    form.set("Twiml", update.twiml);
+  }
+  await twilioRequest(
+    account,
+    `${API}/Accounts/${account.accountSid}/Calls/${callSid}.json`,
+    { form, method: "POST" }
+  );
 }
 
 // The monthly price Twilio charges for a number, in cents. Cached per country

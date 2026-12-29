@@ -19,6 +19,8 @@ export function followupDigestText(input: {
   recapApprovalMode?: string | null;
   recapApprovalReason?: string | null;
   recapApprovedBy?: string | null;
+  lastReplySummary?: string | null;
+  loopStage?: string | null;
   recapStatus?: string | null;
   summary: string | null;
   unresolved?: string[];
@@ -54,6 +56,8 @@ export function followupDigestText(input: {
     input.unresolved && input.unresolved.length > 0
       ? `No verified contact: ${input.unresolved.join(", ")}. Confirm an address in Follow-ups before anyone is messaged.`
       : null,
+    input.loopStage ? `Stage: ${input.loopStage.replaceAll("_", " ")}.` : null,
+    input.lastReplySummary ? `Reply: ${input.lastReplySummary}` : null,
     input.reason,
     `Open Follow-ups: ${input.link}`,
   ].filter((line): line is string => Boolean(line?.trim()));

@@ -27,6 +27,7 @@ import { postToOwnerChannel } from "@/lib/channels/owner-notify";
 import { saveMessages } from "@/lib/db/queries";
 import type { AgentTimer } from "@/lib/db/schema";
 import { withRoutedSkill } from "@/lib/decisions/skill-router";
+import { runFollowupTimer } from "@/lib/followups/chase";
 import { gateBackgroundTools } from "@/lib/policy/gate";
 import { verifyQStashAppRouter } from "@/lib/qstash/verify";
 import { alertOwnerFailure } from "@/lib/recovery/alerts";
@@ -204,6 +205,22 @@ async function handler(request: Request) {
         timerId: timer.id,
       });
       return Response.json({ error: "arm failed" }, { status: 500 });
+    }
+  }
+
+  if (timer.kind === "followup") {
+    const claimed = await claimTimer(timer.id);
+    if (!claimed) {
+      return Response.json({ skipped: "already handled" });
+    }
+    try {
+      const result = await runFollowupTimer(claimed);
+      await finishTimer(timer.id, { result, status: "done" });
+      return Response.json({ ok: true, result });
+    } catch (error) {
+      const message =
+        error instanceof Error ? error.message : "The follow-up check failed.";
+      return failTimer(claimed, message, false);
     }
   }
 

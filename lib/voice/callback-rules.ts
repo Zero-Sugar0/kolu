@@ -64,9 +64,32 @@ export function callbackBrief(purpose: string, callbackTries = 0) {
   return {
     callbackTries,
     endWhen: "",
-    mustCollect: [],
-    mustNotSay: [],
-    mustSay: [],
+    mustCollect: [] as string[],
+    mustNotSay: [] as string[],
+    mustSay: [] as string[],
     purpose: purpose.slice(0, 300),
+  };
+}
+
+export function preserveCallbackBrief(
+  brief: {
+    appSlugs?: string[];
+    callbackTries?: number;
+    endWhen?: string;
+    mustCollect?: string[];
+    mustNotSay?: string[];
+    mustSay?: string[];
+    purpose: string;
+  },
+  callbackTries = 0
+) {
+  return {
+    appSlugs: brief.appSlugs,
+    callbackTries,
+    endWhen: brief.endWhen ?? "",
+    mustCollect: brief.mustCollect ?? [],
+    mustNotSay: brief.mustNotSay ?? [],
+    mustSay: brief.mustSay ?? [],
+    purpose: brief.purpose.slice(0, 300),
   };
 }

@@ -47,6 +47,7 @@ export type FollowupRowView = {
   itemsTotal: number;
   key: string;
   label: string;
+  loopStage: string | null;
   state: FollowupState;
   stateLabel: string;
   updatedAt: string;
@@ -304,6 +305,7 @@ async function rowView(
     createdAt: Date;
     error: string | null;
     key: string;
+    loopStage?: string | null;
     plan: unknown;
     startedSteps: number[];
     status: string;
@@ -328,6 +330,7 @@ async function rowView(
     itemsTotal: items.length,
     key: row.key,
     label,
+    loopStage: row.loopStage ?? null,
     state,
     stateLabel: FOLLOWUP_STATE_LABEL[state],
     updatedAt: row.updatedAt.toISOString(),

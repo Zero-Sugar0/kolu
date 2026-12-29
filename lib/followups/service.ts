@@ -5,6 +5,7 @@ import { and, eq, lt, or, sql } from "drizzle-orm";
 import { appUrl } from "@/lib/auth/app-url";
 import { db } from "@/lib/db/queries";
 import { interactionFollowup, meeting, voiceCall } from "@/lib/db/schema";
+import { scheduleCommitmentChecks } from "@/lib/followups/chase";
 import { saveCommitments } from "@/lib/followups/commitments";
 import {
   digestFromPlan,
@@ -26,6 +27,8 @@ import {
   transcriptSettling,
   unconfirmedSteps,
 } from "@/lib/followups/lease";
+import { refreshFollowupLoop } from "@/lib/followups/loop";
+import { writeInteractionMemory } from "@/lib/followups/memory-note";
 import {
   assignCommitmentKeys,
   type FollowupPlan,
@@ -336,6 +339,7 @@ async function readInteractionState(
       purpose: voiceCall.purpose,
       status: voiceCall.status,
       transcript: voiceCall.transcript,
+      voicemail: voiceCall.voicemail,
     })
     .from(voiceCall)
     .where(and(eq(voiceCall.id, source.id), eq(voiceCall.userId, userId)))
@@ -358,6 +362,7 @@ async function readInteractionState(
       messageCount: conversationCount(row.messages),
       status: row.status,
       transcript: row.transcript,
+      voicemail: row.voicemail,
     }),
     endedAt: row.endedAt,
     lastChangedAt: null,
@@ -625,6 +630,16 @@ export async function runInteractionFollowup(
         ? `Could not confirm ${unconfirmed.size} step(s) from an earlier run. Please check them.`
         : null
     );
+    await writeInteractionMemory({
+      followupKey: key,
+      plan,
+      userId: row.userId,
+    }).catch(() => undefined);
+    await scheduleCommitmentChecks({
+      followupKey: key,
+      userId: row.userId,
+    }).catch(() => undefined);
+    await refreshFollowupLoop(row.userId, key).catch(() => undefined);
     return "done";
   } catch (error) {
     const exhausted = row.attempts >= MAX_FOLLOWUP_ATTEMPTS;

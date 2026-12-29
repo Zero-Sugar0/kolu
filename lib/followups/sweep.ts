@@ -131,6 +131,7 @@ async function queueMissingFollowups(now: Date): Promise<number> {
       status: voiceCall.status,
       transcript: voiceCall.transcript,
       userId: voiceCall.userId,
+      voicemail: voiceCall.voicemail,
     })
     .from(voiceCall)
     .where(
@@ -179,13 +180,15 @@ async function queueMissingFollowups(now: Date): Promise<number> {
   for (const row of calls) {
     const key = followupKey({ id: row.id, kind: "call" });
     const due =
-      row.status === "completed" ||
-      callHasConversation({
-        durationSeconds: row.durationSeconds ?? 0,
-        messageCount: conversationCount(row.messages),
-        status: row.status,
-        transcript: row.transcript,
-      });
+      !row.voicemail &&
+      (row.status === "completed" ||
+        callHasConversation({
+          durationSeconds: row.durationSeconds ?? 0,
+          messageCount: conversationCount(row.messages),
+          status: row.status,
+          transcript: row.transcript,
+          voicemail: row.voicemail,
+        }));
     if (interactionNeedsSweep({ due, hasFollowup: false, key })) {
       // biome-ignore lint/performance/noAwaitInLoops: each missing follow-up is queued once
       await finalizeInteraction(row.userId, { id: row.id, kind: "call" });

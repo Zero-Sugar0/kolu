@@ -11,9 +11,7 @@ import { isTerminal, mapTwilioStatus } from "@/lib/voice/call-status";
 import { scheduleCallbackCall } from "@/lib/voice/callback";
 import {
   E164_PATTERN,
-  MAX_NO_ANSWER_TRIES,
   MISSED_CALL_DELAY_MINUTES,
-  NO_ANSWER_WAIT_MINUTES,
 } from "@/lib/voice/callback-rules";
 import { recordCallMinutes } from "@/lib/voice/charge";
 import { decryptSecret } from "@/lib/voice/crypto";
@@ -21,6 +19,7 @@ import { connectedSeconds, voiceMinutes } from "@/lib/voice/minutes";
 import { notifyOwner } from "@/lib/voice/notify";
 import { dispatchWaitingQuietly } from "@/lib/voice/queue";
 import { isMissedInbound } from "@/lib/voice/queue-rules";
+import { retryUnansweredOutbound } from "@/lib/voice/retry";
 import {
   applyCallStatus,
   claimCallDuration,
@@ -44,28 +43,7 @@ async function followUpUnanswered(
     return;
   }
   if (call.direction === "outbound" && call.toNumber) {
-    const tries = call.brief?.callbackTries;
-    if (tries === undefined) {
-      return;
-    }
-    if (tries + 1 < MAX_NO_ANSWER_TRIES) {
-      await scheduleCallbackCall({
-        agentId: call.agentId,
-        callbackTries: tries + 1,
-        delayMinutes: NO_ANSWER_WAIT_MINUTES,
-        idempotencyKey: `retry:${call.id}`,
-        label: `Retry call: ${call.purpose ?? "follow-up"}`.slice(0, 200),
-        numberId: call.phoneNumberId,
-        purpose: call.brief?.purpose ?? call.purpose ?? "Follow-up call",
-        to: call.toNumber,
-        userId: call.userId,
-      });
-      return;
-    }
-    await notifyOwner(
-      call.userId,
-      `Stopped calling ${call.toNumber} after ${MAX_NO_ANSWER_TRIES} unanswered tries${call.purpose ? ` (${call.purpose})` : ""}. Open Calls to follow up.`
-    );
+    await retryUnansweredOutbound(call, status);
     return;
   }
   if (
@@ -145,6 +123,7 @@ export async function handleStatusCallback(input: {
       messageCount: conversationCount(latest.messages),
       status: latestStatus,
       transcript: latest.transcript,
+      voicemail: latest.voicemail,
     })
   ) {
     await finalizeInteraction(call.userId, { id: call.id, kind: "call" });
@@ -172,6 +151,7 @@ export async function handleStatusCallback(input: {
       messageCount: conversationCount(latest.messages),
       status: latestStatus,
       transcript: latest.transcript,
+      voicemail: latest.voicemail,
     })
   ) {
     await notifyOwner(

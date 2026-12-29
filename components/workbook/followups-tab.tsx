@@ -92,6 +92,7 @@ function FollowupRow({
               · {row.itemsDone} of {row.itemsTotal} done
             </span>
           ) : null}
+          {row.loopStage ? <span>· {row.loopStage}</span> : null}
         </div>
       </Link>
     </li>

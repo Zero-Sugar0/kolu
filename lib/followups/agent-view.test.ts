@@ -9,6 +9,7 @@ const row = {
   itemsTotal: 3,
   key: "meeting:abc",
   label: "Meeting",
+  loopStage: null,
   state: "working" as const,
   stateLabel: "Working on it",
   updatedAt: "2026-12-10T10:05:00.000Z",

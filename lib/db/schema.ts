@@ -34,6 +34,28 @@ export const user = pgTable("User", {
   deletionRequestedAt: timestamp("deletionRequestedAt", { withTimezone: true }),
   email: varchar("email", { length: 64 }).notNull(),
   emailVerified: boolean("emailVerified").notNull().default(false),
+  // Owner-enabled retries for unanswered, busy, or failed outbound calls.
+  followupCallRetriesEnabled: boolean("followupCallRetriesEnabled")
+    .notNull()
+    .default(false),
+  // Chase cadence for open commitments: standard (+1 day, +3 days) or relaxed.
+  followupChaseCadence: varchar("followupChaseCadence", {
+    enum: ["standard", "relaxed"],
+    length: 16,
+  })
+    .notNull()
+    .default("standard"),
+  // When true, Yed chases outside-party commitments. Sends still follow approvalMode.
+  followupChasersEnabled: boolean("followupChasersEnabled")
+    .notNull()
+    .default(true),
+  // hangup_draft: hang up and draft a text follow-up. leave_message: leave a short script.
+  followupVoicemailBehavior: varchar("followupVoicemailBehavior", {
+    enum: ["hangup_draft", "leave_message"],
+    length: 24,
+  })
+    .notNull()
+    .default("hangup_draft"),
   id: uuid("id").primaryKey().notNull().defaultRandom(),
   // The chat the user last sent a message in. Proactive results are posted
   // here, so they appear where the user was working.
@@ -444,7 +466,9 @@ export const agentTimer = pgTable(
     firedAt: timestamp("firedAt", { withTimezone: true }),
     id: uuid("id").primaryKey().notNull().defaultRandom(),
     idempotencyKey: text("idempotencyKey"),
-    kind: varchar("kind", { enum: ["reminder", "check", "arm", "call"] })
+    kind: varchar("kind", {
+      enum: ["reminder", "check", "arm", "call", "followup"],
+    })
       .notNull()
       .default("reminder"),
     label: text("label").notNull(),
@@ -1309,6 +1333,8 @@ export const voiceCall = pgTable(
     agentId: uuid("agentId").references(() => voiceAgent.id, {
       onDelete: "set null",
     }),
+    // Twilio AMD AnsweredBy, when detection ran.
+    answeredBy: varchar("answeredBy", { length: 32 }),
     // For outbound calls: the structured brief the owner approved, and its purpose.
     brief: json("brief").$type<VoiceBrief | null>(),
     // Set once the voice bridge takes the call for its media stream. Single use.
@@ -1330,6 +1356,8 @@ export const voiceCall = pgTable(
       onDelete: "set null",
     }),
     purpose: varchar("purpose", { length: 300 }),
+    retryCount: integer("retryCount").notNull().default(0),
+    retryOfId: uuid("retryOfId"),
     startedAt: timestamp("startedAt", { withTimezone: true })
       .notNull()
       .defaultNow(),
@@ -1352,6 +1380,7 @@ export const voiceCall = pgTable(
     userId: uuid("userId")
       .notNull()
       .references(() => user.id, { onDelete: "cascade" }),
+    voicemail: boolean("voicemail").notNull().default(false),
   },
   (table) => [
     index("VoiceCall_userId_startedAt_idx").on(table.userId, table.startedAt),
@@ -1634,9 +1663,18 @@ export const interactionFollowup = pgTable(
     deferrals: integer("deferrals").notNull().default(0),
     error: text("error"),
     key: text("key").primaryKey(),
+    lastReplyAt: timestamp("lastReplyAt", { withTimezone: true }),
+    lastReplySummary: text("lastReplySummary"),
     // Last time the hourly sweep inspected this row for a missing transcript.
     // Separate from updatedAt so a waiting row can still look stuck.
     lastSweptAt: timestamp("lastSweptAt", { withTimezone: true }),
+    loopStage: varchar("loopStage", {
+      enum: ["extracted", "dispatched", "sent", "chasing", "replied", "done"],
+      length: 16,
+    }),
+    memoryNoteWrittenAt: timestamp("memoryNoteWrittenAt", {
+      withTimezone: true,
+    }),
     // Goal result for this interaction. Null until the plan is made.
     outcome: json("outcome").$type<FollowupOutcome | null>(),
     // The agent's plan, saved before anything runs, so a retry uses the same plan.
@@ -1689,6 +1727,7 @@ export const interactionFollowup = pgTable(
 export const interactionCommitment = pgTable(
   "InteractionCommitment",
   {
+    acknowledgedAt: timestamp("acknowledgedAt", { withTimezone: true }),
     approvalId: uuid("approvalId").references(() => missionApproval.id, {
       onDelete: "set null",
     }),
@@ -1706,11 +1745,16 @@ export const interactionCommitment = pgTable(
       }
     ),
     chaseCount: integer("chaseCount").notNull().default(0),
+    chaseStage: varchar("chaseStage", { length: 24 }),
+    contactId: uuid("contactId").references(() => contact.id, {
+      onDelete: "set null",
+    }),
     createdAt: timestamp("createdAt", { withTimezone: true })
       .notNull()
       .defaultNow(),
     description: text("description").notNull(),
     dueAt: timestamp("dueAt", { withTimezone: true }),
+    escalatedAt: timestamp("escalatedAt", { withTimezone: true }),
     evidenceQuote: text("evidenceQuote"),
     followupKey: text("followupKey")
       .notNull()
@@ -1727,13 +1771,14 @@ export const interactionCommitment = pgTable(
     })
       .notNull()
       .default("medium"),
+    repliedAt: timestamp("repliedAt", { withTimezone: true }),
     sourceId: text("sourceId").notNull(),
     sourceKind: varchar("sourceKind", {
       enum: ["meeting", "call"],
       length: 16,
     }).notNull(),
     status: varchar("status", {
-      enum: ["open", "done", "cancelled"],
+      enum: ["open", "done", "cancelled", "escalated"],
       length: 16,
     })
       .notNull()
@@ -1850,6 +1895,17 @@ export const contactInteraction = pgTable(
     followupKey: text("followupKey")
       .notNull()
       .references(() => interactionFollowup.key, { onDelete: "cascade" }),
+    kind: varchar("kind", {
+      enum: ["meeting", "call", "reply", "chase"],
+      length: 16,
+    })
+      .notNull()
+      .default("meeting"),
+    occurredAt: timestamp("occurredAt", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    replyText: text("replyText"),
+    summary: text("summary"),
     userId: uuid("userId")
       .notNull()
       .references(() => user.id, { onDelete: "cascade" }),
@@ -1860,6 +1916,10 @@ export const contactInteraction = pgTable(
       table.followupKey
     ),
     index("ContactInteraction_followupKey_idx").on(table.followupKey),
+    index("ContactInteraction_contactId_occurredAt_idx").on(
+      table.contactId,
+      table.occurredAt
+    ),
   ]
 );
 

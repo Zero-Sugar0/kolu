@@ -293,6 +293,7 @@ export async function placeCall(
   try {
     const account = await ensureVoiceAccount(userId);
     const sid = await placeTwilioCall(account, {
+      amdCallback: `${appBaseUrl()}/api/voice/amd`,
       from: number.e164,
       statusCallback: `${appBaseUrl()}/api/voice/status`,
       to: input.to,

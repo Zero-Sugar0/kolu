@@ -103,9 +103,14 @@ After a completed call with conversation, the shared follow-up pipeline runs eve
 - Call summaries. The transcript and messages are stored, not summarised.
 - App tools on calls (email, calendar). Calls only take messages and transfer.
 - Deleting an agent.
-- Voicemail and retries.
 - Live tests against Twilio and Deepgram. The bridge's Twilio signature check
   matches Twilio's documented sample, but no call has been placed yet.
+
+## Retries and voicemail
+
+Outbound retries are off until the owner turns them on. When they are on, an unanswered, busy, or failed outbound call is retried with the original brief, including `mustSay` and `mustCollect`. The per-callee daily cap schedules the next try for the next day instead of dropping it. After the retry limit, Yed creates an owner callback task with the brief and history.
+
+Outbound calls request Twilio answering-machine detection with `MachineDetection=DetectMessageEnd`, `AsyncAmd=true`, and `AsyncAmdStatusCallback` at `/api/voice/amd`. A machine answer is marked voicemail and is not treated as a conversation. The owner can hang up and draft a written follow-up, or leave a short scripted message.
 
 ## Limits
 

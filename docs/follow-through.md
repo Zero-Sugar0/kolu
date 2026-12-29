@@ -52,7 +52,7 @@ The same extraction call also drafts one plain recap for participants. Private o
 
 Contacts are one person per business. Emails are stored lowercased and phones as E.164 on `ContactIdentifier`, so a later CRM can keep the same person row. They come only from the call's actual number, calendar attendees, an existing lead email, or the owner confirming an address. A matching autopilot lead is linked on `Contact.leadId` and is not copied. A name alone is never turned into an address. Unresolved participants appear in the digest and on Follow-ups as "no verified contact". When several names are unresolved, the owner picks which name the confirmed address belongs to.
 
-Approvals store the recipients, channel, exact subject and body, source key, chosen mailbox, and the Composio tool that will send. `session.tools()` only returns meta-tools, so the send runs through `session.execute` (`GMAIL_SEND_EMAIL` or `OUTLOOK_SEND_EMAIL`) with app-call metering and write verification. `GMAIL_SEND_EMAIL` uses `recipient_email`, `subject`, and `body`. `OUTLOOK_SEND_EMAIL` uses `to`, `subject`, and `body`. If both mail apps are connected, Settings stores the owner's mailbox preference (Gmail by default) and the approval card shows that mailbox. If the chosen mailbox is disconnected at send time, the send fails and becomes an owner task; Yed does not switch sender. When a mail app has more than one connected account, the send names the owner's chosen account (`session.execute(..., { account })`). If the account saved on the approval is disconnected before send, Yed falls back to the owner's current default or the only remaining account and records that account on the result. If no account can be chosen, the send fails with "Choose which Gmail/Outlook account to send from". The in-chat approval card shows the mailbox and account. Recipients come only from verified contacts: a matching verified address, or a name that matches exactly one verified contact. The send is claimed with `claimApprovalForSend` so it cannot go twice. A second caller that finds the row already `sending` leaves it alone. The hourly sweep marks a stale `sending` row unknown after ten minutes. An unknown result is not retried.
+Approvals store the recipients, channel, exact subject and body, source key, chosen mailbox, and the Composio tool that will send. `session.tools()` only returns meta-tools, so the send runs through `session.execute` (`GMAIL_SEND_EMAIL` or `OUTLOOK_SEND_EMAIL`) with app-call metering and write verification. `GMAIL_SEND_EMAIL` uses `recipient_email`, `subject`, and `body`. `OUTLOOK_SEND_EMAIL` uses `to`, `subject`, and `body`. If both mail apps are connected, Settings stores the owner's mailbox preference (Gmail by default) and the approval card shows that mailbox. If the chosen mailbox is disconnected at send time, the send fails and becomes an owner task; Yed does not switch sender. When a mail app has more than one connected account, the send names the owner's chosen account (`session.execute(..., { account })`). If the account saved on the approval is disconnected before send, Yed falls back to the owner's current default or the only remaining account, records that account on the result, and updates the stored approval so the chat and channel cards show the account actually used. If no account can be chosen, the send fails with "Choose which Gmail/Outlook account to send from". The in-chat approval card shows the mailbox and account. Recipients come only from verified contacts: a matching verified address, or a name that matches exactly one verified contact. The send is claimed with `claimApprovalForSend` so it cannot go twice. A second caller that finds the row already `sending` leaves it alone. The hourly sweep marks a stale `sending` row unknown after ten minutes. An unknown result is not retried.
 
 A call contact with only a phone number is an owner task. Yed has no SMS sender. WhatsApp in this repo is the owner's linked channel. Free-form WhatsApp needs a 24-hour customer window, and a template needs opt-in; neither is available for an arbitrary call contact.
 
@@ -60,6 +60,26 @@ Follow-up sends, including recaps, outside-contact drafts, and interaction-missi
 
 Follow-up approvals expire after 24 hours. The owner gets one reminder before expiry. An expired approval becomes an owner task.
 
-## Later phases
+## Commitment chasing
 
-Phase 3 will chase due commitments, write interaction notes to memory, and retry unanswered calls with the full brief.
+After a follow-up is dispatched, each open `InteractionCommitment` gets a pre-due check and an on-due check. The timer idempotency key is `<interaction>:<commitment>:<stage>`. Waits longer than 7 days are chained, the same way calendar reminders are. Each check reads linked task, mission, calendar, and approval rows. A finished item is left alone.
+
+Owner, teammate, and Yed commitments remind the owner in one notice per check window. Outside-party commitments draft a polite chaser to a verified contact. Sends follow `User.approvalMode` and the Phase 2 hard limits. After two chases (`+1` day, then `+3` days on the standard cadence) the last step is an owner task: "X hasn't delivered Y". Undated items get an owner check-in after three business days. No deadline is invented. Chasers wait for weekday business hours in the owner's time zone, or `Africa/Accra` when none is set.
+
+Routine checks are database-only. A chaser uses a template. The unattended model is not called for these checks.
+
+## Stop on reply
+
+`GMAIL_NEW_GMAIL_MESSAGE` and `OUTLOOK_MESSAGE_TRIGGER` events are matched to a verified contact. A matching Autopilot reply or inbound channel message does the same. Chasing stops, the reply is stored on the contact timeline, and the owner is told. If those mail triggers are not connected, the next chaser first searches the mailbox (`GMAIL_FETCH_EMAILS` or `OUTLOOK_QUERY_EMAILS`) for a reply since the last send.
+
+## Close the loop
+
+An interaction is complete only when every commitment is done, cancelled, or escalated and acknowledged. Follow-ups and the digest show the stage: extracted, dispatched, sent, chasing, replied, or done.
+
+## Memory and the next meeting
+
+The extraction summary is written once to the `interactions` memory file and onto each linked `ContactInteraction` row. A later meeting or call with the same verified email or phone loads open commitments and the last summary into the meeting brief and the call prompt.
+
+## Settings
+
+Follow-up settings include chasers (on by default), chase cadence, outbound call retries (off by default), and voicemail behaviour.

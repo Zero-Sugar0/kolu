@@ -21,7 +21,7 @@ UI and HTTP: `/api/recipes/*`.
 
 One-time and recurring timers. [`lib/timers/service.ts`](../lib/timers/service.ts).
 
-- Maximum delay: 7 days
+- Maximum delay: 7 days. Commitment chase checks use kind `followup` and chain longer waits the same way calendar reminders do.
 - Delivery: QStash → `POST /api/agent/callback`
 - Step cap: 16
 - A timer that cannot be scheduled is marked failed

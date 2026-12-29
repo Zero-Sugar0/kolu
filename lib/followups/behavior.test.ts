@@ -4,6 +4,8 @@ import { after, before, describe, it } from "node:test";
 import { and, asc, eq, gt, inArray, sql } from "drizzle-orm";
 import { db } from "@/lib/db/queries";
 import {
+  agentMemoryFile,
+  agentTimer,
   backgroundFailure,
   businessMemory,
   chat,
@@ -86,6 +88,8 @@ describe("follow-through behaviour", { skip: !hasDatabase }, () => {
     }
     await db.delete(chat).where(eq(chat.userId, userId));
     await db.delete(businessMemory).where(eq(businessMemory.userId, userId));
+    await db.delete(agentMemoryFile).where(eq(agentMemoryFile.userId, userId));
+    await db.delete(agentTimer).where(eq(agentTimer.userId, userId));
     await db.delete(user).where(eq(user.id, userId));
   });
 

@@ -2,13 +2,21 @@ import { z } from "zod";
 import { auth } from "@/app/(auth)/auth";
 import { getConnectedAccountsByToolkit } from "@/lib/apps";
 import {
+  loadFollowupPhase3Settings,
   loadPreferredMailAccountId,
   loadPreferredMailApp,
+  saveFollowupPhase3Settings,
   savePreferredMailAccountId,
   savePreferredMailApp,
 } from "@/lib/followups/settings";
 
 const bodySchema = z.object({
+  followupCallRetriesEnabled: z.boolean().optional(),
+  followupChaseCadence: z.enum(["standard", "relaxed"]).optional(),
+  followupChasersEnabled: z.boolean().optional(),
+  followupVoicemailBehavior: z
+    .enum(["hangup_draft", "leave_message"])
+    .optional(),
   preferredGmailAccountId: z.string().trim().max(80).nullable().optional(),
   preferredMailApp: z.enum(["gmail", "outlook"]).optional(),
   preferredOutlookAccountId: z.string().trim().max(80).nullable().optional(),
@@ -22,7 +30,9 @@ export async function GET() {
   const accounts = await getConnectedAccountsByToolkit(session.user.id).catch(
     () => new Map()
   );
+  const phase3 = await loadFollowupPhase3Settings(session.user.id);
   return Response.json({
+    ...phase3,
     gmailAccounts: accounts.get("gmail") ?? [],
     outlookAccounts: accounts.get("outlook") ?? [],
     preferredGmailAccountId: await loadPreferredMailAccountId(
@@ -47,7 +57,11 @@ export async function POST(request: Request) {
     !parsed.success ||
     (parsed.data.preferredMailApp === undefined &&
       parsed.data.preferredGmailAccountId === undefined &&
-      parsed.data.preferredOutlookAccountId === undefined)
+      parsed.data.preferredOutlookAccountId === undefined &&
+      parsed.data.followupChasersEnabled === undefined &&
+      parsed.data.followupChaseCadence === undefined &&
+      parsed.data.followupCallRetriesEnabled === undefined &&
+      parsed.data.followupVoicemailBehavior === undefined)
   ) {
     return Response.json({ error: "invalid setting" }, { status: 400 });
   }
@@ -68,10 +82,18 @@ export async function POST(request: Request) {
       parsed.data.preferredOutlookAccountId
     );
   }
+  await saveFollowupPhase3Settings(session.user.id, {
+    followupCallRetriesEnabled: parsed.data.followupCallRetriesEnabled,
+    followupChaseCadence: parsed.data.followupChaseCadence,
+    followupChasersEnabled: parsed.data.followupChasersEnabled,
+    followupVoicemailBehavior: parsed.data.followupVoicemailBehavior,
+  });
   const accounts = await getConnectedAccountsByToolkit(session.user.id).catch(
     () => new Map()
   );
+  const phase3 = await loadFollowupPhase3Settings(session.user.id);
   return Response.json({
+    ...phase3,
     gmailAccounts: accounts.get("gmail") ?? [],
     outlookAccounts: accounts.get("outlook") ?? [],
     preferredGmailAccountId: await loadPreferredMailAccountId(

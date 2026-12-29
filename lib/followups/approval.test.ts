@@ -3,6 +3,8 @@ import { after, before, describe, it } from "node:test";
 import { eq } from "drizzle-orm";
 import { db } from "@/lib/db/queries";
 import {
+  agentMemoryFile,
+  agentTimer,
   contact,
   contactIdentifier,
   contactInteraction,
@@ -127,6 +129,8 @@ describe("follow-up approval modes", { skip: !hasDatabase }, () => {
       .delete(interactionFollowup)
       .where(eq(interactionFollowup.userId, userId));
     await db.delete(meeting).where(eq(meeting.userId, userId));
+    await db.delete(agentMemoryFile).where(eq(agentMemoryFile.userId, userId));
+    await db.delete(agentTimer).where(eq(agentTimer.userId, userId));
     await db.delete(user).where(eq(user.id, userId));
   });
 
