@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { createHmac, randomBytes } from "node:crypto";
 import { after, before, describe, it } from "node:test";
 import { and, eq } from "drizzle-orm";
 import { db } from "@/lib/db/queries";
@@ -10,21 +11,32 @@ import {
   interactionFollowup,
   meeting,
   message,
+  mission,
   missionApproval,
   ownerNotice,
   task,
   user,
+  voiceAccount,
   voiceCall,
 } from "@/lib/db/schema";
 import { linkCommitment, saveCommitments } from "@/lib/followups/commitments";
 import { finalizeInteraction } from "@/lib/followups/finalize";
 import { assignCommitmentKeys, followupPlanSchema } from "@/lib/followups/plan";
-import { followupKey } from "@/lib/followups/rules";
+import { loadFollowupsTab } from "@/lib/followups/query";
+import {
+  followupKey,
+  NO_TRANSCRIPT_REASON,
+  WAITING_TRANSCRIPT_REASON,
+} from "@/lib/followups/rules";
 import { runInteractionFollowup } from "@/lib/followups/service";
 import { sweepFollowups } from "@/lib/followups/sweep";
+import { SWEEP_PAGE_SIZE } from "@/lib/followups/sweep-rules";
+import { plannerAllowsAction } from "@/lib/missions/planner";
+import { DEFAULT_MISSION_RULES } from "@/lib/missions/rules";
 import { decideMissionApproval } from "@/lib/missions/service";
 import { createApproval } from "@/lib/missions/store";
 import { OWNER_NOTICES_PER_HOUR } from "@/lib/owner/notice-rules";
+import { encryptSecret } from "@/lib/voice/crypto";
 
 const hasDatabase = Boolean(process.env.POSTGRES_URL);
 
@@ -54,6 +66,8 @@ describe("follow-through behaviour", { skip: !hasDatabase }, () => {
       .where(eq(interactionFollowup.userId, userId));
     await db.delete(missionApproval).where(eq(missionApproval.userId, userId));
     await db.delete(voiceCall).where(eq(voiceCall.userId, userId));
+    await db.delete(voiceAccount).where(eq(voiceAccount.userId, userId));
+    await db.delete(mission).where(eq(mission.userId, userId));
     await db.delete(meeting).where(eq(meeting.userId, userId));
     await db.delete(task).where(eq(task.userId, userId));
     await db.delete(ownerNotice).where(eq(ownerNotice.userId, userId));
@@ -74,22 +88,29 @@ describe("follow-through behaviour", { skip: !hasDatabase }, () => {
   });
 
   it("records one follow-up when the bridge ends the call first", async () => {
+    const account = await ensureVoiceAccount(userId);
     const [call] = await db
       .insert(voiceCall)
       .values({
+        claimedAt: new Date(),
         direction: "outbound",
-        durationSeconds: 42,
         fromNumber: "+15550001111",
-        status: "completed",
+        status: "in_progress",
         toNumber: "+15550002222",
         transcript: [
           { at: new Date().toISOString(), role: "user", text: "Hi" },
         ],
+        twilioSid: `CA-bridge-${Date.now()}`,
         userId,
       })
-      .returning({ id: voiceCall.id });
-    await finalizeInteraction(userId, { id: call.id, kind: "call" });
-    await finalizeInteraction(userId, { id: call.id, kind: "call" });
+      .returning({ id: voiceCall.id, twilioSid: voiceCall.twilioSid });
+    const { endCall } = await import("@/lib/voice/bridge");
+    await endCall({
+      callId: call.id,
+      durationSeconds: 42,
+      endedReason: "completed",
+    });
+    await postTwilioStatus(account, call.twilioSid ?? "", "42");
     const rows = await db
       .select()
       .from(interactionFollowup)
@@ -100,22 +121,29 @@ describe("follow-through behaviour", { skip: !hasDatabase }, () => {
   });
 
   it("records one follow-up when Twilio ends the call first", async () => {
+    const account = await ensureVoiceAccount(userId);
     const [call] = await db
       .insert(voiceCall)
       .values({
+        claimedAt: new Date(),
         direction: "inbound",
-        durationSeconds: 18,
         fromNumber: "+15550003333",
-        status: "completed",
+        status: "in_progress",
         toNumber: "+15550004444",
         transcript: [
           { at: new Date().toISOString(), role: "assistant", text: "Hello" },
         ],
+        twilioSid: `CA-twilio-${Date.now()}`,
         userId,
       })
-      .returning({ id: voiceCall.id });
-    await finalizeInteraction(userId, { id: call.id, kind: "call" });
-    await finalizeInteraction(userId, { id: call.id, kind: "call" });
+      .returning({ id: voiceCall.id, twilioSid: voiceCall.twilioSid });
+    await postTwilioStatus(account, call.twilioSid ?? "", "18");
+    const { endCall } = await import("@/lib/voice/bridge");
+    await endCall({
+      callId: call.id,
+      durationSeconds: 18,
+      endedReason: "completed",
+    });
     const rows = await db
       .select()
       .from(interactionFollowup)
@@ -147,7 +175,13 @@ describe("follow-through behaviour", { skip: !hasDatabase }, () => {
           followupKey({ id: row.id, kind: "meeting" })
         )
       );
-    assert.equal(followup?.error, "Waiting for a transcript.");
+    assert.equal(followup?.error, WAITING_TRANSCRIPT_REASON);
+    const tab = await loadFollowupsTab({
+      page: 1,
+      selectedKey: followupKey({ id: row.id, kind: "meeting" }),
+      userId,
+    });
+    assert.equal(tab.selected?.skipReason, WAITING_TRANSCRIPT_REASON);
   });
 
   it("links a created task to the exact commitment key", async () => {
@@ -279,9 +313,10 @@ describe("follow-through behaviour", { skip: !hasDatabase }, () => {
     assert.notEqual(followup?.status, "done");
   });
 
-  it("queues missing follow-ups oldest first", async () => {
-    const older = new Date("2026-12-01T00:00:00Z");
-    const newer = new Date("2026-12-02T00:00:00Z");
+  it("pages missing follow-ups oldest first without starving later rows", async () => {
+    const now = new Date();
+    const older = new Date(now.getTime() - 3 * 60 * 60 * 1000);
+    const newer = new Date(now.getTime() - 2 * 60 * 60 * 1000);
     const [first] = await db
       .insert(meeting)
       .values({
@@ -326,7 +361,52 @@ describe("follow-through behaviour", { skip: !hasDatabase }, () => {
         userId,
       })
       .returning({ id: meeting.id });
-    await sweepFollowups(new Date("2026-12-10T00:00:00Z"));
+    const extraIds: string[] = [];
+    for (let index = 0; index < SWEEP_PAGE_SIZE; index += 1) {
+      const stamp = new Date(now.getTime() - (90 - index) * 60_000);
+      // biome-ignore lint/performance/noAwaitInLoops: each paging fixture is inserted in order
+      const [created] = await db
+        .insert(meeting)
+        .values({
+          botId: `bot-page-${Date.now()}-${index}`,
+          botName: "Yed",
+          meetingUrl: `https://meet.example/page-${index}`,
+          status: "done",
+          transcript: [
+            {
+              endSeconds: 2,
+              id: `u-page-${index}`,
+              participantId: 1,
+              receivedAt: stamp.toISOString(),
+              speaker: "Pat",
+              startSeconds: 0,
+              text: "Page.",
+            },
+          ],
+          updatedAt: stamp,
+          userId,
+        })
+        .returning({ id: meeting.id });
+      extraIds.push(created.id);
+    }
+    await sweepFollowups(now);
+    const afterFirst = await db
+      .select({ key: interactionFollowup.key })
+      .from(interactionFollowup)
+      .where(eq(interactionFollowup.userId, userId));
+    const firstKeys = new Set(afterFirst.map((row) => row.key));
+    const oldestPaged = followupKey({ id: extraIds[0] ?? "", kind: "meeting" });
+    const newestPaged = followupKey({
+      id: extraIds.at(-1) ?? "",
+      kind: "meeting",
+    });
+    if (firstKeys.has(newestPaged)) {
+      assert.equal(firstKeys.has(oldestPaged), true);
+    }
+    for (let pass = 0; pass < 4; pass += 1) {
+      // biome-ignore lint/performance/noAwaitInLoops: later sweep pages recover remaining rows
+      await sweepFollowups(now);
+    }
     const rows = await db
       .select({ key: interactionFollowup.key })
       .from(interactionFollowup)
@@ -340,5 +420,270 @@ describe("follow-through behaviour", { skip: !hasDatabase }, () => {
       keys.has(followupKey({ id: second.id, kind: "meeting" })),
       true
     );
+    for (const id of extraIds) {
+      assert.equal(keys.has(followupKey({ id, kind: "meeting" })), true);
+    }
+  });
+
+  it("holds a follow-up send through the planner when decisions are enabled", async () => {
+    const previous = process.env.DECISIONS_ENABLED;
+    process.env.DECISIONS_ENABLED = "1";
+    const [row] = await db
+      .insert(mission)
+      .values({
+        goal: "Send the follow-up",
+        rules: { ...DEFAULT_MISSION_RULES, holdExternalSends: true },
+        title: "Follow-up send",
+        userId,
+      })
+      .returning();
+    try {
+      const allowed = await plannerAllowsAction({
+        action: "send_followup",
+        events: [],
+        input: { to: "pat@example.test" },
+        mission: row,
+        name: "sendEmail",
+      });
+      assert.equal(allowed, false);
+    } finally {
+      if (previous === undefined) {
+        process.env.DECISIONS_ENABLED = previous;
+      } else {
+        process.env.DECISIONS_ENABLED = previous;
+      }
+    }
+  });
+
+  it("closes an empty transcript as no transcript captured after 24 hours", async () => {
+    await db.delete(ownerNotice).where(eq(ownerNotice.userId, userId));
+    const endedAt = new Date(Date.now() - 25 * 60 * 60 * 1000);
+    const [row] = await db
+      .insert(meeting)
+      .values({
+        botId: `bot-wait-${Date.now()}`,
+        botName: "Yed",
+        endedAt,
+        meetingUrl: "https://meet.example/wait",
+        status: "done",
+        transcript: [],
+        updatedAt: endedAt,
+        userId,
+      })
+      .returning({ id: meeting.id });
+    const key = followupKey({ id: row.id, kind: "meeting" });
+    await db.insert(interactionFollowup).values({
+      createdAt: endedAt,
+      error: WAITING_TRANSCRIPT_REASON,
+      key,
+      status: "queued",
+      userId,
+    });
+    await db.insert(chat).values({
+      createdAt: new Date(),
+      title: "Follow-up digest",
+      userId,
+    });
+    await runInteractionFollowup(key).catch(() => undefined);
+    const [followup] = await db
+      .select()
+      .from(interactionFollowup)
+      .where(eq(interactionFollowup.key, key));
+    assert.equal(followup?.status, "done");
+    assert.equal(followup?.error, NO_TRANSCRIPT_REASON);
+  });
+
+  it("leaves an exhausted failure failed and does not alert again", async () => {
+    const [row] = await db
+      .insert(meeting)
+      .values({
+        botId: `bot-fail-${Date.now()}`,
+        botName: "Yed",
+        meetingUrl: "https://meet.example/fail",
+        status: "done",
+        transcript: [
+          {
+            endSeconds: 2,
+            id: "u-fail",
+            participantId: 1,
+            receivedAt: new Date().toISOString(),
+            speaker: "Pat",
+            startSeconds: 0,
+            text: "Thanks.",
+          },
+        ],
+        userId,
+      })
+      .returning({ id: meeting.id });
+    const key = followupKey({ id: row.id, kind: "meeting" });
+    await db.insert(interactionFollowup).values({
+      attempts: 5,
+      error: "Follow-up failed.",
+      key,
+      status: "failed",
+      userId,
+    });
+    const noticesBefore = await db
+      .select({ id: ownerNotice.id })
+      .from(ownerNotice)
+      .where(eq(ownerNotice.userId, userId));
+    await sweepFollowups(new Date());
+    await sweepFollowups(new Date());
+    const [followup] = await db
+      .select()
+      .from(interactionFollowup)
+      .where(eq(interactionFollowup.key, key));
+    assert.equal(followup?.status, "failed");
+    assert.equal(followup?.attempts, 5);
+    const noticesAfter = await db
+      .select({ id: ownerNotice.id, text: ownerNotice.text })
+      .from(ownerNotice)
+      .where(eq(ownerNotice.userId, userId));
+    assert.equal(noticesAfter.length, noticesBefore.length);
+    assert.equal(
+      noticesAfter.some((notice) => notice.text.includes("stopped after")),
+      false
+    );
+  });
+
+  it("backfills commitment keys for a plan saved before keys existed", async () => {
+    const [legacyMeeting] = await db
+      .insert(meeting)
+      .values({
+        botId: `bot-legacy-${Date.now()}`,
+        botName: "Yed",
+        meetingUrl: "https://meet.example/legacy",
+        status: "done",
+        transcript: [
+          {
+            endSeconds: 2,
+            id: "u-legacy",
+            participantId: 1,
+            receivedAt: new Date().toISOString(),
+            speaker: "Pat",
+            startSeconds: 0,
+            text: "Thanks.",
+          },
+        ],
+        userId,
+      })
+      .returning({ id: meeting.id });
+    const source = { id: legacyMeeting.id, kind: "meeting" as const };
+    const key = followupKey(source);
+    const plan = followupPlanSchema.parse({
+      items: [
+        {
+          channel: null,
+          contact: null,
+          details: "",
+          draft: null,
+          dueAt: null,
+          kind: "task",
+          owner: "Derek",
+          title: "Send the policy",
+        },
+      ],
+      summary: "Agreed.",
+    });
+    await db.insert(interactionFollowup).values({
+      completedSteps: [0],
+      key,
+      plan,
+      startedSteps: [0],
+      status: "done",
+      userId,
+    });
+    const [created] = await db
+      .insert(task)
+      .values({
+        idempotencyKey: `${key}:task:0`,
+        status: "done",
+        title: "Send the policy",
+        userId,
+      })
+      .returning({ id: task.id });
+    await saveCommitments({
+      commitments: [
+        {
+          assignee: "Derek",
+          assigneeType: "owner",
+          description: "Send the policy",
+          dueAt: null,
+          evidenceQuote: null,
+          priority: "medium",
+        },
+      ],
+      source,
+      userId,
+    });
+    await linkCommitment({
+      commitmentKeys: [`${key}:0`],
+      followupKey: key,
+      taskId: created.id,
+      userId,
+    });
+    const tab = await loadFollowupsTab({
+      page: 1,
+      selectedKey: key,
+      userId,
+    });
+    assert.equal(tab.selected?.items[0]?.state, "done");
+    const [stored] = await db
+      .select({ plan: interactionFollowup.plan })
+      .from(interactionFollowup)
+      .where(eq(interactionFollowup.key, key));
+    const storedPlan = followupPlanSchema.parse(stored?.plan);
+    assert.equal(storedPlan.items[0]?.commitmentKey, `${key}:0`);
   });
 });
+
+async function ensureVoiceAccount(ownerId: string) {
+  process.env.VOICE_ENCRYPTION_KEY ??= randomBytes(32).toString("base64");
+  const [existing] = await db
+    .select()
+    .from(voiceAccount)
+    .where(eq(voiceAccount.userId, ownerId))
+    .limit(1);
+  if (existing) {
+    return existing;
+  }
+  const [created] = await db
+    .insert(voiceAccount)
+    .values({
+      twilioAccountSid: `AC${Date.now()}`,
+      twilioAuthTokenEnc: encryptSecret("test-twilio-token"),
+      userId: ownerId,
+    })
+    .returning();
+  return created;
+}
+
+async function postTwilioStatus(
+  account: { twilioAccountSid: string },
+  callSid: string,
+  duration: string
+) {
+  const params = {
+    AccountSid: account.twilioAccountSid,
+    CallDuration: duration,
+    CallSid: callSid,
+    CallStatus: "completed",
+  };
+  const url = "https://app.example/api/voice/status";
+  const data = Object.keys(params)
+    .sort()
+    .reduce(
+      (acc, key) => acc + key + (params[key as keyof typeof params] ?? ""),
+      url
+    );
+  const signature = createHmac("sha1", "test-twilio-token")
+    .update(Buffer.from(data, "utf-8"))
+    .digest("base64");
+  const { handleStatusCallback } = await import("@/lib/voice/status");
+  const result = await handleStatusCallback({
+    params,
+    signature,
+    url,
+  });
+  assert.equal(result.ok, true);
+}

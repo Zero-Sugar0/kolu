@@ -262,7 +262,7 @@ export function titlesMatch(left: string, right: string): boolean {
   if (!(a && b)) {
     return false;
   }
-  return a === b || a.includes(b) || b.includes(a);
+  return a === b;
 }
 
 // Drops plan items that already match a task created during the interaction.

@@ -42,6 +42,7 @@ import {
   MAX_FOLLOWUP_ATTEMPTS,
   meetingHasEnded,
   meetingNeedsFollowup,
+  NO_CONVERSATION_REASON,
   NO_TRANSCRIPT_REASON,
   parseFollowupKey,
   WAITING_TRANSCRIPT_REASON,
@@ -453,6 +454,15 @@ export async function runInteractionFollowup(
     let plan = parsePlan(row.plan);
     if (plan) {
       plan = assignCommitmentKeys(plan, key);
+      await db
+        .update(interactionFollowup)
+        .set({ plan, updatedAt: new Date() })
+        .where(eq(interactionFollowup.key, key));
+      await saveCommitments({
+        commitments: plan.commitments,
+        source,
+        userId: row.userId,
+      });
     } else {
       const skip = await planSkipReason(row.userId, source);
       if (skip) {
@@ -693,6 +703,71 @@ export async function republishFollowup(key: string): Promise<void> {
 // For the webhooks: queues the follow-up. A scheduling problem is recorded on the
 // row and as a background failure, and does not fail the webhook that finished
 // the meeting or call.
+export async function queueWaitingTranscript(
+  userId: string,
+  source: FollowupSource
+): Promise<void> {
+  const key = followupKey(source);
+  const inserted = await db
+    .insert(interactionFollowup)
+    .values({
+      error: WAITING_TRANSCRIPT_REASON,
+      key,
+      status: "queued",
+      userId,
+    })
+    .onConflictDoNothing({ target: interactionFollowup.key })
+    .returning({ key: interactionFollowup.key });
+  if (inserted.length === 0) {
+    return;
+  }
+  try {
+    await publishFollowup({
+      dedupId: qstashDeduplicationId(key, "transcript", 0),
+      delaySeconds: FOLLOWUP_DELAY_SECONDS,
+      key,
+    });
+  } catch (error) {
+    console.error("[followup] could not schedule transcript wait", {
+      errorName: error instanceof Error ? error.name : "UnknownError",
+      key,
+    });
+    await db
+      .update(interactionFollowup)
+      .set({
+        error: WAITING_TRANSCRIPT_REASON,
+        status: "queued",
+        updatedAt: new Date(),
+      })
+      .where(eq(interactionFollowup.key, key));
+    await recordBackgroundFailure({
+      attempts: 1,
+      error:
+        error instanceof Error
+          ? error.message
+          : "Could not schedule the transcript wait.",
+      source: "followup",
+      sourceId: key,
+      userId,
+    }).catch(() => undefined);
+  }
+}
+
+export async function recordSkippedCall(
+  userId: string,
+  source: FollowupSource
+): Promise<void> {
+  await db
+    .insert(interactionFollowup)
+    .values({
+      error: NO_CONVERSATION_REASON,
+      key: followupKey(source),
+      status: "done",
+      userId,
+    })
+    .onConflictDoNothing({ target: interactionFollowup.key });
+}
+
 export async function queueFollowupQuietly(
   userId: string,
   source: FollowupSource

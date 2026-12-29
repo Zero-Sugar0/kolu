@@ -211,6 +211,19 @@ describe("dedupePlanAgainstTasks", () => {
     ]);
     assert.equal(next.items.length, 0);
   });
+
+  it("does not treat a short title as a match for a longer unrelated title", () => {
+    assert.equal(titlesMatch("Call", "Call back Pat"), false);
+    assert.equal(titlesMatch("Send", "Send the policy"), false);
+    const next = dedupePlanAgainstTasks(
+      plan([{ title: "Call back Pat" }, { title: "Send the policy" }]),
+      ["Call", "Send"]
+    );
+    assert.deepEqual(
+      next.items.map((item) => item.title),
+      ["Call back Pat", "Send the policy"]
+    );
+  });
 });
 
 describe("stripPrivateInstructions", () => {

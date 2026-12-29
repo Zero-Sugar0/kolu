@@ -38,6 +38,8 @@ export function meetingNeedsFollowup(input: {
 export const EMPTY_TRANSCRIPT_WAIT_MS = 24 * 60 * 60 * 1000;
 export const NO_TRANSCRIPT_REASON = "No transcript captured.";
 export const WAITING_TRANSCRIPT_REASON = "Waiting for a transcript.";
+export const NO_CONVERSATION_REASON =
+  "The call had no conversation to follow up.";
 
 // A call is due a follow-up only when it was answered and talked for a while.
 // Missed, busy and failed calls have no conversation to follow up on.

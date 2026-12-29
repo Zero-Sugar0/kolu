@@ -11,13 +11,15 @@ import {
   task,
   voiceCall,
 } from "@/lib/db/schema";
-import { listCommitments } from "@/lib/followups/commitments";
+import { listCommitments, saveCommitments } from "@/lib/followups/commitments";
 import {
+  assignCommitmentKeys,
   type FollowupOutcome,
   type FollowupPlan,
   followupPlanSchema,
   planSteps,
 } from "@/lib/followups/plan";
+import { parseFollowupKey } from "@/lib/followups/rules";
 import {
   checkNote,
   FOLLOWUP_PAGE_SIZE,
@@ -142,6 +144,7 @@ async function linkedWorkFor(
   if (!plan) {
     return {};
   }
+  const keyed = await persistCommitmentKeys(userId, followupKeyValue, plan);
   const commitments = await listCommitments(userId, followupKeyValue);
   const taskIds = commitments
     .map((row) => row.taskId)
@@ -203,15 +206,36 @@ async function linkedWorkFor(
   const missionStatus = new Map(missions.map((row) => [row.id, row.status]));
   const approvalStatus = new Map(approvals.map((row) => [row.id, row.status]));
   const calendarStatus = new Map(events.map((row) => [row.id, row.status]));
-  const steps = planSteps(plan, { sourceKey: followupKeyValue });
+  const steps = planSteps(keyed, { sourceKey: followupKeyValue });
   const linked: Record<number, LinkedWork> = {};
+  const used = new Set<string>();
   for (const step of steps) {
-    const match = commitments.find((row) =>
-      step.commitmentKeys.includes(row.key)
-    );
+    const match =
+      commitments.find((row) => step.commitmentKeys.includes(row.key)) ??
+      (step.commitmentKeys.length === 0
+        ? commitments.find((row) => {
+            if (used.has(row.id)) {
+              return false;
+            }
+            if (step.type === "task") {
+              return Boolean(row.taskId);
+            }
+            if (step.type === "quick" || step.type === "mission") {
+              return Boolean(row.missionId);
+            }
+            if (step.type === "approval") {
+              return Boolean(row.approvalId);
+            }
+            if (step.type === "calendar") {
+              return Boolean(row.calendarEventId);
+            }
+            return false;
+          })
+        : undefined);
     if (!match) {
       continue;
     }
+    used.add(match.id);
     linked[step.index] = {
       approvalStatus: match.approvalId
         ? (approvalStatus.get(match.approvalId) ?? null)
@@ -232,6 +256,35 @@ async function linkedWorkFor(
   return linked;
 }
 
+async function persistCommitmentKeys(
+  userId: string,
+  followupKeyValue: string,
+  plan: FollowupPlan
+): Promise<FollowupPlan> {
+  if (plan.items.every((item) => item.commitmentKey)) {
+    return plan;
+  }
+  const keyed = assignCommitmentKeys(plan, followupKeyValue);
+  const source = parseFollowupKey(followupKeyValue);
+  await db
+    .update(interactionFollowup)
+    .set({ plan: keyed, updatedAt: new Date() })
+    .where(
+      and(
+        eq(interactionFollowup.key, followupKeyValue),
+        eq(interactionFollowup.userId, userId)
+      )
+    );
+  if (source) {
+    await saveCommitments({
+      commitments: keyed.commitments,
+      source,
+      userId,
+    });
+  }
+  return keyed;
+}
+
 async function rowView(
   userId: string,
   row: {
@@ -248,10 +301,13 @@ async function rowView(
 ): Promise<FollowupRowView> {
   const state = followupState({ error: row.error, status: row.status });
   const plan = parsePlan(row.plan);
+  const keyed = plan
+    ? await persistCommitmentKeys(userId, row.key, plan)
+    : null;
   const items = followupItems({
     completed: row.completedSteps,
-    linked: await linkedWorkFor(userId, row.key, plan),
-    plan,
+    linked: await linkedWorkFor(userId, row.key, keyed),
+    plan: keyed,
     started: row.startedSteps,
   });
   return {
@@ -311,6 +367,9 @@ export async function loadFollowupsTab(input: {
     if (row) {
       const detailLabels = await labelsFor(input.userId, [row.key]);
       const plan = parsePlan(row.plan);
+      const keyed = plan
+        ? await persistCommitmentKeys(input.userId, row.key, plan)
+        : null;
       const base = await rowView(
         row.userId,
         row,
@@ -328,17 +387,17 @@ export async function loadFollowupsTab(input: {
           key: item.key,
           status: item.status,
         })),
-        decisions: row.decisions ?? plan?.decisions ?? [],
+        decisions: row.decisions ?? keyed?.decisions ?? [],
         error: row.error,
         items: followupItems({
           completed: row.completedSteps,
-          linked: await linkedWorkFor(input.userId, row.key, plan),
-          plan,
+          linked: await linkedWorkFor(input.userId, row.key, keyed),
+          plan: keyed,
           started: row.startedSteps,
         }),
-        outcome: row.outcome ?? plan?.outcome ?? null,
+        outcome: row.outcome ?? keyed?.outcome ?? null,
         skipReason: skipReason(row.error, base.state),
-        summary: plan?.summary ?? null,
+        summary: keyed?.summary ?? null,
       };
     }
   }

@@ -312,13 +312,23 @@ function RetryFollowup({ followupKey }: { followupKey: string }) {
 function ItemState({
   state,
 }: {
-  state: "waiting" | "working" | "done" | "check" | "failed" | "owner";
+  state:
+    | "waiting"
+    | "working"
+    | "done"
+    | "check"
+    | "failed"
+    | "owner"
+    | "rejected"
+    | "expired";
 }) {
   const label = {
     check: "Check",
     done: "Done",
+    expired: "Expired",
     failed: "Failed",
     owner: "Approved, owner to send",
+    rejected: "Rejected",
     waiting: "Waiting",
     working: "Working",
   }[state];

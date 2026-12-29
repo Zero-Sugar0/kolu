@@ -55,10 +55,22 @@ async function recoverMissingTranscripts(now: Date): Promise<number> {
       and(
         inArray(meeting.status, ["done", "fatal"]),
         gt(meeting.updatedAt, lookback),
-        sql`jsonb_array_length(COALESCE((${meeting.transcript})::jsonb, '[]'::jsonb)) = 0`
+        sql`jsonb_array_length(COALESCE((${meeting.transcript})::jsonb, '[]'::jsonb)) = 0`,
+        sql`NOT EXISTS (
+          SELECT 1 FROM "InteractionFollowup"
+          WHERE "InteractionFollowup"."key" = 'meeting:' || ${meeting.id}::text
+            AND "InteractionFollowup"."status" IN ('done', 'failed')
+        )`
       )
     )
-    .orderBy(asc(meeting.updatedAt))
+    .orderBy(
+      asc(
+        sql`COALESCE((
+          SELECT "InteractionFollowup"."updatedAt" FROM "InteractionFollowup"
+          WHERE "InteractionFollowup"."key" = 'meeting:' || ${meeting.id}::text
+        ), ${meeting.updatedAt})`
+      )
+    )
     .limit(SWEEP_PAGE_SIZE);
   let recovered = 0;
   for (const row of rows) {
@@ -70,6 +82,16 @@ async function recoverMissingTranscripts(now: Date): Promise<number> {
     } else if (meetingHasEnded(row.status)) {
       await finalizeInteraction(row.userId, { id: row.id, kind: "meeting" });
     }
+    // Touch the waiting row so the next sweep prefers meetings not tried yet.
+    await db
+      .update(interactionFollowup)
+      .set({ updatedAt: new Date() })
+      .where(
+        eq(
+          interactionFollowup.key,
+          followupKey({ id: row.id, kind: "meeting" })
+        )
+      );
   }
   return recovered;
 }
@@ -135,10 +157,12 @@ async function queueMissingFollowups(now: Date): Promise<number> {
   }
   for (const row of calls) {
     const key = followupKey({ id: row.id, kind: "call" });
-    const due = callNeedsFollowup({
-      durationSeconds: row.durationSeconds ?? 0,
-      status: row.status,
-    });
+    const due =
+      row.status === "completed" ||
+      callNeedsFollowup({
+        durationSeconds: row.durationSeconds ?? 0,
+        status: row.status,
+      });
     if (interactionNeedsSweep({ due, hasFollowup: false, key })) {
       // biome-ignore lint/performance/noAwaitInLoops: each missing follow-up is queued once
       await finalizeInteraction(row.userId, { id: row.id, kind: "call" });

@@ -181,4 +181,30 @@ describe("skipReason", () => {
     );
     assert.equal(skipReason(null, "done"), null);
   });
+
+  it("shows the waiting transcript reason while the follow-up is still queued", () => {
+    assert.equal(
+      skipReason("Waiting for a transcript.", "waiting"),
+      "Waiting for a transcript."
+    );
+  });
+});
+
+describe("rejected approvals", () => {
+  it("shows a rejected or expired approval as rejected or expired, not done", () => {
+    const rejected = followupItems({
+      completed: [1],
+      linked: { 1: { approvalStatus: "rejected" } },
+      plan,
+      started: [1],
+    });
+    assert.equal(rejected[1]?.state, "rejected");
+    const expired = followupItems({
+      completed: [1],
+      linked: { 1: { approvalStatus: "expired" } },
+      plan,
+      started: [1],
+    });
+    assert.equal(expired[1]?.state, "expired");
+  });
 });

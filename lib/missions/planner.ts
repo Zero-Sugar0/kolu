@@ -122,6 +122,36 @@ async function ownerContext(userId: string): Promise<string> {
     .join("\n\n");
 }
 
+// The same gate planCycle uses: decisions may allow a send, but a follow-up
+// mission still holds send_followup and send_outreach for the owner.
+export async function plannerAllowsAction(input: {
+  action: MissionAction;
+  events: MissionEvent[];
+  input: unknown;
+  mission: Mission;
+  name: string;
+}): Promise<boolean> {
+  const rules = parseMissionRules(input.mission.rules);
+  const autonomy = autonomyFor(input.action, rules);
+  const unified = isDecisionsEnabled()
+    ? await unifiedApprovalDecision({
+        action: input.action,
+        missionId: input.mission.id,
+        name: input.name,
+        payload: input.input,
+        untrustedContent: `${input.mission.goal}\n${describeHistory(input.events)}`,
+        userId: input.mission.userId,
+        userRequest: input.mission.goal,
+      })
+    : null;
+  return missionActionMayRun({
+    action: input.action,
+    autonomy,
+    holdExternalSends: rules.holdExternalSends,
+    unifiedAllow: unified ? unified.allow : null,
+  });
+}
+
 // Plans one cycle. The model may call the owner's connected app tools. Each
 // call passes a gate: it stops at once if the mission was stopped, paused or
 // finished, runs routine actions, and queues payments and deletions (and any
@@ -223,24 +253,13 @@ export async function planCycle({
     input: unknown,
     run: () => Promise<unknown>
   ): Promise<unknown> => {
-    const autonomy = autonomyFor(action, parseMissionRules(mission.rules));
-    const unified = isDecisionsEnabled()
-      ? await unifiedApprovalDecision({
-          action,
-          missionId: mission.id,
-          name,
-          payload: input,
-          untrustedContent: `${mission.goal}\n${describeHistory(events)}`,
-          userId: mission.userId,
-          userRequest: mission.goal,
-        })
-      : null;
     if (
-      missionActionMayRun({
+      await plannerAllowsAction({
         action,
-        autonomy,
-        holdExternalSends: rules.holdExternalSends,
-        unifiedAllow: unified ? unified.allow : null,
+        events,
+        input,
+        mission,
+        name,
       })
     ) {
       const output = await run();

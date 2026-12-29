@@ -50,7 +50,9 @@ export type ItemState =
   | "done"
   | "check"
   | "failed"
-  | "owner";
+  | "owner"
+  | "rejected"
+  | "expired";
 
 export type FollowupItemView = {
   index: number;
@@ -153,11 +155,11 @@ export function linkedItemState(
     if (linked.approvalStatus === "sent") {
       return { reason: null, state: "done" };
     }
-    if (
-      linked.approvalStatus === "rejected" ||
-      linked.approvalStatus === "expired"
-    ) {
-      return { reason: null, state: "done" };
+    if (linked.approvalStatus === "rejected") {
+      return { reason: "Rejected.", state: "rejected" };
+    }
+    if (linked.approvalStatus === "expired") {
+      return { reason: "Expired.", state: "expired" };
     }
     if (linked.approvalStatus === "approved") {
       return {
@@ -226,8 +228,11 @@ export function skipReason(
   error: string | null,
   state: FollowupState
 ): string | null {
-  if (state !== "done" || !error || error.startsWith(UNCONFIRMED_PREFIX)) {
+  if (!error || error.startsWith(UNCONFIRMED_PREFIX)) {
     return null;
   }
-  return error;
+  if (state === "waiting" || state === "working" || state === "done") {
+    return error;
+  }
+  return null;
 }
