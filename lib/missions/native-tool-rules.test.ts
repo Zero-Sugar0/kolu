@@ -61,4 +61,35 @@ describe("classifyNativeTool", () => {
       assert.equal(classifyNativeTool(name), "research", name);
     }
   });
+
+  it("treats browser inspection as research and page actions as drafts", () => {
+    for (const name of [
+      "chusky_snapshot",
+      "chusky_ax",
+      "chusky_actionables",
+      "chusky_table_rows",
+      "chusky_links",
+      "chusky_images",
+    ]) {
+      assert.equal(classifyNativeTool(name), "research", name);
+    }
+    for (const name of [
+      "chusky_navigate",
+      "chusky_back",
+      "chusky_forward",
+      "chusky_refresh",
+      "chusky_activate",
+      "chusky_click",
+      "chusky_drag",
+      "chusky_mouse_wheel",
+      "chusky_press",
+      "chusky_evaluate",
+      "chusky_import_cookies",
+      "chusky_init_script",
+      "chusky_export_storage_state",
+      "chusky_import_local_storage",
+    ]) {
+      assert.equal(classifyNativeTool(name), "draft", name);
+    }
+  });
 });

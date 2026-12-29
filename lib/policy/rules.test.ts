@@ -21,6 +21,18 @@ describe("classifyBackgroundTool", () => {
     assert.equal(classifyBackgroundTool("chusky_pay_arm", {}), "pay");
   });
 
+  it("classifies the new browser tools with the existing inspection and draft patterns", () => {
+    assert.equal(classifyBackgroundTool("chusky_ax", {}), "research");
+    assert.equal(classifyBackgroundTool("chusky_links", {}), "research");
+    assert.equal(classifyBackgroundTool("chusky_back", {}), "draft");
+    assert.equal(classifyBackgroundTool("chusky_press", {}), "draft");
+    assert.equal(
+      classifyBackgroundTool("chusky_export_storage_state", {}),
+      "draft"
+    );
+    assert.equal(classifyBackgroundTool("chusky_init_script", {}), "draft");
+  });
+
   it("classifies Composio sends, payments and deletions", () => {
     assert.equal(
       classifyBackgroundTool("GMAIL_SEND_EMAIL", { to: "a@b.co" }),

@@ -421,6 +421,115 @@ export function buildRequest(
         path: `/sessions/${enc(userId)}/traces/${enc(a.filename)}/replay`,
         responseKind: "json",
       };
+    case "chusky_activate":
+      return {
+        body: { userId },
+        method: "POST",
+        path: `/tabs/${enc(a.tabId)}/activate`,
+        responseKind: "json",
+      };
+    case "chusky_ax":
+      return {
+        method: "GET",
+        path: `/tabs/${enc(a.tabId)}/ax?${qs({ userId })}`,
+        responseKind: "json",
+      };
+    case "chusky_actionables":
+      return {
+        method: "GET",
+        path: `/tabs/${enc(a.tabId)}/actionables?${qs({ limit: a.limit, userId })}`,
+        responseKind: "json",
+      };
+    case "chusky_table_rows":
+      return {
+        method: "GET",
+        path: `/tabs/${enc(a.tabId)}/tables/${enc(a.tableId)}/rows?${qs({ limit: a.limit, offset: a.offset, userId })}`,
+        responseKind: "json",
+      };
+    case "chusky_mouse_wheel":
+      return {
+        body: bodyWithout(a, userId),
+        method: "POST",
+        path: `/tabs/${enc(a.tabId)}/mouse-wheel`,
+        responseKind: "json",
+      };
+    case "chusky_drag":
+      return {
+        body: bodyWithout(a, userId),
+        method: "POST",
+        path: `/tabs/${enc(a.tabId)}/drag`,
+        responseKind: "json",
+      };
+    case "chusky_init_script": {
+      const body: Record<string, unknown> = { script: a.script, userId };
+      if (a.world !== undefined) {
+        body.world = a.world;
+      }
+      return {
+        body,
+        method: "POST",
+        path: `/tabs/${enc(a.tabId)}/init-script`,
+        responseKind: "json",
+      };
+    }
+    case "chusky_export_storage_state":
+      return {
+        method: "GET",
+        path: `/sessions/${enc(userId)}/storage_state`,
+        responseKind: "json",
+      };
+    case "chusky_import_local_storage":
+      return {
+        body: { origins: a.origins },
+        method: "POST",
+        path: `/sessions/${enc(userId)}/local-storage`,
+        responseKind: "json",
+      };
+    case "chusky_back":
+      return {
+        body: { userId },
+        method: "POST",
+        path: `/tabs/${enc(a.tabId)}/back`,
+        responseKind: "json",
+      };
+    case "chusky_forward":
+      return {
+        body: { userId },
+        method: "POST",
+        path: `/tabs/${enc(a.tabId)}/forward`,
+        responseKind: "json",
+      };
+    case "chusky_refresh":
+      return {
+        body: { userId },
+        method: "POST",
+        path: `/tabs/${enc(a.tabId)}/refresh`,
+        responseKind: "json",
+      };
+    case "chusky_press":
+      return {
+        body: { key: a.key, userId },
+        method: "POST",
+        path: `/tabs/${enc(a.tabId)}/press`,
+        responseKind: "json",
+      };
+    case "chusky_links":
+      return {
+        method: "GET",
+        path: `/tabs/${enc(a.tabId)}/links?${qs({ limit: a.limit, offset: a.offset, userId })}`,
+        responseKind: "json",
+      };
+    case "chusky_images":
+      return {
+        method: "GET",
+        path: `/tabs/${enc(a.tabId)}/images?${qs({
+          includeData: a.includeData === true ? "true" : undefined,
+          limit: a.limit,
+          maxBytes: a.maxBytes,
+          userId,
+        })}`,
+        responseKind: "json",
+      };
     default:
       throw new Error(`Unknown chuskybrowser tool: ${name}`);
   }

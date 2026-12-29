@@ -61,9 +61,9 @@ Reach talks to `https://api.monid.ai` with `REACH_API_KEY`. Discover uses `POST 
 
 ## Browser tools
 
-[`lib/ai/tools/chuskybrowser/`](../lib/ai/tools/chuskybrowser/) wraps the chuskybrowser API. Enable with `CHUSKYBROWSER_API_KEY`.
+[`lib/ai/tools/chuskybrowser/`](../lib/ai/tools/chuskybrowser/) wraps the chuskybrowser API. Enable with `CHUSKYBROWSER_API_KEY`. The package currently exposes 58 tools.
 
-Yed binds the browser owner from the signed-in session (`runAsChuskyUser`). `CHUSKY_AGENT_USER_ID` is not read. Purchase tools wait for approval. The nested [README](../lib/ai/tools/chuskybrowser/README.md) is the upstream package guide; the Yed note at the top of that file overrides the standalone install steps.
+Yed binds the browser owner from the signed-in session (`runAsChuskyUser`). `CHUSKY_AGENT_USER_ID` is not read. Purchase tools wait for approval. Read-only inspection (`chusky_ax`, `chusky_actionables`, `chusky_table_rows`, `chusky_links`, `chusky_images`) is classified as research, like `chusky_snapshot`. Navigation (`chusky_back`, `chusky_forward`, `chusky_refresh`, `chusky_activate`) and interaction (`chusky_drag`, `chusky_mouse_wheel`, `chusky_press`) run as drafts, like `chusky_navigate` and `chusky_click`. Session-state tools (`chusky_init_script`, `chusky_export_storage_state`, `chusky_import_local_storage`) follow `chusky_evaluate` and `chusky_import_cookies`: they stay off the purchase-approval list and off the research list. The nested [README](../lib/ai/tools/chuskybrowser/README.md) is the upstream package guide; the Yed note at the top of that file overrides the standalone install steps.
 
 ## Computer tools
 
