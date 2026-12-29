@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
+  callHasConversation,
   callNeedsFollowup,
   FOLLOWUP_DELAY_SECONDS,
   followupKey,
@@ -87,6 +88,14 @@ describe("callNeedsFollowup", () => {
     assert.equal(
       callNeedsFollowup({ durationSeconds: 30, status: "failed" }),
       false
+    );
+    assert.equal(
+      callHasConversation({
+        durationSeconds: 0,
+        messageCount: 1,
+        status: "completed",
+      }),
+      true
     );
   });
 });

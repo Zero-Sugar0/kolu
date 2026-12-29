@@ -34,7 +34,8 @@ import {
   planSteps,
 } from "@/lib/followups/plan";
 import {
-  callNeedsFollowup,
+  callHasConversation,
+  conversationCount,
   EMPTY_TRANSCRIPT_WAIT_MS,
   FOLLOWUP_DELAY_SECONDS,
   type FollowupSource,
@@ -320,6 +321,7 @@ async function readInteractionState(
     .select({
       durationSeconds: voiceCall.durationSeconds,
       endedAt: voiceCall.endedAt,
+      messages: voiceCall.messages,
       purpose: voiceCall.purpose,
       status: voiceCall.status,
       transcript: voiceCall.transcript,
@@ -338,9 +340,11 @@ async function readInteractionState(
     };
   }
   return {
-    due: callNeedsFollowup({
+    due: callHasConversation({
       durationSeconds: row.durationSeconds ?? 0,
+      messageCount: conversationCount(row.messages),
       status: row.status,
+      transcript: row.transcript,
     }),
     endedAt: row.endedAt,
     lastChangedAt: null,

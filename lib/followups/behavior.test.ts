@@ -505,6 +505,60 @@ describe("follow-through behaviour", { skip: !hasDatabase }, () => {
     }
   });
 
+  it("runs a reopened follow-up when a duration-0 call later has a transcript", async () => {
+    await assertReopenedCallRuns(userId, {
+      transcript: [
+        {
+          at: new Date().toISOString(),
+          role: "user",
+          text: "Please call back.",
+        },
+      ],
+    });
+  });
+
+  it("runs a reopened follow-up when a duration-0 call later has messages", async () => {
+    await assertReopenedCallRuns(userId, {
+      messages: [
+        {
+          at: new Date().toISOString(),
+          callbackNumber: "+15550007777",
+          callerName: "Pat",
+          reason: "Asked for a callback",
+        },
+      ],
+    });
+  });
+
+  it("finalizes a duration-0 Twilio callback when the call has a transcript", async () => {
+    const account = await ensureVoiceAccount(userId);
+    const [call] = await db
+      .insert(voiceCall)
+      .values({
+        claimedAt: new Date(),
+        direction: "inbound",
+        durationSeconds: 0,
+        fromNumber: "+15550008888",
+        status: "in_progress",
+        toNumber: "+15550009999",
+        transcript: [
+          { at: new Date().toISOString(), role: "user", text: "Hello" },
+        ],
+        twilioSid: `CA-zero-${Date.now()}`,
+        userId,
+      })
+      .returning({ id: voiceCall.id, twilioSid: voiceCall.twilioSid });
+    await postTwilioStatus(account, call.twilioSid ?? "", "0");
+    const [followup] = await db
+      .select()
+      .from(interactionFollowup)
+      .where(
+        eq(interactionFollowup.key, followupKey({ id: call.id, kind: "call" }))
+      );
+    assert.equal(Boolean(followup), true);
+    assert.notEqual(followup?.error, NO_CONVERSATION_REASON);
+  });
+
   it("republishes a stale waiting-transcript row whose job was lost", async () => {
     const stale = new Date(Date.now() - LEASE_MS - 60_000);
     const [row] = await db
@@ -749,6 +803,58 @@ describe("follow-through behaviour", { skip: !hasDatabase }, () => {
     assert.equal(storedPlan.items[0]?.commitmentKey, `${key}:0`);
   });
 });
+
+async function assertReopenedCallRuns(
+  ownerId: string,
+  content: {
+    messages?: {
+      at: string;
+      callbackNumber: string | null;
+      callerName: string;
+      reason: string;
+    }[];
+    transcript?: { at: string; role: "assistant" | "user"; text: string }[];
+  }
+) {
+  const [call] = await db
+    .insert(voiceCall)
+    .values({
+      direction: "outbound",
+      durationSeconds: 0,
+      fromNumber: "+15550001112",
+      status: "completed",
+      toNumber: "+15550002223",
+      userId: ownerId,
+    })
+    .returning({ id: voiceCall.id });
+  await finalizeInteraction(ownerId, { id: call.id, kind: "call" });
+  const key = followupKey({ id: call.id, kind: "call" });
+  await db
+    .update(voiceCall)
+    .set({
+      messages: content.messages ?? [],
+      transcript: content.transcript ?? [],
+    })
+    .where(eq(voiceCall.id, call.id));
+  await sweepFollowups(new Date());
+  const [reopened] = await db
+    .select()
+    .from(interactionFollowup)
+    .where(eq(interactionFollowup.key, key));
+  assert.notEqual(reopened?.error, NO_CONVERSATION_REASON);
+  await db.delete(ownerNotice).where(eq(ownerNotice.userId, ownerId));
+  await db
+    .update(interactionFollowup)
+    .set({ error: null, status: "queued", updatedAt: new Date() })
+    .where(eq(interactionFollowup.key, key));
+  await runInteractionFollowup(key).catch(() => undefined);
+  const [afterRun] = await db
+    .select()
+    .from(interactionFollowup)
+    .where(eq(interactionFollowup.key, key));
+  assert.notEqual(afterRun?.error, "The meeting or call is no longer due.");
+  assert.notEqual(afterRun?.error, NO_CONVERSATION_REASON);
+}
 
 async function ensureVoiceAccount(ownerId: string) {
   process.env.VOICE_ENCRYPTION_KEY ??= randomBytes(32).toString("base64");

@@ -4,7 +4,8 @@ import { and, eq } from "drizzle-orm";
 import { db } from "@/lib/db/queries";
 import { meeting, voiceCall } from "@/lib/db/schema";
 import {
-  callNeedsFollowup,
+  callHasConversation,
+  conversationCount,
   type FollowupSource,
   meetingHasEnded,
   meetingNeedsFollowup,
@@ -62,13 +63,11 @@ export async function finalizeInteraction(
     return false;
   }
   if (
-    callNeedsFollowup({
+    callHasConversation({
       durationSeconds: row.durationSeconds ?? 0,
-      messageCount: Array.isArray(row.messages) ? row.messages.length : 0,
+      messageCount: conversationCount(row.messages),
       status: row.status,
-      transcriptLines: Array.isArray(row.transcript)
-        ? row.transcript.length
-        : 0,
+      transcript: row.transcript,
     })
   ) {
     await queueFollowupQuietly(userId, source);

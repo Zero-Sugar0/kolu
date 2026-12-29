@@ -2,7 +2,10 @@ import "server-only";
 import { getUserTimeZone } from "@/lib/business/store";
 import type { VoiceCall } from "@/lib/db/schema";
 import { finalizeInteraction } from "@/lib/followups/finalize";
-import { shouldSuppressCallEndNotice } from "@/lib/followups/rules";
+import {
+  conversationCount,
+  shouldSuppressCallEndNotice,
+} from "@/lib/followups/rules";
 import { withBusiness } from "@/lib/voice/agent-config";
 import { callFunctions, runCallTool } from "@/lib/voice/call-tools";
 import { recordCallMinutes } from "@/lib/voice/charge";
@@ -306,10 +309,13 @@ export async function endCall(input: {
       await markCallEnded(call.id, endedReason);
     }
     const minutes = voiceMinutes(duration);
+    const latest = (await getCallById(call.id)) ?? call;
     if (
       !shouldSuppressCallEndNotice({
         durationSeconds: duration,
+        messageCount: conversationCount(latest.messages),
         status: "completed",
+        transcript: latest.transcript,
       })
     ) {
       await notifyOwner(

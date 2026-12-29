@@ -3,7 +3,8 @@ import "server-only";
 import type { VoiceCall } from "@/lib/db/schema";
 import { finalizeInteraction } from "@/lib/followups/finalize";
 import {
-  callNeedsFollowup,
+  callHasConversation,
+  conversationCount,
   shouldSuppressCallEndNotice,
 } from "@/lib/followups/rules";
 import { isTerminal, mapTwilioStatus } from "@/lib/voice/call-status";
@@ -139,7 +140,12 @@ export async function handleStatusCallback(input: {
     seconds || latest.durationSeconds || call.durationSeconds || 0;
   const latestStatus = latest.status;
   if (
-    callNeedsFollowup({ durationSeconds: latestSeconds, status: latestStatus })
+    callHasConversation({
+      durationSeconds: latestSeconds,
+      messageCount: conversationCount(latest.messages),
+      status: latestStatus,
+      transcript: latest.transcript,
+    })
   ) {
     await finalizeInteraction(call.userId, { id: call.id, kind: "call" });
   }
@@ -163,7 +169,9 @@ export async function handleStatusCallback(input: {
     call.direction === "outbound" &&
     !shouldSuppressCallEndNotice({
       durationSeconds: latestSeconds,
+      messageCount: conversationCount(latest.messages),
       status: latestStatus,
+      transcript: latest.transcript,
     })
   ) {
     await notifyOwner(

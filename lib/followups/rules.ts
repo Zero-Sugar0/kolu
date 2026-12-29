@@ -41,29 +41,49 @@ export const WAITING_TRANSCRIPT_REASON = "Waiting for a transcript.";
 export const NO_CONVERSATION_REASON =
   "The call had no conversation to follow up.";
 
-// A call is due a follow-up only when it was answered and talked for a while.
-// Missed, busy and failed calls have no conversation to follow up on.
-export function callNeedsFollowup(input: {
+export function conversationCount(value: unknown): number {
+  return Array.isArray(value) ? value.length : 0;
+}
+
+// A completed call needs a follow-up when it has a duration, a transcript, or
+// logged messages. Missed, busy and failed calls have no conversation.
+export function callHasConversation(input: {
   durationSeconds: number;
   messageCount?: number;
   status: string;
+  transcript?: unknown;
   transcriptLines?: number;
 }): boolean {
   if (input.status !== "completed") {
     return false;
   }
+  const transcriptLines =
+    input.transcriptLines ?? conversationCount(input.transcript);
   return (
     input.durationSeconds > 0 ||
-    (input.transcriptLines ?? 0) > 0 ||
+    transcriptLines > 0 ||
     (input.messageCount ?? 0) > 0
   );
+}
+
+export function callNeedsFollowup(input: {
+  durationSeconds: number;
+  messageCount?: number;
+  status: string;
+  transcript?: unknown;
+  transcriptLines?: number;
+}): boolean {
+  return callHasConversation(input);
 }
 
 // End-of-call notices that the later digest replaces. Missed inbound calls still
 // notify, because there is no conversation digest for them.
 export function shouldSuppressCallEndNotice(input: {
   durationSeconds: number;
+  messageCount?: number;
   status: string;
+  transcript?: unknown;
+  transcriptLines?: number;
 }): boolean {
-  return callNeedsFollowup(input);
+  return callHasConversation(input);
 }

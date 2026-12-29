@@ -6,7 +6,8 @@ import { interactionFollowup, meeting, voiceCall } from "@/lib/db/schema";
 import { finalizeInteraction } from "@/lib/followups/finalize";
 import { LEASE_MS } from "@/lib/followups/lease";
 import {
-  callNeedsFollowup,
+  callHasConversation,
+  conversationCount,
   followupKey,
   meetingHasEnded,
   meetingNeedsFollowup,
@@ -175,13 +176,11 @@ async function queueMissingFollowups(now: Date): Promise<number> {
     const key = followupKey({ id: row.id, kind: "call" });
     const due =
       row.status === "completed" ||
-      callNeedsFollowup({
+      callHasConversation({
         durationSeconds: row.durationSeconds ?? 0,
-        messageCount: Array.isArray(row.messages) ? row.messages.length : 0,
+        messageCount: conversationCount(row.messages),
         status: row.status,
-        transcriptLines: Array.isArray(row.transcript)
-          ? row.transcript.length
-          : 0,
+        transcript: row.transcript,
       });
     if (interactionNeedsSweep({ due, hasFollowup: false, key })) {
       // biome-ignore lint/performance/noAwaitInLoops: each missing follow-up is queued once
