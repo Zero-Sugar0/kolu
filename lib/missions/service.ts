@@ -229,6 +229,17 @@ export async function decideMissionApproval(input: {
       };
     }
   }
+  if (!row.missionId && input.decision === "approved") {
+    const { saveApprovalProvenance } = await import("@/lib/followups/approval");
+    if (row.approvedBy !== "yed") {
+      await saveApprovalProvenance({
+        approvalId: row.id,
+        approvedBy: "owner",
+        mode: null,
+        reason: "Approved by the owner.",
+      });
+    }
+  }
   if (!row.missionId && input.decision === "rejected") {
     const { markRecapFromApproval } = await import("@/lib/followups/recap");
     await markRecapFromApproval({

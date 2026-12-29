@@ -28,3 +28,46 @@ export async function savePreferredMailApp(
     .returning({ preferredMailApp: user.preferredMailApp });
   return row?.preferredMailApp === "outlook" ? "outlook" : "gmail";
 }
+
+export async function loadPreferredMailAccountId(
+  userId: string,
+  toolkit: PreferredMailApp
+): Promise<string | null> {
+  const [row] = await db
+    .select({
+      preferredGmailAccountId: user.preferredGmailAccountId,
+      preferredOutlookAccountId: user.preferredOutlookAccountId,
+    })
+    .from(user)
+    .where(eq(user.id, userId))
+    .limit(1);
+  const value =
+    toolkit === "outlook"
+      ? row?.preferredOutlookAccountId
+      : row?.preferredGmailAccountId;
+  return value?.trim() ? value : null;
+}
+
+export async function savePreferredMailAccountId(
+  userId: string,
+  toolkit: PreferredMailApp,
+  accountId: string | null
+): Promise<string | null> {
+  const [row] = await db
+    .update(user)
+    .set(
+      toolkit === "outlook"
+        ? { preferredOutlookAccountId: accountId, updatedAt: new Date() }
+        : { preferredGmailAccountId: accountId, updatedAt: new Date() }
+    )
+    .where(eq(user.id, userId))
+    .returning({
+      preferredGmailAccountId: user.preferredGmailAccountId,
+      preferredOutlookAccountId: user.preferredOutlookAccountId,
+    });
+  const value =
+    toolkit === "outlook"
+      ? row?.preferredOutlookAccountId
+      : row?.preferredGmailAccountId;
+  return value?.trim() ? value : null;
+}

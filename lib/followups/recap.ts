@@ -23,6 +23,7 @@ import {
   type FollowupSendPayload,
   mailboxLabel,
   mailSendCall,
+  resolveMailSendAccount,
   sendApprovedFollowup,
 } from "@/lib/followups/send";
 import { createApproval } from "@/lib/missions/store";
@@ -194,34 +195,16 @@ export async function prepareInteractionRecap(input: {
     subject: recap.subject,
   } as FollowupSendPayload & { sourceKind: "meeting" | "call" };
   const call = mailSendCall(toolkit, payloadBase);
+  const account = await resolveMailSendAccount(input.userId, toolkit);
   const payload: FollowupSendPayload = {
     ...payloadBase,
+    accountId: account.ok ? account.accountId : null,
+    accountLabel: account.ok ? account.accountLabel : null,
     input: call.input,
     mailbox: toolkit,
     toolName: call.toolName,
   };
   const recipients = payload.recipients.map((item) => item.address).join(", ");
-  const approval = await createApproval({
-    action: "send_followup",
-    idempotencyKey: `${key}:recap`,
-    missionId: null,
-    payload: payload as unknown as Record<string, unknown>,
-    reason: `Recap for ${recipients}. Approving sends this exact text through your connected ${mailboxLabel(toolkit)}.`,
-    summary: `Send recap to ${recipients} via ${mailboxLabel(toolkit)}\nSubject: ${payload.subject}\n${payload.body}`,
-    userId: input.userId,
-  });
-
-  if (approval.status !== "pending") {
-    const recapStatus = recapStatusFromApproval(approval.status);
-    await saveRecapState({
-      key,
-      recap,
-      recapStatus,
-      unresolved: resolved.unresolved,
-    });
-    return { recapStatus, unresolved: resolved.unresolved };
-  }
-
   const decision = await decideFollowupSend({
     payload,
     userId: input.userId,
@@ -242,6 +225,27 @@ export async function prepareInteractionRecap(input: {
       unresolved: resolved.unresolved,
     });
     return { recapStatus: "owner_task", unresolved: resolved.unresolved };
+  }
+
+  const approval = await createApproval({
+    action: "send_followup",
+    idempotencyKey: `${key}:recap`,
+    missionId: null,
+    payload: payload as unknown as Record<string, unknown>,
+    reason: `Recap for ${recipients}. Approving sends this exact text through your connected ${mailboxLabel(toolkit)}.`,
+    summary: `Send recap to ${recipients} via ${mailboxLabel(toolkit)}\nSubject: ${payload.subject}\n${payload.body}`,
+    userId: input.userId,
+  });
+
+  if (approval.status !== "pending") {
+    const recapStatus = recapStatusFromApproval(approval.status);
+    await saveRecapState({
+      key,
+      recap,
+      recapStatus,
+      unresolved: resolved.unresolved,
+    });
+    return { recapStatus, unresolved: resolved.unresolved };
   }
 
   if (decision.allow && approval.status === "pending") {

@@ -109,7 +109,8 @@ export async function getAppsAgentTools(
 
 type AppSessionExecute = (
   toolName: string,
-  input: Record<string, unknown>
+  input: Record<string, unknown>,
+  options?: { account?: string }
 ) => Promise<{
   data?: unknown;
   error?: string | null;
@@ -129,7 +130,8 @@ export function setAppSessionExecuteForTests(
 export async function executeAppTool(
   userId: string,
   toolName: string,
-  input: Record<string, unknown>
+  input: Record<string, unknown>,
+  options?: { account?: string }
 ): Promise<unknown> {
   const plan = await entitledPlanFor(userId);
   const limit = plan ? COMPOSIO_TOOL_CALLS_PER_MONTH[plan] : 0;
@@ -145,8 +147,8 @@ export async function executeAppTool(
   }
   try {
     const result = appSessionExecuteForTests
-      ? await appSessionExecuteForTests(toolName, input)
-      : await executeLiveAppTool(userId, toolName, input);
+      ? await appSessionExecuteForTests(toolName, input, options)
+      : await executeLiveAppTool(userId, toolName, input, options);
     if (result.resultType === "failed") {
       return {
         error:
@@ -164,7 +166,8 @@ export async function executeAppTool(
 async function executeLiveAppTool(
   userId: string,
   toolName: string,
-  input: Record<string, unknown>
+  input: Record<string, unknown>,
+  options?: { account?: string }
 ): Promise<{
   data?: unknown;
   error?: string | null;
@@ -184,7 +187,11 @@ async function executeLiveAppTool(
   const session = await composio.create(userId, {
     multiAccount: MULTI_ACCOUNT_SESSION,
   });
-  const result = await session.execute(toolName, input);
+  const result = await session.execute(
+    toolName,
+    input,
+    options?.account ? { account: options.account } : undefined
+  );
   if (result.resultType === "completed") {
     return { data: result.data, error: result.error, resultType: "completed" };
   }

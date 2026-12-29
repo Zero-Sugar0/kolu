@@ -1077,4 +1077,61 @@ describe("follow-through phase 2", { skip: !hasDatabase }, () => {
       ]
     );
   });
+
+  it("confirms one of several unresolved names and leaves the others", async () => {
+    const [row] = await db
+      .insert(meeting)
+      .values({
+        botId: `bot-carol-dan-${Date.now()}`,
+        botName: "Yed",
+        meetingUrl: "https://meet.example/carol-dan",
+        participants: [
+          { id: 1, name: "Carol", present: true },
+          { id: 2, name: "Dan", present: true },
+        ],
+        status: "done",
+        userId,
+      })
+      .returning({ id: meeting.id });
+    const key = followupKey({ id: row.id, kind: "meeting" });
+    await db.insert(interactionFollowup).values({
+      key,
+      status: "done",
+      unresolvedParticipants: ["Carol", "Dan"],
+      userId,
+    });
+    await confirmOwnerContact({
+      address: "carol@selithub.test",
+      followupKey: key,
+      name: "Carol",
+      userId,
+    });
+    const [followup] = await db
+      .select()
+      .from(interactionFollowup)
+      .where(eq(interactionFollowup.key, key));
+    assert.deepEqual(followup?.unresolvedParticipants, ["Dan"]);
+  });
+
+  it("reads wrapper and cc/bcc recipients from a multi-execute payload", () => {
+    assert.deepEqual(
+      recipientsFromMailPayload({
+        tools: [
+          {
+            arguments: {
+              bcc_emails: ["hidden@selithub.test"],
+              cc: "copy@selithub.test",
+              recipient_email: "ama@selithub.test",
+            },
+            tool_slug: "GMAIL_SEND_EMAIL",
+          },
+        ],
+      }),
+      [
+        { address: "ama@selithub.test", name: null },
+        { address: "copy@selithub.test", name: null },
+        { address: "hidden@selithub.test", name: null },
+      ]
+    );
+  });
 });

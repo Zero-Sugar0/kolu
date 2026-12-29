@@ -1,14 +1,16 @@
 import "server-only";
 
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { leadContactDecision } from "@/lib/autopilot/pre-send";
 import { db } from "@/lib/db/queries";
 import {
+  autopilotLead,
   contact,
   contactIdentifier,
   interactionCommitment,
   interactionFollowup,
   meeting,
+  missionApproval,
   voiceCall,
 } from "@/lib/db/schema";
 import { evaluateApprovalGate } from "@/lib/decisions/approval-gate";
@@ -204,6 +206,25 @@ export async function decideFollowupSend(input: {
       continue;
     }
     // biome-ignore lint/performance/noAwaitInLoops: each recipient is checked against lead contact limits
+    const [lead] = await db
+      .select({ status: autopilotLead.status })
+      .from(autopilotLead)
+      .where(
+        and(
+          eq(autopilotLead.userId, input.userId),
+          sql`lower(${autopilotLead.email}) = ${recipient.address.trim().toLowerCase()}`
+        )
+      )
+      .limit(1);
+    if (lead?.status === "do_not_contact") {
+      return {
+        allow: false,
+        approvalMode: null,
+        approvedBy: null,
+        disposition: "owner_task",
+        reason: "do not contact",
+      };
+    }
     const decision = await leadContactDecision(input.userId, recipient.address);
     if (decision && !decision.allowed) {
       return {
@@ -354,4 +375,20 @@ export async function saveFollowupApprovalRecord(input: {
       updatedAt: new Date(),
     })
     .where(eq(interactionFollowup.key, input.key));
+}
+
+export async function saveApprovalProvenance(input: {
+  approvalId: string;
+  approvedBy: "owner" | "yed";
+  mode: ApprovalMode | null;
+  reason: string;
+}) {
+  await db
+    .update(missionApproval)
+    .set({
+      approvalMode: input.mode,
+      approvalReason: input.reason.slice(0, 500),
+      approvedBy: input.approvedBy,
+    })
+    .where(eq(missionApproval.id, input.approvalId));
 }

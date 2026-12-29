@@ -49,12 +49,16 @@ export const user = pgTable("User", {
   // Polar's subscription for this owner, kept in step by the Polar webhook.
   polarSubscriptionId: varchar("polarSubscriptionId", { length: 64 }),
   // Used when both Gmail and Outlook are connected. Default Gmail.
+  preferredGmailAccountId: varchar("preferredGmailAccountId", { length: 80 }),
   preferredMailApp: varchar("preferredMailApp", {
     enum: ["gmail", "outlook"],
     length: 16,
   })
     .notNull()
     .default("gmail"),
+  preferredOutlookAccountId: varchar("preferredOutlookAccountId", {
+    length: 80,
+  }),
   // Passes that failed in a row, and when the last one failed. A few failures pause the
   // owner's passes for a day.
   proactiveFailedAt: timestamp("proactiveFailedAt", { withTimezone: true }),
@@ -1118,6 +1122,12 @@ export const missionApproval = pgTable(
   "MissionApproval",
   {
     action: varchar("action", { length: 40 }).notNull(),
+    approvalMode: varchar("approvalMode", { length: 20 }),
+    approvalReason: text("approvalReason"),
+    approvedBy: varchar("approvedBy", {
+      enum: ["owner", "yed"],
+      length: 16,
+    }),
     createdAt: timestamp("createdAt", { withTimezone: true })
       .notNull()
       .defaultNow(),

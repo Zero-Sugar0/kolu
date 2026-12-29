@@ -1,9 +1,15 @@
 import "server-only";
 
 import { executeAppTool } from "@/lib/ai/tools/apps";
-import { getConnectedToolkitSlugs } from "@/lib/apps";
+import {
+  getConnectedAccountsByToolkit,
+  getConnectedToolkitSlugs,
+} from "@/lib/apps";
 import { leadContactDecision } from "@/lib/autopilot/pre-send";
-import { loadPreferredMailApp } from "@/lib/followups/settings";
+import {
+  loadPreferredMailAccountId,
+  loadPreferredMailApp,
+} from "@/lib/followups/settings";
 import {
   claimApprovalForSend,
   finishApprovalSend,
@@ -17,6 +23,8 @@ export type FollowupSendPayload = {
   channel: "email" | "whatsapp" | "owner_task";
   commitmentKey?: string | null;
   followupRecap?: boolean;
+  accountId?: string | null;
+  accountLabel?: string | null;
   input?: Record<string, unknown>;
   mailbox?: MailToolkit | null;
   recipients: { address: string; name: string | null }[];
@@ -40,6 +48,17 @@ type SendExecutor = (input: {
 let sendForTests: SendExecutor | null = null;
 let mailToolkitForTests: MailToolkit | null | undefined;
 let connectedMailForTests: Set<MailToolkit> | undefined;
+let mailAccountsForTests:
+  | Partial<Record<MailToolkit, { id: string; label: string }[]>>
+  | undefined;
+
+export function setMailAccountsForTests(
+  accounts:
+    | Partial<Record<MailToolkit, { id: string; label: string }[]>>
+    | undefined
+) {
+  mailAccountsForTests = accounts;
+}
 
 export function setFollowupSendForTests(executor: SendExecutor | null) {
   sendForTests = executor;
@@ -111,6 +130,56 @@ export async function connectedMailToolkit(
   return null;
 }
 
+export async function resolveMailSendAccount(
+  userId: string,
+  toolkit: MailToolkit
+): Promise<
+  | { accountId: string; accountLabel: string; ok: true }
+  | { error: string; ok: false }
+> {
+  const accounts: { id: string; label: string }[] = mailAccountsForTests
+    ? (mailAccountsForTests[toolkit] ?? [])
+    : ((await getConnectedAccountsByToolkit(userId).catch(() => new Map())).get(
+        toolkit
+      ) ?? []);
+  if (accounts.length === 0) {
+    if (
+      mailToolkitForTests === toolkit ||
+      connectedMailForTests?.has(toolkit)
+    ) {
+      return {
+        accountId: "test-account",
+        accountLabel: mailboxLabel(toolkit),
+        ok: true,
+      };
+    }
+    return {
+      error: `Choose which ${mailboxLabel(toolkit)} account to send from`,
+      ok: false,
+    };
+  }
+  if (accounts.length === 1 && accounts[0]) {
+    return {
+      accountId: accounts[0].id,
+      accountLabel: accounts[0].label,
+      ok: true,
+    };
+  }
+  const preferred = await loadPreferredMailAccountId(userId, toolkit);
+  const chosen = accounts.find((account) => account.id === preferred);
+  if (!chosen) {
+    return {
+      error: `Choose which ${mailboxLabel(toolkit)} account to send from`,
+      ok: false,
+    };
+  }
+  return {
+    accountId: chosen.id,
+    accountLabel: chosen.label,
+    ok: true,
+  };
+}
+
 export async function mailToolkitIsConnected(
   userId: string,
   toolkit: MailToolkit
@@ -161,9 +230,58 @@ function addressesFromUnknown(value: unknown): string[] {
   if (!Array.isArray(value)) {
     return [];
   }
-  return value
-    .map((item) => (typeof item === "string" ? item.trim() : ""))
-    .filter(Boolean);
+  return value.flatMap((item) => {
+    if (typeof item === "string") {
+      return item.trim() ? [item.trim()] : [];
+    }
+    if (item && typeof item === "object" && "email" in item) {
+      const email = String((item as { email: unknown }).email).trim();
+      return email ? [email] : [];
+    }
+    if (item && typeof item === "object" && "address" in item) {
+      const address = String((item as { address: unknown }).address).trim();
+      return address ? [address] : [];
+    }
+    return [];
+  });
+}
+
+const RECIPIENT_FIELDS = [
+  "recipient_email",
+  "extra_recipients",
+  "to",
+  "cc",
+  "bcc",
+  "cc_emails",
+  "bcc_emails",
+] as const;
+
+function collectAddressesFromRecord(
+  record: Record<string, unknown>,
+  add: (address: string, name: string | null) => void
+) {
+  for (const field of RECIPIENT_FIELDS) {
+    for (const address of addressesFromUnknown(record[field])) {
+      add(address, null);
+    }
+  }
+}
+
+function wrapperTools(
+  payload: Record<string, unknown>
+): Record<string, unknown>[] {
+  const input =
+    payload.input && typeof payload.input === "object"
+      ? (payload.input as Record<string, unknown>)
+      : payload;
+  const tools = input.tools ?? input.tool_calls ?? input.calls;
+  if (!Array.isArray(tools)) {
+    return [];
+  }
+  return tools.filter(
+    (item): item is Record<string, unknown> =>
+      Boolean(item) && typeof item === "object"
+  );
 }
 
 export function recipientsFromMailPayload(
@@ -209,15 +327,14 @@ export function recipientsFromMailPayload(
   const input =
     payload.input && typeof payload.input === "object"
       ? (payload.input as Record<string, unknown>)
-      : {};
-  for (const address of addressesFromUnknown(input.recipient_email)) {
-    add(address, null);
-  }
-  for (const address of addressesFromUnknown(input.extra_recipients)) {
-    add(address, null);
-  }
-  for (const address of addressesFromUnknown(input.to)) {
-    add(address, null);
+      : (payload as Record<string, unknown>);
+  collectAddressesFromRecord(input, add);
+  for (const tool of wrapperTools(payload as Record<string, unknown>)) {
+    const args =
+      tool.arguments && typeof tool.arguments === "object"
+        ? (tool.arguments as Record<string, unknown>)
+        : tool;
+    collectAddressesFromRecord(args, add);
   }
   if (contact) {
     add(contact, null);
@@ -286,10 +403,7 @@ async function executeMailSend(
       status: "failed",
     };
   }
-  const recipients =
-    payload.recipients.length > 0
-      ? payload.recipients
-      : recipientsFromMailPayload(payload);
+  const recipients = recipientsFromMailPayload(payload);
   for (const recipient of recipients) {
     if (recipient.address.includes("@")) {
       // biome-ignore lint/performance/noAwaitInLoops: each recipient is checked against lead contact limits
@@ -303,7 +417,36 @@ async function executeMailSend(
       }
     }
   }
-  const result = await executeAppTool(userId, payload.toolName, payload.input);
+  const account =
+    payload.accountId && payload.accountLabel
+      ? {
+          accountId: payload.accountId,
+          accountLabel: payload.accountLabel,
+          ok: true as const,
+        }
+      : await resolveMailSendAccount(userId, toolkit);
+  if (!account.ok) {
+    return {
+      error: account.error,
+      providerMessageId: null,
+      status: "failed",
+    };
+  }
+  let result: unknown;
+  try {
+    result = await executeAppTool(userId, payload.toolName, payload.input, {
+      account: account.accountId,
+    });
+  } catch (caught) {
+    return {
+      error:
+        caught instanceof Error
+          ? caught.message
+          : "The send result is unknown. It was not repeated.",
+      providerMessageId: null,
+      status: "unknown",
+    };
+  }
   const error = resultError(result);
   if (error) {
     return { error, providerMessageId: null, status: "failed" };
@@ -404,12 +547,12 @@ export async function sendApprovedFollowup(input: {
     const note =
       error instanceof Error
         ? error.message
-        : "The send result is unknown. It was not repeated.";
-    await finishApprovalSend(approval.id, "unknown", note);
+        : "The send could not start. Nothing was sent.";
+    await finishApprovalSend(approval.id, "failed", note);
     return {
       error: note,
       providerMessageId: null,
-      status: "unknown",
+      status: "failed",
     };
   }
 }
@@ -425,9 +568,9 @@ export async function executeMissionMailSend(input: {
       error:
         error instanceof Error
           ? error.message
-          : "The send result is unknown. It was not repeated.",
+          : "The send could not start. Nothing was sent.",
       providerMessageId: null,
-      status: "unknown",
+      status: "failed",
     };
   }
 }

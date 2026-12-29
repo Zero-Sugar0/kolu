@@ -310,8 +310,15 @@ function ConfirmContact({
 }) {
   const router = useRouter();
   const [address, setAddress] = useState("");
+  const [selectedName, setSelectedName] = useState(names[0] ?? "");
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const onNameChange = useCallback(
+    (event: { currentTarget: HTMLSelectElement }) => {
+      setSelectedName(event.currentTarget.value);
+    },
+    []
+  );
   const onAddressChange = useCallback(
     (event: { currentTarget: HTMLInputElement }) => {
       setAddress(event.currentTarget.value);
@@ -326,7 +333,7 @@ function ConfirmContact({
         body: JSON.stringify({
           address,
           key: followupKey,
-          name: names.length === 1 ? names[0] : undefined,
+          name: selectedName || undefined,
         }),
         headers: { "Content-Type": "application/json" },
         method: "POST",
@@ -345,7 +352,7 @@ function ConfirmContact({
     } finally {
       setPending(false);
     }
-  }, [address, followupKey, names, router]);
+  }, [address, followupKey, router, selectedName]);
   return (
     <section className="flex flex-col gap-2">
       <h3 className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
@@ -355,6 +362,24 @@ function ConfirmContact({
         {names.join(", ")} cannot be messaged until you confirm an email or
         phone number.
       </p>
+      <label
+        className="flex flex-col gap-1 text-sm"
+        htmlFor="confirm-contact-name"
+      >
+        This address belongs to
+        <select
+          className="min-h-11 rounded-lg border border-border bg-background px-3"
+          id="confirm-contact-name"
+          onChange={onNameChange}
+          value={selectedName}
+        >
+          {names.map((name) => (
+            <option key={name} value={name}>
+              {name}
+            </option>
+          ))}
+        </select>
+      </label>
       <label className="flex flex-col gap-1 text-sm" htmlFor="confirm-contact">
         Confirm an address
         <input
@@ -365,7 +390,7 @@ function ConfirmContact({
         />
       </label>
       <Button
-        disabled={pending || !address.trim()}
+        disabled={pending || !address.trim() || !selectedName}
         onClick={confirm}
         size="sm"
         type="button"

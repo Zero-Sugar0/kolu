@@ -259,6 +259,52 @@ describe("follow-up approval modes", { skip: !hasDatabase }, () => {
     });
   }
 
+  it("auto-approves a wrapper send to a verified recipient", async () => {
+    enableDecisions();
+    setApprovalModeForTests("auto");
+    judge({ pass: true });
+    const decision = await decideFollowupSend({
+      payload: {
+        tools: [
+          {
+            arguments: {
+              body: "Thanks for the meeting.",
+              recipient_email: "ama@selithub.test",
+              subject: "Recap",
+            },
+            tool_slug: "GMAIL_SEND_EMAIL",
+          },
+        ],
+      },
+      untrustedContent: "Thanks.",
+      userId,
+    });
+    assert.equal(decision.allow, true);
+  });
+
+  it("blocks a wrapper send with an unverified cc", async () => {
+    enableDecisions();
+    setApprovalModeForTests("auto");
+    judge({ pass: true });
+    const decision = await decideFollowupSend({
+      payload: {
+        sourceKey: key,
+        tools: [
+          {
+            arguments: {
+              cc: "stranger@evil.test",
+              recipient_email: "ama@selithub.test",
+            },
+            tool_slug: "GMAIL_SEND_EMAIL",
+          },
+        ],
+      },
+      userId,
+    });
+    assert.equal(decision.allow, false);
+    assert.equal(decision.disposition, "owner_task");
+  });
+
   it("asks the owner when decisions are disabled", async () => {
     process.env.DECISIONS_ENABLED = "0";
     setApprovalModeForTests("auto");

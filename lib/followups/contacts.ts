@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, eq, ne, sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { db } from "@/lib/db/queries";
 import {
   autopilotLead,
@@ -24,7 +24,6 @@ import type { FollowupSource } from "@/lib/followups/rules";
 import { followupKey } from "@/lib/followups/rules";
 
 export type ResolvedContact = Contact & {
-  alreadyKnown: boolean;
   emails: string[];
   phones: string[];
 };
@@ -64,12 +63,9 @@ async function identifiersFor(contactId: string) {
   };
 }
 
-async function withAddresses(
-  row: Contact,
-  alreadyKnown: boolean
-): Promise<ResolvedContact> {
+async function withAddresses(row: Contact): Promise<ResolvedContact> {
   const addresses = await identifiersFor(row.id);
-  return { ...row, alreadyKnown, ...addresses };
+  return { ...row, ...addresses };
 }
 
 async function linkInteraction(input: {
@@ -87,55 +83,6 @@ async function linkInteraction(input: {
     .onConflictDoNothing();
 }
 
-async function identifierRow(userId: string, value: string) {
-  const [existing] = await db
-    .select({ contact, identifier: contactIdentifier })
-    .from(contactIdentifier)
-    .innerJoin(contact, eq(contact.id, contactIdentifier.contactId))
-    .where(
-      and(
-        eq(contactIdentifier.userId, userId),
-        eq(contactIdentifier.value, value)
-      )
-    )
-    .limit(1);
-  return existing ?? null;
-}
-
-async function alreadyKnownBeforeInteraction(input: {
-  addressValue: string;
-  followupKey: string;
-  leadId?: string | null;
-  userId: string;
-}): Promise<boolean> {
-  if (input.leadId) {
-    return true;
-  }
-  const existing = await identifierRow(input.userId, input.addressValue);
-  if (!existing) {
-    return false;
-  }
-  const [followup] = await db
-    .select({ createdAt: interactionFollowup.createdAt })
-    .from(interactionFollowup)
-    .where(eq(interactionFollowup.key, input.followupKey))
-    .limit(1);
-  if (followup && existing.contact.createdAt < followup.createdAt) {
-    return true;
-  }
-  const [other] = await db
-    .select({ followupKey: contactInteraction.followupKey })
-    .from(contactInteraction)
-    .where(
-      and(
-        eq(contactInteraction.contactId, existing.contact.id),
-        ne(contactInteraction.followupKey, input.followupKey)
-      )
-    )
-    .limit(1);
-  return Boolean(other);
-}
-
 // Finds the person by a verified email or phone, or creates one. A matching
 // autopilot lead is linked, never copied into a second lead row.
 async function upsertContact(input: {
@@ -148,13 +95,6 @@ async function upsertContact(input: {
   source: ContactSource;
   userId: string;
 }): Promise<ResolvedContact> {
-  const alreadyKnown = await alreadyKnownBeforeInteraction({
-    addressValue: input.addressValue,
-    followupKey: input.followupKey,
-    leadId: input.leadId,
-    userId: input.userId,
-  });
-
   const row = await db.transaction(async (tx) => {
     const [existing] = await tx
       .select({ contact })
@@ -236,7 +176,7 @@ async function upsertContact(input: {
     followupKey: input.followupKey,
     userId: input.userId,
   });
-  return withAddresses(row, alreadyKnown);
+  return withAddresses(row);
 }
 
 export async function followupBelongsToUser(
@@ -295,19 +235,13 @@ export async function confirmOwnerContact(input: {
       )
     )
     .limit(1);
-  const confirmedName = (input.name?.trim() || saved.name || "").toLowerCase();
-  const remaining = (followup?.unresolvedParticipants ?? []).filter((name) => {
-    const current = name.trim().toLowerCase();
-    if (confirmedName && current === confirmedName) {
-      return false;
+  const confirmedName = input.name?.trim().toLowerCase() ?? "";
+  const unresolved = (followup?.unresolvedParticipants ?? []).filter((name) => {
+    if (!confirmedName) {
+      return true;
     }
-    return true;
+    return name.trim().toLowerCase() !== confirmedName;
   });
-  const unresolved =
-    remaining.length === (followup?.unresolvedParticipants ?? []).length &&
-    (followup?.unresolvedParticipants ?? []).length === 1
-      ? []
-      : remaining;
   await db
     .update(interactionFollowup)
     .set({ unresolvedParticipants: unresolved, updatedAt: new Date() })
@@ -433,16 +367,7 @@ export async function listInteractionContacts(
   const resolved: ResolvedContact[] = [];
   for (const row of rows) {
     // biome-ignore lint/performance/noAwaitInLoops: each contact's identifiers are loaded in turn
-    const alreadyKnown = await alreadyKnownBeforeInteraction({
-      addressValue:
-        (await identifiersFor(row.contact.id)).emails[0] ??
-        (await identifiersFor(row.contact.id)).phones[0] ??
-        "",
-      followupKey: followupKeyValue,
-      leadId: row.contact.leadId,
-      userId,
-    });
-    resolved.push(await withAddresses(row.contact, alreadyKnown));
+    resolved.push(await withAddresses(row.contact));
   }
   return resolved;
 }

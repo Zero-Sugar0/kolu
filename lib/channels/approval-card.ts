@@ -38,6 +38,9 @@ export function buildApprovalCard(
     recipients ? `To: ${recipients}` : null,
     channel ? `Channel: ${channel}` : null,
     mailbox ? `Mailbox: ${mailbox}` : null,
+    typeof payload?.accountLabel === "string" && payload.accountLabel
+      ? `Account: ${payload.accountLabel}`
+      : null,
     subject ? `Subject: ${subject}` : null,
     draft || null,
   ]
