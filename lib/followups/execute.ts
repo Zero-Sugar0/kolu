@@ -2,6 +2,10 @@ import "server-only";
 
 import { createTask } from "@/lib/business/store";
 import { createEvent } from "@/lib/calendar/service";
+import {
+  decideFollowupSend,
+  saveFollowupApprovalRecord,
+} from "@/lib/followups/approval";
 import { linkCommitment } from "@/lib/followups/commitments";
 import {
   listInteractionContacts,
@@ -14,9 +18,10 @@ import {
   type FollowupSendPayload,
   mailboxLabel,
   mailSendCall,
+  sendApprovedFollowup,
 } from "@/lib/followups/send";
 import { startMission } from "@/lib/missions/service";
-import { createApproval } from "@/lib/missions/store";
+import { createApproval, decideApproval } from "@/lib/missions/store";
 import { notifyOwnerNow } from "@/lib/owner/notify";
 
 const INTERACTION_MISSION_RULES = {
@@ -208,6 +213,39 @@ export async function runFollowupStep(
         followupKey: key,
         userId,
       });
+      if (
+        approval.status === "pending" &&
+        send.payload.channel === "email" &&
+        typeof send.payload.toolName === "string"
+      ) {
+        const decision = await decideFollowupSend({
+          payload: send.payload,
+          userId,
+        });
+        if (decision.allow) {
+          await decideApproval(approval.id, {
+            decision: "approved",
+            note: `Auto-approved by Yed (${decision.approvalMode}): ${decision.reason}`,
+          });
+          await saveFollowupApprovalRecord({
+            approvedBy: "yed",
+            key,
+            mode: decision.approvalMode,
+            reason: decision.reason,
+          });
+          await sendApprovedFollowup({
+            approvalId: approval.id,
+            userId,
+          });
+        } else {
+          await saveFollowupApprovalRecord({
+            approvedBy: "owner",
+            key,
+            mode: decision.approvalMode,
+            reason: decision.reason,
+          });
+        }
+      }
       return { approvalId: approval.id };
     }
     default:

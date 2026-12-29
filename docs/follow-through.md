@@ -32,7 +32,7 @@ Long transcripts are summarized in earlier chunks and merged with the tail, inst
 - Multi-day work becomes one tracking mission.
 - Calendar items get a reminder at the start time when that time is still ahead.
 - Outside contact becomes an approval that shows the recipients, channel, and full draft. Approving it sends through the owner's connected Gmail or Outlook when a verified address is known. If neither mail app is connected, or the contact has only a phone number, approving creates an owner task.
-- Missions started from an interaction hold outside messages for approval (`holdExternalSends`), including when decisions are enabled.
+- Missions started from an interaction still mark `holdExternalSends`. Outside sends then follow hard limits and the owner's approval mode instead of an unconditional hold.
 
 Each created object uses a unique key `<interaction>:<step>`.
 
@@ -56,7 +56,7 @@ Approvals store the recipients, channel, exact subject and body, source key, cho
 
 A call contact with only a phone number is an owner task. Yed has no SMS sender. WhatsApp in this repo is the owner's linked channel. Free-form WhatsApp needs a 24-hour customer window, and a template needs opt-in; neither is available for an arbitrary call contact.
 
-The owner can turn on recap auto-send in Settings. It is off by default, applies only to a meeting recap for contacts that were already known and verified before that meeting, and never lifts the hold on interaction-mission sends, calls, new recipients, or new owner or Yed commitments.
+Follow-up sends, including recaps, outside-contact drafts, and interaction-mission `send_followup` / `send_outreach`, follow `User.approvalMode`. `always_ask` waits for the owner. `approve_for_me` runs the approval gate with the draft, recipients, channel, and interaction context. `auto` sends to verified contacts after the safety check. Unverified addresses stay an owner task in every mode. Decisions off or shadow mode still ask. The Follow-ups view and digest record whether the owner or Yed approved the send, and why.
 
 Follow-up approvals expire after 24 hours. The owner gets one reminder before expiry. An expired approval becomes an owner task.
 

@@ -188,21 +188,19 @@ export function autonomyFor(
   return base;
 }
 
-// Follow-up missions hold outside sends even when the decisions path would
-// otherwise allow them. Other actions keep the active decision result.
+// Interaction-mission sends follow hard limits and the owner's approval mode.
+// Other actions keep the active decision result.
 export function missionActionMayRun(input: {
   action: MissionAction;
-  autoSendRecap?: boolean;
   autonomy: AutonomyClass;
   holdExternalSends?: boolean;
   unifiedAllow: boolean | null;
 }): boolean {
   if (
     input.holdExternalSends &&
-    (input.action === "send_followup" || input.action === "send_outreach")
+    (input.action === "send_followup" || input.action === "send_outreach") &&
+    input.unifiedAllow === null
   ) {
-    // Interaction missions still hold every outside send. The owner recap
-    // auto-send rule does not lift this hold.
     return false;
   }
   return input.unifiedAllow ?? input.autonomy === "auto";

@@ -63,13 +63,22 @@ describe("autonomyFor", () => {
     );
   });
 
-  it("holds follow-up sends even when the decisions path would allow them", () => {
+  it("lets the approval-mode decision run a follow-up send", () => {
     assert.equal(
       missionActionMayRun({
         action: "send_followup",
         autonomy: "auto",
         holdExternalSends: true,
         unifiedAllow: true,
+      }),
+      true
+    );
+    assert.equal(
+      missionActionMayRun({
+        action: "send_followup",
+        autonomy: "confirm",
+        holdExternalSends: true,
+        unifiedAllow: null,
       }),
       false
     );

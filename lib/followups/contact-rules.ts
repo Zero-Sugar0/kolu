@@ -113,32 +113,3 @@ export function attendeesFromCalendarPayload(
   }
   return attendees;
 }
-
-export function recapMayAutoSend(input: {
-  autoSendRecap: boolean;
-  channel: "email" | "whatsapp" | "owner_task";
-  knownVerified: boolean;
-  newCommitmentsOnOwnerBehalf: boolean;
-  newRecipients: boolean;
-  sourceKind: "meeting" | "call";
-  wasInInteraction: boolean;
-}): boolean {
-  if (!input.autoSendRecap) {
-    return false;
-  }
-  if (input.sourceKind === "call") {
-    return false;
-  }
-  if (input.channel !== "email") {
-    return false;
-  }
-  if (
-    input.newCommitmentsOnOwnerBehalf ||
-    input.newRecipients ||
-    !input.knownVerified ||
-    !input.wasInInteraction
-  ) {
-    return false;
-  }
-  return true;
-}

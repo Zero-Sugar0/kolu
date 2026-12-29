@@ -136,6 +136,7 @@ export async function plannerAllowsAction(input: {
   const unified = isDecisionsEnabled()
     ? await unifiedApprovalDecision({
         action: input.action,
+        holdExternalSends: rules.holdExternalSends,
         missionId: input.mission.id,
         name: input.name,
         payload: input.input,

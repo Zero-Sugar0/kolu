@@ -587,6 +587,15 @@ export async function runInteractionFollowup(
 
     const summaryIndex = steps.length;
     if (!completed.has(summaryIndex)) {
+      const [approvalRecord] = await db
+        .select({
+          recapApprovalMode: interactionFollowup.recapApprovalMode,
+          recapApprovalReason: interactionFollowup.recapApprovalReason,
+          recapApprovedBy: interactionFollowup.recapApprovedBy,
+        })
+        .from(interactionFollowup)
+        .where(eq(interactionFollowup.key, key))
+        .limit(1);
       const deferred = await deliverDigest({
         key,
         row,
@@ -595,6 +604,9 @@ export async function runInteractionFollowup(
           label: await interactionLabel(row.userId, source),
           link: appUrl(followupDigestPath(key)),
           plan,
+          recapApprovalMode: approvalRecord?.recapApprovalMode,
+          recapApprovalReason: approvalRecord?.recapApprovalReason,
+          recapApprovedBy: approvalRecord?.recapApprovedBy,
           recapStatus: recap.recapStatus,
           unresolved: recap.unresolved,
         }),

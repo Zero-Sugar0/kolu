@@ -7,9 +7,11 @@ import {
   type FollowupRecap,
   interactionFollowup,
   type MissionApproval,
-  user,
 } from "@/lib/db/schema";
-import { recapMayAutoSend } from "@/lib/followups/contact-rules";
+import {
+  decideFollowupSend,
+  saveFollowupApprovalRecord,
+} from "@/lib/followups/approval";
 import type { ResolvedContact } from "@/lib/followups/contacts";
 import { resolveInteractionContacts } from "@/lib/followups/contacts";
 import type { FollowupPlan } from "@/lib/followups/plan";
@@ -220,28 +222,39 @@ export async function prepareInteractionRecap(input: {
     return { recapStatus, unresolved: resolved.unresolved };
   }
 
-  const [owner] = await db
-    .select({ autoSendRecap: user.autoSendRecap })
-    .from(user)
-    .where(eq(user.id, input.userId))
-    .limit(1);
-  const autoSend = recapMayAutoSend({
-    autoSendRecap: owner?.autoSendRecap === true,
-    channel: "email",
-    knownVerified: emails.every(
-      (item) => item.verified && item.alreadyKnown && item.emails.length > 0
-    ),
-    newCommitmentsOnOwnerBehalf: recapHasNewOwnerCommitments(input.plan),
-    newRecipients: emails.some((item) => !item.alreadyKnown),
-    sourceKind: input.source.kind,
-    wasInInteraction: emails.length > 0,
+  const decision = await decideFollowupSend({
+    payload,
+    userId: input.userId,
   });
 
-  if (autoSend && approval.status === "pending") {
+  if (decision.disposition === "owner_task") {
+    await ownerSendTask({
+      body: recap.body,
+      key,
+      reason: decision.reason,
+      title: "Send this recap yourself",
+      userId: input.userId,
+    });
+    await saveRecapState({
+      key,
+      recap,
+      recapStatus: "owner_task",
+      unresolved: resolved.unresolved,
+    });
+    return { recapStatus: "owner_task", unresolved: resolved.unresolved };
+  }
+
+  if (decision.allow && approval.status === "pending") {
     const { decideApproval } = await import("@/lib/missions/store");
     await decideApproval(approval.id, {
       decision: "approved",
-      note: "Auto-sent under the owner's recap rule.",
+      note: `Auto-approved by Yed (${decision.approvalMode}): ${decision.reason}`,
+    });
+    await saveFollowupApprovalRecord({
+      approvedBy: "yed",
+      key,
+      mode: decision.approvalMode,
+      reason: decision.reason,
     });
     const outcome = await sendApprovedFollowup({
       approvalId: approval.id,
@@ -262,6 +275,12 @@ export async function prepareInteractionRecap(input: {
     return { recapStatus, unresolved: resolved.unresolved };
   }
 
+  await saveFollowupApprovalRecord({
+    approvedBy: "owner",
+    key,
+    mode: decision.approvalMode,
+    reason: decision.reason,
+  });
   await saveRecapState({
     key,
     recap,
@@ -285,8 +304,24 @@ export async function markRecapFromApproval(input: {
   if (!payload?.followupRecap || !payload.sourceKey) {
     return;
   }
+  const [current] = await db
+    .select({ recapApprovedBy: interactionFollowup.recapApprovedBy })
+    .from(interactionFollowup)
+    .where(eq(interactionFollowup.key, payload.sourceKey))
+    .limit(1);
   await db
     .update(interactionFollowup)
-    .set({ recapStatus: input.status, updatedAt: new Date() })
+    .set({
+      recapApprovalReason:
+        input.status === "sent" && current?.recapApprovedBy !== "yed"
+          ? "Approved by the owner."
+          : undefined,
+      recapApprovedBy:
+        input.status === "sent"
+          ? (current?.recapApprovedBy ?? "owner")
+          : current?.recapApprovedBy,
+      recapStatus: input.status,
+      updatedAt: new Date(),
+    })
     .where(eq(interactionFollowup.key, payload.sourceKey));
 }

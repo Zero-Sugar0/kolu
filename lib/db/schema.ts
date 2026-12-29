@@ -22,9 +22,6 @@ export const user = pgTable("User", {
   approvalMode: varchar("approvalMode", { length: 20 })
     .notNull()
     .default("always_ask"),
-  // Off by default. When on, a plain recap may go to known verified contacts
-  // who were in a meeting. Calls, new recipients, and new commitments still ask.
-  autoSendRecap: boolean("autoSendRecap").notNull().default(false),
   checkInDays: integer("checkInDays")
     .array()
     .notNull()
@@ -1636,6 +1633,12 @@ export const interactionFollowup = pgTable(
     plan: json("plan"),
     // Participant recap drafted in the same extraction call. Null until planned.
     recap: json("recap").$type<FollowupRecap | null>(),
+    recapApprovalMode: varchar("recapApprovalMode", { length: 20 }),
+    recapApprovalReason: text("recapApprovalReason"),
+    recapApprovedBy: varchar("recapApprovedBy", {
+      enum: ["owner", "yed"],
+      length: 16,
+    }),
     recapStatus: varchar("recapStatus", {
       enum: [
         "drafted",

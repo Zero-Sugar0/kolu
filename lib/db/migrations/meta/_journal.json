@@ -589,6 +589,13 @@
       "when": 1798570800000,
       "tag": "0083_follow_through_review",
       "breakpoints": true
+    },
+    {
+      "idx": 84,
+      "version": "7",
+      "when": 1798574400000,
+      "tag": "0084_followup_approval_mode",
+      "breakpoints": true
     }
   ]
 }

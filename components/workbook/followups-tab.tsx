@@ -178,6 +178,17 @@ function FollowupDetail({
           <p className="whitespace-pre-wrap text-sm leading-relaxed">
             {detail.recap.body}
           </p>
+          {detail.recapApprovedBy ? (
+            <p className="text-sm text-muted-foreground">
+              Approved by{" "}
+              {detail.recapApprovedBy === "yed"
+                ? `Yed (${detail.recapApprovalMode ?? "approval mode"})`
+                : "the owner"}
+              {detail.recapApprovalReason
+                ? `: ${detail.recapApprovalReason}`
+                : ""}
+            </p>
+          ) : null}
         </section>
       ) : null}
 

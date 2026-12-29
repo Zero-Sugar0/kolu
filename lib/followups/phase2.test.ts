@@ -39,10 +39,7 @@ import {
   setMailToolkitForTests,
 } from "@/lib/followups/send";
 import { runInteractionFollowup } from "@/lib/followups/service";
-import {
-  saveAutoSendRecap,
-  savePreferredMailApp,
-} from "@/lib/followups/settings";
+import { savePreferredMailApp } from "@/lib/followups/settings";
 import { decideMissionApproval } from "@/lib/missions/service";
 import { createApproval, decideApproval } from "@/lib/missions/store";
 
@@ -422,19 +419,16 @@ describe("follow-through phase 2", { skip: !hasDatabase }, () => {
     assert.equal(row?.recapStatus, "owner_task");
   });
 
-  it("keeps recap auto-send off by default", async () => {
+  it("defaults follow-up mail to Gmail when both apps are connected", async () => {
     const [row] = await db
-      .select({ autoSendRecap: user.autoSendRecap })
+      .select({
+        approvalMode: user.approvalMode,
+        preferredMailApp: user.preferredMailApp,
+      })
       .from(user)
       .where(eq(user.id, userId));
-    assert.equal(row?.autoSendRecap, false);
-    await saveAutoSendRecap(userId, true);
-    const [updated] = await db
-      .select({ autoSendRecap: user.autoSendRecap })
-      .from(user)
-      .where(eq(user.id, userId));
-    assert.equal(updated?.autoSendRecap, true);
-    await saveAutoSendRecap(userId, false);
+    assert.equal(row?.approvalMode, "always_ask");
+    assert.equal(row?.preferredMailApp, "gmail");
   });
 
   it("reminds once before expiry and creates an owner task when it expires", async () => {
@@ -675,7 +669,6 @@ describe("follow-through phase 2", { skip: !hasDatabase }, () => {
   });
 
   it("does not auto-send a recap to a brand-new attendee", async () => {
-    await saveAutoSendRecap(userId, true);
     setMailToolkitForTests("gmail");
     let sends = 0;
     setFollowupSendForTests(() => {
@@ -728,7 +721,6 @@ describe("follow-through phase 2", { skip: !hasDatabase }, () => {
       .where(eq(interactionFollowup.key, key));
     assert.equal(followup?.recapStatus, "awaiting_approval");
     assert.equal(sends, 0);
-    await saveAutoSendRecap(userId, false);
   });
 
   it("does not auto-send when the plan has a new owner commitment", async () => {
@@ -752,7 +744,6 @@ describe("follow-through phase 2", { skip: !hasDatabase }, () => {
       ),
       true
     );
-    await saveAutoSendRecap(userId, true);
     setMailToolkitForTests("gmail");
     let sends = 0;
     setFollowupSendForTests(() => {
@@ -842,7 +833,6 @@ describe("follow-through phase 2", { skip: !hasDatabase }, () => {
       .where(eq(interactionFollowup.key, key));
     assert.equal(followup?.recapStatus, "awaiting_approval");
     assert.equal(sends, 0);
-    await saveAutoSendRecap(userId, false);
   });
 
   it("leaves an in-flight send alone when a second caller arrives", async () => {

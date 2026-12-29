@@ -4,7 +4,6 @@ import {
   attendeesFromCalendarPayload,
   callCounterpartyNumber,
   normalizeAddress,
-  recapMayAutoSend,
 } from "@/lib/followups/contact-rules";
 
 describe("normalizeAddress", () => {
@@ -53,35 +52,6 @@ describe("callCounterpartyNumber", () => {
         toNumber: "+15550002222",
       }),
       "+15550001111"
-    );
-  });
-});
-
-describe("recapMayAutoSend", () => {
-  it("is off by default and never auto-sends a call recap", () => {
-    assert.equal(
-      recapMayAutoSend({
-        autoSendRecap: false,
-        channel: "email",
-        knownVerified: true,
-        newCommitmentsOnOwnerBehalf: false,
-        newRecipients: false,
-        sourceKind: "meeting",
-        wasInInteraction: true,
-      }),
-      false
-    );
-    assert.equal(
-      recapMayAutoSend({
-        autoSendRecap: true,
-        channel: "email",
-        knownVerified: true,
-        newCommitmentsOnOwnerBehalf: false,
-        newRecipients: false,
-        sourceKind: "call",
-        wasInInteraction: true,
-      }),
-      false
     );
   });
 });
