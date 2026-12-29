@@ -22,6 +22,7 @@ export const PUBLIC_WEBHOOK_ROUTES = [
   "/api/webhooks/telegram",
   "/api/workflows/missions",
   "/api/voice/status",
+  "/api/voice/amd",
 ] as const;
 
 const PUBLIC_WEBHOOK_ROUTE_SET = new Set<string>(PUBLIC_WEBHOOK_ROUTES);

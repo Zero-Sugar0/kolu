@@ -12,6 +12,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ListPager } from "@/components/ui/list-pager";
+import { loopStageLabel } from "@/lib/followups/chase-rules";
 import type {
   FollowupDetailView,
   FollowupRowView,
@@ -91,6 +92,9 @@ function FollowupRow({
             <span className="tabular-nums">
               · {row.itemsDone} of {row.itemsTotal} done
             </span>
+          ) : null}
+          {loopStageLabel(row.loopStage) ? (
+            <span>· {loopStageLabel(row.loopStage)}</span>
           ) : null}
         </div>
       </Link>

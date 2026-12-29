@@ -81,7 +81,11 @@ export function callHasConversation(input: {
   status: string;
   transcript?: unknown;
   transcriptLines?: number;
+  voicemail?: boolean;
 }): boolean {
+  if (input.voicemail) {
+    return false;
+  }
   if (input.status !== "completed") {
     return false;
   }
@@ -112,6 +116,7 @@ export function shouldSuppressCallEndNotice(input: {
   status: string;
   transcript?: unknown;
   transcriptLines?: number;
+  voicemail?: boolean;
 }): boolean {
   return callHasConversation(input);
 }

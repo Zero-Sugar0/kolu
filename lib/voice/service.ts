@@ -243,7 +243,14 @@ export async function outboundBlock(
 
 export async function placeCall(
   userId: string,
-  input: { agentId: string; brief: VoiceBrief; numberId: string; to: string }
+  input: {
+    agentId: string;
+    brief: VoiceBrief;
+    numberId: string;
+    retryCount?: number;
+    retryOfId?: string;
+    to: string;
+  }
 ): Promise<PlaceCallResult> {
   const agent = await getAgent(userId, input.agentId);
   const number = await getPhoneNumber(userId, input.numberId);
@@ -285,6 +292,8 @@ export async function placeCall(
     fromNumber: number.e164,
     phoneNumberId: number.id,
     purpose: input.brief.purpose,
+    retryCount: input.retryCount ?? input.brief.callbackTries ?? 0,
+    retryOfId: input.retryOfId ?? null,
     status: "queued",
     toNumber: input.to,
     twilioSid: null,
@@ -293,6 +302,7 @@ export async function placeCall(
   try {
     const account = await ensureVoiceAccount(userId);
     const sid = await placeTwilioCall(account, {
+      amdCallback: `${appBaseUrl()}/api/voice/amd`,
       from: number.e164,
       statusCallback: `${appBaseUrl()}/api/voice/status`,
       to: input.to,

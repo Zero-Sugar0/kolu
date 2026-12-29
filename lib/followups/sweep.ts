@@ -2,10 +2,20 @@ import "server-only";
 
 import { and, asc, eq, gt, inArray, lt, lte, or, sql } from "drizzle-orm";
 import { db } from "@/lib/db/queries";
-import { interactionFollowup, meeting, voiceCall } from "@/lib/db/schema";
+import {
+  agentTimer,
+  interactionCommitment,
+  interactionFollowup,
+  meeting,
+  voiceCall,
+} from "@/lib/db/schema";
+import { scheduleCommitmentChecks } from "@/lib/followups/chase";
 import { sweepFollowupApprovals } from "@/lib/followups/expiry";
 import { finalizeInteraction } from "@/lib/followups/finalize";
 import { LEASE_MS } from "@/lib/followups/lease";
+import { refreshFollowupLoop } from "@/lib/followups/loop";
+import { writeInteractionMemory } from "@/lib/followups/memory-note";
+import { followupPlanSchema } from "@/lib/followups/plan";
 import {
   callHasConversation,
   conversationCount,
@@ -36,12 +46,122 @@ export async function sweepFollowups(now = new Date()): Promise<{
   missingTranscripts: number;
   queuedMissing: number;
   requeued: number;
+  rescheduledChecks: number;
 }> {
   const missingTranscripts = await recoverMissingTranscripts(now);
   const queuedMissing = await queueMissingFollowups(now);
   const requeued = await requeueStuckFollowups(now);
+  const rescheduledChecks = await recoverMissingChaseChecks(now);
   await sweepFollowupApprovals(now);
-  return { missingTranscripts, queuedMissing, requeued };
+  return { missingTranscripts, queuedMissing, requeued, rescheduledChecks };
+}
+
+async function recoverMissingChaseChecks(now: Date): Promise<number> {
+  const lookback = sweepLookbackStart(now);
+  const open = await db
+    .select({
+      followupKey: interactionCommitment.followupKey,
+      key: interactionCommitment.key,
+      userId: interactionCommitment.userId,
+    })
+    .from(interactionCommitment)
+    .innerJoin(
+      interactionFollowup,
+      eq(interactionFollowup.key, interactionCommitment.followupKey)
+    )
+    .where(
+      and(
+        eq(interactionCommitment.status, "open"),
+        eq(interactionFollowup.status, "done"),
+        gt(interactionFollowup.updatedAt, lookback)
+      )
+    )
+    .limit(SWEEP_PAGE_SIZE);
+  const missing = new Map<string, { followupKey: string; userId: string }>();
+  for (const row of open) {
+    // biome-ignore lint/performance/noAwaitInLoops: each open commitment is checked for a live chase timer
+    const timers = await db
+      .select({
+        payload: agentTimer.payload,
+        status: agentTimer.status,
+      })
+      .from(agentTimer)
+      .where(
+        and(eq(agentTimer.userId, row.userId), eq(agentTimer.kind, "followup"))
+      );
+    const live = timers.some(
+      (timer) =>
+        (timer.status === "scheduled" ||
+          timer.status === "scheduling" ||
+          timer.status === "firing") &&
+        timer.payload.includes(row.key)
+    );
+    if (!live) {
+      missing.set(row.followupKey, {
+        followupKey: row.followupKey,
+        userId: row.userId,
+      });
+      await db
+        .update(agentTimer)
+        .set({
+          idempotencyKey: sql`${agentTimer.idempotencyKey} || ':spent:' || ${agentTimer.id}::text`,
+          updatedAt: now,
+        })
+        .where(
+          and(
+            eq(agentTimer.userId, row.userId),
+            eq(agentTimer.kind, "followup"),
+            sql`${agentTimer.payload} LIKE ${`%${row.key}%`}`,
+            inArray(agentTimer.status, ["done", "failed", "cancelled"])
+          )
+        );
+    }
+  }
+  let recovered = 0;
+  for (const row of missing.values()) {
+    try {
+      // biome-ignore lint/performance/noAwaitInLoops: each recovered follow-up is restored in turn
+      const [followup] = await db
+        .select({
+          memoryNoteWrittenAt: interactionFollowup.memoryNoteWrittenAt,
+          plan: interactionFollowup.plan,
+        })
+        .from(interactionFollowup)
+        .where(eq(interactionFollowup.key, row.followupKey))
+        .limit(1);
+      if (followup && !followup.memoryNoteWrittenAt) {
+        const plan = followupPlanSchema.safeParse(followup.plan);
+        await writeInteractionMemory({
+          followupKey: row.followupKey,
+          plan: plan.success ? plan.data : null,
+          userId: row.userId,
+        });
+      }
+      await scheduleCommitmentChecks({
+        followupKey: row.followupKey,
+        now,
+        userId: row.userId,
+      });
+      await refreshFollowupLoop(row.userId, row.followupKey);
+      await db
+        .update(interactionFollowup)
+        .set({ error: null, updatedAt: now })
+        .where(eq(interactionFollowup.key, row.followupKey));
+      recovered += 1;
+    } catch (error) {
+      await recordBackgroundFailure({
+        attempts: 1,
+        error:
+          error instanceof Error
+            ? error.message
+            : "Could not reschedule commitment checks.",
+        source: "followup",
+        sourceId: row.followupKey,
+        userId: row.userId,
+      }).catch(() => undefined);
+    }
+  }
+  return recovered;
 }
 
 async function recoverMissingTranscripts(now: Date): Promise<number> {
@@ -131,6 +251,7 @@ async function queueMissingFollowups(now: Date): Promise<number> {
       status: voiceCall.status,
       transcript: voiceCall.transcript,
       userId: voiceCall.userId,
+      voicemail: voiceCall.voicemail,
     })
     .from(voiceCall)
     .where(
@@ -179,13 +300,15 @@ async function queueMissingFollowups(now: Date): Promise<number> {
   for (const row of calls) {
     const key = followupKey({ id: row.id, kind: "call" });
     const due =
-      row.status === "completed" ||
-      callHasConversation({
-        durationSeconds: row.durationSeconds ?? 0,
-        messageCount: conversationCount(row.messages),
-        status: row.status,
-        transcript: row.transcript,
-      });
+      !row.voicemail &&
+      (row.status === "completed" ||
+        callHasConversation({
+          durationSeconds: row.durationSeconds ?? 0,
+          messageCount: conversationCount(row.messages),
+          status: row.status,
+          transcript: row.transcript,
+          voicemail: row.voicemail,
+        }));
     if (interactionNeedsSweep({ due, hasFollowup: false, key })) {
       // biome-ignore lint/performance/noAwaitInLoops: each missing follow-up is queued once
       await finalizeInteraction(row.userId, { id: row.id, kind: "call" });

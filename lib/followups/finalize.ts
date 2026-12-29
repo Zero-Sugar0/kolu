@@ -67,6 +67,7 @@ export async function finalizeInteraction(
       messages: voiceCall.messages,
       status: voiceCall.status,
       transcript: voiceCall.transcript,
+      voicemail: voiceCall.voicemail,
     })
     .from(voiceCall)
     .where(and(eq(voiceCall.id, source.id), eq(voiceCall.userId, userId)))
@@ -80,12 +81,13 @@ export async function finalizeInteraction(
       messageCount: conversationCount(row.messages),
       status: row.status,
       transcript: row.transcript,
+      voicemail: row.voicemail,
     })
   ) {
     await queueFollowupQuietly(userId, source);
     return true;
   }
-  if (row.status === "completed") {
+  if (row.status === "completed" || row.voicemail) {
     await recordSkippedCall(userId, source);
     return true;
   }

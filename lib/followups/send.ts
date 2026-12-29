@@ -1,11 +1,14 @@
 import "server-only";
 
+import { eq } from "drizzle-orm";
 import { executeAppTool } from "@/lib/ai/tools/apps";
 import {
   getConnectedAccountsByToolkit,
   getConnectedToolkitSlugs,
 } from "@/lib/apps";
 import { leadContactDecision } from "@/lib/autopilot/pre-send";
+import { db } from "@/lib/db/queries";
+import { missionApproval } from "@/lib/db/schema";
 import {
   loadPreferredMailAccountId,
   loadPreferredMailApp,
@@ -35,6 +38,7 @@ export type FollowupSendPayload = {
 };
 
 export type SendOutcome = {
+  accountId?: string | null;
   accountLabel?: string | null;
   error: string | null;
   providerMessageId: string | null;
@@ -450,6 +454,7 @@ async function executeMailSend(
     return { error, providerMessageId: null, status: "failed" };
   }
   return {
+    accountId: account.accountId,
     accountLabel: account.accountLabel,
     error: account.fellBack ? `Sent from ${account.accountLabel}.` : null,
     providerMessageId: providerMessageId(result),
@@ -567,6 +572,21 @@ export async function sendApprovedFollowup(input: {
   }
   try {
     const outcome = await executeMailSend(input.userId, payload);
+    if (
+      outcome.status === "sent" &&
+      (outcome.accountId || outcome.accountLabel)
+    ) {
+      await db
+        .update(missionApproval)
+        .set({
+          payload: {
+            ...payload,
+            accountId: outcome.accountId ?? payload.accountId ?? null,
+            accountLabel: outcome.accountLabel ?? payload.accountLabel ?? null,
+          },
+        })
+        .where(eq(missionApproval.id, approval.id));
+    }
     const note = [
       outcome.status === "sent" ? "Sent." : null,
       outcome.accountLabel ? `Account: ${outcome.accountLabel}.` : null,

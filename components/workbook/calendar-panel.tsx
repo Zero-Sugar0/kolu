@@ -35,7 +35,7 @@ export type ReminderView = {
   fireAt: string | null;
   firedAt: string | null;
   id: string;
-  kind: "reminder" | "check" | "arm" | "call";
+  kind: "reminder" | "check" | "arm" | "call" | "followup";
   label: string;
   result: string | null;
   status:

@@ -370,6 +370,12 @@ export async function recordReply(
     .update(autopilotLead)
     .set({ status: "replied", updatedAt: replyAt })
     .where(eq(autopilotLead.id, lead.id));
+  const { matchAutopilotReply } = await import("@/lib/followups/reply");
+  await matchAutopilotReply({
+    leadId: lead.id,
+    text: input.text,
+    userId,
+  }).catch(() => undefined);
   return { name: lead.name, ok: true };
 }
 

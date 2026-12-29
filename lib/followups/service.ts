@@ -5,6 +5,7 @@ import { and, eq, lt, or, sql } from "drizzle-orm";
 import { appUrl } from "@/lib/auth/app-url";
 import { db } from "@/lib/db/queries";
 import { interactionFollowup, meeting, voiceCall } from "@/lib/db/schema";
+import { scheduleCommitmentChecks } from "@/lib/followups/chase";
 import { saveCommitments } from "@/lib/followups/commitments";
 import {
   digestFromPlan,
@@ -26,6 +27,8 @@ import {
   transcriptSettling,
   unconfirmedSteps,
 } from "@/lib/followups/lease";
+import { refreshFollowupLoop } from "@/lib/followups/loop";
+import { writeInteractionMemory } from "@/lib/followups/memory-note";
 import {
   assignCommitmentKeys,
   type FollowupPlan,
@@ -336,6 +339,7 @@ async function readInteractionState(
       purpose: voiceCall.purpose,
       status: voiceCall.status,
       transcript: voiceCall.transcript,
+      voicemail: voiceCall.voicemail,
     })
     .from(voiceCall)
     .where(and(eq(voiceCall.id, source.id), eq(voiceCall.userId, userId)))
@@ -358,6 +362,7 @@ async function readInteractionState(
       messageCount: conversationCount(row.messages),
       status: row.status,
       transcript: row.transcript,
+      voicemail: row.voicemail,
     }),
     endedAt: row.endedAt,
     lastChangedAt: null,
@@ -625,6 +630,55 @@ export async function runInteractionFollowup(
         ? `Could not confirm ${unconfirmed.size} step(s) from an earlier run. Please check them.`
         : null
     );
+    const phase3Errors: string[] = [];
+    try {
+      await writeInteractionMemory({
+        followupKey: key,
+        plan,
+        userId: row.userId,
+      });
+    } catch (error) {
+      phase3Errors.push(
+        error instanceof Error
+          ? error.message
+          : "Could not write the follow-up memory note."
+      );
+    }
+    try {
+      await scheduleCommitmentChecks({
+        followupKey: key,
+        userId: row.userId,
+      });
+    } catch (error) {
+      phase3Errors.push(
+        error instanceof Error
+          ? error.message
+          : "Could not schedule commitment checks."
+      );
+    }
+    try {
+      await refreshFollowupLoop(row.userId, key);
+    } catch (error) {
+      phase3Errors.push(
+        error instanceof Error
+          ? error.message
+          : "Could not refresh the follow-up loop."
+      );
+    }
+    if (phase3Errors.length > 0) {
+      const message = phase3Errors.join(" ").slice(0, 400);
+      await db
+        .update(interactionFollowup)
+        .set({ error: message, updatedAt: new Date() })
+        .where(eq(interactionFollowup.key, key));
+      await recordBackgroundFailure({
+        attempts: row.attempts,
+        error: message,
+        source: "followup",
+        sourceId: key,
+        userId: row.userId,
+      }).catch(() => undefined);
+    }
     return "done";
   } catch (error) {
     const exhausted = row.attempts >= MAX_FOLLOWUP_ATTEMPTS;

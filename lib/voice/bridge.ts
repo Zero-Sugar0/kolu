@@ -1,6 +1,7 @@
 import "server-only";
 import { getUserTimeZone } from "@/lib/business/store";
 import type { VoiceCall } from "@/lib/db/schema";
+import { loadCallFollowupContext } from "@/lib/followups/contact-context";
 import { finalizeInteraction } from "@/lib/followups/finalize";
 import {
   conversationCount,
@@ -210,10 +211,13 @@ export async function claimCall(callId: string): Promise<Resolved | null> {
     ...account,
     callId: call.id,
     config: await withTools(
-      buildCallConfig(
-        await withBusiness(agent, call.userId),
-        await withTimeZone(call.userId, callOptions(call, new Date()))
-      ),
+      buildCallConfig(await withBusiness(agent, call.userId), {
+        ...(await withTimeZone(call.userId, callOptions(call, new Date()))),
+        followupContext: await loadCallFollowupContext({
+          phone: call.direction === "inbound" ? call.fromNumber : call.toNumber,
+          userId: call.userId,
+        }).catch(() => ""),
+      }),
       call
     ),
   };
@@ -316,6 +320,7 @@ export async function endCall(input: {
         messageCount: conversationCount(latest.messages),
         status: "completed",
         transcript: latest.transcript,
+        voicemail: latest.voicemail,
       })
     ) {
       await notifyOwner(

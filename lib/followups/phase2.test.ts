@@ -4,6 +4,8 @@ import { and, eq } from "drizzle-orm";
 import { setAppSessionExecuteForTests } from "@/lib/ai/tools/apps";
 import { db } from "@/lib/db/queries";
 import {
+  agentMemoryFile,
+  agentTimer,
   businessMemory,
   chat,
   contact,
@@ -119,6 +121,8 @@ describe("follow-through phase 2", { skip: !hasDatabase }, () => {
     }
     await db.delete(chat).where(eq(chat.userId, userId));
     await db.delete(businessMemory).where(eq(businessMemory.userId, userId));
+    await db.delete(agentMemoryFile).where(eq(agentMemoryFile.userId, userId));
+    await db.delete(agentTimer).where(eq(agentTimer.userId, userId));
     await db.delete(user).where(eq(user.id, userId));
   });
 
@@ -1214,6 +1218,12 @@ describe("follow-through phase 2", { skip: !hasDatabase }, () => {
     assert.equal(outcome.accountLabel, "Personal");
     assert.equal(calls[0]?.account, "ca_personal");
     assert.match(outcome.error ?? "", /Sent from Personal/);
+    const [stored] = await db
+      .select({ payload: missionApproval.payload })
+      .from(missionApproval)
+      .where(eq(missionApproval.id, approval.id));
+    assert.equal(stored?.payload?.accountId, "ca_personal");
+    assert.equal(stored?.payload?.accountLabel, "Personal");
   });
 
   it("fails when the drafted account is gone and no default can be chosen", async () => {

@@ -1,6 +1,7 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { parseComposioTriggerMessage } from "@/lib/agent-events/parse";
 import { queueTriggerEvent } from "@/lib/agent-events/service";
+import { handleMailTriggerReply } from "@/lib/followups/reply";
 
 const MAX_CLOCK_SKEW_SECONDS = 300;
 
@@ -84,6 +85,11 @@ export async function POST(request: Request) {
   }
   try {
     const { duplicate } = await queueTriggerEvent(event);
+    await handleMailTriggerReply({
+      data: event.data,
+      triggerSlug: event.triggerSlug,
+      userId: event.userId,
+    }).catch(() => undefined);
     return Response.json({ duplicate, received: true }, { status: 202 });
   } catch (error) {
     console.error("[composio-webhook] could not queue event", {

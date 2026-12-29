@@ -54,3 +54,20 @@ Durable chat saves the reply from the run stream. If a tool output arrives befor
 ## Pull request workflow
 
 Keep related mission fixes in one pull request so production deploys once. Push the branch, open the PR against `main`, wait for CI, and leave merge to the owner.
+
+## Follow-through Phase 3 (PR 455) status
+
+As of Dec 29, 2026, the eight round-1 review defects are fixed in commit `9522f7b`, and a later review-fix pass closed the sent-approval close, past-calendar close, rejected/expired chaser, channel-reply hook, chase-schedule recovery, retry columns, and stage labels. Leave the merge to the owner. Before merging:
+
+1. Apply migrations through `0087` on a scratch Postgres database and run `pnpm check`, `pnpm exec tsc --noEmit`, and the followups, missions, meetings, voice, decisions, channels and composio unit suites with `POSTGRES_URL` set.
+2. Probe the database for the defects that were fixed:
+   - Chained, weekend and deferred chase timers all keep their own rows.
+   - The only contact is never chased for someone else's commitment.
+   - A reply marks only its matching commitment.
+   - Completing the escalation task closes the commitment.
+   - Escalation waits its window after chase 2.
+   - A chase advances only after a real send. Pending approvals recheck, failed sends do not count, and do-not-contact or unverified items make one owner task and stop.
+3. Check that the Gmail reply check uses epoch seconds, that Outlook reads `data.value`, and that both pass `{ account }`.
+4. Run live tests: one meeting and one call with an outside participant. Check the recap draft, a send through Gmail or Outlook under the owner's approval mode, the sent status in Follow-ups, the chase and escalation timing, and the digest.
+
+The full defect list is in the PR 455 conversation. Leave the merge to the owner.

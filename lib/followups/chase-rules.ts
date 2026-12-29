@@ -1,0 +1,345 @@
+// Commitment chase timing, stages, and done checks. Pure, so tests can run
+// without the database, QStash, or a model.
+
+export const DEFAULT_FOLLOWUP_TIME_ZONE = "Africa/Accra";
+export const BUSINESS_HOURS = { fromHour: 8, toHour: 18 } as const;
+export const PRE_DUE_LEAD_MS = 24 * 60 * 60 * 1000;
+export const UNDATED_CHECKIN_BUSINESS_DAYS = 3;
+export const MAX_OUTSIDE_CHASES = 2;
+export const MAX_TIMER_DELAY_SECONDS = 7 * 24 * 60 * 60;
+
+export type ChaseCadence = "standard" | "relaxed";
+export type ChaseStage =
+  | "pre_due"
+  | "on_due"
+  | "chase_1"
+  | "chase_2"
+  | "escalate"
+  | "undated_checkin"
+  | "chain";
+
+export type LoopStage =
+  | "extracted"
+  | "dispatched"
+  | "sent"
+  | "chasing"
+  | "replied"
+  | "done";
+
+export const LOOP_STAGE_LABEL: Record<LoopStage, string> = {
+  chasing: "Chasing",
+  dispatched: "Dispatched",
+  done: "Done",
+  extracted: "Extracted",
+  replied: "Replied",
+  sent: "Sent",
+};
+
+export function chaseTimerKey(
+  followupKey: string,
+  commitmentKey: string,
+  stage: string
+): string {
+  return `${followupKey}:${commitmentKey}:${stage}`;
+}
+
+export function chaseTimerIdempotencyKey(input: {
+  commitmentKey: string;
+  deferredAt?: Date | null;
+  followupKey: string;
+  hop: number;
+  stage: string;
+  targetAt: Date;
+}): string {
+  const base = `${chaseTimerKey(input.followupKey, input.commitmentKey, input.stage)}:hop:${input.hop}:${input.targetAt.toISOString()}`;
+  if (input.deferredAt) {
+    return `${base}:deferred:${input.deferredAt.toISOString()}`;
+  }
+  return base;
+}
+
+const GENERIC_ASSIGNEES = new Set([
+  "",
+  "client",
+  "contact",
+  "counterparty",
+  "customer",
+  "external",
+  "participant",
+  "the contact",
+  "them",
+  "they",
+]);
+
+export function isGenericAssignee(
+  assignee: string | null | undefined
+): boolean {
+  return GENERIC_ASSIGNEES.has(assignee?.trim().toLowerCase() ?? "");
+}
+
+export function matchExternalContact<
+  T extends { id: string; name: string | null },
+>(input: {
+  assignee: string | null | undefined;
+  assigneeType: string;
+  contacts: T[];
+}): T | null {
+  if (input.assigneeType !== "external") {
+    return null;
+  }
+  const named = input.contacts.find(
+    (person) =>
+      person.name &&
+      input.assignee &&
+      person.name.trim().toLowerCase() === input.assignee.trim().toLowerCase()
+  );
+  if (named) {
+    return named;
+  }
+  if (isGenericAssignee(input.assignee) && input.contacts.length === 1) {
+    return input.contacts[0] ?? null;
+  }
+  return null;
+}
+
+export function chaseDelayDays(
+  cadence: ChaseCadence,
+  chaseNumber: 1 | 2
+): number {
+  if (cadence === "relaxed") {
+    return chaseNumber === 1 ? 2 : 5;
+  }
+  return chaseNumber === 1 ? 1 : 3;
+}
+
+export function escalationDelayDays(cadence: ChaseCadence): number {
+  return chaseDelayDays(cadence, 2);
+}
+
+export function ownerTimeZone(value: string | null | undefined): string {
+  const zone = value?.trim();
+  if (!zone) {
+    return DEFAULT_FOLLOWUP_TIME_ZONE;
+  }
+  try {
+    Intl.DateTimeFormat("en-GB", { timeZone: zone }).format(new Date());
+    return zone;
+  } catch {
+    return DEFAULT_FOLLOWUP_TIME_ZONE;
+  }
+}
+
+function zonedParts(date: Date, timeZone: string) {
+  const parts = new Intl.DateTimeFormat("en-GB", {
+    day: "2-digit",
+    hour: "2-digit",
+    hourCycle: "h23",
+    minute: "2-digit",
+    month: "2-digit",
+    timeZone,
+    weekday: "short",
+    year: "numeric",
+  }).formatToParts(date);
+  const read = (type: Intl.DateTimeFormatPartTypes) =>
+    parts.find((part) => part.type === type)?.value ?? "";
+  return {
+    day: Number(read("day")),
+    hour: Number(read("hour")),
+    minute: Number(read("minute")),
+    month: Number(read("month")),
+    weekday: read("weekday"),
+    year: Number(read("year")),
+  };
+}
+
+export function isWeekend(date: Date, timeZone: string): boolean {
+  const { weekday } = zonedParts(date, timeZone);
+  return weekday === "Sat" || weekday === "Sun";
+}
+
+export function isBusinessHours(date: Date, timeZone: string): boolean {
+  if (isWeekend(date, timeZone)) {
+    return false;
+  }
+  const { hour } = zonedParts(date, timeZone);
+  return hour >= BUSINESS_HOURS.fromHour && hour < BUSINESS_HOURS.toHour;
+}
+
+// Moves a candidate instant forward to the next weekday business-hours slot.
+export function nextBusinessInstant(date: Date, timeZone: string): Date {
+  let cursor = new Date(date.getTime());
+  for (let step = 0; step < 16; step += 1) {
+    if (isBusinessHours(cursor, timeZone)) {
+      return cursor;
+    }
+    const parts = zonedParts(cursor, timeZone);
+    if (isWeekend(cursor, timeZone) || parts.hour >= BUSINESS_HOURS.toHour) {
+      cursor = new Date(cursor.getTime() + 60 * 60 * 1000);
+      const next = zonedParts(cursor, timeZone);
+      if (next.hour !== BUSINESS_HOURS.fromHour) {
+        const deltaHours =
+          next.hour < BUSINESS_HOURS.fromHour
+            ? BUSINESS_HOURS.fromHour - next.hour
+            : 24 - next.hour + BUSINESS_HOURS.fromHour;
+        cursor = new Date(
+          cursor.getTime() + deltaHours * 60 * 60 * 1000 - next.minute * 60_000
+        );
+      }
+      continue;
+    }
+    if (parts.hour < BUSINESS_HOURS.fromHour) {
+      cursor = new Date(
+        cursor.getTime() +
+          (BUSINESS_HOURS.fromHour - parts.hour) * 60 * 60 * 1000 -
+          parts.minute * 60_000
+      );
+    }
+  }
+  return cursor;
+}
+
+export function addBusinessDays(
+  start: Date,
+  days: number,
+  timeZone: string
+): Date {
+  let cursor = new Date(start.getTime());
+  let added = 0;
+  while (added < days) {
+    cursor = new Date(cursor.getTime() + 24 * 60 * 60 * 1000);
+    if (!isWeekend(cursor, timeZone)) {
+      added += 1;
+    }
+  }
+  return nextBusinessInstant(cursor, timeZone);
+}
+
+export function delaySecondsUntil(target: Date, now = new Date()): number {
+  return Math.max(1, Math.ceil((target.getTime() - now.getTime()) / 1000));
+}
+
+export function chainDelaySeconds(delaySeconds: number): number | null {
+  if (delaySeconds <= MAX_TIMER_DELAY_SECONDS) {
+    return null;
+  }
+  return Math.min(
+    MAX_TIMER_DELAY_SECONDS - 60,
+    delaySeconds - MAX_TIMER_DELAY_SECONDS + 60
+  );
+}
+
+export type LinkedCommitmentState = {
+  approvalStatus?: string | null;
+  calendarStartsAt?: Date | string | null;
+  calendarStatus?: string | null;
+  missionStatus?: string | null;
+  status: string;
+  taskStatus?: string | null;
+};
+
+export function loopStageLabel(
+  stage: string | null | undefined
+): string | null {
+  if (!stage) {
+    return null;
+  }
+  return LOOP_STAGE_LABEL[stage as LoopStage] ?? stage;
+}
+
+// A sent recap or chaser is not fulfilment. A calendar event stays open until
+// it is cancelled, even after its start time.
+export function commitmentIsClosed(linked: LinkedCommitmentState): boolean {
+  if (
+    linked.status === "done" ||
+    linked.status === "cancelled" ||
+    linked.status === "escalated"
+  ) {
+    return linked.status !== "escalated";
+  }
+  if (linked.status === "blocked") {
+    return linked.taskStatus === "done" || linked.taskStatus === "cancelled";
+  }
+  if (linked.taskStatus === "done" || linked.taskStatus === "cancelled") {
+    return true;
+  }
+  if (linked.missionStatus === "completed") {
+    return true;
+  }
+  if (linked.calendarStatus === "cancelled") {
+    return true;
+  }
+  return false;
+}
+
+export function loopIsComplete(
+  commitments: {
+    acknowledgedAt?: Date | string | null;
+    status: string;
+  }[]
+): boolean {
+  if (commitments.length === 0) {
+    return true;
+  }
+  return commitments.every((item) => {
+    if (item.status === "done" || item.status === "cancelled") {
+      return true;
+    }
+    return item.status === "escalated" && Boolean(item.acknowledgedAt);
+  });
+}
+
+export function nextLoopStage(input: {
+  anyChasing: boolean;
+  anyReplied: boolean;
+  anySent: boolean;
+  complete: boolean;
+  dispatched: boolean;
+}): LoopStage {
+  if (input.complete) {
+    return "done";
+  }
+  if (input.anyReplied) {
+    return "replied";
+  }
+  if (input.anyChasing) {
+    return "chasing";
+  }
+  if (input.anySent) {
+    return "sent";
+  }
+  if (input.dispatched) {
+    return "dispatched";
+  }
+  return "extracted";
+}
+
+export function chaserDraft(input: {
+  contactName: string | null;
+  description: string;
+  dueAt: Date | null;
+}): { body: string; subject: string } {
+  const who = input.contactName?.trim() || "there";
+  const due = input.dueAt
+    ? ` It was due on ${input.dueAt.toISOString().slice(0, 10)}.`
+    : "";
+  return {
+    body: `Hello ${who},\n\nJust checking in on this: ${input.description}.${due}\n\nPlease let me know if you need anything from us.\n\nThank you.`,
+    subject: `Following up: ${input.description}`.slice(0, 200),
+  };
+}
+
+export function ownerReminderText(
+  items: { description: string; dueAt: Date | null }[]
+): string {
+  const lines = items.slice(0, 8).map((item) => {
+    const when = item.dueAt
+      ? ` (due ${item.dueAt.toISOString().slice(0, 10)})`
+      : "";
+    return `${item.description}${when}`;
+  });
+  return `These commitments are still open: ${lines.join("; ")}. Open Follow-ups to update them.`;
+}
+
+export function escalationTaskTitle(who: string, description: string): string {
+  return `${who} hasn't delivered ${description}`.slice(0, 200);
+}

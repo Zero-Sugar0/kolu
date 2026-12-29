@@ -1,3 +1,4 @@
+import { loopStageLabel } from "@/lib/followups/chase-rules";
 import type { FollowupOutcome, FollowupPlan } from "@/lib/followups/plan";
 import { OWNER_NOTICE_MAX_CHARS } from "@/lib/owner/notice-rules";
 
@@ -19,11 +20,14 @@ export function followupDigestText(input: {
   recapApprovalMode?: string | null;
   recapApprovalReason?: string | null;
   recapApprovedBy?: string | null;
+  lastReplySummary?: string | null;
+  loopStage?: string | null;
   recapStatus?: string | null;
   summary: string | null;
   unresolved?: string[];
 }): string {
   const result = input.outcome?.result ?? "unknown";
+  const stageLabel = loopStageLabel(input.loopStage);
   const lines = [
     `${input.label} follow-up.`,
     input.summary,
@@ -54,6 +58,8 @@ export function followupDigestText(input: {
     input.unresolved && input.unresolved.length > 0
       ? `No verified contact: ${input.unresolved.join(", ")}. Confirm an address in Follow-ups before anyone is messaged.`
       : null,
+    stageLabel ? `Stage: ${stageLabel}.` : null,
+    input.lastReplySummary ? `Reply: ${input.lastReplySummary}` : null,
     input.reason,
     `Open Follow-ups: ${input.link}`,
   ].filter((line): line is string => Boolean(line?.trim()));
