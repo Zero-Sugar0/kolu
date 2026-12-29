@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { createHmac, randomBytes } from "node:crypto";
 import { after, before, describe, it } from "node:test";
-import { and, eq } from "drizzle-orm";
+import { and, asc, eq, gt, inArray, sql } from "drizzle-orm";
 import { db } from "@/lib/db/queries";
 import {
   backgroundFailure,
@@ -21,10 +21,12 @@ import {
 } from "@/lib/db/schema";
 import { linkCommitment, saveCommitments } from "@/lib/followups/commitments";
 import { finalizeInteraction } from "@/lib/followups/finalize";
+import { LEASE_MS } from "@/lib/followups/lease";
 import { assignCommitmentKeys, followupPlanSchema } from "@/lib/followups/plan";
 import { loadFollowupsTab } from "@/lib/followups/query";
 import {
   followupKey,
+  NO_CONVERSATION_REASON,
   NO_TRANSCRIPT_REASON,
   WAITING_TRANSCRIPT_REASON,
 } from "@/lib/followups/rules";
@@ -389,29 +391,58 @@ describe("follow-through behaviour", { skip: !hasDatabase }, () => {
         .returning({ id: meeting.id });
       extraIds.push(created.id);
     }
+    const lookback = new Date(now.getTime() - 14 * 24 * 60 * 60 * 1000);
+    const eligible = await db
+      .select({
+        id: meeting.id,
+        transcript: meeting.transcript,
+        updatedAt: meeting.updatedAt,
+      })
+      .from(meeting)
+      .where(
+        and(
+          inArray(meeting.status, ["done", "fatal"]),
+          gt(meeting.updatedAt, lookback),
+          sql`jsonb_array_length(COALESCE((${meeting.transcript})::jsonb, '[]'::jsonb)) > 0`,
+          sql`NOT EXISTS (
+            SELECT 1 FROM "InteractionFollowup"
+            WHERE "InteractionFollowup"."key" = 'meeting:' || ${meeting.id}::text
+          )`
+        )
+      )
+      .orderBy(asc(meeting.updatedAt));
+    assert.equal(eligible.length > SWEEP_PAGE_SIZE, true);
     await sweepFollowups(now);
     const afterFirst = await db
       .select({ key: interactionFollowup.key })
-      .from(interactionFollowup)
-      .where(eq(interactionFollowup.userId, userId));
+      .from(interactionFollowup);
     const firstKeys = new Set(afterFirst.map((row) => row.key));
-    const oldestPaged = followupKey({ id: extraIds[0] ?? "", kind: "meeting" });
-    const newestPaged = followupKey({
-      id: extraIds.at(-1) ?? "",
-      kind: "meeting",
-    });
-    if (firstKeys.has(newestPaged)) {
-      assert.equal(firstKeys.has(oldestPaged), true);
+    for (const row of eligible.slice(0, SWEEP_PAGE_SIZE)) {
+      assert.equal(
+        firstKeys.has(followupKey({ id: row.id, kind: "meeting" })),
+        true
+      );
     }
-    for (let pass = 0; pass < 4; pass += 1) {
+    const next = eligible.at(SWEEP_PAGE_SIZE);
+    assert.equal(
+      firstKeys.has(followupKey({ id: next?.id ?? "", kind: "meeting" })),
+      false
+    );
+    const passes = Math.ceil(eligible.length / SWEEP_PAGE_SIZE) + 1;
+    for (let pass = 0; pass < passes; pass += 1) {
       // biome-ignore lint/performance/noAwaitInLoops: later sweep pages recover remaining rows
       await sweepFollowups(now);
     }
     const rows = await db
       .select({ key: interactionFollowup.key })
-      .from(interactionFollowup)
-      .where(eq(interactionFollowup.userId, userId));
+      .from(interactionFollowup);
     const keys = new Set(rows.map((row) => row.key));
+    for (const row of eligible) {
+      assert.equal(
+        keys.has(followupKey({ id: row.id, kind: "meeting" })),
+        true
+      );
+    }
     assert.equal(
       keys.has(followupKey({ id: first.id, kind: "meeting" })),
       true
@@ -420,9 +451,91 @@ describe("follow-through behaviour", { skip: !hasDatabase }, () => {
       keys.has(followupKey({ id: second.id, kind: "meeting" })),
       true
     );
-    for (const id of extraIds) {
-      assert.equal(keys.has(followupKey({ id, kind: "meeting" })), true);
+  });
+
+  it("reopens a no-conversation skip once the call later has a duration", async () => {
+    const [call] = await db
+      .insert(voiceCall)
+      .values({
+        direction: "outbound",
+        durationSeconds: 0,
+        fromNumber: "+15550005555",
+        status: "completed",
+        toNumber: "+15550006666",
+        userId,
+      })
+      .returning({ id: voiceCall.id });
+    await finalizeInteraction(userId, { id: call.id, kind: "call" });
+    const key = followupKey({ id: call.id, kind: "call" });
+    const [skipped] = await db
+      .select()
+      .from(interactionFollowup)
+      .where(eq(interactionFollowup.key, key));
+    assert.equal(skipped?.status, "done");
+    assert.equal(skipped?.error, NO_CONVERSATION_REASON);
+    await db
+      .update(voiceCall)
+      .set({ durationSeconds: 45 })
+      .where(eq(voiceCall.id, call.id));
+    await finalizeInteraction(userId, { id: call.id, kind: "call" });
+    await finalizeInteraction(userId, { id: call.id, kind: "call" });
+    const reopened = await db
+      .select()
+      .from(interactionFollowup)
+      .where(eq(interactionFollowup.key, key));
+    assert.equal(reopened.length, 1);
+    assert.notEqual(reopened[0]?.error, NO_CONVERSATION_REASON);
+    assert.equal(
+      reopened[0]?.status === "queued" || reopened[0]?.status === "failed",
+      true
+    );
+    await db.delete(ownerNotice).where(eq(ownerNotice.userId, userId));
+    await db
+      .update(interactionFollowup)
+      .set({ error: null, status: "queued", updatedAt: new Date() })
+      .where(eq(interactionFollowup.key, key));
+    await runInteractionFollowup(key).catch(() => undefined);
+    const [afterRun] = await db
+      .select()
+      .from(interactionFollowup)
+      .where(eq(interactionFollowup.key, key));
+    assert.notEqual(afterRun?.error, NO_CONVERSATION_REASON);
+    if (afterRun?.status !== "queued") {
+      assert.equal(await runInteractionFollowup(key), "skipped");
     }
+  });
+
+  it("republishes a stale waiting-transcript row whose job was lost", async () => {
+    const stale = new Date(Date.now() - LEASE_MS - 60_000);
+    const [row] = await db
+      .insert(meeting)
+      .values({
+        botId: `bot-stale-${Date.now()}`,
+        botName: "Yed",
+        meetingUrl: "https://meet.example/stale",
+        status: "done",
+        transcript: [],
+        updatedAt: stale,
+        userId,
+      })
+      .returning({ id: meeting.id });
+    const key = followupKey({ id: row.id, kind: "meeting" });
+    await db.insert(interactionFollowup).values({
+      error: WAITING_TRANSCRIPT_REASON,
+      key,
+      status: "queued",
+      updatedAt: stale,
+      userId,
+    });
+    await sweepFollowups(new Date());
+    const [followup] = await db
+      .select()
+      .from(interactionFollowup)
+      .where(eq(interactionFollowup.key, key));
+    assert.equal(followup?.status, "queued");
+    assert.equal(followup?.error, WAITING_TRANSCRIPT_REASON);
+    assert.equal((followup?.updatedAt.getTime() ?? 0) > stale.getTime(), true);
+    assert.equal(followup?.lastSweptAt instanceof Date, true);
   });
 
   it("holds a follow-up send through the planner when decisions are enabled", async () => {

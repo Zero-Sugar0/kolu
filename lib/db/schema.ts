@@ -1610,6 +1610,9 @@ export const interactionFollowup = pgTable(
     deferrals: integer("deferrals").notNull().default(0),
     error: text("error"),
     key: text("key").primaryKey(),
+    // Last time the hourly sweep inspected this row for a missing transcript.
+    // Separate from updatedAt so a waiting row can still look stuck.
+    lastSweptAt: timestamp("lastSweptAt", { withTimezone: true }),
     // Goal result for this interaction. Null until the plan is made.
     outcome: json("outcome").$type<FollowupOutcome | null>(),
     // The agent's plan, saved before anything runs, so a retry uses the same plan.

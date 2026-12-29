@@ -51,7 +51,9 @@ export async function finalizeInteraction(
   const [row] = await db
     .select({
       durationSeconds: voiceCall.durationSeconds,
+      messages: voiceCall.messages,
       status: voiceCall.status,
+      transcript: voiceCall.transcript,
     })
     .from(voiceCall)
     .where(and(eq(voiceCall.id, source.id), eq(voiceCall.userId, userId)))
@@ -59,18 +61,22 @@ export async function finalizeInteraction(
   if (!row) {
     return false;
   }
-  if (row.status === "completed" && (row.durationSeconds ?? 0) <= 0) {
+  if (
+    callNeedsFollowup({
+      durationSeconds: row.durationSeconds ?? 0,
+      messageCount: Array.isArray(row.messages) ? row.messages.length : 0,
+      status: row.status,
+      transcriptLines: Array.isArray(row.transcript)
+        ? row.transcript.length
+        : 0,
+    })
+  ) {
+    await queueFollowupQuietly(userId, source);
+    return true;
+  }
+  if (row.status === "completed") {
     await recordSkippedCall(userId, source);
     return true;
   }
-  if (
-    !callNeedsFollowup({
-      durationSeconds: row.durationSeconds ?? 0,
-      status: row.status,
-    })
-  ) {
-    return false;
-  }
-  await queueFollowupQuietly(userId, source);
-  return true;
+  return false;
 }

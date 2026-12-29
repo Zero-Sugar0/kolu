@@ -73,6 +73,14 @@ describe("callNeedsFollowup", () => {
       false
     );
     assert.equal(
+      callNeedsFollowup({
+        durationSeconds: 0,
+        status: "completed",
+        transcriptLines: 2,
+      }),
+      true
+    );
+    assert.equal(
       callNeedsFollowup({ durationSeconds: 0, status: "no_answer" }),
       false
     );

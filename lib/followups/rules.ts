@@ -45,9 +45,18 @@ export const NO_CONVERSATION_REASON =
 // Missed, busy and failed calls have no conversation to follow up on.
 export function callNeedsFollowup(input: {
   durationSeconds: number;
+  messageCount?: number;
   status: string;
+  transcriptLines?: number;
 }): boolean {
-  return input.status === "completed" && input.durationSeconds > 0;
+  if (input.status !== "completed") {
+    return false;
+  }
+  return (
+    input.durationSeconds > 0 ||
+    (input.transcriptLines ?? 0) > 0 ||
+    (input.messageCount ?? 0) > 0
+  );
 }
 
 // End-of-call notices that the later digest replaces. Missed inbound calls still

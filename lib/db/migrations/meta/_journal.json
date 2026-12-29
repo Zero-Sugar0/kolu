@@ -568,6 +568,13 @@
       "when": 1798559400000,
       "tag": "0080_follow_through_phase1",
       "breakpoints": true
+    },
+    {
+      "idx": 81,
+      "version": "7",
+      "when": 1798563600000,
+      "tag": "0081_followup_last_swept",
+      "breakpoints": true
     }
   ]
 }

@@ -125,7 +125,13 @@ export async function queueInteractionFollowup(
     .values({ key, status: "queued", userId })
     .onConflictDoUpdate({
       set: { error: null, status: "queued", updatedAt: new Date() },
-      setWhere: eq(interactionFollowup.status, "failed"),
+      setWhere: or(
+        eq(interactionFollowup.status, "failed"),
+        and(
+          eq(interactionFollowup.status, "done"),
+          eq(interactionFollowup.error, NO_CONVERSATION_REASON)
+        )
+      ),
       target: interactionFollowup.key,
     })
     .returning({ key: interactionFollowup.key });

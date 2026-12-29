@@ -10,6 +10,7 @@ import {
   followupKey,
   meetingHasEnded,
   meetingNeedsFollowup,
+  NO_CONVERSATION_REASON,
   parseFollowupKey,
 } from "@/lib/followups/rules";
 import {
@@ -66,7 +67,7 @@ async function recoverMissingTranscripts(now: Date): Promise<number> {
     .orderBy(
       asc(
         sql`COALESCE((
-          SELECT "InteractionFollowup"."updatedAt" FROM "InteractionFollowup"
+          SELECT "InteractionFollowup"."lastSweptAt" FROM "InteractionFollowup"
           WHERE "InteractionFollowup"."key" = 'meeting:' || ${meeting.id}::text
         ), ${meeting.updatedAt})`
       )
@@ -82,10 +83,10 @@ async function recoverMissingTranscripts(now: Date): Promise<number> {
     } else if (meetingHasEnded(row.status)) {
       await finalizeInteraction(row.userId, { id: row.id, kind: "meeting" });
     }
-    // Touch the waiting row so the next sweep prefers meetings not tried yet.
+    // Record the visit without touching updatedAt, so a lost job still looks stuck.
     await db
       .update(interactionFollowup)
-      .set({ updatedAt: new Date() })
+      .set({ lastSweptAt: new Date() })
       .where(
         eq(
           interactionFollowup.key,
@@ -122,7 +123,9 @@ async function queueMissingFollowups(now: Date): Promise<number> {
     .select({
       durationSeconds: voiceCall.durationSeconds,
       id: voiceCall.id,
+      messages: voiceCall.messages,
       status: voiceCall.status,
+      transcript: voiceCall.transcript,
       userId: voiceCall.userId,
     })
     .from(voiceCall)
@@ -130,9 +133,22 @@ async function queueMissingFollowups(now: Date): Promise<number> {
       and(
         eq(voiceCall.status, "completed"),
         gt(voiceCall.startedAt, lookback),
-        sql`NOT EXISTS (
-          SELECT 1 FROM "InteractionFollowup"
-          WHERE "InteractionFollowup"."key" = 'call:' || ${voiceCall.id}::text
+        sql`(
+          NOT EXISTS (
+            SELECT 1 FROM "InteractionFollowup"
+            WHERE "InteractionFollowup"."key" = 'call:' || ${voiceCall.id}::text
+          )
+          OR EXISTS (
+            SELECT 1 FROM "InteractionFollowup"
+            WHERE "InteractionFollowup"."key" = 'call:' || ${voiceCall.id}::text
+              AND "InteractionFollowup"."status" = 'done'
+              AND "InteractionFollowup"."error" = ${NO_CONVERSATION_REASON}
+              AND (
+                COALESCE(${voiceCall.durationSeconds}, 0) > 0
+                OR jsonb_array_length(COALESCE((${voiceCall.transcript})::jsonb, '[]'::jsonb)) > 0
+                OR jsonb_array_length(COALESCE((${voiceCall.messages})::jsonb, '[]'::jsonb)) > 0
+              )
+          )
         )`
       )
     )
@@ -161,7 +177,11 @@ async function queueMissingFollowups(now: Date): Promise<number> {
       row.status === "completed" ||
       callNeedsFollowup({
         durationSeconds: row.durationSeconds ?? 0,
+        messageCount: Array.isArray(row.messages) ? row.messages.length : 0,
         status: row.status,
+        transcriptLines: Array.isArray(row.transcript)
+          ? row.transcript.length
+          : 0,
       });
     if (interactionNeedsSweep({ due, hasFollowup: false, key })) {
       // biome-ignore lint/performance/noAwaitInLoops: each missing follow-up is queued once

@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, count, desc, eq, inArray } from "drizzle-orm";
+import { and, count, desc, eq, inArray, sql } from "drizzle-orm";
 import { db } from "@/lib/db/queries";
 import {
   calendarEvent,
@@ -266,21 +266,27 @@ async function persistCommitmentKeys(
   }
   const keyed = assignCommitmentKeys(plan, followupKeyValue);
   const source = parseFollowupKey(followupKeyValue);
-  await db
-    .update(interactionFollowup)
-    .set({ plan: keyed, updatedAt: new Date() })
-    .where(
-      and(
-        eq(interactionFollowup.key, followupKeyValue),
-        eq(interactionFollowup.userId, userId)
+  try {
+    const updated = await db
+      .update(interactionFollowup)
+      .set({ plan: keyed })
+      .where(
+        and(
+          eq(interactionFollowup.key, followupKeyValue),
+          eq(interactionFollowup.userId, userId),
+          sql`${interactionFollowup.plan}::text = ${JSON.stringify(plan)}`
+        )
       )
-    );
-  if (source) {
-    await saveCommitments({
-      commitments: keyed.commitments,
-      source,
-      userId,
-    });
+      .returning({ key: interactionFollowup.key });
+    if (updated.length > 0 && source) {
+      await saveCommitments({
+        commitments: keyed.commitments,
+        source,
+        userId,
+      });
+    }
+  } catch {
+    return keyed;
   }
   return keyed;
 }
