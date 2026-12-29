@@ -19,6 +19,16 @@ export function buildApprovalCard(
         .join(", ")
     : "";
   const channel = typeof payload?.channel === "string" ? payload.channel : "";
+  const mailbox =
+    payload?.mailbox === "outlook"
+      ? "Outlook"
+      : payload?.mailbox === "gmail"
+        ? "Gmail"
+        : payload?.toolName === "OUTLOOK_SEND_EMAIL"
+          ? "Outlook"
+          : payload?.toolName === "GMAIL_SEND_EMAIL"
+            ? "Gmail"
+            : "";
   const draft =
     (typeof payload?.body === "string" && payload.body) ||
     (typeof payload?.draft === "string" && payload.draft) ||
@@ -27,6 +37,7 @@ export function buildApprovalCard(
   const detail = [
     recipients ? `To: ${recipients}` : null,
     channel ? `Channel: ${channel}` : null,
+    mailbox ? `Mailbox: ${mailbox}` : null,
     subject ? `Subject: ${subject}` : null,
     draft || null,
   ]

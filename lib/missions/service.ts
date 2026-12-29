@@ -21,6 +21,7 @@ import {
   claimRunId,
   createMission,
   decideApproval,
+  getApproval,
   getMission,
   noteApprovalOutcome,
   setMissionStatus,
@@ -216,7 +217,10 @@ export async function decideMissionApproval(input: {
   if (!row.missionId && input.decision === "approved") {
     const outcome = await carryOutApprovedCall(row);
     if (outcome) {
-      const note = [row.decisionNote, outcome.note].filter(Boolean).join(" ");
+      const current = await getApproval(row.id);
+      const note = [current?.decisionNote ?? row.decisionNote, outcome.note]
+        .filter(Boolean)
+        .join(" ");
       await noteApprovalOutcome(row.id, note);
       return {
         ...row,
@@ -224,6 +228,14 @@ export async function decideMissionApproval(input: {
         decisionNote: note,
       };
     }
+  }
+  if (!row.missionId && input.decision === "rejected") {
+    const { markRecapFromApproval } = await import("@/lib/followups/recap");
+    await markRecapFromApproval({
+      approvalId: row.id,
+      status: "skipped",
+      userId: row.userId,
+    });
   }
   return row;
 }

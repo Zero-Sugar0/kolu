@@ -3,13 +3,16 @@ import "server-only";
 import { createTask } from "@/lib/business/store";
 import { createEvent } from "@/lib/calendar/service";
 import { linkCommitment } from "@/lib/followups/commitments";
-import { normalizeAddress } from "@/lib/followups/contact-rules";
-import { listInteractionContacts } from "@/lib/followups/contacts";
+import {
+  listInteractionContacts,
+  resolveVerifiedRecipient,
+} from "@/lib/followups/contacts";
 import type { FollowupStep } from "@/lib/followups/plan";
 import { stepObjectKey } from "@/lib/followups/plan";
 import {
   connectedMailToolkit,
   type FollowupSendPayload,
+  mailboxLabel,
   mailSendCall,
 } from "@/lib/followups/send";
 import { startMission } from "@/lib/missions/service";
@@ -32,32 +35,32 @@ async function followupSendPayload(input: {
   to: string;
 }> {
   const contacts = await listInteractionContacts(input.userId, input.sourceKey);
-  const named = input.contact ? normalizeAddress(input.contact) : null;
-  const email =
-    named?.addressKind === "email"
-      ? named.addressKey
-      : contacts.find((row) => row.emails.length > 0)?.emails[0];
+  const resolved = resolveVerifiedRecipient(contacts, input.contact);
+  const email = resolved?.emails[0];
   const toolkit = await connectedMailToolkit(input.userId);
   if (email && toolkit) {
     const payload: FollowupSendPayload = {
       body: input.draft,
       channel: "email",
-      recipients: [{ address: email, name: input.contact }],
+      mailbox: toolkit,
+      recipients: [{ address: email, name: resolved?.name ?? input.contact }],
       sourceKey: input.sourceKey,
       subject: "Following up",
     };
     const call = mailSendCall(toolkit, payload);
     return {
-      channel: toolkit === "gmail" ? "Gmail" : "Outlook",
-      payload: { ...payload, input: call.input, toolName: call.toolName },
-      reason: `Draft for ${email}. Approving sends this exact text through your connected mail.`,
+      channel: mailboxLabel(toolkit),
+      payload: {
+        ...payload,
+        input: call.input,
+        mailbox: toolkit,
+        toolName: call.toolName,
+      },
+      reason: `Draft for ${email}. Approving sends this exact text through your connected ${mailboxLabel(toolkit)}.`,
       to: email,
     };
   }
-  const phone =
-    named?.addressKind === "phone"
-      ? named.addressKey
-      : contacts.find((row) => row.phones.length > 0)?.phones[0];
+  const phone = resolved?.phones[0];
   if (phone) {
     return {
       channel: "owner task",
@@ -66,7 +69,7 @@ async function followupSendPayload(input: {
         channel: "owner_task",
         contact: phone,
         draft: input.draft,
-        recipients: [{ address: phone, name: input.contact }],
+        recipients: [{ address: phone, name: resolved?.name ?? input.contact }],
         sourceKey: input.sourceKey,
         subject: "Following up",
       },

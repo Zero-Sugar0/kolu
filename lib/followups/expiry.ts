@@ -3,12 +3,13 @@ import "server-only";
 import { and, eq, isNull } from "drizzle-orm";
 import { createTask } from "@/lib/business/store";
 import { db } from "@/lib/db/queries";
-import { missionApproval } from "@/lib/db/schema";
+import { interactionFollowup, missionApproval } from "@/lib/db/schema";
 import { APPROVAL_TTL_MS } from "@/lib/missions/rules";
-import { expireApproval } from "@/lib/missions/store";
+import { expireApproval, finishApprovalSend } from "@/lib/missions/store";
 import { notifyOwnerNow } from "@/lib/owner/notify";
 
 export const RECAP_REMINDER_BEFORE_MS = 2 * 60 * 60 * 1000;
+export const SEND_STALE_MS = 10 * 60 * 1000;
 
 function isFollowupApproval(payload: Record<string, unknown> | null): boolean {
   return Boolean(
@@ -19,9 +20,25 @@ function isFollowupApproval(payload: Record<string, unknown> | null): boolean {
 
 // Standalone follow-up approvals have no mission workflow to expire them.
 // Remind once before the 24-hour deadline, then expire and leave an owner task.
+async function markRecapStatus(
+  payload: Record<string, unknown> | null,
+  status: "owner_task" | "skipped" | "failed"
+) {
+  const sourceKey =
+    payload && typeof payload.sourceKey === "string" ? payload.sourceKey : null;
+  if (!sourceKey || payload?.followupRecap !== true) {
+    return;
+  }
+  await db
+    .update(interactionFollowup)
+    .set({ recapStatus: status, updatedAt: new Date() })
+    .where(eq(interactionFollowup.key, sourceKey));
+}
+
 export async function sweepFollowupApprovals(now = new Date()): Promise<{
   expired: number;
   reminded: number;
+  stale: number;
 }> {
   const pending = await db
     .select()
@@ -49,6 +66,7 @@ export async function sweepFollowupApprovals(now = new Date()): Promise<{
         title: "A follow-up approval expired",
         userId: row.userId,
       });
+      await markRecapStatus(row.payload, "owner_task");
       expired += 1;
       continue;
     }
@@ -74,5 +92,28 @@ export async function sweepFollowupApprovals(now = new Date()): Promise<{
       );
     reminded += 1;
   }
-  return { expired, reminded };
+
+  const sending = await db
+    .select()
+    .from(missionApproval)
+    .where(eq(missionApproval.status, "sending"));
+  let stale = 0;
+  for (const row of sending) {
+    if (!isFollowupApproval(row.payload)) {
+      continue;
+    }
+    const started = row.sendingAt ?? row.decidedAt ?? row.createdAt;
+    if (now.getTime() - started.getTime() < SEND_STALE_MS) {
+      continue;
+    }
+    // biome-ignore lint/performance/noAwaitInLoops: each stale send is closed in turn
+    await finishApprovalSend(
+      row.id,
+      "unknown",
+      "The send was interrupted and may or may not have happened. It was not repeated."
+    );
+    await markRecapStatus(row.payload, "failed");
+    stale += 1;
+  }
+  return { expired, reminded, stale };
 }

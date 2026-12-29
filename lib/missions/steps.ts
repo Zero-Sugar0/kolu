@@ -471,6 +471,7 @@ export async function executeApprovedActionStep(approvalId: string) {
   const payload = (approval.payload ?? {}) as {
     contact?: string | null;
     input?: unknown;
+    recipients?: unknown;
     toolName?: string;
   };
   // A permission request from approvalRequest has no tool to run. Record the
@@ -516,7 +517,9 @@ export async function executeApprovedActionStep(approvalId: string) {
   }
 
   if (toolName === "GMAIL_SEND_EMAIL" || toolName === "OUTLOOK_SEND_EMAIL") {
-    const { executeMissionMailSend } = await import("@/lib/followups/send");
+    const { executeMissionMailSend, recipientsFromMailPayload } = await import(
+      "@/lib/followups/send"
+    );
     const input =
       payload.input && typeof payload.input === "object"
         ? (payload.input as Record<string, unknown>)
@@ -526,7 +529,11 @@ export async function executeApprovedActionStep(approvalId: string) {
         body: typeof input.body === "string" ? input.body : approval.summary,
         channel: "email",
         input,
-        recipients: [],
+        recipients: recipientsFromMailPayload({
+          contact: payload.contact,
+          input,
+          recipients: payload.recipients,
+        }),
         sourceKey: approval.id,
         subject:
           typeof input.subject === "string" ? input.subject : "Follow-up",

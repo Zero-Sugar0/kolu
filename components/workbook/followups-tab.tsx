@@ -312,7 +312,11 @@ function ConfirmContact({
     setError(null);
     try {
       const response = await fetch("/api/followups/confirm-contact", {
-        body: JSON.stringify({ address, key: followupKey }),
+        body: JSON.stringify({
+          address,
+          key: followupKey,
+          name: names.length === 1 ? names[0] : undefined,
+        }),
         headers: { "Content-Type": "application/json" },
         method: "POST",
       });
@@ -330,7 +334,7 @@ function ConfirmContact({
     } finally {
       setPending(false);
     }
-  }, [address, followupKey, router]);
+  }, [address, followupKey, names, router]);
   return (
     <section className="flex flex-col gap-2">
       <h3 className="text-xs font-medium uppercase tracking-wide text-muted-foreground">

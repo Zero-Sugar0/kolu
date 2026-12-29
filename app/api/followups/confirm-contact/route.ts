@@ -1,7 +1,10 @@
 import { z } from "zod";
 import { auth } from "@/app/(auth)/auth";
 import { planDenial } from "@/lib/billing/plan-denial";
-import { confirmOwnerContact } from "@/lib/followups/contacts";
+import {
+  confirmOwnerContact,
+  followupBelongsToUser,
+} from "@/lib/followups/contacts";
 import { parseFollowupKey } from "@/lib/followups/rules";
 
 const bodySchema = z.object({
@@ -22,6 +25,9 @@ export async function POST(request: Request) {
   const parsed = bodySchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success || !parseFollowupKey(parsed.data?.key ?? "")) {
     return Response.json({ error: "invalid contact" }, { status: 400 });
+  }
+  if (!(await followupBelongsToUser(parsed.data.key, session.user.id))) {
+    return Response.json({ error: "not found" }, { status: 404 });
   }
   const contact = await confirmOwnerContact({
     address: parsed.data.address,

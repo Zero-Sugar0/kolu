@@ -51,6 +51,13 @@ export const user = pgTable("User", {
   password: varchar("password", { length: 64 }),
   // Polar's subscription for this owner, kept in step by the Polar webhook.
   polarSubscriptionId: varchar("polarSubscriptionId", { length: 64 }),
+  // Used when both Gmail and Outlook are connected. Default Gmail.
+  preferredMailApp: varchar("preferredMailApp", {
+    enum: ["gmail", "outlook"],
+    length: 16,
+  })
+    .notNull()
+    .default("gmail"),
   // Passes that failed in a row, and when the last one failed. A few failures pause the
   // owner's passes for a day.
   proactiveFailedAt: timestamp("proactiveFailedAt", { withTimezone: true }),
@@ -1132,6 +1139,8 @@ export const missionApproval = pgTable(
     reason: text("reason"),
     // Last time the owner was reminded, so reminders can be counted.
     remindedAt: timestamp("remindedAt", { withTimezone: true }),
+    // Set when a send is claimed. The sweep marks a stale "sending" row unknown.
+    sendingAt: timestamp("sendingAt", { withTimezone: true }),
     // "sending" is set before an approved action is sent, so a repeated run cannot
     // send it again. "sent", "failed" and "unknown" record the outcome.
     status: varchar("status", {

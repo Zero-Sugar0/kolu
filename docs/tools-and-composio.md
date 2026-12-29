@@ -34,7 +34,7 @@ Yed uses Composio Platform (`@composio/core`, `@composio/vercel`) so each busine
 
 Set `COMPOSIO_API_KEY`. Leave it empty to turn apps tools off.
 
-The agent searches for an action instead of using a hand-written tool per app. Guests do not get apps tools.
+The agent searches for an action instead of using a hand-written tool per app. Guests do not get apps tools. `session.tools()` returns the session meta-tools (`COMPOSIO_SEARCH_TOOLS`, `COMPOSIO_MULTI_EXECUTE_TOOL`, and the rest), not `GMAIL_SEND_EMAIL`. Follow-up sends call `session.execute` through [`executeAppTool`](../lib/ai/tools/apps.ts), which still meters `app_call` and attaches write verification.
 
 Error kinds: `oauth`, `rate-limit`, `transient`, `permission`, `malformed`, `quota`, `unknown`. Each result includes guidance and whether a retry is reasonable.
 

@@ -3,7 +3,12 @@ import "server-only";
 import { eq } from "drizzle-orm";
 import { createTask } from "@/lib/business/store";
 import { db } from "@/lib/db/queries";
-import { type FollowupRecap, interactionFollowup, user } from "@/lib/db/schema";
+import {
+  type FollowupRecap,
+  interactionFollowup,
+  type MissionApproval,
+  user,
+} from "@/lib/db/schema";
 import { recapMayAutoSend } from "@/lib/followups/contact-rules";
 import type { ResolvedContact } from "@/lib/followups/contacts";
 import { resolveInteractionContacts } from "@/lib/followups/contacts";
@@ -14,6 +19,7 @@ import { followupKey } from "@/lib/followups/rules";
 import {
   connectedMailToolkit,
   type FollowupSendPayload,
+  mailboxLabel,
   mailSendCall,
   sendApprovedFollowup,
 } from "@/lib/followups/send";
@@ -39,6 +45,33 @@ function recapFromPlan(plan: FollowupPlan): FollowupRecap | null {
 
 function emailContacts(contacts: ResolvedContact[]) {
   return contacts.filter((item) => item.emails.length > 0);
+}
+
+export function recapHasNewOwnerCommitments(plan: FollowupPlan): boolean {
+  if (plan.items.some((item) => item.kind === "outside_contact")) {
+    return true;
+  }
+  return plan.commitments.some(
+    (item) => item.assigneeType === "owner" || item.assigneeType === "yed"
+  );
+}
+
+export function recapStatusFromApproval(
+  status: MissionApproval["status"]
+): RecapStatus {
+  if (status === "sent") {
+    return "sent";
+  }
+  if (status === "pending" || status === "approved" || status === "sending") {
+    return "awaiting_approval";
+  }
+  if (status === "expired") {
+    return "owner_task";
+  }
+  if (status === "rejected") {
+    return "skipped";
+  }
+  return "failed";
 }
 
 function phoneContacts(contacts: ResolvedContact[]) {
@@ -147,6 +180,7 @@ export async function prepareInteractionRecap(input: {
     channel: "email",
     commitmentKey: input.plan.items[0]?.commitmentKey ?? null,
     followupRecap: true,
+    mailbox: toolkit,
     recipients: emails.flatMap((item) =>
       item.emails.map((address) => ({
         address,
@@ -161,6 +195,7 @@ export async function prepareInteractionRecap(input: {
   const payload: FollowupSendPayload = {
     ...payloadBase,
     input: call.input,
+    mailbox: toolkit,
     toolName: call.toolName,
   };
   const recipients = payload.recipients.map((item) => item.address).join(", ");
@@ -169,10 +204,21 @@ export async function prepareInteractionRecap(input: {
     idempotencyKey: `${key}:recap`,
     missionId: null,
     payload: payload as unknown as Record<string, unknown>,
-    reason: `Recap for ${recipients}. Approving sends this exact text through your connected ${toolkit === "gmail" ? "Gmail" : "Outlook"}.`,
-    summary: `Send recap to ${recipients}\nSubject: ${payload.subject}\n${payload.body}`,
+    reason: `Recap for ${recipients}. Approving sends this exact text through your connected ${mailboxLabel(toolkit)}.`,
+    summary: `Send recap to ${recipients} via ${mailboxLabel(toolkit)}\nSubject: ${payload.subject}\n${payload.body}`,
     userId: input.userId,
   });
+
+  if (approval.status !== "pending") {
+    const recapStatus = recapStatusFromApproval(approval.status);
+    await saveRecapState({
+      key,
+      recap,
+      recapStatus,
+      unresolved: resolved.unresolved,
+    });
+    return { recapStatus, unresolved: resolved.unresolved };
+  }
 
   const [owner] = await db
     .select({ autoSendRecap: user.autoSendRecap })
@@ -183,12 +229,10 @@ export async function prepareInteractionRecap(input: {
     autoSendRecap: owner?.autoSendRecap === true,
     channel: "email",
     knownVerified: emails.every(
-      (item) => item.verified && item.emails.length > 0
+      (item) => item.verified && item.alreadyKnown && item.emails.length > 0
     ),
-    // The recap itself is not a new commitment. New commitment messages stay
-    // on their own approvals.
-    newCommitmentsOnOwnerBehalf: false,
-    newRecipients: false,
+    newCommitmentsOnOwnerBehalf: recapHasNewOwnerCommitments(input.plan),
+    newRecipients: emails.some((item) => !item.alreadyKnown),
     sourceKind: input.source.kind,
     wasInInteraction: emails.length > 0,
   });
@@ -206,8 +250,8 @@ export async function prepareInteractionRecap(input: {
     const recapStatus: RecapStatus =
       outcome.status === "sent"
         ? "sent"
-        : outcome.status === "unknown"
-          ? "failed"
+        : outcome.status === "sending"
+          ? "awaiting_approval"
           : "failed";
     await saveRecapState({
       key,
