@@ -14,6 +14,8 @@ export type CreateMeetingOptions = {
   meetingContext?: string;
   agentId?: string | null;
   greeting?: string;
+  purpose?: string | null;
+  purposeInstructions?: string | null;
   cameraJpegB64?: string;
   cameraPageUrl?: string;
   inspectScreen?: boolean;
@@ -61,8 +63,6 @@ export const BOT_DETECTION_NAME_MATCHES = [
 
 const DEFAULT_JOIN_MESSAGE =
   "Yed is an AI participant. This call is being recorded for a transcript and follow-up; I can help with context or next steps when useful.";
-const DEFAULT_GREETING =
-  "Hi, Yed here. I’m an AI meeting assistant, and this call is being recorded for the transcript.";
 const KOLO_KEYTERMS = [
   "Yed",
   "Recall.ai",
@@ -173,11 +173,13 @@ export function buildCreateBotPayload(
     }
   }
 
+  // Deepgram documents agent.greeting as optional. Omitting it keeps the agent
+  // silent until someone speaks. The meeting brief already contains the first
+  // reply, so this payload does not append a second introduction rule.
   const outputMedia: Record<string, unknown> = {
     audio: {
       config: {
         agent: {
-          greeting: options.greeting?.trim() || DEFAULT_GREETING,
           language: "en",
           listen: {
             provider: {

@@ -17,6 +17,10 @@ import {
   stopMeetingOutputMedia,
 } from "@/lib/meetings/output-media-control";
 import {
+  MEETING_PURPOSE_INSTRUCTIONS_MAX,
+  MEETING_PURPOSE_MAX,
+} from "@/lib/meetings/purpose";
+import {
   createMeeting,
   leaveMeeting,
   listMeetings,
@@ -62,7 +66,7 @@ export function createMeetingTools(userId: string) {
     }),
     meetingJoin: tool({
       description:
-        "Join a business meeting using a supported meeting URL. Creates Yed's live Deepgram voice agent. Only join when the user explicitly asks. Pass agentId of the meeting agent the owner chose. Call meetingAgentList first to see the agents, and only use the one the owner names or agrees to. The agent's apps are the only apps it can use in the meeting. Without an agentId the meeting has no apps at all. Pass joinAt as an ISO-8601 timestamp to schedule the bot for a future meeting instead of joining immediately.",
+        'Join a business meeting using a supported meeting URL. Creates Yed\'s live Deepgram voice agent. Only join when the user explicitly asks. Pass agentId of the meeting agent the owner chose. Call meetingAgentList first to see the agents, and only use the one the owner names or agrees to. The agent\'s apps are the only apps it can use in the meeting. Without an agentId the meeting has no apps at all. Pass joinAt as an ISO-8601 timestamp to schedule the bot for a future meeting instead of joining immediately. When the owner gives a purpose, pass it: write purpose as a short noun phrase safe to say to everyone in the meeting, for example "last quarter\'s losses". Put directives such as "handle it for me" and any private details in purposeInstructions. Never invent a purpose the owner did not give.',
       execute: async ({
         agentId,
         meetingUrl,
@@ -73,6 +77,8 @@ export function createMeetingTools(userId: string) {
         inspectScreen,
         cameraPageUrl,
         screensharePageUrl,
+        purpose,
+        purposeInstructions,
       }) => {
         try {
           let agent: Awaited<ReturnType<typeof getMeetingAgent>>;
@@ -93,6 +99,8 @@ export function createMeetingTools(userId: string) {
             inspectScreen,
             joinAt,
             meetingUrl,
+            purpose,
+            purposeInstructions,
             screensharePageUrl,
             voiceModel: isMeetingVoice(voiceModel) ? voiceModel : defaultVoice,
           });
@@ -126,6 +134,12 @@ export function createMeetingTools(userId: string) {
         inspectScreen: z.boolean().optional(),
         joinAt: z.string().optional(),
         meetingUrl: z.string().url(),
+        purpose: z.string().trim().max(MEETING_PURPOSE_MAX).optional(),
+        purposeInstructions: z
+          .string()
+          .trim()
+          .max(MEETING_PURPOSE_INSTRUCTIONS_MAX)
+          .optional(),
         screensharePageUrl: z.string().url().optional(),
         voiceModel: z.string().optional(),
       }),
@@ -161,6 +175,7 @@ export function createMeetingTools(userId: string) {
           id: item.id,
           joinAt: item.joinAt,
           meetingUrl: item.meetingUrl,
+          purpose: item.purpose,
           status: item.status,
           voiceModel: item.voiceModel,
         })),

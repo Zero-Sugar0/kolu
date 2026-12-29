@@ -84,7 +84,7 @@ describe("meeting agent templates", () => {
       assert.ok(template.role.trim().length >= 40);
       assert.ok(template.audience.trim().length >= 20);
       assert.ok(template.tone.trim().length >= 20);
-      assert.ok(template.greeting.trim().length >= 20);
+      assert.equal(template.greeting, "");
       assert.ok(template.mayDo.trim().length >= 80);
       assert.ok(template.mayNotDo.trim().length >= 40);
       assert.ok(template.escalation.trim().length >= 20);
@@ -107,8 +107,7 @@ describe("meeting agent templates", () => {
         parsed.success,
         `${template.id}: ${JSON.stringify(parsed.error?.issues)}`
       );
-      assert.match(template.greeting, /\{\{business_name\}\}/);
-      assert.doesNotMatch(template.greeting, /\[[^\]]+name\]/i);
+      assert.equal(template.greeting, "");
     }
   });
 });

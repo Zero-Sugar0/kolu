@@ -17,6 +17,10 @@ describe("calendar event scheduling", () => {
       calendarEventTitle({ id: "2", raw: { subject: "Customer call" } }),
       "Customer call"
     );
+    assert.equal(
+      calendarEventTitle({ id: "3", title: "Stored board sync" }),
+      "Stored board sync"
+    );
   });
 
   it("schedules only future events with auto-join and a meeting URL", () => {

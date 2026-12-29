@@ -2,6 +2,8 @@ import "server-only";
 
 import { randomUUID } from "node:crypto";
 import { and, asc, eq, gte } from "drizzle-orm";
+import { resolveAgentTemplateVariables } from "@/lib/agents/template-variables";
+import { loadAgentTemplateVariables } from "@/lib/agents/template-vars-server";
 import { db } from "@/lib/db/queries";
 import {
   meeting,
@@ -21,11 +23,13 @@ import {
   calendarPlatformConfigured,
   exchangeCalendarOAuthCode,
 } from "@/lib/meetings/calendar-oauth";
+import { meetingGreeting } from "@/lib/meetings/greeting";
 import {
   MEETING_MODELS,
   MEETING_THINK_LIVE_PROVIDER,
   MEETING_VOICES,
 } from "@/lib/meetings/options";
+import { calendarPurposeFromTitle } from "@/lib/meetings/purpose";
 import { buildMeetingTools } from "@/lib/meetings/recall";
 import {
   getPublicApiBaseUrl,
@@ -226,6 +230,7 @@ export async function setCalendarEventAutoJoin(
       is_deleted: event.isDeleted,
       meeting_url: event.meetingUrl,
       start_time: event.startTime?.toISOString() ?? null,
+      title: event.title,
     },
   });
   const [updated] = await db
@@ -262,14 +267,23 @@ async function calendarBotConfig(input: {
   joinAt: string;
   meetingId: string;
   meetingUrl: string;
+  purpose: string | null;
   userId: string;
 }) {
   const publicUrl = getPublicApiBaseUrl();
+  const variables = await loadAgentTemplateVariables(input.userId);
+  const greeting = meetingGreeting({
+    businessName: variables.businessName,
+    ownerName: variables.ownerName,
+    purpose: input.purpose,
+  });
   const options = {
     aiModel: MEETING_MODELS[0].id,
+    greeting,
     inspectScreen: false,
     joinAt: input.joinAt,
     meetingUrl: input.meetingUrl,
+    purpose: input.purpose,
     voiceModel: MEETING_VOICES[0].id,
   };
   const tools = await buildMeetingTools(
@@ -279,13 +293,21 @@ async function calendarBotConfig(input: {
     undefined,
     publicUrl
   );
-  const payload = buildCreateBotPayload(options, publicUrl, tools, {
-    joinAt: input.joinAt,
-    thinkLiveProvider: MEETING_THINK_LIVE_PROVIDER,
-    thinkProvider: thinkProviderConfig(tools.think),
-    videoWebsocketUrl:
-      process.env.RECALL_VIDEO_WEBSOCKET_URL?.trim() || undefined,
-  });
+  const payload = buildCreateBotPayload(
+    options,
+    publicUrl,
+    {
+      ...tools,
+      prompt: resolveAgentTemplateVariables(tools.prompt, variables),
+    },
+    {
+      joinAt: input.joinAt,
+      thinkLiveProvider: MEETING_THINK_LIVE_PROVIDER,
+      thinkProvider: thinkProviderConfig(tools.think),
+      videoWebsocketUrl:
+        process.env.RECALL_VIDEO_WEBSOCKET_URL?.trim() || undefined,
+    }
+  );
   return {
     ...payload,
     join_at: input.joinAt,
@@ -326,10 +348,17 @@ async function syncCalendarEventBot(input: {
 
   const joinAt = calendarJoinAt(startTime);
   const meetingId = existing?.meetingId ?? randomUUID();
+  const purpose = calendarPurposeFromTitle(
+    calendarEventTitle({
+      ...input.event,
+      title: input.event.title ?? existing?.title,
+    })
+  );
   const botConfig = await calendarBotConfig({
     joinAt,
     meetingId,
     meetingUrl,
+    purpose,
     userId: input.calendar.userId,
   });
   const scheduled = await recallV2<RecallCalendarEvent>(
@@ -358,6 +387,7 @@ async function syncCalendarEventBot(input: {
         botId,
         joinAt: new Date(joinAt),
         meetingUrl,
+        purpose,
         status: "scheduled",
         updatedAt: new Date(),
       })
@@ -379,6 +409,7 @@ async function syncCalendarEventBot(input: {
       id: meetingId,
       joinAt: new Date(joinAt),
       meetingUrl,
+      purpose,
       status: "scheduled",
       transcript: [],
       userId: input.calendar.userId,
