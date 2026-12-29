@@ -2,16 +2,35 @@ import "server-only";
 
 import { and, eq } from "drizzle-orm";
 import { db } from "@/lib/db/queries";
-import { meeting, voiceCall } from "@/lib/db/schema";
+import { interactionFollowup, meeting, voiceCall } from "@/lib/db/schema";
 import {
   callNeedsFollowup,
   type FollowupSource,
+  followupKey,
+  meetingHasEnded,
   meetingNeedsFollowup,
+  WAITING_TRANSCRIPT_REASON,
 } from "@/lib/followups/rules";
 import { queueFollowupQuietly } from "@/lib/followups/service";
 
 // One idempotent closer for every ending path. Whichever signal arrives first
 // queues the follow-up; later signals see the same unique key and do nothing.
+
+async function recordWaitingTranscript(
+  userId: string,
+  source: FollowupSource
+): Promise<void> {
+  const key = followupKey(source);
+  await db
+    .insert(interactionFollowup)
+    .values({
+      error: WAITING_TRANSCRIPT_REASON,
+      key,
+      status: "queued",
+      userId,
+    })
+    .onConflictDoNothing({ target: interactionFollowup.key });
+}
 
 export async function finalizeInteraction(
   userId: string,
@@ -32,11 +51,15 @@ export async function finalizeInteraction(
     const transcriptLines = Array.isArray(row.transcript)
       ? row.transcript.length
       : 0;
-    if (!meetingNeedsFollowup({ status: row.status, transcriptLines })) {
-      return false;
+    if (meetingNeedsFollowup({ status: row.status, transcriptLines })) {
+      await queueFollowupQuietly(userId, source);
+      return true;
     }
-    await queueFollowupQuietly(userId, source);
-    return true;
+    if (meetingHasEnded(row.status) && transcriptLines === 0) {
+      await recordWaitingTranscript(userId, source);
+      return true;
+    }
+    return false;
   }
 
   const [row] = await db

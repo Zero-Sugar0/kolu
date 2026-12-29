@@ -2,10 +2,15 @@ import "server-only";
 
 import { Client } from "@upstash/qstash";
 import { and, eq, lt, or, sql } from "drizzle-orm";
+import { appUrl } from "@/lib/auth/app-url";
 import { db } from "@/lib/db/queries";
 import { interactionFollowup, meeting, voiceCall } from "@/lib/db/schema";
 import { saveCommitments } from "@/lib/followups/commitments";
-import { digestFromPlan, followupDigestText } from "@/lib/followups/digest";
+import {
+  digestFromPlan,
+  followupDigestPath,
+  followupDigestText,
+} from "@/lib/followups/digest";
 import {
   notifyFollowupSummary,
   runFollowupStep,
@@ -22,6 +27,7 @@ import {
   unconfirmedSteps,
 } from "@/lib/followups/lease";
 import {
+  assignCommitmentKeys,
   type FollowupPlan,
   type FollowupStep,
   followupPlanSchema,
@@ -29,20 +35,23 @@ import {
 } from "@/lib/followups/plan";
 import {
   callNeedsFollowup,
+  EMPTY_TRANSCRIPT_WAIT_MS,
   FOLLOWUP_DELAY_SECONDS,
   type FollowupSource,
   followupKey,
+  MAX_FOLLOWUP_ATTEMPTS,
+  meetingHasEnded,
   meetingNeedsFollowup,
+  NO_TRANSCRIPT_REASON,
   parseFollowupKey,
+  WAITING_TRANSCRIPT_REASON,
 } from "@/lib/followups/rules";
 import { qstashDeduplicationId } from "@/lib/qstash/ids";
 import { qstashCallbackOrigin } from "@/lib/qstash/origin";
 import { alertOwnerFailure } from "@/lib/recovery/alerts";
 import { recordBackgroundFailure } from "@/lib/recovery/failures";
 
-// A follow-up that keeps failing is marked failed after this many tries, so a broken
-// job cannot retry forever.
-export const MAX_FOLLOWUP_ATTEMPTS = 5;
+export { MAX_FOLLOWUP_ATTEMPTS } from "@/lib/followups/rules";
 export const DIGEST_DEFER_SECONDS = 600;
 
 const SKIP_REASON_TEXT = {
@@ -120,7 +129,25 @@ export async function queueInteractionFollowup(
     })
     .returning({ key: interactionFollowup.key });
   if (queued.length === 0) {
-    return false;
+    const [existing] = await db
+      .select({
+        error: interactionFollowup.error,
+        status: interactionFollowup.status,
+      })
+      .from(interactionFollowup)
+      .where(eq(interactionFollowup.key, key))
+      .limit(1);
+    if (
+      existing?.status === "queued" &&
+      existing.error === WAITING_TRANSCRIPT_REASON
+    ) {
+      await db
+        .update(interactionFollowup)
+        .set({ error: null, updatedAt: new Date() })
+        .where(eq(interactionFollowup.key, key));
+    } else {
+      return false;
+    }
   }
   try {
     await publishFollowup({
@@ -241,12 +268,16 @@ async function readInteractionState(
   source: FollowupSource
 ): Promise<{
   due: boolean;
+  endedAt: Date | null;
   lastChangedAt: Date | null;
   purpose: string | null;
+  status: string;
+  transcriptLines: number;
 }> {
   if (source.kind === "meeting") {
     const [row] = await db
       .select({
+        endedAt: meeting.endedAt,
         purpose: meeting.purpose,
         status: meeting.status,
         transcript: meeting.transcript,
@@ -256,37 +287,59 @@ async function readInteractionState(
       .where(and(eq(meeting.id, source.id), eq(meeting.userId, userId)))
       .limit(1);
     if (!row) {
-      return { due: false, lastChangedAt: null, purpose: null };
+      return {
+        due: false,
+        endedAt: null,
+        lastChangedAt: null,
+        purpose: null,
+        status: "",
+        transcriptLines: 0,
+      };
     }
     const transcriptLines = Array.isArray(row.transcript)
       ? row.transcript.length
       : 0;
     return {
       due: meetingNeedsFollowup({ status: row.status, transcriptLines }),
+      endedAt: row.endedAt,
       lastChangedAt: row.updatedAt,
       purpose: row.purpose,
+      status: row.status,
+      transcriptLines,
     };
   }
 
   const [row] = await db
     .select({
       durationSeconds: voiceCall.durationSeconds,
+      endedAt: voiceCall.endedAt,
       purpose: voiceCall.purpose,
       status: voiceCall.status,
+      transcript: voiceCall.transcript,
     })
     .from(voiceCall)
     .where(and(eq(voiceCall.id, source.id), eq(voiceCall.userId, userId)))
     .limit(1);
   if (!row) {
-    return { due: false, lastChangedAt: null, purpose: null };
+    return {
+      due: false,
+      endedAt: null,
+      lastChangedAt: null,
+      purpose: null,
+      status: "",
+      transcriptLines: 0,
+    };
   }
   return {
     due: callNeedsFollowup({
       durationSeconds: row.durationSeconds ?? 0,
       status: row.status,
     }),
+    endedAt: row.endedAt,
     lastChangedAt: null,
     purpose: row.purpose,
+    status: row.status,
+    transcriptLines: row.transcript.length,
   };
 }
 
@@ -318,6 +371,51 @@ export async function runInteractionFollowup(
   }
   try {
     const state = await readInteractionState(row.userId, source);
+    if (
+      source.kind === "meeting" &&
+      meetingHasEnded(state.status) &&
+      state.transcriptLines === 0
+    ) {
+      const waited =
+        Date.now() - (state.endedAt ?? row.createdAt).getTime() >=
+        EMPTY_TRANSCRIPT_WAIT_MS;
+      if (!waited) {
+        await db
+          .update(interactionFollowup)
+          .set({
+            attempts: Math.max(0, row.attempts - 1),
+            error: WAITING_TRANSCRIPT_REASON,
+            status: "queued",
+            updatedAt: new Date(),
+          })
+          .where(eq(interactionFollowup.key, key));
+        await publishFollowup({
+          dedupId: qstashDeduplicationId(key, "transcript", row.attempts),
+          delaySeconds: 3600,
+          key,
+        });
+        return "deferred";
+      }
+      const deferred = await deliverDigest({
+        key,
+        row,
+        text: followupDigestText({
+          commitments: [],
+          decisions: [],
+          key,
+          label: await interactionLabel(row.userId, source),
+          link: appUrl(followupDigestPath(key)),
+          outcome: null,
+          reason: NO_TRANSCRIPT_REASON,
+          summary: null,
+        }),
+      });
+      if (deferred) {
+        return "deferred";
+      }
+      await finishFollowup(key, "done", NO_TRANSCRIPT_REASON);
+      return "done";
+    }
     if (!state.due) {
       await finishFollowup(
         key,
@@ -353,11 +451,13 @@ export async function runInteractionFollowup(
     }
 
     let plan = parsePlan(row.plan);
-    if (!plan) {
+    if (plan) {
+      plan = assignCommitmentKeys(plan, key);
+    } else {
       const skip = await planSkipReason(row.userId, source);
       if (skip) {
         const reason = SKIP_REASON_TEXT[skip];
-        await notifyDigestOrDefer({
+        const deferred = await deliverDigest({
           key,
           row,
           text: followupDigestText({
@@ -365,17 +465,38 @@ export async function runInteractionFollowup(
             decisions: [],
             key,
             label: await interactionLabel(row.userId, source),
+            link: appUrl(followupDigestPath(key)),
             outcome: null,
             reason,
             summary: null,
           }),
         });
+        if (deferred) {
+          return "deferred";
+        }
         await finishFollowup(key, "done", reason);
         return "done";
       }
       plan = await planInteractionFollowup(row.userId, source);
       if (!plan) {
         const reason = SKIP_REASON_TEXT.empty_transcript;
+        const deferred = await deliverDigest({
+          key,
+          row,
+          text: followupDigestText({
+            commitments: [],
+            decisions: [],
+            key,
+            label: await interactionLabel(row.userId, source),
+            link: appUrl(followupDigestPath(key)),
+            outcome: null,
+            reason,
+            summary: null,
+          }),
+        });
+        if (deferred) {
+          return "deferred";
+        }
         await finishFollowup(key, "done", reason);
         return "done";
       }
@@ -387,6 +508,11 @@ export async function runInteractionFollowup(
           plan,
           updatedAt: new Date(),
         })
+        .where(eq(interactionFollowup.key, key));
+      plan = assignCommitmentKeys(plan, key);
+      await db
+        .update(interactionFollowup)
+        .set({ plan, updatedAt: new Date() })
         .where(eq(interactionFollowup.key, key));
       await saveCommitments({
         commitments: plan.commitments,
@@ -419,20 +545,18 @@ export async function runInteractionFollowup(
 
     const summaryIndex = steps.length;
     if (!completed.has(summaryIndex)) {
-      const delivery = await notifyFollowupSummary(
-        row.userId,
-        digestFromPlan({
+      const deferred = await deliverDigest({
+        key,
+        row,
+        text: digestFromPlan({
           key,
           label: await interactionLabel(row.userId, source),
+          link: appUrl(followupDigestPath(key)),
           plan,
-        })
-      );
-      if (delivery.limited) {
-        await deferDigest(key, row);
+        }),
+      });
+      if (deferred) {
         return "deferred";
-      }
-      if (delivery.delivered === "none") {
-        throw new Error("The owner summary was not delivered yet.");
       }
       completed.add(summaryIndex);
       await saveSteps(key, { completed: [...completed] });
@@ -474,15 +598,20 @@ export async function runInteractionFollowup(
   }
 }
 
-async function notifyDigestOrDefer(input: {
+async function deliverDigest(input: {
   key: string;
   row: { attempts: number; userId: string };
   text: string;
-}): Promise<void> {
+}): Promise<boolean> {
   const delivery = await notifyFollowupSummary(input.row.userId, input.text);
   if (delivery.limited) {
     await deferDigest(input.key, input.row);
+    return true;
   }
+  if (delivery.delivered === "none") {
+    throw new Error("The owner summary was not delivered yet.");
+  }
+  return false;
 }
 
 async function deferDigest(

@@ -184,7 +184,11 @@ async function linkedWorkFor(
       : Promise.resolve([]),
     calendarIds.length
       ? db
-          .select({ id: calendarEvent.id, status: calendarEvent.status })
+          .select({
+            id: calendarEvent.id,
+            startsAt: calendarEvent.startsAt,
+            status: calendarEvent.status,
+          })
           .from(calendarEvent)
           .where(
             and(
@@ -199,30 +203,22 @@ async function linkedWorkFor(
   const missionStatus = new Map(missions.map((row) => [row.id, row.status]));
   const approvalStatus = new Map(approvals.map((row) => [row.id, row.status]));
   const calendarStatus = new Map(events.map((row) => [row.id, row.status]));
-  const steps = planSteps(plan);
+  const steps = planSteps(plan, { sourceKey: followupKeyValue });
   const linked: Record<number, LinkedWork> = {};
   for (const step of steps) {
-    const match = commitments.find((row) => {
-      if (step.type === "task") {
-        return Boolean(row.taskId);
-      }
-      if (step.type === "quick" || step.type === "mission") {
-        return Boolean(row.missionId);
-      }
-      if (step.type === "approval") {
-        return Boolean(row.approvalId);
-      }
-      if (step.type === "calendar") {
-        return Boolean(row.calendarEventId);
-      }
-      return false;
-    });
+    const match = commitments.find((row) =>
+      step.commitmentKeys.includes(row.key)
+    );
     if (!match) {
       continue;
     }
     linked[step.index] = {
       approvalStatus: match.approvalId
         ? (approvalStatus.get(match.approvalId) ?? null)
+        : null,
+      calendarStartsAt: match.calendarEventId
+        ? (events.find((event) => event.id === match.calendarEventId)
+            ?.startsAt ?? null)
         : null,
       calendarStatus: match.calendarEventId
         ? (calendarStatus.get(match.calendarEventId) ?? null)

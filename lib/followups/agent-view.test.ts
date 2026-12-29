@@ -55,6 +55,7 @@ describe("followupToolResult", () => {
             {
               index: 0,
               kind: "Task",
+              reason: null,
               state: "check",
               title: "Send the policy",
               where: { href: "/x", label: "y" },

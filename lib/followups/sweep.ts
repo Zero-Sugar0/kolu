@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, eq, inArray, or, sql } from "drizzle-orm";
+import { and, asc, eq, gt, inArray, lt, lte, or, sql } from "drizzle-orm";
 import { db } from "@/lib/db/queries";
 import { interactionFollowup, meeting, voiceCall } from "@/lib/db/schema";
 import { finalizeInteraction } from "@/lib/followups/finalize";
@@ -8,22 +8,24 @@ import { LEASE_MS } from "@/lib/followups/lease";
 import {
   callNeedsFollowup,
   followupKey,
+  meetingHasEnded,
   meetingNeedsFollowup,
   parseFollowupKey,
 } from "@/lib/followups/rules";
 import {
+  MAX_FOLLOWUP_ATTEMPTS,
   queueInteractionFollowup,
   republishFollowup,
 } from "@/lib/followups/service";
 import {
   followupNeedsSweep,
   interactionNeedsSweep,
+  SWEEP_PAGE_SIZE,
+  sweepLookbackStart,
 } from "@/lib/followups/sweep-rules";
 import { backfillMeetingTranscript } from "@/lib/meetings/media";
 import { alertOwnerFailure } from "@/lib/recovery/alerts";
 import { recordBackgroundFailure } from "@/lib/recovery/failures";
-
-const SWEEP_LIMIT = 50;
 
 // Hourly recovery: ended meetings and calls with no follow-up, failed enqueues,
 // stale running jobs, and meetings whose transcript is still missing.
@@ -32,13 +34,14 @@ export async function sweepFollowups(now = new Date()): Promise<{
   queuedMissing: number;
   requeued: number;
 }> {
-  const missingTranscripts = await recoverMissingTranscripts();
-  const queuedMissing = await queueMissingFollowups();
+  const missingTranscripts = await recoverMissingTranscripts(now);
+  const queuedMissing = await queueMissingFollowups(now);
   const requeued = await requeueStuckFollowups(now);
   return { missingTranscripts, queuedMissing, requeued };
 }
 
-async function recoverMissingTranscripts(): Promise<number> {
+async function recoverMissingTranscripts(now: Date): Promise<number> {
+  const lookback = sweepLookbackStart(now);
   const rows = await db
     .select({
       botId: meeting.botId,
@@ -48,25 +51,31 @@ async function recoverMissingTranscripts(): Promise<number> {
       userId: meeting.userId,
     })
     .from(meeting)
-    .where(inArray(meeting.status, ["done", "fatal"]))
-    .limit(SWEEP_LIMIT);
+    .where(
+      and(
+        inArray(meeting.status, ["done", "fatal"]),
+        gt(meeting.updatedAt, lookback),
+        sql`jsonb_array_length(COALESCE((${meeting.transcript})::jsonb, '[]'::jsonb)) = 0`
+      )
+    )
+    .orderBy(asc(meeting.updatedAt))
+    .limit(SWEEP_PAGE_SIZE);
   let recovered = 0;
   for (const row of rows) {
-    const lines = Array.isArray(row.transcript) ? row.transcript.length : 0;
-    if (lines > 0) {
-      continue;
-    }
     // biome-ignore lint/performance/noAwaitInLoops: each meeting is recovered in turn
     const filled = await backfillMeetingTranscript(row.id, row.botId);
     if (filled && filled.length > 0) {
       recovered += 1;
+      await finalizeInteraction(row.userId, { id: row.id, kind: "meeting" });
+    } else if (meetingHasEnded(row.status)) {
       await finalizeInteraction(row.userId, { id: row.id, kind: "meeting" });
     }
   }
   return recovered;
 }
 
-async function queueMissingFollowups(): Promise<number> {
+async function queueMissingFollowups(now: Date): Promise<number> {
+  const lookback = sweepLookbackStart(now);
   const meetings = await db
     .select({
       id: meeting.id,
@@ -75,8 +84,18 @@ async function queueMissingFollowups(): Promise<number> {
       userId: meeting.userId,
     })
     .from(meeting)
-    .where(inArray(meeting.status, ["done", "fatal"]))
-    .limit(SWEEP_LIMIT);
+    .where(
+      and(
+        inArray(meeting.status, ["done", "fatal"]),
+        gt(meeting.updatedAt, lookback),
+        sql`NOT EXISTS (
+          SELECT 1 FROM "InteractionFollowup"
+          WHERE "InteractionFollowup"."key" = 'meeting:' || ${meeting.id}::text
+        )`
+      )
+    )
+    .orderBy(asc(meeting.updatedAt))
+    .limit(SWEEP_PAGE_SIZE);
   const calls = await db
     .select({
       durationSeconds: voiceCall.durationSeconds,
@@ -85,32 +104,30 @@ async function queueMissingFollowups(): Promise<number> {
       userId: voiceCall.userId,
     })
     .from(voiceCall)
-    .where(eq(voiceCall.status, "completed"))
-    .limit(SWEEP_LIMIT);
-
-  const keys = [
-    ...meetings.map((row) => followupKey({ id: row.id, kind: "meeting" })),
-    ...calls.map((row) => followupKey({ id: row.id, kind: "call" })),
-  ];
-  const existing =
-    keys.length === 0
-      ? []
-      : await db
-          .select({ key: interactionFollowup.key })
-          .from(interactionFollowup)
-          .where(inArray(interactionFollowup.key, keys));
-  const have = new Set(existing.map((row) => row.key));
+    .where(
+      and(
+        eq(voiceCall.status, "completed"),
+        gt(voiceCall.startedAt, lookback),
+        sql`NOT EXISTS (
+          SELECT 1 FROM "InteractionFollowup"
+          WHERE "InteractionFollowup"."key" = 'call:' || ${voiceCall.id}::text
+        )`
+      )
+    )
+    .orderBy(asc(voiceCall.startedAt))
+    .limit(SWEEP_PAGE_SIZE);
 
   let queued = 0;
   for (const row of meetings) {
     const key = followupKey({ id: row.id, kind: "meeting" });
-    const due = meetingNeedsFollowup({
-      status: row.status,
-      transcriptLines: Array.isArray(row.transcript)
-        ? row.transcript.length
-        : 0,
-    });
-    if (interactionNeedsSweep({ due, hasFollowup: have.has(key), key })) {
+    const due =
+      meetingNeedsFollowup({
+        status: row.status,
+        transcriptLines: Array.isArray(row.transcript)
+          ? row.transcript.length
+          : 0,
+      }) || meetingHasEnded(row.status);
+    if (interactionNeedsSweep({ due, hasFollowup: false, key })) {
       // biome-ignore lint/performance/noAwaitInLoops: each missing follow-up is queued once
       await finalizeInteraction(row.userId, { id: row.id, kind: "meeting" });
       queued += 1;
@@ -122,7 +139,7 @@ async function queueMissingFollowups(): Promise<number> {
       durationSeconds: row.durationSeconds ?? 0,
       status: row.status,
     });
-    if (interactionNeedsSweep({ due, hasFollowup: have.has(key), key })) {
+    if (interactionNeedsSweep({ due, hasFollowup: false, key })) {
       // biome-ignore lint/performance/noAwaitInLoops: each missing follow-up is queued once
       await finalizeInteraction(row.userId, { id: row.id, kind: "call" });
       queued += 1;
@@ -133,23 +150,31 @@ async function queueMissingFollowups(): Promise<number> {
 
 async function requeueStuckFollowups(now: Date): Promise<number> {
   const cutoff = new Date(now.getTime() - LEASE_MS);
+  const lookback = sweepLookbackStart(now);
   const rows = await db
     .select()
     .from(interactionFollowup)
     .where(
-      or(
-        eq(interactionFollowup.status, "failed"),
-        and(
-          eq(interactionFollowup.status, "queued"),
-          sql`${interactionFollowup.updatedAt} <= ${cutoff}`
-        ),
-        and(
-          eq(interactionFollowup.status, "running"),
-          sql`${interactionFollowup.updatedAt} <= ${cutoff}`
+      and(
+        gt(interactionFollowup.updatedAt, lookback),
+        or(
+          and(
+            eq(interactionFollowup.status, "failed"),
+            lt(interactionFollowup.attempts, MAX_FOLLOWUP_ATTEMPTS)
+          ),
+          and(
+            eq(interactionFollowup.status, "queued"),
+            lte(interactionFollowup.updatedAt, cutoff)
+          ),
+          and(
+            eq(interactionFollowup.status, "running"),
+            lte(interactionFollowup.updatedAt, cutoff)
+          )
         )
       )
     )
-    .limit(SWEEP_LIMIT);
+    .orderBy(asc(interactionFollowup.updatedAt))
+    .limit(SWEEP_PAGE_SIZE);
 
   let requeued = 0;
   for (const row of rows) {

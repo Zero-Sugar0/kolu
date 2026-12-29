@@ -90,3 +90,11 @@ export function buildFollowupPrompt(context: FollowupExtractContext): string {
 export function existingTaskPrefix(source: FollowupSource): string {
   return `${source.kind}:${source.id}:`;
 }
+
+export function existingTaskPrefixes(source: FollowupSource): string[] {
+  const prefixes = [existingTaskPrefix(source)];
+  if (source.kind === "call") {
+    prefixes.push(`callback:${source.id}:`);
+  }
+  return prefixes;
+}

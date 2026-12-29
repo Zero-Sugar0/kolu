@@ -1,7 +1,7 @@
 import "server-only";
 
 import { generateObject, generateText } from "ai";
-import { and, eq, like } from "drizzle-orm";
+import { and, eq, like, or } from "drizzle-orm";
 import { loadAgentContext } from "@/lib/ai/agent-context";
 import { unattendedModelId } from "@/lib/ai/models";
 import { getLanguageModel } from "@/lib/ai/providers";
@@ -17,17 +17,18 @@ import {
 import {
   buildFollowupPrompt,
   chunkTranscript,
-  existingTaskPrefix,
+  existingTaskPrefixes,
   type FollowupExtractContext,
   mergeTranscriptNotes,
 } from "@/lib/followups/extract-input";
 import {
+  assignCommitmentKeys,
   dedupePlanAgainstTasks,
   type FollowupPlan,
   followupPlanSchema,
   stripPrivateInstructions,
 } from "@/lib/followups/plan";
-import type { FollowupSource } from "@/lib/followups/rules";
+import { type FollowupSource, followupKey } from "@/lib/followups/rules";
 import { renderBriefSection } from "@/lib/voice/brief";
 
 export const FOLLOWUP_INSTRUCTIONS = `You turn a finished meeting or phone call into a follow-up plan for the business owner.
@@ -81,12 +82,15 @@ async function existingTaskTitles(
   userId: string,
   source: FollowupSource
 ): Promise<string[]> {
-  const prefix = existingTaskPrefix(source);
+  const prefixes = existingTaskPrefixes(source);
   const rows = await db
     .select({ title: task.title })
     .from(task)
     .where(
-      and(eq(task.userId, userId), like(task.idempotencyKey, `${prefix}%`))
+      and(
+        eq(task.userId, userId),
+        or(...prefixes.map((prefix) => like(task.idempotencyKey, `${prefix}%`)))
+      )
     );
   return rows.map((row) => row.title);
 }
@@ -271,8 +275,11 @@ export async function planInteractionFollowup(
     system: `${FOLLOWUP_INSTRUCTIONS}\n\n${context}`,
   });
   const parsed = followupPlanSchema.parse(object);
-  return stripPrivateInstructions(
-    dedupePlanAgainstTasks(parsed, interaction.existingTasks),
-    interaction.privateInstructions
+  return assignCommitmentKeys(
+    stripPrivateInstructions(
+      dedupePlanAgainstTasks(parsed, interaction.existingTasks),
+      interaction.privateInstructions
+    ),
+    followupKey(source)
   );
 }

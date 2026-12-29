@@ -10,6 +10,8 @@ export const FOLLOWUP_MAX_COMMITMENTS = 12;
 const itemSchema = z.object({
   // "call" for a phone follow-up, "message" for anything written.
   channel: z.enum(["message", "call"]).nullable(),
+  // Filled after extraction so execution can link the exact commitment.
+  commitmentKey: z.string().trim().max(200).optional(),
   // For "outside_contact": who outside the business it concerns.
   contact: z.string().trim().max(200).nullable(),
   // Anything the owner should know about the item, in plain words.
@@ -66,16 +68,30 @@ export type FollowupOutcome = FollowupPlan["outcome"];
 export type FollowupStep =
   | {
       assignee: string | null;
+      commitmentKeys: string[];
       description: string;
       dueAt: string | null;
       index: number;
       title: string;
       type: "task";
     }
-  | { goal: string; index: number; title: string; type: "mission" }
-  // One grouped run for every immediate agent item from this interaction.
-  | { goal: string; index: number; title: string; type: "quick" }
   | {
+      commitmentKeys: string[];
+      goal: string;
+      index: number;
+      title: string;
+      type: "mission";
+    }
+  // One grouped run for every immediate agent item from this interaction.
+  | {
+      commitmentKeys: string[];
+      goal: string;
+      index: number;
+      title: string;
+      type: "quick";
+    }
+  | {
+      commitmentKeys: string[];
       index: number;
       notes: string;
       startsAt: string;
@@ -84,6 +100,7 @@ export type FollowupStep =
     }
   | {
       action: "send_followup" | "place_call";
+      commitmentKeys: string[];
       index: number;
       payload: { contact: string | null; draft: string | null };
       summary: string;
@@ -120,8 +137,10 @@ export function planSteps(
     const details = [item.details, ownerLine(item.owner)]
       .filter(Boolean)
       .join(" ");
+    const commitmentKeys = item.commitmentKey ? [item.commitmentKey] : [];
     if (item.kind === "calendar" && item.dueAt) {
       steps.push({
+        commitmentKeys,
         index: steps.length,
         notes: details,
         startsAt: item.dueAt,
@@ -134,6 +153,7 @@ export function planSteps(
       const action = item.channel === "call" ? "place_call" : "send_followup";
       steps.push({
         action,
+        commitmentKeys,
         index: steps.length,
         payload: { contact: item.contact, draft: item.draft },
         summary: outsideSummary(item),
@@ -145,6 +165,7 @@ export function planSteps(
       item.kind === "calendar" ? "No date was stated, so please set one." : "";
     steps.push({
       assignee: item.owner,
+      commitmentKeys,
       description: [details, note].filter(Boolean).join(" "),
       dueAt: item.dueAt,
       index: steps.length,
@@ -155,6 +176,9 @@ export function planSteps(
 
   if (quick.length > 0) {
     steps.push({
+      commitmentKeys: quick
+        .map((item) => item.commitmentKey)
+        .filter((key): key is string => Boolean(key)),
       goal: groupedGoal({
         items: quick,
         kind: "immediate",
@@ -169,6 +193,9 @@ export function planSteps(
   }
   if (missions.length > 0) {
     steps.push({
+      commitmentKeys: missions
+        .map((item) => item.commitmentKey)
+        .filter((key): key is string => Boolean(key)),
       goal: groupedGoal({
         items: missions,
         kind: "tracking",
@@ -222,6 +249,22 @@ export function stepObjectKey(sourceKey: string, step: FollowupStep): string {
   return `${sourceKey}:${step.type}:${step.index}`;
 }
 
+export function normalizeTitle(value: string): string {
+  return value
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
+}
+
+export function titlesMatch(left: string, right: string): boolean {
+  const a = normalizeTitle(left);
+  const b = normalizeTitle(right);
+  if (!(a && b)) {
+    return false;
+  }
+  return a === b || a.includes(b) || b.includes(a);
+}
+
 // Drops plan items that already match a task created during the interaction.
 export function dedupePlanAgainstTasks(
   plan: FollowupPlan,
@@ -230,21 +273,57 @@ export function dedupePlanAgainstTasks(
   if (existingTitles.length === 0) {
     return plan;
   }
-  const seen = new Set(
-    existingTitles.map((title) => title.trim().toLowerCase()).filter(Boolean)
-  );
+  const taken = (value: string) =>
+    existingTitles.some((title) => titlesMatch(title, value));
   return {
     ...plan,
-    commitments: plan.commitments.filter(
-      (item) => !seen.has(item.description.trim().toLowerCase())
-    ),
-    items: plan.items.filter(
-      (item) => !seen.has(item.title.trim().toLowerCase())
-    ),
+    commitments: plan.commitments.filter((item) => !taken(item.description)),
+    items: plan.items.filter((item) => !taken(item.title)),
   };
 }
 
-const PRIVATE_MARK = /purposeInstructions|private instructions/i;
+function normalizePrivate(value: string): string {
+  return value.toLowerCase().replace(/\s+/g, " ").trim();
+}
+
+function privateNeedles(secret: string): string[] {
+  const whole = normalizePrivate(secret);
+  const sentences = secret
+    .split(/[.!?]+/)
+    .map((part) => normalizePrivate(part))
+    .filter((part) => part.length >= 12);
+  return [whole, ...sentences].filter(Boolean);
+}
+
+export function textLooksPrivate(
+  value: string | null | undefined,
+  privateInstructions: string | null | undefined
+): boolean {
+  const secret = privateInstructions?.trim();
+  if (!(value && secret)) {
+    return false;
+  }
+  const haystack = normalizePrivate(value);
+  return privateNeedles(secret).some((needle) => haystack.includes(needle));
+}
+
+function scrubPrivate(
+  value: string | null,
+  privateInstructions: string
+): string | null {
+  if (!value) {
+    return value;
+  }
+  let next = value;
+  for (const needle of privateNeedles(privateInstructions)) {
+    const pattern = new RegExp(
+      needle.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/\s+/g, "\\s+"),
+      "ig"
+    );
+    next = next.replace(pattern, "").trim();
+  }
+  return next;
+}
 
 // Removes private owner instructions from anything a participant might later see.
 export function stripPrivateInstructions(
@@ -255,24 +334,122 @@ export function stripPrivateInstructions(
   if (!secret) {
     return plan;
   }
-  const scrub = (value: string | null): string | null => {
-    if (!value) {
-      return value;
-    }
-    return value.includes(secret) ? value.replaceAll(secret, "").trim() : value;
-  };
-  return {
+  const scrub = (value: string | null): string | null =>
+    scrubPrivate(value, secret);
+  const next: FollowupPlan = {
     ...plan,
+    commitments: plan.commitments.map((item) => ({
+      ...item,
+      description: scrub(item.description) || item.description,
+      evidenceQuote: scrub(item.evidenceQuote),
+    })),
+    decisions: plan.decisions.map((item) => scrub(item) ?? "").filter(Boolean),
     items: plan.items.map((item) => ({
       ...item,
       details: scrub(item.details) ?? "",
       draft: scrub(item.draft),
       title: scrub(item.title) || item.title,
     })),
+    outcome: {
+      ...plan.outcome,
+      evidence: scrub(plan.outcome.evidence) ?? "",
+      openQuestions: plan.outcome.openQuestions
+        .map((item) => scrub(item) ?? "")
+        .filter(Boolean),
+    },
     summary: scrub(plan.summary) || plan.summary,
+  };
+  return planLooksPrivate(next, secret) ? blockPrivateDrafts(next) : next;
+}
+
+function blockPrivateDrafts(plan: FollowupPlan): FollowupPlan {
+  return {
+    ...plan,
+    items: plan.items.map((item) =>
+      item.kind === "outside_contact" ? { ...item, draft: null } : item
+    ),
   };
 }
 
-export function planLooksPrivate(plan: FollowupPlan): boolean {
-  return PRIVATE_MARK.test(JSON.stringify(plan));
+export function planLooksPrivate(
+  plan: FollowupPlan,
+  privateInstructions?: string | null
+): boolean {
+  const blob = JSON.stringify(plan);
+  if (/purposeInstructions|private instructions/i.test(blob)) {
+    return true;
+  }
+  if (!privateInstructions?.trim()) {
+    return false;
+  }
+  return (
+    textLooksPrivate(plan.summary, privateInstructions) ||
+    plan.items.some(
+      (item) =>
+        textLooksPrivate(item.draft, privateInstructions) ||
+        textLooksPrivate(item.details, privateInstructions) ||
+        textLooksPrivate(item.title, privateInstructions)
+    ) ||
+    plan.decisions.some((item) =>
+      textLooksPrivate(item, privateInstructions)
+    ) ||
+    plan.commitments.some(
+      (item) =>
+        textLooksPrivate(item.description, privateInstructions) ||
+        textLooksPrivate(item.evidenceQuote, privateInstructions)
+    ) ||
+    textLooksPrivate(plan.outcome.evidence, privateInstructions)
+  );
+}
+
+// Gives every plan item a commitment key so execution can link the created row.
+export function assignCommitmentKeys(
+  plan: FollowupPlan,
+  sourceKey: string
+): FollowupPlan {
+  const commitments =
+    plan.commitments.length > 0
+      ? [...plan.commitments]
+      : plan.items.map((item) => ({
+          assignee: item.owner,
+          assigneeType:
+            item.kind === "quick" || item.kind === "mission"
+              ? ("yed" as const)
+              : item.kind === "outside_contact"
+                ? ("external" as const)
+                : ("owner" as const),
+          description: item.title,
+          dueAt: item.dueAt,
+          evidenceQuote: null,
+          priority: "medium" as const,
+        }));
+  const used = new Set<number>();
+  const items = plan.items.map((item) => {
+    const index = commitments.findIndex(
+      (commitment, commitmentIndex) =>
+        !used.has(commitmentIndex) &&
+        titlesMatch(commitment.description, item.title)
+    );
+    if (index >= 0) {
+      used.add(index);
+      return { ...item, commitmentKey: commitmentKey(sourceKey, index) };
+    }
+    const chosen = commitments.length;
+    commitments.push({
+      assignee: item.owner,
+      assigneeType:
+        item.kind === "quick" || item.kind === "mission"
+          ? "yed"
+          : item.kind === "outside_contact"
+            ? "external"
+            : "owner",
+      description: item.title,
+      dueAt: item.dueAt,
+      evidenceQuote: null,
+      priority: "medium",
+    });
+    used.add(chosen);
+    return { ...item, commitmentKey: commitmentKey(sourceKey, chosen) };
+  });
+  return { ...plan, commitments, items };
 }

@@ -188,6 +188,23 @@ export function autonomyFor(
   return base;
 }
 
+// Follow-up missions hold outside sends even when the decisions path would
+// otherwise allow them. Other actions keep the active decision result.
+export function missionActionMayRun(input: {
+  action: MissionAction;
+  autonomy: AutonomyClass;
+  holdExternalSends?: boolean;
+  unifiedAllow: boolean | null;
+}): boolean {
+  if (
+    input.holdExternalSends &&
+    (input.action === "send_followup" || input.action === "send_outreach")
+  ) {
+    return false;
+  }
+  return input.unifiedAllow ?? input.autonomy === "auto";
+}
+
 export function isValidTimeZone(timeZone: string): boolean {
   try {
     new Intl.DateTimeFormat("en-US", { timeZone }).format(new Date());

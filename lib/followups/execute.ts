@@ -40,6 +40,7 @@ export async function runFollowupStep(
         userId,
       });
       await linkCommitment({
+        commitmentKeys: step.commitmentKeys,
         followupKey: key,
         taskId: task.id,
         userId,
@@ -57,6 +58,7 @@ export async function runFollowupStep(
         userId,
       });
       await linkCommitment({
+        commitmentKeys: step.commitmentKeys,
         followupKey: key,
         missionId: mission.id,
         userId,
@@ -75,6 +77,7 @@ export async function runFollowupStep(
         userId,
       });
       await linkCommitment({
+        commitmentKeys: step.commitmentKeys,
         followupKey: key,
         missionId: mission.id,
         userId,
@@ -96,6 +99,7 @@ export async function runFollowupStep(
       });
       await linkCommitment({
         calendarEventId: event.id,
+        commitmentKeys: step.commitmentKeys,
         followupKey: key,
         userId,
       });
@@ -120,6 +124,7 @@ export async function runFollowupStep(
       });
       await linkCommitment({
         approvalId: approval.id,
+        commitmentKeys: step.commitmentKeys,
         followupKey: key,
         userId,
       });

@@ -218,7 +218,11 @@ export async function decideMissionApproval(input: {
     if (outcome) {
       const note = [row.decisionNote, outcome.note].filter(Boolean).join(" ");
       await noteApprovalOutcome(row.id, note);
-      return { ...row, carriedOut: outcome.ok, decisionNote: note };
+      return {
+        ...row,
+        carriedOut: outcome.ok,
+        decisionNote: note,
+      };
     }
   }
   return row;
@@ -257,8 +261,8 @@ async function carryOutApprovedCall(row: MissionApproval): Promise<{
         userId: row.userId,
       });
       return {
-        note: `A task was created so you can send this follow-up to ${contact}. Nothing was sent automatically.`,
-        ok: true,
+        note: `Approved, added a task for you to send it to ${contact}. Nothing was sent automatically.`,
+        ok: false,
       };
     }
     return null;

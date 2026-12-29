@@ -13,6 +13,7 @@ export function followupDigestText(input: {
   decisions: string[];
   key: string;
   label: string;
+  link: string;
   outcome: FollowupOutcome | null;
   reason?: string | null;
   summary: string | null;
@@ -36,14 +37,19 @@ export function followupDigestText(input: {
           .join("; ")}.`
       : null,
     input.reason,
-    `Open Follow-ups: /workbook?tab=followups&item=${encodeURIComponent(input.key)}`,
+    `Open Follow-ups: ${input.link}`,
   ].filter((line): line is string => Boolean(line?.trim()));
   return lines.join(" ").slice(0, OWNER_NOTICE_MAX_CHARS);
+}
+
+export function followupDigestPath(key: string): string {
+  return `/workbook?tab=followups&item=${encodeURIComponent(key)}`;
 }
 
 export function digestFromPlan(input: {
   key: string;
   label: string;
+  link: string;
   plan: FollowupPlan;
 }): string {
   return followupDigestText({
@@ -56,6 +62,7 @@ export function digestFromPlan(input: {
     decisions: input.plan.decisions,
     key: input.key,
     label: input.label,
+    link: input.link,
     outcome: input.plan.outcome,
     summary: input.plan.summary,
   });

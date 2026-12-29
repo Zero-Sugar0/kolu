@@ -113,8 +113,27 @@ describe("followupItems", () => {
       started: [0, 1, 2],
     });
     assert.equal(finished[0]?.state, "done");
-    assert.equal(finished[1]?.state, "done");
+    assert.equal(finished[1]?.state, "owner");
     assert.equal(finished[2]?.state, "done");
+  });
+
+  it("does not treat a created step with no linked ids as done", () => {
+    const items = followupItems({
+      completed: [0],
+      plan,
+      started: [0],
+    });
+    assert.equal(items[0]?.state, "working");
+  });
+
+  it("shows a failed mission as failed", () => {
+    const items = followupItems({
+      completed: [2],
+      linked: { 2: { missionStatus: "failed" } },
+      plan,
+      started: [2],
+    });
+    assert.equal(items[2]?.state, "failed");
   });
 
   it("gives each item its kind, state and where to find it", () => {

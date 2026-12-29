@@ -61,11 +61,15 @@ export async function saveCommitments(input: {
 export async function linkCommitment(input: {
   approvalId?: string | null;
   calendarEventId?: string | null;
+  commitmentKeys: string[];
   followupKey: string;
   missionId?: string | null;
   taskId?: string | null;
   userId: string;
 }): Promise<void> {
+  if (input.commitmentKeys.length === 0) {
+    return;
+  }
   const rows = await db
     .select()
     .from(interactionCommitment)
@@ -75,24 +79,23 @@ export async function linkCommitment(input: {
         eq(interactionCommitment.followupKey, input.followupKey)
       )
     );
-  const open = rows.find(
-    (row) =>
-      !row.taskId && !row.missionId && !row.approvalId && !row.calendarEventId
-  );
-  const target = open ?? rows[0];
-  if (!target) {
-    return;
+  for (const key of input.commitmentKeys) {
+    const target = rows.find((row) => row.key === key);
+    if (!target) {
+      continue;
+    }
+    // biome-ignore lint/performance/noAwaitInLoops: each exact commitment is linked in turn
+    await db
+      .update(interactionCommitment)
+      .set({
+        approvalId: input.approvalId ?? target.approvalId,
+        calendarEventId: input.calendarEventId ?? target.calendarEventId,
+        missionId: input.missionId ?? target.missionId,
+        taskId: input.taskId ?? target.taskId,
+        updatedAt: new Date(),
+      })
+      .where(eq(interactionCommitment.id, target.id));
   }
-  await db
-    .update(interactionCommitment)
-    .set({
-      approvalId: input.approvalId ?? target.approvalId,
-      calendarEventId: input.calendarEventId ?? target.calendarEventId,
-      missionId: input.missionId ?? target.missionId,
-      taskId: input.taskId ?? target.taskId,
-      updatedAt: new Date(),
-    })
-    .where(eq(interactionCommitment.id, target.id));
 }
 
 export function listCommitments(userId: string, followupKeyValue: string) {

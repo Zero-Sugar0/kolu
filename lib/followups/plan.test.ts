@@ -5,8 +5,10 @@ import {
   FOLLOWUP_MAX_ITEMS,
   type FollowupPlan,
   followupPlanSchema,
+  planLooksPrivate,
   planSteps,
   stripPrivateInstructions,
+  titlesMatch,
 } from "@/lib/followups/plan";
 
 const base = {
@@ -201,6 +203,14 @@ describe("dedupePlanAgainstTasks", () => {
       ["Book the room"]
     );
   });
+
+  it("matches callback titles with normalized wording", () => {
+    assert.equal(titlesMatch("Call back Pat", "call back pat."), true);
+    const next = dedupePlanAgainstTasks(plan([{ title: "Call back Pat" }]), [
+      "Call back Pat",
+    ]);
+    assert.equal(next.items.length, 0);
+  });
 });
 
 describe("stripPrivateInstructions", () => {
@@ -216,5 +226,35 @@ describe("stripPrivateInstructions", () => {
       "secret budget of 12"
     );
     assert.equal(next.items[0]?.draft?.includes("secret budget of 12"), false);
+  });
+
+  it("scrubs near-copies from decisions, commitments and outcome evidence", () => {
+    const next = stripPrivateInstructions(
+      {
+        ...plan([{ title: "Write to Pat" }]),
+        commitments: [
+          {
+            assignee: null,
+            assigneeType: "owner",
+            description: "Keep the SECRET   BUDGET of 12 quiet",
+            dueAt: null,
+            evidenceQuote: "secret budget of 12",
+            priority: "medium",
+          },
+        ],
+        decisions: ["Do not mention the secret budget of 12"],
+        outcome: {
+          evidence: "They asked about the secret budget of 12.",
+          openQuestions: [],
+          result: "unknown",
+        },
+      },
+      "Secret budget of 12"
+    );
+    assert.equal(planLooksPrivate(next, "Secret budget of 12"), false);
+    assert.equal(
+      next.outcome.evidence.toLowerCase().includes("secret budget of 12"),
+      false
+    );
   });
 });

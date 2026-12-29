@@ -235,6 +235,9 @@ function FollowupDetail({
                   <ItemState state={item.state} />
                 </div>
                 <p className="min-w-0 break-words text-sm">{item.title}</p>
+                {item.reason ? (
+                  <p className="text-muted-foreground text-xs">{item.reason}</p>
+                ) : null}
                 {item.where ? (
                   <Link
                     className="text-xs font-medium text-primary underline-offset-4 hover:underline"
@@ -268,34 +271,54 @@ function FollowupDetail({
 function RetryFollowup({ followupKey }: { followupKey: string }) {
   const router = useRouter();
   const [pending, setPending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const retry = useCallback(async () => {
     setPending(true);
+    setError(null);
     try {
-      await fetch("/api/followups/retry", {
+      const response = await fetch("/api/followups/retry", {
         body: JSON.stringify({ key: followupKey }),
         headers: { "Content-Type": "application/json" },
         method: "POST",
       });
+      if (!response.ok) {
+        const body = (await response.json().catch(() => null)) as {
+          error?: string;
+        } | null;
+        setError(body?.error ?? "Could not retry this follow-up.");
+        return;
+      }
       router.refresh();
+    } catch {
+      setError("Could not retry this follow-up.");
     } finally {
       setPending(false);
     }
   }, [followupKey, router]);
   return (
-    <Button disabled={pending} onClick={retry} size="sm" type="button">
-      {pending ? "Retrying…" : "Retry"}
-    </Button>
+    <div className="flex flex-col gap-1.5">
+      <Button disabled={pending} onClick={retry} size="sm" type="button">
+        {pending ? "Retrying…" : "Retry"}
+      </Button>
+      {error ? (
+        <p className="text-destructive text-sm" role="alert">
+          {error}
+        </p>
+      ) : null}
+    </div>
   );
 }
 
 function ItemState({
   state,
 }: {
-  state: "waiting" | "working" | "done" | "check";
+  state: "waiting" | "working" | "done" | "check" | "failed" | "owner";
 }) {
   const label = {
     check: "Check",
     done: "Done",
+    failed: "Failed",
+    owner: "Approved, owner to send",
     waiting: "Waiting",
     working: "Working",
   }[state];

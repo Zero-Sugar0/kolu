@@ -32,7 +32,7 @@ Long transcripts are summarized in earlier chunks and merged with the tail, inst
 - Multi-day work becomes one tracking mission.
 - Calendar items get a reminder at the start time when that time is still ahead.
 - Outside contact becomes an approval that shows the recipient and draft. Approving it creates an owner task to send the follow-up. Automatic sending is a later phase.
-- Missions started from an interaction hold outside messages for approval (`holdExternalSends`).
+- Missions started from an interaction hold outside messages for approval (`holdExternalSends`), including when decisions are enabled.
 
 Each created object uses a unique key `<interaction>:<step>`.
 
@@ -42,7 +42,7 @@ The owner gets one digest: which meeting or call, the goal result, decisions, wh
 
 ## Reliability
 
-A step that throws is unmarked and retried. Enqueue failures are stored on the follow-up and as a background failure. The hourly mission watchdog tick also runs [`sweepFollowups`](../lib/followups/sweep.ts): ended interactions with no follow-up, failed enqueues, stale running jobs, and missing transcripts. Failed follow-ups have a Retry action on the Follow-ups tab. If the plan is not entitled or the transcript is empty, the reason is stored and shown.
+A step that throws is unmarked and retried. Enqueue failures are stored on the follow-up and as a background failure. The hourly mission watchdog tick also runs [`sweepFollowups`](../lib/followups/sweep.ts): ended interactions with no follow-up, failed enqueues, stale running jobs, and missing transcripts. Failed follow-ups have a Retry action on the Follow-ups tab. If the plan is not entitled or the transcript is empty, the reason is stored and shown. A finished meeting with no transcript is recorded as waiting, retried by the sweep, and closed with "No transcript captured" if nothing arrives. Exhausted failures stay failed until the owner presses Retry.
 
 Missions can read the source follow-up with `followupList`.
 

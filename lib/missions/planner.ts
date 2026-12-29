@@ -48,6 +48,7 @@ import {
   autonomyFor,
   isTerminal,
   type MissionAction,
+  missionActionMayRun,
   parseMissionRules,
 } from "@/lib/missions/rules";
 import { loadMissionIndex, readMissionReference } from "@/lib/missions/skills";
@@ -234,7 +235,14 @@ export async function planCycle({
           userRequest: mission.goal,
         })
       : null;
-    if (unified ? unified.allow : autonomy === "auto") {
+    if (
+      missionActionMayRun({
+        action,
+        autonomy,
+        holdExternalSends: rules.holdExternalSends,
+        unifiedAllow: unified ? unified.allow : null,
+      })
+    ) {
       const output = await run();
       if (action !== "research") {
         await recordMissionEvent({

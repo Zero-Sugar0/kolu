@@ -18,6 +18,7 @@ describe("followupDigestText", () => {
       decisions: ["Renew for a year"],
       key: "meeting:abc",
       label: "Meeting · Renewal",
+      link: "https://app.example/workbook?tab=followups&item=meeting%3Aabc",
       outcome: {
         evidence: "They agreed to renew.",
         openQuestions: [],
@@ -28,7 +29,7 @@ describe("followupDigestText", () => {
     assert.match(text, /Meeting · Renewal/);
     assert.match(text, /Goal: achieved/);
     assert.match(text, /Derek/);
-    assert.match(text, /tab=followups/);
+    assert.match(text, /https:\/\/app.example\/workbook\?tab=followups/);
     assert.ok(text.length <= OWNER_NOTICE_MAX_CHARS);
   });
 });

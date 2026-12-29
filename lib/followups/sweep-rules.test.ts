@@ -9,13 +9,33 @@ import {
 const now = new Date("2026-12-10T12:00:00Z");
 
 describe("followupNeedsSweep", () => {
-  it("requeues a failed follow-up", () => {
+  it("requeues a failed follow-up that still has attempts left", () => {
     assert.equal(
       followupNeedsSweep(
-        { key: "meeting:abc", status: "failed", updatedAt: now },
+        {
+          attempts: 1,
+          key: "meeting:abc",
+          status: "failed",
+          updatedAt: now,
+        },
         now
       ),
       true
+    );
+  });
+
+  it("leaves an exhausted failed follow-up alone", () => {
+    assert.equal(
+      followupNeedsSweep(
+        {
+          attempts: 5,
+          key: "meeting:abc",
+          status: "failed",
+          updatedAt: now,
+        },
+        now
+      ),
+      false
     );
   });
 
@@ -23,6 +43,7 @@ describe("followupNeedsSweep", () => {
     assert.equal(
       followupNeedsSweep(
         {
+          attempts: 1,
           key: "call:abc",
           status: "running",
           updatedAt: new Date(now.getTime() - LEASE_MS),
@@ -36,7 +57,7 @@ describe("followupNeedsSweep", () => {
   it("leaves a fresh running job alone", () => {
     assert.equal(
       followupNeedsSweep(
-        { key: "call:abc", status: "running", updatedAt: now },
+        { attempts: 1, key: "call:abc", status: "running", updatedAt: now },
         now
       ),
       false

@@ -7,6 +7,7 @@ import {
   classifyToolName,
   DEFAULT_MISSION_RULES,
   isQuietHour,
+  missionActionMayRun,
   missionApprovalsToken,
   missionApprovalToken,
   missionSignalToken,
@@ -59,6 +60,27 @@ describe("autonomyFor", () => {
     assert.equal(
       autonomyFor("send_followup", { autoApprove: ["send_followup"] }),
       "auto"
+    );
+  });
+
+  it("holds follow-up sends even when the decisions path would allow them", () => {
+    assert.equal(
+      missionActionMayRun({
+        action: "send_followup",
+        autonomy: "auto",
+        holdExternalSends: true,
+        unifiedAllow: true,
+      }),
+      false
+    );
+    assert.equal(
+      missionActionMayRun({
+        action: "research",
+        autonomy: "auto",
+        holdExternalSends: true,
+        unifiedAllow: true,
+      }),
+      true
     );
   });
 

@@ -56,7 +56,9 @@ export function decisionReply(
         ? ""
         : result.carriedOut
           ? " Carried out."
-          : " Not carried out.";
+          : result.note?.includes("added a task")
+            ? " Approved, added a task for you to send it."
+            : " Not carried out.";
     return `${verb}${outcome}${result.note ? ` ${result.note}` : ""}`;
   }
   if (result.kind === "already-decided") {
