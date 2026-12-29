@@ -36,7 +36,7 @@ describe("meeting native tools", () => {
   });
 
   it("serializes every native tool as a Deepgram function with an object schema", () => {
-    const definitions = callToolDefinitions(tools);
+    const definitions = callToolDefinitions(tools, { provider: "anthropic" });
     assert.equal(definitions.length, MEETING_NATIVE_TOOL_NAMES.length);
     const configured = withServerEndpoints(definitions, {
       meetingId: "m1",

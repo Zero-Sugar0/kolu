@@ -6,27 +6,29 @@ export type ThinkChoice = {
   provider: string;
 };
 
-// Verified on live Deepgram Voice Agent sessions: these Anthropic models
-// reject `temperature`. Anthropic returns 400 invalid_request_error:
-// "`temperature` is deprecated for this model."
-const VERIFIED_ANTHROPIC_TEMPERATURE_REJECTING_MODELS = new Set([
+// Verified on live Deepgram Voice Agent sessions with the production meeting
+// and phone-call configs. These model ids must not receive temperature:
+// Anthropic returns 400 "`temperature` is deprecated for this model."
+// OpenAI gpt-5.5 returns 400 "Unsupported value: 'temperature' does not
+// support 0.5 with this model. Only the default (1) value is supported."
+const MODELS_WITHOUT_TEMPERATURE = new Set([
   "claude-haiku-5-5",
   "claude-sonnet-5",
   "claude-sonnet-5-5",
+  "gpt-5.5",
 ]);
 
-// Claude 5-generation ids: claude-*-5 and claude-*-5-*, including opus-5
-// variants. Claude 4.x ids such as claude-haiku-4-5 and claude-sonnet-4-6
-// still accept temperature.
-const CLAUDE_5_GENERATION_MODEL = /^claude-[a-z0-9]+-5(?:-|$)/;
-
-// Named check for Anthropic models that reject think.provider.temperature.
-export function anthropicRejectsTemperature(model: string): boolean {
-  return (
-    VERIFIED_ANTHROPIC_TEMPERATURE_REJECTING_MODELS.has(model) ||
-    CLAUDE_5_GENERATION_MODEL.test(model)
-  );
-}
+// These OpenAI models fail tool calls unless reasoning is turned off:
+// "On this model, function tools conflict with the default 'reasoning_effort'
+// in Chat Completions. To disable reasoning in Chat, set 'reasoning_effort'
+// to 'none'." Deepgram Settings reject reasoning_effort; the Voice Agent
+// field is agent.think.provider.reasoning_mode.
+const OPENAI_REASONING_NONE_MODELS = new Set([
+  "gpt-6-luna",
+  "gpt-6.1-terra",
+  "gpt-5.6-luna",
+  "gpt-5.6-terra",
+]);
 
 export function thinkProviderConfig(
   choice: ThinkChoice,
@@ -36,12 +38,15 @@ export function thinkProviderConfig(
     model: choice.model,
     type: choice.provider,
   };
-  // Anthropic 400: "`temperature` is deprecated for this model."
-  if (
-    choice.provider !== "anthropic" ||
-    !anthropicRejectsTemperature(choice.model)
-  ) {
+  if (!MODELS_WITHOUT_TEMPERATURE.has(choice.model)) {
     provider.temperature = temperature;
+  }
+  if (
+    choice.provider === "open_ai" &&
+    OPENAI_REASONING_NONE_MODELS.has(choice.model)
+  ) {
+    // Deepgram Voice Agent Settings: agent.think.provider.reasoning_mode.
+    provider.reasoning_mode = "none";
   }
   // Managed Gemini needs an explicit Google API version. AI Studio has the
   // broadest model coverage on Deepgram's global endpoint.

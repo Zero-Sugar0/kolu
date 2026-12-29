@@ -1,9 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import {
-  anthropicRejectsTemperature,
-  thinkProviderConfig,
-} from "@/lib/voice/think-provider";
+import { thinkProviderConfig } from "@/lib/voice/think-provider";
 
 describe("thinkProviderConfig", () => {
   it("sets Google AI Studio version for managed Gemini models", () => {
@@ -21,7 +18,15 @@ describe("thinkProviderConfig", () => {
     );
   });
 
-  it("omits temperature for Claude 5-generation Anthropic models", () => {
+  it("omits temperature for the verified Anthropic and OpenAI models", () => {
+    for (const choice of [
+      { model: "claude-haiku-5-5", provider: "anthropic" },
+      { model: "claude-sonnet-5", provider: "anthropic" },
+      { model: "claude-sonnet-5-5", provider: "anthropic" },
+      { model: "gpt-5.5", provider: "open_ai" },
+    ]) {
+      assert.equal("temperature" in thinkProviderConfig(choice), false);
+    }
     assert.deepEqual(
       thinkProviderConfig({
         model: "claude-haiku-5-5",
@@ -32,65 +37,50 @@ describe("thinkProviderConfig", () => {
         type: "anthropic",
       }
     );
-    assert.equal(
-      "temperature" in
-        thinkProviderConfig({
-          model: "claude-sonnet-5",
-          provider: "anthropic",
-        }),
-      false
-    );
-    assert.equal(
-      "temperature" in
-        thinkProviderConfig({
-          model: "claude-sonnet-5-5",
-          provider: "anthropic",
-        }),
-      false
+    assert.deepEqual(
+      thinkProviderConfig({ model: "gpt-5.5", provider: "open_ai" }),
+      {
+        model: "gpt-5.5",
+        type: "open_ai",
+      }
     );
   });
 
-  it("keeps temperature for Claude 4.x Anthropic models", () => {
-    assert.equal(
+  it("sets reasoning_mode none for OpenAI models whose tools conflict with reasoning", () => {
+    for (const model of [
+      "gpt-6-luna",
+      "gpt-6.1-terra",
+      "gpt-5.6-luna",
+      "gpt-5.6-terra",
+    ]) {
+      assert.deepEqual(thinkProviderConfig({ model, provider: "open_ai" }), {
+        model,
+        reasoning_mode: "none",
+        temperature: 0.5,
+        type: "open_ai",
+      });
+    }
+  });
+
+  it("keeps temperature and omits reasoning_mode for other managed models", () => {
+    assert.deepEqual(
       thinkProviderConfig({
         model: "claude-haiku-4-5",
         provider: "anthropic",
-      }).temperature,
-      0.5
+      }),
+      {
+        model: "claude-haiku-4-5",
+        temperature: 0.5,
+        type: "anthropic",
+      }
     );
-    assert.equal(
-      thinkProviderConfig({
-        model: "claude-sonnet-4-6",
-        provider: "anthropic",
-      }).temperature,
-      0.5
+    assert.deepEqual(
+      thinkProviderConfig({ model: "gpt-4o-mini", provider: "open_ai" }),
+      {
+        model: "gpt-4o-mini",
+        temperature: 0.5,
+        type: "open_ai",
+      }
     );
-  });
-
-  it("sends temperature for OpenAI managed models", () => {
-    assert.equal(
-      thinkProviderConfig({ model: "gpt-6-luna", provider: "open_ai" }).type,
-      "open_ai"
-    );
-    assert.equal(
-      thinkProviderConfig({ model: "gpt-6-luna", provider: "open_ai" })
-        .temperature,
-      0.5
-    );
-  });
-});
-
-describe("anthropicRejectsTemperature", () => {
-  it("matches the verified Claude 5 models and the 5-generation family", () => {
-    assert.equal(anthropicRejectsTemperature("claude-haiku-5-5"), true);
-    assert.equal(anthropicRejectsTemperature("claude-sonnet-5"), true);
-    assert.equal(anthropicRejectsTemperature("claude-sonnet-5-5"), true);
-    assert.equal(anthropicRejectsTemperature("claude-opus-5"), true);
-    assert.equal(anthropicRejectsTemperature("claude-opus-5-5"), true);
-  });
-
-  it("does not match Claude 4.x models", () => {
-    assert.equal(anthropicRejectsTemperature("claude-haiku-4-5"), false);
-    assert.equal(anthropicRejectsTemperature("claude-sonnet-4-6"), false);
   });
 });

@@ -223,10 +223,11 @@ export async function buildMeetingTools(
   publicUrl: string
 ): Promise<MeetingTools> {
   const appSlugs = (agent?.apps ?? []).map((app) => app.slug);
-  const definitions = callToolDefinitions(
-    await meetingThinkTools(userId, meetingId, appSlugs)
-  );
   const think = resolveMeetingModel(options.aiModel);
+  const definitions = callToolDefinitions(
+    await meetingThinkTools(userId, meetingId, appSlugs),
+    { provider: think.provider }
+  );
   return {
     functions: withServerEndpoints(definitions, {
       meetingId,

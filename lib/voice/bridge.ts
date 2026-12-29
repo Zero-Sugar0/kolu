@@ -60,7 +60,11 @@ async function withTools(
   config: CallConfig,
   call: VoiceCall
 ): Promise<CallConfig> {
-  const functions = await callFunctions(call);
+  const provider = config.think.provider.type;
+  const functions = await callFunctions(
+    call,
+    typeof provider === "string" ? provider : ""
+  );
   return {
     ...config,
     functions,

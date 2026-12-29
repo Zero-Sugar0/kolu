@@ -144,9 +144,9 @@ describe("buildCallConfig", () => {
     );
   });
 
-  it("sets sampling temperature except for Claude 5-generation brains", () => {
+  it("sets sampling temperature except for models that reject it", () => {
     const openai = buildCallConfig(
-      { ...agent, thinkModel: "gpt-6-luna", thinkProvider: "open_ai" },
+      { ...agent, thinkModel: "gpt-4o-mini", thinkProvider: "open_ai" },
       { callerNumber: "", now }
     );
     assert.equal(
@@ -155,6 +155,11 @@ describe("buildCallConfig", () => {
     );
     const claude5 = buildCallConfig(agent, { callerNumber: "", now });
     assert.equal("temperature" in claude5.think.provider, false);
+    const gpt55 = buildCallConfig(
+      { ...agent, thinkModel: "gpt-5.5", thinkProvider: "open_ai" },
+      { callerNumber: "", now }
+    );
+    assert.equal("temperature" in gpt55.think.provider, false);
     const claude4 = buildCallConfig(
       {
         ...agent,
@@ -165,6 +170,21 @@ describe("buildCallConfig", () => {
     );
     assert.equal(
       (claude4.think.provider as { temperature: number }).temperature,
+      0.5
+    );
+  });
+
+  it("disables reasoning for OpenAI brains whose tools conflict with it", () => {
+    const openai = buildCallConfig(
+      { ...agent, thinkModel: "gpt-6-luna", thinkProvider: "open_ai" },
+      { callerNumber: "", now }
+    );
+    assert.equal(
+      (openai.think.provider as { reasoning_mode: string }).reasoning_mode,
+      "none"
+    );
+    assert.equal(
+      (openai.think.provider as { temperature: number }).temperature,
       0.5
     );
   });

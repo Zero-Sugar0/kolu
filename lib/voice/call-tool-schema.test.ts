@@ -83,4 +83,46 @@ describe("callToolDefinitions", () => {
       type: "object",
     });
   });
+
+  it("keeps additionalProperties closed for non-Google providers", () => {
+    const [definition] = callToolDefinitions(
+      {
+        create_task: {
+          description: "Create a task",
+          inputSchema: z.object({
+            meta: z.object({ title: z.string() }),
+            tags: z.array(z.object({ name: z.string() })),
+          }),
+        },
+      },
+      { provider: "anthropic" }
+    );
+    assert.equal(definition?.parameters.additionalProperties, false);
+    const meta = definition?.parameters.properties as {
+      meta: { additionalProperties: boolean };
+      tags: { items: { additionalProperties: boolean } };
+    };
+    assert.equal(meta.meta.additionalProperties, false);
+    assert.equal(meta.tags.items.additionalProperties, false);
+  });
+
+  it("omits additionalProperties from every Google object schema", () => {
+    const [definition] = callToolDefinitions(
+      {
+        create_task: {
+          description: "Create a task",
+          inputSchema: z.object({
+            meta: z.object({ title: z.string() }),
+            tags: z.array(z.object({ name: z.string() })),
+          }),
+        },
+      },
+      { provider: "google" }
+    );
+    assert.equal(
+      JSON.stringify(definition?.parameters).includes("additionalProperties"),
+      false
+    );
+    assert.equal(definition?.parameters.type, "object");
+  });
 });
