@@ -1,0 +1,69 @@
+import type { FollowupOutcome, FollowupPlan } from "@/lib/followups/plan";
+import { OWNER_NOTICE_MAX_CHARS } from "@/lib/owner/notice-rules";
+
+// One owner digest per finished meeting or call. Pure, so the wording can be tested.
+
+export function followupDigestText(input: {
+  commitments: {
+    assignee: string | null;
+    assigneeType: string;
+    description: string;
+    dueAt: string | null;
+  }[];
+  decisions: string[];
+  key: string;
+  label: string;
+  link: string;
+  outcome: FollowupOutcome | null;
+  reason?: string | null;
+  summary: string | null;
+}): string {
+  const result = input.outcome?.result ?? "unknown";
+  const lines = [
+    `${input.label} follow-up.`,
+    input.summary,
+    `Goal: ${result.replaceAll("_", " ")}.`,
+    input.decisions.length > 0
+      ? `Decisions: ${input.decisions.slice(0, 4).join("; ")}.`
+      : null,
+    input.commitments.length > 0
+      ? `Who owns what: ${input.commitments
+          .slice(0, 5)
+          .map((item) => {
+            const who = item.assignee || item.assigneeType;
+            const when = item.dueAt ? ` by ${item.dueAt.slice(0, 10)}` : "";
+            return `${item.description} (${who}${when})`;
+          })
+          .join("; ")}.`
+      : null,
+    input.reason,
+    `Open Follow-ups: ${input.link}`,
+  ].filter((line): line is string => Boolean(line?.trim()));
+  return lines.join(" ").slice(0, OWNER_NOTICE_MAX_CHARS);
+}
+
+export function followupDigestPath(key: string): string {
+  return `/workbook?tab=followups&item=${encodeURIComponent(key)}`;
+}
+
+export function digestFromPlan(input: {
+  key: string;
+  label: string;
+  link: string;
+  plan: FollowupPlan;
+}): string {
+  return followupDigestText({
+    commitments: input.plan.commitments.map((item) => ({
+      assignee: item.assignee,
+      assigneeType: item.assigneeType,
+      description: item.description,
+      dueAt: item.dueAt,
+    })),
+    decisions: input.plan.decisions,
+    key: input.key,
+    label: input.label,
+    link: input.link,
+    outcome: input.plan.outcome,
+    summary: input.plan.summary,
+  });
+}

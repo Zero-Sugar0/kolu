@@ -5,6 +5,8 @@ place outbound calls. The Calls page has three tabs: Activity (call history
 and transcripts), Numbers (buy, assign, release) and Agents (name, voice,
 brain, greeting, rules, transfer number).
 
+After a completed call with conversation, the shared follow-up pipeline runs even if the voice bridge ends the call before Twilio's status callback. See [follow-through.md](follow-through.md).
+
 ## Parts
 
 - **Yed (this repo):** the Calls page, the `/api/voice/*` routes and the

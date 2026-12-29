@@ -2,10 +2,23 @@ import "server-only";
 
 import { createTask } from "@/lib/business/store";
 import { createEvent } from "@/lib/calendar/service";
+import { linkCommitment } from "@/lib/followups/commitments";
 import type { FollowupStep } from "@/lib/followups/plan";
+import { stepObjectKey } from "@/lib/followups/plan";
 import { startMission } from "@/lib/missions/service";
 import { createApproval } from "@/lib/missions/store";
 import { notifyOwnerNow } from "@/lib/owner/notify";
+
+const INTERACTION_MISSION_RULES = {
+  holdExternalSends: true,
+} as const;
+
+export type StepResult = {
+  approvalId?: string;
+  calendarEventId?: string;
+  missionId?: string;
+  taskId?: string;
+};
 
 // Runs one step. Each step goes through the same service the rest of the app uses,
 // so it is recorded, shown in the Workbench, and subject to the same rules.
@@ -14,54 +27,111 @@ export async function runFollowupStep(
   userId: string,
   key: string,
   step: FollowupStep
-): Promise<void> {
+): Promise<StepResult> {
+  const objectKey = stepObjectKey(key, step);
   switch (step.type) {
-    case "task":
-      await createTask({
+    case "task": {
+      const { task } = await createTask({
+        assignee: step.assignee ?? undefined,
         description: step.description || undefined,
         dueAt: step.dueAt ? new Date(step.dueAt) : undefined,
-        idempotencyKey: `followup:${key}:${step.index}`,
+        idempotencyKey: objectKey,
         title: step.title,
         userId,
       });
-      return;
+      await linkCommitment({
+        commitmentKeys: step.commitmentKeys,
+        followupKey: key,
+        taskId: task.id,
+        userId,
+      });
+      return { taskId: task.id };
+    }
 
-    case "mission":
-      await startMission({ goal: step.goal, title: step.title, userId });
-      return;
-
-    case "quick":
-      // One cycle: it runs now and finishes, instead of checking in over days.
-      await startMission({
+    case "mission": {
+      const mission = await startMission({
         goal: step.goal,
-        rules: { maxCycles: 1 },
+        idempotencyKey: objectKey,
+        notify: false,
+        rules: INTERACTION_MISSION_RULES,
         title: step.title,
         userId,
       });
-      return;
+      await linkCommitment({
+        commitmentKeys: step.commitmentKeys,
+        followupKey: key,
+        missionId: mission.id,
+        userId,
+      });
+      return { missionId: mission.id };
+    }
 
-    case "calendar":
-      await createEvent({
+    case "quick": {
+      // One cycle: it runs now and finishes, instead of checking in over days.
+      const mission = await startMission({
+        goal: step.goal,
+        idempotencyKey: objectKey,
+        notify: false,
+        rules: { ...INTERACTION_MISSION_RULES, maxCycles: 1 },
+        title: step.title,
+        userId,
+      });
+      await linkCommitment({
+        commitmentKeys: step.commitmentKeys,
+        followupKey: key,
+        missionId: mission.id,
+        userId,
+      });
+      return { missionId: mission.id };
+    }
+
+    case "calendar": {
+      const startsAt = new Date(step.startsAt);
+      const remindAt = startsAt.getTime() > Date.now() ? startsAt : undefined;
+      const event = await createEvent({
+        idempotencyKey: objectKey,
         notes: step.notes || null,
+        remindAt: remindAt ?? null,
         source: "agent",
-        startsAt: new Date(step.startsAt),
+        startsAt,
         title: step.title,
         userId,
       });
-      return;
-
-    case "approval":
-      await createApproval({
-        action: step.action,
-        missionId: null,
-        payload: step.payload,
-        reason: "A follow-up you asked to be sent later is due now.",
-        summary: step.summary,
+      await linkCommitment({
+        calendarEventId: event.id,
+        commitmentKeys: step.commitmentKeys,
+        followupKey: key,
         userId,
       });
-      return;
+      return { calendarEventId: event.id };
+    }
+
+    case "approval": {
+      const recipient = step.payload.contact ?? "the named contact";
+      const draft = step.payload.draft?.trim() || "No draft was written.";
+      const approval = await createApproval({
+        action: step.action,
+        idempotencyKey: objectKey,
+        missionId: null,
+        payload: {
+          contact: step.payload.contact,
+          draft: step.payload.draft,
+          sourceKey: key,
+        },
+        reason: `Draft for ${recipient}. Nothing is sent until you approve. After you approve, a task is created so you can send it.`,
+        summary: `${step.summary}\nTo: ${recipient}\nDraft: ${draft}`,
+        userId,
+      });
+      await linkCommitment({
+        approvalId: approval.id,
+        commitmentKeys: step.commitmentKeys,
+        followupKey: key,
+        userId,
+      });
+      return { approvalId: approval.id };
+    }
     default:
-      return;
+      return {};
   }
 }
 
@@ -73,7 +143,6 @@ export function ownerSummaryText(input: {
     tasks: number;
   };
   summary: string;
-  // Titles of steps that may have run in an earlier attempt and could not be confirmed.
   unconfirmed: string[];
 }): string {
   const parts = [
@@ -94,8 +163,6 @@ export function ownerSummaryText(input: {
   return `After your recent conversation: ${input.summary}${added}${check}`;
 }
 
-// Returns how the owner was reached, so the caller can tell a delivered summary from a
-// dropped one.
 export function notifyFollowupSummary(userId: string, text: string) {
   return notifyOwnerNow({ text, userId });
 }

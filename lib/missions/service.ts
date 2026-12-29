@@ -4,6 +4,7 @@ import { randomUUID } from "node:crypto";
 import type { ToolSet } from "ai";
 import { getAppsAgentTools } from "@/lib/ai/tools/apps";
 import { entitledPlanFor } from "@/lib/billing/subscriptions";
+import { createTask } from "@/lib/business/store";
 import type { MissionApproval } from "@/lib/db/schema";
 import { applyKnowledgeProposal } from "@/lib/knowledge/store";
 import { nativeMissionTools } from "@/lib/missions/native-tools";
@@ -33,7 +34,9 @@ import {
 export async function startMission(input: {
   chatId?: string | null;
   goal: string;
+  idempotencyKey?: string;
   modelId?: string;
+  notify?: boolean;
   rules?: unknown;
   startAt?: Date | null;
   title: string;
@@ -44,11 +47,13 @@ export async function startMission(input: {
     throw new Error("Choose a plan to start a mission.");
   }
   const row = await createMission(input);
-  await notifyOwner({
-    missionId: row.id,
-    text: `Started "${row.title}". It checks in every ${row.rules.cycleEveryMinutes} min, for up to ${row.rules.maxCycles} cycles. Model: ${row.modelId}.`,
-    userId: row.userId,
-  });
+  if (input.notify !== false) {
+    await notifyOwner({
+      missionId: row.id,
+      text: `Started "${row.title}". It checks in every ${row.rules.cycleEveryMinutes} min, for up to ${row.rules.maxCycles} cycles. Model: ${row.modelId}.`,
+      userId: row.userId,
+    });
+  }
   const candidate = `mission-${row.id}-${randomUUID()}`;
   const claimed = await claimRunId(row.id, candidate);
   if (!claimed) {
@@ -213,7 +218,11 @@ export async function decideMissionApproval(input: {
     if (outcome) {
       const note = [row.decisionNote, outcome.note].filter(Boolean).join(" ");
       await noteApprovalOutcome(row.id, note);
-      return { ...row, carriedOut: outcome.ok, decisionNote: note };
+      return {
+        ...row,
+        carriedOut: outcome.ok,
+        decisionNote: note,
+      };
     }
   }
   return row;
@@ -223,8 +232,39 @@ async function carryOutApprovedCall(row: MissionApproval): Promise<{
   note: string;
   ok: boolean;
 } | null> {
-  const payload = row.payload as { input?: unknown; toolName?: unknown } | null;
+  const payload = row.payload as {
+    contact?: unknown;
+    draft?: unknown;
+    input?: unknown;
+    toolName?: unknown;
+  } | null;
   if (typeof payload?.toolName !== "string") {
+    // Follow-up drafts have no tool to run yet. Create an owner task so the
+    // approved message does not disappear. Sending is a later phase.
+    if (
+      (row.action === "send_followup" || row.action === "place_call") &&
+      (typeof payload?.draft === "string" ||
+        typeof payload?.contact === "string")
+    ) {
+      const contact =
+        typeof payload.contact === "string" && payload.contact.trim()
+          ? payload.contact.trim()
+          : "the named contact";
+      const draft =
+        typeof payload.draft === "string" && payload.draft.trim()
+          ? payload.draft.trim()
+          : row.summary;
+      await createTask({
+        description: draft,
+        idempotencyKey: `approval:${row.id}:owner-send`,
+        title: `Send this follow-up to ${contact}`.slice(0, 200),
+        userId: row.userId,
+      });
+      return {
+        note: `Approved, added a task for you to send it to ${contact}. Nothing was sent automatically.`,
+        ok: false,
+      };
+    }
     return null;
   }
   // Calls and meeting joins are queued by sub-agents too, so an approved one runs

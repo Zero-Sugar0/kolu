@@ -11,6 +11,8 @@ import { fetcher } from "@/lib/utils";
 type ApprovalStatus = {
   action: string;
   id: string;
+  decisionNote?: string | null;
+  payload?: { contact?: string | null; draft?: string | null } | null;
   reason: string | null;
   status: "pending" | "approved" | "rejected";
   summary: string;
@@ -80,18 +82,21 @@ export function OwnerApprovalCard({
       // Some approvals (from event runs) are carried out by the server on approval.
       // Tell the agent so it reports the result instead of doing it again.
       const body = (await response.json().catch(() => null)) as {
-        approval?: { carriedOut?: boolean };
+        approval?: { carriedOut?: boolean; decisionNote?: string | null };
       } | null;
       const carriedOut = body?.approval?.carriedOut;
+      const note = body?.approval?.decisionNote;
       sendMessage?.({
         text:
           decision === "rejected"
             ? `Rejected: ${summary} Do not send or do it.`
             : carriedOut === true
               ? `The owner approved this, and it was carried out: ${summary} Do not repeat it. Report the result in one line.`
-              : carriedOut === false
-                ? `The owner approved this, but it could not be carried out: ${summary} Tell the owner what to do next.`
-                : `Approved: ${summary} Go ahead.`,
+              : note?.includes("added a task")
+                ? `Approved, added a task for you to send it. ${note}`
+                : carriedOut === false
+                  ? `The owner approved this, but it could not be carried out: ${summary} Tell the owner what to do next.`
+                  : `Approved: ${summary} Go ahead.`,
       });
     },
     [key, mutate, sendMessage, summary]
@@ -137,6 +142,14 @@ export function OwnerApprovalCard({
           {parts.text}
         </p>
       )}
+      {approval?.payload?.contact ? (
+        <p className="text-sm">To: {approval.payload.contact}</p>
+      ) : null}
+      {approval?.payload?.draft ? (
+        <p className="whitespace-pre-wrap break-words text-sm">
+          Draft: {approval.payload.draft}
+        </p>
+      ) : null}
       {status === "pending" && (
         <div className="flex items-center gap-2">
           <Button

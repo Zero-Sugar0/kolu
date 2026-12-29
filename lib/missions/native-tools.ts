@@ -9,6 +9,7 @@ import {
 } from "@/lib/ai/tools/chuskybrowser/for-user";
 import { createComputerTools } from "@/lib/ai/tools/computer";
 import { createConversationTools } from "@/lib/ai/tools/conversations";
+import { createFollowupTools } from "@/lib/ai/tools/followups";
 import { createForgeTools } from "@/lib/ai/tools/forge";
 import { createRoutedForgeTools } from "@/lib/ai/tools/forge-routed";
 import { createKnowledgeTools } from "@/lib/ai/tools/knowledge";
@@ -37,6 +38,7 @@ export function nativeMissionTools(
     ...createBusinessTools(userId, timeZone),
     ...createComputerTools(userId),
     ...createMemoryFileTools(userId),
+    ...createFollowupTools(userId),
     ...createMeetingTools(userId),
     ...createReportTools(userId),
     ...createSandboxTools(userId),

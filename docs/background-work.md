@@ -57,7 +57,7 @@ Inbound stage prompts go through the decisions safety check when decisions are o
 
 ## Missions
 
-Long-running goals. See [missions-phase-0.md](missions-phase-0.md). The watchdog ticks hourly. Watchdog schedule:
+Long-running goals. See [missions-phase-0.md](missions-phase-0.md). The watchdog ticks hourly. The same tick also recovers stuck follow-ups; see [follow-through.md](follow-through.md). Watchdog schedule:
 
 ```bash
 pnpm exec tsx --conditions=react-server scripts/schedule-mission-watchdog.ts

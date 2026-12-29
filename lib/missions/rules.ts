@@ -65,6 +65,8 @@ export type MissionRules = {
   // Actions that run without asking. Payments and deletions always ask.
   autoApprove: MissionAction[];
   cycleEveryMinutes: number;
+  // Missions started from a meeting or call hold outside messages for approval.
+  holdExternalSends: boolean;
   maxCycles: number;
   quietHours: QuietHours | null;
 };
@@ -74,6 +76,7 @@ export type MissionRules = {
 export const DEFAULT_MISSION_RULES: MissionRules = {
   autoApprove: [],
   cycleEveryMinutes: 1440,
+  holdExternalSends: false,
   maxCycles: 30,
   quietHours: null,
 };
@@ -143,6 +146,7 @@ export function parseMissionRules(input: unknown): MissionRules {
       LIMITS.cycleEveryMinutes,
       DEFAULT_MISSION_RULES.cycleEveryMinutes
     ),
+    holdExternalSends: raw.holdExternalSends === true,
     maxCycles: clampInt(
       raw.maxCycles,
       LIMITS.maxCycles,
@@ -164,16 +168,41 @@ export function canTransition(from: MissionStatus, to: MissionStatus): boolean {
 
 export function autonomyFor(
   action: MissionAction,
-  rules: Pick<MissionRules, "autoApprove">
+  rules: Pick<MissionRules, "autoApprove"> & {
+    holdExternalSends?: boolean;
+  }
 ): AutonomyClass {
   const base = ACTION_CLASS[action];
   if (base === "confirm") {
+    return "confirm";
+  }
+  if (
+    rules.holdExternalSends &&
+    (action === "send_followup" || action === "send_outreach")
+  ) {
     return "confirm";
   }
   if (base === "ask" && rules.autoApprove.includes(action)) {
     return "auto";
   }
   return base;
+}
+
+// Follow-up missions hold outside sends even when the decisions path would
+// otherwise allow them. Other actions keep the active decision result.
+export function missionActionMayRun(input: {
+  action: MissionAction;
+  autonomy: AutonomyClass;
+  holdExternalSends?: boolean;
+  unifiedAllow: boolean | null;
+}): boolean {
+  if (
+    input.holdExternalSends &&
+    (input.action === "send_followup" || input.action === "send_outreach")
+  ) {
+    return false;
+  }
+  return input.unifiedAllow ?? input.autonomy === "auto";
 }
 
 export function isValidTimeZone(timeZone: string): boolean {

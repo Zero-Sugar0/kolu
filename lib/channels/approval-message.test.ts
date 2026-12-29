@@ -51,6 +51,15 @@ describe("the reply after a decision", () => {
       decisionReply({ decision: "rejected", kind: "decided" }),
       "Declined."
     );
+    assert.equal(
+      decisionReply({
+        carriedOut: false,
+        decision: "approved",
+        kind: "decided",
+        note: "Approved, added a task for you to send it to Pat. Nothing was sent automatically.",
+      }),
+      "Approved. Added a task for you to send it."
+    );
     assert.match(
       decisionReply({ kind: "already-decided", status: "approved" }),
       /already decided/

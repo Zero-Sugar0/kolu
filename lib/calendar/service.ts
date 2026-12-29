@@ -89,6 +89,7 @@ function clean(input: { title: string; notes?: string | null }) {
 
 export async function createEvent({
   chatId,
+  idempotencyKey,
   notes,
   remindAt,
   source,
@@ -98,6 +99,7 @@ export async function createEvent({
   userId,
 }: {
   chatId?: string;
+  idempotencyKey?: string;
   notes?: string | null;
   remindAt?: Date | null;
   source: "agent" | "owner";
@@ -110,9 +112,25 @@ export async function createEvent({
     throw new CalendarError("The start time is not a valid date.");
   }
   const fields = clean({ notes, title });
+  if (idempotencyKey) {
+    const [existing] = await db
+      .select()
+      .from(calendarEvent)
+      .where(
+        and(
+          eq(calendarEvent.userId, userId),
+          eq(calendarEvent.idempotencyKey, idempotencyKey)
+        )
+      )
+      .limit(1);
+    if (existing) {
+      return existing;
+    }
+  }
   const [row] = await db
     .insert(calendarEvent)
     .values({
+      idempotencyKey: idempotencyKey ?? null,
       notes: fields.notes,
       remindAt: remindAt ?? null,
       source,

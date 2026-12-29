@@ -58,6 +58,7 @@ type MissionEventRow = {
 type Approval = {
   action: string;
   id: string;
+  reason?: string | null;
   status: string;
   summary: string;
 };
@@ -646,6 +647,11 @@ function ApprovalRow({ approval }: { approval: Approval }) {
     <div className="flex flex-col gap-3 rounded-xl border border-border/60 p-4 sm:flex-row sm:items-center">
       <div className="min-w-0 flex-1">
         <p className="break-words font-medium text-sm">{approval.summary}</p>
+        {approval.reason ? (
+          <p className="whitespace-pre-wrap text-muted-foreground text-xs">
+            {approval.reason}
+          </p>
+        ) : null}
         <p className="text-muted-foreground text-xs">
           {approval.action.replaceAll("_", " ")}
         </p>
