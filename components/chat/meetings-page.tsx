@@ -36,7 +36,12 @@ import {
   pageOf,
 } from "@/components/ui/list-pager";
 import { SidebarTrigger } from "@/components/ui/sidebar";
+import { Textarea } from "@/components/ui/textarea";
 import { MEETING_MODELS, MEETING_VOICES } from "@/lib/meetings/options";
+import {
+  MEETING_PURPOSE_INSTRUCTIONS_MAX,
+  MEETING_PURPOSE_MAX,
+} from "@/lib/meetings/purpose";
 import { cn, fetcher } from "@/lib/utils";
 
 type TranscriptLine = {
@@ -81,6 +86,7 @@ type Meeting = {
   createdAt: string;
   endedAt?: string | null;
   joinAt?: string | null;
+  purpose?: string | null;
   media?: {
     audioMixed?: boolean;
     speakerTimeline?: boolean;
@@ -305,6 +311,8 @@ export function MeetingsPage({
   const [joinAt, setJoinAt] = useState("");
   const [inspectScreen, setInspectScreen] = useState(false);
   const [cameraPageUrl, setCameraPageUrl] = useState("");
+  const [purpose, setPurpose] = useState("");
+  const [purposeInstructions, setPurposeInstructions] = useState("");
   const [section, setSection] = useState<Section>("meetings");
   const [chosenAgentId, setChosenAgentId] = useState<string>("");
   const { data: agentsData } = useSWR<{ agents: MeetingAgentRow[] }>(
@@ -364,6 +372,8 @@ export function MeetingsPage({
             inspectScreen,
             joinAt: joinAt ? new Date(joinAt).toISOString() : undefined,
             meetingUrl,
+            purpose: purpose.trim() || undefined,
+            purposeInstructions: purposeInstructions.trim() || undefined,
             voiceModel: MEETING_VOICES[0].id,
           }),
           headers: { "Content-Type": "application/json" },
@@ -375,6 +385,8 @@ export function MeetingsPage({
         }
         setMeetingUrl("");
         setJoinAt("");
+        setPurpose("");
+        setPurposeInstructions("");
         await mutate();
         toast.success(
           joinAt
@@ -399,6 +411,8 @@ export function MeetingsPage({
       joinAt,
       meetingUrl,
       mutate,
+      purpose,
+      purposeInstructions,
       selectedAgent?.id,
     ]
   );
@@ -561,6 +575,40 @@ export function MeetingsPage({
                     />
                   </div>
                   <div className="grid min-w-0 gap-1.5 sm:col-span-2">
+                    <Label className="text-xs" htmlFor="meeting-topic">
+                      Meeting topic
+                    </Label>
+                    <Input
+                      className="h-9 text-sm"
+                      id="meeting-topic"
+                      maxLength={MEETING_PURPOSE_MAX}
+                      onChange={(event) =>
+                        setPurpose(event.currentTarget.value)
+                      }
+                      placeholder="last quarter's losses"
+                      value={purpose}
+                    />
+                    <p className="text-[11px] text-muted-foreground">
+                      Spoken when Yed joins, for example: last quarter's losses
+                    </p>
+                  </div>
+                  <div className="grid min-w-0 gap-1.5 sm:col-span-2">
+                    <Label className="text-xs" htmlFor="meeting-instructions">
+                      Instructions for Yed
+                    </Label>
+                    <Textarea
+                      className="min-h-16 text-sm"
+                      id="meeting-instructions"
+                      maxLength={MEETING_PURPOSE_INSTRUCTIONS_MAX}
+                      onChange={(event) =>
+                        setPurposeInstructions(event.currentTarget.value)
+                      }
+                      placeholder="Private notes for Yed. These are not read out."
+                      rows={3}
+                      value={purposeInstructions}
+                    />
+                  </div>
+                  <div className="grid min-w-0 gap-1.5 sm:col-span-2">
                     <Label className="text-xs" htmlFor="meeting-agent">
                       Agent
                     </Label>
@@ -718,6 +766,11 @@ export function MeetingsPage({
                                 {statusLabels[item.status] ?? item.status}
                               </Badge>
                             </div>
+                            {item.purpose ? (
+                              <p className="mt-1 truncate text-[11px] text-muted-foreground">
+                                {item.purpose}
+                              </p>
+                            ) : null}
                             <a
                               className="mt-1 inline-flex max-w-full items-center gap-1 truncate text-[11px] text-muted-foreground hover:text-foreground"
                               href={item.meetingUrl}

@@ -1,3 +1,4 @@
+import { firstTurnIntroduction } from "@/lib/meetings/greeting";
 import { resolveJoinAt } from "@/lib/meetings/join-at";
 import type { MeetingModelId, MeetingVoiceId } from "@/lib/meetings/options";
 import {
@@ -14,6 +15,8 @@ export type CreateMeetingOptions = {
   meetingContext?: string;
   agentId?: string | null;
   greeting?: string;
+  purpose?: string | null;
+  purposeInstructions?: string | null;
   cameraJpegB64?: string;
   cameraPageUrl?: string;
   inspectScreen?: boolean;
@@ -61,8 +64,6 @@ export const BOT_DETECTION_NAME_MATCHES = [
 
 const DEFAULT_JOIN_MESSAGE =
   "Yed is an AI participant. This call is being recorded for a transcript and follow-up; I can help with context or next steps when useful.";
-const DEFAULT_GREETING =
-  "Hi, Yed here. I’m an AI meeting assistant, and this call is being recorded for the transcript.";
 const KOLO_KEYTERMS = [
   "Yed",
   "Recall.ai",
@@ -173,11 +174,16 @@ export function buildCreateBotPayload(
     }
   }
 
+  const spokenGreeting = options.greeting?.trim() ?? "";
+  const thinkPrompt = spokenGreeting
+    ? `${tools.prompt}\n\n${firstTurnIntroduction(spokenGreeting)}`
+    : tools.prompt;
+  // Deepgram documents agent.greeting as optional. Omitting it keeps the agent
+  // silent until someone speaks, then the first-turn prompt introduces Yed.
   const outputMedia: Record<string, unknown> = {
     audio: {
       config: {
         agent: {
-          greeting: options.greeting?.trim() || DEFAULT_GREETING,
           language: "en",
           listen: {
             provider: {
@@ -201,7 +207,7 @@ export function buildCreateBotPayload(
           },
           think: {
             functions: tools.functions,
-            prompt: tools.prompt,
+            prompt: thinkPrompt,
             provider: extras.thinkProvider,
           },
           think_live: { provider: extras.thinkLiveProvider },

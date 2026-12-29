@@ -146,6 +146,69 @@ describe("buildCreateBotPayload", () => {
     assert.equal(payload.automatic_video_output, undefined);
   });
 
+  it("omits agent.greeting and waits for the first spoken turn", () => {
+    const greeting =
+      "Hi everyone, I'm Yed, Jane's assistant. I'm joining on Jane's behalf to discuss last quarter's losses.";
+    const payload = buildCreateBotPayload(
+      {
+        aiModel: "openai/gpt-6-luna",
+        greeting,
+        meetingUrl: "https://meet.google.com/abc-defg-hij",
+        voiceModel: "flux-alexis-en",
+      },
+      "https://app.example",
+      tools,
+      {
+        thinkLiveProvider: { type: "deepgram" },
+        thinkProvider: { type: "open_ai" },
+      }
+    );
+    const media = payload.output_media as {
+      audio: {
+        config: {
+          agent: {
+            greeting?: string;
+            listen: {
+              provider: {
+                eager_eot_threshold: number;
+                eot_threshold: number;
+                eot_timeout_ms: number;
+              };
+            };
+            think: { prompt: string };
+            think_live: { provider: unknown };
+          };
+        };
+      };
+    };
+    const chat = payload.chat as {
+      on_bot_join: { message: string; pin: boolean };
+    };
+    assert.equal(media.audio.config.agent.greeting, undefined);
+    assert.match(
+      media.audio.config.agent.think.prompt,
+      /You have not introduced yourself yet/
+    );
+    assert.equal(
+      media.audio.config.agent.think.prompt.includes(greeting),
+      true
+    );
+    assert.equal(
+      chat.on_bot_join.message,
+      "Yed is an AI participant. This call is being recorded for a transcript and follow-up; I can help with context or next steps when useful."
+    );
+    assert.equal(chat.on_bot_join.pin, true);
+    assert.equal(media.audio.config.agent.listen.provider.eot_threshold, 0.7);
+    assert.equal(
+      media.audio.config.agent.listen.provider.eager_eot_threshold,
+      0.5
+    );
+    assert.equal(media.audio.config.agent.listen.provider.eot_timeout_ms, 2500);
+    assert.deepEqual(media.audio.config.agent.think_live.provider, {
+      type: "deepgram",
+    });
+  });
+
   it("subscribes to screenshare PNG frames when inspectScreen is on", () => {
     const payload = buildCreateBotPayload(
       {

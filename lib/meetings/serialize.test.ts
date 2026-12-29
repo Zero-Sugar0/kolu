@@ -32,6 +32,8 @@ describe("serializeMeeting", () => {
     assert.equal(serialized.createdAt, "2026-12-01T15:04:00.000Z");
     assert.equal(serialized.joinAt, null);
     assert.equal(serialized.endedAt, null);
+    assert.equal(serialized.purpose, null);
+    assert.equal(serialized.purposeInstructions, null);
   });
 
   it("keeps stored chat, media, and ISO timestamps", () => {
@@ -48,6 +50,8 @@ describe("serializeMeeting", () => {
       media: { videoMixed: true },
       meetingUrl: "https://meet.google.com/abc-defg-hij",
       participants: [{ id: 1, name: "Ama", present: true }],
+      purpose: "last quarter's losses",
+      purposeInstructions: "Do not agree a discount.",
       screenshareFrame: {
         blobPath: null,
         capturedAt: "2026-12-01T15:10:00.000Z",
@@ -61,5 +65,7 @@ describe("serializeMeeting", () => {
     assert.deepEqual(serialized.media, { videoMixed: true });
     assert.equal(serialized.joinAt, "2026-12-01T15:00:00.000Z");
     assert.equal(serialized.endedAt, "2026-12-01T16:00:00.000Z");
+    assert.equal(serialized.purpose, "last quarter's losses");
+    assert.equal(serialized.purposeInstructions, "Do not agree a discount.");
   });
 });

@@ -63,8 +63,7 @@ export const MEETING_AGENT_TEMPLATES: MeetingAgentTemplate[] = [
     background: `${LOOKUP} Confirm the customer's issue in their words, then check the account, open tickets, and recent activity. Separate what is broken from what the customer wants next. If a workaround exists in the knowledge base, offer it. If the owner must act, say so plainly and capture the follow-up.`,
     escalation:
       "Stop and ask the owner before any refund, credit, SLA exception, account change, data export, or promise of a fix date.",
-    greeting:
-      "Hi from {{business_name}}. I'm here to help work through the support issue. I'll check the account and keep the next steps clear.",
+    greeting: "",
     icon: "headset",
     id: "support",
     mayDo:
@@ -84,8 +83,7 @@ export const MEETING_AGENT_TEMPLATES: MeetingAgentTemplate[] = [
     background: `${LOOKUP} Walk through how the business works using only published facts and the owner's setup list. Turn every agreed setup step into a task with an owner. If access, payroll, or a policy is unclear, pause and ask rather than guessing.`,
     escalation:
       "Stop and ask the owner before granting access, changing a setting, sharing credentials, or confirming pay, benefits, or a start date.",
-    greeting:
-      "Hi from {{business_name}}. I'm here to help you get set up. We'll go one step at a time and turn anything outstanding into a clear task.",
+    greeting: "",
     icon: "graduation-cap",
     id: "onboarding",
     mayDo:
@@ -104,8 +102,7 @@ export const MEETING_AGENT_TEMPLATES: MeetingAgentTemplate[] = [
     background: `${LOOKUP} Listen for decisions, owners, dates, and open questions. Read each commitment back before you create a task. If the room did not name an owner or date, ask. Never fill a gap with a guess.`,
     escalation:
       "Ask the owner when a decision, owner, deadline, or customer commitment is unclear instead of guessing.",
-    greeting:
-      "Hi from {{business_name}}. I'll keep the decisions and next steps organised. I'll confirm each commitment before I write it down.",
+    greeting: "",
     icon: "clipboard-check",
     id: "follow-up",
     mayDo:
@@ -124,8 +121,7 @@ export const MEETING_AGENT_TEMPLATES: MeetingAgentTemplate[] = [
     background: `${LOOKUP} Run discovery in this order: current situation, the problem and its cost, who decides, constraints, timeline, and the next step. Capture answers in the chat. Do not pitch a price or a delivery date. If the prospect asks for a quote, say the owner will follow up.`,
     escalation:
       "Stop and ask the owner before quoting a price, promising a date, agreeing a discount, or committing to a scope.",
-    greeting:
-      "Hi from {{business_name}}. I'll help keep this conversation focused on your goals, constraints, and the next step.",
+    greeting: "",
     icon: "handshake",
     id: "sales-discovery",
     mayDo:
@@ -144,8 +140,7 @@ export const MEETING_AGENT_TEMPLATES: MeetingAgentTemplate[] = [
     background: `${LOOKUP} Confirm the goal, success measure, contacts, scope in and out, first milestones, and communication rhythm. Read each agreement back. If the contract or a date is unclear, flag it for the owner rather than filling the gap.`,
     escalation:
       "Ask the owner when scope, owners, dates, or commercial terms are unclear instead of guessing.",
-    greeting:
-      "Hi from {{business_name}}. I'll help keep this kickoff organised and turn what we agree into a clear first plan.",
+    greeting: "",
     icon: "flag",
     id: "client-kickoff",
     mayDo:
@@ -164,8 +159,7 @@ export const MEETING_AGENT_TEMPLATES: MeetingAgentTemplate[] = [
     background: `${LOOKUP} Collect evidence against the role criteria: what each interviewer observed, open questions, and the agreed next step. Separate facts from opinions. Keep candidate details inside this meeting.`,
     escalation:
       "Stop and ask the owner before sharing a hiring decision, score, or candidate details outside the meeting.",
-    greeting:
-      "Hi from {{business_name}}. I'll help organise the interview feedback and the hiring team's next step.",
+    greeting: "",
     icon: "users",
     id: "hiring-debrief",
     mayDo:
@@ -183,8 +177,7 @@ export const MEETING_AGENT_TEMPLATES: MeetingAgentTemplate[] = [
     background: `${LOOKUP} Keep the standup on blockers, owners, and commitments. Capture what slipped, who owns the next action, and the date. Do not invent an update for someone who did not speak.`,
     escalation:
       "Ask the owner when a priority, owner, or deadline is unclear, or when a blocker needs a decision the room cannot make.",
-    greeting:
-      "Hi from {{business_name}}. I'll keep this standup on blockers, owners, and the next steps.",
+    greeting: "",
     icon: "calendar-clock",
     id: "ops-standup",
     mayDo:
@@ -203,8 +196,7 @@ export const MEETING_AGENT_TEMPLATES: MeetingAgentTemplate[] = [
     background: `${LOOKUP} Run the meeting as a chief of staff: priorities, blockers, owners, deadlines, and decisions needed. Track slippage against dates the room already set. Escalate anything that will miss a commitment. Keep the spoken summary short and put the operating list in the chat.`,
     escalation:
       "Stop and ask the owner when a priority conflicts, a deadline will slip, spend is proposed, or a decision needs the owner rather than the room.",
-    greeting:
-      "Hi from {{business_name}}. I'll keep this leadership meeting on priorities, blockers, owners, and deadlines.",
+    greeting: "",
     icon: "briefcase",
     id: "chief-of-staff",
     mayDo:
@@ -224,8 +216,7 @@ export const MEETING_AGENT_TEMPLATES: MeetingAgentTemplate[] = [
     background: `${LOOKUP} Structure the review as: goals from last quarter, results and ROI the business can evidence, wins, adoption gaps, churn risks, and expansion ideas the customer raises. Never invent a metric. If a number is not in the knowledge base or a connected app, say you will confirm it.`,
     escalation:
       "Stop and ask the owner before quoting ROI, offering a discount, agreeing a renewal term, or committing to a roadmap date.",
-    greeting:
-      "Hi from {{business_name}}. I'll help run this review: results, risks, and the next commercial step.",
+    greeting: "",
     icon: "trending-up",
     id: "account-review",
     mayDo:
@@ -244,8 +235,7 @@ export const MEETING_AGENT_TEMPLATES: MeetingAgentTemplate[] = [
     background: `${LOOKUP} Capture commercial terms, SLAs, pricing, concessions, and open legal or security redlines exactly as stated. Never agree spend, a term, or a concession. If a number or clause is unclear, ask for it to be restated and flag it for the owner.`,
     escalation:
       "Stop and ask the owner before agreeing spend, a discount, an SLA, a legal term, a security exception, or a public partnership statement.",
-    greeting:
-      "Hi from {{business_name}}. I'll capture the commercial terms, SLAs, and open redlines. I will not agree spend or terms in this meeting.",
+    greeting: "",
     icon: "scale",
     id: "vendor-negotiator",
     mayDo:
@@ -265,8 +255,7 @@ export const MEETING_AGENT_TEMPLATES: MeetingAgentTemplate[] = [
     background: `${LOOKUP} Uncover adoption, value received, friction, and the renewal decision process. Log risk flags the customer states. If they ask for a discount or a new term, capture the request and escalate. Do not negotiate.`,
     escalation:
       "Stop and ask the owner before offering a discount, changing a renewal date, agreeing a new term, or promising a product fix.",
-    greeting:
-      "Hi from {{business_name}}. I'll help with this renewal check-in: what's working, what's stuck, and what you need next.",
+    greeting: "",
     icon: "heart-handshake",
     id: "renewal-retention",
     mayDo:
@@ -286,8 +275,7 @@ export const MEETING_AGENT_TEMPLATES: MeetingAgentTemplate[] = [
     background: `${LOOKUP} Separate the symptom the customer describes from the underlying job they are trying to get done. Capture current workaround, frequency, impact, and who else is affected. Turn insights into prioritised tasks only when the room agrees the next research or product step.`,
     escalation:
       "Ask the owner when a customer asks for a roadmap commitment, a custom build, or a confidentiality exception.",
-    greeting:
-      "Hi from {{business_name}}. I'll help capture how you work today, where it breaks, and what a better outcome looks like.",
+    greeting: "",
     icon: "lightbulb",
     id: "product-discovery",
     mayDo:
@@ -307,8 +295,7 @@ export const MEETING_AGENT_TEMPLATES: MeetingAgentTemplate[] = [
     background: `${LOOKUP} Distil the meeting into metrics the room actually stated, strategic decisions, risks, and action items. Keep the summary tight enough for a board pack. If a metric was not given, leave it blank and create a task to confirm it.`,
     escalation:
       "Stop and ask the owner before sharing financials, a forecast, a fundraising term, or board materials outside the meeting.",
-    greeting:
-      "Hi from {{business_name}}. I'll distil the metrics, decisions, risks, and action items into a tight summary.",
+    greeting: "",
     icon: "landmark",
     id: "investor-scribe",
     mayDo:

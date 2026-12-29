@@ -652,6 +652,10 @@ export const meeting = pgTable(
       .$type<MeetingParticipant[]>()
       .notNull()
       .default([]),
+    // Short public topic spoken when Yed joins. Null on older rows.
+    purpose: text("purpose"),
+    // Fuller private instructions for the speaking agent. Not read out.
+    purposeInstructions: text("purposeInstructions"),
     screenshareFrame: jsonb(
       "screenshareFrame"
     ).$type<MeetingScreenshareFrame | null>(),

@@ -568,7 +568,7 @@ function AgentEditor({
           />
         </Field>
         <Field
-          hint="Spoken when the agent joins. Leave blank for the standard introduction."
+          hint="Optional custom introduction after someone first speaks. Leave blank for the standard introduction. A meeting topic takes priority over this greeting."
           htmlFor="meeting-agent-greeting"
           label="Greeting (optional)"
         >

@@ -7,6 +7,7 @@ export type CalendarEventLike = {
   meeting_url?: string | null;
   raw?: unknown;
   start_time?: string | null;
+  title?: string | null;
 };
 
 function asRecord(value: unknown): Record<string, unknown> | null {
@@ -23,6 +24,9 @@ export function calendarEventTitle(event: CalendarEventLike): string {
   }
   if (typeof raw?.subject === "string" && raw.subject.trim()) {
     return raw.subject.trim().slice(0, 300);
+  }
+  if (typeof event.title === "string" && event.title.trim()) {
+    return event.title.trim().slice(0, 300);
   }
   return "Calendar meeting";
 }

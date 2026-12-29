@@ -14,6 +14,8 @@ export type MeetingListRow = {
   media?: unknown;
   meetingUrl: string;
   participants?: unknown;
+  purpose?: string | null;
+  purposeInstructions?: string | null;
   screenshareFrame?: unknown;
   status: string;
   transcript?: unknown;
@@ -33,6 +35,8 @@ export type SerializedMeeting = {
   media: unknown;
   meetingUrl: string;
   participants: unknown[];
+  purpose: string | null;
+  purposeInstructions: string | null;
   screenshareFrame: unknown;
   status: string;
   transcript: unknown[];
@@ -70,6 +74,8 @@ export function serializeMeeting(row: MeetingListRow): SerializedMeeting {
     media: row.media ?? null,
     meetingUrl: row.meetingUrl,
     participants: asArray(row.participants),
+    purpose: row.purpose ?? null,
+    purposeInstructions: row.purposeInstructions ?? null,
     screenshareFrame: row.screenshareFrame ?? null,
     status: row.status,
     transcript: asArray(row.transcript),

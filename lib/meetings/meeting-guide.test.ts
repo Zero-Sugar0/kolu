@@ -50,4 +50,24 @@ describe("MEETING_GUIDE", () => {
       /side conversations between other participants/
     );
   });
+
+  it("asks the agent to contribute when useful and stay quiet otherwise", () => {
+    assert.match(
+      MEETING_GUIDE,
+      /Contribute whenever the discussion gives you something useful to add/
+    );
+    assert.match(MEETING_GUIDE, /stay quiet when you have nothing new to add/);
+    assert.match(
+      MEETING_GUIDE,
+      /Leave unrelated side conversations between other participants alone/
+    );
+  });
+
+  it("acknowledges a later direct address without introducing itself again", () => {
+    assert.match(
+      MEETING_GUIDE,
+      /after your introduction, acknowledge them briefly by first name/
+    );
+    assert.match(MEETING_GUIDE, /without introducing yourself again/);
+  });
 });
