@@ -1,19 +1,20 @@
 import "server-only";
 
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { createTask } from "@/lib/business/store";
 import { db } from "@/lib/db/queries";
 import {
   type FollowupRecap,
   interactionFollowup,
   type MissionApproval,
+  task,
 } from "@/lib/db/schema";
 import {
   decideFollowupSend,
   saveFollowupApprovalRecord,
 } from "@/lib/followups/approval";
 import type { ResolvedContact } from "@/lib/followups/contacts";
-import { resolveInteractionContacts } from "@/lib/followups/contacts";
+import { contactsForFollowup } from "@/lib/followups/contacts";
 import type { FollowupPlan } from "@/lib/followups/plan";
 import { planLooksPrivate } from "@/lib/followups/plan";
 import type { FollowupSource } from "@/lib/followups/rules";
@@ -105,9 +106,23 @@ async function ownerSendTask(input: {
   title: string;
   userId: string;
 }) {
+  const idempotencyKey = `${input.key}:recap:owner-send`;
+  const [existing] = await db
+    .select({ id: task.id })
+    .from(task)
+    .where(
+      and(
+        eq(task.userId, input.userId),
+        eq(task.idempotencyKey, idempotencyKey)
+      )
+    )
+    .limit(1);
+  if (existing) {
+    return;
+  }
   await createTask({
     description: `${input.reason}\n\n${input.body}`,
-    idempotencyKey: `${input.key}:recap:owner-send`,
+    idempotencyKey,
     title: input.title.slice(0, 200),
     userId: input.userId,
   });
@@ -119,12 +134,16 @@ export async function prepareInteractionRecap(input: {
   source: FollowupSource;
   userId: string;
 }): Promise<{
+  needsVerifiedEmail: boolean;
   recapStatus: RecapStatus;
   unresolved: string[];
 }> {
   const key = followupKey(input.source);
   const recap = recapFromPlan(input.plan);
-  const resolved = await resolveInteractionContacts(input.userId, input.source);
+  const resolved = await contactsForFollowup(input.userId, input.source);
+  const emails = emailContacts(resolved.contacts);
+  const phones = phoneContacts(resolved.contacts);
+  const needsVerifiedEmail = emails.length === 0 && phones.length > 0;
   if (!recap) {
     await saveRecapState({
       key,
@@ -132,11 +151,13 @@ export async function prepareInteractionRecap(input: {
       recapStatus: "skipped",
       unresolved: resolved.unresolved,
     });
-    return { recapStatus: "skipped", unresolved: resolved.unresolved };
+    return {
+      needsVerifiedEmail,
+      recapStatus: "skipped",
+      unresolved: resolved.unresolved,
+    };
   }
 
-  const emails = emailContacts(resolved.contacts);
-  const phones = phoneContacts(resolved.contacts);
   const toolkit = await connectedMailToolkit(input.userId);
 
   if (emails.length === 0) {
@@ -157,7 +178,11 @@ export async function prepareInteractionRecap(input: {
       recapStatus: "owner_task",
       unresolved: resolved.unresolved,
     });
-    return { recapStatus: "owner_task", unresolved: resolved.unresolved };
+    return {
+      needsVerifiedEmail,
+      recapStatus: "owner_task",
+      unresolved: resolved.unresolved,
+    };
   }
 
   if (!toolkit) {
@@ -175,7 +200,11 @@ export async function prepareInteractionRecap(input: {
       recapStatus: "owner_task",
       unresolved: resolved.unresolved,
     });
-    return { recapStatus: "owner_task", unresolved: resolved.unresolved };
+    return {
+      needsVerifiedEmail,
+      recapStatus: "owner_task",
+      unresolved: resolved.unresolved,
+    };
   }
 
   const payloadBase: FollowupSendPayload = {
@@ -224,7 +253,11 @@ export async function prepareInteractionRecap(input: {
       recapStatus: "owner_task",
       unresolved: resolved.unresolved,
     });
-    return { recapStatus: "owner_task", unresolved: resolved.unresolved };
+    return {
+      needsVerifiedEmail,
+      recapStatus: "owner_task",
+      unresolved: resolved.unresolved,
+    };
   }
 
   const approval = await createApproval({
@@ -245,7 +278,11 @@ export async function prepareInteractionRecap(input: {
       recapStatus,
       unresolved: resolved.unresolved,
     });
-    return { recapStatus, unresolved: resolved.unresolved };
+    return {
+      needsVerifiedEmail,
+      recapStatus,
+      unresolved: resolved.unresolved,
+    };
   }
 
   if (decision.allow && approval.status === "pending") {
@@ -276,7 +313,11 @@ export async function prepareInteractionRecap(input: {
       recapStatus,
       unresolved: resolved.unresolved,
     });
-    return { recapStatus, unresolved: resolved.unresolved };
+    return {
+      needsVerifiedEmail,
+      recapStatus,
+      unresolved: resolved.unresolved,
+    };
   }
 
   await saveFollowupApprovalRecord({
@@ -292,6 +333,7 @@ export async function prepareInteractionRecap(input: {
     unresolved: resolved.unresolved,
   });
   return {
+    needsVerifiedEmail,
     recapStatus: "awaiting_approval",
     unresolved: resolved.unresolved,
   };

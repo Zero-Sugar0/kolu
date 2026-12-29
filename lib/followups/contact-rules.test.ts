@@ -3,7 +3,9 @@ import { describe, it } from "node:test";
 import {
   attendeesFromCalendarPayload,
   callCounterpartyNumber,
+  contactNeedsVerifiedEmail,
   normalizeAddress,
+  phonesFromLeadProfile,
 } from "@/lib/followups/contact-rules";
 
 describe("normalizeAddress", () => {
@@ -52,6 +54,36 @@ describe("callCounterpartyNumber", () => {
         toNumber: "+15550002222",
       }),
       "+15550001111"
+    );
+  });
+});
+
+describe("phonesFromLeadProfile", () => {
+  it("reads E.164 phones and ignores names or local numbers", () => {
+    assert.deepEqual(
+      phonesFromLeadProfile({
+        mobile: "+233201234567",
+        name: "Ama Mensah",
+        phone: "0201234567",
+      }),
+      ["+233201234567"]
+    );
+    assert.deepEqual(phonesFromLeadProfile({ phone: "Ama Mensah" }), []);
+  });
+});
+
+describe("contactNeedsVerifiedEmail", () => {
+  it("is true only when a phone is known and no email is stored", () => {
+    assert.equal(
+      contactNeedsVerifiedEmail({ emails: [], phones: ["+15550001111"] }),
+      true
+    );
+    assert.equal(
+      contactNeedsVerifiedEmail({
+        emails: ["ama@example.test"],
+        phones: ["+15550001111"],
+      }),
+      false
     );
   });
 });

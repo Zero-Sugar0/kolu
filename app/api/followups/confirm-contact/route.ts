@@ -10,7 +10,7 @@ import { parseFollowupKey } from "@/lib/followups/rules";
 const bodySchema = z.object({
   address: z.string().trim().min(3).max(320),
   key: z.string().regex(/^(meeting|call):[A-Za-z0-9_-]{1,80}$/),
-  name: z.string().trim().min(1).max(200),
+  name: z.string().trim().min(1).max(200).optional(),
 });
 
 export async function POST(request: Request) {

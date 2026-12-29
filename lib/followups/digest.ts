@@ -25,6 +25,7 @@ export function followupDigestText(input: {
   recapStatus?: string | null;
   summary: string | null;
   unresolved?: string[];
+  needsVerifiedEmail?: boolean;
 }): string {
   const result = input.outcome?.result ?? "unknown";
   const stageLabel = loopStageLabel(input.loopStage);
@@ -58,6 +59,9 @@ export function followupDigestText(input: {
     input.unresolved && input.unresolved.length > 0
       ? `No verified contact: ${input.unresolved.join(", ")}. Confirm an address in Follow-ups before anyone is messaged.`
       : null,
+    input.needsVerifiedEmail
+      ? "This call contact has a phone number only. Confirm a verified email in Follow-ups to send the recap."
+      : null,
     stageLabel ? `Stage: ${stageLabel}.` : null,
     input.lastReplySummary ? `Reply: ${input.lastReplySummary}` : null,
     input.reason,
@@ -80,6 +84,7 @@ export function digestFromPlan(input: {
   recapApprovedBy?: string | null;
   recapStatus?: string | null;
   unresolved?: string[];
+  needsVerifiedEmail?: boolean;
 }): string {
   return followupDigestText({
     commitments: input.plan.commitments.map((item) => ({
@@ -92,6 +97,7 @@ export function digestFromPlan(input: {
     key: input.key,
     label: input.label,
     link: input.link,
+    needsVerifiedEmail: input.needsVerifiedEmail,
     outcome: input.plan.outcome,
     recapApprovalMode: input.recapApprovalMode,
     recapApprovalReason: input.recapApprovalReason,

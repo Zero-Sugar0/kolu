@@ -1,14 +1,16 @@
 import "server-only";
 
-import { and, eq, inArray } from "drizzle-orm";
-import { createTask, getUserTimeZone } from "@/lib/business/store";
+import { and, eq, inArray, sql } from "drizzle-orm";
+import { createTask, getUserTimeZone, updateTask } from "@/lib/business/store";
 import { db } from "@/lib/db/queries";
 import {
   type AgentTimer,
+  agentTimer,
   contact,
   interactionCommitment,
   interactionFollowup,
   missionApproval,
+  task,
 } from "@/lib/db/schema";
 import {
   decideFollowupSend,
@@ -899,4 +901,128 @@ export async function runFollowupTimer(
   }
   await refreshFollowupLoop(timer.userId, payload.followupKey);
   return result;
+}
+
+const NO_VERIFIED_EMAIL_REASON =
+  "No verified email, so an owner task was created.";
+
+async function rewriteSpentChaseTimers(input: {
+  commitmentKey: string;
+  now: Date;
+  userId: string;
+}) {
+  await db
+    .update(agentTimer)
+    .set({
+      idempotencyKey: sql`${agentTimer.idempotencyKey} || ':spent:' || ${agentTimer.id}::text`,
+      updatedAt: input.now,
+    })
+    .where(
+      and(
+        eq(agentTimer.userId, input.userId),
+        eq(agentTimer.kind, "followup"),
+        sql`${agentTimer.payload} LIKE ${`%${input.commitmentKey}%`}`,
+        inArray(agentTimer.status, ["done", "failed", "cancelled"])
+      )
+    );
+}
+
+async function cancelChaseOwnerTask(input: {
+  commitmentKey: string;
+  chaseCount: number;
+  userId: string;
+}) {
+  const [ownerTask] = await db
+    .select({ id: task.id, status: task.status })
+    .from(task)
+    .where(
+      and(
+        eq(task.userId, input.userId),
+        eq(
+          task.idempotencyKey,
+          `${input.commitmentKey}:chase-task:${input.chaseCount + 1}`
+        )
+      )
+    )
+    .limit(1);
+  if (
+    ownerTask &&
+    ownerTask.status !== "done" &&
+    ownerTask.status !== "cancelled"
+  ) {
+    await updateTask({
+      patch: { status: "cancelled" },
+      taskId: ownerTask.id,
+      userId: input.userId,
+    });
+  }
+}
+
+// After a verified email is attached, link open commitments and resume any
+// chase that stopped only because the contact had no email.
+export async function resumeChaseAfterVerifiedContact(input: {
+  followupKey: string;
+  now?: Date;
+  userId: string;
+}): Promise<void> {
+  const now = input.now ?? new Date();
+  const contacts = await listInteractionContacts(
+    input.userId,
+    input.followupKey
+  );
+  const rows = await db
+    .select()
+    .from(interactionCommitment)
+    .where(
+      and(
+        eq(interactionCommitment.userId, input.userId),
+        eq(interactionCommitment.followupKey, input.followupKey)
+      )
+    );
+  for (const row of rows) {
+    const matched = matchExternalContact({
+      assignee: row.assignee,
+      assigneeType: row.assigneeType,
+      contacts,
+    });
+    if (matched && row.contactId !== matched.id) {
+      // biome-ignore lint/performance/noAwaitInLoops: each commitment is linked in turn
+      await db
+        .update(interactionCommitment)
+        .set({ contactId: matched.id, updatedAt: now })
+        .where(eq(interactionCommitment.id, row.id));
+    }
+    if (
+      row.status === "blocked" &&
+      row.blockedReason === NO_VERIFIED_EMAIL_REASON
+    ) {
+      await db
+        .update(interactionCommitment)
+        .set({
+          blockedReason: null,
+          chaseStage: null,
+          contactId: matched?.id ?? row.contactId,
+          status: "open",
+          taskId: null,
+          updatedAt: now,
+        })
+        .where(eq(interactionCommitment.id, row.id));
+      await rewriteSpentChaseTimers({
+        commitmentKey: row.key,
+        now,
+        userId: input.userId,
+      });
+      await cancelChaseOwnerTask({
+        chaseCount: row.chaseCount,
+        commitmentKey: row.key,
+        userId: input.userId,
+      });
+    }
+  }
+  await scheduleCommitmentChecks({
+    followupKey: input.followupKey,
+    now,
+    userId: input.userId,
+  });
+  await refreshFollowupLoop(input.userId, input.followupKey);
 }
