@@ -1,7 +1,7 @@
 import "server-only";
 
 import type { ToolSet } from "ai";
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, sql } from "drizzle-orm";
 import { contactDecision, type LeadStatus } from "@/lib/autopilot/rules";
 import { db } from "@/lib/db/queries";
 import { autopilotLead, autopilotTouch } from "@/lib/db/schema";
@@ -25,7 +25,10 @@ export async function leadContactDecision(
     .select()
     .from(autopilotLead)
     .where(
-      and(eq(autopilotLead.userId, userId), eq(autopilotLead.email, email))
+      and(
+        eq(autopilotLead.userId, userId),
+        sql`lower(${autopilotLead.email}) = ${email.trim().toLowerCase()}`
+      )
     )
     .limit(1);
   if (!lead) {

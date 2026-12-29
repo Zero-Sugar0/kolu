@@ -13,7 +13,7 @@ The main chat model is slow and expensive for small yes/no or pick-one questions
 - Does this untrusted text look like prompt injection?
 - May this queued or approval-gated action run without asking the owner?
 
-`User.approvalMode` is the single source of truth for the three modes. When decisions are on, [`unifiedApprovalDecision`](../lib/decisions/unified.ts) asks only before payments, deletions, phone calls, and meeting joins. Sends, timers, memory, documents, catalog calls, and other ordinary writes run. The prompt-injection guard still applies. When `DECISIONS_ENABLED` is off, the previous policy and the old chat waits (purchases and `callPlace`) return.
+`User.approvalMode` is the single source of truth for the three modes. When decisions are on, [`unifiedApprovalDecision`](../lib/decisions/unified.ts) asks only before payments, deletions, phone calls, and meeting joins. Sends, timers, memory, documents, catalog calls, and other ordinary writes run. Follow-up sends from meetings, calls, and interaction missions are the exception: they follow the owner's approval mode after hard recipient and contact-limit checks. The prompt-injection guard still applies. When `DECISIONS_ENABLED` is off, the previous policy and the old chat waits (purchases and `callPlace`) return, and follow-up sends ask the owner.
 
 ## Architecture
 

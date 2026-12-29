@@ -48,6 +48,17 @@ export const user = pgTable("User", {
   password: varchar("password", { length: 64 }),
   // Polar's subscription for this owner, kept in step by the Polar webhook.
   polarSubscriptionId: varchar("polarSubscriptionId", { length: 64 }),
+  // Used when both Gmail and Outlook are connected. Default Gmail.
+  preferredGmailAccountId: varchar("preferredGmailAccountId", { length: 80 }),
+  preferredMailApp: varchar("preferredMailApp", {
+    enum: ["gmail", "outlook"],
+    length: 16,
+  })
+    .notNull()
+    .default("gmail"),
+  preferredOutlookAccountId: varchar("preferredOutlookAccountId", {
+    length: 80,
+  }),
   // Passes that failed in a row, and when the last one failed. A few failures pause the
   // owner's passes for a day.
   proactiveFailedAt: timestamp("proactiveFailedAt", { withTimezone: true }),
@@ -1111,6 +1122,12 @@ export const missionApproval = pgTable(
   "MissionApproval",
   {
     action: varchar("action", { length: 40 }).notNull(),
+    approvalMode: varchar("approvalMode", { length: 20 }),
+    approvalReason: text("approvalReason"),
+    approvedBy: varchar("approvedBy", {
+      enum: ["owner", "yed"],
+      length: 16,
+    }),
     createdAt: timestamp("createdAt", { withTimezone: true })
       .notNull()
       .defaultNow(),
@@ -1129,6 +1146,8 @@ export const missionApproval = pgTable(
     reason: text("reason"),
     // Last time the owner was reminded, so reminders can be counted.
     remindedAt: timestamp("remindedAt", { withTimezone: true }),
+    // Set when a send is claimed. The sweep marks a stale "sending" row unknown.
+    sendingAt: timestamp("sendingAt", { withTimezone: true }),
     // "sending" is set before an approved action is sent, so a repeated run cannot
     // send it again. "sent", "failed" and "unknown" record the outcome.
     status: varchar("status", {
@@ -1590,6 +1609,11 @@ export type FollowupOutcome = {
   result: "achieved" | "partial" | "not_achieved" | "unknown";
 };
 
+export type FollowupRecap = {
+  body: string;
+  subject: string;
+};
+
 // One row per meeting or call that is due a follow-up. The key (kind and id) is the
 // primary key, so the same interaction can be queued only once, even when a webhook
 // is retried. status moves queued, then running, then done or failed.
@@ -1617,6 +1641,25 @@ export const interactionFollowup = pgTable(
     outcome: json("outcome").$type<FollowupOutcome | null>(),
     // The agent's plan, saved before anything runs, so a retry uses the same plan.
     plan: json("plan"),
+    // Participant recap drafted in the same extraction call. Null until planned.
+    recap: json("recap").$type<FollowupRecap | null>(),
+    recapApprovalMode: varchar("recapApprovalMode", { length: 20 }),
+    recapApprovalReason: text("recapApprovalReason"),
+    recapApprovedBy: varchar("recapApprovedBy", {
+      enum: ["owner", "yed"],
+      length: 16,
+    }),
+    recapStatus: varchar("recapStatus", {
+      enum: [
+        "drafted",
+        "awaiting_approval",
+        "sent",
+        "failed",
+        "owner_task",
+        "skipped",
+      ],
+      length: 24,
+    }),
     // Steps begun. Recorded before each step runs, so a crash mid-step is detected on
     // retry instead of the step being run again.
     startedSteps: json("startedSteps").$type<number[]>().notNull().default([]),
@@ -1626,6 +1669,10 @@ export const interactionFollowup = pgTable(
     })
       .notNull()
       .default("queued"),
+    unresolvedParticipants: json("unresolvedParticipants")
+      .$type<string[]>()
+      .notNull()
+      .default([]),
     updatedAt: timestamp("updatedAt", { withTimezone: true })
       .notNull()
       .defaultNow(),
@@ -1715,6 +1762,106 @@ export const interactionCommitment = pgTable(
 export type InteractionCommitment = InferSelectModel<
   typeof interactionCommitment
 >;
+
+export const CONTACT_SOURCES = [
+  "call_number",
+  "calendar_attendee",
+  "owner_confirmed",
+  "existing_lead",
+] as const;
+export type ContactSource = (typeof CONTACT_SOURCES)[number];
+
+// One person per business. Identifiers live on ContactIdentifier so a later CRM
+// can keep the same row when a person has both a phone and an email.
+export const contact = pgTable(
+  "Contact",
+  {
+    company: varchar("company", { length: 200 }),
+    createdAt: timestamp("createdAt", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    id: uuid("id").primaryKey().notNull().defaultRandom(),
+    leadId: uuid("leadId").references(() => autopilotLead.id, {
+      onDelete: "set null",
+    }),
+    name: varchar("name", { length: 200 }),
+    source: varchar("source", {
+      enum: [
+        "call_number",
+        "calendar_attendee",
+        "owner_confirmed",
+        "existing_lead",
+      ],
+      length: 32,
+    }).notNull(),
+    updatedAt: timestamp("updatedAt", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    userId: uuid("userId")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    verified: boolean("verified").notNull().default(true),
+    verifiedAt: timestamp("verifiedAt", { withTimezone: true }),
+  },
+  (table) => [
+    index("Contact_userId_idx").on(table.userId),
+    index("Contact_leadId_idx").on(table.leadId),
+  ]
+);
+export type Contact = InferSelectModel<typeof contact>;
+
+export const contactIdentifier = pgTable(
+  "ContactIdentifier",
+  {
+    contactId: uuid("contactId")
+      .notNull()
+      .references(() => contact.id, { onDelete: "cascade" }),
+    createdAt: timestamp("createdAt", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    id: uuid("id").primaryKey().notNull().defaultRandom(),
+    kind: varchar("kind", { enum: ["email", "phone"], length: 16 }).notNull(),
+    userId: uuid("userId")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    // Lowercased email or E.164 phone. Unique per business so two people
+    // cannot share the same address.
+    value: varchar("value", { length: 320 }).notNull(),
+  },
+  (table) => [
+    uniqueIndex("ContactIdentifier_userId_value_idx").on(
+      table.userId,
+      table.value
+    ),
+    index("ContactIdentifier_contactId_idx").on(table.contactId),
+  ]
+);
+export type ContactIdentifier = InferSelectModel<typeof contactIdentifier>;
+
+export const contactInteraction = pgTable(
+  "ContactInteraction",
+  {
+    contactId: uuid("contactId")
+      .notNull()
+      .references(() => contact.id, { onDelete: "cascade" }),
+    createdAt: timestamp("createdAt", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    followupKey: text("followupKey")
+      .notNull()
+      .references(() => interactionFollowup.key, { onDelete: "cascade" }),
+    userId: uuid("userId")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+  },
+  (table) => [
+    uniqueIndex("ContactInteraction_contact_followup_idx").on(
+      table.contactId,
+      table.followupKey
+    ),
+    index("ContactInteraction_followupKey_idx").on(table.followupKey),
+  ]
+);
 
 // One row per item the agent has reviewed for the owner, keyed by what the item was
 // and its state (for example "task:<id>:overdue"). A check-in skips anything

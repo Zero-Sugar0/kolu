@@ -471,6 +471,7 @@ export async function executeApprovedActionStep(approvalId: string) {
   const payload = (approval.payload ?? {}) as {
     contact?: string | null;
     input?: unknown;
+    recipients?: unknown;
     toolName?: string;
   };
   // A permission request from approvalRequest has no tool to run. Record the
@@ -515,6 +516,62 @@ export async function executeApprovedActionStep(approvalId: string) {
     return resolveUnclaimedApproval(approvalId, mission, toolName);
   }
 
+  if (toolName === "GMAIL_SEND_EMAIL" || toolName === "OUTLOOK_SEND_EMAIL") {
+    const { executeMissionMailSend, recipientsFromMailPayload } = await import(
+      "@/lib/followups/send"
+    );
+    const input =
+      payload.input && typeof payload.input === "object"
+        ? (payload.input as Record<string, unknown>)
+        : {};
+    const outcome = await executeMissionMailSend({
+      payload: {
+        body: typeof input.body === "string" ? input.body : approval.summary,
+        channel: "email",
+        input,
+        recipients: recipientsFromMailPayload({
+          contact: payload.contact,
+          input,
+          recipients: payload.recipients,
+        }),
+        sourceKey: approval.id,
+        subject:
+          typeof input.subject === "string" ? input.subject : "Follow-up",
+        toolName,
+      },
+      userId: mission.userId,
+    });
+    if (outcome.status === "sent") {
+      await finishApprovalSend(approvalId, "sent", "Sent.");
+      await recordMissionEvent({
+        data: { contact: payload.contact ?? null, toolName },
+        kind: "sent",
+        missionId: mission.id,
+        summary: `Sent after approval: ${toolName}${payload.contact ? ` to ${payload.contact}` : ""}.`,
+      });
+      return { status: "done" as const };
+    }
+    await finishApprovalSend(
+      approvalId,
+      outcome.status === "unknown" ? "unknown" : "failed",
+      outcome.error ?? "The approved send failed."
+    );
+    await recordMissionEvent({
+      kind: "error",
+      missionId: mission.id,
+      summary:
+        outcome.status === "unknown"
+          ? `Approved ${toolName} may or may not have sent. It was not repeated.`
+          : `Approved ${toolName} failed: ${(outcome.error ?? "unknown error").slice(0, 300)}`,
+    });
+    return {
+      status:
+        outcome.status === "unknown"
+          ? ("unknown" as const)
+          : ("failed" as const),
+    };
+  }
+
   if (!tool?.execute) {
     await finishApprovalSend(
       approvalId,
@@ -530,20 +587,52 @@ export async function executeApprovedActionStep(approvalId: string) {
   }
 
   try {
-    await tool.execute(payload.input, {
+    const result = await tool.execute(payload.input, {
       context: undefined,
       messages: [],
       toolCallId: approvalId,
     } as unknown as Parameters<NonNullable<typeof tool.execute>>[1]);
+    const sendFailed =
+      result &&
+      typeof result === "object" &&
+      (("error" in result &&
+        typeof (result as { error?: unknown }).error === "string" &&
+        (result as { error: string }).error.trim()) ||
+        ("successful" in result &&
+          (result as { successful?: unknown }).successful === false));
+    if (sendFailed) {
+      const message =
+        typeof (result as { error?: unknown }).error === "string"
+          ? (result as { error: string }).error
+          : "The approved send failed.";
+      await finishApprovalSend(approvalId, "failed", message.slice(0, 500));
+      await recordMissionEvent({
+        kind: "error",
+        missionId: mission.id,
+        summary: `Approved ${toolName} failed: ${message.slice(0, 300)}`,
+      });
+      return { status: "failed" as const };
+    }
   } catch (error) {
     const message = error instanceof Error ? error.message : "Unknown error";
-    await finishApprovalSend(approvalId, "failed", message.slice(0, 500));
+    const sendAction =
+      approval.action === "send_followup" ||
+      approval.action === "send_outreach";
+    await finishApprovalSend(
+      approvalId,
+      sendAction ? "unknown" : "failed",
+      sendAction
+        ? "The send result is unknown. It was not repeated."
+        : message.slice(0, 500)
+    );
     await recordMissionEvent({
       kind: "error",
       missionId: mission.id,
-      summary: `Approved ${toolName} failed: ${message.slice(0, 300)}`,
+      summary: sendAction
+        ? `Approved ${toolName} may or may not have sent. It was not repeated.`
+        : `Approved ${toolName} failed: ${message.slice(0, 300)}`,
     });
-    return { status: "failed" as const };
+    return { status: sendAction ? ("unknown" as const) : ("failed" as const) };
   }
 
   // The action has been sent. From here nothing may throw: a throw would retry this

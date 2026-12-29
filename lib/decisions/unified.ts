@@ -23,6 +23,7 @@ export function actionNeedsApprovalMode(action: MissionAction): boolean {
 export async function unifiedApprovalDecision(input: {
   action?: MissionAction | string | null;
   chatId?: string | null;
+  holdExternalSends?: boolean;
   missionId?: string | null;
   name: string;
   payload?: unknown;
@@ -37,6 +38,31 @@ export async function unifiedApprovalDecision(input: {
     chatId: input.chatId,
     userRequest: input.userRequest,
   });
+
+  const payloadRecord =
+    input.payload && typeof input.payload === "object"
+      ? (input.payload as {
+          followupRecap?: unknown;
+          sourceKey?: unknown;
+        })
+      : null;
+  const followupSend =
+    payloadRecord?.followupRecap === true ||
+    (typeof payloadRecord?.sourceKey === "string" &&
+      /^(meeting|call):/.test(payloadRecord.sourceKey)) ||
+    (Boolean(input.missionId) &&
+      input.holdExternalSends === true &&
+      (input.action === "send_followup" || input.action === "send_outreach"));
+  if (followupSend) {
+    const { decideFollowupSend } = await import("@/lib/followups/approval");
+    const decision = await decideFollowupSend({
+      missionId: input.missionId,
+      payload: (input.payload ?? {}) as Record<string, unknown>,
+      untrustedContent: input.untrustedContent,
+      userId: input.userId,
+    });
+    return { allow: decision.allow, reason: decision.reason };
+  }
 
   if (!actionNeedsApprovalMode(action)) {
     const held = await shouldHoldForSafety({

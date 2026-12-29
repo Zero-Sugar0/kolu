@@ -575,6 +575,34 @@
       "when": 1798563600000,
       "tag": "0081_followup_last_swept",
       "breakpoints": true
+    },
+    {
+      "idx": 82,
+      "version": "7",
+      "when": 1798567200000,
+      "tag": "0082_follow_through_phase2",
+      "breakpoints": true
+    },
+    {
+      "idx": 83,
+      "version": "7",
+      "when": 1798570800000,
+      "tag": "0083_follow_through_review",
+      "breakpoints": true
+    },
+    {
+      "idx": 84,
+      "version": "7",
+      "when": 1798574400000,
+      "tag": "0084_followup_approval_mode",
+      "breakpoints": true
+    },
+    {
+      "idx": 85,
+      "version": "7",
+      "when": 1798578000000,
+      "tag": "0085_followup_review_round2",
+      "breakpoints": true
     }
   ]
 }

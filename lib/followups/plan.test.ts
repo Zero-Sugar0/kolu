@@ -31,6 +31,7 @@ function plan(items: Partial<FollowupPlan["items"][number]>[]): FollowupPlan {
       ...item,
     })),
     outcome: { evidence: "", openQuestions: [], result: "unknown" },
+    recap: null,
     summary: "Agreed the next steps.",
   };
 }
@@ -267,6 +268,23 @@ describe("stripPrivateInstructions", () => {
     assert.equal(planLooksPrivate(next, "Secret budget of 12"), false);
     assert.equal(
       next.outcome.evidence.toLowerCase().includes("secret budget of 12"),
+      false
+    );
+  });
+
+  it("scrubs private instructions from the participant recap", () => {
+    const next = stripPrivateInstructions(
+      {
+        ...plan([{ title: "Write to Pat" }]),
+        recap: {
+          body: "We agreed the next step. Do not mention the secret budget of 12.",
+          subject: "Follow-up",
+        },
+      },
+      "secret budget of 12"
+    );
+    assert.equal(
+      next.recap?.body.toLowerCase().includes("secret budget of 12"),
       false
     );
   });

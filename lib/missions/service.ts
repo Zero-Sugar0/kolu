@@ -21,6 +21,7 @@ import {
   claimRunId,
   createMission,
   decideApproval,
+  getApproval,
   getMission,
   noteApprovalOutcome,
   setMissionStatus,
@@ -214,16 +215,41 @@ export async function decideMissionApproval(input: {
   // A payment or deletion queued by an event run has no mission to resume. Its
   // approval carries the call out, once, and records the result.
   if (!row.missionId && input.decision === "approved") {
+    const { saveApprovalProvenance } = await import("@/lib/followups/approval");
+    if (row.approvedBy !== "yed") {
+      await saveApprovalProvenance({
+        approvalId: row.id,
+        approvedBy: "owner",
+        mode: null,
+        reason: "Approved by the owner.",
+      });
+    }
     const outcome = await carryOutApprovedCall(row);
     if (outcome) {
-      const note = [row.decisionNote, outcome.note].filter(Boolean).join(" ");
+      const current = await getApproval(row.id);
+      const note = [current?.decisionNote ?? row.decisionNote, outcome.note]
+        .filter(Boolean)
+        .join(" ");
       await noteApprovalOutcome(row.id, note);
       return {
         ...row,
+        approvalReason:
+          row.approvedBy === "yed"
+            ? row.approvalReason
+            : "Approved by the owner.",
+        approvedBy: row.approvedBy === "yed" ? "yed" : "owner",
         carriedOut: outcome.ok,
         decisionNote: note,
       };
     }
+  }
+  if (!row.missionId && input.decision === "rejected") {
+    const { markRecapFromApproval } = await import("@/lib/followups/recap");
+    await markRecapFromApproval({
+      approvalId: row.id,
+      status: "skipped",
+      userId: row.userId,
+    });
   }
   return row;
 }
@@ -233,33 +259,96 @@ async function carryOutApprovedCall(row: MissionApproval): Promise<{
   ok: boolean;
 } | null> {
   const payload = row.payload as {
+    body?: unknown;
+    channel?: unknown;
     contact?: unknown;
     draft?: unknown;
+    followupRecap?: unknown;
     input?: unknown;
+    recipients?: unknown;
+    sourceKey?: unknown;
     toolName?: unknown;
   } | null;
+  if (
+    typeof payload?.toolName === "string" &&
+    (payload.toolName === "GMAIL_SEND_EMAIL" ||
+      payload.toolName === "OUTLOOK_SEND_EMAIL")
+  ) {
+    const { sendApprovedFollowup } = await import("@/lib/followups/send");
+    const { markRecapFromApproval } = await import("@/lib/followups/recap");
+    const outcome = await sendApprovedFollowup({
+      approvalId: row.id,
+      userId: row.userId,
+    });
+    if (payload.followupRecap === true) {
+      await markRecapFromApproval({
+        approvalId: row.id,
+        status:
+          outcome.status === "sent"
+            ? "sent"
+            : outcome.status === "unknown"
+              ? "failed"
+              : "failed",
+        userId: row.userId,
+      });
+    }
+    if (outcome.status === "sent") {
+      return { note: "Sent.", ok: true };
+    }
+    if (outcome.status === "unknown") {
+      return {
+        note: "The send result is unknown. It was not repeated. Check the mail app before sending again.",
+        ok: false,
+      };
+    }
+    return {
+      note: outcome.error ?? "The message was not sent.",
+      ok: false,
+    };
+  }
   if (typeof payload?.toolName !== "string") {
-    // Follow-up drafts have no tool to run yet. Create an owner task so the
-    // approved message does not disappear. Sending is a later phase.
+    // Follow-up drafts with no mail send stay an owner task.
     if (
       (row.action === "send_followup" || row.action === "place_call") &&
       (typeof payload?.draft === "string" ||
-        typeof payload?.contact === "string")
+        typeof payload?.contact === "string" ||
+        typeof payload?.body === "string")
     ) {
+      const recipients = Array.isArray(payload.recipients)
+        ? payload.recipients
+            .map((item) =>
+              item && typeof item === "object" && "address" in item
+                ? String((item as { address: unknown }).address)
+                : ""
+            )
+            .filter(Boolean)
+        : [];
       const contact =
-        typeof payload.contact === "string" && payload.contact.trim()
+        recipients[0] ||
+        (typeof payload.contact === "string" && payload.contact.trim()
           ? payload.contact.trim()
-          : "the named contact";
+          : "the named contact");
       const draft =
-        typeof payload.draft === "string" && payload.draft.trim()
+        (typeof payload.body === "string" && payload.body.trim()
+          ? payload.body.trim()
+          : null) ||
+        (typeof payload.draft === "string" && payload.draft.trim()
           ? payload.draft.trim()
-          : row.summary;
+          : row.summary);
       await createTask({
         description: draft,
         idempotencyKey: `approval:${row.id}:owner-send`,
         title: `Send this follow-up to ${contact}`.slice(0, 200),
         userId: row.userId,
       });
+      const { markRecapFromApproval } = await import("@/lib/followups/recap");
+      if (payload.followupRecap === true) {
+        await markRecapFromApproval({
+          approvalId: row.id,
+          status: "owner_task",
+          userId: row.userId,
+        });
+      }
       return {
         note: `Approved, added a task for you to send it to ${contact}. Nothing was sent automatically.`,
         ok: false,

@@ -41,6 +41,11 @@ export const followupOutcomeSchema = z.object({
   result: z.enum(["achieved", "partial", "not_achieved", "unknown"]),
 });
 
+export const followupRecapSchema = z.object({
+  body: z.string().trim().min(1).max(4000),
+  subject: z.string().trim().min(1).max(200),
+});
+
 export const followupPlanSchema = z.object({
   commitments: z
     .array(followupCommitmentSchema)
@@ -56,6 +61,8 @@ export const followupPlanSchema = z.object({
     openQuestions: [],
     result: "unknown",
   }),
+  // Plain recap for participants, drafted in the same extraction call.
+  recap: followupRecapSchema.nullable().default(null),
   // Two or three plain sentences of what was agreed, for the owner.
   summary: z.string().trim().min(1).max(800),
 });
@@ -64,6 +71,7 @@ export type FollowupPlan = z.infer<typeof followupPlanSchema>;
 export type FollowupPlanItem = FollowupPlan["items"][number];
 export type FollowupCommitmentPlan = FollowupPlan["commitments"][number];
 export type FollowupOutcome = FollowupPlan["outcome"];
+export type FollowupRecap = NonNullable<FollowupPlan["recap"]>;
 
 export type FollowupStep =
   | {
@@ -357,8 +365,17 @@ export function stripPrivateInstructions(
         .map((item) => scrub(item) ?? "")
         .filter(Boolean),
     },
+    recap: plan.recap
+      ? {
+          body: scrub(plan.recap.body) || "",
+          subject: scrub(plan.recap.subject) || "",
+        }
+      : null,
     summary: scrub(plan.summary) || plan.summary,
   };
+  if (next.recap && !(next.recap.body && next.recap.subject)) {
+    next.recap = null;
+  }
   return planLooksPrivate(next, secret) ? blockPrivateDrafts(next) : next;
 }
 
@@ -368,6 +385,7 @@ function blockPrivateDrafts(plan: FollowupPlan): FollowupPlan {
     items: plan.items.map((item) =>
       item.kind === "outside_contact" ? { ...item, draft: null } : item
     ),
+    recap: null,
   };
 }
 
@@ -398,7 +416,9 @@ export function planLooksPrivate(
         textLooksPrivate(item.description, privateInstructions) ||
         textLooksPrivate(item.evidenceQuote, privateInstructions)
     ) ||
-    textLooksPrivate(plan.outcome.evidence, privateInstructions)
+    textLooksPrivate(plan.outcome.evidence, privateInstructions) ||
+    textLooksPrivate(plan.recap?.body, privateInstructions) ||
+    textLooksPrivate(plan.recap?.subject, privateInstructions)
   );
 }
 

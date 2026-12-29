@@ -416,7 +416,7 @@ export async function decideApproval(
 export async function claimApprovalForSend(id: string): Promise<boolean> {
   const rows = await db
     .update(missionApproval)
-    .set({ status: "sending" })
+    .set({ sendingAt: new Date(), status: "sending" })
     .where(
       and(eq(missionApproval.id, id), eq(missionApproval.status, "approved"))
     )
@@ -437,7 +437,9 @@ export async function finishApprovalSend(
         ? { status }
         : { decisionNote: note.slice(0, 1000), status }
     )
-    .where(eq(missionApproval.id, id));
+    .where(
+      and(eq(missionApproval.id, id), eq(missionApproval.status, "sending"))
+    );
 }
 
 // Records what happened after an approval, such as a payment that was carried out.

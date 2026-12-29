@@ -153,7 +153,19 @@ export function linkedItemState(
   }
   if (step.type === "approval") {
     if (linked.approvalStatus === "sent") {
-      return { reason: null, state: "done" };
+      return { reason: "Sent.", state: "done" };
+    }
+    if (linked.approvalStatus === "failed") {
+      return { reason: "Send failed.", state: "failed" };
+    }
+    if (linked.approvalStatus === "unknown") {
+      return {
+        reason: "Send result unknown. It was not repeated.",
+        state: "check",
+      };
+    }
+    if (linked.approvalStatus === "pending") {
+      return { reason: "Awaiting approval.", state: "working" };
     }
     if (linked.approvalStatus === "rejected") {
       return { reason: "Rejected.", state: "rejected" };
@@ -163,7 +175,7 @@ export function linkedItemState(
     }
     if (linked.approvalStatus === "approved") {
       return {
-        reason: "Approved, owner to send.",
+        reason: "Approved. Sending if a mail app is connected.",
         state: "owner",
       };
     }

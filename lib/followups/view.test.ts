@@ -42,6 +42,7 @@ const plan: FollowupPlan = followupPlanSchema.parse({
       title: "Send policy",
     },
   ],
+  recap: null,
   summary: "Agreed to send the policy.",
 });
 

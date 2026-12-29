@@ -166,6 +166,39 @@ function FollowupDetail({
         </section>
       ) : null}
 
+      {detail.recap ? (
+        <section className="flex flex-col gap-1.5">
+          <h3 className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+            Recap
+            {detail.recapStatus
+              ? ` · ${detail.recapStatus.replaceAll("_", " ")}`
+              : ""}
+          </h3>
+          <p className="text-sm font-medium">{detail.recap.subject}</p>
+          <p className="whitespace-pre-wrap text-sm leading-relaxed">
+            {detail.recap.body}
+          </p>
+          {detail.recapApprovedBy ? (
+            <p className="text-sm text-muted-foreground">
+              Approved by{" "}
+              {detail.recapApprovedBy === "yed"
+                ? `Yed (${detail.recapApprovalMode ?? "approval mode"})`
+                : "the owner"}
+              {detail.recapApprovalReason
+                ? `: ${detail.recapApprovalReason}`
+                : ""}
+            </p>
+          ) : null}
+        </section>
+      ) : null}
+
+      {detail.unresolvedParticipants.length > 0 ? (
+        <ConfirmContact
+          followupKey={detail.key}
+          names={detail.unresolvedParticipants}
+        />
+      ) : null}
+
       {detail.outcome ? (
         <section className="flex flex-col gap-1.5">
           <h3 className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
@@ -265,6 +298,111 @@ function FollowupDetail({
         </Link>
       </footer>
     </article>
+  );
+}
+
+function ConfirmContact({
+  followupKey,
+  names,
+}: {
+  followupKey: string;
+  names: string[];
+}) {
+  const router = useRouter();
+  const [address, setAddress] = useState("");
+  const [selectedName, setSelectedName] = useState(names[0] ?? "");
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const onNameChange = useCallback(
+    (event: { currentTarget: HTMLSelectElement }) => {
+      setSelectedName(event.currentTarget.value);
+    },
+    []
+  );
+  const onAddressChange = useCallback(
+    (event: { currentTarget: HTMLInputElement }) => {
+      setAddress(event.currentTarget.value);
+    },
+    []
+  );
+  const confirm = useCallback(async () => {
+    setPending(true);
+    setError(null);
+    try {
+      const response = await fetch("/api/followups/confirm-contact", {
+        body: JSON.stringify({
+          address,
+          key: followupKey,
+          name: selectedName || undefined,
+        }),
+        headers: { "Content-Type": "application/json" },
+        method: "POST",
+      });
+      if (!response.ok) {
+        const body = (await response.json().catch(() => null)) as {
+          error?: string;
+        } | null;
+        setError(body?.error ?? "Could not save that contact.");
+        return;
+      }
+      setAddress("");
+      router.refresh();
+    } catch {
+      setError("Could not save that contact.");
+    } finally {
+      setPending(false);
+    }
+  }, [address, followupKey, router, selectedName]);
+  return (
+    <section className="flex flex-col gap-2">
+      <h3 className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+        No verified contact
+      </h3>
+      <p className="text-sm">
+        {names.join(", ")} cannot be messaged until you confirm an email or
+        phone number.
+      </p>
+      <label
+        className="flex flex-col gap-1 text-sm"
+        htmlFor="confirm-contact-name"
+      >
+        This address belongs to
+        <select
+          className="min-h-11 rounded-lg border border-border bg-background px-3"
+          id="confirm-contact-name"
+          onChange={onNameChange}
+          value={selectedName}
+        >
+          {names.map((name) => (
+            <option key={name} value={name}>
+              {name}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label className="flex flex-col gap-1 text-sm" htmlFor="confirm-contact">
+        Confirm an address
+        <input
+          className="min-h-11 rounded-lg border border-border bg-background px-3"
+          id="confirm-contact"
+          onChange={onAddressChange}
+          value={address}
+        />
+      </label>
+      <Button
+        disabled={pending || !address.trim() || !selectedName}
+        onClick={confirm}
+        size="sm"
+        type="button"
+      >
+        {pending ? "Saving…" : "Confirm contact"}
+      </Button>
+      {error ? (
+        <p className="text-destructive text-sm" role="alert">
+          {error}
+        </p>
+      ) : null}
+    </section>
   );
 }
 
