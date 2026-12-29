@@ -26,6 +26,7 @@ export async function finalizeInteraction(
   if (source.kind === "meeting") {
     const [row] = await db
       .select({
+        chat: meeting.chat,
         status: meeting.status,
         transcript: meeting.transcript,
       })
@@ -38,11 +39,22 @@ export async function finalizeInteraction(
     const transcriptLines = Array.isArray(row.transcript)
       ? row.transcript.length
       : 0;
-    if (meetingNeedsFollowup({ status: row.status, transcriptLines })) {
+    const chatLines = conversationCount(row.chat);
+    if (
+      meetingNeedsFollowup({
+        chatLines,
+        status: row.status,
+        transcriptLines,
+      })
+    ) {
       await queueFollowupQuietly(userId, source);
       return true;
     }
-    if (meetingHasEnded(row.status) && transcriptLines === 0) {
+    if (
+      meetingHasEnded(row.status) &&
+      transcriptLines === 0 &&
+      chatLines === 0
+    ) {
       await queueWaitingTranscript(userId, source);
       return true;
     }

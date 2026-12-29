@@ -29,11 +29,39 @@ export function meetingHasEnded(status: string): boolean {
 // A meeting is due a follow-up once it has ended and something was said.
 // Fatal meetings with transcript lines are included: the conversation still happened.
 export function meetingNeedsFollowup(input: {
+  chatLines?: number;
   status: string;
   transcriptLines: number;
 }): boolean {
-  return meetingHasEnded(input.status) && input.transcriptLines > 0;
+  return (
+    meetingHasEnded(input.status) &&
+    meetingHasConversationContent({
+      chatLines: input.chatLines,
+      transcriptLines: input.transcriptLines,
+    })
+  );
 }
+
+// Extraction and skip decisions use conversation content, not duration alone.
+export function meetingHasConversationContent(input: {
+  chatLines?: number;
+  transcriptLines: number;
+}): boolean {
+  return input.transcriptLines > 0 || (input.chatLines ?? 0) > 0;
+}
+
+export function callHasConversationContent(input: {
+  messageCount?: number;
+  transcript?: unknown;
+  transcriptLines?: number;
+}): boolean {
+  const transcriptLines =
+    input.transcriptLines ?? conversationCount(input.transcript);
+  return transcriptLines > 0 || (input.messageCount ?? 0) > 0;
+}
+
+export const NO_CONTENT_REASON =
+  "There was no transcript, call messages, or meeting chat to follow up on.";
 
 export const EMPTY_TRANSCRIPT_WAIT_MS = 24 * 60 * 60 * 1000;
 export const NO_TRANSCRIPT_REASON = "No transcript captured.";

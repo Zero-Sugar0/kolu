@@ -38,6 +38,21 @@ export async function unifiedApprovalDecision(input: {
     userRequest: input.userRequest,
   });
 
+  const payload =
+    input.payload && typeof input.payload === "object"
+      ? (input.payload as { followupRecap?: unknown; sourceKind?: unknown })
+      : null;
+  if (payload?.followupRecap === true) {
+    const { loadAutoSendRecap } = await import("@/lib/followups/settings");
+    const autoSend = await loadAutoSendRecap(input.userId);
+    if (!autoSend || payload.sourceKind === "call") {
+      return {
+        allow: false,
+        reason: "Ask the owner before sending a follow-up recap.",
+      };
+    }
+  }
+
   if (!actionNeedsApprovalMode(action)) {
     const held = await shouldHoldForSafety({
       action,

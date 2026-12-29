@@ -59,8 +59,11 @@ export type FollowupDetailView = FollowupRowView & {
   error: string | null;
   items: FollowupItemView[];
   outcome: FollowupOutcome | null;
+  recap: { body: string; subject: string } | null;
+  recapStatus: string | null;
   skipReason: string | null;
   summary: string | null;
+  unresolvedParticipants: string[];
 };
 
 export type FollowupsTabData = {
@@ -402,8 +405,11 @@ export async function loadFollowupsTab(input: {
           started: row.startedSteps,
         }),
         outcome: row.outcome ?? keyed?.outcome ?? null,
+        recap: row.recap ?? keyed?.recap ?? null,
+        recapStatus: row.recapStatus,
         skipReason: skipReason(row.error, base.state),
         summary: keyed?.summary ?? null,
+        unresolvedParticipants: row.unresolvedParticipants ?? [],
       };
     }
   }

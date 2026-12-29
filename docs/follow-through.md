@@ -31,7 +31,7 @@ Long transcripts are summarized in earlier chunks and merged with the tail, inst
 - Immediate Yed work becomes one one-cycle mission for the whole interaction.
 - Multi-day work becomes one tracking mission.
 - Calendar items get a reminder at the start time when that time is still ahead.
-- Outside contact becomes an approval that shows the recipient and draft. Approving it creates an owner task to send the follow-up. Automatic sending is a later phase.
+- Outside contact becomes an approval that shows the recipients, channel, and full draft. Approving it sends through the owner's connected Gmail or Outlook when a verified address is known. If neither mail app is connected, or the contact has only a phone number, approving creates an owner task.
 - Missions started from an interaction hold outside messages for approval (`holdExternalSends`), including when decisions are enabled.
 
 Each created object uses a unique key `<interaction>:<step>`.
@@ -42,10 +42,24 @@ The owner gets one digest: which meeting or call, the goal result, decisions, wh
 
 ## Reliability
 
-A step that throws is unmarked and retried. Enqueue failures are stored on the follow-up and as a background failure. The hourly mission watchdog tick also runs [`sweepFollowups`](../lib/followups/sweep.ts): ended interactions with no follow-up, failed enqueues, stale running jobs, and missing transcripts. Failed follow-ups have a Retry action on the Follow-ups tab. If the plan is not entitled or the transcript is empty, the reason is stored and shown. A finished meeting with no transcript is recorded as waiting, scheduled immediately, retried by the sweep, and closed with "No transcript captured" if nothing arrives. The sweep pages through unrecovered rows and records a skip for completed calls with no conversation so they cannot starve later work. A completed call needs a follow-up when it has a duration, a transcript, or messages. The same check is used by finalize, the sweep, the Twilio status callback, the bridge, and the follow-up job. If a skipped call later gains that content, the skip is reopened once. Waiting-transcript recovery records `lastSweptAt` and leaves `updatedAt` alone, so a lost job can still be republished. Exhausted failures stay failed until the owner presses Retry.
+A step that throws is unmarked and retried. Enqueue failures are stored on the follow-up and as a background failure. The hourly mission watchdog tick also runs [`sweepFollowups`](../lib/followups/sweep.ts): ended interactions with no follow-up, failed enqueues, stale running jobs, and missing transcripts. Failed follow-ups have a Retry action on the Follow-ups tab. If the plan is not entitled or there is no transcript, call messages, or meeting chat, the reason is stored and shown. A finished meeting with no transcript is recorded as waiting, scheduled immediately, retried by the sweep, and closed with "No transcript captured" if nothing arrives. The sweep pages through unrecovered rows and records a skip for completed calls with no conversation so they cannot starve later work. A completed call needs a follow-up when it has a duration, a transcript, or messages. The same check is used by finalize, the sweep, the Twilio status callback, the bridge, and the follow-up job. If a skipped call later gains that content, the skip is reopened once. Waiting-transcript recovery records `lastSweptAt` and leaves `updatedAt` alone, so a lost job can still be republished. Exhausted failures stay failed until the owner presses Retry.
 
 Missions can read the source follow-up with `followupList`.
 
+## Recap, contacts, and sending
+
+The same extraction call also drafts one plain recap for participants. Private owner instructions are scrubbed from that recap.
+
+Contacts are one person per business. Emails are stored lowercased and phones as E.164 on `ContactIdentifier`, so a later CRM can keep the same person row. They come only from the call's actual number, calendar attendees, an existing lead email, or the owner confirming an address. A matching autopilot lead is linked on `Contact.leadId` and is not copied. A name alone is never turned into an address. Unresolved participants appear in the digest and on Follow-ups as "no verified contact".
+
+Approvals store the recipients, channel, exact subject and body, source key, and the Composio tool that will send. `GMAIL_SEND_EMAIL` uses `recipient_email`, `subject`, and `body`. `OUTLOOK_SEND_EMAIL` uses `to`, `subject`, and `body`. The send is claimed with `claimApprovalForSend` so it cannot go twice. An unknown result is not retried.
+
+A call contact with only a phone number is an owner task. Yed has no SMS sender. WhatsApp in this repo is the owner's linked channel. Free-form WhatsApp needs a 24-hour customer window, and a template needs opt-in; neither is available for an arbitrary call contact.
+
+The owner can turn on recap auto-send in Settings. It is off by default, applies only to a meeting recap for known verified contacts, and never lifts the hold on interaction-mission sends or calls.
+
+Follow-up approvals expire after 24 hours. The owner gets one reminder before expiry. An expired approval becomes an owner task.
+
 ## Later phases
 
-Phase 2 will draft a recap, keep verified contacts, and send approved messages through the owner's connected mail. Phase 3 will chase due commitments, write interaction notes to memory, and retry unanswered calls with the full brief.
+Phase 3 will chase due commitments, write interaction notes to memory, and retry unanswered calls with the full brief.

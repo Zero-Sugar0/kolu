@@ -16,7 +16,9 @@ export function followupDigestText(input: {
   link: string;
   outcome: FollowupOutcome | null;
   reason?: string | null;
+  recapStatus?: string | null;
   summary: string | null;
+  unresolved?: string[];
 }): string {
   const result = input.outcome?.result ?? "unknown";
   const lines = [
@@ -36,6 +38,12 @@ export function followupDigestText(input: {
           })
           .join("; ")}.`
       : null,
+    input.recapStatus
+      ? `Recap: ${input.recapStatus.replaceAll("_", " ")}.`
+      : null,
+    input.unresolved && input.unresolved.length > 0
+      ? `No verified contact: ${input.unresolved.join(", ")}. Confirm an address in Follow-ups before anyone is messaged.`
+      : null,
     input.reason,
     `Open Follow-ups: ${input.link}`,
   ].filter((line): line is string => Boolean(line?.trim()));
@@ -51,6 +59,8 @@ export function digestFromPlan(input: {
   label: string;
   link: string;
   plan: FollowupPlan;
+  recapStatus?: string | null;
+  unresolved?: string[];
 }): string {
   return followupDigestText({
     commitments: input.plan.commitments.map((item) => ({
@@ -64,6 +74,8 @@ export function digestFromPlan(input: {
     label: input.label,
     link: input.link,
     outcome: input.plan.outcome,
+    recapStatus: input.recapStatus,
     summary: input.plan.summary,
+    unresolved: input.unresolved,
   });
 }

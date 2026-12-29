@@ -12,7 +12,14 @@ type ApprovalStatus = {
   action: string;
   id: string;
   decisionNote?: string | null;
-  payload?: { contact?: string | null; draft?: string | null } | null;
+  payload?: {
+    body?: string | null;
+    channel?: string | null;
+    contact?: string | null;
+    draft?: string | null;
+    recipients?: { address: string; name: string | null }[];
+    subject?: string | null;
+  } | null;
   reason: string | null;
   status: "pending" | "approved" | "rejected";
   summary: string;
@@ -142,12 +149,24 @@ export function OwnerApprovalCard({
           {parts.text}
         </p>
       )}
-      {approval?.payload?.contact ? (
+      {approval?.payload?.recipients &&
+      approval.payload.recipients.length > 0 ? (
+        <p className="text-sm">
+          To:{" "}
+          {approval.payload.recipients.map((item) => item.address).join(", ")}
+        </p>
+      ) : approval?.payload?.contact ? (
         <p className="text-sm">To: {approval.payload.contact}</p>
       ) : null}
-      {approval?.payload?.draft ? (
+      {approval?.payload?.channel ? (
+        <p className="text-sm">Channel: {approval.payload.channel}</p>
+      ) : null}
+      {approval?.payload?.subject ? (
+        <p className="text-sm">Subject: {approval.payload.subject}</p>
+      ) : null}
+      {approval?.payload?.body || approval?.payload?.draft ? (
         <p className="whitespace-pre-wrap break-words text-sm">
-          Draft: {approval.payload.draft}
+          {approval.payload.body ?? approval.payload.draft}
         </p>
       ) : null}
       {status === "pending" && (

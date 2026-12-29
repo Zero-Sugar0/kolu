@@ -854,6 +854,16 @@ async function assertReopenedCallRuns(
     .where(eq(interactionFollowup.key, key));
   assert.notEqual(afterRun?.error, "The meeting or call is no longer due.");
   assert.notEqual(afterRun?.error, NO_CONVERSATION_REASON);
+  if (content.messages && content.messages.length > 0) {
+    assert.notEqual(
+      afterRun?.error,
+      "There was no transcript, call messages, or meeting chat to follow up on."
+    );
+    assert.notEqual(
+      afterRun?.error,
+      "The transcript was empty, so there was nothing to follow up on."
+    );
+  }
 }
 
 async function ensureVoiceAccount(ownerId: string) {

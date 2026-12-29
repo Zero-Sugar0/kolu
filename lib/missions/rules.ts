@@ -192,6 +192,7 @@ export function autonomyFor(
 // otherwise allow them. Other actions keep the active decision result.
 export function missionActionMayRun(input: {
   action: MissionAction;
+  autoSendRecap?: boolean;
   autonomy: AutonomyClass;
   holdExternalSends?: boolean;
   unifiedAllow: boolean | null;
@@ -200,6 +201,8 @@ export function missionActionMayRun(input: {
     input.holdExternalSends &&
     (input.action === "send_followup" || input.action === "send_outreach")
   ) {
+    // Interaction missions still hold every outside send. The owner recap
+    // auto-send rule does not lift this hold.
     return false;
   }
   return input.unifiedAllow ?? input.autonomy === "auto";

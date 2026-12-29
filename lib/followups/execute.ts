@@ -3,8 +3,15 @@ import "server-only";
 import { createTask } from "@/lib/business/store";
 import { createEvent } from "@/lib/calendar/service";
 import { linkCommitment } from "@/lib/followups/commitments";
+import { normalizeAddress } from "@/lib/followups/contact-rules";
+import { listInteractionContacts } from "@/lib/followups/contacts";
 import type { FollowupStep } from "@/lib/followups/plan";
 import { stepObjectKey } from "@/lib/followups/plan";
+import {
+  connectedMailToolkit,
+  type FollowupSendPayload,
+  mailSendCall,
+} from "@/lib/followups/send";
 import { startMission } from "@/lib/missions/service";
 import { createApproval } from "@/lib/missions/store";
 import { notifyOwnerNow } from "@/lib/owner/notify";
@@ -12,6 +19,75 @@ import { notifyOwnerNow } from "@/lib/owner/notify";
 const INTERACTION_MISSION_RULES = {
   holdExternalSends: true,
 } as const;
+
+async function followupSendPayload(input: {
+  contact: string | null;
+  draft: string;
+  sourceKey: string;
+  userId: string;
+}): Promise<{
+  channel: string;
+  payload: Record<string, unknown>;
+  reason: string;
+  to: string;
+}> {
+  const contacts = await listInteractionContacts(input.userId, input.sourceKey);
+  const named = input.contact ? normalizeAddress(input.contact) : null;
+  const email =
+    named?.addressKind === "email"
+      ? named.addressKey
+      : contacts.find((row) => row.emails.length > 0)?.emails[0];
+  const toolkit = await connectedMailToolkit(input.userId);
+  if (email && toolkit) {
+    const payload: FollowupSendPayload = {
+      body: input.draft,
+      channel: "email",
+      recipients: [{ address: email, name: input.contact }],
+      sourceKey: input.sourceKey,
+      subject: "Following up",
+    };
+    const call = mailSendCall(toolkit, payload);
+    return {
+      channel: toolkit === "gmail" ? "Gmail" : "Outlook",
+      payload: { ...payload, input: call.input, toolName: call.toolName },
+      reason: `Draft for ${email}. Approving sends this exact text through your connected mail.`,
+      to: email,
+    };
+  }
+  const phone =
+    named?.addressKind === "phone"
+      ? named.addressKey
+      : contacts.find((row) => row.phones.length > 0)?.phones[0];
+  if (phone) {
+    return {
+      channel: "owner task",
+      payload: {
+        body: input.draft,
+        channel: "owner_task",
+        contact: phone,
+        draft: input.draft,
+        recipients: [{ address: phone, name: input.contact }],
+        sourceKey: input.sourceKey,
+        subject: "Following up",
+      },
+      reason:
+        "This contact has a phone number only. There is no SMS sender, and WhatsApp customer messages are not available for this number, so approving creates a task for you to send it.",
+      to: phone,
+    };
+  }
+  return {
+    channel: "owner task",
+    payload: {
+      contact: input.contact,
+      draft: input.draft,
+      sourceKey: input.sourceKey,
+    },
+    reason: toolkit
+      ? `No verified address was found for ${input.contact ?? "this contact"}. Approving creates a task for you to send it.`
+      : "Gmail and Outlook are not connected, so approving creates a task for you to send it.",
+    to: input.contact ?? "the named contact",
+  };
+}
 
 export type StepResult = {
   approvalId?: string;
@@ -107,19 +183,20 @@ export async function runFollowupStep(
     }
 
     case "approval": {
-      const recipient = step.payload.contact ?? "the named contact";
       const draft = step.payload.draft?.trim() || "No draft was written.";
+      const send = await followupSendPayload({
+        contact: step.payload.contact,
+        draft,
+        sourceKey: key,
+        userId,
+      });
       const approval = await createApproval({
         action: step.action,
         idempotencyKey: objectKey,
         missionId: null,
-        payload: {
-          contact: step.payload.contact,
-          draft: step.payload.draft,
-          sourceKey: key,
-        },
-        reason: `Draft for ${recipient}. Nothing is sent until you approve. After you approve, a task is created so you can send it.`,
-        summary: `${step.summary}\nTo: ${recipient}\nDraft: ${draft}`,
+        payload: send.payload,
+        reason: send.reason,
+        summary: `${step.summary}\nTo: ${send.to}\nChannel: ${send.channel}\nDraft: ${draft}`,
         userId,
       });
       await linkCommitment({

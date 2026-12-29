@@ -62,10 +62,13 @@ describe("followupToolResult", () => {
             },
           ],
           outcome: null,
+          recap: null,
+          recapStatus: null,
           skipReason: null,
           state: "check",
           stateLabel: "Needs your check",
           summary: "Agreed to send the policy.",
+          unresolvedParticipants: [],
         },
       })
     );
@@ -88,10 +91,13 @@ describe("followupToolResult", () => {
       error: "Owner summary not delivered.",
       items: [],
       outcome: null,
+      recap: null,
+      recapStatus: null,
       skipReason: null,
       state: "done" as const,
       stateLabel: "Done",
       summary: null,
+      unresolvedParticipants: [],
     };
     assert.equal(
       followupToolResult(data({ selected: { ...base, state: "done" } }))

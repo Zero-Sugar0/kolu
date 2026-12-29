@@ -3,6 +3,7 @@ import "server-only";
 import { and, asc, eq, gt, inArray, lt, lte, or, sql } from "drizzle-orm";
 import { db } from "@/lib/db/queries";
 import { interactionFollowup, meeting, voiceCall } from "@/lib/db/schema";
+import { sweepFollowupApprovals } from "@/lib/followups/expiry";
 import { finalizeInteraction } from "@/lib/followups/finalize";
 import { LEASE_MS } from "@/lib/followups/lease";
 import {
@@ -39,6 +40,7 @@ export async function sweepFollowups(now = new Date()): Promise<{
   const missingTranscripts = await recoverMissingTranscripts(now);
   const queuedMissing = await queueMissingFollowups(now);
   const requeued = await requeueStuckFollowups(now);
+  await sweepFollowupApprovals(now);
   return { missingTranscripts, queuedMissing, requeued };
 }
 
@@ -102,6 +104,7 @@ async function queueMissingFollowups(now: Date): Promise<number> {
   const lookback = sweepLookbackStart(now);
   const meetings = await db
     .select({
+      chat: meeting.chat,
       id: meeting.id,
       status: meeting.status,
       transcript: meeting.transcript,
@@ -161,6 +164,7 @@ async function queueMissingFollowups(now: Date): Promise<number> {
     const key = followupKey({ id: row.id, kind: "meeting" });
     const due =
       meetingNeedsFollowup({
+        chatLines: conversationCount(row.chat),
         status: row.status,
         transcriptLines: Array.isArray(row.transcript)
           ? row.transcript.length

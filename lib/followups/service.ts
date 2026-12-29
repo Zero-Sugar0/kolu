@@ -33,6 +33,7 @@ import {
   followupPlanSchema,
   planSteps,
 } from "@/lib/followups/plan";
+import { prepareInteractionRecap } from "@/lib/followups/recap";
 import {
   callHasConversation,
   conversationCount,
@@ -41,6 +42,7 @@ import {
   type FollowupSource,
   followupKey,
   MAX_FOLLOWUP_ATTEMPTS,
+  meetingHasConversationContent,
   meetingHasEnded,
   meetingNeedsFollowup,
   NO_CONVERSATION_REASON,
@@ -57,8 +59,8 @@ export { MAX_FOLLOWUP_ATTEMPTS } from "@/lib/followups/rules";
 export const DIGEST_DEFER_SECONDS = 600;
 
 const SKIP_REASON_TEXT = {
-  empty_transcript:
-    "The transcript was empty, so there was nothing to follow up on.",
+  empty_content:
+    "There was no transcript, call messages, or meeting chat to follow up on.",
   missing: "The meeting or call could not be found.",
   not_entitled: "This plan does not include follow-ups.",
 } as const;
@@ -277,6 +279,7 @@ async function readInteractionState(
 ): Promise<{
   due: boolean;
   endedAt: Date | null;
+  chatLines: number;
   lastChangedAt: Date | null;
   purpose: string | null;
   status: string;
@@ -285,6 +288,7 @@ async function readInteractionState(
   if (source.kind === "meeting") {
     const [row] = await db
       .select({
+        chat: meeting.chat,
         endedAt: meeting.endedAt,
         purpose: meeting.purpose,
         status: meeting.status,
@@ -296,6 +300,7 @@ async function readInteractionState(
       .limit(1);
     if (!row) {
       return {
+        chatLines: 0,
         due: false,
         endedAt: null,
         lastChangedAt: null,
@@ -307,8 +312,14 @@ async function readInteractionState(
     const transcriptLines = Array.isArray(row.transcript)
       ? row.transcript.length
       : 0;
+    const chatLines = conversationCount(row.chat);
     return {
-      due: meetingNeedsFollowup({ status: row.status, transcriptLines }),
+      chatLines,
+      due: meetingNeedsFollowup({
+        chatLines,
+        status: row.status,
+        transcriptLines,
+      }),
       endedAt: row.endedAt,
       lastChangedAt: row.updatedAt,
       purpose: row.purpose,
@@ -331,6 +342,7 @@ async function readInteractionState(
     .limit(1);
   if (!row) {
     return {
+      chatLines: 0,
       due: false,
       endedAt: null,
       lastChangedAt: null,
@@ -340,6 +352,7 @@ async function readInteractionState(
     };
   }
   return {
+    chatLines: 0,
     due: callHasConversation({
       durationSeconds: row.durationSeconds ?? 0,
       messageCount: conversationCount(row.messages),
@@ -385,7 +398,10 @@ export async function runInteractionFollowup(
     if (
       source.kind === "meeting" &&
       meetingHasEnded(state.status) &&
-      state.transcriptLines === 0
+      !meetingHasConversationContent({
+        chatLines: state.chatLines,
+        transcriptLines: state.transcriptLines,
+      })
     ) {
       const waited =
         Date.now() - (state.endedAt ?? row.createdAt).getTime() >=
@@ -499,7 +515,7 @@ export async function runInteractionFollowup(
       }
       plan = await planInteractionFollowup(row.userId, source);
       if (!plan) {
-        const reason = SKIP_REASON_TEXT.empty_transcript;
+        const reason = SKIP_REASON_TEXT.empty_content;
         const deferred = await deliverDigest({
           key,
           row,
@@ -541,6 +557,12 @@ export async function runInteractionFollowup(
       });
     }
 
+    const recap = await prepareInteractionRecap({
+      plan,
+      source,
+      userId: row.userId,
+    });
+
     const steps = planSteps(plan, {
       purpose: state.purpose,
       sourceKey: key,
@@ -573,6 +595,8 @@ export async function runInteractionFollowup(
           label: await interactionLabel(row.userId, source),
           link: appUrl(followupDigestPath(key)),
           plan,
+          recapStatus: recap.recapStatus,
+          unresolved: recap.unresolved,
         }),
       });
       if (deferred) {
