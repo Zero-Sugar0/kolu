@@ -131,9 +131,12 @@ export function buildCreateBotPayload(
     : resolveJoinAt(options.joinAt, extras.now);
   const recordingConfig: Record<string, unknown> = {
     audio_mixed_mp3: {},
-    // Recall's default. audio true also copies the bot into audio_mixed_raw, and Recall
-    // warns that feeding that stream back into an agent causes a feedback loop.
-    include_bot_in_recording: { audio: false },
+    // Include the bot so Recall can transcribe its spoken lines. Perfect
+    // diarization is already enabled below. audio true also copies the bot into
+    // audio_mixed_raw; Recall warns that feeding that stream back into an agent
+    // causes a feedback loop. Yed uses output_media.audio.kind "deepgram" and
+    // does not consume audio_mixed_raw.
+    include_bot_in_recording: { audio: true },
     realtime_endpoints: [
       {
         events: [...REALTIME_WEBHOOK_EVENTS],

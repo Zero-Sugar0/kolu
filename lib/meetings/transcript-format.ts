@@ -75,6 +75,48 @@ function speakerName(value: unknown): string {
     : "Participant";
 }
 
+// Recall assigns the meeting bot this speaker id when include_bot_in_recording
+// and perfect diarization are both on. The bot's name comes back null.
+export const RECALL_BOT_PARTICIPANT_ID = 2_147_483_647;
+
+const DEFAULT_TRANSCRIPT_BOT_NAME = "Yed — Business Teammate";
+
+export type TranscriptSpeakerParticipant = {
+  id?: number | string | null;
+  name?: string | null;
+};
+
+export function resolveTranscriptSpeaker(
+  participant: TranscriptSpeakerParticipant | null | undefined,
+  botName?: string | null
+): string {
+  const name =
+    typeof participant?.name === "string" ? participant.name.trim() : "";
+  if (name) {
+    return name;
+  }
+  if (participantIdOf(participant?.id) === RECALL_BOT_PARTICIPANT_ID) {
+    const resolvedBotName = typeof botName === "string" ? botName.trim() : "";
+    return resolvedBotName || DEFAULT_TRANSCRIPT_BOT_NAME;
+  }
+  return "Participant";
+}
+
+function speakerParticipantFromRecord(
+  participant: Record<string, unknown> | null
+): TranscriptSpeakerParticipant | null {
+  if (!participant) {
+    return null;
+  }
+  return {
+    id:
+      typeof participant.id === "number" || typeof participant.id === "string"
+        ? participant.id
+        : null,
+    name: typeof participant.name === "string" ? participant.name : null,
+  };
+}
+
 export function formatMeetingTimestamp(
   seconds: number | null | undefined
 ): string {
@@ -146,7 +188,8 @@ export function storedTranscriptLines(
 }
 
 export function utterancesFromRecallTranscript(
-  payload: unknown
+  payload: unknown,
+  options?: { botName?: string | null }
 ): FormattedTranscriptLine[] {
   if (!Array.isArray(payload)) {
     return [];
@@ -176,7 +219,10 @@ export function utterancesFromRecallTranscript(
       id: `recall-${index}-${startSeconds ?? "na"}-${text.slice(0, 24)}`,
       participantId: participantIdOf(participant?.id),
       receivedAt,
-      speaker: speakerName(participant?.name),
+      speaker: resolveTranscriptSpeaker(
+        speakerParticipantFromRecord(participant),
+        options?.botName
+      ),
       startSeconds,
       text,
     });

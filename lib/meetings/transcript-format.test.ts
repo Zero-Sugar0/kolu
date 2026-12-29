@@ -3,6 +3,8 @@ import { describe, it } from "node:test";
 import {
   formatMeetingTranscriptText,
   formatSpeakerTimelineText,
+  RECALL_BOT_PARTICIPANT_ID,
+  resolveTranscriptSpeaker,
   shouldReplaceStoredTranscript,
   storedTranscriptLines,
   utterancesFromRecallTranscript,
@@ -54,6 +56,73 @@ describe("utterancesFromRecallTranscript", () => {
       ]),
       []
     );
+  });
+
+  it("labels the meeting bot when Recall returns a null name", () => {
+    const lines = utterancesFromRecallTranscript(
+      [
+        {
+          participant: { id: RECALL_BOT_PARTICIPANT_ID, name: null },
+          words: [
+            {
+              end_timestamp: { relative: 4.2 },
+              start_timestamp: { relative: 3.1 },
+              text: "I can take the follow-up.",
+            },
+          ],
+        },
+      ],
+      { botName: "Yed — Business Teammate" }
+    );
+
+    assert.equal(lines.length, 1);
+    assert.equal(lines.at(0)?.speaker, "Yed — Business Teammate");
+    assert.equal(lines.at(0)?.participantId, RECALL_BOT_PARTICIPANT_ID);
+    assert.equal(lines.at(0)?.text, "I can take the follow-up.");
+  });
+});
+
+describe("resolveTranscriptSpeaker", () => {
+  it("keeps a non-empty participant name", () => {
+    assert.equal(
+      resolveTranscriptSpeaker(
+        { id: RECALL_BOT_PARTICIPANT_ID, name: "Ama" },
+        "Yed — Business Teammate"
+      ),
+      "Ama"
+    );
+  });
+
+  it("uses the meeting bot name when Recall returns a null bot name", () => {
+    assert.equal(
+      resolveTranscriptSpeaker(
+        { id: RECALL_BOT_PARTICIPANT_ID, name: null },
+        "Yed — Business Teammate"
+      ),
+      "Yed — Business Teammate"
+    );
+    assert.equal(
+      resolveTranscriptSpeaker(
+        { id: "2147483647", name: "  " },
+        "Custom agent"
+      ),
+      "Custom agent"
+    );
+  });
+
+  it("falls back to the default agent name when the bot name is missing", () => {
+    assert.equal(
+      resolveTranscriptSpeaker({ id: RECALL_BOT_PARTICIPANT_ID, name: null }),
+      "Yed — Business Teammate"
+    );
+  });
+
+  it("uses Participant when a human speaker has no name", () => {
+    assert.equal(
+      resolveTranscriptSpeaker({ id: 7, name: null }),
+      "Participant"
+    );
+    assert.equal(resolveTranscriptSpeaker(null, "Yed"), "Participant");
   });
 });
 

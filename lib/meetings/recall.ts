@@ -47,7 +47,10 @@ import { meetingThinkToken } from "@/lib/meetings/think-auth";
 import { withServerEndpoints } from "@/lib/meetings/think-function-config";
 import { meetingThinkTools } from "@/lib/meetings/think-tools";
 import { transcriptTextFromWords } from "@/lib/meetings/transcript";
-import { storedTranscriptLines } from "@/lib/meetings/transcript-format";
+import {
+  resolveTranscriptSpeaker,
+  storedTranscriptLines,
+} from "@/lib/meetings/transcript-format";
 import { recordMeetingUsage } from "@/lib/usage/usage";
 import {
   callToolDefinitions,
@@ -709,7 +712,7 @@ export async function processRecallEvent(
       participantId:
         typeof data?.participant?.id === "number" ? data.participant.id : null,
       receivedAt: now.toISOString(),
-      speaker: data?.participant?.name || "Participant",
+      speaker: resolveTranscriptSpeaker(data?.participant, item.botName),
       startSeconds: words.at(0)?.start_timestamp?.relative ?? null,
       text,
     };
