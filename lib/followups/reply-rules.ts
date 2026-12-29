@@ -5,6 +5,29 @@ export function gmailReplyQuery(email: string, since: Date): string {
   return `from:${email} after:${epochSeconds}`;
 }
 
+export function providerMessageIdFromNote(
+  note: string | null | undefined
+): string | null {
+  const match = note?.match(/Provider message id: ([^.]+)\./);
+  const value = match?.[1]?.trim();
+  return value || null;
+}
+
+export function threadIdFromResult(result: unknown): string | null {
+  const row = asRecord(result);
+  if (!row) {
+    return null;
+  }
+  const data = asRecord(row.data) ?? row;
+  for (const key of ["threadId", "thread_id", "conversationId"]) {
+    const value = data[key];
+    if (typeof value === "string" && value.trim()) {
+      return value.trim();
+    }
+  }
+  return null;
+}
+
 function asRecord(value: unknown): Record<string, unknown> | null {
   if (!value || typeof value !== "object") {
     return null;

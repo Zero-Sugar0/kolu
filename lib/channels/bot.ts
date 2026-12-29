@@ -286,16 +286,6 @@ async function handleChannelMessage(
     return;
   }
 
-  const { recordContactReply } = await import("@/lib/followups/reply");
-  const phoneGuess = externalUserId.startsWith("+")
-    ? externalUserId
-    : `+${externalUserId.replace(/\D/g, "")}`;
-  await recordContactReply({
-    address: phoneGuess,
-    summary: inboundText.slice(0, 240) || "A channel reply arrived.",
-    userId: existing.userId,
-  }).catch(() => undefined);
-
   const hasAttachments = (incoming.attachments?.length ?? 0) > 0;
   if (!(inboundText || hasAttachments)) {
     await thread.post(

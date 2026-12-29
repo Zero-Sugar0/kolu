@@ -6,6 +6,7 @@ import { db } from "@/lib/db/queries";
 import {
   agentMemoryFile,
   agentTimer,
+  calendarEvent,
   chat,
   contact,
   contactIdentifier,
@@ -33,7 +34,10 @@ import {
   chaseTimerKey,
 } from "@/lib/followups/chase-rules";
 import { loadMeetingFollowupContext } from "@/lib/followups/contact-context";
-import { refreshFollowupLoop } from "@/lib/followups/loop";
+import {
+  refreshCommitmentFromLinkedWork,
+  refreshFollowupLoop,
+} from "@/lib/followups/loop";
 import { writeInteractionMemory } from "@/lib/followups/memory-note";
 import {
   contactHasRepliedSince,
@@ -43,6 +47,7 @@ import {
 } from "@/lib/followups/reply";
 import { callHasConversation, followupKey } from "@/lib/followups/rules";
 import { saveFollowupPhase3Settings } from "@/lib/followups/settings";
+import { sweepFollowups } from "@/lib/followups/sweep";
 import { setTimerPublishForTests } from "@/lib/timers/service";
 import { handleAmdCallback } from "@/lib/voice/amd";
 import { isMachineAnswer } from "@/lib/voice/amd-rules";
@@ -148,6 +153,7 @@ describe("follow-through phase 3", { skip: !hasDatabase }, () => {
       .delete(voicePhoneNumber)
       .where(eq(voicePhoneNumber.userId, userId));
     await db.delete(voiceAgent).where(eq(voiceAgent.userId, userId));
+    await db.delete(calendarEvent).where(eq(calendarEvent.userId, userId));
     await db.delete(meeting).where(eq(meeting.userId, userId));
     await db.delete(task).where(eq(task.userId, userId));
     await db.delete(ownerNotice).where(eq(ownerNotice.userId, userId));
@@ -1189,5 +1195,370 @@ describe("follow-through phase 3", { skip: !hasDatabase }, () => {
       tasks.some((row) => row.title.includes("+233200000077")),
       true
     );
+  });
+
+  it("does not close a commitment when the linked recap approval is sent", async () => {
+    const meetingId = crypto.randomUUID();
+    const seeded = await seedFollowup({
+      assigneeType: "external",
+      key: meetingId,
+    });
+    const [approval] = await db
+      .insert(missionApproval)
+      .values({
+        action: "send_followup",
+        payload: { sourceKey: seeded.followupKey },
+        status: "sent",
+        summary: "Recap sent",
+        userId,
+      })
+      .returning();
+    await db
+      .update(interactionCommitment)
+      .set({ approvalId: approval.id })
+      .where(eq(interactionCommitment.id, seeded.commitment.id));
+    await refreshCommitmentFromLinkedWork(userId, seeded.commitment.id);
+    const [row] = await db
+      .select()
+      .from(interactionCommitment)
+      .where(eq(interactionCommitment.id, seeded.commitment.id));
+    assert.equal(row?.status, "open");
+  });
+
+  it("closes a calendar commitment only when the event is cancelled", async () => {
+    const meetingId = crypto.randomUUID();
+    const seeded = await seedFollowup({ key: meetingId });
+    const [event] = await db
+      .insert(calendarEvent)
+      .values({
+        startsAt: new Date(Date.now() - 60_000),
+        status: "active",
+        title: "Review",
+        userId,
+      })
+      .returning();
+    await db
+      .update(interactionCommitment)
+      .set({ calendarEventId: event.id })
+      .where(eq(interactionCommitment.id, seeded.commitment.id));
+    await refreshCommitmentFromLinkedWork(userId, seeded.commitment.id);
+    const [open] = await db
+      .select()
+      .from(interactionCommitment)
+      .where(eq(interactionCommitment.id, seeded.commitment.id));
+    assert.equal(open?.status, "open");
+    await db
+      .update(calendarEvent)
+      .set({ status: "cancelled" })
+      .where(eq(calendarEvent.id, event.id));
+    await refreshCommitmentFromLinkedWork(userId, seeded.commitment.id);
+    const [closed] = await db
+      .select()
+      .from(interactionCommitment)
+      .where(eq(interactionCommitment.id, seeded.commitment.id));
+    assert.equal(closed?.status, "cancelled");
+  });
+
+  it("stops chasing after the owner rejects a chaser", async () => {
+    const meetingId = crypto.randomUUID();
+    const seeded = await seedFollowup({
+      assigneeType: "external",
+      key: meetingId,
+    });
+    const [person] = await db
+      .insert(contact)
+      .values({
+        name: "Ama",
+        source: "owner_confirmed",
+        userId,
+        verified: true,
+      })
+      .returning();
+    await db.insert(contactIdentifier).values({
+      contactId: person.id,
+      kind: "email",
+      userId,
+      value: "ama-reject@example.test",
+    });
+    await db.insert(contactInteraction).values({
+      contactId: person.id,
+      followupKey: seeded.followupKey,
+      userId,
+    });
+    const [approval] = await db
+      .insert(missionApproval)
+      .values({
+        action: "send_followup",
+        payload: { commitmentKey: seeded.commitment.key },
+        status: "rejected",
+        summary: "Chase Ama",
+        userId,
+      })
+      .returning();
+    await db
+      .update(interactionCommitment)
+      .set({ approvalId: approval.id, contactId: person.id })
+      .where(eq(interactionCommitment.id, seeded.commitment.id));
+    const { setConnectedMailAppsForTests, setMailToolkitForTests } =
+      await import("@/lib/followups/send");
+    setConnectedMailAppsForTests(["gmail"]);
+    setMailToolkitForTests("gmail");
+    const [timer] = await db
+      .insert(agentTimer)
+      .values({
+        fireAt: businessNow,
+        idempotencyKey: `${seeded.commitment.key}:reject-chase`,
+        kind: "followup",
+        label: "chase",
+        payload: JSON.stringify({
+          commitmentKey: seeded.commitment.key,
+          followupKey: seeded.followupKey,
+          hop: 0,
+          stage: "chase_1",
+          targetAt: businessNow.toISOString(),
+        }),
+        status: "scheduled",
+        userId,
+      })
+      .returning();
+    const result = await runFollowupTimer(timer, businessNow);
+    setConnectedMailAppsForTests(undefined);
+    setMailToolkitForTests(undefined);
+    assert.match(result, /rejected/i);
+    const pending = await db
+      .select()
+      .from(missionApproval)
+      .where(
+        and(
+          eq(missionApproval.userId, userId),
+          eq(missionApproval.status, "pending")
+        )
+      );
+    assert.equal(
+      pending.some((row) =>
+        JSON.stringify(row.payload ?? {}).includes(seeded.commitment.key)
+      ),
+      false
+    );
+    const [blocked] = await db
+      .select()
+      .from(interactionCommitment)
+      .where(eq(interactionCommitment.id, seeded.commitment.id));
+    assert.equal(blocked?.status, "blocked");
+  });
+
+  it("turns an expired chaser into one owner task and stops", async () => {
+    const meetingId = crypto.randomUUID();
+    const seeded = await seedFollowup({
+      assigneeType: "external",
+      key: meetingId,
+    });
+    const [person] = await db
+      .insert(contact)
+      .values({
+        name: "Ama",
+        source: "owner_confirmed",
+        userId,
+        verified: true,
+      })
+      .returning();
+    await db.insert(contactIdentifier).values({
+      contactId: person.id,
+      kind: "email",
+      userId,
+      value: "ama-expire@example.test",
+    });
+    await db.insert(contactInteraction).values({
+      contactId: person.id,
+      followupKey: seeded.followupKey,
+      userId,
+    });
+    const [approval] = await db
+      .insert(missionApproval)
+      .values({
+        action: "send_followup",
+        expiresAt: new Date(businessNow.getTime() - 60_000),
+        payload: { commitmentKey: seeded.commitment.key },
+        status: "pending",
+        summary: "Chase Ama",
+        userId,
+      })
+      .returning();
+    await db
+      .update(interactionCommitment)
+      .set({ approvalId: approval.id, contactId: person.id })
+      .where(eq(interactionCommitment.id, seeded.commitment.id));
+    const { setConnectedMailAppsForTests, setMailToolkitForTests } =
+      await import("@/lib/followups/send");
+    setConnectedMailAppsForTests(["gmail"]);
+    setMailToolkitForTests("gmail");
+    const [timer] = await db
+      .insert(agentTimer)
+      .values({
+        fireAt: businessNow,
+        idempotencyKey: `${seeded.commitment.key}:expire-chase`,
+        kind: "followup",
+        label: "chase",
+        payload: JSON.stringify({
+          commitmentKey: seeded.commitment.key,
+          followupKey: seeded.followupKey,
+          hop: 0,
+          stage: "chase_1",
+          targetAt: businessNow.toISOString(),
+        }),
+        status: "scheduled",
+        userId,
+      })
+      .returning();
+    const first = await runFollowupTimer(timer, businessNow);
+    assert.match(first, /expired|owner task/i);
+    const [timerAgain] = await db
+      .insert(agentTimer)
+      .values({
+        fireAt: businessNow,
+        idempotencyKey: `${seeded.commitment.key}:expire-chase-2`,
+        kind: "followup",
+        label: "chase",
+        payload: JSON.stringify({
+          commitmentKey: seeded.commitment.key,
+          followupKey: seeded.followupKey,
+          hop: 0,
+          stage: "chase_1",
+          targetAt: businessNow.toISOString(),
+        }),
+        status: "scheduled",
+        userId,
+      })
+      .returning();
+    await runFollowupTimer(timerAgain, businessNow);
+    setConnectedMailAppsForTests(undefined);
+    setMailToolkitForTests(undefined);
+    const expiredTasks = await db
+      .select()
+      .from(task)
+      .where(eq(task.userId, userId));
+    assert.equal(
+      expiredTasks.filter((row) => row.title.includes("approval expired"))
+        .length,
+      1
+    );
+    const [blocked] = await db
+      .select()
+      .from(interactionCommitment)
+      .where(eq(interactionCommitment.id, seeded.commitment.id));
+    assert.equal(blocked?.status, "blocked");
+    const pending = await db
+      .select()
+      .from(missionApproval)
+      .where(
+        and(
+          eq(missionApproval.userId, userId),
+          eq(missionApproval.status, "pending")
+        )
+      );
+    assert.equal(
+      pending.some((row) =>
+        JSON.stringify(row.payload ?? {}).includes(seeded.commitment.key)
+      ),
+      false
+    );
+  });
+
+  it("schedules an owner check-in for an undated commitment", async () => {
+    const meetingId = crypto.randomUUID();
+    const seeded = await seedFollowup({
+      dueAt: null,
+      key: meetingId,
+    });
+    await scheduleCommitmentChecks({
+      followupKey: seeded.followupKey,
+      now: businessNow,
+      userId,
+    });
+    const timers = await db
+      .select()
+      .from(agentTimer)
+      .where(eq(agentTimer.userId, userId));
+    assert.equal(
+      timers.some((timer) =>
+        timer.idempotencyKey?.includes(
+          chaseTimerKey(
+            seeded.followupKey,
+            seeded.commitment.key,
+            "undated_checkin"
+          )
+        )
+      ),
+      true
+    );
+    const [commitment] = await db
+      .select()
+      .from(interactionCommitment)
+      .where(eq(interactionCommitment.id, seeded.commitment.id));
+    assert.equal(commitment?.dueAt, null);
+  });
+
+  it("reschedules missing chase timers during the sweep", async () => {
+    const meetingId = crypto.randomUUID();
+    const seeded = await seedFollowup({ key: meetingId });
+    await db.delete(agentTimer).where(eq(agentTimer.userId, userId));
+    const timersBefore = await db
+      .select()
+      .from(agentTimer)
+      .where(eq(agentTimer.userId, userId));
+    assert.equal(timersBefore.length, 0);
+    await sweepFollowups(new Date());
+    const afterSweep = await db
+      .select()
+      .from(agentTimer)
+      .where(eq(agentTimer.userId, userId));
+    assert.equal(
+      afterSweep.some((row) =>
+        row.idempotencyKey?.includes(seeded.commitment.key)
+      ),
+      true
+    );
+  });
+
+  it("records retryCount on the unanswered call", async () => {
+    await saveFollowupPhase3Settings(userId, {
+      followupCallRetriesEnabled: true,
+    });
+    const [call] = await db
+      .insert(voiceCall)
+      .values({
+        agentId,
+        brief: {
+          endWhen: "",
+          mustCollect: [],
+          mustNotSay: [],
+          mustSay: ["hello"],
+          purpose: "Retry columns",
+        },
+        direction: "outbound",
+        fromNumber: "+233200000001",
+        phoneNumberId: numberId,
+        purpose: "Retry columns",
+        retryCount: 0,
+        status: "no_answer",
+        toNumber: "+233200000066",
+        userId,
+      })
+      .returning();
+    await retryUnansweredOutbound(call, "no_answer");
+    const [updated] = await db
+      .select()
+      .from(voiceCall)
+      .where(eq(voiceCall.id, call.id));
+    assert.equal(updated?.retryCount, 1);
+    const timers = await db
+      .select()
+      .from(agentTimer)
+      .where(and(eq(agentTimer.userId, userId), eq(agentTimer.kind, "call")));
+    const retryTimer = timers.find((row) =>
+      row.idempotencyKey?.includes(`retry:${call.id}`)
+    );
+    assert.ok(retryTimer);
+    assert.match(retryTimer.payload, new RegExp(call.id));
   });
 });

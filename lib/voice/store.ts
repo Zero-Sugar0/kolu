@@ -274,6 +274,8 @@ export async function insertCall(input: {
   fromNumber: string;
   phoneNumberId: string | null;
   purpose?: string | null;
+  retryCount?: number;
+  retryOfId?: string | null;
   status: VoiceCall["status"];
   toNumber: string;
   twilioSid: string | null;

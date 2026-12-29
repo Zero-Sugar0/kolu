@@ -26,6 +26,8 @@ export type CallbackRequest = {
   label: string;
   numberId: string;
   purpose: string;
+  retryCount?: number;
+  retryOfId?: string;
   to: string;
   userId: string;
 };
@@ -42,6 +44,8 @@ export async function scheduleCallbackCall(
     attempt,
     brief,
     numberId: request.numberId,
+    retryCount: request.retryCount,
+    retryOfId: request.retryOfId,
     to: request.to,
   });
   const { timer } = await scheduleTimer({
@@ -81,7 +85,8 @@ export async function runCallbackTimer(
   if (!payload) {
     return "invalid";
   }
-  const { agentId, attempt, brief, numberId, to } = payload;
+  const { agentId, attempt, brief, numberId, retryCount, retryOfId, to } =
+    payload;
   const { purpose } = brief;
 
   const block = await outboundBlock(timer.userId, to);
@@ -112,6 +117,8 @@ export async function runCallbackTimer(
         label: timer.label,
         numberId,
         purpose,
+        retryCount,
+        retryOfId,
         to,
         userId: timer.userId,
       },
@@ -124,6 +131,8 @@ export async function runCallbackTimer(
     agentId,
     brief: brief as VoiceBrief,
     numberId,
+    retryCount,
+    retryOfId,
     to,
   });
   if (!result.ok) {

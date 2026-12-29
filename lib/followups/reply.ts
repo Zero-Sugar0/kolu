@@ -13,12 +13,15 @@ import {
   contactInteraction,
   interactionCommitment,
   interactionFollowup,
+  missionApproval,
 } from "@/lib/db/schema";
 import { normalizeEmail, normalizePhone } from "@/lib/followups/contact-rules";
 import { refreshFollowupLoop } from "@/lib/followups/loop";
 import {
   gmailReplyQuery,
   messagesHaveReplySince,
+  providerMessageIdFromNote,
+  threadIdFromResult,
 } from "@/lib/followups/reply-rules";
 import {
   connectedMailToolkit,
@@ -97,6 +100,103 @@ async function mailTriggersConnected(userId: string): Promise<boolean> {
   }
 }
 
+async function lastSentProviderMessageId(
+  userId: string,
+  email: string
+): Promise<string | null> {
+  const rows = await db
+    .select({
+      decisionNote: missionApproval.decisionNote,
+      payload: missionApproval.payload,
+    })
+    .from(missionApproval)
+    .where(
+      and(
+        eq(missionApproval.userId, userId),
+        eq(missionApproval.status, "sent")
+      )
+    )
+    .orderBy(desc(missionApproval.decidedAt))
+    .limit(20);
+  for (const row of rows) {
+    const recipients = Array.isArray(row.payload?.recipients)
+      ? row.payload.recipients
+      : [];
+    const matches = recipients.some((item) => {
+      if (!item || typeof item !== "object" || !("address" in item)) {
+        return false;
+      }
+      return (
+        typeof item.address === "string" &&
+        item.address.toLowerCase() === email.toLowerCase()
+      );
+    });
+    if (!matches) {
+      continue;
+    }
+    const messageId = providerMessageIdFromNote(row.decisionNote);
+    if (messageId) {
+      return messageId;
+    }
+  }
+  return null;
+}
+
+async function threadHasReply(input: {
+  accountId: string;
+  email: string;
+  since: Date;
+  toolkit: "gmail" | "outlook";
+  userId: string;
+}): Promise<boolean> {
+  const messageId = await lastSentProviderMessageId(input.userId, input.email);
+  if (!messageId) {
+    return false;
+  }
+  if (input.toolkit === "gmail") {
+    // Official slugs: GMAIL_FETCH_MESSAGE_BY_MESSAGE_ID then
+    // GMAIL_FETCH_MESSAGE_BY_THREAD_ID.
+    const message = await executeAppTool(
+      input.userId,
+      "GMAIL_FETCH_MESSAGE_BY_MESSAGE_ID",
+      { format: "metadata", message_id: messageId },
+      { account: input.accountId }
+    );
+    const threadId = threadIdFromResult(message);
+    if (!threadId) {
+      return false;
+    }
+    const thread = await executeAppTool(
+      input.userId,
+      "GMAIL_FETCH_MESSAGE_BY_THREAD_ID",
+      { thread_id: threadId },
+      { account: input.accountId }
+    );
+    return messagesHaveReplySince(thread, input.since);
+  }
+  // Official slug: OUTLOOK_GET_MESSAGE. conversationId groups the thread.
+  const message = await executeAppTool(
+    input.userId,
+    "OUTLOOK_GET_MESSAGE",
+    { message_id: messageId },
+    { account: input.accountId }
+  );
+  const conversationId = threadIdFromResult(message);
+  if (!conversationId) {
+    return false;
+  }
+  const thread = await executeAppTool(
+    input.userId,
+    "OUTLOOK_QUERY_EMAILS",
+    {
+      filter: `conversationId eq '${conversationId.replaceAll("'", "''")}'`,
+      top: 10,
+    },
+    { account: input.accountId }
+  );
+  return messagesHaveReplySince(thread, input.since);
+}
+
 async function mailboxHasReply(input: {
   email: string;
   since: Date;
@@ -114,9 +214,19 @@ async function mailboxHasReply(input: {
     return false;
   }
   try {
+    if (
+      await threadHasReply({
+        accountId: account.accountId,
+        email: input.email,
+        since: input.since,
+        toolkit,
+        userId: input.userId,
+      })
+    ) {
+      return true;
+    }
     if (toolkit === "gmail") {
-      // Official slug: GMAIL_FETCH_EMAILS. after:YYYY/MM/DD is whole UTC days,
-      // so the query uses epoch seconds and timestamps are checked against since.
+      // Official slug: GMAIL_FETCH_EMAILS. Gmail after: accepts epoch seconds.
       const result = await executeAppTool(
         input.userId,
         "GMAIL_FETCH_EMAILS",

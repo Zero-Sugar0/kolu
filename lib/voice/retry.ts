@@ -1,7 +1,9 @@
 import "server-only";
 
+import { eq } from "drizzle-orm";
 import { createTask } from "@/lib/business/store";
-import type { VoiceBrief, VoiceCall } from "@/lib/db/schema";
+import { db } from "@/lib/db/queries";
+import { type VoiceBrief, type VoiceCall, voiceCall } from "@/lib/db/schema";
 import { loadFollowupPhase3Settings } from "@/lib/followups/settings";
 import { scheduleCallbackCall } from "@/lib/voice/callback";
 import {
@@ -73,7 +75,13 @@ export async function retryUnansweredOutbound(
     label: `Retry call: ${call.purpose ?? "follow-up"}`.slice(0, 200),
     numberId: call.phoneNumberId,
     purpose: call.brief?.purpose ?? call.purpose ?? "Follow-up call",
+    retryCount: tries + 1,
+    retryOfId: call.retryOfId ?? call.id,
     to: call.toNumber,
     userId: call.userId,
   });
+  await db
+    .update(voiceCall)
+    .set({ retryCount: tries + 1 })
+    .where(eq(voiceCall.id, call.id));
 }

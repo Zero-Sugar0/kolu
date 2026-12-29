@@ -1,3 +1,4 @@
+import { loopStageLabel } from "@/lib/followups/chase-rules";
 import type { FollowupOutcome, FollowupPlan } from "@/lib/followups/plan";
 import { OWNER_NOTICE_MAX_CHARS } from "@/lib/owner/notice-rules";
 
@@ -26,6 +27,7 @@ export function followupDigestText(input: {
   unresolved?: string[];
 }): string {
   const result = input.outcome?.result ?? "unknown";
+  const stageLabel = loopStageLabel(input.loopStage);
   const lines = [
     `${input.label} follow-up.`,
     input.summary,
@@ -56,7 +58,7 @@ export function followupDigestText(input: {
     input.unresolved && input.unresolved.length > 0
       ? `No verified contact: ${input.unresolved.join(", ")}. Confirm an address in Follow-ups before anyone is messaged.`
       : null,
-    input.loopStage ? `Stage: ${input.loopStage.replaceAll("_", " ")}.` : null,
+    stageLabel ? `Stage: ${stageLabel}.` : null,
     input.lastReplySummary ? `Reply: ${input.lastReplySummary}` : null,
     input.reason,
     `Open Follow-ups: ${input.link}`,

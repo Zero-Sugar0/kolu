@@ -293,7 +293,7 @@ async function blockChase(input: {
   commitment: typeof interactionCommitment.$inferSelect;
   now: Date;
   reason: string;
-  taskId: string;
+  taskId?: string | null;
   userId: string;
 }): Promise<ChaseAttempt> {
   await db
@@ -302,7 +302,7 @@ async function blockChase(input: {
       blockedReason: input.reason.slice(0, 400),
       chaseStage: "blocked",
       status: "blocked",
-      taskId: input.taskId,
+      ...(input.taskId ? { taskId: input.taskId } : {}),
       updatedAt: input.now,
     })
     .where(eq(interactionCommitment.id, input.commitment.id));
@@ -313,6 +313,29 @@ async function blockChase(input: {
     sent: false,
     waiting: false,
   };
+}
+
+async function stopExpiredChase(input: {
+  approvalId: string;
+  commitment: typeof interactionCommitment.$inferSelect;
+  draftBody: string;
+  email: string;
+  now: Date;
+  userId: string;
+}): Promise<ChaseAttempt> {
+  const created = await createTask({
+    description: input.draftBody,
+    idempotencyKey: `approval:${input.approvalId}:expired`,
+    title: "A follow-up approval expired".slice(0, 200),
+    userId: input.userId,
+  });
+  return blockChase({
+    commitment: input.commitment,
+    now: input.now,
+    reason: `The chase to ${input.email} expired, so an owner task was created.`,
+    taskId: created.task.id,
+    userId: input.userId,
+  });
 }
 
 async function markChaseSent(input: {
@@ -536,7 +559,11 @@ async function chaseOutsideParty(input: {
         )
       )
       .limit(1);
-    if (existing?.status === "pending") {
+    const chaseApproval =
+      existing?.payload &&
+      typeof existing.payload === "object" &&
+      existing.payload.commitmentKey === input.commitment.key;
+    if (chaseApproval && existing?.status === "pending") {
       const expired =
         existing.expiresAt &&
         existing.expiresAt.getTime() <= input.now.getTime();
@@ -549,8 +576,34 @@ async function chaseOutsideParty(input: {
         };
       }
       await expireApproval(existing.id);
+      return stopExpiredChase({
+        approvalId: existing.id,
+        commitment: input.commitment,
+        draftBody: draft.body,
+        email,
+        now: input.now,
+        userId: input.userId,
+      });
     }
-    if (existing?.status === "sent") {
+    if (chaseApproval && existing?.status === "expired") {
+      return stopExpiredChase({
+        approvalId: existing.id,
+        commitment: input.commitment,
+        draftBody: draft.body,
+        email,
+        now: input.now,
+        userId: input.userId,
+      });
+    }
+    if (chaseApproval && existing?.status === "rejected") {
+      return blockChase({
+        commitment: input.commitment,
+        now: input.now,
+        reason: "The owner rejected the chase, so chasing stopped.",
+        userId: input.userId,
+      });
+    }
+    if (chaseApproval && existing?.status === "sent") {
       await markChaseSent({
         commitment: input.commitment,
         now: input.now,

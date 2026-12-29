@@ -630,16 +630,55 @@ export async function runInteractionFollowup(
         ? `Could not confirm ${unconfirmed.size} step(s) from an earlier run. Please check them.`
         : null
     );
-    await writeInteractionMemory({
-      followupKey: key,
-      plan,
-      userId: row.userId,
-    }).catch(() => undefined);
-    await scheduleCommitmentChecks({
-      followupKey: key,
-      userId: row.userId,
-    }).catch(() => undefined);
-    await refreshFollowupLoop(row.userId, key).catch(() => undefined);
+    const phase3Errors: string[] = [];
+    try {
+      await writeInteractionMemory({
+        followupKey: key,
+        plan,
+        userId: row.userId,
+      });
+    } catch (error) {
+      phase3Errors.push(
+        error instanceof Error
+          ? error.message
+          : "Could not write the follow-up memory note."
+      );
+    }
+    try {
+      await scheduleCommitmentChecks({
+        followupKey: key,
+        userId: row.userId,
+      });
+    } catch (error) {
+      phase3Errors.push(
+        error instanceof Error
+          ? error.message
+          : "Could not schedule commitment checks."
+      );
+    }
+    try {
+      await refreshFollowupLoop(row.userId, key);
+    } catch (error) {
+      phase3Errors.push(
+        error instanceof Error
+          ? error.message
+          : "Could not refresh the follow-up loop."
+      );
+    }
+    if (phase3Errors.length > 0) {
+      const message = phase3Errors.join(" ").slice(0, 400);
+      await db
+        .update(interactionFollowup)
+        .set({ error: message, updatedAt: new Date() })
+        .where(eq(interactionFollowup.key, key));
+      await recordBackgroundFailure({
+        attempts: row.attempts,
+        error: message,
+        source: "followup",
+        sourceId: key,
+        userId: row.userId,
+      }).catch(() => undefined);
+    }
     return "done";
   } catch (error) {
     const exhausted = row.attempts >= MAX_FOLLOWUP_ATTEMPTS;

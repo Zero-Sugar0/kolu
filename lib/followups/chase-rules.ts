@@ -237,10 +237,18 @@ export type LinkedCommitmentState = {
   taskStatus?: string | null;
 };
 
-export function commitmentIsClosed(
-  linked: LinkedCommitmentState,
-  now = new Date()
-): boolean {
+export function loopStageLabel(
+  stage: string | null | undefined
+): string | null {
+  if (!stage) {
+    return null;
+  }
+  return LOOP_STAGE_LABEL[stage as LoopStage] ?? stage;
+}
+
+// A sent recap or chaser is not fulfilment. A calendar event stays open until
+// it is cancelled, even after its start time.
+export function commitmentIsClosed(linked: LinkedCommitmentState): boolean {
   if (
     linked.status === "done" ||
     linked.status === "cancelled" ||
@@ -258,15 +266,6 @@ export function commitmentIsClosed(
     return true;
   }
   if (linked.calendarStatus === "cancelled") {
-    return true;
-  }
-  if (linked.calendarStartsAt) {
-    const startsAt = new Date(linked.calendarStartsAt);
-    if (startsAt.getTime() <= now.getTime()) {
-      return true;
-    }
-  }
-  if (linked.approvalStatus === "sent") {
     return true;
   }
   return false;

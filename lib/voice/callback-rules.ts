@@ -45,6 +45,8 @@ export const callbackPayloadSchema = z.object({
     purpose: z.string().min(1).max(300),
   }),
   numberId: z.string().min(1),
+  retryCount: z.number().int().min(0).max(MAX_NO_ANSWER_TRIES).optional(),
+  retryOfId: z.string().uuid().optional(),
   to: z.string().regex(E164_PATTERN),
 });
 

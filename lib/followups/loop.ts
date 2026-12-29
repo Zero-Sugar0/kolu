@@ -69,7 +69,6 @@ export async function refreshCommitmentFromLinkedWork(
     row.calendarEventId
       ? db
           .select({
-            startsAt: calendarEvent.startsAt,
             status: calendarEvent.status,
           })
           .from(calendarEvent)
@@ -92,17 +91,13 @@ export async function refreshCommitmentFromLinkedWork(
     return;
   }
 
-  const closed = commitmentIsClosed(
-    {
-      approvalStatus: approvalRow?.status ?? null,
-      calendarStartsAt: calendarRow?.startsAt ?? null,
-      calendarStatus: calendarRow?.status ?? null,
-      missionStatus: missionRow?.status ?? null,
-      status: row.status,
-      taskStatus: taskRow?.status ?? null,
-    },
-    now
-  );
+  const closed = commitmentIsClosed({
+    approvalStatus: approvalRow?.status ?? null,
+    calendarStatus: calendarRow?.status ?? null,
+    missionStatus: missionRow?.status ?? null,
+    status: row.status,
+    taskStatus: taskRow?.status ?? null,
+  });
   if (!closed) {
     return;
   }

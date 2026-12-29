@@ -51,6 +51,32 @@ describe("chase rules", () => {
     );
   });
 
+  it("does not close a commitment just because the linked approval was sent", () => {
+    assert.equal(
+      commitmentIsClosed({ approvalStatus: "sent", status: "open" }),
+      false
+    );
+  });
+
+  it("does not close a commitment when a linked calendar event has started", () => {
+    assert.equal(
+      commitmentIsClosed({
+        calendarStartsAt: new Date("2026-12-01T10:00:00.000Z"),
+        calendarStatus: "active",
+        status: "open",
+      }),
+      false
+    );
+    assert.equal(
+      commitmentIsClosed({
+        calendarStartsAt: new Date("2026-12-01T10:00:00.000Z"),
+        calendarStatus: "cancelled",
+        status: "open",
+      }),
+      true
+    );
+  });
+
   it("keeps chained and deferred timer keys distinct", () => {
     const fireAt = new Date("2026-12-29T08:00:00.000Z");
     const first = chaseTimerIdempotencyKey({

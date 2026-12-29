@@ -57,7 +57,7 @@ Keep related mission fixes in one pull request so production deploys once. Push 
 
 ## Follow-through Phase 3 (PR 455) status
 
-As of Dec 29, 2026, the eight round-1 review defects are fixed in commit `9522f7b`, and each fix has a new test in `lib/followups/phase3.test.ts`. The fixes have not been verified by an independent run yet, so do this before merging:
+As of Dec 29, 2026, the eight round-1 review defects are fixed in commit `9522f7b`, and a later review-fix pass closed the sent-approval close, past-calendar close, rejected/expired chaser, channel-reply hook, chase-schedule recovery, retry columns, and stage labels. Leave the merge to the owner. Before merging:
 
 1. Apply migrations through `0087` on a scratch Postgres database and run `pnpm check`, `pnpm exec tsc --noEmit`, and the followups, missions, meetings, voice, decisions, channels and composio unit suites with `POSTGRES_URL` set.
 2. Probe the database for the defects that were fixed:

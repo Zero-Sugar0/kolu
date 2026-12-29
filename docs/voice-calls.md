@@ -108,7 +108,7 @@ After a completed call with conversation, the shared follow-up pipeline runs eve
 
 ## Retries and voicemail
 
-Outbound retries are off until the owner turns them on. When they are on, an unanswered, busy, or failed outbound call is retried with the original brief, including `mustSay` and `mustCollect`. The per-callee daily cap schedules the next try for the next day instead of dropping it. After the retry limit, Yed creates an owner callback task with the brief and history.
+Outbound retries are off until the owner turns them on. When they are on, an unanswered, busy, or failed outbound call is retried with the original brief, including `mustSay` and `mustCollect`. Each retry stores `VoiceCall.retryCount` and `retryOfId`. The per-callee daily cap schedules the next try for the next day instead of dropping it. After the retry limit, Yed creates an owner callback task with the brief and history.
 
 Outbound calls request Twilio answering-machine detection with `MachineDetection=DetectMessageEnd`, `AsyncAmd=true`, and `AsyncAmdStatusCallback` at `/api/voice/amd`. A machine answer is marked voicemail and is not treated as a conversation. The owner can hang up and draft a written follow-up, or leave a short scripted message.
 

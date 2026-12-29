@@ -4,6 +4,8 @@ import {
   gmailReplyQuery,
   mailboxMessages,
   messagesHaveReplySince,
+  providerMessageIdFromNote,
+  threadIdFromResult,
 } from "@/lib/followups/reply-rules";
 
 describe("mailbox reply rules", () => {
@@ -67,5 +69,17 @@ describe("mailbox reply rules", () => {
     };
     assert.equal(mailboxMessages(result).length, 1);
     assert.equal(messagesHaveReplySince(result, since), true);
+  });
+
+  it("reads a stored provider message id and thread id", () => {
+    assert.equal(
+      providerMessageIdFromNote("Sent. Provider message id: abc123."),
+      "abc123"
+    );
+    assert.equal(threadIdFromResult({ data: { threadId: "thr_1" } }), "thr_1");
+    assert.equal(
+      threadIdFromResult({ data: { conversationId: "conv_1" } }),
+      "conv_1"
+    );
   });
 });
