@@ -19,6 +19,7 @@ When a feature changes, update the matching page in the same pull request. See [
 | [Mission reliability](missions-reliability.md) | Where to start after the mission audit, what was fixed, and how it works |
 | [Mission QA suite](reach/mission-audit/README.md) | Manual mission tests; outside runtime skills |
 | [Developer handoff](developer-handoff.md) | Current mission work, how to continue, and the pull request workflow |
+| [Changes on 29–30 December 2026](changes-2026-12-29-30.md) | Hosting, memory, Workbook, agent safety, and the open items from that batch |
 | [Events](events.md) | Composio triggers, queue, durable event turns |
 | [Memory](memory.md) | Memory files, business memory, knowledge base |
 | [Workbook](workbook.md) | Owner tasks, plans, calendar, answers, and autopilot |

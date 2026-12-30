@@ -255,7 +255,7 @@ Channel, voice, meeting, and Polar setup live in the operator docs linked from [
 
 ## Documentation
 
-The [documentation index](docs/README.md) lists current guides, operator runbooks, and historical plans.
+The [documentation index](docs/README.md) lists current guides, operator runbooks, and historical plans. The 29–30 December 2026 batch is summarized in [docs/changes-2026-12-29-30.md](docs/changes-2026-12-29-30.md).
 
 When you add or change a feature, update the matching doc in the same change. See [CONTRIBUTING.md](CONTRIBUTING.md).
 
