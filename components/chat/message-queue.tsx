@@ -5,8 +5,8 @@ import { useCallback } from "react";
 import type { Attachment, ChatMessage } from "@/lib/types";
 import { CrossSmallIcon, PencilEditIcon } from "./icons";
 
-// A message held while the agent is answering. It is sent when the reply ends,
-// or straight away when the person chooses Send now.
+// A message held while the agent is answering. It is sent when the reply ends.
+// Send now moves it to the front of that queue.
 export type QueuedMessage = {
   attachments: Attachment[];
   id: string;

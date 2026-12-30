@@ -3,11 +3,6 @@ export type ThreadQueueItem = {
   text: string;
 };
 
-export type ThreadSplit = {
-  messageId: string;
-  partCount: number;
-};
-
 export type ThreadRow<TMessage> =
   | { kind: "message"; message: TMessage }
   | { kind: "queue"; item: ThreadQueueItem }
@@ -23,43 +18,20 @@ type MessageLike = {
   role?: string;
 };
 
-// Queued or steered messages sit in the thread as soon as they are sent. The
-// assistant reply that was already running keeps its earlier parts above them,
-// and later parts render in a continuation bubble below.
+// A message sent while a reply is running waits for that reply to finish. It is
+// drawn in the thread under the reply that is still running, and it is sent once
+// as its own turn afterwards. The running reply is not split, and the queued
+// text is not injected into that turn.
 export function threadRows<TMessage extends MessageLike>(
   messages: readonly TMessage[],
-  queue: readonly ThreadQueueItem[],
-  split: ThreadSplit | null
+  queue: readonly ThreadQueueItem[]
 ): ThreadRow<TMessage>[] {
-  if (queue.length === 0 || !split) {
-    return messages.map((message) => ({ kind: "message", message }));
-  }
-
-  const rows: ThreadRow<TMessage>[] = [];
-  for (const message of messages) {
-    if (message.id !== split.messageId) {
-      rows.push({ kind: "message", message });
-      continue;
-    }
-    const parts = Array.isArray(message.parts) ? message.parts : [];
-    rows.push({
-      kind: "message",
-      message: { ...message, parts: parts.slice(0, split.partCount) },
-    });
-    for (const item of queue) {
-      rows.push({ item, kind: "queue" });
-    }
-    const later = parts.slice(split.partCount);
-    if (later.length > 0) {
-      rows.push({ kind: "continuation", message, parts: later });
-    }
-  }
-
-  const splitShown = messages.some((message) => message.id === split.messageId);
-  if (!splitShown) {
-    for (const item of queue) {
-      rows.push({ item, kind: "queue" });
-    }
+  const rows: ThreadRow<TMessage>[] = messages.map((message) => ({
+    kind: "message",
+    message,
+  }));
+  for (const item of queue) {
+    rows.push({ item, kind: "queue" });
   }
   return rows;
 }

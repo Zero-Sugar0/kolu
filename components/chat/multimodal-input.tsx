@@ -47,8 +47,8 @@ import {
 } from "@/lib/ai/models";
 import { viewerCanUseModel } from "@/lib/billing/access-rules";
 import { creditMultiplierLabel } from "@/lib/billing/credit-rules";
-import { drainLeftoverSteers, sendSteer } from "@/lib/chat/steer-client";
-import type { ThreadQueueItem, ThreadSplit } from "@/lib/chat/thread-queue";
+import { drainLeftoverSteers } from "@/lib/chat/steer-client";
+import type { ThreadQueueItem } from "@/lib/chat/thread-queue";
 import type { Attachment, ChatMessage } from "@/lib/types";
 import { cn, generateUUID } from "@/lib/utils";
 import {
@@ -90,7 +90,6 @@ function PureMultimodalInput({
   messages,
   setMessages,
   setThreadQueue,
-  setThreadSplit,
   sendMessage,
   className,
   selectedVisibilityType,
@@ -110,7 +109,6 @@ function PureMultimodalInput({
   messages: UIMessage[];
   setMessages: UseChatHelpers<ChatMessage>["setMessages"];
   setThreadQueue: Dispatch<SetStateAction<ThreadQueueItem[]>>;
-  setThreadSplit: Dispatch<SetStateAction<ThreadSplit | null>>;
   sendMessage:
     | UseChatHelpers<ChatMessage>["sendMessage"]
     | (() => Promise<void>);
@@ -243,23 +241,22 @@ function PureMultimodalInput({
     [chatId, resolvedTheme, router, setInput, setMessages, setTheme]
   );
 
-  // While the agent answers, a new message waits in the queue above the input. It
-  // is sent when the reply ends, or at once when the person chooses Send now.
+  // While the agent answers, a new message waits in the queue above the input.
+  // It is sent once, as its own turn, when the reply ends.
   const busy = status === "submitted" || status === "streaming";
   const [queue, setQueue] = useState<QueuedMessage[]>([]);
   const queueRef = useRef(queue);
   queueRef.current = queue;
-  const steersSentRef = useRef(0);
   const firingRef = useRef(false);
+  const wasBusyRef = useRef(false);
 
   // A new chat starts with an empty queue.
   // biome-ignore lint/correctness/useExhaustiveDependencies: chatId is the trigger
   useEffect(() => {
     setQueue([]);
     setThreadQueue([]);
-    setThreadSplit(null);
-    steersSentRef.current = 0;
-  }, [chatId, setThreadQueue, setThreadSplit]);
+    wasBusyRef.current = false;
+  }, [chatId, setThreadQueue]);
 
   const submitForm = useCallback(() => {
     window.history.pushState(
@@ -292,19 +289,6 @@ function PureMultimodalInput({
         ...current,
         { id: queued.id, text: queued.text },
       ]);
-      setThreadSplit((current) => {
-        if (current) {
-          return current;
-        }
-        const last = messages.at(-1);
-        if (last?.role !== "assistant") {
-          return current;
-        }
-        return {
-          messageId: last.id,
-          partCount: last.parts?.length ?? 0,
-        };
-      });
     } else {
       sendMessage({ parts, role: "user" });
     }
@@ -325,42 +309,32 @@ function PureMultimodalInput({
     setAttachments,
     setLocalStorageInput,
     setThreadQueue,
-    setThreadSplit,
     width,
     chatId,
-    messages,
   ]);
 
-  // Sends a queued message now. While the reply runs, it is handed to the reply;
-  // if that fails, it goes back to the front of the queue.
+  // A queued message waits for the reply that is running. Send now moves it to
+  // the front so it is the next turn, and does not inject it into this reply.
   const sendQueuedNow = useCallback(
-    async (item: QueuedMessage) => {
-      setQueue((current) => current.filter((entry) => entry.id !== item.id));
+    (item: QueuedMessage) => {
       if (!busy) {
+        setQueue((current) => current.filter((entry) => entry.id !== item.id));
+        setThreadQueue((current) =>
+          current.filter((entry) => entry.id !== item.id)
+        );
         sendMessage({ parts: item.parts, role: "user" });
         return;
       }
-      steersSentRef.current += 1;
-      const id = await sendSteer(chatId, item.text);
-      if (!id) {
-        steersSentRef.current -= 1;
-        setQueue((current) => [item, ...current]);
-        toast.error(
-          "That message could not be sent now. It is back in the queue."
-        );
-        return;
-      }
-      // The thread already shows this message. The reply takes it in at its
-      // next step, and later assistant parts render below it.
-      setThreadQueue((current) =>
-        current.some((entry) => entry.id === item.id)
-          ? current.map((entry) =>
-              entry.id === item.id ? { id, text: item.text } : entry
-            )
-          : [...current, { id, text: item.text }]
-      );
+      setQueue((current) => [
+        item,
+        ...current.filter((entry) => entry.id !== item.id),
+      ]);
+      setThreadQueue((current) => [
+        { id: item.id, text: item.text },
+        ...current.filter((entry) => entry.id !== item.id),
+      ]);
     },
-    [busy, chatId, sendMessage, setThreadQueue]
+    [busy, sendMessage, setThreadQueue]
   );
 
   const editQueued = useCallback(
@@ -389,7 +363,10 @@ function PureMultimodalInput({
   // When a reply ends: first any message the reply did not reach, then the next
   // queued message. One at a time, so each reply answers its own message.
   useEffect(() => {
-    if (busy || (status !== "ready" && status !== "error")) {
+    const finished =
+      wasBusyRef.current && !busy && (status === "ready" || status === "error");
+    wasBusyRef.current = busy;
+    if (!finished) {
       return;
     }
     if (firingRef.current) {
@@ -398,46 +375,37 @@ function PureMultimodalInput({
     firingRef.current = true;
     (async () => {
       try {
-        if (steersSentRef.current > 0) {
-          steersSentRef.current = 0;
-          const leftover = await drainLeftoverSteers(chatId);
-          if (leftover) {
-            // Replace the shown copies with one message, sent as the next turn.
-            setMessages((current) =>
-              current.filter((entry) => !leftover.ids.includes(entry.id))
-            );
-            sendMessage({
-              parts: [{ text: leftover.text, type: "text" }],
-              role: "user",
-            });
-            return;
-          }
+        const leftover = await drainLeftoverSteers(chatId);
+        if (leftover) {
+          // A steer left from an earlier reply is sent once as the next turn.
+          // It is not also kept in the local queue.
+          setQueue((current) =>
+            current.filter((entry) => entry.text !== leftover.text)
+          );
+          setThreadQueue((current) =>
+            current.filter((entry) => entry.text !== leftover.text)
+          );
+          sendMessage({
+            parts: [{ text: leftover.text, type: "text" }],
+            role: "user",
+          });
+          return;
         }
         const [next, ...rest] = queueRef.current;
         if (next) {
+          sendMessage({ parts: next.parts, role: "user" });
           setQueue(rest);
           setThreadQueue((current) =>
             current.filter((entry) => entry.id !== next.id)
           );
-          setThreadSplit(null);
-          sendMessage({ parts: next.parts, role: "user" });
         } else {
           setThreadQueue([]);
-          setThreadSplit(null);
         }
       } finally {
         firingRef.current = false;
       }
     })();
-  }, [
-    busy,
-    status,
-    chatId,
-    sendMessage,
-    setMessages,
-    setThreadQueue,
-    setThreadSplit,
-  ]);
+  }, [busy, status, chatId, sendMessage, setThreadQueue]);
 
   const uploadFile = useCallback(async (file: File) => {
     const formData = new FormData();

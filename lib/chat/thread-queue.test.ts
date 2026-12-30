@@ -16,8 +16,7 @@ describe("threadRows", () => {
           role: "assistant",
         },
       ],
-      [{ id: "queued-1", text: "Also check Friday." }],
-      { messageId: "asst-1", partCount: 1 }
+      [{ id: "queued-1", text: "Also check Friday." }]
     );
 
     assert.deepEqual(
@@ -30,7 +29,7 @@ describe("threadRows", () => {
         }
         return `${row.message.role}:${row.message.parts?.length ?? 0}`;
       }),
-      ["user:1", "assistant:1", "queue:Also check Friday.", "continuation:1"]
+      ["user:1", "assistant:2", "queue:Also check Friday."]
     );
   });
 });

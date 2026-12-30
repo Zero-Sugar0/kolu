@@ -79,7 +79,6 @@ import {
   listMemoryFiles,
 } from "@/lib/business/memory-files";
 import { getUserTimeZone, setUserTimeZone } from "@/lib/business/store";
-import { takeSteers } from "@/lib/chat/steer";
 import { claimChatTurn, releaseChatTurn } from "@/lib/chat/turn-lock";
 import { isProductionEnvironment } from "@/lib/constants";
 import {
@@ -906,28 +905,14 @@ export async function POST(request: Request) {
                 periodStart: reservation.periodStart,
               };
             }
-            // Messages the person sent during this reply join the conversation
-            // here, at the start of the next model step.
-            const steered = await takeSteers({
-              chatId: id,
-              userId: session.user.id,
-            });
-            const stepMessages =
-              steered.length > 0
-                ? [
-                    ...step.messages,
-                    ...steered.map((row) => ({
-                      content: [{ text: row.text, type: "text" as const }],
-                      role: "user" as const,
-                    })),
-                  ]
-                : step.messages;
+            // A message sent during this reply waits and is answered as the
+            // next turn. It is not injected into this reply.
             return {
               ...(supportsTools
                 ? poolPrepareStep(tools)(step)
                 : { activeTools: [] }),
               messages: await withLatestScreenshot(
-                stepMessages,
+                step.messages,
                 session.user.id
               ),
             };
