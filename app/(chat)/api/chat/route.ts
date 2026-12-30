@@ -24,7 +24,10 @@ import {
   type ChatToolContext,
   rememberPreloadedSkill,
 } from "@/lib/ai/chat-tools";
-import { compactDroppedHistory } from "@/lib/ai/cross-channel";
+import {
+  compactDroppedHistory,
+  renderCrossChannelContext,
+} from "@/lib/ai/cross-channel";
 import { maxMessagesPerHour } from "@/lib/ai/entitlements";
 import { generateTitleFromUserMessage } from "@/lib/ai/generate-title";
 import { withToolFinderFor } from "@/lib/ai/guest-tools";
@@ -50,6 +53,7 @@ import {
 } from "@/lib/ai/prompts";
 import { getLanguageModel } from "@/lib/ai/providers";
 import { mergeQuestionnaireAnswers } from "@/lib/ai/questionnaire-persist";
+import { loadRecentWork } from "@/lib/ai/recent-work";
 import { isApprovalExpired } from "@/lib/ai/tool-approvals";
 import { poolPrepareStep, toolHintsPrompt } from "@/lib/ai/tool-pool";
 import { repairInvalidToolInput } from "@/lib/ai/tool-repair";
@@ -72,6 +76,7 @@ import {
 } from "@/lib/business/memory-files";
 import { getUserTimeZone, setUserTimeZone } from "@/lib/business/store";
 import { takeSteers } from "@/lib/chat/steer";
+import { claimChatTurn, releaseChatTurn } from "@/lib/chat/turn-lock";
 import { isProductionEnvironment } from "@/lib/constants";
 import {
   createStreamId,
@@ -143,9 +148,15 @@ export async function POST(request: Request) {
     return new YedError("bad_request:api").toResponse();
   }
 
+  let claimedTurn = false;
+  let durableStarted = false;
+  let turnId = "";
+  let chatIdForLock = "";
+
   try {
     const { id, message, messages, selectedChatModel, selectedVisibilityType } =
       requestBody;
+    chatIdForLock = id;
 
     const [botIdResult, session] = await Promise.all([
       checkBotId().catch(() => null),
@@ -201,6 +212,7 @@ export async function POST(request: Request) {
     }
 
     const isToolApprovalFlow = Boolean(messages);
+    turnId = generateUUID();
 
     const chat = await getChatById({ id });
     let messagesFromDb: DBMessage[] = [];
@@ -220,6 +232,17 @@ export async function POST(request: Request) {
       });
       titlePromise = generateTitleFromUserMessage({ message });
     }
+
+    if (!(await claimChatTurn({ chatId: id, turnId }))) {
+      return Response.json(
+        {
+          error:
+            "This chat already has a reply in progress. Wait for it to finish.",
+        },
+        { status: 409 }
+      );
+    }
+    claimedTurn = true;
 
     if (message?.role === "user") {
       // Proactive results go to the chat the user last wrote in.
@@ -485,11 +508,16 @@ export async function POST(request: Request) {
         throw new Error("Hint-only tools cannot run.");
       });
       const contextParts = await loadAgentContextParts(session.user.id);
+      const recentWork = await loadRecentWork(session.user.id);
       const instructions = withContinuationInstruction(
         await withRoutedSkill(
           systemPrompt({
             agentContext: contextParts.stable,
-            currentTime: [contextParts.currentTime, compactedHistory]
+            currentTime: [
+              contextParts.currentTime,
+              compactedHistory,
+              renderCrossChannelContext({ memoryFiles, recent: recentWork }),
+            ]
               .filter(Boolean)
               .join("\n\n"),
             hasAppsTools: Object.keys(appsForPrompt).length > 0,
@@ -512,6 +540,7 @@ export async function POST(request: Request) {
       await rememberPreloadedSkill(session.user.id, id, instructions);
       durableContext.instructions = instructions;
 
+      durableStarted = true;
       const run = await start(durableChatTurn, [
         {
           assistantMessageId: durableMessageId,
@@ -521,6 +550,7 @@ export async function POST(request: Request) {
           maxSteps: durableChatMaxSteps(),
           messages: modelMessages,
           modelName: modelConfig?.name ?? chatModel,
+          turnId,
         },
       ]);
 
@@ -991,6 +1021,7 @@ export async function POST(request: Request) {
             });
           })
         );
+        await releaseChatTurn({ chatId: id, turnId });
       },
       onError: (error) => {
         const errorDetails = error as Record<string, unknown> | undefined;
@@ -1036,6 +1067,11 @@ export async function POST(request: Request) {
       stream,
     });
   } catch (error) {
+    if (claimedTurn && !durableStarted && chatIdForLock && turnId) {
+      await releaseChatTurn({ chatId: chatIdForLock, turnId }).catch(
+        () => undefined
+      );
+    }
     const vercelId = request.headers.get("x-vercel-id");
 
     if (error instanceof YedError) {

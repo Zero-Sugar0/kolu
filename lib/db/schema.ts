@@ -124,6 +124,10 @@ export const user = pgTable(
 export type User = InferSelectModel<typeof user>;
 
 export const chat = pgTable("Chat", {
+  // One in-flight turn per chat. A second POST is refused until this clears
+  // or the claim goes stale.
+  activeTurnId: varchar("activeTurnId", { length: 80 }),
+  activeTurnStartedAt: timestamp("activeTurnStartedAt", { withTimezone: true }),
   createdAt: timestamp("createdAt").notNull(),
   id: uuid("id").primaryKey().notNull().defaultRandom(),
   title: text("title").notNull(),

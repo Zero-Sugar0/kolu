@@ -198,6 +198,7 @@ type DurableReplyArgs = {
   failureText?: string;
   runId: string;
   status: "completed" | "failed" | "interrupted";
+  turnId?: string;
 };
 
 export async function persistDurableReplyStep(
@@ -278,6 +279,10 @@ export async function persistDurableReply(
       runId: args.runId,
       status: args.status,
     });
+    if (args.turnId) {
+      const { releaseChatTurn } = await import("@/lib/chat/turn-lock");
+      await releaseChatTurn({ chatId: args.chatId, turnId: args.turnId });
+    }
     return;
   }
 
@@ -304,4 +309,8 @@ export async function persistDurableReply(
       role: "assistant",
     },
   });
+  if (args.turnId) {
+    const { releaseChatTurn } = await import("@/lib/chat/turn-lock");
+    await releaseChatTurn({ chatId: args.chatId, turnId: args.turnId });
+  }
 }

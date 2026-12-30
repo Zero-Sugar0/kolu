@@ -60,7 +60,7 @@ Voice and meetings also expose `knowledgeSearch`. The in-meeting agent can also 
 
 ## Cross-channel context
 
-[`lib/ai/cross-channel.ts`](../lib/ai/cross-channel.ts) keeps 80 channel history messages, compacts dropped history, and adds recent summaries so web chat and channels share context. The memory policy is injected once, from the shared agent context.
+[`lib/ai/cross-channel.ts`](../lib/ai/cross-channel.ts) keeps 80 channel history messages, including tool results, and loads recent work from the owner's chats so web chat and channels share context. The memory policy is injected once, from the shared agent context.
 
 ## Prompt placement
 

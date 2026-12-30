@@ -47,6 +47,7 @@ export type DurableChatInput = {
   assistantMessageId: string;
   context: ChatToolContext;
   instructions: string;
+  turnId?: string;
   manifest: ToolManifestEntry[];
   maxSteps: number;
   messages: ModelMessage[];
@@ -157,5 +158,6 @@ export async function durableChatTurn(input: DurableChatInput) {
     messageId: input.assistantMessageId,
     runId: workflowRunId,
     status,
+    turnId: input.turnId,
   });
 }

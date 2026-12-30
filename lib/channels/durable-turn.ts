@@ -29,6 +29,7 @@ export type ChannelTurnInput = {
   chatId: string;
   instructions: string;
   messages: ModelMessage[];
+  turnId?: string;
   userId: string;
 };
 
@@ -91,12 +92,25 @@ export async function runDurableChannelTurn(
       maxSteps: durableChatMaxSteps(),
       messages: input.messages,
       modelName: unattendedModelId(),
+      turnId: input.turnId,
     },
   ]);
   // Nothing reads the run's stream here, so drain it. Otherwise an unread
   // stream could hold the run back.
   run.readable.pipeTo(new WritableStream()).catch(() => undefined);
-  await run.returnValue;
+  const finished = await Promise.race([
+    run.returnValue.then(() => true),
+    new Promise<false>((resolve) => {
+      setTimeout(() => resolve(false), 45_000);
+    }),
+  ]);
+  if (!finished) {
+    return {
+      files: [],
+      reply:
+        "This is still running. If it needs your approval, open the same chat on the web and use the Allow card.",
+    };
+  }
 
   const [saved] = await db
     .select()
@@ -128,6 +142,19 @@ export async function runDurableChannelTurn(
       name: nameOf(part, pathname),
       pathname,
     });
+  }
+
+  const waitingForApproval = parts.some(
+    (part) =>
+      part.type === "tool-approval-request" ||
+      (typeof part.type === "string" && part.type.includes("approval"))
+  );
+  if (waitingForApproval) {
+    return {
+      files,
+      reply:
+        "This action is waiting for your approval. Open the same chat on the web and use the Allow card.",
+    };
   }
 
   return { files, reply: text || NO_UPDATE_REPLY };

@@ -28,6 +28,7 @@ Durable chat is on unless `DURABLE_CHAT=0`.
 - On an approval or questionnaire continuation, the chat route appends [`continuationPrompt`](../lib/ai/prompts.ts) to the system instructions for both the durable workflow and the inline path. The model is told the user just answered, to continue from the new tool result or answer, and not to restate the previous status message or earlier reply.
 - The browser reconnects with the workflow run id header `x-workflow-run-id`.
 - Stop cancels the server run.
+- One chat runs one turn at a time. A second POST while a turn is in flight gets HTTP 409. The claim clears when the reply is saved, or after ten minutes if a run dies.
 
 Known limit: department (`delegate`) work runs inside one parent step, so a long sub-agent task can hit that step's time limit. Title and some status updates are not resent on reconnect.
 
