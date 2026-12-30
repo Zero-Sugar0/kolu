@@ -2,6 +2,7 @@
 
 import { useCallback, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { dashboardFromToolOutput } from "@/lib/dashboard/output";
 import type { DashboardData, DashboardRange } from "@/lib/dashboard/types";
 import { DashboardCard } from "./dashboard-view";
 
@@ -44,7 +45,11 @@ export function DashboardRefreshable({
       if (!response.ok) {
         throw new Error("The dashboard could not be refreshed.");
       }
-      setData((await response.json()) as DashboardData);
+      const next = dashboardFromToolOutput(await response.json());
+      if (!next) {
+        throw new Error("The dashboard could not be refreshed.");
+      }
+      setData(next);
     } catch (cause) {
       setError(
         cause instanceof Error

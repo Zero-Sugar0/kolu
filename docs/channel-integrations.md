@@ -29,7 +29,7 @@ https://YOUR_DOMAIN/api/webhooks/telegram
 
 The webhook is configured with `allowed_updates: ["message"]` and the secret token. Refresh channel status; it should show the webhook URL matching the expected URL and no recent delivery error.
 
-Then open a private chat with the bot, press **Start**, and send the generated command exactly as shown, for example `/link A1B2C3D4E5F6`.
+Then open a private chat with the bot, press **Start**, and send the generated command exactly as shown, for example `/link A1B2C3D4E5F6`. Telegram delivers `/start` and `/link` as bot commands, including the deep-link form `/start CODE`. Yed answers those commands in a private chat with the same pairing or linking reply as a plain `Hi`. In a group, slash commands from people who are not already linked stay ignored.
 
 ## Slack
 
@@ -52,8 +52,8 @@ The Settings page can verify that the bot token works with Slack's `auth.test` A
 ## Expected behavior
 
 1. Yed Settings generates a provider-specific code that expires after 10 minutes and can only be used once.
-2. The user sends the code to the bot in a private conversation.
+2. The user sends the code to the bot in a private conversation. On Telegram that command is `/link CODE` or `/start CODE`. A first `/start` or other private slash command from an unlinked user gets the pairing instructions.
 3. Yed replies with either a successful link confirmation or a specific invalid/expired/already-linked/rate-limited message.
 4. The linked conversation appears under **Connected conversations** in Yed Settings.
 
-If the bot gives no reply at all, check the deployment's function logs for `[slack-webhook]`, `[telegram-webhook]`, and `[channels]`. If the webhook route is never reached, the problem is provider configuration or URL delivery. If `[channels] inbound message` appears, delivery works and the remaining failure is in Yed's handler or database path.
+If the bot gives no reply at all, check the deployment's function logs for `[slack-webhook]`, `[telegram-webhook]`, and `[channels]`. If the webhook route is never reached, the problem is provider configuration or URL delivery. A private Telegram `/start` or `/link` that logs `[channels] slash command received` and then stays silent is a handler bug, not a webhook URL problem. If `[channels] inbound message` appears, delivery works and the remaining failure is in Yed's handler or database path.

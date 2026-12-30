@@ -1,3 +1,4 @@
+// biome-ignore-all lint/performance/noJsxPropsBind: handlers are inline on purpose in these short lists; each row re-renders cheaply.
 "use client";
 
 import { useRouter } from "next/navigation";
@@ -35,6 +36,7 @@ export function AutopilotGoals({
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [goalError, setGoalError] = useState<string | null>(null);
   const [runNote, setRunNote] = useState<Record<string, string>>({});
   const [kind, setKind] = useState<AutopilotKind>("leads");
   const [name, setName] = useState("");
@@ -167,12 +169,72 @@ export function AutopilotGoals({
   const setStatus = useCallback(
     async (id: string, status: "active" | "paused" | "stopped") => {
       setBusy(true);
-      await fetch(`/api/autopilot/${id}`, {
+      setGoalError(null);
+      const response = await fetch(`/api/autopilot/${id}`, {
         body: JSON.stringify({ status }),
         headers: { "Content-Type": "application/json" },
         method: "PATCH",
       });
       setBusy(false);
+      if (!response.ok) {
+        const body = (await response.json().catch(() => null)) as {
+          error?: string;
+        } | null;
+        setGoalError(body?.error ?? "The goal could not be updated.");
+        return;
+      }
+      router.refresh();
+    },
+    [router]
+  );
+
+  const saveGoal = useCallback(
+    async (
+      id: string,
+      patch: {
+        budgetDollars: number;
+        deadline: string | null;
+        goal: string;
+        name: string;
+        target: number;
+      }
+    ) => {
+      setBusy(true);
+      setGoalError(null);
+      const response = await fetch(`/api/autopilot/${id}`, {
+        body: JSON.stringify(patch),
+        headers: { "Content-Type": "application/json" },
+        method: "PATCH",
+      });
+      setBusy(false);
+      if (!response.ok) {
+        const body = (await response.json().catch(() => null)) as {
+          error?: string;
+        } | null;
+        setGoalError(body?.error ?? "The goal could not be saved.");
+        return false;
+      }
+      router.refresh();
+      return true;
+    },
+    [router]
+  );
+
+  const removeGoal = useCallback(
+    async (id: string) => {
+      setBusy(true);
+      setGoalError(null);
+      const response = await fetch(`/api/autopilot/${id}`, {
+        method: "DELETE",
+      });
+      setBusy(false);
+      if (!response.ok) {
+        const body = (await response.json().catch(() => null)) as {
+          error?: string;
+        } | null;
+        setGoalError(body?.error ?? "The goal could not be deleted.");
+        return;
+      }
       router.refresh();
     },
     [router]
@@ -390,6 +452,13 @@ export function AutopilotGoals({
               <AutopilotLeads autopilotId={item.id} />
             </div>
           )}
+          <GoalEditor
+            busy={busy}
+            error={goalError}
+            item={item}
+            onDelete={() => removeGoal(item.id)}
+            onSave={(patch) => saveGoal(item.id, patch)}
+          />
           <div className="flex min-w-0 flex-wrap items-center gap-2">
             <Button
               data-id={item.id}
@@ -447,5 +516,162 @@ export function AutopilotGoals({
         </div>
       ))}
     </div>
+  );
+}
+
+function GoalEditor({
+  busy,
+  error,
+  item,
+  onDelete,
+  onSave,
+}: {
+  busy: boolean;
+  error: string | null;
+  item: AutopilotStatus;
+  onDelete: () => Promise<void>;
+  onSave: (patch: {
+    budgetDollars: number;
+    deadline: string | null;
+    goal: string;
+    name: string;
+    target: number;
+  }) => Promise<boolean>;
+}) {
+  const [editing, setEditing] = useState(false);
+  const [name, setName] = useState(item.name);
+  const [goal, setGoal] = useState(item.goal);
+  const [target, setTarget] = useState(String(item.target));
+  const [budget, setBudget] = useState(String(item.budgetCents / 100));
+  const [deadline, setDeadline] = useState("");
+
+  if (!editing) {
+    return (
+      <>
+        <Button
+          disabled={busy}
+          onClick={() => setEditing(true)}
+          size="sm"
+          type="button"
+          variant="outline"
+        >
+          Edit
+        </Button>
+        <Button
+          disabled={busy}
+          onClick={() => {
+            onDelete().catch(() => undefined);
+          }}
+          size="sm"
+          type="button"
+          variant="ghost"
+        >
+          Delete
+        </Button>
+      </>
+    );
+  }
+
+  return (
+    <form
+      className="flex w-full min-w-0 flex-col gap-2 rounded-xl border bg-card p-3"
+      onSubmit={(event) => {
+        event.preventDefault();
+        onSave({
+          budgetDollars: Number(budget),
+          deadline: deadline || null,
+          goal: goal.trim(),
+          name: name.trim(),
+          target: Number(target),
+        }).then((saved) => {
+          if (saved) {
+            setEditing(false);
+          }
+        });
+      }}
+    >
+      <label
+        className="flex min-w-0 flex-col gap-1 text-xs"
+        htmlFor="autopilot-edit-name"
+      >
+        <span className="text-muted-foreground">Name</span>
+        <Input
+          aria-label="Edit goal name"
+          id="autopilot-edit-name"
+          onChange={(event) => setName(event.target.value)}
+          value={name}
+        />
+      </label>
+      <label
+        className="flex min-w-0 flex-col gap-1 text-xs"
+        htmlFor="autopilot-edit-goal"
+      >
+        <span className="text-muted-foreground">Goal</span>
+        <textarea
+          aria-label="Edit goal"
+          className="min-h-16 min-w-0 rounded-md border bg-background px-2 py-1.5 text-sm"
+          id="autopilot-edit-goal"
+          onChange={(event) => setGoal(event.target.value)}
+          value={goal}
+        />
+      </label>
+      <div className="grid gap-2 sm:grid-cols-3">
+        <label
+          className="flex min-w-0 flex-col gap-1 text-xs"
+          htmlFor="autopilot-edit-target"
+        >
+          <span className="text-muted-foreground">Target</span>
+          <Input
+            aria-label="Edit target"
+            id="autopilot-edit-target"
+            onChange={(event) => setTarget(event.target.value)}
+            type="number"
+            value={target}
+          />
+        </label>
+        <label
+          className="flex min-w-0 flex-col gap-1 text-xs"
+          htmlFor="autopilot-edit-budget"
+        >
+          <span className="text-muted-foreground">Budget (dollars)</span>
+          <Input
+            aria-label="Edit budget"
+            id="autopilot-edit-budget"
+            onChange={(event) => setBudget(event.target.value)}
+            type="number"
+            value={budget}
+          />
+        </label>
+        <label
+          className="flex min-w-0 flex-col gap-1 text-xs"
+          htmlFor="autopilot-edit-deadline"
+        >
+          <span className="text-muted-foreground">Deadline</span>
+          <Input
+            aria-label="Edit deadline"
+            id="autopilot-edit-deadline"
+            onChange={(event) => setDeadline(event.target.value)}
+            type="date"
+            value={deadline}
+          />
+        </label>
+      </div>
+      {error ? (
+        <p className="text-rose-700 text-xs dark:text-rose-400">{error}</p>
+      ) : null}
+      <div className="flex gap-2">
+        <Button disabled={busy} size="sm" type="submit">
+          Save
+        </Button>
+        <Button
+          onClick={() => setEditing(false)}
+          size="sm"
+          type="button"
+          variant="outline"
+        >
+          Cancel
+        </Button>
+      </div>
+    </form>
   );
 }

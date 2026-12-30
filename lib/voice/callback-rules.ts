@@ -45,6 +45,8 @@ export const callbackPayloadSchema = z.object({
     purpose: z.string().min(1).max(300),
   }),
   numberId: z.string().min(1),
+  retryCount: z.number().int().min(0).max(MAX_NO_ANSWER_TRIES).optional(),
+  retryOfId: z.string().uuid().optional(),
   to: z.string().regex(E164_PATTERN),
 });
 
@@ -64,9 +66,32 @@ export function callbackBrief(purpose: string, callbackTries = 0) {
   return {
     callbackTries,
     endWhen: "",
-    mustCollect: [],
-    mustNotSay: [],
-    mustSay: [],
+    mustCollect: [] as string[],
+    mustNotSay: [] as string[],
+    mustSay: [] as string[],
     purpose: purpose.slice(0, 300),
+  };
+}
+
+export function preserveCallbackBrief(
+  brief: {
+    appSlugs?: string[];
+    callbackTries?: number;
+    endWhen?: string;
+    mustCollect?: string[];
+    mustNotSay?: string[];
+    mustSay?: string[];
+    purpose: string;
+  },
+  callbackTries = 0
+) {
+  return {
+    appSlugs: brief.appSlugs,
+    callbackTries,
+    endWhen: brief.endWhen ?? "",
+    mustCollect: brief.mustCollect ?? [],
+    mustNotSay: brief.mustNotSay ?? [],
+    mustSay: brief.mustSay ?? [],
+    purpose: brief.purpose.slice(0, 300),
   };
 }

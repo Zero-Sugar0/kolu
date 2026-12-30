@@ -1,3 +1,4 @@
+// biome-ignore-all lint/performance/noJsxPropsBind: handlers are inline on purpose in these short lists; each row re-renders cheaply.
 "use client";
 
 import { useRouter } from "next/navigation";
@@ -34,15 +35,21 @@ export type KnowledgeProposal = {
 export function KnowledgePanel({
   entries,
   proposals,
+  query = "",
 }: {
   entries: KnowledgeRow[];
   proposals: KnowledgeProposal[];
+  query?: string;
 }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [title, setTitle] = useState("");
   const [content, setContent] = useState("");
   const [tags, setTags] = useState("");
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editTitle, setEditTitle] = useState("");
+  const [editContent, setEditContent] = useState("");
+  const [editTags, setEditTags] = useState("");
 
   const decide = useCallback(
     (approvalId: string, decision: "approved" | "rejected") => {
@@ -117,6 +124,42 @@ export function KnowledgePanel({
     },
     []
   );
+
+  const startEdit = useCallback((entry: KnowledgeRow) => {
+    setEditingId(entry.id);
+    setEditTitle(entry.title);
+    setEditContent(entry.content);
+    setEditTags(entry.tags.join(", "));
+  }, []);
+
+  const saveEdit = useCallback(() => {
+    if (!editingId) {
+      return;
+    }
+    startTransition(async () => {
+      const response = await fetch(`/api/knowledge/${editingId}`, {
+        body: JSON.stringify({
+          content: editContent,
+          tags: editTags
+            .split(",")
+            .map((tag) => tag.trim())
+            .filter(Boolean),
+          title: editTitle,
+        }),
+        headers: { "Content-Type": "application/json" },
+        method: "PATCH",
+      });
+      if (!response.ok) {
+        const body = (await response.json().catch(() => null)) as {
+          error?: string;
+        } | null;
+        toast.error(body?.error ?? "Could not save the entry.");
+        return;
+      }
+      setEditingId(null);
+      router.refresh();
+    });
+  }, [editContent, editTags, editTitle, editingId, router]);
 
   const create = useCallback(() => {
     startTransition(async () => {
@@ -284,7 +327,9 @@ export function KnowledgePanel({
       <section className="flex flex-col gap-3">
         {entries.length === 0 ? (
           <p className="text-muted-foreground text-sm">
-            No entries yet. Add the answers Yed should give about your business.
+            {query
+              ? "No answers match that search."
+              : "No entries yet. Add the answers Yed should give about your business."}
           </p>
         ) : null}
         {entries.map((entry) => (
@@ -296,20 +341,73 @@ export function KnowledgePanel({
               <p className="min-w-0 break-words font-medium text-sm">
                 {entry.title}
               </p>
-              <Button
-                className="min-h-11 sm:min-h-8"
-                data-entry-id={entry.id}
-                disabled={pending}
-                onClick={onDeleteClick}
-                size="sm"
-                variant="ghost"
-              >
-                Delete
-              </Button>
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  className="min-h-11 sm:min-h-8"
+                  disabled={pending}
+                  onClick={() => startEdit(entry)}
+                  size="sm"
+                  type="button"
+                  variant="outline"
+                >
+                  Edit
+                </Button>
+                <Button
+                  className="min-h-11 sm:min-h-8"
+                  data-entry-id={entry.id}
+                  disabled={pending}
+                  onClick={onDeleteClick}
+                  size="sm"
+                  variant="ghost"
+                >
+                  Delete
+                </Button>
+              </div>
             </div>
-            <div className="min-w-0 text-sm">
-              <MessageResponse>{entry.content}</MessageResponse>
-            </div>
+            {editingId === entry.id ? (
+              <div className="flex min-w-0 flex-col gap-2">
+                <Input
+                  aria-label="Edit entry title"
+                  onChange={(event) => setEditTitle(event.target.value)}
+                  value={editTitle}
+                />
+                <Textarea
+                  aria-label="Edit entry content"
+                  onChange={(event) => setEditContent(event.target.value)}
+                  rows={4}
+                  value={editContent}
+                />
+                <Input
+                  aria-label="Edit entry tags"
+                  onChange={(event) => setEditTags(event.target.value)}
+                  value={editTags}
+                />
+                <div className="flex flex-wrap gap-2">
+                  <Button
+                    disabled={
+                      pending || !editTitle.trim() || !editContent.trim()
+                    }
+                    onClick={saveEdit}
+                    size="sm"
+                    type="button"
+                  >
+                    Save
+                  </Button>
+                  <Button
+                    onClick={() => setEditingId(null)}
+                    size="sm"
+                    type="button"
+                    variant="outline"
+                  >
+                    Cancel
+                  </Button>
+                </div>
+              </div>
+            ) : (
+              <div className="min-w-0 text-sm">
+                <MessageResponse>{entry.content}</MessageResponse>
+              </div>
+            )}
             <p className="text-muted-foreground text-xs">
               {entry.tags.length ? `${entry.tags.join(", ")} · ` : ""}
               {entry.source === "approved" ? "Approved change" : "Added by you"}

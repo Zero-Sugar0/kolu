@@ -3,9 +3,11 @@ import "server-only";
 import type { ModelMessage } from "ai";
 import { eq } from "drizzle-orm";
 import { start } from "workflow/api";
+import { ownerTimeZone } from "@/lib/ai/agent-context";
 import type { ChatToolContext } from "@/lib/ai/chat-tools";
 import { unattendedModelId } from "@/lib/ai/models";
 import { entitledPlanFor } from "@/lib/billing/subscriptions";
+import { getUserTimeZone } from "@/lib/business/store";
 import { db } from "@/lib/db/queries";
 import { message } from "@/lib/db/schema";
 import type { StoredAgentFile } from "@/lib/files/agent-files";
@@ -27,6 +29,7 @@ export type ChannelTurnInput = {
   chatId: string;
   instructions: string;
   messages: ModelMessage[];
+  turnId?: string;
   userId: string;
 };
 
@@ -75,6 +78,7 @@ export async function runDurableChannelTurn(
     modelId: unattendedModelId(),
     providerOptions: {},
     supportsTools: true,
+    timeZone: ownerTimeZone(await getUserTimeZone(input.userId)),
     userId: input.userId,
     userType: "regular",
   };
@@ -88,12 +92,25 @@ export async function runDurableChannelTurn(
       maxSteps: durableChatMaxSteps(),
       messages: input.messages,
       modelName: unattendedModelId(),
+      turnId: input.turnId,
     },
   ]);
   // Nothing reads the run's stream here, so drain it. Otherwise an unread
   // stream could hold the run back.
   run.readable.pipeTo(new WritableStream()).catch(() => undefined);
-  await run.returnValue;
+  const finished = await Promise.race([
+    run.returnValue.then(() => true),
+    new Promise<false>((resolve) => {
+      setTimeout(() => resolve(false), 45_000);
+    }),
+  ]);
+  if (!finished) {
+    return {
+      files: [],
+      reply:
+        "This is still running. If it needs your approval, open the same chat on the web and use the Allow card.",
+    };
+  }
 
   const [saved] = await db
     .select()
@@ -125,6 +142,19 @@ export async function runDurableChannelTurn(
       name: nameOf(part, pathname),
       pathname,
     });
+  }
+
+  const waitingForApproval = parts.some(
+    (part) =>
+      part.type === "tool-approval-request" ||
+      (typeof part.type === "string" && part.type.includes("approval"))
+  );
+  if (waitingForApproval) {
+    return {
+      files,
+      reply:
+        "This action is waiting for your approval. Open the same chat on the web and use the Allow card.",
+    };
   }
 
   return { files, reply: text || NO_UPDATE_REPLY };

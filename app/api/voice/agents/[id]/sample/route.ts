@@ -1,3 +1,5 @@
+import { resolveAgentTemplateVariables } from "@/lib/agents/template-variables";
+import { loadAgentTemplateVariables } from "@/lib/agents/template-vars-server";
 import {
   buildAgentSampleRequest,
   takeSampleSlot,
@@ -33,7 +35,10 @@ export async function GET(
     );
   }
   const { body, url } = buildAgentSampleRequest({
-    greeting: agent.greeting,
+    greeting: resolveAgentTemplateVariables(
+      agent.greeting,
+      await loadAgentTemplateVariables(userId)
+    ),
     voice: agent.voice,
   });
   try {

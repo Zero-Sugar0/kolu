@@ -2,7 +2,7 @@
 
 Use when the owner needs a file a website offers, such as an invoice, a statement or a report.
 
-1. `chusky_create_tab` with the page, then `chusky_snapshot` to find the download control.
+1. `chusky_create_tab` with the page, then `chusky_snapshot` to find the download control. Use `chusky_links` when the file is a plain URL.
 2. Activate it with `chusky_click`. Wait with `chusky_wait` if the file takes a moment.
 3. Confirm the file arrived with `chusky_list_downloads` for the tab. Note its name and size.
 4. If the file needs a sign-in, follow the sign-in steps in the main file.

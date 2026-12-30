@@ -11,17 +11,36 @@ import {
   validateKnowledge,
 } from "@/lib/knowledge/rules";
 
-export function listKnowledge(userId: string) {
+export function listKnowledge(userId: string, limit = 100) {
   return db
-    .select()
+    .select({
+      content: knowledgeEntry.content,
+      createdAt: knowledgeEntry.createdAt,
+      id: knowledgeEntry.id,
+      source: knowledgeEntry.source,
+      tags: knowledgeEntry.tags,
+      title: knowledgeEntry.title,
+      updatedAt: knowledgeEntry.updatedAt,
+      userId: knowledgeEntry.userId,
+    })
     .from(knowledgeEntry)
     .where(eq(knowledgeEntry.userId, userId))
-    .orderBy(desc(knowledgeEntry.updatedAt));
+    .orderBy(desc(knowledgeEntry.updatedAt))
+    .limit(limit);
 }
 
 export async function getKnowledge(userId: string, id: string) {
   const [row] = await db
-    .select()
+    .select({
+      content: knowledgeEntry.content,
+      createdAt: knowledgeEntry.createdAt,
+      id: knowledgeEntry.id,
+      source: knowledgeEntry.source,
+      tags: knowledgeEntry.tags,
+      title: knowledgeEntry.title,
+      updatedAt: knowledgeEntry.updatedAt,
+      userId: knowledgeEntry.userId,
+    })
     .from(knowledgeEntry)
     .where(and(eq(knowledgeEntry.id, id), eq(knowledgeEntry.userId, userId)))
     .limit(1);
@@ -34,6 +53,15 @@ export async function searchKnowledge(
   query: string,
   limit = 5
 ) {
+  try {
+    const { searchKnowledgeHybrid } = await import("@/lib/memory/search");
+    const hybrid = await searchKnowledgeHybrid(userId, query, limit);
+    if (hybrid.length > 0) {
+      return hybrid;
+    }
+  } catch {
+    // Keyword ranking below still runs when embeddings are missing.
+  }
   const terms = searchTerms(query);
   const entries = await listKnowledge(userId);
   return entries
@@ -63,6 +91,13 @@ export async function createKnowledge(
     .insert(knowledgeEntry)
     .values({ ...entry, source, userId })
     .returning();
+  const { indexKnowledgeEntry } = await import("@/lib/memory/index-write");
+  await indexKnowledgeEntry({
+    content: row.content,
+    id: row.id,
+    title: row.title,
+    userId,
+  }).catch(() => undefined);
   return row;
 }
 
@@ -90,7 +125,19 @@ export async function createKnowledgeBatch(
     source,
     userId,
   }));
-  return await db.insert(knowledgeEntry).values(rows).returning();
+  const saved = await db.insert(knowledgeEntry).values(rows).returning();
+  const { indexKnowledgeEntry } = await import("@/lib/memory/index-write");
+  await Promise.all(
+    saved.map((row) =>
+      indexKnowledgeEntry({
+        content: row.content,
+        id: row.id,
+        title: row.title,
+        userId,
+      }).catch(() => undefined)
+    )
+  );
+  return saved;
 }
 
 export async function updateKnowledge(
@@ -105,6 +152,15 @@ export async function updateKnowledge(
     .set({ ...entry, source, updatedAt: new Date() })
     .where(and(eq(knowledgeEntry.id, id), eq(knowledgeEntry.userId, userId)))
     .returning();
+  if (row) {
+    const { indexKnowledgeEntry } = await import("@/lib/memory/index-write");
+    await indexKnowledgeEntry({
+      content: row.content,
+      id: row.id,
+      title: row.title,
+      userId,
+    }).catch(() => undefined);
+  }
   return row ?? null;
 }
 

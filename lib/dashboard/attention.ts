@@ -3,6 +3,7 @@ import "server-only";
 import { and, desc, eq, gte, sql } from "drizzle-orm";
 import { listTasks } from "@/lib/business/store";
 import { percentChange, rankAttention } from "@/lib/dashboard/analysis";
+import { approvalAttentionHref } from "@/lib/dashboard/approval-href";
 import { isNotableDrop, weekKey } from "@/lib/dashboard/trend-rules";
 import type { DashboardTone } from "@/lib/dashboard/types";
 import { localDay } from "@/lib/dashboard/zone";
@@ -47,7 +48,7 @@ export async function collectAttention(input: {
     .slice(0, 5)
     .map((approval) => ({
       detail: approval.summary.slice(0, 120),
-      href: "/missions",
+      href: approvalAttentionHref(approval),
       label: "Waiting for your approval",
       subject: `approval:${approval.id}`,
       tone: "warning",

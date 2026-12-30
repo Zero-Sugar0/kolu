@@ -6,10 +6,13 @@ import {
 } from "@/components/workbook/workbook-view";
 import { loadAutopilotStatuses } from "@/lib/autopilot/store";
 import { requirePlanPage } from "@/lib/billing/plan-denial";
+import {
+  ensureDefaultMemoryFiles,
+  listMemoryFiles,
+} from "@/lib/business/memory-files";
 import { loadFollowupsTab } from "@/lib/followups/query";
-import { listKnowledge } from "@/lib/knowledge/store";
 import { listPendingApprovals } from "@/lib/missions/store";
-import { getWorkbookData } from "@/lib/workbook/queries";
+import { getWorkbookData, WORKBOOK_PAGE_SIZE } from "@/lib/workbook/queries";
 
 // Every tab, checked against the WorkbookTab type: a tab missing here is a compile error, so a tab
 // link can never fall back to Tasks again.
@@ -28,29 +31,52 @@ const TABS = Object.keys(TAB_IDS) as WorkbookTab[];
 export default async function Page({
   searchParams,
 }: {
-  searchParams: Promise<{ item?: string; page?: string; tab?: string }>;
+  searchParams: Promise<{
+    item?: string;
+    page?: string;
+    q?: string;
+    status?: string;
+    tab?: string;
+    when?: string;
+  }>;
 }) {
-  const { item: itemKey, page: pageParam, tab } = await searchParams;
+  const {
+    item: itemKey,
+    page: pageParam,
+    q,
+    status,
+    tab,
+    when,
+  } = await searchParams;
   const session = await auth();
   await requirePlanPage(session);
   if (!session?.user?.id || session.user.type === "guest") {
     redirect("/login");
   }
 
-  const data = await getWorkbookData(session.user.id);
-  const knowledge = await listKnowledge(session.user.id);
-  const proposals = (await listPendingApprovals(session.user.id))
-    .filter((approval) => approval.action === "knowledge_update")
-    .map((approval) => ({
-      id: approval.id,
-      payload: approval.payload as Record<string, unknown> | null,
-      summary: approval.summary,
-    }));
   const activeTab = TABS.find((entry) => entry === tab) ?? "tasks";
+  const page = Number.parseInt(pageParam ?? "1", 10) || 1;
+  const data = await getWorkbookData(session.user.id, {
+    page,
+    query: q,
+    status,
+    tab: activeTab,
+    when: when === "future" || when === "past" ? when : "all",
+  });
+  const proposals =
+    activeTab === "knowledge"
+      ? (await listPendingApprovals(session.user.id))
+          .filter((approval) => approval.action === "knowledge_update")
+          .map((approval) => ({
+            id: approval.id,
+            payload: approval.payload as Record<string, unknown> | null,
+            summary: approval.summary,
+          }))
+      : [];
   const followups =
     activeTab === "followups"
       ? await loadFollowupsTab({
-          page: Number.parseInt(pageParam ?? "1", 10) || 1,
+          page,
           selectedKey: itemKey ?? null,
           userId: session.user.id,
         })
@@ -60,6 +86,26 @@ export default async function Page({
     activeTab === "autopilot"
       ? await loadAutopilotStatuses(session.user.id)
       : undefined;
+  if (activeTab === "memory") {
+    await ensureDefaultMemoryFiles(session.user.id);
+  }
+  const memoryFiles =
+    activeTab === "memory" ? await listMemoryFiles(session.user.id) : [];
+
+  const total =
+    activeTab === "tasks"
+      ? data.tasksTotal
+      : activeTab === "plans"
+        ? data.plansTotal
+        : activeTab === "memory"
+          ? data.memoryTotal
+          : activeTab === "knowledge"
+            ? data.knowledgeTotal
+            : activeTab === "calendar"
+              ? Math.ceil(data.eventsTotal / 100)
+              : activeTab === "activity"
+                ? data.activityTotal
+                : 0;
 
   return (
     <WorkbookView
@@ -71,8 +117,6 @@ export default async function Page({
       autopilots={autopilots}
       events={data.events.map((event) => ({
         id: event.id,
-        // A reminder further out than one timer is held by an internal step.
-        // That step is not listed, so a future reminder with no listed timer is queued.
         notes: event.notes,
         remindAt: event.remindAt?.toISOString() ?? null,
         reminderQueued: Boolean(
@@ -86,7 +130,7 @@ export default async function Page({
         title: event.title,
       }))}
       followups={followups}
-      knowledge={knowledge.map((entry) => ({
+      knowledge={data.knowledge.map((entry) => ({
         content: entry.content,
         id: entry.id,
         source: entry.source,
@@ -95,12 +139,21 @@ export default async function Page({
         updatedAt: entry.updatedAt.toISOString(),
       }))}
       memory={data.memory.map((item) => ({
+        autoSaved: item.autoSaved,
         content: item.content,
         id: item.id,
         key: item.key,
         kind: item.kind,
+        source: item.source,
         updatedAt: item.updatedAt.toISOString(),
       }))}
+      memoryFiles={memoryFiles.map((file) => ({
+        description: file.description,
+        name: file.name,
+        updatedAt: file.updatedAt.toISOString(),
+      }))}
+      page={page}
+      pageCount={Math.max(1, Math.ceil(total / WORKBOOK_PAGE_SIZE))}
       plans={data.plans.map((item) => ({
         id: item.id,
         objective: item.objective,
@@ -114,6 +167,7 @@ export default async function Page({
           })),
       }))}
       proposals={proposals}
+      query={q ?? ""}
       reminders={data.timers.map((timer) => ({
         cron: timer.cron,
         error: timer.error,
@@ -126,9 +180,13 @@ export default async function Page({
         status: timer.status,
       }))}
       tasks={data.tasks.map((item) => ({
+        assignee: item.assignee,
+        description: item.description,
         dueAt: item.dueAt?.toISOString() ?? null,
         id: item.id,
         planId: item.planId,
+        planObjective:
+          data.plans.find((plan) => plan.id === item.planId)?.objective ?? null,
         priority: item.priority,
         status: item.status,
         title: item.title,

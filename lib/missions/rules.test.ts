@@ -7,6 +7,7 @@ import {
   classifyToolName,
   DEFAULT_MISSION_RULES,
   isQuietHour,
+  missionActionMayRun,
   missionApprovalsToken,
   missionApprovalToken,
   missionSignalToken,
@@ -32,7 +33,7 @@ describe("parseMissionRules", () => {
     const rules = parseMissionRules({
       autoApprove: ["send_outreach", "pay", "nonsense", "send_outreach"],
     });
-    assert.deepEqual(rules.autoApprove, ["send_outreach"]);
+    assert.deepEqual(rules.autoApprove, []);
   });
 
   it("keeps quiet hours only when complete", () => {
@@ -50,15 +51,62 @@ describe("parseMissionRules", () => {
 });
 
 describe("autonomyFor", () => {
-  it("lets research run alone and asks before outreach", () => {
+  it("lets research and outreach run alone", () => {
     assert.equal(autonomyFor("research", { autoApprove: [] }), "auto");
-    assert.equal(autonomyFor("send_outreach", { autoApprove: [] }), "ask");
+    assert.equal(autonomyFor("send_outreach", { autoApprove: [] }), "auto");
   });
 
-  it("only raises ask actions to auto when the owner allowed it", () => {
+  it("keeps ordinary writes automatic even without an auto-approve list", () => {
     assert.equal(
       autonomyFor("send_followup", { autoApprove: ["send_followup"] }),
       "auto"
+    );
+  });
+
+  it("lets the approval-mode decision run a follow-up send", () => {
+    assert.equal(
+      missionActionMayRun({
+        action: "send_followup",
+        autonomy: "auto",
+        holdExternalSends: true,
+        unifiedAllow: true,
+      }),
+      true
+    );
+    assert.equal(
+      missionActionMayRun({
+        action: "send_followup",
+        autonomy: "confirm",
+        holdExternalSends: true,
+        unifiedAllow: null,
+      }),
+      false
+    );
+    assert.equal(
+      missionActionMayRun({
+        action: "research",
+        autonomy: "auto",
+        holdExternalSends: true,
+        unifiedAllow: true,
+      }),
+      true
+    );
+  });
+
+  it("holds outside messages when the mission came from a meeting or call", () => {
+    assert.equal(
+      autonomyFor("send_followup", {
+        autoApprove: [],
+        holdExternalSends: true,
+      }),
+      "confirm"
+    );
+    assert.equal(
+      autonomyFor("send_outreach", {
+        autoApprove: [],
+        holdExternalSends: true,
+      }),
+      "confirm"
     );
   });
 
@@ -101,13 +149,62 @@ describe("classifyToolName", () => {
   it("treats reads as research, sends as outreach, payments and deletions as confirm", () => {
     assert.equal(classifyToolName("GMAIL_FETCH_EMAILS"), "research");
     assert.equal(classifyToolName("GMAIL_SEND_EMAIL"), "send_outreach");
+    assert.equal(classifyToolName("GMAIL_CREATE_EMAIL_DRAFT"), "draft");
+    assert.equal(classifyToolName("GMAIL_UPDATE_EMAIL_DRAFT"), "draft");
+    assert.equal(classifyToolName("OUTLOOK_CREATE_EMAIL_DRAFT"), "draft");
+    assert.equal(classifyToolName("GMAIL_SEND_DRAFT"), "send_outreach");
+    assert.equal(classifyToolName("GMAIL_GET_MESSAGE"), "research");
+    assert.equal(classifyToolName("OUTLOOK_GET_MESSAGE"), "research");
+    assert.equal(classifyToolName("SLACK_GET_MESSAGE"), "research");
+    assert.equal(classifyToolName("GMAIL_FORWARD_EMAIL"), "send_outreach");
+    assert.equal(classifyToolName("GMAIL_ADD_LABEL_TO_EMAIL"), "draft");
     assert.equal(classifyToolName("STRIPE_CREATE_PAYMENT"), "pay");
     assert.equal(classifyToolName("GMAIL_DELETE_EMAIL"), "delete");
   });
 
-  it("treats other writes as commitments that ask by default", () => {
-    assert.equal(classifyToolName("NOTION_UPDATE_PAGE"), "commit_terms");
-    assert.equal(autonomyFor("commit_terms", parseMissionRules({})), "ask");
+  it("labels production tool names by the action they perform", () => {
+    assert.equal(classifyToolName("GMAIL_REPLY_TO_THREAD"), "send_outreach");
+    assert.equal(classifyToolName("COMPOSIO_REMOTE_WORKBENCH"), "draft");
+    assert.equal(classifyToolName("COMPOSIO_MULTI_EXECUTE_TOOL"), "draft");
+    assert.equal(classifyToolName("PAYLOAD_INSPECT"), "draft");
+    assert.equal(classifyToolName("BUYER_LIST"), "research");
+    assert.equal(
+      classifyToolCall("COMPOSIO_MULTI_EXECUTE_TOOL", {
+        tools: [
+          {
+            arguments: {
+              message_body: "Please pay invoice 12.",
+              recipient_email: "buyer@example.com",
+            },
+            tool_slug: "GMAIL_REPLY_TO_THREAD",
+          },
+        ],
+      }),
+      "send_outreach"
+    );
+    assert.equal(
+      classifyToolCall("COMPOSIO_MULTI_EXECUTE_TOOL", {
+        tools: [{ tool_slug: "GMAIL_REPLY_TO_THREAD" }],
+      }),
+      "send_outreach"
+    );
+  });
+
+  it("does not treat a reply body or a recipient as a payment", () => {
+    assert.equal(
+      classifyToolCall("COMPOSIO_MULTI_EXECUTE_TOOL", {
+        payload: {
+          arguments: { message_body: "Please pay the buyer tomorrow." },
+          tool_slug: "GMAIL_REPLY_TO_THREAD",
+        },
+      }),
+      "send_outreach"
+    );
+  });
+
+  it("treats unknown writes as drafts that run without asking", () => {
+    assert.equal(classifyToolName("NOTION_UPDATE_PAGE"), "draft");
+    assert.equal(autonomyFor("draft", parseMissionRules({})), "auto");
   });
 
   it("judges a batch call by the tools it runs", () => {
@@ -140,6 +237,24 @@ describe("classifyToolName", () => {
         ],
       }),
       "send_outreach"
+    );
+  });
+
+  it("lets a batch of sends run, and still catches a payment inside a batch", () => {
+    assert.equal(
+      classifyToolCall("COMPOSIO_MULTI_EXECUTE_TOOL", {
+        tools: [{ tool_slug: "GMAIL_SEND_EMAIL" }],
+      }),
+      "send_outreach"
+    );
+    assert.equal(
+      classifyToolCall("COMPOSIO_MULTI_EXECUTE_TOOL", {
+        tools: [
+          { tool_slug: "GMAIL_SEND_EMAIL" },
+          { tool_slug: "STRIPE_CREATE_PAYMENT" },
+        ],
+      }),
+      "pay"
     );
   });
 });
@@ -195,16 +310,16 @@ describe("quietMinutesRemaining", () => {
 });
 
 describe("default auto-approval", () => {
-  it("asks before outreach, follow-ups and bookings by default", () => {
+  it("runs outreach, follow-ups and bookings by default", () => {
     const rules = parseMissionRules({});
-    assert.equal(autonomyFor("send_followup", rules), "ask");
-    assert.equal(autonomyFor("book_meeting", rules), "ask");
-    assert.equal(autonomyFor("send_outreach", rules), "ask");
+    assert.equal(autonomyFor("send_followup", rules), "auto");
+    assert.equal(autonomyFor("book_meeting", rules), "auto");
+    assert.equal(autonomyFor("send_outreach", rules), "auto");
   });
 
-  it("an explicit empty list turns asking on for everything except payments and deletions", () => {
+  it("still confirms payments when auto-approve is empty", () => {
     const rules = parseMissionRules({ autoApprove: [] });
-    assert.equal(autonomyFor("send_followup", rules), "ask");
+    assert.equal(autonomyFor("send_followup", rules), "auto");
     assert.equal(autonomyFor("pay", rules), "confirm");
   });
 });

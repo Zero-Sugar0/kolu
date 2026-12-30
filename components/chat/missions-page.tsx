@@ -26,7 +26,8 @@ type ApprovalRow = {
   action: string;
   createdAt: string;
   id: string;
-  missionId: string;
+  missionId: string | null;
+  reason?: string | null;
   summary: string;
 };
 
@@ -181,12 +182,24 @@ function ApprovalItem({
         <MessageResponse className="yed-markdown text-sm">
           {approval.summary}
         </MessageResponse>
-        <Link
-          className="text-muted-foreground text-xs underline-offset-2 hover:underline"
-          href={`/missions/${approval.missionId}`}
-        >
-          Open mission
-        </Link>
+        {approval.reason ? (
+          <p className="text-muted-foreground text-xs">{approval.reason}</p>
+        ) : null}
+        {approval.missionId ? (
+          <Link
+            className="text-muted-foreground text-xs underline-offset-2 hover:underline"
+            href={`/missions/${approval.missionId}`}
+          >
+            Open mission
+          </Link>
+        ) : (
+          <Link
+            className="text-muted-foreground text-xs underline-offset-2 hover:underline"
+            href="/workbook?tab=knowledge"
+          >
+            Open Answers
+          </Link>
+        )}
       </div>
       <div className="flex flex-wrap gap-2">
         <Button onClick={approve} size="sm">

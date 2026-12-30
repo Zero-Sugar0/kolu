@@ -1,9 +1,27 @@
 import "server-only";
 
-import { and, count, desc, eq, inArray } from "drizzle-orm";
+import { and, count, desc, eq, inArray, sql } from "drizzle-orm";
 import { db } from "@/lib/db/queries";
-import { interactionFollowup, meeting, voiceCall } from "@/lib/db/schema";
-import type { FollowupPlan } from "@/lib/followups/plan";
+import {
+  calendarEvent,
+  interactionFollowup,
+  meeting,
+  mission,
+  missionApproval,
+  task,
+  voiceCall,
+} from "@/lib/db/schema";
+import { listCommitments, saveCommitments } from "@/lib/followups/commitments";
+import { contactNeedsVerifiedEmail } from "@/lib/followups/contact-rules";
+import { listInteractionContacts } from "@/lib/followups/contacts";
+import {
+  assignCommitmentKeys,
+  type FollowupOutcome,
+  type FollowupPlan,
+  followupPlanSchema,
+  planSteps,
+} from "@/lib/followups/plan";
+import { parseFollowupKey } from "@/lib/followups/rules";
 import {
   checkNote,
   FOLLOWUP_PAGE_SIZE,
@@ -12,29 +30,47 @@ import {
   type FollowupState,
   followupItems,
   followupState,
+  type LinkedWork,
+  skipReason,
 } from "@/lib/followups/view";
+
+export type FollowupCommitmentView = {
+  assignee: string | null;
+  assigneeType: string;
+  description: string;
+  dueAt: string | null;
+  key: string;
+  status: string;
+};
 
 export type FollowupRowView = {
   createdAt: string;
-  // A short line that says what the follow-up is about, such as "Meeting" or "Outbound call · Medicine check".
-  label: string;
-  // Items done so far, and the total. Zero total while the plan is still being made.
   itemsDone: number;
   itemsTotal: number;
   key: string;
+  label: string;
+  loopStage: string | null;
   state: FollowupState;
   stateLabel: string;
   updatedAt: string;
 };
 
 export type FollowupDetailView = FollowupRowView & {
-  // The owner-facing line for a follow-up that needs a person to look at it.
   checkNote: string | null;
-  // The agent's plain summary of what was agreed. Null until the plan is made.
-  summary: string | null;
-  items: FollowupItemView[];
-  // The stored error for a failed follow-up.
+  commitments: FollowupCommitmentView[];
+  decisions: string[];
   error: string | null;
+  items: FollowupItemView[];
+  outcome: FollowupOutcome | null;
+  recap: { body: string; subject: string } | null;
+  recapApprovalMode: string | null;
+  recapApprovalReason: string | null;
+  recapApprovedBy: string | null;
+  recapStatus: string | null;
+  skipReason: string | null;
+  summary: string | null;
+  needsVerifiedEmail: boolean;
+  unresolvedParticipants: string[];
 };
 
 export type FollowupsTabData = {
@@ -55,7 +91,14 @@ function subjectOf(
   return null;
 }
 
-// Labels for the meetings and calls on this page, read in one query each.
+function parsePlan(value: unknown): FollowupPlan | null {
+  if (!value) {
+    return null;
+  }
+  const parsed = followupPlanSchema.safeParse(value);
+  return parsed.success ? parsed.data : null;
+}
+
 async function labelsFor(
   userId: string,
   keys: string[]
@@ -72,11 +115,14 @@ async function labelsFor(
 
   if (meetingIds.length > 0) {
     const rows = await db
-      .select({ id: meeting.id })
+      .select({ id: meeting.id, purpose: meeting.purpose })
       .from(meeting)
       .where(and(inArray(meeting.id, meetingIds), eq(meeting.userId, userId)));
     for (const row of rows) {
-      labels.set(`meeting:${row.id}`, "Meeting");
+      labels.set(
+        `meeting:${row.id}`,
+        row.purpose ? `Meeting · ${row.purpose}` : "Meeting"
+      );
     }
   }
   if (callIds.length > 0) {
@@ -100,23 +146,185 @@ async function labelsFor(
   return labels;
 }
 
-function rowView(
+async function linkedWorkFor(
+  userId: string,
+  followupKeyValue: string,
+  plan: FollowupPlan | null
+): Promise<Record<number, LinkedWork>> {
+  if (!plan) {
+    return {};
+  }
+  const keyed = await persistCommitmentKeys(userId, followupKeyValue, plan);
+  const commitments = await listCommitments(userId, followupKeyValue);
+  const taskIds = commitments
+    .map((row) => row.taskId)
+    .filter((id): id is string => Boolean(id));
+  const missionIds = commitments
+    .map((row) => row.missionId)
+    .filter((id): id is string => Boolean(id));
+  const approvalIds = commitments
+    .map((row) => row.approvalId)
+    .filter((id): id is string => Boolean(id));
+  const calendarIds = commitments
+    .map((row) => row.calendarEventId)
+    .filter((id): id is string => Boolean(id));
+
+  const [tasks, missions, approvals, events] = await Promise.all([
+    taskIds.length
+      ? db
+          .select({ id: task.id, status: task.status })
+          .from(task)
+          .where(and(eq(task.userId, userId), inArray(task.id, taskIds)))
+      : Promise.resolve([]),
+    missionIds.length
+      ? db
+          .select({ id: mission.id, status: mission.status })
+          .from(mission)
+          .where(
+            and(eq(mission.userId, userId), inArray(mission.id, missionIds))
+          )
+      : Promise.resolve([]),
+    approvalIds.length
+      ? db
+          .select({ id: missionApproval.id, status: missionApproval.status })
+          .from(missionApproval)
+          .where(
+            and(
+              eq(missionApproval.userId, userId),
+              inArray(missionApproval.id, approvalIds)
+            )
+          )
+      : Promise.resolve([]),
+    calendarIds.length
+      ? db
+          .select({
+            id: calendarEvent.id,
+            startsAt: calendarEvent.startsAt,
+            status: calendarEvent.status,
+          })
+          .from(calendarEvent)
+          .where(
+            and(
+              eq(calendarEvent.userId, userId),
+              inArray(calendarEvent.id, calendarIds)
+            )
+          )
+      : Promise.resolve([]),
+  ]);
+
+  const taskStatus = new Map(tasks.map((row) => [row.id, row.status]));
+  const missionStatus = new Map(missions.map((row) => [row.id, row.status]));
+  const approvalStatus = new Map(approvals.map((row) => [row.id, row.status]));
+  const calendarStatus = new Map(events.map((row) => [row.id, row.status]));
+  const steps = planSteps(keyed, { sourceKey: followupKeyValue });
+  const linked: Record<number, LinkedWork> = {};
+  const used = new Set<string>();
+  for (const step of steps) {
+    const match =
+      commitments.find((row) => step.commitmentKeys.includes(row.key)) ??
+      (step.commitmentKeys.length === 0
+        ? commitments.find((row) => {
+            if (used.has(row.id)) {
+              return false;
+            }
+            if (step.type === "task") {
+              return Boolean(row.taskId);
+            }
+            if (step.type === "quick" || step.type === "mission") {
+              return Boolean(row.missionId);
+            }
+            if (step.type === "approval") {
+              return Boolean(row.approvalId);
+            }
+            if (step.type === "calendar") {
+              return Boolean(row.calendarEventId);
+            }
+            return false;
+          })
+        : undefined);
+    if (!match) {
+      continue;
+    }
+    used.add(match.id);
+    linked[step.index] = {
+      approvalStatus: match.approvalId
+        ? (approvalStatus.get(match.approvalId) ?? null)
+        : null,
+      calendarStartsAt: match.calendarEventId
+        ? (events.find((event) => event.id === match.calendarEventId)
+            ?.startsAt ?? null)
+        : null,
+      calendarStatus: match.calendarEventId
+        ? (calendarStatus.get(match.calendarEventId) ?? null)
+        : null,
+      missionStatus: match.missionId
+        ? (missionStatus.get(match.missionId) ?? null)
+        : null,
+      taskStatus: match.taskId ? (taskStatus.get(match.taskId) ?? null) : null,
+    };
+  }
+  return linked;
+}
+
+async function persistCommitmentKeys(
+  userId: string,
+  followupKeyValue: string,
+  plan: FollowupPlan
+): Promise<FollowupPlan> {
+  if (plan.items.every((item) => item.commitmentKey)) {
+    return plan;
+  }
+  const keyed = assignCommitmentKeys(plan, followupKeyValue);
+  const source = parseFollowupKey(followupKeyValue);
+  try {
+    const updated = await db
+      .update(interactionFollowup)
+      .set({ plan: keyed })
+      .where(
+        and(
+          eq(interactionFollowup.key, followupKeyValue),
+          eq(interactionFollowup.userId, userId),
+          sql`${interactionFollowup.plan}::text = ${JSON.stringify(plan)}`
+        )
+      )
+      .returning({ key: interactionFollowup.key });
+    if (updated.length > 0 && source) {
+      await saveCommitments({
+        commitments: keyed.commitments,
+        source,
+        userId,
+      });
+    }
+  } catch {
+    return keyed;
+  }
+  return keyed;
+}
+
+async function rowView(
+  userId: string,
   row: {
+    completedSteps: number[];
     createdAt: Date;
     error: string | null;
     key: string;
+    loopStage?: string | null;
     plan: unknown;
+    startedSteps: number[];
     status: string;
     updatedAt: Date;
-    completedSteps: number[];
-    startedSteps: number[];
   },
   label: string
-): FollowupRowView {
+): Promise<FollowupRowView> {
   const state = followupState({ error: row.error, status: row.status });
+  const plan = parsePlan(row.plan);
+  const keyed = plan
+    ? await persistCommitmentKeys(userId, row.key, plan)
+    : null;
   const items = followupItems({
     completed: row.completedSteps,
-    plan: (row.plan as FollowupPlan | null) ?? null,
+    linked: await linkedWorkFor(userId, row.key, keyed),
+    plan: keyed,
     started: row.startedSteps,
   });
   return {
@@ -125,14 +333,13 @@ function rowView(
     itemsTotal: items.length,
     key: row.key,
     label,
+    loopStage: row.loopStage ?? null,
     state,
     stateLabel: FOLLOWUP_STATE_LABEL[state],
     updatedAt: row.updatedAt.toISOString(),
   };
 }
 
-// One page of the owner's follow-ups, newest first, plus the selected one in full.
-// Only the rows on this page are read, so long histories stay fast.
 export async function loadFollowupsTab(input: {
   page: number;
   selectedKey: string | null;
@@ -157,8 +364,10 @@ export async function loadFollowupsTab(input: {
     input.userId,
     pageRows.map((row) => row.key)
   );
-  const rows = pageRows.map((row) =>
-    rowView(row, labels.get(row.key) ?? "Conversation")
+  const rows = await Promise.all(
+    pageRows.map((row) =>
+      rowView(row.userId, row, labels.get(row.key) ?? "Conversation")
+    )
   );
 
   let selected: FollowupDetailView | null = null;
@@ -175,18 +384,48 @@ export async function loadFollowupsTab(input: {
       .limit(1);
     if (row) {
       const detailLabels = await labelsFor(input.userId, [row.key]);
-      const base = rowView(row, detailLabels.get(row.key) ?? "Conversation");
-      const plan = (row.plan as FollowupPlan | null) ?? null;
+      const plan = parsePlan(row.plan);
+      const keyed = plan
+        ? await persistCommitmentKeys(input.userId, row.key, plan)
+        : null;
+      const base = await rowView(
+        row.userId,
+        row,
+        detailLabels.get(row.key) ?? "Conversation"
+      );
+      const commitments = await listCommitments(input.userId, row.key);
+      const contacts = await listInteractionContacts(input.userId, row.key);
       selected = {
         ...base,
         checkNote: checkNote(row.error, base.state),
+        commitments: commitments.map((item) => ({
+          assignee: item.assignee,
+          assigneeType: item.assigneeType,
+          description: item.description,
+          dueAt: item.dueAt?.toISOString() ?? null,
+          key: item.key,
+          status: item.status,
+        })),
+        decisions: row.decisions ?? keyed?.decisions ?? [],
         error: row.error,
         items: followupItems({
           completed: row.completedSteps,
-          plan,
+          linked: await linkedWorkFor(input.userId, row.key, keyed),
+          plan: keyed,
           started: row.startedSteps,
         }),
-        summary: plan?.summary ?? null,
+        needsVerifiedEmail: contacts.some((person) =>
+          contactNeedsVerifiedEmail(person)
+        ),
+        outcome: row.outcome ?? keyed?.outcome ?? null,
+        recap: row.recap ?? keyed?.recap ?? null,
+        recapApprovalMode: row.recapApprovalMode,
+        recapApprovalReason: row.recapApprovalReason,
+        recapApprovedBy: row.recapApprovedBy,
+        recapStatus: row.recapStatus,
+        skipReason: skipReason(row.error, base.state),
+        summary: keyed?.summary ?? null,
+        unresolvedParticipants: row.unresolvedParticipants ?? [],
       };
     }
   }

@@ -1,10 +1,34 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
+  isTemplateAccentId,
+  isTemplateIconId,
+} from "@/lib/agents/template-style";
+import {
   MEETING_AGENT_TEMPLATES,
   meetingAgentInputSchema,
+  meetingAgentTemplate,
 } from "@/lib/meetings/agent-input";
 import { MEETING_MODELS, MEETING_VOICES } from "@/lib/meetings/options";
+
+const EXISTING_IDS = [
+  "support",
+  "onboarding",
+  "follow-up",
+  "sales-discovery",
+  "client-kickoff",
+  "hiring-debrief",
+  "ops-standup",
+] as const;
+
+const NEW_IDS = [
+  "chief-of-staff",
+  "account-review",
+  "vendor-negotiator",
+  "renewal-retention",
+  "product-discovery",
+  "investor-scribe",
+] as const;
 
 const base = {
   aiModel: MEETING_MODELS[0].id,
@@ -41,13 +65,49 @@ describe("meetingAgentInputSchema", () => {
     });
     assert.equal(parsed.success, false);
   });
+});
 
-  it("gives every template a name and rules", () => {
-    assert.ok(MEETING_AGENT_TEMPLATES.length >= 7);
-    const ids = new Set(MEETING_AGENT_TEMPLATES.map((template) => template.id));
-    assert.equal(ids.size, MEETING_AGENT_TEMPLATES.length);
+describe("meeting agent templates", () => {
+  it("keeps existing ids and adds the business library", () => {
+    assert.ok(MEETING_AGENT_TEMPLATES.length >= 13);
+    const ids = MEETING_AGENT_TEMPLATES.map((template) => template.id);
+    assert.equal(new Set(ids).size, ids.length);
+    for (const id of [...EXISTING_IDS, ...NEW_IDS]) {
+      assert.ok(meetingAgentTemplate(id), `missing template ${id}`);
+    }
+  });
+
+  it("gives every template crafted prompt fields, an icon, and an accent", () => {
     for (const template of MEETING_AGENT_TEMPLATES) {
-      assert.ok(template.name && template.mayDo && template.mayNotDo);
+      assert.ok(template.name.trim());
+      assert.ok(template.summary.trim().length >= 20);
+      assert.ok(template.role.trim().length >= 40);
+      assert.ok(template.audience.trim().length >= 20);
+      assert.ok(template.tone.trim().length >= 20);
+      assert.equal(template.greeting, "");
+      assert.ok(template.mayDo.trim().length >= 80);
+      assert.ok(template.mayNotDo.trim().length >= 40);
+      assert.ok(template.escalation.trim().length >= 20);
+      assert.ok(template.background.trim().length >= 80);
+      assert.ok(isTemplateIconId(template.icon), template.id);
+      assert.ok(isTemplateAccentId(template.accent), template.id);
+      const parsed = meetingAgentInputSchema.safeParse({
+        ...base,
+        audience: template.audience,
+        background: template.background,
+        escalation: template.escalation,
+        greeting: template.greeting,
+        mayDo: template.mayDo,
+        mayNotDo: template.mayNotDo,
+        name: template.name,
+        role: template.role,
+        tone: template.tone,
+      });
+      assert.ok(
+        parsed.success,
+        `${template.id}: ${JSON.stringify(parsed.error?.issues)}`
+      );
+      assert.equal(template.greeting, "");
     }
   });
 });

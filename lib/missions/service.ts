@@ -4,6 +4,7 @@ import { randomUUID } from "node:crypto";
 import type { ToolSet } from "ai";
 import { getAppsAgentTools } from "@/lib/ai/tools/apps";
 import { entitledPlanFor } from "@/lib/billing/subscriptions";
+import { createTask, getUserTimeZone } from "@/lib/business/store";
 import type { MissionApproval } from "@/lib/db/schema";
 import { applyKnowledgeProposal } from "@/lib/knowledge/store";
 import { nativeMissionTools } from "@/lib/missions/native-tools";
@@ -20,6 +21,7 @@ import {
   claimRunId,
   createMission,
   decideApproval,
+  getApproval,
   getMission,
   noteApprovalOutcome,
   setMissionStatus,
@@ -33,7 +35,9 @@ import {
 export async function startMission(input: {
   chatId?: string | null;
   goal: string;
+  idempotencyKey?: string;
   modelId?: string;
+  notify?: boolean;
   rules?: unknown;
   startAt?: Date | null;
   title: string;
@@ -44,11 +48,13 @@ export async function startMission(input: {
     throw new Error("Choose a plan to start a mission.");
   }
   const row = await createMission(input);
-  await notifyOwner({
-    missionId: row.id,
-    text: `Started "${row.title}". It checks in every ${row.rules.cycleEveryMinutes} min, for up to ${row.rules.maxCycles} cycles. Model: ${row.modelId}.`,
-    userId: row.userId,
-  });
+  if (input.notify !== false) {
+    await notifyOwner({
+      missionId: row.id,
+      text: `Started "${row.title}". It checks in every ${row.rules.cycleEveryMinutes} min, for up to ${row.rules.maxCycles} cycles. Model: ${row.modelId}.`,
+      userId: row.userId,
+    });
+  }
   const candidate = `mission-${row.id}-${randomUUID()}`;
   const claimed = await claimRunId(row.id, candidate);
   if (!claimed) {
@@ -92,7 +98,9 @@ export async function editMissionRules(
     }.`,
     userId: current.userId,
   });
-  await signalMission(row.runId, id, { type: "rules" });
+  // Rules are already saved. A notify 400 (run already finished) must not
+  // surface as an edit failure, same as pause, resume, and stop.
+  await signalMission(row.runId, id, { type: "rules" }).catch(() => undefined);
   return { ok: true as const, rules };
 }
 
@@ -118,12 +126,16 @@ export async function stopMission(
     userId: row.userId,
   });
 
-  // Cancelling ends any step in flight and any wait, at once. The stop signal
-  // is a fallback in case the cancel call fails.
-  await cancelMissionRun(row.runId).catch(() => undefined);
-  await signalMission(row.runId, id, { reason, type: "stop" }).catch(
-    () => undefined
-  );
+  // Cancelling ends any step in flight and any wait, at once. Notify on a
+  // cancelled run returns 400 from /v2/notify, so the stop signal is sent
+  // only when cancel fails.
+  try {
+    await cancelMissionRun(row.runId);
+  } catch {
+    await signalMission(row.runId, id, { reason, type: "stop" }).catch(
+      () => undefined
+    );
+  }
   return { alreadyEnded: false, ok: true as const, status: "stopped" as const };
 }
 
@@ -203,12 +215,41 @@ export async function decideMissionApproval(input: {
   // A payment or deletion queued by an event run has no mission to resume. Its
   // approval carries the call out, once, and records the result.
   if (!row.missionId && input.decision === "approved") {
+    const { saveApprovalProvenance } = await import("@/lib/followups/approval");
+    if (row.approvedBy !== "yed") {
+      await saveApprovalProvenance({
+        approvalId: row.id,
+        approvedBy: "owner",
+        mode: null,
+        reason: "Approved by the owner.",
+      });
+    }
     const outcome = await carryOutApprovedCall(row);
     if (outcome) {
-      const note = [row.decisionNote, outcome.note].filter(Boolean).join(" ");
+      const current = await getApproval(row.id);
+      const note = [current?.decisionNote ?? row.decisionNote, outcome.note]
+        .filter(Boolean)
+        .join(" ");
       await noteApprovalOutcome(row.id, note);
-      return { ...row, carriedOut: outcome.ok, decisionNote: note };
+      return {
+        ...row,
+        approvalReason:
+          row.approvedBy === "yed"
+            ? row.approvalReason
+            : "Approved by the owner.",
+        approvedBy: row.approvedBy === "yed" ? "yed" : "owner",
+        carriedOut: outcome.ok,
+        decisionNote: note,
+      };
     }
+  }
+  if (!row.missionId && input.decision === "rejected") {
+    const { markRecapFromApproval } = await import("@/lib/followups/recap");
+    await markRecapFromApproval({
+      approvalId: row.id,
+      status: "skipped",
+      userId: row.userId,
+    });
   }
   return row;
 }
@@ -217,15 +258,123 @@ async function carryOutApprovedCall(row: MissionApproval): Promise<{
   note: string;
   ok: boolean;
 } | null> {
-  const payload = row.payload as { input?: unknown; toolName?: unknown } | null;
+  const payload = row.payload as {
+    body?: unknown;
+    channel?: unknown;
+    commitmentKey?: unknown;
+    contact?: unknown;
+    draft?: unknown;
+    followupRecap?: unknown;
+    input?: unknown;
+    recipients?: unknown;
+    sourceKey?: unknown;
+    toolName?: unknown;
+  } | null;
+  if (
+    typeof payload?.toolName === "string" &&
+    (payload.toolName === "GMAIL_SEND_EMAIL" ||
+      payload.toolName === "OUTLOOK_SEND_EMAIL")
+  ) {
+    const { sendApprovedFollowup } = await import("@/lib/followups/send");
+    const { markRecapFromApproval } = await import("@/lib/followups/recap");
+    const outcome = await sendApprovedFollowup({
+      approvalId: row.id,
+      userId: row.userId,
+    });
+    if (
+      outcome.status === "sent" &&
+      typeof payload.commitmentKey === "string"
+    ) {
+      const { recordChaseSent } = await import("@/lib/followups/chase");
+      await recordChaseSent({
+        commitmentKey: payload.commitmentKey,
+        userId: row.userId,
+      });
+    }
+    if (payload.followupRecap === true) {
+      await markRecapFromApproval({
+        approvalId: row.id,
+        status:
+          outcome.status === "sent"
+            ? "sent"
+            : outcome.status === "unknown"
+              ? "failed"
+              : "failed",
+        userId: row.userId,
+      });
+    }
+    if (outcome.status === "sent") {
+      return { note: "Sent.", ok: true };
+    }
+    if (outcome.status === "unknown") {
+      return {
+        note: "The send result is unknown. It was not repeated. Check the mail app before sending again.",
+        ok: false,
+      };
+    }
+    return {
+      note: outcome.error ?? "The message was not sent.",
+      ok: false,
+    };
+  }
   if (typeof payload?.toolName !== "string") {
+    // Follow-up drafts with no mail send stay an owner task.
+    if (
+      (row.action === "send_followup" || row.action === "place_call") &&
+      (typeof payload?.draft === "string" ||
+        typeof payload?.contact === "string" ||
+        typeof payload?.body === "string")
+    ) {
+      const recipients = Array.isArray(payload.recipients)
+        ? payload.recipients
+            .map((item) =>
+              item && typeof item === "object" && "address" in item
+                ? String((item as { address: unknown }).address)
+                : ""
+            )
+            .filter(Boolean)
+        : [];
+      const contact =
+        recipients[0] ||
+        (typeof payload.contact === "string" && payload.contact.trim()
+          ? payload.contact.trim()
+          : "the named contact");
+      const draft =
+        (typeof payload.body === "string" && payload.body.trim()
+          ? payload.body.trim()
+          : null) ||
+        (typeof payload.draft === "string" && payload.draft.trim()
+          ? payload.draft.trim()
+          : row.summary);
+      await createTask({
+        description: draft,
+        idempotencyKey: `approval:${row.id}:owner-send`,
+        title: `Send this follow-up to ${contact}`.slice(0, 200),
+        userId: row.userId,
+      });
+      const { markRecapFromApproval } = await import("@/lib/followups/recap");
+      if (payload.followupRecap === true) {
+        await markRecapFromApproval({
+          approvalId: row.id,
+          status: "owner_task",
+          userId: row.userId,
+        });
+      }
+      return {
+        note: `Approved, added a task for you to send it to ${contact}. Nothing was sent automatically.`,
+        ok: false,
+      };
+    }
     return null;
   }
   // Calls and meeting joins are queued by sub-agents too, so an approved one runs
   // from here with the same tools the agent would have used.
   const tools: ToolSet = {
     ...(await getAppsAgentTools(row.userId)),
-    ...nativeMissionTools(row.userId, "UTC"),
+    ...nativeMissionTools(
+      row.userId,
+      (await getUserTimeZone(row.userId)) ?? "UTC"
+    ),
   };
   const tool = tools[payload.toolName];
   if (!tool?.execute) {

@@ -61,7 +61,7 @@ export function createTimerTools(userId: string, chatId?: string) {
 
     timerRecurring: tool({
       description:
-        "Set a recurring check on a cron schedule (UTC), for example '0 9 * * 1-5' for weekdays at 09:00 UTC. Each run checks the payload and posts the result to this chat. Use only when the user asks for something repeated.",
+        "Set a recurring check on a cron schedule in UTC, for example '0 9 * * 1-5' for weekdays at 09:00 UTC. Convert the owner's local time to UTC before you set the cron. Each run checks the payload and posts the result to this chat. Use only when the user asks for something repeated.",
       execute: async (input) => {
         try {
           const timer = await scheduleRecurring({

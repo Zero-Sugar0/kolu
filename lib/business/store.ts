@@ -1,6 +1,7 @@
 import "server-only";
 
-import { and, asc, eq, inArray, lt, ne, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, lt, ne, notLike, sql } from "drizzle-orm";
+import { DECISION_MEMORY_KEY_PREFIX } from "@/lib/business/memory-policy";
 import { TASK_PRIORITIES } from "@/lib/business/task-order";
 import { db } from "@/lib/db/queries";
 import {
@@ -107,8 +108,12 @@ export async function updateTask({
     priority?: TaskPriority;
     dueAt?: Date | null;
     assignee?: string | null;
+    planId?: string | null;
   };
 }): Promise<Task | null> {
+  if (patch.planId) {
+    await assertPlanOwned(userId, patch.planId);
+  }
   const completedAt =
     patch.status === "done"
       ? new Date()
@@ -127,6 +132,20 @@ export async function updateTask({
     .returning();
 
   return updated ?? null;
+}
+
+export async function archiveTask({
+  userId,
+  taskId,
+}: {
+  userId: string;
+  taskId: string;
+}): Promise<Task | null> {
+  return await updateTask({
+    patch: { status: "cancelled" },
+    taskId,
+    userId,
+  });
 }
 
 // Position of each priority in TASK_PRIORITIES, as SQL. Anything unexpected sorts last.
@@ -174,6 +193,69 @@ export function listTasks({
     .where(and(...conditions))
     .orderBy(...order)
     .limit(Math.min(limit, 200));
+}
+
+export async function listPlans({
+  userId,
+  status,
+  limit = 50,
+}: {
+  userId: string;
+  status?: Plan["status"];
+  limit?: number;
+}): Promise<
+  {
+    id: string;
+    objective: string;
+    status: Plan["status"];
+    stepsDone: number;
+    stepsTotal: number;
+  }[]
+> {
+  const conditions = [eq(plan.userId, userId)];
+  if (status) {
+    conditions.push(eq(plan.status, status));
+  }
+  const rows = await db
+    .select({
+      id: plan.id,
+      objective: plan.objective,
+      status: plan.status,
+    })
+    .from(plan)
+    .where(and(...conditions))
+    .orderBy(asc(plan.createdAt))
+    .limit(Math.min(limit, 100));
+  if (rows.length === 0) {
+    return [];
+  }
+  const steps = await db
+    .select({
+      planId: planStep.planId,
+      status: planStep.status,
+    })
+    .from(planStep)
+    .where(
+      and(
+        eq(planStep.userId, userId),
+        inArray(
+          planStep.planId,
+          rows.map((row) => row.id)
+        )
+      )
+    );
+  return rows.map((row) => {
+    const own = steps.filter((step) => step.planId === row.id);
+    return {
+      id: row.id,
+      objective: row.objective,
+      status: row.status,
+      stepsDone: own.filter(
+        (step) => step.status === "done" || step.status === "skipped"
+      ).length,
+      stepsTotal: own.length,
+    };
+  });
 }
 
 export function createPlan({
@@ -231,7 +313,7 @@ export async function getPlan({
     .select()
     .from(planStep)
     .where(and(eq(planStep.planId, planId), eq(planStep.userId, userId)))
-    .orderBy(asc(planStep.position));
+    .orderBy(asc(planStep.position), asc(planStep.id));
   return { plan: found, steps };
 }
 
@@ -263,17 +345,61 @@ export function updatePlanStep({
       .where(
         and(eq(planStep.planId, updated.planId), eq(planStep.userId, userId))
       );
-    await tx
-      .update(plan)
-      .set({
-        status:
-          summary.total > 0 && summary.unfinished === 0
-            ? "completed"
-            : "active",
-        updatedAt: new Date(),
-      })
-      .where(and(eq(plan.id, updated.planId), eq(plan.userId, userId)));
+    const [current] = await tx
+      .select({ status: plan.status })
+      .from(plan)
+      .where(and(eq(plan.id, updated.planId), eq(plan.userId, userId)))
+      .limit(1);
+    if (current?.status !== "archived") {
+      await tx
+        .update(plan)
+        .set({
+          status:
+            summary.total > 0 && summary.unfinished === 0
+              ? "completed"
+              : "active",
+          updatedAt: new Date(),
+        })
+        .where(and(eq(plan.id, updated.planId), eq(plan.userId, userId)));
+    }
     return updated;
+  });
+}
+
+export async function updatePlan({
+  userId,
+  planId,
+  patch,
+}: {
+  userId: string;
+  planId: string;
+  patch: {
+    objective?: string;
+    status?: Plan["status"];
+  };
+}): Promise<Plan | null> {
+  const [updated] = await db
+    .update(plan)
+    .set({
+      ...patch,
+      updatedAt: new Date(),
+    })
+    .where(and(eq(plan.id, planId), eq(plan.userId, userId)))
+    .returning();
+  return updated ?? null;
+}
+
+export async function archivePlan({
+  userId,
+  planId,
+}: {
+  userId: string;
+  planId: string;
+}): Promise<Plan | null> {
+  return await updatePlan({
+    patch: { status: "archived" },
+    planId,
+    userId,
   });
 }
 
@@ -307,7 +433,7 @@ export async function replanSteps({
       .select()
       .from(planStep)
       .where(and(eq(planStep.planId, planId), eq(planStep.userId, userId)))
-      .orderBy(asc(planStep.position));
+      .orderBy(asc(planStep.position), asc(planStep.id));
 
     const offset = kept.reduce((max, step) => Math.max(max, step.position), 0);
     const added = steps.length
@@ -338,20 +464,52 @@ export async function saveMemory({
   key,
   content,
   kind = "fact",
+  autoSaved = false,
+  source,
+  sourceId,
 }: {
   userId: string;
   key: string;
   content: string;
   kind?: BusinessMemory["kind"];
+  autoSaved?: boolean;
+  source?: string;
+  sourceId?: string;
 }): Promise<BusinessMemory> {
+  if (key.startsWith(DECISION_MEMORY_KEY_PREFIX)) {
+    throw new Error(
+      "Approval decisions stay on the approval record, not in business memory."
+    );
+  }
   const [saved] = await db
     .insert(businessMemory)
-    .values({ content, key, kind, userId })
+    .values({
+      autoSaved,
+      content,
+      key,
+      kind,
+      source: source ?? null,
+      sourceId: sourceId ?? null,
+      userId,
+    })
     .onConflictDoUpdate({
-      set: { content, kind, updatedAt: new Date() },
+      set: {
+        autoSaved,
+        content,
+        kind,
+        source: source ?? null,
+        sourceId: sourceId ?? null,
+        updatedAt: new Date(),
+      },
       target: [businessMemory.userId, businessMemory.key],
     })
     .returning();
+  const { indexBusinessMemory } = await import("@/lib/memory/index-write");
+  await indexBusinessMemory({
+    content: saved.content,
+    id: saved.id,
+    userId,
+  }).catch(() => undefined);
   return saved;
 }
 
@@ -368,6 +526,7 @@ export function listMemory({
     .where(
       and(
         eq(businessMemory.userId, userId),
+        notLike(businessMemory.key, `${DECISION_MEMORY_KEY_PREFIX}%`),
         kind ? eq(businessMemory.kind, kind) : undefined
       )
     )
@@ -385,6 +544,44 @@ function normalizeKey(key: string) {
     .replace(/\s+/g, " ")
     .trim()
     .toLowerCase();
+}
+
+export async function updateMemoryById({
+  userId,
+  id,
+  content,
+  kind,
+}: {
+  userId: string;
+  id: string;
+  content: string;
+  kind?: BusinessMemory["kind"];
+}): Promise<BusinessMemory | null> {
+  const trimmed = content.trim();
+  if (!trimmed) {
+    throw new Error("A memory needs content.");
+  }
+  const [saved] = await db
+    .update(businessMemory)
+    .set({
+      autoSaved: false,
+      content: trimmed,
+      ...(kind ? { kind } : {}),
+      source: "owner",
+      updatedAt: new Date(),
+    })
+    .where(and(eq(businessMemory.userId, userId), eq(businessMemory.id, id)))
+    .returning();
+  if (!saved) {
+    return null;
+  }
+  const { indexBusinessMemory } = await import("@/lib/memory/index-write");
+  await indexBusinessMemory({
+    content: saved.content,
+    id: saved.id,
+    userId,
+  }).catch(() => undefined);
+  return saved;
 }
 
 // Deletes one memory the owner chose on the Memory page. Only their own rows match.
@@ -420,7 +617,13 @@ export async function forgetMemory({
   const rows = await db
     .select({ id: businessMemory.id, key: businessMemory.key })
     .from(businessMemory)
-    .where(eq(businessMemory.userId, userId));
+    .where(
+      and(
+        eq(businessMemory.userId, userId),
+        sql`lower(regexp_replace(${businessMemory.key}, '[^a-zA-Z0-9]+', '-', 'g')) = ${wanted}`
+      )
+    )
+    .limit(20);
   const ids = rows
     .filter((row) => normalizeKey(row.key) === wanted)
     .map((row) => row.id);

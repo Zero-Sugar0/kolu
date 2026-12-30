@@ -4,10 +4,9 @@ import { and, asc, eq, inArray, isNull } from "drizzle-orm";
 import { db, getChatById } from "@/lib/db/queries";
 import { chatSteer, message } from "@/lib/db/schema";
 
-// Messages sent while the agent is answering. A message is queued here, then taken
-// in by the reply at its next model step, which saves it to the chat. A message
-// the reply never reached is taken by the app once the reply ends and sent as the
-// next message. Each message is taken once.
+// Messages that were handed to a running reply before the queue waited for that
+// reply to finish. The running reply no longer takes them in. The app drains any
+// leftover once the reply ends and sends it once as the next message.
 export const STEER_MAX_CHARS = 4000;
 
 export type SteerRow = { id: string; text: string };

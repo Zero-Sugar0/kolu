@@ -5,6 +5,15 @@ import { and, asc, eq, inArray, ne, sql } from "drizzle-orm";
 import { db } from "@/lib/db/queries";
 import { type AgentTimer, agentTimer } from "@/lib/db/schema";
 import { qstashId } from "@/lib/qstash/ids";
+import {
+  configuredQstashWorkerOrigin,
+  destinationPath,
+  qstashCallbackOrigin,
+} from "@/lib/qstash/origin";
+import {
+  deriveTimerIdempotencyKey,
+  timersMatchForDedupe,
+} from "@/lib/timers/dedupe";
 
 // Timers are scheduled in QStash and call back into /api/agent/callback with
 // only the timer id. The callback loads the row and uses its stored userId,
@@ -23,11 +32,109 @@ function getQStash() {
 }
 
 export function getCallbackUrl() {
-  const host = process.env.VERCEL_PROJECT_PRODUCTION_URL;
-  if (!host) {
-    throw new Error("VERCEL_PROJECT_PRODUCTION_URL is not set");
+  const origin = qstashCallbackOrigin();
+  if (!origin) {
+    throw new Error(
+      "QStash callback origin is not set. Set QSTASH_WORKER_BASE_URL to a public https origin."
+    );
   }
-  return `https://${host}/api/agent/callback`;
+  return `${origin}/api/agent/callback`;
+}
+
+// Recurring timer schedules keep their QStash id. When the worker origin is
+// set, a schedule that still points at Vercel is updated in place.
+export async function retargetTimerCallbackSchedules() {
+  const worker = configuredQstashWorkerOrigin();
+  if (!(worker && process.env.QSTASH_TOKEN)) {
+    return;
+  }
+  const destination = getCallbackUrl();
+  const client = getQStash();
+  const existing = await client.schedules.list();
+  await Promise.all(
+    existing
+      .filter(
+        (entry) =>
+          destinationPath(entry.destination) === "/api/agent/callback" &&
+          entry.destination !== destination
+      )
+      .map((entry) =>
+        client.schedules.create({
+          body: entry.body,
+          cron: entry.cron,
+          destination,
+          headers: { "Content-Type": "application/json" },
+          scheduleId: entry.scheduleId,
+        })
+      )
+  );
+}
+
+type TimerPublish = (input: {
+  delaySeconds: number;
+  timerId: string;
+}) => Promise<{ messageId: string }>;
+
+let publishTimerForTests: TimerPublish | null = null;
+
+export function setTimerPublishForTests(publish: TimerPublish | null) {
+  publishTimerForTests = publish;
+}
+
+async function findTimerByKey(userId: string, idempotencyKey: string) {
+  const [existing] = await db
+    .select()
+    .from(agentTimer)
+    .where(
+      and(
+        eq(agentTimer.userId, userId),
+        eq(agentTimer.idempotencyKey, idempotencyKey)
+      )
+    )
+    .limit(1);
+  return existing ?? null;
+}
+
+async function findDuplicateTimer(input: {
+  chatId?: string;
+  fireAt: Date;
+  kind: AgentTimer["kind"];
+  label: string;
+  payload: string;
+  userId: string;
+}) {
+  const active = await db
+    .select()
+    .from(agentTimer)
+    .where(
+      and(
+        eq(agentTimer.userId, input.userId),
+        inArray(agentTimer.status, ["scheduling", "scheduled"])
+      )
+    );
+  return (
+    active.find((timer) =>
+      timersMatchForDedupe(timer, {
+        chatId: input.chatId,
+        fireAt: input.fireAt,
+        kind: input.kind,
+        label: input.label,
+        payload: input.payload,
+      })
+    ) ?? null
+  );
+}
+
+async function publishTimer(timerId: string, delaySeconds: number) {
+  if (publishTimerForTests) {
+    return await publishTimerForTests({ delaySeconds, timerId });
+  }
+  return await getQStash().publishJSON({
+    body: { timerId },
+    deduplicationId: qstashId(timerId),
+    delay: delaySeconds,
+    url: getCallbackUrl(),
+  });
 }
 
 export async function scheduleTimer({
@@ -47,44 +154,63 @@ export async function scheduleTimer({
   delaySeconds: number;
   idempotencyKey?: string;
 }): Promise<{ timer: AgentTimer; created: boolean }> {
-  if (idempotencyKey) {
-    const [existing] = await db
-      .select()
-      .from(agentTimer)
-      .where(
-        and(
-          eq(agentTimer.userId, userId),
-          eq(agentTimer.idempotencyKey, idempotencyKey)
-        )
-      )
-      .limit(1);
-    if (existing) {
-      return { created: false, timer: existing };
-    }
-  }
-
   const fireAt = new Date(Date.now() + delaySeconds * 1000);
-  const [row] = await db
-    .insert(agentTimer)
-    .values({
+  const dedupeKey =
+    idempotencyKey ??
+    deriveTimerIdempotencyKey({
       chatId,
-      fireAt,
-      idempotencyKey,
+      delaySeconds,
       kind,
       label,
       payload,
-      status: "scheduling",
       userId,
-    })
-    .returning();
+    });
+
+  const existingByKey = await findTimerByKey(userId, dedupeKey);
+  if (existingByKey) {
+    return { created: false, timer: existingByKey };
+  }
+
+  if (!idempotencyKey) {
+    const duplicate = await findDuplicateTimer({
+      chatId,
+      fireAt,
+      kind,
+      label,
+      payload,
+      userId,
+    });
+    if (duplicate) {
+      return { created: false, timer: duplicate };
+    }
+  }
+
+  let row: AgentTimer;
+  try {
+    const [inserted] = await db
+      .insert(agentTimer)
+      .values({
+        chatId,
+        fireAt,
+        idempotencyKey: dedupeKey,
+        kind,
+        label,
+        payload,
+        status: "scheduling",
+        userId,
+      })
+      .returning();
+    row = inserted;
+  } catch (error) {
+    const raced = await findTimerByKey(userId, dedupeKey);
+    if (raced) {
+      return { created: false, timer: raced };
+    }
+    throw error;
+  }
 
   try {
-    const response = await getQStash().publishJSON({
-      body: { timerId: row.id },
-      deduplicationId: qstashId(row.id),
-      delay: delaySeconds,
-      url: getCallbackUrl(),
-    });
+    const response = await publishTimer(row.id, delaySeconds);
     const [updated] = await db
       .update(agentTimer)
       .set({
@@ -211,14 +337,23 @@ export function listTimers({
     "scheduled",
     "firing",
   ]);
-  // Arm timers are internal calendar steps, so they are not listed as timers.
+  // Arm timers and follow-up checks are internal steps, so they are not listed.
   return db
     .select()
     .from(agentTimer)
     .where(
       includeFinished
-        ? and(eq(agentTimer.userId, userId), ne(agentTimer.kind, "arm"))
-        : and(eq(agentTimer.userId, userId), active, ne(agentTimer.kind, "arm"))
+        ? and(
+            eq(agentTimer.userId, userId),
+            ne(agentTimer.kind, "arm"),
+            ne(agentTimer.kind, "followup")
+          )
+        : and(
+            eq(agentTimer.userId, userId),
+            active,
+            ne(agentTimer.kind, "arm"),
+            ne(agentTimer.kind, "followup")
+          )
     )
     .orderBy(asc(agentTimer.fireAt))
     .limit(100);

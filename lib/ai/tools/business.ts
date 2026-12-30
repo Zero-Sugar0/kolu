@@ -7,6 +7,7 @@ import {
   getPlan,
   getUserTimeZone,
   listMemory,
+  listPlans,
   listTasks,
   replanSteps,
   saveMemory,
@@ -230,8 +231,24 @@ export function createBusinessTools(userId: string, userTimeZone?: string) {
 
     listMemory: tool({
       description:
-        "Retrieve saved business memory, optionally filtered by kind.",
+        "Retrieve saved business memory, optionally filtered by kind or a search query.",
       execute: async (input) => {
+        if (input.query?.trim()) {
+          const { searchBusinessMemoryHybrid } = await import(
+            "@/lib/memory/search"
+          );
+          const items = await searchBusinessMemoryHybrid(
+            userId,
+            input.query.trim()
+          );
+          return {
+            items: items.map((item) => ({
+              content: item.content,
+              key: item.key,
+              kind: item.kind,
+            })),
+          };
+        }
         const items = await listMemory({ kind: input.kind, userId });
         return {
           items: items.map((item) => ({
@@ -245,6 +262,24 @@ export function createBusinessTools(userId: string, userTimeZone?: string) {
       // of failing the call.
       inputSchema: z.object({
         kind: memoryKindEnum.optional().catch(undefined),
+        query: z.string().max(200).optional(),
+      }),
+    }),
+
+    listPlans: tool({
+      description:
+        "List plans with id, objective, status, and a step summary. Use this before creating a plan, so existing work is resumed instead of duplicated.",
+      execute: async (input) => {
+        const plans = await listPlans({
+          limit: input.limit,
+          status: input.status,
+          userId,
+        });
+        return { count: plans.length, plans };
+      },
+      inputSchema: z.object({
+        limit: z.number().int().min(1).max(100).optional(),
+        status: z.enum(["active", "completed", "archived"]).optional(),
       }),
     }),
 
@@ -374,6 +409,7 @@ const BUSINESS_TOOL_NAMES = [
   "listTasks",
   "createPlan",
   "getPlan",
+  "listPlans",
   "updatePlanStep",
   "replanSteps",
   "saveMemory",

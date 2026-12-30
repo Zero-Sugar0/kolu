@@ -1,6 +1,6 @@
 ---
 name: chuskybrowser
-tools: chusky_buy, chusky_card_enrol, chusky_card_placeholder, chusky_cards, chusky_checkpoint, chusky_click, chusky_close_tab, chusky_create_tab, chusky_dismiss_overlays, chusky_evaluate, chusky_extract, chusky_handoff_release, chusky_handoff_start, chusky_import_cookies, chusky_list_downloads, chusky_list_tabs, chusky_list_traces, chusky_merchants, chusky_navigate, chusky_page_state, chusky_pay_arm, chusky_pay_confirm_order, chusky_pay_disarm, chusky_pay_status, chusky_preset_attach, chusky_preset_set, chusky_presets, chusky_proxy_set, chusky_proxy_usage, chusky_screenshot, chusky_scroll, chusky_select, chusky_session_status, chusky_snapshot, chusky_trace_replay_link, chusky_type, chusky_upload, chusky_vault_delete_login, chusky_vault_fill_login, chusky_vault_list_logins, chusky_viewer_link, chusky_viewport, chusky_wait
+tools: chusky_actionables, chusky_activate, chusky_ax, chusky_back, chusky_buy, chusky_card_enrol, chusky_card_placeholder, chusky_cards, chusky_checkpoint, chusky_click, chusky_close_tab, chusky_create_tab, chusky_dismiss_overlays, chusky_drag, chusky_evaluate, chusky_export_storage_state, chusky_extract, chusky_forward, chusky_handoff_release, chusky_handoff_start, chusky_images, chusky_import_cookies, chusky_import_local_storage, chusky_init_script, chusky_links, chusky_list_downloads, chusky_list_tabs, chusky_list_traces, chusky_merchants, chusky_mouse_wheel, chusky_navigate, chusky_page_state, chusky_pay_arm, chusky_pay_confirm_order, chusky_pay_disarm, chusky_pay_status, chusky_preset_attach, chusky_preset_set, chusky_presets, chusky_press, chusky_proxy_set, chusky_proxy_usage, chusky_refresh, chusky_screenshot, chusky_scroll, chusky_select, chusky_session_status, chusky_snapshot, chusky_table_rows, chusky_trace_replay_link, chusky_type, chusky_upload, chusky_vault_delete_login, chusky_vault_fill_login, chusky_vault_list_logins, chusky_viewer_link, chusky_viewport, chusky_wait
 description: Use the owner's live browser (chuskybrowser) to browse, read and act on their websites, and to carry out six common jobs with references: checking an order, filling a form with approval, pulling site data, watching a page for change, downloading a file, and setting spending rules or the owner's card.
 ---
 
@@ -26,12 +26,13 @@ Purchases, submitting a form, and storing a card always need the owner's approva
 
 ## Browse a site
 
-1. `chusky_create_tab` with the URL. Keep the returned `tabId`.
-2. `chusky_snapshot` to read the page and its element references. Use `chusky_extract` for specific text.
-3. Act with `chusky_click`, `chusky_type`, `chusky_select`, `chusky_scroll`, `chusky_navigate`, `chusky_wait`, or `chusky_upload`.
-4. After each step, check `chusky_page_state`. If it reports a sign-in, a code, or a captcha, go to the handoff steps below.
-5. Use `chusky_screenshot` when layout matters. Use `chusky_dismiss_overlays` for cookie banners and pop-ups.
-6. `chusky_close_tab` when done, unless the owner is still watching the tab.
+1. `chusky_create_tab` with the URL. Keep the returned `tabId`. Use `chusky_list_tabs` and `chusky_activate` to switch among open tabs.
+2. Read the page. Prefer a focused read when it is enough: `chusky_links` for URLs, `chusky_images` for pictures, `chusky_table_rows` for a table from a snapshot, `chusky_actionables` for clickable and fillable targets, and `chusky_ax` for the raw accessibility tree. Use `chusky_snapshot` when you need element references for interaction, and `chusky_extract` for specific text.
+3. Act with `chusky_click`, `chusky_type`, `chusky_select`, `chusky_scroll`, `chusky_navigate`, `chusky_wait`, or `chusky_upload`. Use `chusky_press` for a single key such as Enter, Escape, Tab, or an arrow. Use `chusky_drag` for a press-move-release between two points. Use `chusky_mouse_wheel` to scroll a nested menu, list, or container; `chusky_scroll` moves the page itself.
+4. Move through history with `chusky_back` and `chusky_forward`. Reload with `chusky_refresh` when the page looks stale.
+5. After each step, check `chusky_page_state`. If it reports a sign-in, a code, or a captcha, go to the handoff steps below.
+6. Use `chusky_screenshot` when layout matters. Use `chusky_dismiss_overlays` for cookie banners and pop-ups.
+7. `chusky_close_tab` when done, unless the owner is still watching the tab.
 
 Read the page before you act on it. Do not guess element references; take a fresh snapshot after the page changes.
 
@@ -42,6 +43,8 @@ Read the page before you act on it. Do not guess element references; take a fres
 - When the owner is done, `chusky_handoff_release`. If a tab reports `human_in_control`, wait for the owner. Do not retry in a loop.
 - A saved login can be used with `chusky_vault_fill_login` only when the owner has saved it. List with `chusky_vault_list_logins`. Delete only when asked with `chusky_vault_delete_login`.
 - `chusky_import_cookies` and `chusky_proxy_set` change how a session looks to a site. Use them only when the owner asks.
+- Saved-login sessions: `chusky_import_local_storage` seeds localStorage for origins the owner named. `chusky_export_storage_state` returns cookies and storage for the current session. Treat that export as a secret: use it to restore a session the owner asked for, and never paste cookies, tokens, or storage values into chat or logs.
+- `chusky_init_script` registers JavaScript that runs before later navigations in a tab, like `chusky_evaluate`. Use it only when the owner asks, or when a saved-login flow needs a hook that must catch the first request after reload. Scripts stay until the tab closes.
 
 ## Purchases and cards
 

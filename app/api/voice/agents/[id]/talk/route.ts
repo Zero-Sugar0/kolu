@@ -64,7 +64,11 @@ export async function POST(
     now: new Date(),
     timeZone: (await getUserTimeZone(userId)) ?? "UTC",
   });
-  const functions = await callFunctions(call);
+  const provider = config.think.provider.type;
+  const functions = await callFunctions(
+    call,
+    typeof provider === "string" ? provider : ""
+  );
   const grant = await mintDeepgramToken("talk");
   if ("error" in grant) {
     return Response.json({ error: grant.error }, { status: grant.status });

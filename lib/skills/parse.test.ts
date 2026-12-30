@@ -21,6 +21,20 @@ describe("parseSkill", () => {
     assert.match(result.skill?.body ?? "", /^# Steps/);
   });
 
+  it("reads a YAML list of tools", () => {
+    const result = parseSkill(`---
+name: lead-finder
+description: Finds leads.
+tools:
+  - listTasks
+  - createTask
+---
+
+# Steps
+`);
+    assert.deepEqual(result.skill?.tools, ["listTasks", "createTask"]);
+  });
+
   it("reads the always flag", () => {
     assert.equal(
       parseSkill(good.replace("description:", "always: true\ndescription:"))

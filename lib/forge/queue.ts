@@ -4,6 +4,7 @@ import { Client } from "@upstash/qstash";
 import { z } from "zod";
 import type { PollMessage } from "@/lib/forge/poll";
 import { qstashDeduplicationId } from "@/lib/qstash/ids";
+import { configuredQstashWorkerOrigin } from "@/lib/qstash/origin";
 
 // Polls of async tasks are scheduled in QStash, one message per attempt. Each
 // message calls /api/forge/poll with only what that poll needs. QStash signs
@@ -34,6 +35,10 @@ function getClient() {
 }
 
 export function getPollUrl(): string {
+  const worker = configuredQstashWorkerOrigin();
+  if (worker) {
+    return `${worker}/api/forge/poll`;
+  }
   const base =
     process.env.PUBLIC_API_BASE_URL?.replace(/\/$/, "") ||
     (process.env.VERCEL_PROJECT_PRODUCTION_URL

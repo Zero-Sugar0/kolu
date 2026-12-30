@@ -3,7 +3,19 @@ import "server-only";
 // Twilio's REST API, called with fetch. The master account creates one
 // subaccount per business. Each business's numbers and calls use that
 // subaccount's own credentials.
-import { FALLBACK_BASE_CENTS } from "@/lib/voice/pricing";
+import {
+  DEFAULT_NUMBER_COUNTRY,
+  type NumberCountry,
+  type NumberKind,
+  parseNumberCountry,
+} from "@/lib/voice/number-country";
+import {
+  availableNumbersUrl,
+  type NumberSearchQuery,
+  numberPricingUrl,
+  priceCentsFromTwilio,
+} from "@/lib/voice/number-search";
+import { fallbackBaseCents } from "@/lib/voice/pricing";
 
 const API = "https://api.twilio.com/2010-04-01";
 
@@ -104,37 +116,37 @@ export async function closeSubaccount(accountSid: string): Promise<void> {
 }
 
 export type AvailableNumber = {
+  country: NumberCountry;
   e164: string;
+  kind: NumberKind;
   locality: string | null;
   region: string | null;
 };
 
-export async function searchLocalNumbers(
+export async function searchAvailableNumbers(
   account: TwilioCredentials,
-  query: { areaCode?: string; contains?: string }
+  query: NumberSearchQuery
 ): Promise<AvailableNumber[]> {
-  const params = new URLSearchParams({ PageSize: "20", VoiceEnabled: "true" });
-  if (query.areaCode) {
-    params.set("AreaCode", query.areaCode);
-  }
-  if (query.contains) {
-    params.set("Contains", query.contains);
-  }
   const result = await twilioRequest<{
     available_phone_numbers: {
+      iso_country?: string | null;
       locality: string | null;
       phone_number: string;
       region: string | null;
     }[];
-  }>(
-    account,
-    `${API}/Accounts/${account.accountSid}/AvailablePhoneNumbers/US/Local.json?${params}`
-  );
-  return (result?.available_phone_numbers ?? []).map((row) => ({
-    e164: row.phone_number,
-    locality: row.locality,
-    region: row.region,
-  }));
+  }>(account, availableNumbersUrl(account.accountSid, query));
+  return (result?.available_phone_numbers ?? []).map((row) => {
+    const reported = row.iso_country?.trim()
+      ? parseNumberCountry(row.iso_country)
+      : null;
+    return {
+      country: reported ?? query.country,
+      e164: row.phone_number,
+      kind: query.kind,
+      locality: row.locality,
+      region: row.region,
+    };
+  });
 }
 
 // The webhooks every voice number needs. The voice URL starts a call. The status
@@ -200,20 +212,35 @@ export async function releaseNumber(
 
 export async function placeCall(
   account: TwilioCredentials,
-  call: { from: string; statusCallback: string; to: string; url: string }
+  call: {
+    amdCallback?: string;
+    from: string;
+    statusCallback: string;
+    to: string;
+    url: string;
+  }
 ): Promise<string> {
+  const form = new URLSearchParams({
+    From: call.from,
+    Method: "POST",
+    StatusCallback: call.statusCallback,
+    StatusCallbackMethod: "POST",
+    To: call.to,
+    Url: call.url,
+  });
+  // Official AMD parameters: MachineDetection, AsyncAmd, AsyncAmdStatusCallback.
+  // DetectMessageEnd waits for the greeting to finish so a scripted message can play.
+  if (call.amdCallback) {
+    form.set("MachineDetection", "DetectMessageEnd");
+    form.set("AsyncAmd", "true");
+    form.set("AsyncAmdStatusCallback", call.amdCallback);
+    form.set("AsyncAmdStatusCallbackMethod", "POST");
+  }
   const created = await twilioRequest<{ sid: string }>(
     account,
     `${API}/Accounts/${account.accountSid}/Calls.json`,
     {
-      form: new URLSearchParams({
-        From: call.from,
-        Method: "POST",
-        StatusCallback: call.statusCallback,
-        StatusCallbackMethod: "POST",
-        To: call.to,
-        Url: call.url,
-      }),
+      form,
       method: "POST",
     }
   );
@@ -223,28 +250,48 @@ export async function placeCall(
   return created.sid;
 }
 
-// The monthly price Twilio charges for a US local number, in cents. Cached for
-// an hour. If Twilio's price cannot be read, the fallback is used.
-let cachedBase: { cents: number; expires: number } | null = null;
-
-export async function baseNumberPriceCents(): Promise<number> {
-  if (cachedBase && cachedBase.expires > Date.now()) {
-    return cachedBase.cents;
+// Updates a live call. Status=completed hangs up. Twiml replaces the current
+// instructions, for example to leave a short voicemail and hang up.
+export async function updateLiveCall(
+  account: TwilioCredentials,
+  callSid: string,
+  update: { status?: "completed"; twiml?: string }
+): Promise<void> {
+  const form = new URLSearchParams();
+  if (update.status) {
+    form.set("Status", update.status);
   }
-  let cents = FALLBACK_BASE_CENTS;
+  if (update.twiml) {
+    form.set("Twiml", update.twiml);
+  }
+  await twilioRequest(
+    account,
+    `${API}/Accounts/${account.accountSid}/Calls/${callSid}.json`,
+    { form, method: "POST" }
+  );
+}
+
+// The monthly price Twilio charges for a number, in cents. Cached per country
+// and type for an hour. If Twilio's price cannot be read, the fallback is used.
+const cachedBase = new Map<string, { cents: number; expires: number }>();
+
+export async function baseNumberPriceCents(
+  country: NumberCountry = DEFAULT_NUMBER_COUNTRY,
+  kind: NumberKind = "local"
+): Promise<number> {
+  const cacheKey = `${country}:${kind}`;
+  const cached = cachedBase.get(cacheKey);
+  if (cached && cached.expires > Date.now()) {
+    return cached.cents;
+  }
+  let cents = fallbackBaseCents(kind);
   try {
     const priced = await twilioRequest<{
       phone_number_prices: { base_price: string; number_type: string }[];
-    }>(
-      masterCredentials(),
-      "https://pricing.twilio.com/v1/PhoneNumbers/Countries/US"
-    );
-    const local = priced?.phone_number_prices.find(
-      (row) => row.number_type === "local"
-    );
-    const parsed = Number(local?.base_price);
-    if (Number.isFinite(parsed) && parsed > 0) {
-      cents = Math.round(parsed * 100);
+    }>(masterCredentials(), numberPricingUrl(country));
+    const parsed = priceCentsFromTwilio(priced?.phone_number_prices, kind);
+    if (parsed !== null) {
+      cents = parsed;
     }
   } catch (error) {
     console.error(
@@ -252,7 +299,7 @@ export async function baseNumberPriceCents(): Promise<number> {
       error instanceof Error ? error.name : "UnknownError"
     );
   }
-  cachedBase = { cents, expires: Date.now() + 60 * 60 * 1000 };
+  cachedBase.set(cacheKey, { cents, expires: Date.now() + 60 * 60 * 1000 });
   return cents;
 }
 

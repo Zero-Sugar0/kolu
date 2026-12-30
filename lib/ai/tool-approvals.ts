@@ -30,4 +30,6 @@ export const toolApprovalRules: Record<
 > = {
   ...chuskyApprovalRules,
   callPlace: () => "user-approval",
+  deleteMemoryFile: () => "user-approval",
+  forgetMemory: () => "user-approval",
 };

@@ -24,6 +24,8 @@ The mission audit on `main` found launch blockers in approval execution, complet
 
 After the owner approves, `executeApprovedActionStep` loads both Composio app tools and `nativeMissionTools`. Voice calls, meeting joins, browser actions, Reach, Forge, memory, files, and the other native tools can run. If the tool is missing, the approval is marked `failed` instead of staying `approved`.
 
+Mission cycles pass the mission id into `nativeMissionTools`, so `approvalRequest` stores that id. A permission-only approval has no `payload.toolName`; `executeApprovedActionStep` records it as granted and leaves the row `approved`. It does not mark that row `failed` or `unknown`. Each cycle prompt lists decided approvals for the mission, and the recorded decision event includes the approval summary.
+
 The same native tool pool is used when a standalone (non-mission) approval is carried out.
 
 Duplicate-send protection is unchanged: `claimApprovalForSend` moves the row to `sending` first, and an interrupted send is marked `unknown` and never repeated.
@@ -31,6 +33,8 @@ Duplicate-send protection is unchanged: `claimApprovalForSend` moves the row to 
 ### Plan completion
 
 `missionDone` re-reads the plan with `openPlanSteps`. A cycle that finishes its last open step can complete in that same cycle. A cycle that creates a plan cannot call `missionDone` while those new steps are still open.
+
+The cycle checklist (`describePlan`) shows the plan id and each step id. `missionPlan` returns the created plan id and the steps with id, position, and title, so `updatePlanStep` can be called with that exact `stepId`.
 
 `missionPlan` re-reads the mission row, so a second call in the same cycle cannot create a duplicate plan.
 
@@ -50,11 +54,11 @@ Approvals still wait one at a time, using the original workflow step names, so a
 
 ### Approval mode
 
-When decisions are on, `User.approvalMode` is the only approval source of truth: `always_ask`, `approve_for_me`, or `auto`. Per-mission `autoApprove` is used only when decisions are off. The daily check stays read-only in every mode.
+When decisions are on, `User.approvalMode` is the only approval source of truth: `always_ask`, `approve_for_me`, or `auto`. Payments, deletions, phone calls, meeting joins, and outbound sends follow that mode. Other ordinary writes run. Per-mission `autoApprove` is used only when decisions are off. The daily check stays read-only in every mode.
 
 ### Skills
 
-Every agent still loads a matching skill before acting. If no skill matches, professional judgment is allowed. Internal mission-control tools covered by the mission operator skill are exempt: `missionDone`, `missionNote`, `missionPlan`, `missionWaitFor`, and `readMissionReference`.
+Skill loading is optional. If no skill matches, professional judgment is allowed. A missing skill never blocks a tool.
 
 ### Untrusted text
 

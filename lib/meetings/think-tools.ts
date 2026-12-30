@@ -6,12 +6,21 @@ import { z } from "zod";
 import { getAppsAgentTools } from "@/lib/ai/tools/apps";
 import { createKnowledgeTools } from "@/lib/ai/tools/knowledge";
 import { skillTools } from "@/lib/ai/tools/skill-tools";
-import { createTask } from "@/lib/business/store";
+import { createTask, getUserTimeZone } from "@/lib/business/store";
 import { db } from "@/lib/db/queries";
 import { meeting } from "@/lib/db/schema";
 import { isDecisionsEnabled } from "@/lib/decisions/config";
 import { unifiedApprovalDecision } from "@/lib/decisions/unified";
+import { chatSummary } from "@/lib/meetings/chat";
+import { inspectMeetingScreen } from "@/lib/meetings/inspect-screen";
+import { meetingLiveContext } from "@/lib/meetings/live-context";
+import { createMeetingNativeTools } from "@/lib/meetings/native-tools";
+import {
+  startMeetingOutputMedia,
+  stopMeetingOutputMedia,
+} from "@/lib/meetings/output-media-control";
 import { leaveMeeting, sendMeetingMessage } from "@/lib/meetings/recall";
+import { rosterSummary } from "@/lib/meetings/roster";
 import {
   argsKey,
   findDoneAction,
@@ -33,7 +42,9 @@ import { getBusinessFacts } from "@/lib/voice/store";
 async function meetingRequest(meetingId: string): Promise<string> {
   const [row] = await db
     .select({
+      chat: meeting.chat,
       meetingUrl: meeting.meetingUrl,
+      participants: meeting.participants,
       transcript: meeting.transcript,
     })
     .from(meeting)
@@ -46,7 +57,16 @@ async function meetingRequest(meetingId: string): Promise<string> {
     .slice(-8)
     .map((line) => `${line.speaker}: ${line.text}`)
     .join("\n");
-  return [`Meeting ${row.meetingUrl}`, recent]
+  const lastSpeaker = row.transcript.at(-1)?.speaker;
+  return [
+    `Meeting ${row.meetingUrl}`,
+    meetingLiveContext({
+      chat: row.chat ?? [],
+      lastSpeaker,
+      participants: row.participants ?? [],
+    }),
+    recent,
+  ]
     .filter(Boolean)
     .join("\n")
     .slice(0, 4000);
@@ -59,8 +79,13 @@ export async function meetingThinkTools(
 ): Promise<ToolSet> {
   const apps = await getAppsAgentTools(userId, appSlugs);
   const knowledge = createKnowledgeTools(userId);
+  const zone = (await getUserTimeZone(userId)) ?? "UTC";
+  const native = createMeetingNativeTools(userId, zone);
+  // The live agent keeps the meeting tools from before the Railway split,
+  // plus chat and screenshare. A greeting is still answered out loud first.
   const tools: ToolSet = {
     ...apps,
+    ...native,
     create_task: tool({
       description:
         "Create a task for the business owner: a follow-up or an action item agreed in the meeting.",
@@ -84,6 +109,12 @@ export async function meetingThinkTools(
       execute: async () => getBusinessFacts(userId),
       inputSchema: z.object({}),
     }),
+    inspect_screen: tool({
+      description:
+        "Look at the latest screenshare in this meeting. Use it when someone is presenting and you need to know what is on screen.",
+      execute: async () => inspectMeetingScreen({ meetingId, userId }),
+      inputSchema: z.object({}),
+    }),
     knowledgeRead: knowledge.knowledgeRead,
     knowledgeSearch: knowledge.knowledgeSearch,
     leave_meeting: tool({
@@ -95,12 +126,75 @@ export async function meetingThinkTools(
       },
       inputSchema: z.object({}),
     }),
+    meeting_roster: tool({
+      description:
+        "See who is in the meeting now, who is speaking, and who has a camera or screen share on.",
+      execute: async () => {
+        const [row] = await db
+          .select({
+            participants: meeting.participants,
+            transcript: meeting.transcript,
+          })
+          .from(meeting)
+          .where(eq(meeting.id, meetingId))
+          .limit(1);
+        const summary = rosterSummary(
+          row?.participants ?? [],
+          row?.transcript.at(-1)?.speaker
+        );
+        return summary || "No participants are listed yet.";
+      },
+      inputSchema: z.object({}),
+    }),
+    read_meeting_chat: tool({
+      description:
+        "Read recent messages people typed in the meeting chat. Use it when someone refers to the chat, pastes a link, or asks a question in writing.",
+      execute: async () => {
+        const [row] = await db
+          .select({ chat: meeting.chat })
+          .from(meeting)
+          .where(eq(meeting.id, meetingId))
+          .limit(1);
+        const summary = chatSummary(row?.chat ?? []);
+        return summary || "No meeting chat messages have arrived yet.";
+      },
+      inputSchema: z.object({}),
+    }),
     send_meeting_chat: tool({
       description:
         "Post a message in the meeting chat for everyone. Use it for links, lists or details that are easier to read than to hear.",
       execute: async (input) =>
         sendMeetingMessage(userId, meetingId, input.message),
       inputSchema: z.object({ message: z.string().min(1).max(2000) }),
+    }),
+    share_meeting_media: tool({
+      description:
+        "Start or stop sharing a public HTTPS webpage on the bot camera or screenshare.",
+      execute: async (input) => {
+        if (input.action === "stop") {
+          return await stopMeetingOutputMedia({
+            meetingId,
+            target: input.target,
+            userId,
+          });
+        }
+        if (!input.url || input.target === "all") {
+          return {
+            error: "Provide an HTTPS URL and choose camera or screenshare.",
+          };
+        }
+        return await startMeetingOutputMedia({
+          meetingId,
+          target: input.target,
+          url: input.url,
+          userId,
+        });
+      },
+      inputSchema: z.object({
+        action: z.enum(["start", "stop"]),
+        target: z.enum(["camera", "screenshare", "all"]),
+        url: z.string().url().optional(),
+      }),
     }),
   };
   const raw = { ...tools, ...skillTools };

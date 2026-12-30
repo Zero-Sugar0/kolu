@@ -27,7 +27,10 @@ describe("specialist guide", () => {
     assert.match(guide, /delegate tool/);
     assert.match(guide, /When to delegate/);
     assert.match(guide, /How to brief/);
-    assert.match(guide, /sees only the task you write/);
+    assert.match(
+      guide,
+      /already has the business facts, memory policy, and knowledge rules/
+    );
     assert.match(guide, /Do not paste the specialist's raw output/);
   });
 

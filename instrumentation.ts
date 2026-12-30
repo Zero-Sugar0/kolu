@@ -10,6 +10,13 @@ export async function register() {
   if (process.env.NEXT_RUNTIME !== "nodejs") {
     return;
   }
+  const { canRegisterQstashSchedules } = await import("@/lib/qstash/origin");
+  if (!canRegisterQstashSchedules()) {
+    console.warn(
+      "[qstash] skipping schedule registration because this is not a production deployment"
+    );
+    return;
+  }
   const { ensureDailyCheckFromEnv } = await import("@/lib/agent-runs/schedule");
   await ensureDailyCheckFromEnv();
   const { ensureNumberBillingFromEnv } = await import(
@@ -26,4 +33,19 @@ export async function register() {
     "@/lib/recipes/tick-schedule"
   );
   await ensureRecipeTickFromEnv();
+  const { ensureMemoryMaintainFromEnv } = await import("@/lib/memory/schedule");
+  await ensureMemoryMaintainFromEnv();
+  const { ensureAccountPurgeFromEnv } = await import("@/lib/account/schedule");
+  await ensureAccountPurgeFromEnv();
+  const { retargetTimerCallbackSchedules } = await import(
+    "@/lib/timers/service"
+  );
+  try {
+    await retargetTimerCallbackSchedules();
+  } catch (error) {
+    console.error(
+      "[timers] could not retarget callback schedules",
+      error instanceof Error ? error.message : error
+    );
+  }
 }

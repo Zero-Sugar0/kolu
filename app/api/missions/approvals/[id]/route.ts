@@ -29,7 +29,9 @@ export async function GET(
   return Response.json({
     approval: {
       action: approval.action,
+      decisionNote: approval.decisionNote,
       id: approval.id,
+      payload: approval.payload,
       reason: approval.reason,
       status: approval.status,
       summary: approval.summary,

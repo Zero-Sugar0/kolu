@@ -1,0 +1,159 @@
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+import {
+  chainDelaySeconds,
+  chaseDelayDays,
+  chaseTimerIdempotencyKey,
+  chaseTimerKey,
+  commitmentIsClosed,
+  DEFAULT_FOLLOWUP_TIME_ZONE,
+  escalationDelayDays,
+  isBusinessHours,
+  loopIsComplete,
+  matchExternalContact,
+  nextBusinessInstant,
+  ownerTimeZone,
+} from "@/lib/followups/chase-rules";
+
+describe("chase rules", () => {
+  it("builds the idempotent timer key", () => {
+    assert.equal(
+      chaseTimerKey("meeting:abc", "meeting:abc:0", "pre_due"),
+      "meeting:abc:meeting:abc:0:pre_due"
+    );
+  });
+
+  it("uses the standard cadence of 1 then 3 days", () => {
+    assert.equal(chaseDelayDays("standard", 1), 1);
+    assert.equal(chaseDelayDays("standard", 2), 3);
+  });
+
+  it("defaults an unset time zone to Africa/Accra", () => {
+    assert.equal(ownerTimeZone(null), DEFAULT_FOLLOWUP_TIME_ZONE);
+  });
+
+  it("does not treat Saturday as business hours", () => {
+    const saturday = new Date("2026-12-26T10:00:00.000Z");
+    assert.equal(isBusinessHours(saturday, "Africa/Accra"), false);
+    const next = nextBusinessInstant(saturday, "Africa/Accra");
+    assert.equal(isBusinessHours(next, "Africa/Accra"), true);
+  });
+
+  it("chains waits longer than 7 days", () => {
+    assert.equal(chainDelaySeconds(8 * 24 * 60 * 60) !== null, true);
+    assert.equal(chainDelaySeconds(60), null);
+  });
+
+  it("treats a done linked task as closed", () => {
+    assert.equal(
+      commitmentIsClosed({ status: "open", taskStatus: "done" }),
+      true
+    );
+  });
+
+  it("does not close a commitment just because the linked approval was sent", () => {
+    assert.equal(
+      commitmentIsClosed({ approvalStatus: "sent", status: "open" }),
+      false
+    );
+  });
+
+  it("does not close a commitment when a linked calendar event has started", () => {
+    assert.equal(
+      commitmentIsClosed({
+        calendarStartsAt: new Date("2026-12-01T10:00:00.000Z"),
+        calendarStatus: "active",
+        status: "open",
+      }),
+      false
+    );
+    assert.equal(
+      commitmentIsClosed({
+        calendarStartsAt: new Date("2026-12-01T10:00:00.000Z"),
+        calendarStatus: "cancelled",
+        status: "open",
+      }),
+      true
+    );
+  });
+
+  it("keeps chained and deferred timer keys distinct", () => {
+    const fireAt = new Date("2026-12-29T08:00:00.000Z");
+    const first = chaseTimerIdempotencyKey({
+      commitmentKey: "meeting:abc:0",
+      followupKey: "meeting:abc",
+      hop: 0,
+      stage: "pre_due",
+      targetAt: fireAt,
+    });
+    const secondHop = chaseTimerIdempotencyKey({
+      commitmentKey: "meeting:abc:0",
+      followupKey: "meeting:abc",
+      hop: 1,
+      stage: "pre_due",
+      targetAt: fireAt,
+    });
+    const onDue = chaseTimerIdempotencyKey({
+      commitmentKey: "meeting:abc:0",
+      followupKey: "meeting:abc",
+      hop: 0,
+      stage: "on_due",
+      targetAt: fireAt,
+    });
+    const deferred = chaseTimerIdempotencyKey({
+      commitmentKey: "meeting:abc:0",
+      deferredAt: fireAt,
+      followupKey: "meeting:abc",
+      hop: 0,
+      stage: "on_due",
+      targetAt: fireAt,
+    });
+    assert.notEqual(first, secondHop);
+    assert.notEqual(first, onDue);
+    assert.notEqual(onDue, deferred);
+  });
+
+  it("links a single contact only for a generic external assignee", () => {
+    const alice = { id: "alice", name: "Alice" };
+    assert.equal(
+      matchExternalContact({
+        assignee: "Bob",
+        assigneeType: "external",
+        contacts: [alice],
+      }),
+      null
+    );
+    assert.equal(
+      matchExternalContact({
+        assignee: "Owner",
+        assigneeType: "owner",
+        contacts: [alice],
+      }),
+      null
+    );
+    assert.equal(
+      matchExternalContact({
+        assignee: "",
+        assigneeType: "external",
+        contacts: [alice],
+      })?.id,
+      "alice"
+    );
+  });
+
+  it("waits the second-chase cadence before escalation", () => {
+    assert.equal(escalationDelayDays("standard"), 3);
+    assert.equal(escalationDelayDays("relaxed"), 5);
+  });
+
+  it("closes the loop only when escalations are acknowledged", () => {
+    assert.equal(
+      loopIsComplete([{ acknowledgedAt: null, status: "escalated" }]),
+      false
+    );
+    assert.equal(
+      loopIsComplete([{ acknowledgedAt: new Date(), status: "escalated" }]),
+      true
+    );
+  });
+});

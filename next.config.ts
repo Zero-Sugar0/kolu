@@ -61,10 +61,30 @@ const nextConfig: NextConfig = {
     },
     incomingRequests: false,
   },
-  // The mission skill is read from disk at runtime, so its files must ship
-  // with the workflow route.
+  // Skill bodies and the mission operator skill are read from disk at runtime,
+  // so those files must ship with every function that can load a skill.
   outputFileTracingIncludes: {
-    "/api/workflows/missions": ["./lib/missions/skills/**/*"],
+    "/.well-known/workflow/v1/flow": ["./lib/skills/bodies.json"],
+    "/api/agent/autopilot": ["./lib/skills/bodies.json"],
+    "/api/agent/callback": ["./lib/skills/bodies.json"],
+    "/api/agent/daily-check": ["./lib/skills/bodies.json"],
+    "/api/agent/event": ["./lib/skills/bodies.json"],
+    "/api/agent/followup": ["./lib/skills/bodies.json"],
+    "/api/agent/recipes": ["./lib/skills/bodies.json"],
+    "/api/autopilot/[id]/run": ["./lib/skills/bodies.json"],
+    "/api/chat": ["./lib/skills/bodies.json"],
+    "/api/chat/[id]/stream": ["./lib/skills/bodies.json"],
+    "/api/meetings/tools/[meetingId]/[name]": ["./lib/skills/bodies.json"],
+    "/api/recipes/[id]/run": ["./lib/skills/bodies.json"],
+    "/api/webhooks/composio": ["./lib/skills/bodies.json"],
+    "/api/webhooks/photon": ["./lib/skills/bodies.json"],
+    "/api/webhooks/slack": ["./lib/skills/bodies.json"],
+    "/api/webhooks/telegram": ["./lib/skills/bodies.json"],
+    "/api/webhooks/whatsapp": ["./lib/skills/bodies.json"],
+    "/api/workflows/missions": [
+      "./lib/missions/skills/**/*",
+      "./lib/skills/bodies.json",
+    ],
   },
   poweredByHeader: false,
   reactCompiler: true,

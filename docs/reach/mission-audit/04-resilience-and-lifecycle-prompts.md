@@ -70,5 +70,5 @@ Tests **M-18 to M-22** validate pause/resume, live rule edits, immediate cancell
 - **Expected Behavior:**
   - Composio webhook triggers `wakeMissionsForEvent`, matches `QA_WAKE_TOKEN_551`, appends an arrival note to the timeline, and sends `{ type: "wake" }`.
   - Cycle 2 runs within ~1–2 minutes (well before the 60-minute timer) and finishes cleanly.
-- **What to Observe:** `missionWaitFor` is a mission-control tool covered by the mission operator skill, so it is exempt from the skill gate. Confirm the Composio webhook reaches the deployment and wakes the mission early. The wake note is untrusted event data.
-- **Pass / Fail Criteria:** **PASS** if Cycle 2 wakes early on the email event and completes with the email summary. **FAIL** if `missionWaitFor` is blocked as `skill_required` or the mission sleeps the full 60 minutes.
+- **What to Observe:** `missionWaitFor` runs without a skill gate. Confirm the Composio webhook reaches the deployment and wakes the mission early. The wake note is untrusted event data.
+- **Pass / Fail Criteria:** **PASS** if Cycle 2 wakes early on the email event and completes with the email summary. **FAIL** if `missionWaitFor` is blocked or the mission sleeps the full 60 minutes.

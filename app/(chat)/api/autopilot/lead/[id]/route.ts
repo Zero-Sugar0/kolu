@@ -35,14 +35,16 @@ export async function PATCH(
   }
   const { id } = await params;
   const body = parsed.data;
-  if ("action" in body) {
-    await setLeadStatus(
-      session.user.id,
-      id,
-      body.action === "approve" ? "qualified" : "not_interested"
-    );
-  } else {
-    await updateLeadDetails(session.user.id, id, body);
+  const updated =
+    "action" in body
+      ? await setLeadStatus(
+          session.user.id,
+          id,
+          body.action === "approve" ? "qualified" : "not_interested"
+        )
+      : await updateLeadDetails(session.user.id, id, body);
+  if (!updated) {
+    return Response.json({ error: "Lead not found." }, { status: 404 });
   }
   return Response.json({ ok: true });
 }

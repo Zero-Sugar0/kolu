@@ -4,7 +4,7 @@ Yed is a Next.js 16 App Router application. The UI talks to route handlers. Thos
 
 ## Request gate
 
-[`proxy.ts`](../proxy.ts) is the request gate. Pages without a session can bootstrap a guest. API routes without a session return 401. Public exceptions include signed webhooks, the voice bridge, file share links, and meeting tool callbacks. The allowlist is [`lib/auth/public-webhook-routes.ts`](../lib/auth/public-webhook-routes.ts).
+[`proxy.ts`](../proxy.ts) is the request gate. Pages without a session can bootstrap a guest. API routes without a session return 401. Public exceptions include signed webhooks, the voice bridge, file share links, and meeting tool callbacks. The allowlist is [`lib/auth/public-webhook-routes.ts`](../lib/auth/public-webhook-routes.ts). The matcher excludes `/.well-known/workflow/` so Vercel Workflow can read its own request body.
 
 `GET /ping` returns `pong`.
 
@@ -16,6 +16,8 @@ Yed is a Next.js 16 App Router application. The UI talks to route handlers. Thos
 | Vercel Workflow | Durable chat, event turns, recipe turns | `lib/workflows/` |
 | Upstash Workflow (QStash) | Missions | `lib/missions/workflow.ts`, `POST /api/workflows/missions` |
 | QStash HTTP callbacks | Timers, daily check, recipes tick, autopilot, mission watchdog, Recall worker, extra-number billing | `app/api/agent/*`, `app/api/missions/watchdog` |
+
+Optional split: set `QSTASH_WORKER_BASE_URL` to a Railway deployment of this app. Pure QStash HTTP work and Upstash Workflow missions run there. Chat, event turns, and recipe turns stay on Vercel Workflow. Details: [deployment.md](deployment.md).
 
 Chat and missions intentionally use different workflow engines. See [`lib/missions/signals.ts`](../lib/missions/signals.ts).
 
@@ -33,6 +35,7 @@ Chat and missions intentionally use different workflow engines. See [`lib/missio
 | Missions | `POST /api/workflows/missions` | Model stored on the mission |
 | Voice | Railway bridge → `/api/voice/bridge/*` | Deepgram-managed brain on the call |
 | Meetings | Recall webhooks and `/api/meetings/tools/*` | Meeting agent prompt |
+| Follow-ups | `POST /api/agent/followup` after a meeting or call ends | Unattended model |
 
 Unattended model: `unattendedModelId()` in [`lib/ai/models.ts`](../lib/ai/models.ts). Default `openai/gpt-6-luna`. Override with `UNATTENDED_CHAT_MODEL` when that id is in the registry.
 
@@ -40,7 +43,7 @@ Unattended model: `unattendedModelId()` in [`lib/ai/models.ts`](../lib/ai/models
 
 - **Doctrine and context.** [`lib/ai/doctrine.ts`](../lib/ai/doctrine.ts), [`lib/ai/agent-context.ts`](../lib/ai/agent-context.ts). Prompt cache layout puts the static prefix first and geo, memory file list, and current time last.
 - **Tools.** Full registry in `lib/ai/chat-tools.ts`. Active set limited by [`lib/ai/tool-pool.ts`](../lib/ai/tool-pool.ts).
-- **Skills.** Built catalog in `lib/skills/generated.ts`. Optional Jev pre-load in `lib/decisions/skill-router.ts`.
+- **Skills.** Index in `lib/skills/generated.ts`. Bodies load from `lib/skills/bodies.json` at runtime. Optional Jev pre-load in `lib/decisions/skill-router.ts`.
 - **Policy.** [`lib/policy/gate.ts`](../lib/policy/gate.ts) wraps background tools. Surfaces: `autopilot`, `channel`, `daily-check`, `event`, `mission`, `recipe`, `timer`.
 - **Decisions.** [`docs/decisions.md`](decisions.md).
 - **Credits.** [`lib/billing/credits.ts`](../lib/billing/credits.ts). Durable steps check before and charge after.
@@ -48,7 +51,7 @@ Unattended model: `unattendedModelId()` in [`lib/ai/models.ts`](../lib/ai/models
 
 ## Data
 
-Schema: [`lib/db/schema.ts`](../lib/db/schema.ts). Migrations: [`lib/db/migrations/`](../lib/db/migrations/). Latest on this tree: `0070_decisions_approval`. See [database.md](database.md).
+Schema: [`lib/db/schema.ts`](../lib/db/schema.ts). Migrations: [`lib/db/migrations/`](../lib/db/migrations/). Latest on this tree: `0093_workbook_scale_indexes`. See [database.md](database.md).
 
 Workspace identity: `session.user.id` is the workspace owner used for data scope. `session.user.actorId` is the signed-in account. See [auth-and-workspaces.md](auth-and-workspaces.md).
 
@@ -62,7 +65,7 @@ Workspace identity: `session.user.id` is the workspace owner used for data scope
 | Daytona | Computer runtime | `COMPUTER_PROVIDER_API_KEY` or `DAYTONA_API_KEY` |
 | chuskybrowser | Browser and purchase tools | `CHUSKYBROWSER_API_KEY` |
 | QStash | Schedules and mission workflows | `QSTASH_TOKEN` and signing keys |
-| Recall.ai | Meeting bots | `RECALL_API_KEY` |
+| Recall.ai | Meeting bots, Calendar V2, recordings | `RECALL_API_KEY`, optional calendar OAuth |
 | Twilio + Railway bridge | Voice | `TWILIO_*`, `VOICE_BRIDGE_*` |
 | Polar | Subscriptions | Polar tokens and product IDs |
 | Resend | Auth email | `RESEND_API_KEY`, `EMAIL_FROM` |

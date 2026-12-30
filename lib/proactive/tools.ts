@@ -26,6 +26,7 @@ export function createProactiveTools(userId: string) {
       execute: async (input) => {
         const current = await getProactivePreferences(userId);
         const next: ProactivePreferences = {
+          autoMemoryEnabled: current.autoMemoryEnabled,
           checkInDays: input.checkInDays ?? current.checkInDays,
           checkInTimes: input.checkInTimes ?? current.checkInTimes,
         };

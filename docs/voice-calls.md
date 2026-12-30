@@ -5,6 +5,8 @@ place outbound calls. The Calls page has three tabs: Activity (call history
 and transcripts), Numbers (buy, assign, release) and Agents (name, voice,
 brain, greeting, rules, transfer number).
 
+After a completed call with conversation, the shared follow-up pipeline runs even if the voice bridge ends the call before Twilio's status callback. See [follow-through.md](follow-through.md).
+
 ## Parts
 
 - **Yed (this repo):** the Calls page, the `/api/voice/*` routes and the
@@ -29,9 +31,16 @@ brain, greeting, rules, transfer number).
 
 - Each business gets its own Twilio subaccount on first use. Its numbers and
   calls use that subaccount.
-- The price shown is Twilio's monthly price for a US local number, plus
-  `VOICE_NUMBER_MARKUP_CENTS` (default 25 cents). If Twilio's price cannot be
-  read, $1.15 is used.
+- The owner can buy a local or toll-free number in the United States (`US`) or
+  Canada (`CA`). Search defaults to `US` when the country is omitted. Area codes
+  are any three NANP digits; Twilio decides whether that code exists in the
+  chosen country. US and Canadian local and toll-free numbers need no Regulatory
+  Bundle. Both countries use `+1` E.164 numbers, so inbound and outbound calling
+  stay the same.
+- The price shown is Twilio's monthly price for that country and number type,
+  plus `VOICE_NUMBER_MARKUP_CENTS` (default 25 cents). If Twilio's price cannot
+  be read, $1.15 is used for a local number and $2.15 for a toll-free number.
+  The bought number stores `country` as `US` or `CA`.
 - Each plan includes one number. Extra numbers are billed monthly at the number price plus `EXTRA_NUMBER_FEE_CENTS` (25) in `lib/voice/number-rules.ts`. See `lib/voice/number-billing.ts` and the Polar meter `yed.extra_number_cents`. The displayed buy price uses `VOICE_NUMBER_MARKUP_CENTS`.
 - If a number cannot be recorded after it is bought, Yed releases it.
 
@@ -41,16 +50,31 @@ brain, greeting, rules, transfer number).
   expressivity 1 are fixed for now. Agents saved with an older Aura voice use
   the default voice.
 - The brain is one of the managed models Deepgram runs (default Claude Haiku
-  4.5; also GPT-4.1 mini and nano, and Gemini 2.5 Flash). Listening uses Flux
+  5.5; also GPT-4.1 mini and nano, and Gemini 2.5 Flash). Listening uses Flux
   STT with turn-taking set to end-of-turn 0.75, eager 0.55 and a 1.2 s timeout.
+  `lib/voice/think-provider.ts` omits `think.provider.temperature` for
+  `claude-haiku-5-5`, `claude-sonnet-5`, `claude-sonnet-5-5`, and `gpt-5.5`.
+  Other brains still send temperature. OpenAI `gpt-6-luna`, `gpt-6.1-terra`,
+  `gpt-5.6-luna`, and `gpt-5.6-terra` also send `reasoning_mode: "none"` so
+  function tools work. Google function schemas omit `additionalProperties`.
+  Calls, talk tests, and meetings share these helpers.
 - Transfer and end-of-call are deferred until the turn is confirmed, so a
   caller who keeps talking does not hang up by accident.
 - The prompt is built from the business description, the may and must-not
   rules, the caller's number and the current time. The agent searches the
   knowledge base with `knowledgeSearch` before stating a policy, price, hours
-  rule, or FAQ answer.
+  rule, or FAQ answer. A stored policy note is a hint only. The agent replies
+  in the caller's language unless they ask for another language.
 - The agent can take messages (saved on the call and posted to the owner's
   preferred channel), transfer to the owner's number, and end the call.
+- The Agents tab lists saved agents and starting templates. A template fills
+  the greeting and the may / must-not rules. The business still adds its own
+  details and a transfer number. Template ids stay stable so tests and saved
+  drafts keep working. Templates live in `lib/voice/templates.ts`.
+- Greetings may include `{{business_name}}` (and the older `[Business name]`
+  form). Before a call, a Play preview, a Talk test, or a sample, Yed replaces
+  those tokens with the name in Settings → Business. If that name is empty, the
+  token is removed so the agent never speaks the placeholder.
 
 ## Outbound calls
 
@@ -80,9 +104,14 @@ brain, greeting, rules, transfer number).
 - Call summaries. The transcript and messages are stored, not summarised.
 - App tools on calls (email, calendar). Calls only take messages and transfer.
 - Deleting an agent.
-- Voicemail and retries.
 - Live tests against Twilio and Deepgram. The bridge's Twilio signature check
   matches Twilio's documented sample, but no call has been placed yet.
+
+## Retries and voicemail
+
+Outbound retries are off until the owner turns them on. When they are on, an unanswered, busy, or failed outbound call is retried with the original brief, including `mustSay` and `mustCollect`. Each retry stores `VoiceCall.retryCount` and `retryOfId`. The per-callee daily cap schedules the next try for the next day instead of dropping it. After the retry limit, Yed creates an owner callback task with the brief and history.
+
+Outbound calls request Twilio answering-machine detection with `MachineDetection=DetectMessageEnd`, `AsyncAmd=true`, and `AsyncAmdStatusCallback` at `/api/voice/amd`. A machine answer is marked voicemail and is not treated as a conversation. The owner can hang up and draft a written follow-up, or leave a short scripted message.
 
 ## Limits
 

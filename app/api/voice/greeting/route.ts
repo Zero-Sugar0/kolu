@@ -1,5 +1,7 @@
 import { z } from "zod";
 import { auth } from "@/app/(auth)/auth";
+import { resolveAgentTemplateVariables } from "@/lib/agents/template-variables";
+import { loadAgentTemplateVariables } from "@/lib/agents/template-vars-server";
 import { getGreetingAudio } from "@/lib/voice/greeting-audio";
 import { GREETING_MAX_CHARS } from "@/lib/voice/greeting-preview";
 import { VOICE_OPTIONS } from "@/lib/voice/options";
@@ -28,7 +30,11 @@ export async function POST(request: Request) {
     return new Response("Voice playback is not set up yet.", { status: 503 });
   }
   try {
-    const { body } = await getGreetingAudio(voice, greeting);
+    const spoken = resolveAgentTemplateVariables(
+      greeting,
+      await loadAgentTemplateVariables(session.user.id)
+    );
+    const { body } = await getGreetingAudio(voice, spoken);
     return new Response(body, {
       headers: {
         "Cache-Control": "private, max-age=3600",

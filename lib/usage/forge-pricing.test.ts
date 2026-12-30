@@ -31,4 +31,8 @@ describe("catalog credit", () => {
     assert.equal(catalogProviderCap(0.2, 0.5), 0.1);
     assert.equal(catalogProviderCap(5, 0.5), 0.5);
   });
+
+  it("turns an owner maxCostUsd into half that provider ceiling", () => {
+    assert.equal(catalogProviderCap(5, 0.5 / 2), 0.25);
+  });
 });

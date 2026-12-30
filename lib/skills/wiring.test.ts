@@ -14,6 +14,9 @@ const SKIP = new Set([
   // The durable event workflow only writes the skill instructions. The skill
   // tools are attached inside the event tool step, which can load Node modules.
   "lib/workflows/event-turn.ts",
+  // The step loads skill instructions for the durable event workflow. Tools
+  // attach in the event tool step.
+  "lib/workflows/skill-steps.ts",
 ]);
 
 function files(dir: string, out: string[] = []): string[] {

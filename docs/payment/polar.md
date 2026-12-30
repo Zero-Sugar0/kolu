@@ -83,5 +83,5 @@ Production (real money):
 - [ ] Run the $1 production test, then remove the test plan.
 - [ ] Point the sandbox webhook at a reachable preview address and resend failed deliveries.
 - [ ] Decide whether to give a grace period for past-due subscriptions before removing access.
-- [ ] Build the purge that removes data of closed accounts (`deletionRequestedAt`). Most tables do not cascade on user delete.
+- [x] Build the purge that removes data of closed accounts (`deletionRequestedAt`). The daily QStash job `/api/agent/account-purge` runs at `30 3 * * *` and considers accounts whose deletion request is older than 30 days. Live deletion stays off until `ACCOUNT_PURGE_ENABLED=true`. While that flag is unset, the job is a dry run and logs the account ids it would purge. Pass `dryRun=1` to force a dry run even after the flag is on. If any user-owned table fails to clear, the job leaves the `User` row in place and logs the failed tables.
 - [ ] Confirm overage events reach Polar after the first live subscription.

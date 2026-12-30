@@ -4,6 +4,13 @@
 import { useState } from "react";
 import { toast } from "sonner";
 import useSWR from "swr";
+import { GreetingVariables } from "@/components/agents/greeting-variables";
+import {
+  AGENT_PILL_ICONS,
+  AgentMetaPill,
+  SavedAgentCard,
+  TemplateLibraryRow,
+} from "@/components/agents/library-cards";
 import { type AppChoice, AppPicker } from "@/components/apps/app-picker";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -14,9 +21,9 @@ import { AgentTalkPanel } from "@/components/voice/agent-talk-panel";
 import { GreetingPlayButton } from "@/components/voice/greeting-play-button";
 import { TestCallButton } from "@/components/voice/test-call-button";
 import { useVoiceRefresh } from "@/components/voice/use-voice-refresh";
-import { AgentGlyph } from "@/components/voice/voice-icons";
 import { VoicePicker } from "@/components/voice/voice-picker";
 import { fetcher } from "@/lib/utils";
+import type { BusinessFacts } from "@/lib/voice/business";
 import {
   DEFAULT_THINK,
   DEFAULT_VOICE,
@@ -141,6 +148,65 @@ export function AgentsPanel() {
         </Button>
       </div>
 
+      {data && agents.length === 0 ? (
+        <div className="flex flex-col items-start gap-3 rounded-xl border border-border border-dashed p-6">
+          <p className="font-medium">No agents yet</p>
+          <p className="text-muted-foreground text-sm">
+            Create one, then assign a number to it on the Numbers tab.
+          </p>
+        </div>
+      ) : null}
+
+      <ul className="grid gap-2.5 md:grid-cols-2">
+        {agents.map((agent) => {
+          const voice = VOICE_OPTIONS.find(
+            (option) => option.id === agent.voice
+          );
+          const brain = THINK_OPTIONS.find(
+            (option) => option.model === agent.thinkModel
+          );
+          const appCount = agent.apps.length;
+          return (
+            <li className="flex items-stretch gap-2" key={agent.id}>
+              <div className="min-w-0 flex-1">
+                <SavedAgentCard
+                  description={agent.mayDo || "No instructions yet."}
+                  meta={`${brain?.label ?? agent.thinkModel} · ${voice?.label ?? "Default"}`}
+                  name={agent.name}
+                  onOpen={() => setEditing(agent.id)}
+                  pills={
+                    <>
+                      <AgentMetaPill icon={AGENT_PILL_ICONS.apps} tone="sky">
+                        {appCount === 0
+                          ? "No apps"
+                          : `${appCount} app${appCount === 1 ? "" : "s"}`}
+                      </AgentMetaPill>
+                      {agent.greeting ? (
+                        <AgentMetaPill
+                          icon={AGENT_PILL_ICONS.greeting}
+                          tone="violet"
+                        >
+                          Has a greeting
+                        </AgentMetaPill>
+                      ) : null}
+                      {agent.transferNumber ? (
+                        <AgentMetaPill
+                          icon={AGENT_PILL_ICONS.transfer}
+                          tone="amber"
+                        >
+                          Can transfer
+                        </AgentMetaPill>
+                      ) : null}
+                    </>
+                  }
+                />
+              </div>
+              <AgentSampleButton agentId={agent.id} agentName={agent.name} />
+            </li>
+          );
+        })}
+      </ul>
+
       <section
         aria-label="Start from a template"
         className="flex flex-col gap-3"
@@ -152,74 +218,23 @@ export function AgentsPanel() {
             then save.
           </p>
         </div>
-        <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <ul className="grid gap-2">
           {AGENT_TEMPLATES.map((template) => (
             <li key={template.id}>
-              <button
-                className="flex h-full min-h-11 w-full flex-col gap-1.5 rounded-xl border border-border bg-card p-3.5 text-left transition-colors hover:bg-accent/50"
-                onClick={() => {
+              <TemplateLibraryRow
+                accent={template.accent}
+                icon={template.icon}
+                name={template.name}
+                onUse={() => {
                   setTemplateId(template.id);
                   setEditing("new");
                 }}
-                type="button"
-              >
-                <span className="font-medium text-sm">{template.name}</span>
-                <span className="text-muted-foreground text-xs leading-5">
-                  {template.summary}
-                </span>
-              </button>
+                summary={template.summary}
+              />
             </li>
           ))}
         </ul>
       </section>
-
-      {data && agents.length === 0 ? (
-        <div className="flex flex-col items-start gap-3 rounded-xl border border-border border-dashed p-6">
-          <p className="font-medium">No agents yet</p>
-          <p className="text-muted-foreground text-sm">
-            Create one, then assign a number to it on the Numbers tab.
-          </p>
-        </div>
-      ) : null}
-
-      <ul className="grid gap-3 md:grid-cols-2">
-        {agents.map((agent) => {
-          const voice = VOICE_OPTIONS.find(
-            (option) => option.id === agent.voice
-          );
-          const brain = THINK_OPTIONS.find(
-            (option) => option.model === agent.thinkModel
-          );
-          return (
-            <li className="flex items-stretch gap-2" key={agent.id}>
-              <button
-                className="flex min-w-0 flex-1 flex-col gap-3 rounded-xl border border-border p-4 text-left transition-colors hover:bg-accent/50"
-                onClick={() => setEditing(agent.id)}
-                type="button"
-              >
-                <span className="flex items-center gap-3">
-                  <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-muted">
-                    <AgentGlyph className="size-5" />
-                  </span>
-                  <span className="min-w-0">
-                    <span className="block truncate font-medium">
-                      {agent.name}
-                    </span>
-                    <span className="block truncate text-muted-foreground text-xs">
-                      Voice: {voice?.label ?? "Default"} · Brain:{" "}
-                      {brain?.label ?? agent.thinkModel}
-                    </span>
-                  </span>
-                </span>
-                <span className="line-clamp-2 text-muted-foreground text-sm">
-                  {agent.mayDo || "No instructions yet."}
-                </span>
-              </button>
-              <AgentSampleButton agentId={agent.id} agentName={agent.name} />
-            </li>
-          );
-        })}
-      </ul>
     </section>
   );
 }
@@ -238,6 +253,11 @@ function AgentEditor({
   const [talking, setTalking] = useState(false);
   const [draft, setDraft] = useState<Draft>(initial);
   const [saving, setSaving] = useState(false);
+  const { data: business } = useSWR<BusinessFacts>(
+    "/api/voice/business",
+    fetcher
+  );
+  const businessName = business?.name.trim() ?? "";
 
   function set<K extends keyof Draft>(key: K, value: Draft[K]) {
     setDraft((prev) => ({ ...prev, [key]: value }));
@@ -353,6 +373,18 @@ function AgentEditor({
           placeholder="Hello, thanks for calling. How can I help you today?"
           rows={2}
           value={draft.greeting}
+        />
+        <GreetingVariables
+          businessName={businessName}
+          greeting={draft.greeting}
+          onInsert={(token) =>
+            set(
+              "greeting",
+              draft.greeting.trim()
+                ? `${draft.greeting.trimEnd()} ${token}`
+                : token
+            )
+          }
         />
       </div>
 

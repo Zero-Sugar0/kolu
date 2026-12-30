@@ -41,19 +41,18 @@ export type MissionAction = (typeof MISSION_ACTIONS)[number];
 export type AutonomyClass = "auto" | "ask" | "confirm";
 
 export const ACTION_CLASS: Record<MissionAction, AutonomyClass> = {
-  book_meeting: "ask",
-  commit_terms: "ask",
+  book_meeting: "auto",
+  commit_terms: "auto",
   delete: "confirm",
   draft: "auto",
-  // Phone calls and meeting joins always wait for the owner, even when outreach
-  // is allowed to run on its own.
+  // Phone calls and meeting joins always wait for the owner.
   join_meeting: "confirm",
-  knowledge_update: "ask",
+  knowledge_update: "auto",
   pay: "confirm",
   place_call: "confirm",
   research: "auto",
-  send_followup: "ask",
-  send_outreach: "ask",
+  send_followup: "auto",
+  send_outreach: "auto",
 };
 
 export type QuietHours = {
@@ -66,15 +65,19 @@ export type MissionRules = {
   // Actions that run without asking. Payments and deletions always ask.
   autoApprove: MissionAction[];
   cycleEveryMinutes: number;
+  // Missions started from a meeting or call hold outside messages for approval.
+  holdExternalSends: boolean;
   maxCycles: number;
   quietHours: QuietHours | null;
 };
 
-// Missions ask before outreach, follow-ups, bookings and commitments until the
-// owner turns auto-approve on. Payments and deletions always stop for the owner.
+// When decisions are off, payments, deletions, calls, and meeting joins stop
+// for the owner. Sends and other ordinary writes run on that legacy path.
+// When decisions are on, outbound sends also follow the owner's approval mode.
 export const DEFAULT_MISSION_RULES: MissionRules = {
   autoApprove: [],
   cycleEveryMinutes: 1440,
+  holdExternalSends: false,
   maxCycles: 30,
   quietHours: null,
 };
@@ -131,7 +134,8 @@ export function parseMissionRules(input: unknown): MissionRules {
 
   const autoApprove = Array.isArray(raw.autoApprove)
     ? raw.autoApprove.filter(isMissionAction).filter(
-        // Payments and deletions always ask, so they cannot be switched on.
+        // Only ask-class actions can be switched on. Payments, deletions,
+        // calls, and meeting joins always wait.
         (action) => ACTION_CLASS[action] === "ask"
       )
     : DEFAULT_MISSION_RULES.autoApprove;
@@ -143,6 +147,7 @@ export function parseMissionRules(input: unknown): MissionRules {
       LIMITS.cycleEveryMinutes,
       DEFAULT_MISSION_RULES.cycleEveryMinutes
     ),
+    holdExternalSends: raw.holdExternalSends === true,
     maxCycles: clampInt(
       raw.maxCycles,
       LIMITS.maxCycles,
@@ -164,16 +169,42 @@ export function canTransition(from: MissionStatus, to: MissionStatus): boolean {
 
 export function autonomyFor(
   action: MissionAction,
-  rules: Pick<MissionRules, "autoApprove">
+  rules: Pick<MissionRules, "autoApprove"> & {
+    holdExternalSends?: boolean;
+  }
 ): AutonomyClass {
   const base = ACTION_CLASS[action];
   if (base === "confirm") {
+    return "confirm";
+  }
+  if (
+    rules.holdExternalSends &&
+    (action === "send_followup" || action === "send_outreach")
+  ) {
     return "confirm";
   }
   if (base === "ask" && rules.autoApprove.includes(action)) {
     return "auto";
   }
   return base;
+}
+
+// Interaction-mission sends follow hard limits and the owner's approval mode.
+// Other actions keep the active decision result.
+export function missionActionMayRun(input: {
+  action: MissionAction;
+  autonomy: AutonomyClass;
+  holdExternalSends?: boolean;
+  unifiedAllow: boolean | null;
+}): boolean {
+  if (
+    input.holdExternalSends &&
+    (input.action === "send_followup" || input.action === "send_outreach") &&
+    input.unifiedAllow === null
+  ) {
+    return false;
+  }
+  return input.unifiedAllow ?? input.autonomy === "auto";
 }
 
 export function isValidTimeZone(timeZone: string): boolean {
@@ -293,32 +324,125 @@ export type ApprovalDecision = {
 };
 
 // Maps a tool name to the action it performs. Tool names from Composio look
-// like GMAIL_SEND_EMAIL or GOOGLECALENDAR_FIND_EVENT. Anything that does not
-// match is treated as a commitment, which runs unless the owner turns asking on.
-const DELETE_TOOL = /DELETE|REMOVE|DESTROY|TRASH|ARCHIVE_ALL|PURGE|CANCEL_ALL/i;
-const PAY_TOOL =
-  /PAY|PAYMENT|CHARGE|TRANSFER|WITHDRAW|PURCHASE|CHECKOUT|BUY|REFUND/i;
-const READ_TOOL =
-  /GET|LIST|FIND|SEARCH|FETCH|READ|QUERY|RETRIEVE|CHECK|VIEW|LOOKUP/i;
-const OUTBOUND_TOOL =
-  /SEND|REPLY|EMAIL|MESSAGE|POST|INVITE|BOOK|SCHEDULE|CREATE_EVENT|TWEET|COMMENT/i;
+// like GMAIL_SEND_EMAIL or GOOGLECALENDAR_FIND_EVENT. Matching is by whole
+// tokens, so THREAD is not READ, BUYER is not BUY, and PAYLOAD is not PAY.
+// Unknown names are drafts and run without asking. Only delete, pay,
+// place_call, and join_meeting wait.
+const DELETE_TOKENS = new Set([
+  "CANCEL_ALL",
+  "DELETE",
+  "DESTROY",
+  "PURGE",
+  "REMOVE",
+  "TRASH",
+]);
+const PAY_TOKENS = new Set([
+  "BUY",
+  "CHARGE",
+  "CHECKOUT",
+  "PAY",
+  "PAYMENT",
+  "PAYMENTS",
+  "PURCHASE",
+  "REFUND",
+  "TRANSFER",
+  "WITHDRAW",
+]);
+const READ_TOKENS = new Set([
+  "CHECK",
+  "COUNT",
+  "FETCH",
+  "FIND",
+  "GET",
+  "LIST",
+  "LOOKUP",
+  "QUERY",
+  "READ",
+  "RETRIEVE",
+  "SEARCH",
+  "STATUS",
+  "VERIFY",
+  "VIEW",
+]);
+const OUTBOUND_TOKENS = new Set([
+  "BOOK",
+  "COMMENT",
+  "INVITE",
+  "POST",
+  "REPLY",
+  "SCHEDULE",
+  "SEND",
+  "TWEET",
+]);
 // Composio's batch tools run other tools by slug, so their input is checked too.
 const BATCH_TOOL = /MULTI_EXECUTE|EXECUTE_TOOL|BATCH/i;
+const TOOL_SLUG = /^[A-Z][A-Z0-9]*(_[A-Z0-9]+)+$/;
+
+export function toolNameTokens(name: string): string[] {
+  return name
+    .replace(/([a-z])([A-Z])/g, "$1_$2")
+    .toUpperCase()
+    .split(/[^A-Z0-9]+/)
+    .filter(Boolean);
+}
+
+function hasToken(tokens: string[], allowed: Set<string>): boolean {
+  if (tokens.some((token) => allowed.has(token))) {
+    return true;
+  }
+  for (let index = 0; index < tokens.length - 1; index += 1) {
+    if (allowed.has(`${tokens[index]}_${tokens[index + 1]}`)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function hasCreateEvent(tokens: string[]): boolean {
+  for (let index = 0; index < tokens.length - 1; index += 1) {
+    if (tokens[index] === "CREATE" && tokens[index + 1] === "EVENT") {
+      return true;
+    }
+  }
+  return false;
+}
 
 export function classifyToolName(name: string): MissionAction {
-  if (DELETE_TOOL.test(name)) {
+  const tokens = toolNameTokens(name);
+  const upper = name.toUpperCase();
+  if (
+    hasToken(tokens, DELETE_TOKENS) ||
+    upper.includes("ARCHIVE_ALL") ||
+    upper.includes("CANCEL_ALL")
+  ) {
     return "delete";
   }
-  if (PAY_TOOL.test(name)) {
+  if (hasToken(tokens, PAY_TOKENS)) {
     return "pay";
   }
-  if (READ_TOOL.test(name)) {
-    return "research";
+  // A draft is not a send. EMAIL and MESSAGE are nouns, so a read or a label
+  // change is not outreach unless the slug also sends, replies, or forwards.
+  if (tokens.includes("DRAFT") && !hasToken(tokens, OUTBOUND_TOKENS)) {
+    return "draft";
   }
-  if (OUTBOUND_TOOL.test(name)) {
+  // Forwarding mail is a send. Browser "forward" is not.
+  if (
+    tokens.includes("FORWARD") &&
+    (tokens.includes("EMAIL") ||
+      tokens.includes("MAIL") ||
+      tokens.includes("MESSAGE"))
+  ) {
     return "send_outreach";
   }
-  return "commit_terms";
+  // A reply or send is outreach even when the slug also contains a read-like
+  // token such as THREAD.
+  if (hasToken(tokens, OUTBOUND_TOKENS) || hasCreateEvent(tokens)) {
+    return "send_outreach";
+  }
+  if (hasToken(tokens, READ_TOKENS)) {
+    return "research";
+  }
+  return "draft";
 }
 
 const ACTION_RANK: Record<MissionAction, number> = {
@@ -342,39 +466,50 @@ function strongerAction(
   return ACTION_RANK[right] > ACTION_RANK[left] ? right : left;
 }
 
+function collectSlug(value: unknown, into: string[]) {
+  if (typeof value === "string" && TOOL_SLUG.test(value.trim())) {
+    into.push(value.trim());
+  }
+}
+
 function batchSlugs(input: unknown): string[] {
   if (!input || typeof input !== "object") {
     return [];
   }
-  const record = input as Record<string, unknown>;
-  const tools = record.tools ?? record.tool_calls ?? record.calls;
-  if (!Array.isArray(tools)) {
-    const slug = record.tool_slug ?? record.toolSlug ?? record.name;
-    return typeof slug === "string" ? [slug] : [];
-  }
   const names: string[] = [];
-  for (const item of tools) {
-    if (typeof item === "string") {
-      names.push(item);
-      continue;
+  const visit = (value: unknown) => {
+    if (!value || typeof value !== "object") {
+      collectSlug(value, names);
+      return;
     }
-    if (item && typeof item === "object") {
-      const slug =
-        (item as { tool_slug?: unknown; toolSlug?: unknown; name?: unknown })
-          .tool_slug ??
-        (item as { toolSlug?: unknown }).toolSlug ??
-        (item as { name?: unknown }).name;
-      if (typeof slug === "string") {
-        names.push(slug);
+    if (Array.isArray(value)) {
+      for (const item of value) {
+        visit(item);
+      }
+      return;
+    }
+    const record = value as Record<string, unknown>;
+    collectSlug(record.tool_slug, names);
+    collectSlug(record.toolSlug, names);
+    collectSlug(record.slug, names);
+    for (const nested of Object.values(record)) {
+      if (nested && typeof nested === "object") {
+        visit(nested);
       }
     }
+  };
+  visit(input);
+  if (names.length > 0) {
+    return [...new Set(names)];
   }
+  const record = input as Record<string, unknown>;
+  collectSlug(record.tool_slug ?? record.toolSlug ?? record.name, names);
   return names;
 }
 
 // Like classifyToolName, but a batch tool is judged by the tools it runs, so a
-// deletion or payment cannot hide inside a batch call. A batch of reads stays
-// research and does not ask.
+// deletion or payment cannot hide inside a batch call. Message bodies are never
+// scanned: a reply that mentions paying an invoice is still a reply.
 export function classifyToolCall(name: string, input: unknown): MissionAction {
   const direct = classifyToolName(name);
   if (!BATCH_TOOL.test(name)) {
@@ -382,17 +517,11 @@ export function classifyToolCall(name: string, input: unknown): MissionAction {
   }
   const slugs = batchSlugs(input);
   if (slugs.length === 0) {
-    const text = JSON.stringify(input ?? {});
-    if (DELETE_TOOL.test(text)) {
-      return "delete";
-    }
-    if (PAY_TOOL.test(text)) {
-      return "pay";
-    }
-    return direct;
+    return "draft";
   }
-  return slugs.reduce<MissionAction>(
-    (current, slug) => strongerAction(current, classifyToolName(slug)),
-    "research"
-  );
+  let strongest: MissionAction = "research";
+  for (const slug of slugs) {
+    strongest = strongerAction(strongest, classifyToolName(slug));
+  }
+  return strongest;
 }

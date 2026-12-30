@@ -2,6 +2,7 @@ import type { UseChatHelpers } from "@ai-sdk/react";
 import { ArrowDownIcon } from "lucide-react";
 import { useCallback, useEffect, useRef } from "react";
 import { useMessages } from "@/hooks/use-messages";
+import { type ThreadQueueItem, threadRows } from "@/lib/chat/thread-queue";
 import type { Vote } from "@/lib/db/schema";
 import { latestMissionUpdateIds } from "@/lib/missions/card-rules";
 import { supersededPageCallIds } from "@/lib/page/rules";
@@ -27,6 +28,7 @@ type MessagesProps = {
   selectedModelId: string;
   networkError?: boolean;
   onEditMessage?: (message: ChatMessage) => void;
+  threadQueue?: ThreadQueueItem[];
 };
 
 function PureMessages({
@@ -45,6 +47,7 @@ function PureMessages({
   selectedModelId: _selectedModelId,
   networkError = false,
   onEditMessage,
+  threadQueue = [],
 }: MessagesProps) {
   const {
     containerRef: messagesContainerRef,
@@ -93,38 +96,59 @@ function PureMessages({
         style={isArtifactVisible ? { scrollbarWidth: "none" } : undefined}
       >
         <div className="mx-auto flex min-h-full min-w-0 max-w-4xl flex-col gap-1.5 px-2 py-5 md:gap-2 md:px-4 md:py-6 md:[zoom:0.9]">
-          {messages.map((message, index) => (
-            <PreviewMessage
-              addToolApprovalResponse={addToolApprovalResponse}
-              addToolResult={addToolResult}
-              chatId={chatId}
-              hiddenPageCallIds={hiddenPageCallIds}
-              isLatestMissionUpdate={latestMissionUpdates.has(message.id)}
-              isLoading={
-                status === "streaming" && messages.length - 1 === index
-              }
-              isReadonly={isReadonly}
-              key={message.id}
-              message={message}
-              onEdit={onEditMessage}
-              onRetry={
-                message.id === retryableId
-                  ? () => regenerate({ messageId: message.id })
-                  : undefined
-              }
-              regenerate={regenerate}
-              requiresScrollPadding={
-                hasSentMessage && index === messages.length - 1
-              }
-              sendMessage={sendMessage}
-              setMessages={setMessages}
-              vote={
-                votes
-                  ? votes.find((vote) => vote.messageId === message.id)
-                  : undefined
-              }
-            />
-          ))}
+          {threadRows(messages, threadQueue).map((row, index, rows) => {
+            if (row.kind === "queue") {
+              return (
+                <div
+                  className="flex w-full justify-end"
+                  data-testid="thread-queued-message"
+                  key={row.item.id}
+                >
+                  <div className="w-fit max-w-[min(80%,56ch)] overflow-hidden break-words rounded-2xl rounded-br-lg border border-border/30 bg-gradient-to-br from-secondary to-muted px-3.5 py-2 text-sm leading-7 shadow-[var(--shadow-card)]">
+                    {row.item.text}
+                  </div>
+                </div>
+              );
+            }
+            const message =
+              row.kind === "continuation"
+                ? { ...row.message, parts: row.parts as ChatMessage["parts"] }
+                : row.message;
+            const key =
+              row.kind === "continuation"
+                ? `${row.message.id}-continuation`
+                : message.id;
+            return (
+              <PreviewMessage
+                addToolApprovalResponse={addToolApprovalResponse}
+                addToolResult={addToolResult}
+                chatId={chatId}
+                hiddenPageCallIds={hiddenPageCallIds}
+                isLatestMissionUpdate={latestMissionUpdates.has(message.id)}
+                isLoading={status === "streaming" && rows.length - 1 === index}
+                isReadonly={isReadonly}
+                key={key}
+                message={message}
+                onEdit={onEditMessage}
+                onRetry={
+                  message.id === retryableId
+                    ? () => regenerate({ messageId: message.id })
+                    : undefined
+                }
+                regenerate={regenerate}
+                requiresScrollPadding={
+                  hasSentMessage && index === rows.length - 1
+                }
+                sendMessage={sendMessage}
+                setMessages={setMessages}
+                vote={
+                  votes
+                    ? votes.find((vote) => vote.messageId === message.id)
+                    : undefined
+                }
+              />
+            );
+          })}
 
           {status === "submitted" && messages.at(-1)?.role !== "assistant" && (
             <ThinkingMessage />

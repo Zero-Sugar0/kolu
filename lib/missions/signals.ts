@@ -4,6 +4,7 @@ import "server-only";
 import { Client } from "@upstash/workflow";
 import { missionApprovalToken, missionSignalToken } from "@/lib/missions/rules";
 import { qstashId } from "@/lib/qstash/ids";
+import { configuredQstashWorkerOrigin } from "@/lib/qstash/origin";
 
 // Mission runs are Upstash Workflow runs on QStash. Chat turns stay on Vercel
 // Workflow and are not touched by this file.
@@ -26,7 +27,9 @@ export async function startMissionRun(
   missionId: string,
   options: { runId: string; startAt?: Date | null; startCycle?: number }
 ): Promise<string> {
-  const base = process.env.PUBLIC_API_BASE_URL?.replace(/\/$/, "");
+  const base =
+    configuredQstashWorkerOrigin() ??
+    process.env.PUBLIC_API_BASE_URL?.replace(/\/$/, "");
   if (!base) {
     throw new Error("PUBLIC_API_BASE_URL is required to run missions.");
   }

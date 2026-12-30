@@ -11,6 +11,7 @@ import { AccountDataSection } from "@/components/chat/account-data-section";
 import { AuditSettings } from "@/components/chat/audit-settings";
 import { BusinessSettings } from "@/components/chat/business-settings";
 import { ChannelsSettings } from "@/components/chat/channels-settings";
+import { FollowupSettings } from "@/components/chat/followup-settings";
 import { PasswordInput } from "@/components/chat/password-input";
 import { ProactiveSettings } from "@/components/chat/proactive-settings";
 import {
@@ -133,6 +134,7 @@ export function SettingsForm({
           title="Proactive"
         >
           <ProactiveSettings />
+          <FollowupSettings />
         </Section>
       ) : activeTab === "channels" ? (
         <ChannelsSettings

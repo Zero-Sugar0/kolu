@@ -123,4 +123,114 @@ describe("ads by company and Reddit search", () => {
       assert.ok(names.includes(name), name);
     }
   });
+
+  it("does not offer dailyFree on Adyntel tools, which have no :free variant", () => {
+    const tools = createRoutedForgeTools("user-test");
+    for (const name of [
+      "searchGoogleAds",
+      "searchTikTokAds",
+      "searchLinkedInAds",
+      "searchMetaAds",
+    ]) {
+      const spec = ROUTED.find((item) => item.name === name);
+      assert.equal(spec?.dailyFree, false, name);
+      const schema = tools[name]?.inputSchema as {
+        shape?: Record<string, unknown>;
+      };
+      assert.equal(schema.shape?.dailyFree, undefined, name);
+    }
+    const free = tools.searchXPosts?.inputSchema as {
+      shape?: Record<string, unknown>;
+    };
+    assert.ok(free.shape?.dailyFree, "a routed search still offers dailyFree");
+  });
+});
+
+describe("catalog tools verified against Treg", () => {
+  const find = (name: string) => ROUTED.find((item) => item.name === name);
+
+  it("keeps the Google News tool and adds the wider news search", () => {
+    assert.equal(find("searchGoogleNews")?.contract, "google.serp.news");
+    const news = find("searchNews");
+    assert.equal(news?.catalogId, undefined);
+    assert.equal(news?.contract, "web.search.news");
+    assert.equal(news?.query, undefined);
+    assert.ok(news?.fields.q?.required);
+  });
+
+  it("sends GET catalog ids as query parameters", () => {
+    const threads = find("searchThreadsPosts");
+    assert.equal(threads?.catalogId, "scrapecreators.v1-threads-search");
+    assert.equal(threads?.query, true);
+    assert.ok(threads?.fields.query?.required);
+
+    const linkedInAds = find("searchLinkedInAdLibrary");
+    assert.equal(linkedInAds?.catalogId, "harvestapi.linkedin.ads.search");
+    assert.equal(linkedInAds?.query, true);
+    assert.deepEqual(linkedInAds?.anyOf, [["keyword"], ["accountOwner"]]);
+
+    const jobs = find("searchLinkedInJobs");
+    assert.equal(jobs?.catalogId, "harvestapi.linkedin.search.jobs");
+    assert.equal(jobs?.query, true);
+  });
+
+  it("uses the verified identity fields for posts, reviews and products", () => {
+    assert.deepEqual(find("getLinkedInCompanyPosts")?.anyOf, [
+      ["linkedin_url"],
+      ["linkedin_id"],
+    ]);
+    assert.equal(find("getLinkedInCompanyPosts")?.catalogId, undefined);
+    assert.ok(find("getGoogleMapsReviews")?.fields.place_id?.required);
+    assert.equal(find("getGoogleMapsReviews")?.contract, "google.maps.reviews");
+    assert.equal(find("extractStructuredPage")?.fields.schema?.kind, "json");
+    assert.deepEqual(find("extractStructuredPage")?.anyOf, [
+      ["url", "schema"],
+      ["url", "instruction"],
+    ]);
+    assert.equal(
+      find("searchMetaAdLibrary")?.contract,
+      "meta-ads.library.search"
+    );
+    assert.equal(
+      find("searchMetaAdLibrary")?.fields.country?.required,
+      undefined
+    );
+    assert.equal(find("searchIndeedJobs")?.fields.start?.min, 0);
+  });
+
+  it("exposes the new tools to the agent", () => {
+    const names = Object.keys(createRoutedForgeTools("user-test"));
+    for (const name of [
+      "getLinkedInCompanyPosts",
+      "searchInstagramReels",
+      "getLinkedInPosts",
+      "getYouTubeComments",
+      "getFacebookPosts",
+      "searchThreadsPosts",
+      "getDouyinVideo",
+      "searchBilibiliVideos",
+      "getWeiboPost",
+      "searchYahoo",
+      "askChatGPT",
+      "askGemini",
+      "extractStructuredPage",
+      "searchNews",
+      "getMetaAdvertiserAds",
+      "searchMetaAdLibrary",
+      "searchLinkedInAdLibrary",
+      "searchLinkedInJobs",
+      "searchIndeedJobs",
+      "searchGlassdoorJobs",
+      "searchRemoteOkJobs",
+      "searchWeWorkRemotelyJobs",
+      "getGoogleMapsReviews",
+      "getG2Reviews",
+      "getCapterraReviews",
+      "getAmazonProduct",
+      "getAmazonProductReviews",
+      "searchEtsyProducts",
+    ]) {
+      assert.ok(names.includes(name), name);
+    }
+  });
 });

@@ -88,6 +88,52 @@ describe("idle QStash tick imports", () => {
     assert.equal(graph.includes("lib/recipes/runner.ts"), false);
   });
 
+  it("keeps the worker recipe due-check off skills and the durable runner", () => {
+    const graph = relativeGraph(
+      join(ROOT, "app/api/agent/recipes-tick/route.ts")
+    );
+    assert.equal(graph.includes("lib/skills/generated.ts"), false);
+    assert.equal(graph.includes("lib/skills/catalog.ts"), false);
+    assert.equal(graph.includes("lib/workflows/recipe-turn.ts"), false);
+    assert.equal(graph.includes("lib/recipes/runner.ts"), false);
+  });
+
+  it("does not embed skill bodies in the generated catalog", () => {
+    const generated = readFileSync(
+      join(ROOT, "lib/skills/generated.ts"),
+      "utf8"
+    );
+    assert.equal(generated.includes('"body":'), false);
+    assert.equal(generated.includes("YED Operator Skill"), false);
+  });
+
+  it("keeps chat, autopilot, recipes, event, and workflow entries from importing skill bodies", () => {
+    const entries = [
+      "app/(chat)/api/chat/route.ts",
+      "app/api/agent/autopilot/route.ts",
+      "app/api/agent/recipes/route.ts",
+      "app/api/agent/event/route.ts",
+      "lib/workflows/chat-turn.ts",
+      "lib/workflows/event-turn.ts",
+      "lib/workflows/skill-steps.ts",
+      "lib/workflows/recipe-turn.ts",
+    ];
+    for (const entry of entries) {
+      const graph = relativeGraph(join(ROOT, entry));
+      for (const file of graph) {
+        if (!file.startsWith("lib/") && !file.startsWith("app/")) {
+          continue;
+        }
+        const source = readFileSync(join(ROOT, file), "utf8");
+        assert.equal(
+          source.includes("YED Operator Skill"),
+          false,
+          `${entry} statically imports skill bodies via ${file}`
+        );
+      }
+    }
+  });
+
   it("registers hourly crons for the three background ticks", () => {
     const daily = readFileSync(
       join(ROOT, "lib/agent-runs/schedule.ts"),

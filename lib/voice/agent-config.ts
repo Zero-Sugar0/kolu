@@ -1,5 +1,6 @@
 import "server-only";
 
+import { loadAgentTemplateVariables } from "@/lib/agents/template-vars-server";
 import type { VoiceAgent } from "@/lib/db/schema";
 import type { BusinessFacts } from "@/lib/voice/business";
 import { getBusinessFacts } from "@/lib/voice/store";
@@ -9,6 +10,14 @@ import { getBusinessFacts } from "@/lib/voice/store";
 export async function withBusiness(
   agent: VoiceAgent,
   userId: string
-): Promise<VoiceAgent & { business: BusinessFacts }> {
-  return { ...agent, business: await getBusinessFacts(userId) };
+): Promise<VoiceAgent & { business: BusinessFacts; ownerName: string }> {
+  const [business, variables] = await Promise.all([
+    getBusinessFacts(userId),
+    loadAgentTemplateVariables(userId),
+  ]);
+  return {
+    ...agent,
+    business,
+    ownerName: variables.ownerName?.trim() ?? "",
+  };
 }

@@ -7,9 +7,10 @@ This page is the developer guide for how a turn runs. Product behavior for depar
 Entry: [`app/(chat)/api/chat/route.ts`](<../app/(chat)/api/chat/route.ts>). `maxDuration` is 300 seconds.
 
 1. Authenticate and check plan, model, and credits.
-2. Build tools for the signed-in user. Guests get a small fixed set and no `findTools`.
-3. Optionally pre-load a skill with `withRoutedSkill`.
-4. If [`isDurableChatEnabled()`](../lib/workflows/durable-flag.ts) is true and the model supports tools, start `durableChatTurn`. Otherwise stream inline.
+2. Build tools for the signed-in user. Guests get a small fixed set and no `findTools`. Tools the prompt names as immediately callable, including `listMemory`, `knowledgeSearch`, `webSearch`, `calendarList`, `createPlan`, and `timerSet`, stay always-on.
+3. Optionally pre-load a skill with `withRoutedSkill`. If Jev is uncertain, a unique keyword match can still preload one skill. Loading stays optional.
+4. History over the character budget is compacted. The compact note keeps decisions, ids, open work, and tool results from the dropped turns.
+5. If [`isDurableChatEnabled()`](../lib/workflows/durable-flag.ts) is true and the model supports tools, start `durableChatTurn`. Otherwise stream inline.
 
 Durable chat is on unless `DURABLE_CHAT=0`.
 
@@ -21,9 +22,19 @@ Durable chat is on unless `DURABLE_CHAT=0`.
 - The inline path uses the same budget so opting out does not shorten the loop.
 - Credits are checked before a model step and charged after it succeeds (`lib/workflows/credit-steps.ts`).
 - The turn stops on the step cap, `askQuestionnaire`, or a stall (`stallStopWhen`).
-- When decisions are on, `durableToolApprovalRules` applies the owner's approval mode to every mutating tool on the turn, including Composio, and passes the latest user text into that check. When decisions are off, only purchases and `callPlace` wait.
+- When decisions are on, `durableToolApprovalRules` applies the owner's approval mode to payments, deletions, phone calls, meeting joins, and outbound sends, and passes the latest user text into that check. Other ordinary writes never wait. When decisions are off, only purchases and `callPlace` wait. Web chat also runs the inbound injection check on each new user message.
+- [`createChatChunkTransform`](../lib/workflows/chat-chunks.ts) synthesizes `tool-input-available` when an approval continuation emits a tool result, error, denial, or approval request without the matching input chunk. Empty assistant bubbles that contain only `data-streamStatus` are not saved.
+- After the owner approves a tool, the browser continues the turn once. [`shouldSendChatAutomatically`](../lib/ai/chat-auto-continue.ts) looks only at the last step and records the approval id, so a leftover `approval-responded` part from an earlier step cannot start another reply. Denials stay on the card and do not auto-continue.
+- [`continuationAlreadyPersisted`](../lib/ai/approval-continuation.ts) drops a repeat approval or questionnaire continuation after that call already has a stored result or a later assistant reply. The duplicate request gets a finished stream and does not start another model run.
+- An approval or questionnaire continuation reuses the waiting assistant message id for the stream and the save. Earlier thoughts and tool calls stay on that message, and the new parts are merged onto it.
+- A message sent while a reply is running appears in the thread at once and waits. It is sent once as its own turn after the current reply finishes. It is not injected into the running turn, so the first reply is stored once and the queued answer follows that user message.
+- `showPage` and `showDashboard` re-check saved output before drawing. A bad section is dropped, and a card that still cannot render shows its title and readable text instead of taking the chat down.
+- On an approval or questionnaire continuation, the chat route appends [`continuationPrompt`](../lib/ai/prompts.ts) to the system instructions for both the durable workflow and the inline path. The model is told the user just answered, to continue from the new tool result or answer, and not to restate the previous status message or earlier reply.
 - The browser reconnects with the workflow run id header `x-workflow-run-id`.
 - Stop cancels the server run.
+- Durable chat and event turns record telemetry without storing model inputs, outputs, or raw gateway errors in workflow state.
+- CI runs the golden conversation checks, channel tests, agent-context tests, and a thin Playwright chat path. The chat path waits until the composer has hydrated and focused before it types. Stacked `cursor/**` pull requests run the same CI job.
+- One chat runs one turn at a time. A second POST while a turn is in flight gets HTTP 409. The claim clears when the reply is saved, or after ten minutes if a run dies.
 
 Known limit: department (`delegate`) work runs inside one parent step, so a long sub-agent task can hit that step's time limit. Title and some status updates are not resent on reconnect.
 
@@ -73,7 +84,7 @@ Events, recipes, timers, daily check, autopilot, and channel unattended bits use
 
 ## Prompt layout
 
-Static instructions and always-on skills come first. Geo, the memory-file list, and the current time come last so the prefix can cache. Skill lookup is not required before every ordinary tool call. See [`lib/skills/catalog.ts`](../lib/skills/catalog.ts).
+Static instructions and always-on skills come first. Geo, the memory-file list, and the current time come last so the prefix can cache. On an approval or questionnaire continuation, the continuation instruction is appended after that assembled prompt. Skill lookup is not required before every ordinary tool call. See [`lib/skills/catalog.ts`](../lib/skills/catalog.ts).
 
 ## Related docs
 

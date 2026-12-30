@@ -2,7 +2,7 @@
 
 > **Yed wiring.** In this repository the tools are already installed under `lib/ai/tools/chuskybrowser/`. Enable them with `CHUSKYBROWSER_API_KEY`. The signed-in user is bound per request with `runAsChuskyUser`; `CHUSKY_AGENT_USER_ID` is not read. The app uses AI SDK 7. Purchase tools wait for approval unless the owner's decisions approval mode lifts that wait. See [docs/tools-and-composio.md](../../../../docs/tools-and-composio.md) and [docs/decisions.md](../../../../docs/decisions.md). The rest of this file is the upstream package guide.
 
-This package gives an AI SDK agent 43 browser tools. Each tool maps to one chuskybrowser API route. You pass them to `generateText` or `streamText`, and the model can open tabs, read pages, click, type, sign in through a human handoff, and buy with a card.
+This package gives an AI SDK agent 58 browser tools. Each tool maps to one chuskybrowser API route. You pass them to `generateText` or `streamText`, and the model can open tabs, read pages, click, type, sign in through a human handoff, and buy with a card.
 
 Read this whole file before you give the tools to an agent. The purchase tools spend real money.
 
@@ -70,11 +70,11 @@ Every tool name starts with `chusky_`. Input schemas are in each file under `too
 
 | Group | Tools |
 |---|---|
-| Tabs | `chusky_create_tab`, `chusky_list_tabs`, `chusky_navigate`, `chusky_close_tab`, `chusky_page_state` |
-| Reading | `chusky_snapshot`, `chusky_extract`, `chusky_screenshot`, `chusky_evaluate` |
-| Acting | `chusky_click`, `chusky_type`, `chusky_select`, `chusky_scroll`, `chusky_upload`, `chusky_wait`, `chusky_viewport`, `chusky_dismiss_overlays` |
+| Tabs | `chusky_create_tab`, `chusky_list_tabs`, `chusky_navigate`, `chusky_close_tab`, `chusky_page_state`, `chusky_activate`, `chusky_back`, `chusky_forward`, `chusky_refresh` |
+| Reading | `chusky_snapshot`, `chusky_extract`, `chusky_screenshot`, `chusky_evaluate`, `chusky_ax`, `chusky_actionables`, `chusky_table_rows`, `chusky_links`, `chusky_images` |
+| Acting | `chusky_click`, `chusky_type`, `chusky_select`, `chusky_scroll`, `chusky_upload`, `chusky_wait`, `chusky_viewport`, `chusky_dismiss_overlays`, `chusky_drag`, `chusky_mouse_wheel`, `chusky_press`, `chusky_init_script` |
 | Sign-in and handoff | `chusky_vault_list_logins`, `chusky_vault_fill_login`, `chusky_vault_delete_login`, `chusky_handoff_start`, `chusky_handoff_release`, `chusky_checkpoint`, `chusky_viewer_link` |
-| Sessions and cookies | `chusky_import_cookies`, `chusky_session_status`, `chusky_list_downloads`, `chusky_list_traces`, `chusky_trace_replay_link` |
+| Sessions and cookies | `chusky_import_cookies`, `chusky_session_status`, `chusky_list_downloads`, `chusky_list_traces`, `chusky_trace_replay_link`, `chusky_export_storage_state`, `chusky_import_local_storage` |
 | Network | `chusky_proxy_set`, `chusky_proxy_usage` |
 | Cards and presets | `chusky_card_enrol`, `chusky_card_placeholder`, `chusky_cards`, `chusky_presets`, `chusky_preset_set`, `chusky_preset_attach` |
 | Purchases | `chusky_merchants`, `chusky_buy`, `chusky_pay_arm`, `chusky_pay_status`, `chusky_pay_disarm`, `chusky_pay_confirm_order` |

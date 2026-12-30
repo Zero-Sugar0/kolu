@@ -31,7 +31,14 @@ export async function postApprovalCard(
     }
     await channelBot
       .thread(preferred.threadId)
-      .post(buildApprovalCard(approval.id, approval.summary, approval.reason));
+      .post(
+        buildApprovalCard(
+          approval.id,
+          approval.summary,
+          approval.reason,
+          approval.payload
+        )
+      );
     return true;
   } catch (error) {
     console.error("[approvals] Unable to post the approval to the channel", {

@@ -13,9 +13,20 @@ describe("isMutatingTool", () => {
     assert.equal(isMutatingTool("GMAIL_SEND_EMAIL"), true);
     assert.equal(isMutatingTool("HUBSPOT_CREATE_CONTACT"), true);
     assert.equal(isMutatingTool("create_task"), true);
+    assert.equal(isMutatingTool("updateTask"), true);
+    assert.equal(isMutatingTool("writeMemoryFile"), true);
+    assert.equal(isMutatingTool("editMemoryFile"), true);
+    assert.equal(isMutatingTool("timerSet"), true);
+    assert.equal(isMutatingTool("notifyOwner"), true);
+    assert.equal(isMutatingTool("share_meeting_media"), true);
     assert.equal(isMutatingTool("GMAIL_FETCH_EMAILS"), false);
     assert.equal(isMutatingTool("get_business_facts"), false);
     assert.equal(isMutatingTool("GMAIL_GET_SETTINGS"), false);
+    assert.equal(isMutatingTool("listTasks"), false);
+    assert.equal(isMutatingTool("timerList"), false);
+    assert.equal(isMutatingTool("searchMemoryFiles"), false);
+    assert.equal(isMutatingTool("getTime"), false);
+    assert.equal(isMutatingTool("calculate"), false);
   });
 });
 

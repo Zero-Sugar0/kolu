@@ -2,9 +2,10 @@ import { WorkflowAgent } from "@ai-sdk/workflow";
 import { isStepCount, type ToolSet } from "ai";
 import { EVENT_INSTRUCTIONS } from "@/lib/agent-events/instructions";
 import { EVENT_MAX_STEPS } from "@/lib/ai/budgets";
+import { stallStopWhen } from "@/lib/ai/loop-guard";
 import { unattendedModelId } from "@/lib/ai/models";
 import { poolPrepareStep, withToolFinder } from "@/lib/ai/tool-pool";
-import { skillInstructions } from "@/lib/skills/catalog";
+import { frameUntrusted } from "@/lib/missions/prompt-frame";
 import { loadAgentContextStep } from "@/lib/workflows/agent-context-step";
 import { creditCheckStep } from "@/lib/workflows/credit-steps";
 import { routeSkillStep } from "@/lib/workflows/decision-steps";
@@ -16,6 +17,7 @@ import {
   runEventToolStep,
   wakeMissionsStep,
 } from "@/lib/workflows/event-tool-steps";
+import { skillInstructionsStep } from "@/lib/workflows/skill-steps";
 import { bridgeToolManifest } from "@/lib/workflows/tool-bridge";
 
 export type EventTurnInput = {
@@ -42,6 +44,7 @@ export async function durableEventTurn(input: EventTurnInput) {
   });
 
   const agentContext = await loadAgentContextStep(input.userId);
+  const skills = await skillInstructionsStep();
   const routedSkill = await routeSkillStep({
     chatId: input.chatId,
     task: `${input.triggerSlug}\n${input.eventJson}`,
@@ -71,7 +74,7 @@ export async function durableEventTurn(input: EventTurnInput) {
 
     const agent = new WorkflowAgent({
       includeMessagesInToolExecution: false,
-      instructions: `${EVENT_INSTRUCTIONS}\n\n${skillInstructions()}\n\n${agentContext}${routedSkill ? `\n\n${routedSkill}` : ""}\n\nTrigger: ${input.source} (${input.triggerSlug})\nEvent data:\n${input.eventJson}`,
+      instructions: `${EVENT_INSTRUCTIONS}\n\n${skills}\n\n${agentContext}${routedSkill ? `\n\n${routedSkill}` : ""}\n\nTrigger: ${input.source} (${input.triggerSlug})`,
       model: modelId,
       // Each model step takes credits from the plan, as a chat turn does. A step that finds none stops
       // the run, and the owner is told (see the catch below).
@@ -83,14 +86,19 @@ export async function durableEventTurn(input: EventTurnInput) {
         });
         return poolPrepareStep(tools)({ messages });
       },
-      stopWhen: isStepCount(EVENT_MAX_STEPS),
-      telemetry: { isEnabled: false },
+      stopWhen: [isStepCount(EVENT_MAX_STEPS), stallStopWhen()],
+      telemetry: {
+        functionId: "durable-event-turn",
+        isEnabled: true,
+        recordInputs: false,
+        recordOutputs: false,
+      },
       tools,
     });
     const result = await agent.generate({
       messages: [
         {
-          content: `Handle this ${input.triggerSlug} event now.`,
+          content: `Handle this ${input.triggerSlug} event now.\n\n${frameUntrusted("Event data", input.eventJson)}`,
           role: "user",
         },
       ],

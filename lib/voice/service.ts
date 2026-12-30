@@ -8,6 +8,12 @@ import type { VoiceBrief } from "@/lib/db/schema";
 import { decryptSecret, encryptSecret } from "@/lib/voice/crypto";
 import { appBaseUrl, requireEnv } from "@/lib/voice/env";
 import {
+  DEFAULT_NUMBER_COUNTRY,
+  isNanpE164,
+  type NumberCountry,
+  numberKindFromE164,
+} from "@/lib/voice/number-country";
+import {
   CALLING_HOURS,
   checkOutboundCaps,
   isWithinCallingHours,
@@ -87,13 +93,20 @@ export async function ensureVoiceAccount(
 }
 
 // The price the business pays: Twilio's monthly cost plus our markup.
-export async function quotePhoneNumber(): Promise<{
+export async function quotePhoneNumber(
+  country: NumberCountry = DEFAULT_NUMBER_COUNTRY,
+  kind: "local" | "tollFree" = "local"
+): Promise<{
   baseCents: number;
+  country: NumberCountry;
+  kind: "local" | "tollFree";
   priceCents: number;
 }> {
-  const baseCents = await baseNumberPriceCents();
+  const baseCents = await baseNumberPriceCents(country, kind);
   return {
     baseCents,
+    country,
+    kind,
     priceCents: priceWithMarkup(
       baseCents,
       markupFromEnv(process.env.VOICE_NUMBER_MARKUP_CENTS)
@@ -103,20 +116,30 @@ export async function quotePhoneNumber(): Promise<{
 
 export async function buyPhoneNumber(
   userId: string,
-  input: { e164: string; locality: string | null; region: string | null }
+  input: {
+    country?: NumberCountry;
+    e164: string;
+    locality: string | null;
+    region: string | null;
+  }
 ) {
   await assertCanBuyNumber(userId);
   if (!E164.test(input.e164)) {
     throw new Error("Use a full phone number, starting with +");
   }
+  const country = input.country ?? DEFAULT_NUMBER_COUNTRY;
+  if (!isNanpE164(input.e164)) {
+    throw new Error("US and Canadian numbers must be +1 followed by 10 digits");
+  }
   const account = await ensureVoiceAccount(userId);
-  const quote = await quotePhoneNumber();
+  const quote = await quotePhoneNumber(country, numberKindFromE164(input.e164));
   const bought = await buyNumber(account, input.e164, {
     statusCallback: `${appBaseUrl()}/api/voice/status`,
     voiceUrl: `${bridgeBaseUrl()}/twilio/voice`,
   });
   try {
     return await insertPhoneNumber({
+      country,
       e164: bought.e164,
       locality: input.locality,
       monthlyCostCents: quote.baseCents,
@@ -220,7 +243,14 @@ export async function outboundBlock(
 
 export async function placeCall(
   userId: string,
-  input: { agentId: string; brief: VoiceBrief; numberId: string; to: string }
+  input: {
+    agentId: string;
+    brief: VoiceBrief;
+    numberId: string;
+    retryCount?: number;
+    retryOfId?: string;
+    to: string;
+  }
 ): Promise<PlaceCallResult> {
   const agent = await getAgent(userId, input.agentId);
   const number = await getPhoneNumber(userId, input.numberId);
@@ -262,6 +292,8 @@ export async function placeCall(
     fromNumber: number.e164,
     phoneNumberId: number.id,
     purpose: input.brief.purpose,
+    retryCount: input.retryCount ?? input.brief.callbackTries ?? 0,
+    retryOfId: input.retryOfId ?? null,
     status: "queued",
     toNumber: input.to,
     twilioSid: null,
@@ -270,6 +302,7 @@ export async function placeCall(
   try {
     const account = await ensureVoiceAccount(userId);
     const sid = await placeTwilioCall(account, {
+      amdCallback: `${appBaseUrl()}/api/voice/amd`,
       from: number.e164,
       statusCallback: `${appBaseUrl()}/api/voice/status`,
       to: input.to,

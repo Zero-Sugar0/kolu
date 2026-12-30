@@ -37,7 +37,7 @@ export function subagentGuide(): string {
     "You have a delegate tool. Give it an agent name and a task. The specialist runs the task and returns a summary.",
     departments,
     "When to delegate: when the work is a longer task inside one of these areas, or needs a tool you cannot use directly. Answer directly when you already know the answer or it is a quick question.",
-    "How to brief: a specialist sees only the task you write. Include the goal, the names, numbers and dates it needs, what to return, and any limits from the owner's rules.",
+    "How to brief: a specialist already has the business facts, memory policy, and knowledge rules. Still include the goal, the names, numbers and dates it needs, what to return, and any limits from the owner's rules.",
     "After it returns: check the summary against what you know, then tell the owner the result in plain words. Do not paste the specialist's raw output. If the summary is missing or partial, say so and say what you will do next.",
   ].join("\n");
 }

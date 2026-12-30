@@ -41,11 +41,27 @@ export function trimHistory(
 
 export function historyMessageText(message: ChatMessage): string {
   return message.parts
-    .flatMap((part) =>
-      part.type === "text" && "text" in part && typeof part.text === "string"
-        ? [part.text]
-        : []
-    )
+    .flatMap((part) => {
+      if (
+        part.type === "text" &&
+        "text" in part &&
+        typeof part.text === "string"
+      ) {
+        return [part.text];
+      }
+      if (part.type.startsWith("tool-") || part.type === "dynamic-tool") {
+        const toolName =
+          "toolName" in part && typeof part.toolName === "string"
+            ? part.toolName
+            : part.type.replace(/^tool-/, "");
+        const output =
+          "output" in part && part.output !== undefined
+            ? JSON.stringify(part.output).slice(0, 240)
+            : "";
+        return [`${toolName}${output ? ` ${output}` : ""}`];
+      }
+      return [];
+    })
     .join(" ")
     .trim();
 }
