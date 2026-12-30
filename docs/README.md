@@ -38,6 +38,7 @@ When a feature changes, update the matching page in the same pull request. See [
 | [Voice calls](voice-calls.md) | Twilio, Railway bridge, outbound rules |
 | [Meetings](meetings-recall-setup.md) | Recall.ai webhooks, transcripts, Calendar V2, screenshare, and post-meeting media |
 | [Follow-through](follow-through.md) | Follow-ups after meetings and calls: queueing, commitments, digest, and recovery |
+| [Business operations blueprint](business-blueprint.md) | How to run a business on yed with the tools, recipes, and approval modes that exist today |
 | [Chat credits](billing/chat-credits.md) | Plan pools and model tiers |
 | [Polar billing](payment/polar.md) | Checkout, webhooks, meters |
 | [Autonomy](design/autonomy.md) | Department boundaries and what still asks |
