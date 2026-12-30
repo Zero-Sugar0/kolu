@@ -25,6 +25,10 @@ import {
   rememberPreloadedSkill,
 } from "@/lib/ai/chat-tools";
 import {
+  continuationBaseCount,
+  partsBeforeContinuation,
+} from "@/lib/ai/continuation-parts";
+import {
   compactDroppedHistory,
   renderCrossChannelContext,
 } from "@/lib/ai/cross-channel";
@@ -82,6 +86,7 @@ import {
   createStreamId,
   deleteChatById,
   getChatById,
+  getMessageById,
   getMessageCountByUserId,
   getMessagesByChatId,
   saveChat,
@@ -432,9 +437,13 @@ export async function POST(request: Request) {
       }))
     );
     let modelErrorMessage: string | null = null;
-    const assistantMessageId = isToolApprovalFlow ? undefined : generateUUID();
+    // Continuations reuse the waiting assistant message so the browser updates
+    // that turn in place instead of drawing its earlier parts again.
+    const assistantMessageId = isToolApprovalFlow
+      ? lastAssistantMessageId(uiMessages)
+      : generateUUID();
 
-    if (assistantMessageId) {
+    if (assistantMessageId && !isToolApprovalFlow) {
       await saveMessages({
         messages: [
           {
@@ -456,9 +465,9 @@ export async function POST(request: Request) {
     }
 
     // Durable path (the production default; DURABLE_CHAT=0 opts out): the turn
-    // runs as a workflow run, and this response reads its stream. An approval answer is a new run. Its
-    // reply gets a message of its own, and the decided approval is saved first
-    // so the approved call is on record.
+    // runs as a workflow run, and this response reads its stream. An approval
+    // answer is a new run on the same assistant message. The decided approval
+    // is saved first so the approved call is on record.
     const durableMessageId = assistantMessageId ?? generateUUID();
     if (isToolApprovalFlow) {
       const decided = uiMessages.filter((candidate) =>
@@ -472,12 +481,19 @@ export async function POST(request: Request) {
         })
       );
       await Promise.all(
-        decided.map((candidate) =>
-          updateMessage({
+        decided.map((candidate) => {
+          const parts = toPersistedParts(candidate.parts);
+          return updateMessage({
             id: candidate.id,
-            parts: toPersistedParts(candidate.parts),
-          })
-        )
+            parts: [
+              ...parts,
+              {
+                data: { count: parts.length },
+                type: "data-continuationBase",
+              },
+            ],
+          });
+        })
       );
     }
     if (isDurableChatEnabled() && supportsTools) {
@@ -575,10 +591,24 @@ export async function POST(request: Request) {
           keepRunFlowing.pipeTo(new WritableStream()).catch(() => undefined);
           writer.merge(
             toBrowser.pipeThrough(createChatChunkTransform()).pipeThrough(
-              createTextCheckpointTransform((text) =>
-                updateMessage({
+              createTextCheckpointTransform(async (text) => {
+                const [existing] = await getMessageById({
+                  id: durableMessageId,
+                });
+                const prior = Array.isArray(existing?.parts)
+                  ? (existing.parts as {
+                      data?: { count?: unknown };
+                      type?: string;
+                    }[])
+                  : [];
+                const kept =
+                  continuationBaseCount(prior) === null
+                    ? []
+                    : partsBeforeContinuation(prior);
+                await updateMessage({
                   id: durableMessageId,
                   parts: [
+                    ...kept,
                     { text, type: "text" },
                     {
                       data: { status: "streaming" },
@@ -586,8 +616,8 @@ export async function POST(request: Request) {
                       type: "data-streamStatus",
                     },
                   ],
-                })
-              )
+                });
+              })
             )
           );
           if (titlePromise) {
@@ -791,9 +821,23 @@ export async function POST(request: Request) {
                   checkpointText.length - lastCheckpointLength >= 48)
               ) {
                 lastCheckpointLength = checkpointText.length;
+                const [existing] = await getMessageById({
+                  id: assistantMessageId,
+                });
+                const prior = Array.isArray(existing?.parts)
+                  ? (existing.parts as {
+                      data?: { count?: unknown };
+                      type?: string;
+                    }[])
+                  : [];
+                const kept =
+                  continuationBaseCount(prior) === null
+                    ? []
+                    : partsBeforeContinuation(prior);
                 await updateMessage({
                   id: assistantMessageId,
                   parts: [
+                    ...kept,
                     { text: checkpointText, type: "text" },
                     {
                       data: { status: "streaming" },

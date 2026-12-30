@@ -26,6 +26,9 @@ Durable chat is on unless `DURABLE_CHAT=0`.
 - [`createChatChunkTransform`](../lib/workflows/chat-chunks.ts) synthesizes `tool-input-available` when an approval continuation emits a tool result, error, denial, or approval request without the matching input chunk. Empty assistant bubbles that contain only `data-streamStatus` are not saved.
 - After the owner approves a tool, the browser continues the turn once. [`shouldSendChatAutomatically`](../lib/ai/chat-auto-continue.ts) looks only at the last step and records the approval id, so a leftover `approval-responded` part from an earlier step cannot start another reply. Denials stay on the card and do not auto-continue.
 - [`continuationAlreadyPersisted`](../lib/ai/approval-continuation.ts) drops a repeat approval or questionnaire continuation after that call already has a stored result or a later assistant reply. The duplicate request gets a finished stream and does not start another model run.
+- An approval or questionnaire continuation reuses the waiting assistant message id for the stream and the save. Earlier thoughts and tool calls stay on that message, and the new parts are merged onto it.
+- A message sent while a reply is running appears in the thread at once. Later assistant parts render below that queued message.
+- `showPage` and `showDashboard` re-check saved output before drawing. A bad section is dropped, and a card that still cannot render shows its title and readable text instead of taking the chat down.
 - On an approval or questionnaire continuation, the chat route appends [`continuationPrompt`](../lib/ai/prompts.ts) to the system instructions for both the durable workflow and the inline path. The model is told the user just answered, to continue from the new tool result or answer, and not to restate the previous status message or earlier reply.
 - The browser reconnects with the workflow run id header `x-workflow-run-id`.
 - Stop cancels the server run.

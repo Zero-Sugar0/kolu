@@ -1,3 +1,5 @@
+import { partsAfterToolCall } from "@/lib/ai/continuation-parts";
+
 type ContinuationPart = {
   approval?: { approved?: boolean };
   state?: string;
@@ -93,10 +95,17 @@ function continuationIdAlreadyPersisted(
   if (!latest) {
     return false;
   }
+  const laterOnSameMessage = partsAfterToolCall(
+    savedMessages[latest.messageIndex]?.parts ?? [],
+    toolCallId
+  );
   // Questionnaire answers are saved as output-available before the model
   // continues. That state alone does not mean the continuation already ran.
   if (isAnsweredQuestionnaire(latest.part)) {
-    return hasLaterAssistantMessage(savedMessages, latest.messageIndex);
+    return (
+      hasLaterAssistantMessage(savedMessages, latest.messageIndex) ||
+      laterOnSameMessage
+    );
   }
   if (
     typeof latest.part.state === "string" &&
@@ -105,10 +114,12 @@ function continuationIdAlreadyPersisted(
     return true;
   }
   // The decided approval is saved before the continuation run. A later
-  // assistant reply means that run already finished and was stored.
+  // assistant reply, or later parts on the same message, means that run
+  // already finished and was stored.
   return (
     isDecidedApproval(latest.part) &&
-    hasLaterAssistantMessage(savedMessages, latest.messageIndex)
+    (hasLaterAssistantMessage(savedMessages, latest.messageIndex) ||
+      laterOnSameMessage)
   );
 }
 

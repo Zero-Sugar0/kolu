@@ -13,6 +13,7 @@ import {
 } from "@/components/chat/dashboard-blocks";
 import { RenderBoundary } from "@/components/chat/render-boundary";
 import { Button } from "@/components/ui/button";
+import { pageFallbackText } from "@/lib/page/output";
 import type { PageAction, PageData, PageSection } from "@/lib/page/schema";
 import type { ChatMessage } from "@/lib/types";
 
@@ -104,14 +105,16 @@ function SectionView({
               {section.heading}
             </h3>
           ) : null}
-          {section.body.split(/\n{2,}/).map((paragraph, index) => (
-            <p
-              className="whitespace-pre-line text-sm leading-relaxed"
-              key={index}
-            >
-              {renderInline(paragraph)}
-            </p>
-          ))}
+          {(typeof section.body === "string" ? section.body : "")
+            .split(/\n{2,}/)
+            .map((paragraph, index) => (
+              <p
+                className="whitespace-pre-line text-sm leading-relaxed"
+                key={index}
+              >
+                {renderInline(paragraph)}
+              </p>
+            ))}
         </div>
       );
     case "callout":
@@ -219,21 +222,33 @@ export function PageView({
   page: PageData;
 }) {
   const sections = Array.isArray(page.sections) ? page.sections : [];
+  const title = typeof page.title === "string" ? page.title : "Page";
   if (sections.length === 0) {
+    const fallback = pageFallbackText({ ...page, sections, title });
     return (
-      <p className="rounded-lg border border-border/60 px-3 py-2 text-muted-foreground text-sm">
-        This page could not be shown.
-      </p>
+      <article className="flex min-w-0 flex-col gap-2 rounded-2xl border border-border/70 bg-card p-4">
+        <h2 className="font-semibold text-base tracking-tight">{title}</h2>
+        <p className="whitespace-pre-line text-muted-foreground text-sm">
+          {fallback || "This page could not be shown."}
+        </p>
+      </article>
     );
   }
   return (
     <article className="flex min-w-0 flex-col gap-4 rounded-2xl border border-border/70 bg-card p-4 sm:p-5">
       <header className="min-w-0">
-        <h2 className="font-semibold text-lg tracking-tight">{page.title}</h2>
-        {page.intro ? (
+        <h2 className="font-semibold text-lg tracking-tight">{title}</h2>
+        {typeof page.intro === "string" && page.intro ? (
           <p className="mt-1 text-muted-foreground text-sm leading-relaxed">
             {page.intro}
           </p>
+        ) : null}
+        {page.notes && page.notes.length > 0 ? (
+          <ul className="mt-2 flex flex-col gap-1 text-muted-foreground text-xs">
+            {page.notes.map((note) => (
+              <li key={note}>{note}</li>
+            ))}
+          </ul>
         ) : null}
       </header>
       <div className="grid min-w-0 gap-4 md:grid-cols-2">
@@ -242,10 +257,10 @@ export function PageView({
             delay={index * 70}
             key={index}
             wide={
-              section.kind === "text" ||
-              section.kind === "table" ||
-              section.kind === "stats" ||
-              section.kind === "buttons"
+              section?.kind === "text" ||
+              section?.kind === "table" ||
+              section?.kind === "stats" ||
+              section?.kind === "buttons"
             }
           >
             <RenderBoundary label="This part of the page">

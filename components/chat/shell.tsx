@@ -17,6 +17,7 @@ import {
   useArtifact,
   useArtifactSelector,
 } from "@/hooks/use-artifact";
+import type { ThreadQueueItem, ThreadSplit } from "@/lib/chat/thread-queue";
 import type { Attachment, ChatMessage } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { Artifact } from "./artifact";
@@ -77,6 +78,8 @@ export function ChatShell() {
     null
   );
   const [attachments, setAttachments] = useState<Attachment[]>([]);
+  const [threadQueue, setThreadQueue] = useState<ThreadQueueItem[]>([]);
+  const [threadSplit, setThreadSplit] = useState<ThreadSplit | null>(null);
   const isArtifactVisible = useArtifactSelector((state) => state.isVisible);
   const { setArtifact } = useArtifact();
 
@@ -91,6 +94,8 @@ export function ChatShell() {
       setArtifact(initialArtifactData);
       setEditingMessage(null);
       setAttachments([]);
+      setThreadQueue([]);
+      setThreadSplit(null);
     }
   }, [chatId, setArtifact]);
 
@@ -166,6 +171,8 @@ export function ChatShell() {
               sendMessage={sendMessage}
               setMessages={setMessages}
               status={status}
+              threadQueue={threadQueue}
+              threadSplit={threadSplit}
               votes={votes}
             />
 
@@ -196,6 +203,8 @@ export function ChatShell() {
                   setAttachments={setAttachments}
                   setInput={setInput}
                   setMessages={setMessages}
+                  setThreadQueue={setThreadQueue}
+                  setThreadSplit={setThreadSplit}
                   status={status}
                   stop={stop}
                 />

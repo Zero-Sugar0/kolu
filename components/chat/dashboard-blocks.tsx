@@ -146,8 +146,9 @@ export function TrendBlock({ block }: { block: DashboardTrend }) {
   const [drawn, setDrawn] = useState(!motion);
   const [active, setActive] = useState<number | null>(null);
   const gradientId = useId();
-  const values = block.points.map((point) => point.value);
-  const { previous } = block;
+  const points = Array.isArray(block.points) ? block.points : [];
+  const values = points.map((point) => point.value);
+  const previous = Array.isArray(block.previous) ? block.previous : [];
   const max = Math.max(1, ...values, ...previous);
   const currentTotal = values.reduce((sum, value) => sum + value, 0);
   const previousTotal = previous.reduce((sum, value) => sum + value, 0);
@@ -354,7 +355,8 @@ export function ShareBlock({ block }: { block: DashboardShare }) {
   const motion = usePrefersMotion();
   const [drawn, setDrawn] = useState(!motion);
   const [hover, setHover] = useState<number | null>(null);
-  const total = block.slices.reduce((sum, slice) => sum + slice.value, 0);
+  const slices = Array.isArray(block.slices) ? block.slices : [];
+  const total = slices.reduce((sum, slice) => sum + slice.value, 0);
   const release = useCallback(() => setHover(null), []);
 
   useEffect(() => {
@@ -366,14 +368,14 @@ export function ShareBlock({ block }: { block: DashboardShare }) {
   }, [motion]);
 
   let offset = 0;
-  const arcs = block.slices.map((slice, index) => {
+  const arcs = slices.map((slice, index) => {
     const length = total > 0 ? (slice.value / total) * DONUT_C : 0;
     const arc = { index, length, offset, slice };
     offset += length;
     return arc;
   });
 
-  const shown = hover === null ? undefined : block.slices[hover];
+  const shown = hover === null ? undefined : slices[hover];
 
   return (
     <BlockFrame title={block.title} tone={tone}>
@@ -420,7 +422,7 @@ export function ShareBlock({ block }: { block: DashboardShare }) {
           </div>
         </div>
         <ul className="grid w-full min-w-0 flex-1 gap-2">
-          {block.slices.map((slice) => {
+          {slices.map((slice) => {
             const sliceTone = toneClasses(slice.tone ?? block.tone);
             const share =
               total > 0 ? Math.round((slice.value / total) * 100) : 0;
@@ -719,33 +721,37 @@ export function TableBlock({ block }: { block: DashboardTableBlock }) {
         <table className="w-full min-w-max text-left text-sm">
           <thead className="sticky top-0 bg-card">
             <tr>
-              {block.columns.map((column, index) => (
-                <th
-                  className="px-3 py-2 font-medium text-muted-foreground text-xs"
-                  key={`${column}-${index}`}
-                  scope="col"
-                >
-                  {column}
-                </th>
-              ))}
+              {(Array.isArray(block.columns) ? block.columns : []).map(
+                (column, index) => (
+                  <th
+                    className="px-3 py-2 font-medium text-muted-foreground text-xs"
+                    key={`${column}-${index}`}
+                    scope="col"
+                  >
+                    {column}
+                  </th>
+                )
+              )}
             </tr>
           </thead>
           <tbody>
-            {block.rows.map((row, rowIndex) => (
-              <tr
-                className="border-border/60 border-t transition-colors hover:bg-muted/40"
-                key={`row-${rowIndex}`}
-              >
-                {row.map((cell, cellIndex) => (
-                  <td
-                    className="break-words px-3 py-2 align-top"
-                    key={`cell-${rowIndex}-${cellIndex}`}
-                  >
-                    {cell}
-                  </td>
-                ))}
-              </tr>
-            ))}
+            {(Array.isArray(block.rows) ? block.rows : []).map(
+              (row, rowIndex) => (
+                <tr
+                  className="border-border/60 border-t transition-colors hover:bg-muted/40"
+                  key={`row-${rowIndex}`}
+                >
+                  {(Array.isArray(row) ? row : []).map((cell, cellIndex) => (
+                    <td
+                      className="break-words px-3 py-2 align-top"
+                      key={`cell-${rowIndex}-${cellIndex}`}
+                    >
+                      {cell}
+                    </td>
+                  ))}
+                </tr>
+              )
+            )}
           </tbody>
         </table>
       </div>
@@ -758,7 +764,8 @@ export function BarBlock({ block }: { block: DashboardBarBlock }) {
   const tone = toneClasses(block.tone);
   const motion = usePrefersMotion();
   const [drawn, setDrawn] = useState(!motion);
-  const max = Math.max(1, ...block.bars.map((bar) => bar.value));
+  const bars = Array.isArray(block.bars) ? block.bars : [];
+  const max = Math.max(1, ...bars.map((bar) => bar.value));
 
   useEffect(() => {
     if (!motion) {
@@ -769,9 +776,9 @@ export function BarBlock({ block }: { block: DashboardBarBlock }) {
   }, [motion]);
 
   return (
-    <BlockFrame title={block.title} tone={tone} wide={block.bars.length > 6}>
+    <BlockFrame title={block.title} tone={tone} wide={bars.length > 6}>
       <ul className="flex flex-col gap-2.5">
-        {block.bars.map((bar, index) => {
+        {bars.map((bar, index) => {
           const width = (bar.value / max) * 100;
           return (
             <li

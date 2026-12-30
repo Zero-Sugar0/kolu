@@ -48,6 +48,7 @@ import {
 import { viewerCanUseModel } from "@/lib/billing/access-rules";
 import { creditMultiplierLabel } from "@/lib/billing/credit-rules";
 import { drainLeftoverSteers, sendSteer } from "@/lib/chat/steer-client";
+import type { ThreadQueueItem, ThreadSplit } from "@/lib/chat/thread-queue";
 import type { Attachment, ChatMessage } from "@/lib/types";
 import { cn, generateUUID } from "@/lib/utils";
 import {
@@ -88,6 +89,8 @@ function PureMultimodalInput({
   setAttachments,
   messages,
   setMessages,
+  setThreadQueue,
+  setThreadSplit,
   sendMessage,
   className,
   selectedVisibilityType,
@@ -106,6 +109,8 @@ function PureMultimodalInput({
   setAttachments: Dispatch<SetStateAction<Attachment[]>>;
   messages: UIMessage[];
   setMessages: UseChatHelpers<ChatMessage>["setMessages"];
+  setThreadQueue: Dispatch<SetStateAction<ThreadQueueItem[]>>;
+  setThreadSplit: Dispatch<SetStateAction<ThreadSplit | null>>;
   sendMessage:
     | UseChatHelpers<ChatMessage>["sendMessage"]
     | (() => Promise<void>);
@@ -251,8 +256,10 @@ function PureMultimodalInput({
   // biome-ignore lint/correctness/useExhaustiveDependencies: chatId is the trigger
   useEffect(() => {
     setQueue([]);
+    setThreadQueue([]);
+    setThreadSplit(null);
     steersSentRef.current = 0;
-  }, [chatId]);
+  }, [chatId, setThreadQueue, setThreadSplit]);
 
   const submitForm = useCallback(() => {
     window.history.pushState(
@@ -274,15 +281,30 @@ function PureMultimodalInput({
       },
     ];
     if (busy) {
-      setQueue((current) => [
+      const queued = {
+        attachments,
+        id: generateUUID(),
+        parts,
+        text: input.trim(),
+      };
+      setQueue((current) => [...current, queued]);
+      setThreadQueue((current) => [
         ...current,
-        {
-          attachments,
-          id: generateUUID(),
-          parts,
-          text: input.trim(),
-        },
+        { id: queued.id, text: queued.text },
       ]);
+      setThreadSplit((current) => {
+        if (current) {
+          return current;
+        }
+        const last = messages.at(-1);
+        if (last?.role !== "assistant") {
+          return current;
+        }
+        return {
+          messageId: last.id,
+          partCount: last.parts?.length ?? 0,
+        };
+      });
     } else {
       sendMessage({ parts, role: "user" });
     }
@@ -302,8 +324,11 @@ function PureMultimodalInput({
     sendMessage,
     setAttachments,
     setLocalStorageInput,
+    setThreadQueue,
+    setThreadSplit,
     width,
     chatId,
+    messages,
   ]);
 
   // Sends a queued message now. While the reply runs, it is handed to the reply;
@@ -325,29 +350,41 @@ function PureMultimodalInput({
         );
         return;
       }
-      // Shown now under the id the server saved it with. The reply takes it in at
-      // its next step, so the reply that follows answers it.
-      setMessages((current) => [
-        ...current,
-        { id, parts: [{ text: item.text, type: "text" }], role: "user" },
-      ]);
+      // The thread already shows this message. The reply takes it in at its
+      // next step, and later assistant parts render below it.
+      setThreadQueue((current) =>
+        current.some((entry) => entry.id === item.id)
+          ? current.map((entry) =>
+              entry.id === item.id ? { id, text: item.text } : entry
+            )
+          : [...current, { id, text: item.text }]
+      );
     },
-    [busy, chatId, sendMessage, setMessages]
+    [busy, chatId, sendMessage, setThreadQueue]
   );
 
   const editQueued = useCallback(
     (item: QueuedMessage) => {
       setQueue((current) => current.filter((entry) => entry.id !== item.id));
+      setThreadQueue((current) =>
+        current.filter((entry) => entry.id !== item.id)
+      );
       setInput(item.text);
       setAttachments(item.attachments);
       textareaRef.current?.focus();
     },
-    [setAttachments, setInput]
+    [setAttachments, setInput, setThreadQueue]
   );
 
-  const cancelQueued = useCallback((item: QueuedMessage) => {
-    setQueue((current) => current.filter((entry) => entry.id !== item.id));
-  }, []);
+  const cancelQueued = useCallback(
+    (item: QueuedMessage) => {
+      setQueue((current) => current.filter((entry) => entry.id !== item.id));
+      setThreadQueue((current) =>
+        current.filter((entry) => entry.id !== item.id)
+      );
+    },
+    [setThreadQueue]
+  );
 
   // When a reply ends: first any message the reply did not reach, then the next
   // queued message. One at a time, so each reply answers its own message.
@@ -379,13 +416,28 @@ function PureMultimodalInput({
         const [next, ...rest] = queueRef.current;
         if (next) {
           setQueue(rest);
+          setThreadQueue((current) =>
+            current.filter((entry) => entry.id !== next.id)
+          );
+          setThreadSplit(null);
           sendMessage({ parts: next.parts, role: "user" });
+        } else {
+          setThreadQueue([]);
+          setThreadSplit(null);
         }
       } finally {
         firingRef.current = false;
       }
     })();
-  }, [busy, status, chatId, sendMessage, setMessages]);
+  }, [
+    busy,
+    status,
+    chatId,
+    sendMessage,
+    setMessages,
+    setThreadQueue,
+    setThreadSplit,
+  ]);
 
   const uploadFile = useCallback(async (file: File) => {
     const formData = new FormData();

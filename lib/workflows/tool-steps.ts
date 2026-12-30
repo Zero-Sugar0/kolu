@@ -251,11 +251,29 @@ export async function persistDurableReply(
     }
   }
 
-  const { upsertMessage } = await import("@/lib/db/queries");
+  const { getMessageById, upsertMessage } = await import("@/lib/db/queries");
+  const {
+    continuationBaseCount,
+    mergeContinuationParts,
+    partsBeforeContinuation,
+  } = await import("@/lib/ai/continuation-parts");
   const replyParts = toPersistedParts(reply?.parts ?? []);
-  const hasText = replyParts.some(
-    (part) => part.type === "text" && part.text.trim().length > 0
+  const [existing] = await getMessageById({ id: args.messageId });
+  const priorParts = Array.isArray(existing?.parts)
+    ? toPersistedParts(existing.parts as { type: string }[])
+    : [];
+  const baseCount = continuationBaseCount(
+    priorParts as { data?: { count?: unknown }; type?: string }[]
   );
+  const mergedReplyParts =
+    existing?.role === "assistant" && baseCount !== null
+      ? mergeContinuationParts(partsBeforeContinuation(priorParts), replyParts)
+      : replyParts;
+  const hasText = mergedReplyParts.some((part) => {
+    const text =
+      "text" in part && typeof part.text === "string" ? part.text : "";
+    return part.type === "text" && text.trim().length > 0;
+  });
   // A failed reply with no text would save as an empty bubble, which vanishes
   // on refresh. Say what happened instead.
   const failureParts = [
@@ -267,7 +285,7 @@ export async function persistDurableReply(
     },
   ];
   const parts = [
-    ...replyParts,
+    ...mergedReplyParts,
     ...(args.status !== "completed" && !hasText ? failureParts : []),
   ];
 

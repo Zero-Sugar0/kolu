@@ -1,6 +1,4 @@
-import type { PageData } from "./schema";
-
-type Wrapped = { notes?: unknown; page?: unknown };
+import { type PageData, type PageSection, pageSectionSchema } from "./schema";
 
 function asRecord(value: unknown): Record<string, unknown> | null {
   return value && typeof value === "object"
@@ -8,39 +6,120 @@ function asRecord(value: unknown): Record<string, unknown> | null {
     : null;
 }
 
-function asPage(value: unknown): PageData | null {
+function asText(value: unknown): string | undefined {
+  if (typeof value === "string" && value.trim() !== "") {
+    return value;
+  }
+  if (typeof value === "number" || typeof value === "boolean") {
+    return String(value);
+  }
+}
+
+function notesFrom(value: unknown): string[] | undefined {
+  if (!Array.isArray(value)) {
+    return;
+  }
+  const notes = value.filter((note) => typeof note === "string");
+  return notes.length > 0 ? notes : undefined;
+}
+
+function sanitizeSection(value: unknown): PageSection | null {
+  const parsed = pageSectionSchema.safeParse(value);
+  if (parsed.success) {
+    return parsed.data;
+  }
   const record = asRecord(value);
   if (!record) {
     return null;
   }
-  if (typeof record.id !== "string" || typeof record.title !== "string") {
+  // Saved chats can hold a text section whose body arrived as another field.
+  if (record.kind === "text" || record.kind === undefined) {
+    const body =
+      asText(record.body) ?? asText(record.text) ?? asText(record.content);
+    if (!body) {
+      return null;
+    }
+    const heading = asText(record.heading) ?? asText(record.title);
+    const coerced = pageSectionSchema.safeParse({
+      body: body.slice(0, 3000),
+      heading: heading?.slice(0, 160),
+      kind: "text",
+    });
+    return coerced.success ? coerced.data : null;
+  }
+  return null;
+}
+
+function sanitizePage(value: unknown): PageData | null {
+  const record = asRecord(value);
+  if (!record) {
     return null;
   }
-  if (!Array.isArray(record.sections)) {
+  const title = asText(record.title)?.trim().slice(0, 120);
+  if (!title) {
     return null;
   }
-  return record as PageData;
+  const rawSections = Array.isArray(record.sections) ? record.sections : [];
+  const sections: PageSection[] = [];
+  const notes = notesFrom(record.notes) ?? [];
+  rawSections.forEach((section, index) => {
+    const clean = sanitizeSection(section);
+    if (clean) {
+      sections.push(clean);
+      return;
+    }
+    notes.push(`Section ${index + 1} could not be shown.`);
+  });
+  const intro = asText(record.intro)?.slice(0, 800);
+  const id =
+    typeof record.id === "string" && record.id.trim() !== ""
+      ? record.id
+      : "page";
+  return {
+    id,
+    intro,
+    notes: notes.length > 0 ? notes : undefined,
+    sections,
+    title,
+  };
 }
 
 // showPage used to return the page itself. It later returned { notes, page }.
-// Saved chats still hold both shapes, so the UI reads either one.
+// Saved chats still hold both shapes, so the UI reads either one. Bad sections
+// are dropped so a single broken block cannot take the chat down.
 export function pageFromToolOutput(output: unknown): PageData | null {
-  const direct = asPage(output);
-  if (direct) {
-    const notes = asRecord(output)?.notes;
-    return Array.isArray(notes)
-      ? { ...direct, notes: notes.filter((note) => typeof note === "string") }
-      : direct;
+  const record = asRecord(output);
+  if (record && asRecord(record.page)) {
+    const page = sanitizePage(record.page);
+    if (!page) {
+      return null;
+    }
+    const notes = notesFrom(record.notes) ?? page.notes;
+    return notes ? { ...page, notes } : page;
   }
-  const wrapped = asRecord(output) as Wrapped | null;
-  const page = asPage(wrapped?.page);
-  if (!page) {
-    return null;
-  }
-  const notes = Array.isArray(wrapped?.notes)
-    ? wrapped.notes.filter((note) => typeof note === "string")
-    : page.notes;
-  return notes ? { ...page, notes } : page;
+  return sanitizePage(output);
+}
+
+export function pageFallbackText(page: PageData): string {
+  const lines = [
+    page.intro,
+    ...(page.notes ?? []),
+    ...page.sections.flatMap((section) => {
+      if (section.kind === "text") {
+        return [section.heading, section.body].filter(Boolean);
+      }
+      if (section.kind === "callout") {
+        return [section.title, section.text];
+      }
+      if ("title" in section && typeof section.title === "string") {
+        return [section.title];
+      }
+      return [];
+    }),
+  ].filter(
+    (line): line is string => typeof line === "string" && line.trim() !== ""
+  );
+  return lines.join("\n\n");
 }
 
 type PagePartLike = {
