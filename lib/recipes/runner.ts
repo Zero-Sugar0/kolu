@@ -15,6 +15,8 @@ import { repairInvalidToolInput } from "@/lib/ai/tool-repair";
 import { getAppsAgentTools } from "@/lib/ai/tools/apps";
 import { skillTools } from "@/lib/ai/tools/skill-tools";
 import { entitledPlanFor } from "@/lib/billing/subscriptions";
+import { ensureDefaultMemoryFiles } from "@/lib/business/memory-files";
+import { MEMORY_POLICY } from "@/lib/business/memory-policy";
 import { withRoutedSkill } from "@/lib/decisions/skill-router";
 import { nativeMissionTools } from "@/lib/missions/native-tools";
 import { gateBackgroundTools } from "@/lib/policy/gate";
@@ -32,7 +34,9 @@ import { alertOwnerFailure } from "@/lib/recovery/alerts";
 import { recordBackgroundFailure } from "@/lib/recovery/failures";
 import { skillInstructions } from "@/lib/skills/catalog";
 
-const RECIPE_INSTRUCTIONS = `You are Yed running an installed business recipe. Follow the shared autonomy tiers. Follow the steps in order. Use the connected-app tools for the named apps. Plan, act, verify writes by re-reading the record, then report. High-impact actions wait for the owner's approval in code; if a tool returns queued_for_approval, stop that step and continue with work that does not depend on it. If you hit the step cap or stall, say what is done and what remains; do not claim the recipe finished. Report what you did, what is waiting, and the KPI if you can measure it.`;
+const RECIPE_INSTRUCTIONS = `You are Yed running an installed business recipe. Follow the shared autonomy tiers. Follow the steps in order. Use the connected-app tools for the named apps. Plan, act, verify writes by re-reading the record, then report. High-impact actions wait for the owner's approval in code; if a tool returns queued_for_approval, stop that step and continue with work that does not depend on it. If you hit the step cap or stall, say what is done and what remains; do not claim the recipe finished. Report what you did, what is waiting, and the KPI if you can measure it.
+
+${MEMORY_POLICY}`;
 
 export async function recipeTools(
   userId: string,
@@ -105,6 +109,7 @@ export async function executeRecipeRun(runId: string): Promise<{
     startedAt: new Date(),
     status: "running",
   });
+  await ensureDefaultMemoryFiles(run.userId);
 
   try {
     const tools = await recipeTools(

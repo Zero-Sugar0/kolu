@@ -6,8 +6,14 @@
 // risky, and send one message. It cannot call, meet, browse, or spend.
 export const DAILY_CHECK_TOOL_NAMES = [
   "approvalRequest",
+  "knowledgeSearch",
+  "listMemory",
+  "listMemoryFiles",
   "listTasks",
   "notifyOwner",
+  "readMemoryFile",
+  "saveMemory",
+  "searchMemoryFiles",
   "updateTask",
   "writeMemoryFile",
 ] as const;

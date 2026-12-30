@@ -37,7 +37,10 @@ import { getLanguageModel } from "@/lib/ai/providers";
 import { createSendFileTool } from "@/lib/ai/tools/send-file";
 import { skillTools } from "@/lib/ai/tools/skill-tools";
 import { entitledPlanFor } from "@/lib/billing/subscriptions";
-import { listMemoryFiles } from "@/lib/business/memory-files";
+import {
+  ensureDefaultMemoryFiles,
+  listMemoryFiles,
+} from "@/lib/business/memory-files";
 import {
   attachmentName,
   isModelImageType,
@@ -411,6 +414,7 @@ async function handleChannelMessage(
       .filter((entry) => entry.content.length > 0);
 
     const stopTyping = keepTyping(thread);
+    await ensureDefaultMemoryFiles(existing.userId);
     const memoryFiles = await listMemoryFiles(existing.userId);
     const contextParts = await loadAgentContextParts(existing.userId);
     const instructions = await withRoutedSkill(

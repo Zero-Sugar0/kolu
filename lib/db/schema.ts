@@ -569,7 +569,7 @@ export const agentMemoryFile = pgTable(
     updatedAt: timestamp("updatedAt").notNull().defaultNow(),
     userId: uuid("userId")
       .notNull()
-      .references(() => user.id),
+      .references(() => user.id, { onDelete: "cascade" }),
   },
   (table) => [
     uniqueIndex("AgentMemoryFile_userId_name_idx").on(table.userId, table.name),

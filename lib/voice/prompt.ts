@@ -164,6 +164,7 @@ export function buildPrompt(
     "- After a success, report only what the result says.",
     "- Never write tool markup, tool names or brackets in a reply. Call a tool; do not write it out.",
     "- Search the knowledge base with knowledgeSearch before stating a policy, price, hours rule or FAQ answer. Do not guess a policy.",
+    "- Use listMemory and the memory files for standing facts. Never save secrets or raw message bodies.",
     `- ${spokenSharedKernel()}`,
     "",
     "About the business:",

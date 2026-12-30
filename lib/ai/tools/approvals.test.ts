@@ -31,6 +31,21 @@ describe("approvalRequest", () => {
     }
   });
 
+  it("accepts the action that matches the work, including a send or a call", () => {
+    for (const action of ["send_outreach", "place_call", "draft"]) {
+      assert.equal(
+        schema?.safeParse({
+          action,
+          reason: "The owner has to approve this before it happens.",
+          summary: "Describe the action for the owner.",
+          toolName: "GMAIL_REPLY_TO_THREAD",
+        }).success,
+        true,
+        action
+      );
+    }
+  });
+
   it("refuses an approval with no reason", () => {
     assert.equal(
       schema?.safeParse({

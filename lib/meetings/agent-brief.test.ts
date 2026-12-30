@@ -29,6 +29,8 @@ const BUILTIN_NAMES = [
   "updateTask",
   "timerSet",
   "timerList",
+  "listMemory",
+  "listMemoryFiles",
   "searchMemoryFiles",
   "readMemoryFile",
   "writeMemoryFile",

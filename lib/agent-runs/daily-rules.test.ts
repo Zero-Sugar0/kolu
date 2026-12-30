@@ -22,8 +22,14 @@ describe("daily check tools", () => {
   it("allows only the safe morning actions", () => {
     assert.deepEqual(DAILY_CHECK_TOOL_NAMES, [
       "approvalRequest",
+      "knowledgeSearch",
+      "listMemory",
+      "listMemoryFiles",
       "listTasks",
       "notifyOwner",
+      "readMemoryFile",
+      "saveMemory",
+      "searchMemoryFiles",
       "updateTask",
       "writeMemoryFile",
     ]);

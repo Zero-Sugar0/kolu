@@ -4,12 +4,12 @@ Yed keeps three related stores. They are not interchangeable.
 
 ## Memory files
 
-Named markdown files the agent keeps across chats: instructions, profile, project notes.
+Named markdown files the agent keeps across chats. Defaults: instructions, profile, notes, business, brand-voice, team, goals, customers-notes. Missing defaults are inserted for existing users and never overwritten.
 
 | Item | Value |
 | --- | --- |
 | Code | [`lib/business/memory-files.ts`](../lib/business/memory-files.ts) |
-| Table | `AgentMemoryFile` (migration `0006_agent_memory_files`) |
+| Table | `AgentMemoryFile` (migration `0006_agent_memory_files`; `0089` cascades deletes with the user) |
 | Tools | `listMemoryFiles`, `readMemoryFile`, `writeMemoryFile`, `deleteMemoryFile`, `searchMemoryFiles` |
 | Limits | 100 files per user, 50,000 characters per file |
 | Names | lowercase letters, numbers, dashes, underscores, up to 64 characters |
@@ -19,6 +19,21 @@ Named markdown files the agent keeps across chats: instructions, profile, projec
 ## Business memory
 
 Workbook "memory" rows live in `businessMemory` ([`lib/business/store.ts`](../lib/business/store.ts)). The UI is the workbook memory tab. Delete: `DELETE /api/workbook/memory/[id]`. Missions can write business memory.
+
+Approval decisions stay on `missionApproval`. They are not written to business memory. Leftover `decision:%` rows are hidden from `listMemory` and the Memory tab. To delete those leftover rows, run the opt-in script (it does not run on deploy):
+
+```bash
+pnpm exec tsx --conditions=react-server scripts/cleanup-decision-memory.ts
+pnpm exec tsx --conditions=react-server scripts/cleanup-decision-memory.ts --yes
+```
+
+The shared policy is [`lib/business/memory-policy.ts`](../lib/business/memory-policy.ts). Chat, channels, events, recipes, missions, autopilot, the daily check, voice, and meetings all use it. The always-on skill is [`.yed/skills/memory/SKILL.md`](../.yed/skills/memory/SKILL.md).
+
+Onboarding fills `profile`, `business`, and `brand-voice` from the setup answers while each file is still the seeded default, or while the last write was onboarding. Hours, policies, and prices stay in the knowledge base; the memory files point there. Already-onboarded owners are filled the same way on the next context load, and with:
+
+```bash
+pnpm exec tsx --conditions=react-server scripts/backfill-onboarding-memory.ts
+```
 
 ## Knowledge base
 

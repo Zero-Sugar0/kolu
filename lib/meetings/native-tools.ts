@@ -12,6 +12,8 @@ export const MEETING_NATIVE_TOOL_NAMES = [
   "calculate",
   "dateMath",
   "getTime",
+  "listMemory",
+  "listMemoryFiles",
   "listTasks",
   "notifyOwner",
   "readMemoryFile",
@@ -42,6 +44,8 @@ export function createMeetingNativeTools(
     calculate: calculateTool,
     dateMath: business.dateMath,
     getTime: business.getTime,
+    listMemory: business.listMemory,
+    listMemoryFiles: memory.listMemoryFiles,
     listTasks: business.listTasks,
     notifyOwner: withDescription(
       notify.notifyOwner,

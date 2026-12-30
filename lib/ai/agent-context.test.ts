@@ -32,6 +32,7 @@ describe("renderAgentContext", () => {
       timeZone: "UTC",
     });
     assert.match(text, /knowledgeSearch/);
+    assert.match(text, /Memory policy/);
     assert.match(text, /knowledgeProposeEntry/);
     assert.match(text, /approvalRequest/);
     assert.match(text, /notifyOwner/);

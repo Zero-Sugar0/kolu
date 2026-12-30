@@ -6,6 +6,7 @@ import { getAppsAgentTools } from "@/lib/ai/tools/apps";
 import { createBusinessTools } from "@/lib/ai/tools/business";
 import { createCalendarTools } from "@/lib/ai/tools/calendar";
 import { createKnowledgeTools } from "@/lib/ai/tools/knowledge";
+import { createMemoryFileTools } from "@/lib/ai/tools/memory-files";
 import { createOwnerNotifyTools } from "@/lib/ai/tools/owner-notify";
 import { skillTools } from "@/lib/ai/tools/skill-tools";
 import { createTimerTools } from "@/lib/ai/tools/timers";
@@ -45,6 +46,7 @@ function nativeTools(call: VoiceCall, zone: string): ToolSet {
   const { userId } = call;
   const timers = createTimerTools(userId);
   const knowledge = createKnowledgeTools(userId);
+  const memory = createMemoryFileTools(userId);
   const time = createBusinessTools(userId, zone);
   const localTime = (date: Date) =>
     date.toLocaleString("en-US", {
@@ -218,6 +220,9 @@ function nativeTools(call: VoiceCall, zone: string): ToolSet {
     getTime: time.getTime,
     knowledgeRead: knowledge.knowledgeRead,
     knowledgeSearch: knowledge.knowledgeSearch,
+    listMemory: time.listMemory,
+    readMemoryFile: memory.readMemoryFile,
+    searchMemoryFiles: memory.searchMemoryFiles,
     ...createOwnerNotifyTools(userId),
   };
 }

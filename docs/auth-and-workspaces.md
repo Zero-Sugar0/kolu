@@ -26,7 +26,7 @@ Team UI: `/settings/team`. Invites: `/invite/[token]`. Schema: migration `0060_e
 
 ## Onboarding
 
-`POST /api/onboarding` saves business facts and knowledge. Saving requires an active plan (`currentPlanOwner()`).
+`POST /api/onboarding` saves business facts and knowledge, then fills the `profile`, `business`, and `brand-voice` memory files when those files are still the seeded default or were last written by onboarding. Saving requires an active plan (`currentPlanOwner()`).
 
 ## Platform owner dashboard
 

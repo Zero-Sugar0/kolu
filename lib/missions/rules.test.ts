@@ -153,6 +153,46 @@ describe("classifyToolName", () => {
     assert.equal(classifyToolName("GMAIL_DELETE_EMAIL"), "delete");
   });
 
+  it("labels production tool names by the action they perform", () => {
+    assert.equal(classifyToolName("GMAIL_REPLY_TO_THREAD"), "send_outreach");
+    assert.equal(classifyToolName("COMPOSIO_REMOTE_WORKBENCH"), "draft");
+    assert.equal(classifyToolName("COMPOSIO_MULTI_EXECUTE_TOOL"), "draft");
+    assert.equal(classifyToolName("PAYLOAD_INSPECT"), "draft");
+    assert.equal(classifyToolName("BUYER_LIST"), "research");
+    assert.equal(
+      classifyToolCall("COMPOSIO_MULTI_EXECUTE_TOOL", {
+        tools: [
+          {
+            arguments: {
+              message_body: "Please pay invoice 12.",
+              recipient_email: "buyer@example.com",
+            },
+            tool_slug: "GMAIL_REPLY_TO_THREAD",
+          },
+        ],
+      }),
+      "send_outreach"
+    );
+    assert.equal(
+      classifyToolCall("COMPOSIO_MULTI_EXECUTE_TOOL", {
+        tools: [{ tool_slug: "GMAIL_REPLY_TO_THREAD" }],
+      }),
+      "send_outreach"
+    );
+  });
+
+  it("does not treat a reply body or a recipient as a payment", () => {
+    assert.equal(
+      classifyToolCall("COMPOSIO_MULTI_EXECUTE_TOOL", {
+        payload: {
+          arguments: { message_body: "Please pay the buyer tomorrow." },
+          tool_slug: "GMAIL_REPLY_TO_THREAD",
+        },
+      }),
+      "send_outreach"
+    );
+  });
+
   it("treats unknown writes as drafts that run without asking", () => {
     assert.equal(classifyToolName("NOTION_UPDATE_PAGE"), "draft");
     assert.equal(autonomyFor("draft", parseMissionRules({})), "auto");
@@ -187,7 +227,7 @@ describe("classifyToolName", () => {
           { tool_slug: "GMAIL_SEND_EMAIL" },
         ],
       }),
-      "draft"
+      "send_outreach"
     );
   });
 
@@ -196,7 +236,7 @@ describe("classifyToolName", () => {
       classifyToolCall("COMPOSIO_MULTI_EXECUTE_TOOL", {
         tools: [{ tool_slug: "GMAIL_SEND_EMAIL" }],
       }),
-      "draft"
+      "send_outreach"
     );
     assert.equal(
       classifyToolCall("COMPOSIO_MULTI_EXECUTE_TOOL", {

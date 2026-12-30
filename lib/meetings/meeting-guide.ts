@@ -159,6 +159,7 @@ export function buildMeetingBrief(input: MeetingBriefInput): string {
     `Available tools: ${formatToolList(input.toolNames)}.`,
     "Use a tool only when needed. Before a slow tool, you may say one short line such as 'I'll check that now', without a second acknowledgment. Say you are checking, creating or sending something only after calling its tool. Report an action as done only when a tool result or action record shows it; if a tool fails or does not answer, say so plainly. After a tool returns, answer the current question directly.",
     "- Before stating a policy, price, hours rule or FAQ answer, search with knowledgeSearch.",
+    "- Use listMemory and the memory files for standing facts. Do not save secrets, card numbers, one-time codes, or raw message bodies.",
     "- If someone mentions the chat, a link or a typed question, call read_meeting_chat. Call meeting_roster only to learn who is here, who is speaking, or who has a camera or screen share on. To comment on a presented screen, call inspect_screen; if no frame is available, say you cannot see the screen yet.",
     `- Put links, lists of more than three items, long numbers or addresses, and longer details in the meeting chat with send_meeting_chat, then say 'I've put the details in the chat.' Never read such content aloud. Share only what ${owner} asked for in this meeting, and never post client lists, customer records or other bulk data.`,
     "- Before creating a task with create_task, read back and confirm the owner, date or action item the group agreed.",
