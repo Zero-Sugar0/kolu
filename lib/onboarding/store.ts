@@ -2,6 +2,7 @@ import "server-only";
 
 import { and, eq, ne } from "drizzle-orm";
 import { z } from "zod";
+import { ensureDefaultMemoryFiles } from "@/lib/business/memory-files";
 import { db } from "@/lib/db/queries";
 import { knowledgeEntry, user } from "@/lib/db/schema";
 import { syncBusinessProfile } from "@/lib/knowledge/business-profile";
@@ -11,6 +12,10 @@ import {
   SETUP_REMINDER_TITLE,
   setupReminder,
 } from "@/lib/onboarding/completeness";
+import {
+  fillOnboardingMemoryFiles,
+  loadOnboardingMemoryInput,
+} from "@/lib/onboarding/memory-store";
 import {
   COMMUNICATION_STYLE_TITLE,
   communicationStyleNote,
@@ -93,6 +98,7 @@ export async function saveOnboarding(
   userId: string,
   input: OnboardingInput
 ): Promise<void> {
+  const previousMemory = await loadOnboardingMemoryInput(userId);
   const changes: Partial<typeof user.$inferInsert> = { updatedAt: new Date() };
   if (input.name !== undefined && input.name !== "") {
     changes.name = input.name;
@@ -205,6 +211,9 @@ export async function saveOnboarding(
       console.error("[knowledge] could not sync business settings", error)
     );
   }
+
+  await ensureDefaultMemoryFiles(userId);
+  await fillOnboardingMemoryFiles(userId, "save", previousMemory);
 }
 
 export async function isOnboarded(userId: string): Promise<boolean> {

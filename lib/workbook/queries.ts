@@ -1,6 +1,7 @@
 import "server-only";
 
-import { and, asc, desc, eq, gte, inArray, ne, or } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, ne, notLike, or } from "drizzle-orm";
+import { DECISION_MEMORY_KEY_PREFIX } from "@/lib/business/memory-policy";
 import { db } from "@/lib/db/queries";
 import {
   agentTimer,
@@ -34,7 +35,12 @@ export async function getWorkbookData(userId: string) {
     db
       .select()
       .from(businessMemory)
-      .where(eq(businessMemory.userId, userId))
+      .where(
+        and(
+          eq(businessMemory.userId, userId),
+          notLike(businessMemory.key, `${DECISION_MEMORY_KEY_PREFIX}%`)
+        )
+      )
       .orderBy(asc(businessMemory.kind), asc(businessMemory.key))
       .limit(300),
     db

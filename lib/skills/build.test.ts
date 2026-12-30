@@ -13,6 +13,7 @@ describe("skills build", () => {
     assert.ok(
       skills.some((skill) => skill.name === "yed-core" && skill.always)
     );
+    assert.ok(skills.some((skill) => skill.name === "memory" && skill.always));
     assert.ok(skills.some((skill) => skill.name === "autopilot-leads"));
   });
 

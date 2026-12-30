@@ -2311,6 +2311,13 @@ export const SKILLS: GeneratedSkill[] = [
     "tools": []
   },
   {
+    "always": true,
+    "description": "When to save, update, or forget business memory, memory files, and knowledge. Always loaded.",
+    "name": "memory",
+    "resources": [],
+    "tools": []
+  },
+  {
     "always": false,
     "description": "\"Operate Meta Ads to execute Facebook/Instagram ad accounts, campaigns, ad sets, creatives, and ROAS. Use this skill whenever a task involves Meta Ads or asks YED to plan campaigns, draft/schedule posts, audit ad performance, or synthesize community feedback—even if the user only describes the business outcome rather than naming Meta Ads explicitly.\"",
     "name": "meta-ads",

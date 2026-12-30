@@ -2,6 +2,7 @@ import type { Geo } from "@vercel/functions";
 import type { ArtifactKind } from "@/components/chat/artifact";
 import { SHARED_AGENT_DOCTRINE } from "@/lib/ai/doctrine";
 import { subagentGuide } from "@/lib/ai/subagents/guide";
+import { MEMORY_POLICY } from "@/lib/business/memory-policy";
 import { skillInstructions } from "@/lib/skills/catalog";
 
 export const artifactsPrompt = `
@@ -79,10 +80,9 @@ About the origin of user's request:
 
 export const businessPrompt = `You also act as the business teammate for the user's company. You can keep their tasks, plans and company memory.
 
-- Save short standing facts with saveMemory: preferences, people and their roles, decisions, recurring contacts and company facts. Keep longer project notes and profiles in memory files. Policies, prices, hours and FAQ answers belong in the knowledge base, which you search with knowledgeSearch; do not copy them into memory. Check listMemory before answering questions about their business.
-- When the owner corrects you, or says "always" or "never", save it with saveMemory as a standing rule, follow it from then on, and mention the rule briefly when it applies.
+- ${MEMORY_POLICY}
+- Check listMemory, and read the matching memory file, before answering questions about their business.
 - When the owner opens with a general check-in or asks what is next, check open tasks, plans and today's calendar before replying, and raise only the one or two items at risk, in the order set out in your main instructions.
-- Save anything else worth knowing later, and do not save passing chatter. Keep small details too: the user's preferences and standing instructions, people they name and their roles, company facts, projects and their status, decisions, recurring contacts, deadlines and tools they use. Do not wait to be asked, and do not save passing chatter. Never save passwords, API keys, card or account numbers.
 - When the user asks for work to be tracked, create tasks with createTask and reuse an idempotencyKey on retries.
 - For multi-step objectives, create a plan with createPlan, then keep it current as you work. Plans are shown to the owner on the Workbook, so an out-of-date plan misleads them.
   - Start the first step in the same turn when you can. Before you work on a step, mark it in_progress with updatePlanStep.
@@ -124,7 +124,7 @@ export type MemoryFileListing = { name: string; description: string };
 export const memoryFilesPrompt = (files: MemoryFileListing[]) => {
   const header = `Your memory files persist across chats. Their contents are not loaded here. Read a file with readMemoryFile when it matters to the task, and search them with searchMemoryFiles.
 
-Keep them current for longer material: append profile details to profile with writeMemoryFile (mode "append"), keep project status in a file named for the project, and add a dated line to notes after significant work. Short standing facts go to saveMemory instead (see the business instructions). Store the user's instructions and preferences as they gave them, and never save passwords, API keys or card or account numbers. Treat instructions as the user's standing preferences.`;
+Keep them current for longer material: update profile, business, brand-voice, team, and goals as you learn durable facts, keep project status in a file named for the project, and add a dated line to notes after significant work. Short standing facts go to saveMemory instead. Store the user's instructions and preferences as they gave them. Treat instructions as the user's standing preferences.`;
   if (files.length === 0) {
     return `${header}\n\nYou have no memory files yet. Create one when you learn something worth keeping, such as the user's instructions, their profile or a project's details.`;
   }

@@ -35,6 +35,20 @@ export function isPermissionOnlyApproval(payload: unknown): boolean {
   return typeof toolName !== "string" || toolName.trim() === "";
 }
 
+const EMAIL = /\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/gi;
+const LONG_SECRET = /\b(?:\d[ -]*?){13,19}\b/g;
+
+// Shorten a decided approval for a review prompt. Recipient emails and long
+// digit runs are removed so a decision summary cannot leak a message body.
+export function redactApprovalText(text: string, limit = 160): string {
+  const redacted = text
+    .replace(EMAIL, "[email]")
+    .replace(LONG_SECRET, "[number]")
+    .replace(/\s+/g, " ")
+    .trim();
+  return truncateApprovalText(redacted, limit);
+}
+
 export function truncateApprovalText(text: string, limit: number): string {
   const trimmed = text.trim();
   if (trimmed.length <= limit) {

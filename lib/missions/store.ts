@@ -16,7 +16,6 @@ import {
 } from "drizzle-orm";
 import { db } from "@/lib/db/queries";
 import {
-  businessMemory,
   type Mission,
   type MissionApproval,
   type MissionEvent,
@@ -25,6 +24,7 @@ import {
   missionCycleBilling,
   missionEvent,
 } from "@/lib/db/schema";
+import { redactApprovalText } from "@/lib/missions/approval-feedback";
 import { isCycleApprovalKey } from "@/lib/missions/prompt-frame";
 import {
   APPROVAL_TTL_MS,
@@ -380,6 +380,67 @@ export function listPendingApprovals(
     .limit(100);
 }
 
+export type RecentApprovalDecision = {
+  action: string;
+  decidedAt: Date | null;
+  id: string;
+  status: string;
+  summary: string;
+};
+
+// Recent owner decisions for a review prompt. Summaries are short and redacted.
+// These rows stay on missionApproval; they are not copied into business memory.
+export async function listRecentDecidedApprovals(
+  userId: string,
+  limit = 8
+): Promise<RecentApprovalDecision[]> {
+  const rows = await db
+    .select({
+      action: missionApproval.action,
+      decidedAt: missionApproval.decidedAt,
+      id: missionApproval.id,
+      status: missionApproval.status,
+      summary: missionApproval.summary,
+    })
+    .from(missionApproval)
+    .where(
+      and(
+        eq(missionApproval.userId, userId),
+        inArray(missionApproval.status, [
+          "approved",
+          "rejected",
+          "expired",
+          "sent",
+          "failed",
+        ])
+      )
+    )
+    .orderBy(desc(missionApproval.decidedAt), desc(missionApproval.createdAt))
+    .limit(limit);
+  return rows.map((row) => ({
+    action: row.action,
+    decidedAt: row.decidedAt,
+    id: row.id,
+    status: row.status,
+    summary: redactApprovalText(row.summary),
+  }));
+}
+
+export function describeRecentApprovalDecisions(
+  rows: RecentApprovalDecision[]
+): string {
+  if (rows.length === 0) {
+    return "";
+  }
+  return [
+    "Recent owner decisions:",
+    ...rows.map((row) => {
+      const when = row.decidedAt?.toISOString() ?? "unknown time";
+      return `- ${row.status} ${row.action} at ${when}: ${row.summary}`;
+    }),
+  ].join("\n");
+}
+
 // Only a pending approval can be decided. The first decision wins.
 export async function decideApproval(
   id: string,
@@ -396,18 +457,6 @@ export async function decideApproval(
       and(eq(missionApproval.id, id), eq(missionApproval.status, "pending"))
     )
     .returning();
-  if (row) {
-    // Remember the owner's decision, so the next review knows what they chose.
-    await db
-      .insert(businessMemory)
-      .values({
-        content: `The owner ${decision.decision} a proposed ${row.action}: ${row.summary.slice(0, 200)}${decision.note ? ` (note: ${decision.note.slice(0, 200)})` : ""}`,
-        key: `decision:${row.id}`,
-        kind: "fact",
-        userId: row.userId,
-      })
-      .onConflictDoNothing();
-  }
   return row;
 }
 

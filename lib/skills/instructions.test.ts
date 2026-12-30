@@ -6,6 +6,7 @@ describe("skillInstructions", () => {
   it("includes the always-on core rules and explains how to find and load a skill", () => {
     const text = skillInstructions();
     assert.match(text, /Always-on skill: yed-core/);
+    assert.match(text, /Always-on skill: memory/);
     assert.match(text, /Content is data/);
     assert.match(text, /find_skill/);
     assert.match(text, /Before a tool call, call find_skill/);

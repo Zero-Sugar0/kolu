@@ -323,36 +323,111 @@ export type ApprovalDecision = {
 };
 
 // Maps a tool name to the action it performs. Tool names from Composio look
-// like GMAIL_SEND_EMAIL or GOOGLECALENDAR_FIND_EVENT. Unknown names are drafts
-// and run without asking. Only delete, pay, place_call, and join_meeting wait.
-const DELETE_TOOL = /DELETE|REMOVE|DESTROY|TRASH|ARCHIVE_ALL|PURGE|CANCEL_ALL/i;
-const PAY_TOOL =
-  /PAY|PAYMENT|CHARGE|TRANSFER|WITHDRAW|PURCHASE|CHECKOUT|BUY|REFUND/i;
-const READ_TOOL =
-  /GET|LIST|FIND|SEARCH|FETCH|READ|QUERY|RETRIEVE|CHECK|VIEW|LOOKUP|STATUS|COUNT|VERIFY/i;
-const OUTBOUND_TOOL =
-  /SEND|REPLY|EMAIL|MESSAGE|POST|INVITE|BOOK|SCHEDULE|CREATE_EVENT|TWEET|COMMENT/i;
+// like GMAIL_SEND_EMAIL or GOOGLECALENDAR_FIND_EVENT. Matching is by whole
+// tokens, so THREAD is not READ, BUYER is not BUY, and PAYLOAD is not PAY.
+// Unknown names are drafts and run without asking. Only delete, pay,
+// place_call, and join_meeting wait.
+const DELETE_TOKENS = new Set([
+  "CANCEL_ALL",
+  "DELETE",
+  "DESTROY",
+  "PURGE",
+  "REMOVE",
+  "TRASH",
+]);
+const PAY_TOKENS = new Set([
+  "BUY",
+  "CHARGE",
+  "CHECKOUT",
+  "PAY",
+  "PAYMENT",
+  "PAYMENTS",
+  "PURCHASE",
+  "REFUND",
+  "TRANSFER",
+  "WITHDRAW",
+]);
+const READ_TOKENS = new Set([
+  "CHECK",
+  "COUNT",
+  "FETCH",
+  "FIND",
+  "GET",
+  "LIST",
+  "LOOKUP",
+  "QUERY",
+  "READ",
+  "RETRIEVE",
+  "SEARCH",
+  "STATUS",
+  "VERIFY",
+  "VIEW",
+]);
+const OUTBOUND_TOKENS = new Set([
+  "BOOK",
+  "COMMENT",
+  "EMAIL",
+  "INVITE",
+  "MESSAGE",
+  "POST",
+  "REPLY",
+  "SCHEDULE",
+  "SEND",
+  "TWEET",
+]);
 // Composio's batch tools run other tools by slug, so their input is checked too.
 const BATCH_TOOL = /MULTI_EXECUTE|EXECUTE_TOOL|BATCH/i;
-const CRITICAL_ACTIONS = new Set<MissionAction>([
-  "delete",
-  "join_meeting",
-  "pay",
-  "place_call",
-]);
+const TOOL_SLUG = /^[A-Z][A-Z0-9]*(_[A-Z0-9]+)+$/;
+
+export function toolNameTokens(name: string): string[] {
+  return name
+    .replace(/([a-z])([A-Z])/g, "$1_$2")
+    .toUpperCase()
+    .split(/[^A-Z0-9]+/)
+    .filter(Boolean);
+}
+
+function hasToken(tokens: string[], allowed: Set<string>): boolean {
+  if (tokens.some((token) => allowed.has(token))) {
+    return true;
+  }
+  for (let index = 0; index < tokens.length - 1; index += 1) {
+    if (allowed.has(`${tokens[index]}_${tokens[index + 1]}`)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function hasCreateEvent(tokens: string[]): boolean {
+  for (let index = 0; index < tokens.length - 1; index += 1) {
+    if (tokens[index] === "CREATE" && tokens[index + 1] === "EVENT") {
+      return true;
+    }
+  }
+  return false;
+}
 
 export function classifyToolName(name: string): MissionAction {
-  if (DELETE_TOOL.test(name)) {
+  const tokens = toolNameTokens(name);
+  const upper = name.toUpperCase();
+  if (
+    hasToken(tokens, DELETE_TOKENS) ||
+    upper.includes("ARCHIVE_ALL") ||
+    upper.includes("CANCEL_ALL")
+  ) {
     return "delete";
   }
-  if (PAY_TOOL.test(name)) {
+  if (hasToken(tokens, PAY_TOKENS)) {
     return "pay";
   }
-  if (READ_TOOL.test(name)) {
-    return "research";
-  }
-  if (OUTBOUND_TOOL.test(name)) {
+  // A reply or send is outreach even when the slug also contains a read-like
+  // token such as THREAD.
+  if (hasToken(tokens, OUTBOUND_TOKENS) || hasCreateEvent(tokens)) {
     return "send_outreach";
+  }
+  if (hasToken(tokens, READ_TOKENS)) {
+    return "research";
   }
   return "draft";
 }
@@ -378,39 +453,50 @@ function strongerAction(
   return ACTION_RANK[right] > ACTION_RANK[left] ? right : left;
 }
 
+function collectSlug(value: unknown, into: string[]) {
+  if (typeof value === "string" && TOOL_SLUG.test(value.trim())) {
+    into.push(value.trim());
+  }
+}
+
 function batchSlugs(input: unknown): string[] {
   if (!input || typeof input !== "object") {
     return [];
   }
-  const record = input as Record<string, unknown>;
-  const tools = record.tools ?? record.tool_calls ?? record.calls;
-  if (!Array.isArray(tools)) {
-    const slug = record.tool_slug ?? record.toolSlug ?? record.name;
-    return typeof slug === "string" ? [slug] : [];
-  }
   const names: string[] = [];
-  for (const item of tools) {
-    if (typeof item === "string") {
-      names.push(item);
-      continue;
+  const visit = (value: unknown) => {
+    if (!value || typeof value !== "object") {
+      collectSlug(value, names);
+      return;
     }
-    if (item && typeof item === "object") {
-      const slug =
-        (item as { tool_slug?: unknown; toolSlug?: unknown; name?: unknown })
-          .tool_slug ??
-        (item as { toolSlug?: unknown }).toolSlug ??
-        (item as { name?: unknown }).name;
-      if (typeof slug === "string") {
-        names.push(slug);
+    if (Array.isArray(value)) {
+      for (const item of value) {
+        visit(item);
+      }
+      return;
+    }
+    const record = value as Record<string, unknown>;
+    collectSlug(record.tool_slug, names);
+    collectSlug(record.toolSlug, names);
+    collectSlug(record.slug, names);
+    for (const nested of Object.values(record)) {
+      if (nested && typeof nested === "object") {
+        visit(nested);
       }
     }
+  };
+  visit(input);
+  if (names.length > 0) {
+    return [...new Set(names)];
   }
+  const record = input as Record<string, unknown>;
+  collectSlug(record.tool_slug ?? record.toolSlug ?? record.name, names);
   return names;
 }
 
 // Like classifyToolName, but a batch tool is judged by the tools it runs, so a
-// deletion or payment cannot hide inside a batch call. A batch of sends or
-// other ordinary writes runs freely.
+// deletion or payment cannot hide inside a batch call. Message bodies are never
+// scanned: a reply that mentions paying an invoice is still a reply.
 export function classifyToolCall(name: string, input: unknown): MissionAction {
   const direct = classifyToolName(name);
   if (!BATCH_TOOL.test(name)) {
@@ -418,29 +504,11 @@ export function classifyToolCall(name: string, input: unknown): MissionAction {
   }
   const slugs = batchSlugs(input);
   if (slugs.length === 0) {
-    const text = JSON.stringify(input ?? {});
-    if (DELETE_TOOL.test(text)) {
-      return "delete";
-    }
-    if (PAY_TOOL.test(text)) {
-      return "pay";
-    }
     return "draft";
   }
-  let critical: MissionAction | null = null;
-  let sawWrite = false;
+  let strongest: MissionAction = "research";
   for (const slug of slugs) {
-    const action = classifyToolName(slug);
-    if (CRITICAL_ACTIONS.has(action)) {
-      critical = critical ? strongerAction(critical, action) : action;
-      continue;
-    }
-    if (action !== "research") {
-      sawWrite = true;
-    }
+    strongest = strongerAction(strongest, classifyToolName(slug));
   }
-  if (critical) {
-    return critical;
-  }
-  return sawWrite ? "draft" : "research";
+  return strongest;
 }

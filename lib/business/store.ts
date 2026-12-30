@@ -1,6 +1,7 @@
 import "server-only";
 
-import { and, asc, eq, inArray, lt, ne, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, lt, ne, notLike, sql } from "drizzle-orm";
+import { DECISION_MEMORY_KEY_PREFIX } from "@/lib/business/memory-policy";
 import { TASK_PRIORITIES } from "@/lib/business/task-order";
 import { db } from "@/lib/db/queries";
 import {
@@ -344,6 +345,11 @@ export async function saveMemory({
   content: string;
   kind?: BusinessMemory["kind"];
 }): Promise<BusinessMemory> {
+  if (key.startsWith(DECISION_MEMORY_KEY_PREFIX)) {
+    throw new Error(
+      "Approval decisions stay on the approval record, not in business memory."
+    );
+  }
   const [saved] = await db
     .insert(businessMemory)
     .values({ content, key, kind, userId })
@@ -368,6 +374,7 @@ export function listMemory({
     .where(
       and(
         eq(businessMemory.userId, userId),
+        notLike(businessMemory.key, `${DECISION_MEMORY_KEY_PREFIX}%`),
         kind ? eq(businessMemory.kind, kind) : undefined
       )
     )

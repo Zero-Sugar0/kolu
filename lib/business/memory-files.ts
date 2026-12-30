@@ -1,6 +1,7 @@
 import "server-only";
 
 import { and, asc, desc, eq, ilike, or, sql } from "drizzle-orm";
+import { DEFAULT_MEMORY_FILES } from "@/lib/business/memory-defaults";
 import { db } from "@/lib/db/queries";
 import { type AgentMemoryFile, agentMemoryFile } from "@/lib/db/schema";
 
@@ -166,38 +167,25 @@ export async function searchMemoryFiles(
   });
 }
 
-// Starter files for a user with no memory yet. The agent keeps the profile and
-// notes current, and the user can edit instructions.
-const DEFAULT_MEMORY_FILES = [
-  {
-    content:
-      "# Instructions\n\n- Be proactive: suggest the next useful step and follow up on open tasks.\n- Keep answers concise. Give a candid view when a plan has a problem.\n- Never invent figures, customers, deadlines or records.\n- Confirm with the user before anything that spends money.\n- Set a timer to check back on long-running work.",
-    description:
-      "How Yed should work with this user. Edit it when the user sets a preference.",
-    name: "instructions",
-  },
-  {
-    content: "# Profile\n\nNothing recorded yet.",
-    description:
-      "Who the user is and what their business does. Append durable facts as you learn them.",
-    name: "profile",
-  },
-  {
-    content: "# Notes\n",
-    description:
-      "Dated log of finished work and follow-ups. Append a line after significant work.",
-    name: "notes",
-  },
-];
-
-// Seeds the starter files when the user has no memory files yet.
+// Seeds missing starter files. Existing files are never overwritten.
 export async function ensureDefaultMemoryFiles(userId: string) {
   const existing = await listMemoryFiles(userId);
-  if (existing.length > 0) {
+  const have = new Set(existing.map((file) => file.name));
+  const missing = DEFAULT_MEMORY_FILES.filter((file) => !have.has(file.name));
+  if (missing.length === 0) {
+    await fillOnboardingMemoryIfNeeded(userId);
     return;
   }
   await db
     .insert(agentMemoryFile)
-    .values(DEFAULT_MEMORY_FILES.map((file) => ({ ...file, userId })))
+    .values(missing.map((file) => ({ ...file, userId })))
     .onConflictDoNothing();
+  await fillOnboardingMemoryIfNeeded(userId);
+}
+
+async function fillOnboardingMemoryIfNeeded(userId: string) {
+  const { fillOnboardingMemoryFiles } = await import(
+    "@/lib/onboarding/memory-store"
+  );
+  await fillOnboardingMemoryFiles(userId, "backfill");
 }

@@ -1,4 +1,5 @@
 import { SHARED_AGENT_DOCTRINE } from "@/lib/ai/doctrine";
+import { MEMORY_POLICY } from "@/lib/business/memory-policy";
 
 // Shared kernel so chat, channels, events, missions, recipes, calls and
 // meetings start from the same business context and recent work.
@@ -52,6 +53,7 @@ export function renderCrossChannelContext(input: {
           .join("\n");
   return [
     SHARED_AGENT_DOCTRINE,
+    MEMORY_POLICY,
     "Memory files (read with readMemoryFile when the task needs them):",
     fileLines,
     "Recent work across chat, channels, calls, meetings, missions and events:",
@@ -62,6 +64,7 @@ export function renderCrossChannelContext(input: {
 export function spokenSharedKernel(): string {
   return [
     "You share the same business memory as chat, channels, missions and meetings.",
+    "Short durable facts go in business memory. Longer notes go in memory files. Policies, prices, hours, and FAQs stay in the knowledge base. Never save secrets, card numbers, one-time codes, raw message bodies, or approval logs.",
     "Search the knowledge base with knowledgeSearch before stating a policy, price, hours rule or FAQ answer.",
     "Only say an action is done after a tool result confirms it.",
   ].join(" ");

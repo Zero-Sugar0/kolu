@@ -16,6 +16,8 @@ import { getAppsAgentTools } from "@/lib/ai/tools/apps";
 import { createAutopilotCycleTools } from "@/lib/ai/tools/autopilot-cycle";
 import { createBusinessTools } from "@/lib/ai/tools/business";
 import { createForgeTools } from "@/lib/ai/tools/forge";
+import { createKnowledgeTools } from "@/lib/ai/tools/knowledge";
+import { createMemoryFileTools } from "@/lib/ai/tools/memory-files";
 import { createReachTools } from "@/lib/ai/tools/reach";
 import { skillTools } from "@/lib/ai/tools/skill-tools";
 import { budgetDecision, estimateCostCents } from "@/lib/autopilot/budget";
@@ -38,12 +40,18 @@ import {
   releaseLease,
   setAutopilotStatus,
 } from "@/lib/autopilot/store";
+import { ensureDefaultMemoryFiles } from "@/lib/business/memory-files";
+import { MEMORY_POLICY } from "@/lib/business/memory-policy";
 import { getUserTimeZone } from "@/lib/business/store";
 import { localDay, zoneOrUtc } from "@/lib/dashboard/zone";
 import { db } from "@/lib/db/queries";
 import { autopilot } from "@/lib/db/schema";
 import { checkSafety } from "@/lib/decisions/safety-guard";
 import { withRoutedSkill } from "@/lib/decisions/skill-router";
+import {
+  describeRecentApprovalDecisions,
+  listRecentDecidedApprovals,
+} from "@/lib/missions/store";
 import { notifyOwnerNow } from "@/lib/owner/notify";
 import { gateBackgroundTools } from "@/lib/policy/gate";
 import { skillInstructions } from "@/lib/skills/catalog";
@@ -57,8 +65,10 @@ You do the stage you are given, fully, then stop. Record every lead you find, ev
 and every message you send, so the next cycle knows where things stand. Never invent a fact about a
 lead or the business. If a step cannot be done, say so in your report and leave it for the next cycle.`;
 
-function cycleInstructions() {
-  return `${CYCLE_BASE}\n\n${skillInstructions()}`;
+function cycleInstructions(recentDecisions = "") {
+  return [CYCLE_BASE, MEMORY_POLICY, skillInstructions(), recentDecisions]
+    .filter((part) => part.length > 0)
+    .join("\n\n");
 }
 
 function profileSources(
@@ -127,6 +137,8 @@ export async function cycleTools(
 ): Promise<ToolSet> {
   const tools = {
     ...createBusinessTools(userId, timeZone),
+    ...createMemoryFileTools(userId),
+    ...createKnowledgeTools(userId),
     ...(await getAppsAgentTools(userId)),
     ...createReachTools(userId),
     ...createForgeTools({ userId }),
@@ -197,6 +209,10 @@ async function runCycle(options: CycleOptions) {
     .limit(1);
   // The business's day and deadline are the owner's local dates, not UTC's.
   const zone = zoneOrUtc(await getUserTimeZone(userId));
+  await ensureDefaultMemoryFiles(userId);
+  const recentDecisions = describeRecentApprovalDecisions(
+    await listRecentDecidedApprovals(userId)
+  );
   const tools =
     options.tools ?? (await cycleTools(userId, autopilotId, zone, status.goal));
   const today = localDay(now, zone);
@@ -213,9 +229,13 @@ async function runCycle(options: CycleOptions) {
       }
     );
     const { text, usage } = await generate({
-      instructions: await withRoutedSkill(cycleInstructions(), watchPrompt, {
-        userId,
-      }),
+      instructions: await withRoutedSkill(
+        cycleInstructions(recentDecisions),
+        watchPrompt,
+        {
+          userId,
+        }
+      ),
       prompt: watchPrompt,
       stopWhen: [stepCountIs(AUTOPILOT_MAX_STEPS), stallStopWhen()],
       tools,
@@ -280,9 +300,13 @@ async function runCycle(options: CycleOptions) {
     };
   }
   const { text, usage } = await generate({
-    instructions: await withRoutedSkill(cycleInstructions(), stagePrompt, {
-      userId,
-    }),
+    instructions: await withRoutedSkill(
+      cycleInstructions(recentDecisions),
+      stagePrompt,
+      {
+        userId,
+      }
+    ),
     prompt: stagePrompt,
     stopWhen: [stepCountIs(AUTOPILOT_MAX_STEPS), stallStopWhen()],
     tools,
