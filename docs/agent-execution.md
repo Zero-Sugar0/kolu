@@ -7,7 +7,7 @@ This page is the developer guide for how a turn runs. Product behavior for depar
 Entry: [`app/(chat)/api/chat/route.ts`](<../app/(chat)/api/chat/route.ts>). `maxDuration` is 300 seconds.
 
 1. Authenticate and check plan, model, and credits.
-2. Build tools for the signed-in user. Guests get a small fixed set and no `findTools`.
+2. Build tools for the signed-in user. Guests get a small fixed set and no `findTools`. Tools the prompt names as immediately callable, including `listMemory`, `knowledgeSearch`, `webSearch`, `calendarList`, `createPlan`, and `timerSet`, stay always-on.
 3. Optionally pre-load a skill with `withRoutedSkill`.
 4. If [`isDurableChatEnabled()`](../lib/workflows/durable-flag.ts) is true and the model supports tools, start `durableChatTurn`. Otherwise stream inline.
 

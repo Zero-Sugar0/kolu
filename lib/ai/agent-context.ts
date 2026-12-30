@@ -11,6 +11,13 @@ import { getBusinessFacts } from "@/lib/voice/store";
 // time, and how to use the knowledge base, approvals and owner notices. One module,
 // so the web, channels, events and missions tell the agent the same things.
 
+export const DEFAULT_OWNER_TIME_ZONE = "Africa/Accra";
+
+export function ownerTimeZone(value: string | null | undefined): string {
+  const trimmed = value?.trim() ?? "";
+  return trimmed.length > 0 ? trimmed : DEFAULT_OWNER_TIME_ZONE;
+}
+
 type Facts = {
   address: string;
   description: string;
@@ -110,7 +117,7 @@ export async function loadAgentContextParts(
       .where(eq(user.id, userId))
       .limit(1),
   ]);
-  const timeZone = row?.timeZone || "UTC";
+  const timeZone = ownerTimeZone(row?.timeZone);
   return {
     currentTime: renderCurrentTime(now, timeZone),
     stable: renderStableContext(facts, row?.name ?? ""),

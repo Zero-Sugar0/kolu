@@ -3,9 +3,11 @@ import "server-only";
 import type { ModelMessage } from "ai";
 import { eq } from "drizzle-orm";
 import { start } from "workflow/api";
+import { ownerTimeZone } from "@/lib/ai/agent-context";
 import type { ChatToolContext } from "@/lib/ai/chat-tools";
 import { unattendedModelId } from "@/lib/ai/models";
 import { entitledPlanFor } from "@/lib/billing/subscriptions";
+import { getUserTimeZone } from "@/lib/business/store";
 import { db } from "@/lib/db/queries";
 import { message } from "@/lib/db/schema";
 import type { StoredAgentFile } from "@/lib/files/agent-files";
@@ -75,6 +77,7 @@ export async function runDurableChannelTurn(
     modelId: unattendedModelId(),
     providerOptions: {},
     supportsTools: true,
+    timeZone: ownerTimeZone(await getUserTimeZone(input.userId)),
     userId: input.userId,
     userType: "regular",
   };

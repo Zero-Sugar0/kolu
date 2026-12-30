@@ -3,6 +3,7 @@ import "server-only";
 
 import { generateText, stepCountIs, type ToolSet } from "ai";
 import { eq } from "drizzle-orm";
+import { loadAgentContext } from "@/lib/ai/agent-context";
 import { AUTOPILOT_MAX_STEPS } from "@/lib/ai/budgets";
 import {
   capHandoffNote,
@@ -41,7 +42,6 @@ import {
   setAutopilotStatus,
 } from "@/lib/autopilot/store";
 import { ensureDefaultMemoryFiles } from "@/lib/business/memory-files";
-import { MEMORY_POLICY } from "@/lib/business/memory-policy";
 import { getUserTimeZone } from "@/lib/business/store";
 import { localDay, zoneOrUtc } from "@/lib/dashboard/zone";
 import { db } from "@/lib/db/queries";
@@ -65,8 +65,13 @@ You do the stage you are given, fully, then stop. Record every lead you find, ev
 and every message you send, so the next cycle knows where things stand. Never invent a fact about a
 lead or the business. If a step cannot be done, say so in your report and leave it for the next cycle.`;
 
-function cycleInstructions(recentDecisions = "") {
-  return [CYCLE_BASE, MEMORY_POLICY, skillInstructions(), recentDecisions]
+async function cycleInstructions(userId: string, recentDecisions = "") {
+  return [
+    CYCLE_BASE,
+    await loadAgentContext(userId),
+    skillInstructions(),
+    recentDecisions,
+  ]
     .filter((part) => part.length > 0)
     .join("\n\n");
 }
@@ -236,7 +241,7 @@ async function runCycle(options: CycleOptions) {
     );
     const { text, usage } = await generate({
       instructions: await withRoutedSkill(
-        cycleInstructions(recentDecisions),
+        await cycleInstructions(userId, recentDecisions),
         watchPrompt,
         {
           userId,
@@ -307,7 +312,7 @@ async function runCycle(options: CycleOptions) {
   }
   const { text, usage } = await generate({
     instructions: await withRoutedSkill(
-      cycleInstructions(recentDecisions),
+      await cycleInstructions(userId, recentDecisions),
       stagePrompt,
       {
         userId,

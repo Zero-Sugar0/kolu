@@ -31,6 +31,18 @@ describe("prompt cache layout", () => {
     assert.ok(geo > files);
     assert.ok(time > geo);
   });
+
+  it("injects the memory policy once", () => {
+    const prompt = systemPrompt({
+      agentContext: "Memory policy. Three stores",
+      currentTime: "Now: Saturday (owner's time zone Africa/Accra)",
+      hasAppsTools: true,
+      memoryFiles: [{ description: "Owner prefs", name: "profile" }],
+      requestHints: hints,
+      supportsTools: true,
+    });
+    assert.equal(prompt.split("Memory policy. Three stores").length - 1, 1);
+  });
 });
 
 describe("autonomy doctrine", () => {

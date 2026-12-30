@@ -1,5 +1,4 @@
 import { SHARED_AGENT_DOCTRINE } from "@/lib/ai/doctrine";
-import { MEMORY_POLICY } from "@/lib/business/memory-policy";
 
 // Shared kernel so chat, channels, events, missions, recipes, calls and
 // meetings start from the same business context and recent work.
@@ -53,7 +52,6 @@ export function renderCrossChannelContext(input: {
           .join("\n");
   return [
     SHARED_AGENT_DOCTRINE,
-    MEMORY_POLICY,
     "Memory files (read with readMemoryFile when the task needs them):",
     fileLines,
     "Recent work across chat, channels, calls, meetings, missions and events:",

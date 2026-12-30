@@ -45,6 +45,13 @@ export const ALWAYS_ON_TOOLS = [
   "listMemory",
   "knowledgeSearch",
   "dateMath",
+  // The chat prompt names these as immediately callable. They must be on
+  // without findTools, or the model reports that the tool is missing.
+  "webSearch",
+  "webFetch",
+  "calendarList",
+  "createPlan",
+  "timerSet",
   // Skills: the model finds and loads a skill before it can read its steps.
   "find_skill",
   "list_skills",

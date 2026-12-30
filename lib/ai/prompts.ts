@@ -2,7 +2,6 @@ import type { Geo } from "@vercel/functions";
 import type { ArtifactKind } from "@/components/chat/artifact";
 import { SHARED_AGENT_DOCTRINE } from "@/lib/ai/doctrine";
 import { subagentGuide } from "@/lib/ai/subagents/guide";
-import { MEMORY_POLICY } from "@/lib/business/memory-policy";
 import { skillInstructions } from "@/lib/skills/catalog";
 
 export const artifactsPrompt = `
@@ -80,7 +79,6 @@ About the origin of user's request:
 
 export const businessPrompt = `You also act as the business teammate for the user's company. You can keep their tasks, plans and company memory.
 
-- ${MEMORY_POLICY}
 - Check listMemory, and read the matching memory file, before answering questions about their business.
 - When the owner opens with a general check-in or asks what is next, check open tasks, plans and today's calendar before replying, and raise only the one or two items at risk, in the order set out in your main instructions.
 - When the user asks for work to be tracked, create tasks with createTask and reuse an idempotencyKey on retries.

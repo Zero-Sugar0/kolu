@@ -10,6 +10,7 @@ import {
 } from "ai";
 import { z } from "zod";
 import { gateEventTool } from "@/lib/agent-events/tools";
+import { loadAgentContext } from "@/lib/ai/agent-context";
 import { getLanguageModel } from "@/lib/ai/providers";
 import {
   AGENTS,
@@ -54,7 +55,26 @@ export type AgentDeps = {
   apps?: ToolSet;
   // The chat the work belongs to, so an approval shows up there.
   chatId?: string;
+  // Shared business facts and memory/knowledge rules. Loaded once per delegate.
+  kernel?: string;
 };
+
+async function departmentKernel(deps: AgentDeps): Promise<string> {
+  if (deps.kernel) {
+    return deps.kernel;
+  }
+  try {
+    return await loadAgentContext(deps.userId);
+  } catch {
+    return "";
+  }
+}
+
+function withKernel(kernel: string, instructions: string): string {
+  return [kernel, instructions, skillInstructions()]
+    .filter((part) => part.length > 0)
+    .join("\n\n");
+}
 
 // Calls and meeting joins wait for the owner's approval every time. Chat and
 // leave inside a meeting, and everything else on the phone, run at once.
@@ -205,10 +225,10 @@ function baseToolsFor(spec: AgentSpec, deps: AgentDeps): ToolSet {
   return tools;
 }
 
-export function createSpecialistAgent(spec: AgentSpec, deps: AgentDeps) {
+export async function createSpecialistAgent(spec: AgentSpec, deps: AgentDeps) {
   return new ToolLoopAgent({
     id: spec.name,
-    instructions: `${spec.instructions}\n\n${skillInstructions()}`,
+    instructions: withKernel(await departmentKernel(deps), spec.instructions),
     model: modelFor(deps),
     providerOptions: deps.providerOptions,
     stopWhen: isStepCount(spec.maxSteps),
@@ -231,7 +251,7 @@ export function createAskSpecialistTool(
       if (!spec) {
         return "Unknown specialist.";
       }
-      const agent = createSpecialistAgent(spec, deps);
+      const agent = await createSpecialistAgent(spec, deps);
       const result = await agent.generate({ abortSignal, prompt: brief });
       return result.text.trim() || "The specialist returned no findings.";
     },
@@ -246,10 +266,13 @@ export function createAskSpecialistTool(
   });
 }
 
-export function createManagerAgent(deps: AgentDeps, spec: AgentSpec = MANAGER) {
+export async function createManagerAgent(
+  deps: AgentDeps,
+  spec: AgentSpec = MANAGER
+) {
   return new ToolLoopAgent({
     id: spec.name,
-    instructions: `${spec.instructions}\n\n${skillInstructions()}`,
+    instructions: withKernel(await departmentKernel(deps), spec.instructions),
     model: modelFor(deps),
     providerOptions: deps.providerOptions,
     stopWhen: isStepCount(spec.maxSteps),
@@ -261,13 +284,13 @@ export function createManagerAgent(deps: AgentDeps, spec: AgentSpec = MANAGER) {
 }
 
 // Builds the agent with the given name, or throws if no agent has that name.
-export function createAgent(name: string, deps: AgentDeps) {
+export async function createAgent(name: string, deps: AgentDeps) {
   const spec = AGENTS.find((item) => item.name === name);
   if (!spec) {
     throw new Error(`Unknown agent: ${name}`);
   }
   if (spec.manager) {
-    return createManagerAgent(deps, spec);
+    return await createManagerAgent(deps, spec);
   }
-  return createSpecialistAgent(spec, deps);
+  return await createSpecialistAgent(spec, deps);
 }

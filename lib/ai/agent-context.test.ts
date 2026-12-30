@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
   AGENT_CORE_RULES,
+  DEFAULT_OWNER_TIME_ZONE,
+  ownerTimeZone,
   renderAgentContext,
   renderBusinessFacts,
 } from "@/lib/ai/agent-context";
@@ -60,6 +62,15 @@ describe("deletion rule", () => {
       agentRules.AGENT_CORE_RULES,
       /say politely that you cannot delete/i
     );
+  });
+});
+
+describe("owner time zone", () => {
+  it("defaults to Africa/Accra when the owner has not set a zone", () => {
+    assert.equal(DEFAULT_OWNER_TIME_ZONE, "Africa/Accra");
+    assert.equal(ownerTimeZone(null), "Africa/Accra");
+    assert.equal(ownerTimeZone(""), "Africa/Accra");
+    assert.equal(ownerTimeZone("Europe/London"), "Europe/London");
   });
 });
 

@@ -1,6 +1,7 @@
 import { generateText, stepCountIs } from "ai";
 import { z } from "zod";
 import { resolveProactiveChatId } from "@/lib/agent-events/target";
+import { loadAgentContext, ownerTimeZone } from "@/lib/ai/agent-context";
 import { TIMER_MAX_STEPS } from "@/lib/ai/budgets";
 import {
   capHandoffNote,
@@ -24,7 +25,6 @@ import { createMemoryFileTools } from "@/lib/ai/tools/memory-files";
 import { skillTools } from "@/lib/ai/tools/skill-tools";
 import { entitledPlanFor } from "@/lib/billing/subscriptions";
 import { listMemoryFiles } from "@/lib/business/memory-files";
-import { MEMORY_POLICY } from "@/lib/business/memory-policy";
 import { getUserTimeZone } from "@/lib/business/store";
 import { armCalendarReminder } from "@/lib/calendar/service";
 import { postToOwnerChannel } from "@/lib/channels/owner-notify";
@@ -59,12 +59,10 @@ async function runCheck(timer: AgentTimer): Promise<string> {
   if (!(await entitledPlanFor(timer.userId))) {
     throw new Error("Choose a plan to use the agent.");
   }
+  const timeZone = ownerTimeZone(await getUserTimeZone(timer.userId));
   const raw = withToolFinder({
     ...skillTools,
-    ...createBusinessTools(
-      timer.userId,
-      (await getUserTimeZone(timer.userId)) ?? undefined
-    ),
+    ...createBusinessTools(timer.userId, timeZone),
     ...createMemoryFileTools(timer.userId),
     ...createKnowledgeTools(timer.userId),
     ...externalAgentTools(timer.userId),
@@ -82,7 +80,7 @@ async function runCheck(timer: AgentTimer): Promise<string> {
     .join("\n");
   const result = await generateText({
     instructions: await withRoutedSkill(
-      `${CHECK_INSTRUCTIONS}\n\n${MEMORY_POLICY}\n\nMemory files:\n${fileList || "(none)"}\n\n${skillInstructions()}\n\n${toolPoolPrompt(toolHintsPrompt(tools))}`,
+      `${CHECK_INSTRUCTIONS}\n\n${await loadAgentContext(timer.userId)}\n\nMemory files:\n${fileList || "(none)"}\n\n${skillInstructions()}\n\n${toolPoolPrompt(toolHintsPrompt(tools))}`,
       timer.payload,
       { chatId: timer.chatId, userId: timer.userId }
     ),

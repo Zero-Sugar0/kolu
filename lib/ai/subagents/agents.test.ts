@@ -137,8 +137,8 @@ test("the manager's askSpecialist returns the specialist's findings", async () =
   assert.equal(result, SUMMARY);
 });
 
-test("the manager can call its specialist and does not expose writers", () => {
-  const manager = createAgent("research-manager", {
+test("the manager can call its specialist and does not expose writers", async () => {
+  const manager = await createAgent("research-manager", {
     model: replyingModel(SUMMARY),
     modelId: "test-model",
     userId: "user-1",
@@ -152,16 +152,16 @@ test("the manager can call its specialist and does not expose writers", () => {
   assert.ok(!names.includes("reachRun"));
 });
 
-test("each specialist only has the tools its role needs", () => {
+test("each specialist only has the tools its role needs", async () => {
   const deps = {
     model: replyingModel(SUMMARY),
     modelId: "test-model",
     userId: "user-1",
   };
   const business = Object.keys(
-    createAgent("business-data-analyst", deps).tools
+    (await createAgent("business-data-analyst", deps)).tools
   );
-  const memory = Object.keys(createAgent("memory-analyst", deps).tools);
+  const memory = Object.keys((await createAgent("memory-analyst", deps)).tools);
 
   assert.ok(business.includes("listTasks"));
   assert.ok(!business.includes("readMemoryFile"));
@@ -169,7 +169,7 @@ test("each specialist only has the tools its role needs", () => {
   assert.ok(!memory.includes("listTasks"));
 });
 
-test("research agents do not get Forge, Reach, the machine, or the phone", () => {
+test("research agents do not get Forge, Reach, the machine, or the phone", async () => {
   const blocked = [
     "writeMemoryFile",
     "editMemoryFile",
@@ -194,26 +194,31 @@ test("research agents do not get Forge, Reach, the machine, or the phone", () =>
     modelId: "test-model",
     userId: "user-1",
   };
-  for (const name of [
-    "research-manager",
-    "business-data-analyst",
-    "memory-analyst",
-  ]) {
-    const names = Object.keys(createAgent(name, deps).tools);
+  const agents = await Promise.all(
+    ["research-manager", "business-data-analyst", "memory-analyst"].map(
+      async (name) => ({
+        name,
+        tools: Object.keys((await createAgent(name, deps)).tools),
+      })
+    )
+  );
+  for (const { name, tools } of agents) {
     for (const writer of blocked) {
-      assert.ok(!names.includes(writer), `${name} must not have ${writer}`);
+      assert.ok(!tools.includes(writer), `${name} must not have ${writer}`);
     }
   }
 });
 
-test("lead and enrichment use Forge and Reach, not the machine or the phone", () => {
+test("lead and enrichment use Forge and Reach, not the machine or the phone", async () => {
   const deps = {
     model: replyingModel(SUMMARY),
     modelId: "test-model",
     userId: "user-1",
   };
-  const lead = Object.keys(createAgent("lead-finder", deps).tools);
-  const enrich = Object.keys(createAgent("person-enricher", deps).tools);
+  const lead = Object.keys((await createAgent("lead-finder", deps)).tools);
+  const enrich = Object.keys(
+    (await createAgent("person-enricher", deps)).tools
+  );
   assert.ok(lead.includes("forgeSearch"));
   assert.ok(lead.includes("reachRun"));
   assert.ok(lead.includes("findPeople"));
@@ -227,17 +232,19 @@ test("lead and enrichment use Forge and Reach, not the machine or the phone", ()
   }
 });
 
-test("coding uses the machine and does not get catalogs or the phone", () => {
+test("coding uses the machine and does not get catalogs or the phone", async () => {
   const deps = {
     model: replyingModel(SUMMARY),
     modelId: "test-model",
     userId: "user-1",
   };
-  const names = Object.keys(createAgent("coding-manager", deps).tools);
+  const names = Object.keys((await createAgent("coding-manager", deps)).tools);
   assert.ok(names.includes("sandboxRun"));
   assert.ok(names.includes("computerProcessStart"));
   assert.ok(names.includes("askSpecialist"));
-  const project = Object.keys(createAgent("project-worker", deps).tools);
+  const project = Object.keys(
+    (await createAgent("project-worker", deps)).tools
+  );
   assert.ok(project.includes("sandboxEditFile"));
   assert.ok(project.includes("sandboxWriteFile"));
   for (const toolName of [
@@ -251,14 +258,16 @@ test("coding uses the machine and does not get catalogs or the phone", () => {
   }
 });
 
-test("communication places calls and joins meetings, and does not get Forge or the machine", () => {
+test("communication places calls and joins meetings, and does not get Forge or the machine", async () => {
   const deps = {
     model: replyingModel(SUMMARY),
     modelId: "test-model",
     userId: "user-1",
   };
-  const caller = Object.keys(createAgent("caller", deps).tools);
-  const meeting = Object.keys(createAgent("meeting-participant", deps).tools);
+  const caller = Object.keys((await createAgent("caller", deps)).tools);
+  const meeting = Object.keys(
+    (await createAgent("meeting-participant", deps)).tools
+  );
   assert.ok(caller.includes("callPlace"));
   assert.ok(meeting.includes("meetingJoin"));
   for (const names of [caller, meeting]) {
@@ -335,7 +344,7 @@ test("multi-execute runs read actions and refuses writes or unknown input", asyn
   assert.equal(calls.length, 1, "only the read call reaches Composio");
 });
 
-test("sales, marketing and support get every tool they name, and none that sends or publishes", () => {
+test("sales, marketing and support get every tool they name, and none that sends or publishes", async () => {
   const previous = process.env.TINYFISH_API_KEY;
   process.env.TINYFISH_API_KEY = "test-key";
   try {
@@ -348,12 +357,21 @@ test("sales, marketing and support get every tool they name, and none that sends
       ["sales", "marketing", "support"].includes(agent.department)
     );
     assert.ok(drafting.length >= 9, "the three new departments are defined");
-    for (const spec of drafting) {
-      const names = Object.keys(createAgent(spec.name, deps).tools);
-      for (const wanted of spec.tools) {
-        assert.ok(names.includes(wanted), `${spec.name} is missing ${wanted}`);
+    const created = await Promise.all(
+      drafting.map(async (spec) => ({
+        name: spec.name,
+        tools: Object.keys((await createAgent(spec.name, deps)).tools),
+        wanted: spec.tools,
+      }))
+    );
+    for (const spec of created) {
+      for (const wanted of spec.wanted) {
+        assert.ok(
+          spec.tools.includes(wanted),
+          `${spec.name} is missing ${wanted}`
+        );
       }
-      for (const name of names) {
+      for (const name of spec.tools) {
         assert.doesNotMatch(
           name,
           /send|publish|^post/i,
