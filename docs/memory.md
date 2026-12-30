@@ -20,6 +20,8 @@ Search is hybrid: keyword plus pgvector similarity, using `openai/text-embedding
 
 Automatic memory is on by default. The owner can turn it off in Settings → Proactive. Auto-saved rows show their source on the Memory tab and can be deleted there.
 
+Extraction never overwrites a fact the owner or the agent wrote (`autoSaved` is false). It may insert a new key, or refresh a row that extraction itself saved earlier. The hourly job pages owners by oldest extract cursor, then user id, so the same 20 accounts are not the only ones processed. Chat extraction advances the cursor to the last message it actually read.
+
 ## Business memory
 
 Workbook "memory" rows live in `businessMemory` ([`lib/business/store.ts`](../lib/business/store.ts)). The UI is the workbook memory tab. Delete: `DELETE /api/workbook/memory/[id]`. Missions can write business memory.

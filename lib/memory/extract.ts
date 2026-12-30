@@ -1,13 +1,14 @@
 import "server-only";
 
 import { generateObject } from "ai";
-import { and, desc, eq, gt, isNotNull, lt } from "drizzle-orm";
+import { and, asc, desc, eq, gt, isNotNull, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import { unattendedModelId } from "@/lib/ai/models";
 import { getLanguageModel } from "@/lib/ai/providers";
-import { listMemory, saveMemory } from "@/lib/business/store";
+import { saveMemory } from "@/lib/business/store";
 import { db } from "@/lib/db/queries";
 import {
+  businessMemory,
   chat,
   meeting,
   memoryExtractCursor,
@@ -15,12 +16,18 @@ import {
   user,
   voiceCall,
 } from "@/lib/db/schema";
+import {
+  canReplaceWithExtractedFact,
+  chatExtractCursor,
+} from "@/lib/memory/extract-policy";
 import { isSafeMemoryFact, normalizeMemoryKey } from "@/lib/memory/secrets";
 import { forEachSeq } from "@/lib/memory/seq";
 
 const IDLE_MS = 30 * 60 * 1000;
 const MAX_WRITES = 8;
 const MAX_SOURCES = 4;
+const CHAT_PAGE = 20;
+const MESSAGE_PAGE = 40;
 
 const factSchema = z.object({
   facts: z
@@ -95,42 +102,76 @@ async function proposeFacts(transcript: string) {
   return result.object.facts;
 }
 
-async function saveFacts(input: {
+async function existingFactsByNormalizedKey(userId: string) {
+  const rows = await db
+    .select({
+      autoSaved: businessMemory.autoSaved,
+      key: businessMemory.key,
+    })
+    .from(businessMemory)
+    .where(eq(businessMemory.userId, userId));
+  return new Map(
+    rows.map((row) => [
+      normalizeMemoryKey(row.key),
+      { autoSaved: row.autoSaved, key: row.key },
+    ])
+  );
+}
+
+export async function applyExtractedFacts(input: {
   facts: z.infer<typeof factSchema>["facts"];
+  remainingWrites?: number;
   source: string;
   sourceId: string;
   userId: string;
-}): Promise<number> {
-  const existing = await listMemory({ userId: input.userId });
-  const byKey = new Map(
-    existing.map((row) => [normalizeMemoryKey(row.key), row.key])
-  );
+}): Promise<{ complete: boolean; wrote: number }> {
+  const remaining = input.remainingWrites ?? MAX_WRITES;
+  const byKey = await existingFactsByNormalizedKey(input.userId);
   let wrote = 0;
+  let complete = true;
   await forEachSeq(input.facts, async (fact) => {
-    if (wrote >= MAX_WRITES) {
+    if (wrote >= remaining) {
+      complete = false;
       return;
     }
     const key = normalizeMemoryKey(fact.key);
     if (!isSafeMemoryFact({ content: fact.content, key })) {
       return;
     }
-    const existingKey = byKey.get(key) ?? key;
+    const existing = byKey.get(key) ?? null;
+    if (!canReplaceWithExtractedFact(existing)) {
+      return;
+    }
+    const writeKey = existing?.key ?? key;
     await saveMemory({
       autoSaved: true,
       content: fact.content.trim(),
-      key: existingKey,
+      key: writeKey,
       kind: fact.kind,
       source: input.source,
       sourceId: input.sourceId,
       userId: input.userId,
     });
-    byKey.set(key, existingKey);
+    byKey.set(key, { autoSaved: true, key: writeKey });
     wrote += 1;
   });
-  return wrote;
+  return { complete, wrote };
 }
 
-async function extractChat(userId: string, chatId: string, at: Date) {
+async function extractChat(
+  userId: string,
+  chatId: string,
+  latestAt: Date,
+  remainingWrites: number
+): Promise<{ complete: boolean; wrote: number }> {
+  const [owned] = await db
+    .select({ id: chat.id })
+    .from(chat)
+    .where(and(eq(chat.id, chatId), eq(chat.userId, userId)))
+    .limit(1);
+  if (!owned) {
+    return { complete: true, wrote: 0 };
+  }
   const since = await cursorFor(userId, "chat", chatId);
   const rows = await db
     .select({
@@ -145,25 +186,56 @@ async function extractChat(userId: string, chatId: string, at: Date) {
         since ? gt(message.createdAt, since) : undefined
       )
     )
-    .orderBy(message.createdAt)
-    .limit(40);
+    .orderBy(asc(message.createdAt))
+    .limit(MESSAGE_PAGE);
+  const lastProcessedAt = rows.at(-1)?.createdAt ?? null;
+  const pageWasFull = rows.length === MESSAGE_PAGE;
   const transcript = rows
     .map((row) => `${row.role}: ${textFromParts(row.parts)}`)
     .filter((line) => line.length > 8)
     .join("\n");
   if (transcript.length < 40) {
-    await markCursor(userId, "chat", chatId, at);
-    return 0;
+    await markCursor(
+      userId,
+      "chat",
+      chatId,
+      chatExtractCursor({ lastProcessedAt, latestAt, pageWasFull })
+    );
+    return { complete: true, wrote: 0 };
   }
   const facts = await proposeFacts(transcript);
-  const wrote = await saveFacts({
+  const result = await applyExtractedFacts({
     facts,
+    remainingWrites,
     source: "chat",
     sourceId: chatId,
     userId,
   });
-  await markCursor(userId, "chat", chatId, at);
-  return wrote;
+  if (result.complete) {
+    await markCursor(
+      userId,
+      "chat",
+      chatId,
+      chatExtractCursor({ lastProcessedAt, latestAt, pageWasFull })
+    );
+  }
+  return result;
+}
+
+function idleChatsForExtract(userId: string, idleBefore: Date) {
+  const latest = sql<Date>`max(${message.createdAt})`;
+  return db
+    .select({
+      id: chat.id,
+      latestAt: latest,
+    })
+    .from(chat)
+    .innerJoin(message, eq(message.chatId, chat.id))
+    .where(eq(chat.userId, userId))
+    .groupBy(chat.id)
+    .having(sql`max(${message.createdAt}) <= ${idleBefore}`)
+    .orderBy(asc(latest), asc(chat.id))
+    .limit(CHAT_PAGE);
 }
 
 export async function extractIdleMemory(userId: string): Promise<number> {
@@ -177,25 +249,22 @@ export async function extractIdleMemory(userId: string): Promise<number> {
   }
   const idleBefore = new Date(Date.now() - IDLE_MS);
   let wrote = 0;
-  const chats = await db
-    .select({ id: chat.id })
-    .from(chat)
-    .where(eq(chat.userId, userId))
-    .limit(20);
+  const chats = await idleChatsForExtract(userId, idleBefore);
   await forEachSeq(chats, async (row) => {
     if (wrote >= MAX_WRITES) {
       return;
     }
-    const [latest] = await db
-      .select({ createdAt: message.createdAt })
-      .from(message)
-      .where(eq(message.chatId, row.id))
-      .orderBy(desc(message.createdAt))
-      .limit(1);
-    if (!latest || latest.createdAt > idleBefore) {
+    const seen = await cursorFor(userId, "chat", row.id);
+    if (seen && seen >= row.latestAt) {
       return;
     }
-    wrote += await extractChat(userId, row.id, latest.createdAt);
+    const result = await extractChat(
+      userId,
+      row.id,
+      row.latestAt,
+      MAX_WRITES - wrote
+    );
+    wrote += result.wrote;
   });
 
   const meetings = await db
@@ -218,12 +287,17 @@ export async function extractIdleMemory(userId: string): Promise<number> {
     }
     const transcript = JSON.stringify(row.transcript ?? []).slice(0, 6000);
     if (transcript.length > 40) {
-      wrote += await saveFacts({
+      const result = await applyExtractedFacts({
         facts: await proposeFacts(transcript),
+        remainingWrites: MAX_WRITES - wrote,
         source: "meeting",
         sourceId: row.id,
         userId,
       });
+      wrote += result.wrote;
+      if (!result.complete) {
+        return;
+      }
     }
     await markCursor(userId, "meeting", row.id, row.endedAt);
   });
@@ -248,12 +322,17 @@ export async function extractIdleMemory(userId: string): Promise<number> {
     }
     const transcript = JSON.stringify(row.transcript ?? []).slice(0, 6000);
     if (transcript.length > 40) {
-      wrote += await saveFacts({
+      const result = await applyExtractedFacts({
         facts: await proposeFacts(transcript),
+        remainingWrites: MAX_WRITES - wrote,
         source: "call",
         sourceId: row.id,
         userId,
       });
+      wrote += result.wrote;
+      if (!result.complete) {
+        return;
+      }
     }
     await markCursor(userId, "call", row.id, row.endedAt);
   });
@@ -261,12 +340,22 @@ export async function extractIdleMemory(userId: string): Promise<number> {
 }
 
 export async function ownersForMemoryExtract(limit = 20): Promise<string[]> {
+  const lastExtract = sql<Date | null>`(
+    select max(${memoryExtractCursor.extractedThrough})
+    from ${memoryExtractCursor}
+    where ${memoryExtractCursor.userId} = ${user.id}
+  )`;
   const rows = await db
     .select({ id: user.id })
     .from(user)
     .where(
-      and(eq(user.autoMemoryEnabled, true), lt(user.createdAt, new Date()))
+      and(
+        eq(user.autoMemoryEnabled, true),
+        eq(user.isAnonymous, false),
+        isNull(user.deletionRequestedAt)
+      )
     )
+    .orderBy(sql`${lastExtract} asc nulls first`, asc(user.id))
     .limit(limit);
   return rows.map((row) => row.id);
 }

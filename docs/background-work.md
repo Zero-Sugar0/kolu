@@ -51,7 +51,7 @@ When a check-in pass throws, the hourly route logs a truncated error name, messa
 
 ## Memory maintain
 
-Hourly QStash route: `app/api/agent/memory-maintain`. It backfills missing embeddings in small batches and extracts durable facts from idle conversations when the owner has automatic memory on. If embeddings remain, the route republishes itself after a short delay.
+Hourly QStash route: `app/api/agent/memory-maintain`. It backfills missing embeddings in small batches and extracts durable facts from idle conversations when the owner has automatic memory on. Extraction skips keys the owner or the agent already wrote. Each tick pages owners who have waited longest since their last extract cursor. If embeddings remain, the route republishes itself after a short delay.
 
 ## Autopilot
 
