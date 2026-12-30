@@ -1,6 +1,11 @@
 import { tool } from "ai";
 import { z } from "zod";
-import { allSkills, findSkill, readSkillResource } from "@/lib/skills/catalog";
+import {
+  allSkills,
+  findSkill,
+  readSkillResource,
+  skillBody,
+} from "@/lib/skills/catalog";
 import { searchSkills } from "@/lib/skills/search";
 
 // The agent loads a skill's full steps when the task matches it, and a reference file only when a step
@@ -16,9 +21,15 @@ export const loadSkillTool = tool({
         error: `No skill named ${name}. Use a name from the skill list.`,
       };
     }
+    const body = skillBody(skill.name);
+    if (!body) {
+      return {
+        error: `The skill ${name} could not be loaded. Continue with the tool's own description.`,
+      };
+    }
     return {
-      body: skill.body,
-      resources: Object.keys(skill.resources),
+      body,
+      resources: skill.resources,
       skill: skill.name,
     };
   },

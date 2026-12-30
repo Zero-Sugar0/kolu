@@ -8,6 +8,7 @@ import { qstashId } from "@/lib/qstash/ids";
 import {
   configuredQstashWorkerOrigin,
   destinationPath,
+  qstashCallbackOrigin,
 } from "@/lib/qstash/origin";
 import {
   deriveTimerIdempotencyKey,
@@ -31,15 +32,13 @@ function getQStash() {
 }
 
 export function getCallbackUrl() {
-  const worker = configuredQstashWorkerOrigin();
-  if (worker) {
-    return `${worker}/api/agent/callback`;
+  const origin = qstashCallbackOrigin();
+  if (!origin) {
+    throw new Error(
+      "QStash callback origin is not set. Set QSTASH_WORKER_BASE_URL to a public https origin."
+    );
   }
-  const host = process.env.VERCEL_PROJECT_PRODUCTION_URL;
-  if (!host) {
-    throw new Error("VERCEL_PROJECT_PRODUCTION_URL is not set");
-  }
-  return `https://${host}/api/agent/callback`;
+  return `${origin}/api/agent/callback`;
 }
 
 // Recurring timer schedules keep their QStash id. When the worker origin is

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, it } from "node:test";
-import { collectSkills, renderModule } from "@/lib/skills/build";
+import { collectSkills, renderBodies, renderModule } from "@/lib/skills/build";
 
 const root = join(process.cwd(), ".yed", "skills");
 
@@ -25,6 +25,19 @@ describe("skills build", () => {
     assert.equal(
       committed,
       renderModule(skills),
+      "run: pnpm exec tsx scripts/build-skills.ts"
+    );
+  });
+
+  it("the committed bodies file matches the skill files", () => {
+    const { skills } = collectSkills(root);
+    const committed = readFileSync(
+      join(process.cwd(), "lib", "skills", "bodies.json"),
+      "utf8"
+    );
+    assert.equal(
+      committed,
+      renderBodies(skills),
       "run: pnpm exec tsx scripts/build-skills.ts"
     );
   });

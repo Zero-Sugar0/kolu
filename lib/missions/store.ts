@@ -625,7 +625,13 @@ export async function claimRunRestart(
 }
 
 export function listMissionsForWatchdog(limit = 500) {
-  const lastEventAt = sql<Date | null>`(select max(${missionEvent.createdAt}) from ${missionEvent} where ${missionEvent.missionId} = ${mission.id})`;
+  const lastEventAt = sql<Date | null>`(
+    select ${missionEvent.createdAt}
+    from ${missionEvent}
+    where ${missionEvent.missionId} = ${mission.id}
+    order by ${missionEvent.createdAt} desc
+    limit 1
+  )`;
   return db
     .select({
       createdAt: mission.createdAt,

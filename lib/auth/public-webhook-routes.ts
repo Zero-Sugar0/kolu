@@ -6,6 +6,7 @@ export const PUBLIC_WEBHOOK_ROUTES = [
   "/api/agent/event",
   "/api/agent/followup",
   "/api/agent/recipes",
+  "/api/agent/recipes-tick",
   "/api/forge/poll",
   "/api/webhooks/composio",
   "/api/webhooks/recall",

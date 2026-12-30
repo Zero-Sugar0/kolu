@@ -12,7 +12,7 @@ Build:
 pnpm exec tsx scripts/build-skills.ts
 ```
 
-That command checks every skill and writes [`lib/skills/generated.ts`](../lib/skills/generated.ts). Commit the generated file. Do not edit it by hand. Drift is tested in `lib/skills/build.test.ts`.
+That command checks every skill and writes [`lib/skills/generated.ts`](../lib/skills/generated.ts) plus [`lib/skills/bodies.json`](../lib/skills/bodies.json). The generated module is an index: name, description, always-on flag, tools, and resource paths. Bodies and resource text live in `bodies.json`, which is read from disk at runtime and is not compiled into function JavaScript. Reading `.yed/skills` directly made Next.js trace the whole project, so the build writes this JSON instead. Commit both generated files. Do not edit them by hand. Drift is tested in `lib/skills/build.test.ts`.
 
 Parser rules ([`lib/skills/parse.ts`](../lib/skills/parse.ts), [`lib/skills/build.ts`](../lib/skills/build.ts)):
 
@@ -24,10 +24,11 @@ Parser rules ([`lib/skills/parse.ts`](../lib/skills/parse.ts), [`lib/skills/buil
 
 ## Runtime
 
-[`lib/skills/catalog.ts`](../lib/skills/catalog.ts) loads the generated catalog.
+[`lib/skills/catalog.ts`](../lib/skills/catalog.ts) loads the generated index. [`lib/skills/load.ts`](../lib/skills/load.ts) reads `lib/skills/bodies.json` when a body or resource is needed, and caches it in memory for the life of the instance. `next.config.ts` traces that JSON into the functions that load skills. Railway `next start` reads the same file from the checkout. Durable event turns load the always-on instructions in a workflow step, because workflow functions cannot use Node filesystem modules.
 
-- Always-on skills are inlined in every prompt.
+- Always-on skills are inlined in every prompt. If a body cannot be read, that skill is omitted and chat continues.
 - Other skills are listed by name and description only as needed. The agent uses `find_skill`, `list_skills`, `load_skill`, and `read_skill_resource`.
+- A missing or unreadable body returns an error from `load_skill` and does not throw. Jev pre-load skips a skill whose body cannot be read.
 - Loading a skill is optional. [`withSkillGate`](../lib/skills/gate.ts) still remembers a successful `load_skill`, and it never refuses another tool because a skill is missing.
 - If no skill matches, the agent may use professional judgment.
 - Jev can pick the skill when decisions are on. If Jev is off, times out, or is uncertain, keyword search is the fallback.

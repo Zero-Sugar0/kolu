@@ -37,6 +37,7 @@
     "test:page": "tsx --conditions=react-server --test lib/page/*.test.ts",
     "test:auth": "tsx --conditions=react-server --test lib/auth/*.test.ts lib/workspace/*.test.ts lib/email/*.test.ts",
     "test:proactive": "tsx --conditions=react-server --test lib/proactive/*.test.ts lib/agent-runs/*.test.ts lib/dashboard/trend-rules.test.ts lib/owner/*.test.ts",
+    "test:skills": "tsx --conditions=react-server --test lib/skills/*.test.ts",
     "test:audit": "tsx --conditions=react-server --test lib/audit/*.test.ts",
     "test:compute": "tsx --conditions=react-server --test lib/compute/*.test.ts",
     "test:recipes": "tsx --conditions=react-server --test lib/recipes/*.test.ts",
@@ -47,8 +48,7 @@
     "test:forge": "tsx --conditions=react-server --test lib/forge/*.test.ts",
     "test:documents": "tsx --test lib/documents/*.test.ts",
     "test:files": "tsx --conditions=react-server --test lib/files/*.test.ts",
-    "test:decisions": "tsx --conditions=react-server --test lib/decisions/*.test.ts",
-    "test:skills": "tsx --conditions=react-server --test lib/skills/*.test.ts"
+    "test:decisions": "tsx --conditions=react-server --test lib/decisions/*.test.ts"
   },
   "dependencies": {
     "@ai-sdk/otel": "1.0.187",

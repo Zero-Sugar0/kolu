@@ -17,95 +17,106 @@ import {
 } from "drizzle-orm/pg-core";
 import { CHANNEL_PROVIDERS } from "@/lib/channels/providers";
 
-export const user = pgTable("User", {
-  // always_ask | approve_for_me | auto. Used only while DECISIONS_ENABLED is on.
-  approvalMode: varchar("approvalMode", { length: 20 })
-    .notNull()
-    .default("always_ask"),
-  checkInDays: integer("checkInDays")
-    .array()
-    .notNull()
-    .default([1, 2, 3, 4, 5, 6, 7]),
-  // When the agent checks on the owner's open work: the times of day, on a 15-minute grid,
-  // and the ISO weekdays they apply to (1 is Monday). No times means off.
-  checkInTimes: text("checkInTimes").array().notNull().default([]),
-  createdAt: timestamp("createdAt").notNull().defaultNow(),
-  // Set when the owner asks to delete the account. The account is closed and its data is removed by a follow-up purge.
-  deletionRequestedAt: timestamp("deletionRequestedAt", { withTimezone: true }),
-  email: varchar("email", { length: 64 }).notNull(),
-  emailVerified: boolean("emailVerified").notNull().default(false),
-  // Owner-enabled retries for unanswered, busy, or failed outbound calls.
-  followupCallRetriesEnabled: boolean("followupCallRetriesEnabled")
-    .notNull()
-    .default(false),
-  // Chase cadence for open commitments: standard (+1 day, +3 days) or relaxed.
-  followupChaseCadence: varchar("followupChaseCadence", {
-    enum: ["standard", "relaxed"],
-    length: 16,
-  })
-    .notNull()
-    .default("standard"),
-  // When true, Yed chases outside-party commitments. Sends still follow approvalMode.
-  followupChasersEnabled: boolean("followupChasersEnabled")
-    .notNull()
-    .default(true),
-  // hangup_draft: hang up and draft a text follow-up. leave_message: leave a short script.
-  followupVoicemailBehavior: varchar("followupVoicemailBehavior", {
-    enum: ["hangup_draft", "leave_message"],
-    length: 24,
-  })
-    .notNull()
-    .default("hangup_draft"),
-  id: uuid("id").primaryKey().notNull().defaultRandom(),
-  // The chat the user last sent a message in. Proactive results are posted
-  // here, so they appear where the user was working.
-  image: text("image"),
-  isAnonymous: boolean("isAnonymous").notNull().default(false),
-  lastChatId: uuid("lastChatId"),
-  lastCheckInAt: timestamp("lastCheckInAt", { withTimezone: true }),
-  // When the daily check last ran for this owner. Keeps the check to once a day.
-  name: text("name"),
-  // Set when the owner finishes or skips onboarding; the setup dialog shows until then.
-  onboardedAt: timestamp("onboardedAt", { withTimezone: true }),
-  password: varchar("password", { length: 64 }),
-  // Polar's subscription for this owner, kept in step by the Polar webhook.
-  polarSubscriptionId: varchar("polarSubscriptionId", { length: 64 }),
-  // Used when both Gmail and Outlook are connected. Default Gmail.
-  preferredGmailAccountId: varchar("preferredGmailAccountId", { length: 80 }),
-  preferredMailApp: varchar("preferredMailApp", {
-    enum: ["gmail", "outlook"],
-    length: 16,
-  })
-    .notNull()
-    .default("gmail"),
-  preferredOutlookAccountId: varchar("preferredOutlookAccountId", {
-    length: 80,
-  }),
-  // Passes that failed in a row, and when the last one failed. A few failures pause the
-  // owner's passes for a day.
-  proactiveFailedAt: timestamp("proactiveFailedAt", { withTimezone: true }),
-  proactiveFailures: integer("proactiveFailures").notNull().default(0),
-  // When the paid period ends, and whether the owner has cancelled to end it then.
-  subscriptionCancelAtPeriodEnd: boolean("subscriptionCancelAtPeriodEnd")
-    .notNull()
-    .default(false),
-  // Polar's timestamp of the last subscription event applied. Older events are ignored.
-  subscriptionEventAt: timestamp("subscriptionEventAt", { withTimezone: true }),
-  subscriptionPeriodEndsAt: timestamp("subscriptionPeriodEndsAt", {
-    withTimezone: true,
-  }),
-  // Start of the current billing cycle, from Polar. Credits reset on this day each month.
-  subscriptionPeriodStartsAt: timestamp("subscriptionPeriodStartsAt", {
-    withTimezone: true,
-  }),
-  subscriptionPlan: varchar("subscriptionPlan", { length: 20 }),
-  subscriptionStatus: varchar("subscriptionStatus", { length: 30 }),
-  subscriptionTrialEndsAt: timestamp("subscriptionTrialEndsAt", {
-    withTimezone: true,
-  }),
-  timeZone: varchar("timeZone", { length: 100 }),
-  updatedAt: timestamp("updatedAt").notNull().defaultNow(),
-});
+export const user = pgTable(
+  "User",
+  {
+    // always_ask | approve_for_me | auto. Used only while DECISIONS_ENABLED is on.
+    approvalMode: varchar("approvalMode", { length: 20 })
+      .notNull()
+      .default("always_ask"),
+    checkInDays: integer("checkInDays")
+      .array()
+      .notNull()
+      .default([1, 2, 3, 4, 5, 6, 7]),
+    // When the agent checks on the owner's open work: the times of day, on a 15-minute grid,
+    // and the ISO weekdays they apply to (1 is Monday). No times means off.
+    checkInTimes: text("checkInTimes").array().notNull().default([]),
+    createdAt: timestamp("createdAt").notNull().defaultNow(),
+    // Set when the owner asks to delete the account. The account is closed and its data is removed by a follow-up purge.
+    deletionRequestedAt: timestamp("deletionRequestedAt", {
+      withTimezone: true,
+    }),
+    email: varchar("email", { length: 64 }).notNull(),
+    emailVerified: boolean("emailVerified").notNull().default(false),
+    // Owner-enabled retries for unanswered, busy, or failed outbound calls.
+    followupCallRetriesEnabled: boolean("followupCallRetriesEnabled")
+      .notNull()
+      .default(false),
+    // Chase cadence for open commitments: standard (+1 day, +3 days) or relaxed.
+    followupChaseCadence: varchar("followupChaseCadence", {
+      enum: ["standard", "relaxed"],
+      length: 16,
+    })
+      .notNull()
+      .default("standard"),
+    // When true, Yed chases outside-party commitments. Sends still follow approvalMode.
+    followupChasersEnabled: boolean("followupChasersEnabled")
+      .notNull()
+      .default(true),
+    // hangup_draft: hang up and draft a text follow-up. leave_message: leave a short script.
+    followupVoicemailBehavior: varchar("followupVoicemailBehavior", {
+      enum: ["hangup_draft", "leave_message"],
+      length: 24,
+    })
+      .notNull()
+      .default("hangup_draft"),
+    id: uuid("id").primaryKey().notNull().defaultRandom(),
+    // The chat the user last sent a message in. Proactive results are posted
+    // here, so they appear where the user was working.
+    image: text("image"),
+    isAnonymous: boolean("isAnonymous").notNull().default(false),
+    lastChatId: uuid("lastChatId"),
+    lastCheckInAt: timestamp("lastCheckInAt", { withTimezone: true }),
+    // When the daily check last ran for this owner. Keeps the check to once a day.
+    name: text("name"),
+    // Set when the owner finishes or skips onboarding; the setup dialog shows until then.
+    onboardedAt: timestamp("onboardedAt", { withTimezone: true }),
+    password: varchar("password", { length: 64 }),
+    // Polar's subscription for this owner, kept in step by the Polar webhook.
+    polarSubscriptionId: varchar("polarSubscriptionId", { length: 64 }),
+    // Used when both Gmail and Outlook are connected. Default Gmail.
+    preferredGmailAccountId: varchar("preferredGmailAccountId", { length: 80 }),
+    preferredMailApp: varchar("preferredMailApp", {
+      enum: ["gmail", "outlook"],
+      length: 16,
+    })
+      .notNull()
+      .default("gmail"),
+    preferredOutlookAccountId: varchar("preferredOutlookAccountId", {
+      length: 80,
+    }),
+    // Passes that failed in a row, and when the last one failed. A few failures pause the
+    // owner's passes for a day.
+    proactiveFailedAt: timestamp("proactiveFailedAt", { withTimezone: true }),
+    proactiveFailures: integer("proactiveFailures").notNull().default(0),
+    // When the paid period ends, and whether the owner has cancelled to end it then.
+    subscriptionCancelAtPeriodEnd: boolean("subscriptionCancelAtPeriodEnd")
+      .notNull()
+      .default(false),
+    // Polar's timestamp of the last subscription event applied. Older events are ignored.
+    subscriptionEventAt: timestamp("subscriptionEventAt", {
+      withTimezone: true,
+    }),
+    subscriptionPeriodEndsAt: timestamp("subscriptionPeriodEndsAt", {
+      withTimezone: true,
+    }),
+    // Start of the current billing cycle, from Polar. Credits reset on this day each month.
+    subscriptionPeriodStartsAt: timestamp("subscriptionPeriodStartsAt", {
+      withTimezone: true,
+    }),
+    subscriptionPlan: varchar("subscriptionPlan", { length: 20 }),
+    subscriptionStatus: varchar("subscriptionStatus", { length: 30 }),
+    subscriptionTrialEndsAt: timestamp("subscriptionTrialEndsAt", {
+      withTimezone: true,
+    }),
+    timeZone: varchar("timeZone", { length: 100 }),
+    updatedAt: timestamp("updatedAt").notNull().defaultNow(),
+  },
+  (table) => [
+    index("User_isAnonymous_idx").on(table.isAnonymous),
+    index("User_isAnonymous_id_idx").on(table.isAnonymous, table.id),
+  ]
+);
 
 export type User = InferSelectModel<typeof user>;
 
@@ -1061,6 +1072,7 @@ export const mission = pgTable(
   },
   (table) => [
     index("Mission_userId_status_idx").on(table.userId, table.status),
+    index("Mission_status_runId_idx").on(table.status, table.runId),
     uniqueIndex("Mission_userId_idempotencyKey_idx").on(
       table.userId,
       table.idempotencyKey
@@ -1139,7 +1151,13 @@ export const missionEvent = pgTable(
       .references(() => mission.id, { onDelete: "cascade" }),
     summary: text("summary").notNull(),
   },
-  (table) => [index("MissionEvent_missionId_idx").on(table.missionId)]
+  (table) => [
+    index("MissionEvent_missionId_idx").on(table.missionId),
+    index("MissionEvent_missionId_createdAt_idx").on(
+      table.missionId,
+      table.createdAt
+    ),
+  ]
 );
 
 export const missionApproval = pgTable(

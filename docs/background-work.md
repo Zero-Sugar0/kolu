@@ -9,7 +9,7 @@ When `QSTASH_WORKER_BASE_URL` is set, QStash HTTP callbacks and Upstash Workflow
 Reusable automations. Catalog: [`lib/recipes/catalog.ts`](../lib/recipes/catalog.ts). Runner: [`lib/recipes/runner.ts`](../lib/recipes/runner.ts). Durable entry: [`lib/workflows/recipe-turn.ts`](../lib/workflows/recipe-turn.ts).
 
 - Step cap: 28
-- Scheduled tick: `app/api/agent/recipes`, hourly (`0 * * * *`). This tick stays on the primary Vercel origin because a due recipe starts `durableRecipeRun`.
+- Scheduled tick: hourly (`0 * * * *`). When `QSTASH_WORKER_BASE_URL` is set, QStash calls the worker route `app/api/agent/recipes-tick`. That route lists due recipes and, only if any are due, publishes to the primary Vercel route `app/api/agent/recipes`. `start(durableRecipeRun)` stays on Vercel. When the split is off, QStash still calls `/api/agent/recipes` directly.
 - An idle tick only lists due recipes. The catalog, skills, and durable runner load when a recipe is due
 - Trigger recipes start from Composio events
 - Tools go through the background policy gate
@@ -33,7 +33,7 @@ One-time and recurring timers. [`lib/timers/service.ts`](../lib/timers/service.t
 
 [`lib/agent-runs/daily-check.ts`](../lib/agent-runs/daily-check.ts) reviews tasks and messages the owner only when something needs them. Step cap: 16. The daily check stays read-only for connected apps. High-impact actions are queued and never run, including when the owner's approval mode is `auto`.
 
-The QStash tick is hourly (`0 * * * *`). Startup registers the schedule; each tick does not list QStash schedules again. An idle tick only queries which owners are due. Skills, tools, and the model load when a check-in actually starts. Check-in times stay on a 15-minute grid; a slot is still run if the next hourly tick falls within 75 minutes.
+The QStash tick is hourly (`0 * * * *`). Startup registers the schedule; each tick does not list QStash schedules again. An idle tick only queries which owners are due. The owner query keeps guests, owners with no check-in times, suspended owners, and owners whose local slot is outside the grace window out of the page. The route still applies the same timezone and 15-minute slot rules in code. Skills, tools, and the model load when a check-in actually starts. Check-in times stay on a 15-minute grid; a slot is still run if the next hourly tick falls within 75 minutes.
 
 Users can set check-in times and days. Settings tools: `lib/proactive/tools.ts`.
 

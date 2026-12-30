@@ -3,7 +3,9 @@ import { afterEach, describe, it } from "node:test";
 import { getCallbackUrl } from "./service";
 
 const ENV_KEYS = [
+  "PUBLIC_API_BASE_URL",
   "QSTASH_WORKER_BASE_URL",
+  "VERCEL",
   "VERCEL_PROJECT_PRODUCTION_URL",
 ] as const;
 
@@ -28,13 +30,23 @@ describe("timer callback URL", () => {
     restoreEnv();
   });
 
-  it("keeps the Vercel production host when the worker URL is unset", () => {
+  it("keeps the production host when the worker URL is unset off Vercel", () => {
     delete process.env.QSTASH_WORKER_BASE_URL;
+    delete process.env.VERCEL;
+    process.env.PUBLIC_API_BASE_URL = "https://yed.example.com";
     process.env.VERCEL_PROJECT_PRODUCTION_URL = "yed.example.com";
     assert.equal(
       getCallbackUrl(),
       "https://yed.example.com/api/agent/callback"
     );
+  });
+
+  it("refuses to send timer callbacks to Vercel when the worker URL is missing on Vercel", () => {
+    delete process.env.QSTASH_WORKER_BASE_URL;
+    process.env.VERCEL = "1";
+    process.env.PUBLIC_API_BASE_URL = "https://yed.example.com";
+    process.env.VERCEL_PROJECT_PRODUCTION_URL = "yed.example.com";
+    assert.throws(() => getCallbackUrl(), /QSTASH_WORKER_BASE_URL/);
   });
 
   it("sends timer callbacks to the worker origin when it is set", () => {

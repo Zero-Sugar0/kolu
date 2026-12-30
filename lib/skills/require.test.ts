@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { allSkills, findSkill } from "@/lib/skills/catalog";
+import { allSkills, findSkill, skillBody } from "@/lib/skills/catalog";
 import { withSkillGate } from "@/lib/skills/gate";
+import { loadSkillResource } from "@/lib/skills/load";
 import { requireSkillBeforeAction } from "@/lib/skills/require";
 
 describe("optional skills", () => {
@@ -40,8 +41,9 @@ describe("optional skills", () => {
     assert.ok(allSkills().length >= 405);
     const skill = findSkill("netsuite");
     assert.ok(skill);
-    assert.match(skill?.body ?? "", /Netsuite|NetSuite|netsuite/i);
-    assert.ok(skill?.resources["references/playbooks.md"]);
+    assert.match(skillBody("netsuite") ?? "", /Netsuite|NetSuite|netsuite/i);
+    assert.ok(skill?.resources.includes("references/playbooks.md"));
+    assert.ok(loadSkillResource("netsuite", "references/playbooks.md"));
     assert.ok(findSkill("1password"));
   });
 });

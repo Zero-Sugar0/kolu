@@ -57,7 +57,9 @@ You do the stage you are given, fully, then stop. Record every lead you find, ev
 and every message you send, so the next cycle knows where things stand. Never invent a fact about a
 lead or the business. If a step cannot be done, say so in your report and leave it for the next cycle.`;
 
-const CYCLE_INSTRUCTIONS = `${CYCLE_BASE}\n\n${skillInstructions()}`;
+function cycleInstructions() {
+  return `${CYCLE_BASE}\n\n${skillInstructions()}`;
+}
 
 function profileSources(
   profile: Record<string, unknown> | undefined
@@ -211,7 +213,7 @@ async function runCycle(options: CycleOptions) {
       }
     );
     const { text, usage } = await generate({
-      instructions: await withRoutedSkill(CYCLE_INSTRUCTIONS, watchPrompt, {
+      instructions: await withRoutedSkill(cycleInstructions(), watchPrompt, {
         userId,
       }),
       prompt: watchPrompt,
@@ -278,7 +280,7 @@ async function runCycle(options: CycleOptions) {
     };
   }
   const { text, usage } = await generate({
-    instructions: await withRoutedSkill(CYCLE_INSTRUCTIONS, stagePrompt, {
+    instructions: await withRoutedSkill(cycleInstructions(), stagePrompt, {
       userId,
     }),
     prompt: stagePrompt,

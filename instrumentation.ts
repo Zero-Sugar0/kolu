@@ -10,6 +10,13 @@ export async function register() {
   if (process.env.NEXT_RUNTIME !== "nodejs") {
     return;
   }
+  const { canRegisterQstashSchedules } = await import("@/lib/qstash/origin");
+  if (!canRegisterQstashSchedules()) {
+    console.warn(
+      "[qstash] skipping schedule registration because this is not a production deployment"
+    );
+    return;
+  }
   const { ensureDailyCheckFromEnv } = await import("@/lib/agent-runs/schedule");
   await ensureDailyCheckFromEnv();
   const { ensureNumberBillingFromEnv } = await import(

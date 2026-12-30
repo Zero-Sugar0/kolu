@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { afterEach, describe, it } from "node:test";
 import {
+  canRegisterQstashSchedules,
   configuredQstashWorkerOrigin,
   destinationPath,
   normalizeHttpsOrigin,
@@ -16,6 +17,10 @@ import { schedulesForPath } from "./schedules";
 const ENV_KEYS = [
   "PUBLIC_API_BASE_URL",
   "QSTASH_WORKER_BASE_URL",
+  "RAILWAY_ENVIRONMENT",
+  "RAILWAY_PUBLIC_DOMAIN",
+  "VERCEL",
+  "VERCEL_ENV",
   "VERCEL_PROJECT_PRODUCTION_URL",
 ] as const;
 
@@ -120,21 +125,55 @@ describe("QStash origins", () => {
     }
   });
 
-  it("ignores an unsafe worker URL and keeps the production origin", () => {
+  it("refuses an unsafe worker URL instead of falling back", () => {
     setEnv({
       PUBLIC_API_BASE_URL: "https://yed.example.com",
       QSTASH_WORKER_BASE_URL: "https://localhost:3000",
     });
     assert.equal(configuredQstashWorkerOrigin(), null);
-    assert.equal(qstashCallbackOrigin(), "https://yed.example.com");
+    assert.equal(qstashCallbackOrigin(), null);
   });
 
-  it("treats an empty worker URL as unset", () => {
+  it("treats an empty worker URL as unset off Vercel", () => {
     setEnv({
       PUBLIC_API_BASE_URL: "https://yed.example.com",
       QSTASH_WORKER_BASE_URL: "  ",
     });
     assert.equal(qstashCallbackOrigin(), "https://yed.example.com");
+  });
+
+  it("does not point worker callbacks at Vercel when the worker URL is missing", () => {
+    setEnv({
+      PUBLIC_API_BASE_URL: "https://yed.example.com",
+      VERCEL: "1",
+      VERCEL_ENV: "production",
+    });
+    assert.equal(qstashCallbackOrigin(), null);
+  });
+
+  it("does not point worker callbacks at Vercel when Railway is missing the worker URL", () => {
+    setEnv({
+      PUBLIC_API_BASE_URL: "https://yed.example.com",
+      RAILWAY_PUBLIC_DOMAIN: "yed-worker.up.railway.app",
+    });
+    assert.equal(qstashCallbackOrigin(), null);
+  });
+});
+
+describe("QStash schedule registration", () => {
+  afterEach(() => {
+    restoreEnv();
+  });
+
+  it("registers only on production or off Vercel", () => {
+    setEnv({});
+    assert.equal(canRegisterQstashSchedules(), true);
+    setEnv({ VERCEL_ENV: "production" });
+    assert.equal(canRegisterQstashSchedules(), true);
+    setEnv({ VERCEL_ENV: "preview" });
+    assert.equal(canRegisterQstashSchedules(), false);
+    setEnv({ VERCEL_ENV: "development" });
+    assert.equal(canRegisterQstashSchedules(), false);
   });
 });
 

@@ -9,6 +9,7 @@ import {
 describe("public webhook routes", () => {
   it("lets QStash recipe ticks through the proxy, like the daily check", () => {
     assert.equal(isPublicWebhookRoute("/api/agent/recipes"), true);
+    assert.equal(isPublicWebhookRoute("/api/agent/recipes-tick"), true);
     assert.equal(isPublicWebhookRoute("/api/agent/daily-check"), true);
     assert.equal(isPublicWebhookRoute("/api/missions/watchdog"), true);
     assert.equal(isPublicWebhookRoute("/api/agent/followup"), true);

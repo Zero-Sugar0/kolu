@@ -2,7 +2,7 @@
 //   pnpm exec tsx scripts/build-skills.ts
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { collectSkills, renderModule } from "../lib/skills/build";
+import { collectSkills, renderBodies, renderModule } from "../lib/skills/build";
 
 const root = join(process.cwd(), ".yed", "skills");
 const { errors, skills } = collectSkills(root);
@@ -15,5 +15,9 @@ if (errors.length > 0) {
 writeFileSync(
   join(process.cwd(), "lib", "skills", "generated.ts"),
   renderModule(skills)
+);
+writeFileSync(
+  join(process.cwd(), "lib", "skills", "bodies.json"),
+  renderBodies(skills)
 );
 console.log(`Built ${skills.length} skills.`);

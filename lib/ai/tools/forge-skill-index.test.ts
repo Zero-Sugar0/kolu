@@ -20,18 +20,19 @@ describe("Forge skill names every typed search tool", () => {
 // The agent reads the compiled catalog, not the folder. This checks the text the agent gets.
 describe("the agent's catalog has the Forge typed-tool section", () => {
   it("serves the Forge skill with the typed search tools in its body", async () => {
-    const { allSkills } = await import("@/lib/skills/catalog");
+    const { allSkills, skillBody } = await import("@/lib/skills/catalog");
     const forge = allSkills().find((skill) => skill.name === "forge");
     assert.ok(forge, "the forge skill is in the catalog");
+    const body = skillBody("forge") ?? "";
     assert.ok(
-      forge.body.includes("Typed Search Tools (Use These First)"),
+      body.includes("Typed Search Tools (Use These First)"),
       "section missing from the catalog"
     );
     assert.ok(
-      forge.body.includes("`searchRedditPosts`"),
+      body.includes("`searchRedditPosts`"),
       "newest tool missing from the catalog"
     );
-    assert.equal(forge.body.includes("0% markup"), false);
-    assert.ok(forge.body.includes("owner's price"));
+    assert.equal(body.includes("0% markup"), false);
+    assert.ok(body.includes("owner's price"));
   });
 });

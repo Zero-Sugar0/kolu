@@ -1,12 +1,23 @@
 // Runtime access to the skills. The prompt lists each skill's name and description, and the agent loads a
 // skill's body or one of its reference files only when it needs it. Always-on skills are in every prompt.
+// Bodies stay on disk; a failed load never throws.
 
 import { type GeneratedSkill, SKILLS } from "@/lib/skills/generated";
+import { loadSkillBody, loadSkillResource } from "@/lib/skills/load";
 
-export const alwaysOnSkillText = (): string =>
-  SKILLS.filter((skill) => skill.always)
-    .map((skill) => `## Always-on skill: ${skill.name}\n\n${skill.body}`)
-    .join("\n\n");
+export const alwaysOnSkillText = (): string => {
+  try {
+    return SKILLS.filter((skill) => skill.always)
+      .map((skill) => {
+        const body = loadSkillBody(skill.name);
+        return body ? `## Always-on skill: ${skill.name}\n\n${body}` : "";
+      })
+      .filter((part) => part.length > 0)
+      .join("\n\n");
+  } catch {
+    return "";
+  }
+};
 
 // What a skill is, and how to use one. Skills are not listed here: there will be many, so the agent
 // searches for the one it needs with find_skill, instead of carrying every skill in every prompt.
@@ -22,9 +33,13 @@ To use a skill:
 If find_skill returns nothing, use professional judgment and the tool's own description. Follow the shared autonomy tiers. Loading a skill is optional: tools still run when no skill has been loaded.`;
 
 export function skillInstructions(): string {
-  return [alwaysOnSkillText(), SKILL_INSTRUCTIONS]
-    .filter((part) => part.length > 0)
-    .join("\n\n");
+  try {
+    return [alwaysOnSkillText(), SKILL_INSTRUCTIONS]
+      .filter((part) => part.length > 0)
+      .join("\n\n");
+  } catch {
+    return SKILL_INSTRUCTIONS;
+  }
 }
 
 export function allSkills() {
@@ -33,6 +48,13 @@ export function allSkills() {
 
 export function findSkill(name: string): GeneratedSkill | null {
   return SKILLS.find((skill) => skill.name === name) ?? null;
+}
+
+export function skillBody(name: string): string | null {
+  if (!findSkill(name)) {
+    return null;
+  }
+  return loadSkillBody(name);
 }
 
 // A resource path must stay inside the skill's own folders. Anything else is refused.
@@ -50,8 +72,11 @@ export function readSkillResource(
   if (!SAFE_PATH.test(path) || path.includes("..")) {
     return { error: "That path is not a skill resource." };
   }
-  const content = skill.resources[path];
-  return content === undefined
+  if (!skill.resources.includes(path)) {
+    return { error: `${name} has no resource ${path}.` };
+  }
+  const content = loadSkillResource(name, path);
+  return content === null
     ? { error: `${name} has no resource ${path}.` }
     : { content };
 }

@@ -10,7 +10,7 @@ import {
   SKILL_ROUTE_MIN,
 } from "@/lib/decisions/thresholds";
 import type { ChoiceQuestion, DecisionContext } from "@/lib/decisions/types";
-import { allSkills, findSkill } from "@/lib/skills/catalog";
+import { allSkills, findSkill, skillBody } from "@/lib/skills/catalog";
 
 export type RoutableSkill = {
   always?: boolean;
@@ -210,7 +210,11 @@ export async function routedSkillPrompt(
   if (!skill) {
     return null;
   }
-  return `## Pre-loaded skill: ${skill.name}\n\n${skill.body}`;
+  const body = skillBody(skill.name);
+  if (!body) {
+    return null;
+  }
+  return `## Pre-loaded skill: ${skill.name}\n\n${body}`;
 }
 
 export async function withRoutedSkill(

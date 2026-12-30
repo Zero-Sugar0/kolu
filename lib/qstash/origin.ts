@@ -9,6 +9,7 @@ export const QSTASH_WORKER_PATHS = [
   "/api/agent/callback",
   "/api/agent/daily-check",
   "/api/agent/followup",
+  "/api/agent/recipes-tick",
   "/api/forge/poll",
   "/api/missions/watchdog",
   "/api/voice/numbers/billing",
@@ -55,15 +56,59 @@ export function productionOrigin(): string | null {
   return normalizeHttpsOrigin(configured);
 }
 
+function rawWorkerBaseUrl(): string {
+  return process.env.QSTASH_WORKER_BASE_URL?.trim() ?? "";
+}
+
+function splitHostLooksLikeWorker(): boolean {
+  return Boolean(
+    process.env.RAILWAY_ENVIRONMENT || process.env.RAILWAY_PUBLIC_DOMAIN
+  );
+}
+
 // The Railway (or other worker) origin when QSTASH_WORKER_BASE_URL is a valid
 // public https address. Empty, missing, or unsafe values are treated as unset.
 export function configuredQstashWorkerOrigin(): string | null {
   return normalizeHttpsOrigin(process.env.QSTASH_WORKER_BASE_URL);
 }
 
-// Worker origin when the split is on; otherwise the primary production origin.
+// Preview and development Vercel deploys must not rewrite production QStash
+// schedules. Non-Vercel hosts (Railway, local) may register.
+export function canRegisterQstashSchedules(): boolean {
+  const vercelEnv = process.env.VERCEL_ENV;
+  if (!vercelEnv) {
+    return true;
+  }
+  return vercelEnv === "production";
+}
+
+function warnWorkerOrigin(reason: string) {
+  console.warn(`[qstash] ${reason}`);
+}
+
+// Worker origin when the split is on. A missing or invalid worker URL never
+// falls back to the Vercel production origin: that rewrite would pull worker
+// ticks off Railway. Single-host deploys set QSTASH_WORKER_BASE_URL to the
+// same public origin as PUBLIC_API_BASE_URL, or leave both unset off Vercel.
 export function qstashCallbackOrigin(): string | null {
-  return configuredQstashWorkerOrigin() ?? productionOrigin();
+  const raw = rawWorkerBaseUrl();
+  const worker = configuredQstashWorkerOrigin();
+  if (worker) {
+    return worker;
+  }
+  if (raw) {
+    warnWorkerOrigin(
+      "QSTASH_WORKER_BASE_URL is set but is not a public https origin. Refusing to fall back to the Vercel production origin."
+    );
+    return null;
+  }
+  if (process.env.VERCEL || splitHostLooksLikeWorker()) {
+    warnWorkerOrigin(
+      "QSTASH_WORKER_BASE_URL is missing. Refusing to point worker QStash schedules at the Vercel production origin."
+    );
+    return null;
+  }
+  return productionOrigin();
 }
 
 export function qstashWorkerUrl(path: QstashWorkerPath): string | null {

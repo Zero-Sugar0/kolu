@@ -37,7 +37,7 @@ async function anyDueAfter(
   afterId: string | undefined,
   now: Date
 ): Promise<boolean> {
-  const next = await ownersToReview(afterId);
+  const next = await ownersToReview(afterId, now);
   return next.some((owner) => {
     if (
       isSuspended({
@@ -64,7 +64,7 @@ async function handler(): Promise<Response> {
 
   while (!paused) {
     // biome-ignore lint/performance/noAwaitInLoops: pages are walked in order
-    const page = await ownersToReview(afterId);
+    const page = await ownersToReview(afterId, now);
     if (page.length === 0) {
       break;
     }

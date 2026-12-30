@@ -26,7 +26,7 @@ Decisions use the same gateway key as chat. They are on by default.
 
 ## Optional Vercel + Railway split
 
-Leave `QSTASH_WORKER_BASE_URL` empty to keep every QStash destination on the current production origin.
+A single-host deploy should set `QSTASH_WORKER_BASE_URL` to the same public origin as `PUBLIC_API_BASE_URL`. If the worker URL is missing or invalid on Vercel or Railway, startup logs a warning and does **not** point worker schedules at the Vercel production origin. Preview deploys (`VERCEL_ENV` other than `production`) do not register or rewrite QStash schedules.
 
 To run heavy QStash and Upstash Workflow work on Railway while the UI, live chat, and Vercel Workflow stay on Vercel:
 
@@ -34,7 +34,7 @@ To run heavy QStash and Upstash Workflow work on Railway while the UI, live chat
 2. Give Railway the same `POSTGRES_URL`, Redis, QStash keys, `AI_GATEWAY_API_KEY`, and the other production secrets the worker routes need. `pnpm build` applies migrations, so `POSTGRES_URL` must be present at build time.
 3. Set `PUBLIC_API_BASE_URL` on both deployments to the Vercel production origin.
 4. Set `QSTASH_WORKER_BASE_URL` on both deployments to the Railway public HTTPS origin, with no trailing slash.
-5. Redeploy both. Startup registers daily check, autopilot, watchdog, and number billing against `QSTASH_WORKER_BASE_URL`. Recipe ticks stay on Vercel because they start `durableRecipeRun`. Event jobs stay on Vercel because they start `durableEventTurn`.
+5. Redeploy both. Startup registers daily check, autopilot, watchdog, and number billing against `QSTASH_WORKER_BASE_URL`. The hourly recipe due-check also runs on the worker (`/api/agent/recipes-tick`). That tick lists due recipes and wakes Vercel `/api/agent/recipes` only when something is due. `start(durableRecipeRun)` stays on Vercel because it starts Vercel Workflow. Event jobs stay on Vercel because they start `durableEventTurn`.
 
 QStash signs the public destination URL. On Railway, Next.js sits behind a reverse proxy, so `request.url` is `https://localhost:8080/...` (or `http://localhost:8080/...`). Every QStash and Upstash Workflow route verifies against the public URL instead: `x-forwarded-host` plus `x-forwarded-proto` when the host is public, otherwise `QSTASH_WORKER_BASE_URL`, `RAILWAY_PUBLIC_DOMAIN`, or `PUBLIC_API_BASE_URL`. Keep `QSTASH_WORKER_BASE_URL` equal to the Railway HTTPS origin QStash publishes to.
 

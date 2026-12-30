@@ -154,7 +154,7 @@ Set `COMPUTER_PROVIDER_API_KEY` (or `DAYTONA_API_KEY`) and optionally `COMPUTER_
 | `lib/workflows` | Durable chat, event, and recipe turns |
 | `lib/missions` | Long-running missions |
 | `lib/agent-events` | Composio trigger queue and worker |
-| `lib/skills` | Runtime skill catalog (`generated.ts` is built, not hand-edited) |
+| `lib/skills` | Runtime skill index (`generated.ts` is built, not hand-edited). Bodies load from `bodies.json`. |
 | `.yed/skills` | Skill source files the agent loads |
 | `lib/composio` | Connected-app errors and write verification |
 | `lib/channels` | Slack, Telegram, WhatsApp, iMessage |

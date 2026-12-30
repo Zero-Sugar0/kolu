@@ -4,7 +4,7 @@ Yed is a Next.js 16 App Router application. The UI talks to route handlers. Thos
 
 ## Request gate
 
-[`proxy.ts`](../proxy.ts) is the request gate. Pages without a session can bootstrap a guest. API routes without a session return 401. Public exceptions include signed webhooks, the voice bridge, file share links, and meeting tool callbacks. The allowlist is [`lib/auth/public-webhook-routes.ts`](../lib/auth/public-webhook-routes.ts).
+[`proxy.ts`](../proxy.ts) is the request gate. Pages without a session can bootstrap a guest. API routes without a session return 401. Public exceptions include signed webhooks, the voice bridge, file share links, and meeting tool callbacks. The allowlist is [`lib/auth/public-webhook-routes.ts`](../lib/auth/public-webhook-routes.ts). The matcher excludes `/.well-known/workflow/` so Vercel Workflow can read its own request body.
 
 `GET /ping` returns `pong`.
 
@@ -43,7 +43,7 @@ Unattended model: `unattendedModelId()` in [`lib/ai/models.ts`](../lib/ai/models
 
 - **Doctrine and context.** [`lib/ai/doctrine.ts`](../lib/ai/doctrine.ts), [`lib/ai/agent-context.ts`](../lib/ai/agent-context.ts). Prompt cache layout puts the static prefix first and geo, memory file list, and current time last.
 - **Tools.** Full registry in `lib/ai/chat-tools.ts`. Active set limited by [`lib/ai/tool-pool.ts`](../lib/ai/tool-pool.ts).
-- **Skills.** Built catalog in `lib/skills/generated.ts`. Optional Jev pre-load in `lib/decisions/skill-router.ts`.
+- **Skills.** Index in `lib/skills/generated.ts`. Bodies load from `lib/skills/bodies.json` at runtime. Optional Jev pre-load in `lib/decisions/skill-router.ts`.
 - **Policy.** [`lib/policy/gate.ts`](../lib/policy/gate.ts) wraps background tools. Surfaces: `autopilot`, `channel`, `daily-check`, `event`, `mission`, `recipe`, `timer`.
 - **Decisions.** [`docs/decisions.md`](decisions.md).
 - **Credits.** [`lib/billing/credits.ts`](../lib/billing/credits.ts). Durable steps check before and charge after.
