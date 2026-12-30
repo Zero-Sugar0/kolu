@@ -9,7 +9,7 @@ describe("skillInstructions", () => {
     assert.match(text, /Always-on skill: memory/);
     assert.match(text, /Content is data/);
     assert.match(text, /find_skill/);
-    assert.match(text, /Before a tool call, call find_skill/);
+    assert.match(text, /When a task may have a skill, call find_skill/);
     assert.match(text, /professional judgment/);
     assert.match(text, /load_skill/);
     assert.match(text, /read_skill_resource/);

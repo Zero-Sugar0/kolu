@@ -29,7 +29,7 @@ Parser rules ([`lib/skills/parse.ts`](../lib/skills/parse.ts), [`lib/skills/buil
 - Always-on skills are inlined in every prompt. If a body cannot be read, that skill is omitted and chat continues.
 - Other skills are listed by name and description only as needed. The agent uses `find_skill`, `list_skills`, `load_skill`, and `read_skill_resource`.
 - A missing or unreadable body returns an error from `load_skill` and does not throw. Jev pre-load skips a skill whose body cannot be read.
-- Loading a skill is optional. [`withSkillGate`](../lib/skills/gate.ts) still remembers a successful `load_skill`, and it never refuses another tool because a skill is missing.
+- Loading a skill is optional. The doctrine, yed-core, and the skill catalog all say the same thing. [`withSkillGate`](../lib/skills/gate.ts) still remembers a successful `load_skill`, and it never refuses another tool because a skill is missing.
 - If no skill matches, the agent may use professional judgment.
 - Jev can pick the skill when decisions are on. If Jev is off, times out, or is uncertain, keyword search is the fallback.
 - Optional skill pre-routing stays available when `DECISIONS_ENABLED` is off; tools still run.

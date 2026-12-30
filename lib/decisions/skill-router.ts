@@ -110,6 +110,45 @@ async function chooseSkill(
   return { confidence: answer.confidence, name: answer.choice };
 }
 
+const SKILL_STOP_WORDS = new Set([
+  "a",
+  "an",
+  "and",
+  "for",
+  "in",
+  "of",
+  "on",
+  "the",
+  "to",
+  "with",
+]);
+
+export function keywordSkillMatch(
+  task: string,
+  skills: RoutableSkill[]
+): string | null {
+  const tokens = task
+    .toLowerCase()
+    .split(/[^a-z0-9]+/)
+    .filter((token) => token.length > 2 && !SKILL_STOP_WORDS.has(token));
+  if (tokens.length === 0) {
+    return null;
+  }
+  const scored = skills
+    .map((skill) => {
+      const haystack = `${skill.name} ${skill.description}`.toLowerCase();
+      const hits = tokens.filter((token) => haystack.includes(token)).length;
+      return { hits, name: skill.name };
+    })
+    .filter((item) => item.hits >= 2)
+    .sort((left, right) => right.hits - left.hits);
+  const [best, second] = scored;
+  if (!best || (second && second.hits === best.hits)) {
+    return null;
+  }
+  return best.name;
+}
+
 export async function routeSkill(
   task: string,
   context: DecisionContext = {},
@@ -190,6 +229,10 @@ export async function routeSkill(
       picked.confidence < SKILL_ROUTE_MIN ||
       isDecisionsShadowMode()
     ) {
+      const fallback = keywordSkillMatch(trimmed, skills);
+      if (fallback && !isDecisionsShadowMode()) {
+        return { confidence: SKILL_ROUTE_MIN, skillName: fallback };
+      }
       return null;
     }
     return { confidence: picked.confidence, skillName: picked.name };

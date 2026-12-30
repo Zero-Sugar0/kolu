@@ -8,8 +8,9 @@ Entry: [`app/(chat)/api/chat/route.ts`](<../app/(chat)/api/chat/route.ts>). `max
 
 1. Authenticate and check plan, model, and credits.
 2. Build tools for the signed-in user. Guests get a small fixed set and no `findTools`. Tools the prompt names as immediately callable, including `listMemory`, `knowledgeSearch`, `webSearch`, `calendarList`, `createPlan`, and `timerSet`, stay always-on.
-3. Optionally pre-load a skill with `withRoutedSkill`.
-4. If [`isDurableChatEnabled()`](../lib/workflows/durable-flag.ts) is true and the model supports tools, start `durableChatTurn`. Otherwise stream inline.
+3. Optionally pre-load a skill with `withRoutedSkill`. If Jev is uncertain, a unique keyword match can still preload one skill. Loading stays optional.
+4. History over the character budget is compacted. The compact note keeps decisions, ids, open work, and tool results from the dropped turns.
+5. If [`isDurableChatEnabled()`](../lib/workflows/durable-flag.ts) is true and the model supports tools, start `durableChatTurn`. Otherwise stream inline.
 
 Durable chat is on unless `DURABLE_CHAT=0`.
 

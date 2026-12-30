@@ -112,6 +112,28 @@ describe("skill router", () => {
     assert.equal(result, null);
   });
 
+  it("falls back to a unique keyword match when Jev is uncertain", async () => {
+    mockDecisionTransport(() => ({
+      answers: [
+        {
+          choice: "none",
+          confidence: 0.2,
+          name: "skill",
+          probabilities: [{ probability: 0.2, value: "none" }],
+          type: "choice",
+        },
+      ],
+    }));
+    const result = await routeSkill("send a gmail invoice reminder", {}, [
+      {
+        description: "Send Gmail messages and invoice reminders",
+        name: "gmail",
+      },
+      { description: "Calendar events", name: "calendar" },
+    ]);
+    assert.equal(result?.skillName, "gmail");
+  });
+
   it("logs in shadow mode and does not change routing", async () => {
     process.env.DECISIONS_SHADOW_MODE = "1";
     mockDecisionTransport(() => ({

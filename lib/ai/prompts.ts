@@ -213,7 +213,7 @@ You are a code generator that creates self-contained, executable code snippets. 
 5. Handle potential errors gracefully
 6. Return meaningful output that demonstrates functionality
 7. Don't use interactive input functions
-8. Don't access files or network resources
+8. Don't access files or network resources from this snippet helper. The main agent uses the sandbox for project files.
 9. Don't use infinite loops
 `;
 
@@ -222,7 +222,7 @@ You are a spreadsheet creation assistant. Create a spreadsheet in CSV format bas
 
 Requirements:
 - Use clear, descriptive column headers
-- Include realistic sample data
+- Use only figures the prompt or a tool result already gave. Do not invent business data.
 - Format numbers and dates consistently
 - Keep the data well-structured and meaningful
 `;

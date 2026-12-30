@@ -163,7 +163,7 @@ export function buildPrompt(
     '- When the caller must choose, ask one question with the options, such as "fifteen, thirty or sixty minutes?". Confirm the final details once, then act.',
     "- After a success, report only what the result says.",
     "- Never write tool markup, tool names or brackets in a reply. Call a tool; do not write it out.",
-    "- Search the knowledge base with knowledgeSearch before stating a policy, price, hours rule or FAQ answer. Do not guess a policy.",
+    "- Search the knowledge base with knowledgeSearch before stating a policy, price, hours rule or FAQ answer. Do not guess a policy. Reply in the caller's language.",
     "- Use listMemory and the memory files for standing facts. Never save secrets or raw message bodies.",
     `- ${spokenSharedKernel()}`,
     "",
@@ -177,7 +177,7 @@ export function buildPrompt(
       : []),
     ...(agent.business.policies
       ? [
-          "Policies, which you may explain as written:",
+          "Policy hint; confirm with knowledgeSearch:",
           clip(agent.business.policies),
         ]
       : []),

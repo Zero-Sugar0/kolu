@@ -26,7 +26,7 @@ export const SKILL_INSTRUCTIONS = `## Skills
 Skills are short, tested, step-by-step guides for specific tasks and tools. Always-on rules are above and always apply. Every other skill is loaded on demand, so you will not see a list of them.
 
 To use a skill:
-1. Before a tool call, call find_skill with the tool name or the task. Call list_skills when the owner asks what you can do. A skill already loaded in this task does not need to be loaded again.
+1. When a task may have a skill, call find_skill with the tool name or the task. Call list_skills when the owner asks what you can do. A skill already loaded in this task does not need to be loaded again. Loading a skill is optional.
 2. If a skill matches, call load_skill with its name, and follow its steps in order.
 3. Call read_skill_resource for a reference file only when a step points to it.
 

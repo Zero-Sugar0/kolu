@@ -63,7 +63,8 @@ After a completed call with conversation, the shared follow-up pipeline runs eve
 - The prompt is built from the business description, the may and must-not
   rules, the caller's number and the current time. The agent searches the
   knowledge base with `knowledgeSearch` before stating a policy, price, hours
-  rule, or FAQ answer.
+  rule, or FAQ answer. A stored policy note is a hint only. The agent replies
+  in the caller's language unless they ask for another language.
 - The agent can take messages (saved on the call and posted to the owner's
   preferred channel), transfer to the owner's number, and end the call.
 - The Agents tab lists saved agents and starting templates. A template fills

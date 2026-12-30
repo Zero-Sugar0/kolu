@@ -17,12 +17,21 @@ export function compactDroppedHistory(
   if (dropped.length === 0) {
     return "";
   }
-  const lines = dropped.slice(-12).map((item) => {
-    const text = item.text.replace(/\s+/g, " ").trim().slice(0, 240);
-    return `- ${item.role}: ${text}`;
-  });
+  const scored = dropped
+    .map((item, index) => {
+      const text = item.text.replace(/\s+/g, " ").trim();
+      const keep =
+        /\b(decid|approv|invoice|plan|task|open|remain|id|uuid|follow[- ]?up)\b/i.test(
+          text
+        ) || item.role === "user";
+      return { index, keep, role: item.role, text: text.slice(0, 240) };
+    })
+    .filter((item) => item.text.length > 0);
+  const preferred = scored.filter((item) => item.keep);
+  const chosen = (preferred.length > 0 ? preferred : scored).slice(-12);
+  const lines = chosen.map((item) => `- ${item.role}: ${item.text}`);
   return [
-    "Earlier conversation compacted so recent turns stay in view. Critical facts from the dropped turns:",
+    "Earlier conversation compacted so recent turns stay in view. Decisions, ids, and open work from the dropped turns:",
     ...lines,
   ].join("\n");
 }

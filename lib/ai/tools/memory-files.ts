@@ -19,7 +19,7 @@ export function createMemoryFileTools(userId: string) {
   return {
     deleteMemoryFile: tool({
       description:
-        "Delete a memory file the agent no longer needs. Only use this when the user asks or the file is clearly obsolete.",
+        "Delete a memory file. This is a deletion: ask the owner with approvalRequest and delete only after they approve. Do not delete a file because it looks obsolete.",
       execute: async ({ name }) => {
         try {
           const deleted = await deleteMemoryFile(userId, name);
@@ -97,7 +97,7 @@ export function createMemoryFileTools(userId: string) {
 
     searchMemoryFiles: tool({
       description:
-        "Search all memory files by keyword and return matching excerpts.",
+        "Search memory files by keyword and meaning, and return matching excerpts.",
       execute: async ({ query }) => {
         try {
           return { matches: await searchMemoryFiles(userId, query) };
