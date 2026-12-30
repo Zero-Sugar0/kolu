@@ -17,7 +17,9 @@ finish these items and remove them from this list.
 ## To confirm
 
 - **Retention period.** The Privacy Policy says closed accounts are purged
-  within 30 days of the request. Confirm the real purge schedule matches.
+  within 30 days of the request. The daily job waits 30 days, and live deletion
+  stays off until `ACCOUNT_PURGE_ENABLED=true`. Confirm the flag is on before
+  treating that promise as live.
 - **Governing law.** The Terms use "the place where Yed is operated". Replace
   this with a named jurisdiction and courts once the company is registered.
 - **Analytics.** The Privacy Policy says only session cookies are set and no

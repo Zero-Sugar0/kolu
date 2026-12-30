@@ -313,7 +313,7 @@ export async function getPlan({
     .select()
     .from(planStep)
     .where(and(eq(planStep.planId, planId), eq(planStep.userId, userId)))
-    .orderBy(asc(planStep.position));
+    .orderBy(asc(planStep.position), asc(planStep.id));
   return { plan: found, steps };
 }
 
@@ -433,7 +433,7 @@ export async function replanSteps({
       .select()
       .from(planStep)
       .where(and(eq(planStep.planId, planId), eq(planStep.userId, userId)))
-      .orderBy(asc(planStep.position));
+      .orderBy(asc(planStep.position), asc(planStep.id));
 
     const offset = kept.reduce((max, step) => Math.max(max, step.position), 0);
     const added = steps.length
@@ -617,7 +617,13 @@ export async function forgetMemory({
   const rows = await db
     .select({ id: businessMemory.id, key: businessMemory.key })
     .from(businessMemory)
-    .where(eq(businessMemory.userId, userId));
+    .where(
+      and(
+        eq(businessMemory.userId, userId),
+        sql`lower(regexp_replace(${businessMemory.key}, '[^a-zA-Z0-9]+', '-', 'g')) = ${wanted}`
+      )
+    )
+    .limit(20);
   const ids = rows
     .filter((row) => normalizeKey(row.key) === wanted)
     .map((row) => row.id);

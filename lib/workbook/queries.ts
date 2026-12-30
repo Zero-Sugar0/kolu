@@ -219,7 +219,7 @@ function loadSteps(userId: string, planIds: string[]) {
     .select()
     .from(planStep)
     .where(and(eq(planStep.userId, userId), inArray(planStep.planId, planIds)))
-    .orderBy(asc(planStep.position));
+    .orderBy(asc(planStep.position), asc(planStep.id));
 }
 
 async function loadMemory(

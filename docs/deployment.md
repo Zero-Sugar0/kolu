@@ -20,6 +20,7 @@ See [`.env.example`](../.env.example). A production deploy that should run the f
 - Optional worker split: `QSTASH_WORKER_BASE_URL`
 - Redis if channels are on
 - QStash token and signing keys for timers, missions, events, daily check, autopilot
+- `ACCOUNT_PURGE_ENABLED=true` only after you want the daily closed-account purge to delete data. Until then the `30 3 * * *` job is a dry run. See [payment/polar.md](payment/polar.md).
 - Feature keys for the surfaces you enable (Composio, computer, Recall, Twilio, Polar, channels)
 
 Decisions use the same gateway key as chat. They are on by default.

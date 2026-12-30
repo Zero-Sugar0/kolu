@@ -63,7 +63,13 @@ async function leadForPhone(userId: string, phone: string) {
       profile: autopilotLead.profile,
     })
     .from(autopilotLead)
-    .where(eq(autopilotLead.userId, userId));
+    .where(
+      and(
+        eq(autopilotLead.userId, userId),
+        sql`${autopilotLead.profile}::text LIKE ${`%${phone}%`}`
+      )
+    )
+    .limit(20);
   const matches = rows.filter((row) => {
     const email = normalizeEmail(row.email);
     return Boolean(email) && phonesFromLeadProfile(row.profile).includes(phone);

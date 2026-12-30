@@ -265,7 +265,10 @@ export const plan = pgTable(
       .notNull()
       .references(() => user.id),
   },
-  (table) => [index("Plan_userId_idx").on(table.userId)]
+  (table) => [
+    index("Plan_userId_idx").on(table.userId),
+    index("Plan_userId_updatedAt_idx").on(table.userId, table.updatedAt),
+  ]
 );
 
 export type Plan = InferSelectModel<typeof plan>;
@@ -290,7 +293,11 @@ export const planStep = pgTable(
       .notNull()
       .references(() => user.id),
   },
-  (table) => [index("PlanStep_planId_idx").on(table.planId)]
+  (table) => [
+    index("PlanStep_planId_idx").on(table.planId),
+    index("PlanStep_userId_idx").on(table.userId),
+    index("PlanStep_planId_position_idx").on(table.planId, table.position),
+  ]
 );
 
 export type PlanStep = InferSelectModel<typeof planStep>;
@@ -324,6 +331,9 @@ export const task = pgTable(
   },
   (table) => [
     index("Task_userId_status_idx").on(table.userId, table.status),
+    index("Task_userId_dueAt_idx").on(table.userId, table.dueAt),
+    index("Task_planId_idx").on(table.planId),
+    index("Task_userId_updatedAt_idx").on(table.userId, table.updatedAt),
     uniqueIndex("Task_userId_idempotencyKey_idx").on(
       table.userId,
       table.idempotencyKey
@@ -932,6 +942,10 @@ export const composioTriggerEvent = pgTable(
       table.status,
       table.updatedAt
     ),
+    index("ComposioTriggerEvent_userId_createdAt_idx").on(
+      table.userId,
+      table.createdAt
+    ),
   ]
 );
 
@@ -1517,7 +1531,13 @@ export const knowledgeEntry = pgTable(
       .notNull()
       .references(() => user.id),
   },
-  (table) => [index("KnowledgeEntry_userId_idx").on(table.userId)]
+  (table) => [
+    index("KnowledgeEntry_userId_idx").on(table.userId),
+    index("KnowledgeEntry_userId_updatedAt_idx").on(
+      table.userId,
+      table.updatedAt
+    ),
+  ]
 );
 
 export type KnowledgeEntry = InferSelectModel<typeof knowledgeEntry>;
@@ -1800,7 +1820,13 @@ export const interactionFollowup = pgTable(
       .notNull()
       .references(() => user.id),
   },
-  (table) => [index("InteractionFollowup_userId_idx").on(table.userId)]
+  (table) => [
+    index("InteractionFollowup_userId_idx").on(table.userId),
+    index("InteractionFollowup_userId_createdAt_idx").on(
+      table.userId,
+      table.createdAt
+    ),
+  ]
 );
 
 // One commitment extracted from a meeting or call. Phase 2 and 3 read this
@@ -2146,7 +2172,10 @@ export const autopilotTouch = pgTable(
       .notNull()
       .references(() => user.id, { onDelete: "cascade" }),
   },
-  (table) => [index("AutopilotTouch_leadId_idx").on(table.leadId)]
+  (table) => [
+    index("AutopilotTouch_leadId_idx").on(table.leadId),
+    index("AutopilotTouch_userId_idx").on(table.userId),
+  ]
 );
 
 // A document a department specialist wrote for the owner: a report, a draft, or a table.

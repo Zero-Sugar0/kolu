@@ -27,8 +27,26 @@ export async function searchBusinessMemoryHybrid(
       kind: businessMemory.kind,
     })
     .from(businessMemory)
-    .where(eq(businessMemory.userId, userId))
-    .limit(200);
+    .where(
+      and(
+        eq(businessMemory.userId, userId),
+        sql`(${businessMemory.key} ILIKE ${`%${query}%`} OR ${businessMemory.content} ILIKE ${`%${query}%`})`
+      )
+    )
+    .limit(Math.max(limit * 4, 20));
+  if (rows.length === 0) {
+    const recent = await db
+      .select({
+        content: businessMemory.content,
+        id: businessMemory.id,
+        key: businessMemory.key,
+        kind: businessMemory.kind,
+      })
+      .from(businessMemory)
+      .where(eq(businessMemory.userId, userId))
+      .limit(Math.max(limit * 4, 20));
+    rows.push(...recent);
+  }
   const embedding = await embedOne(query);
   let vectorById = new Map<string, number>();
   if (embedding) {
@@ -70,7 +88,21 @@ export async function searchKnowledgeHybrid(
   const rows = await db
     .select()
     .from(knowledgeEntry)
-    .where(eq(knowledgeEntry.userId, userId));
+    .where(
+      and(
+        eq(knowledgeEntry.userId, userId),
+        sql`(${knowledgeEntry.title} ILIKE ${`%${query}%`} OR ${knowledgeEntry.content} ILIKE ${`%${query}%`})`
+      )
+    )
+    .limit(Math.max(limit * 4, 20));
+  if (rows.length === 0) {
+    const recent = await db
+      .select()
+      .from(knowledgeEntry)
+      .where(eq(knowledgeEntry.userId, userId))
+      .limit(Math.max(limit * 4, 20));
+    rows.push(...recent);
+  }
   const embedding = await embedOne(query);
   let vectorById = new Map<string, number>();
   if (embedding) {
@@ -86,7 +118,11 @@ export async function searchKnowledgeHybrid(
             eq(knowledgeEntry.userId, userId),
             isNotNull(knowledgeEntry.embedding)
           )
-        );
+        )
+        .orderBy(
+          sql`${knowledgeEntry.embedding} <=> ${vectorLiteral(embedding)}::vector`
+        )
+        .limit(Math.max(limit * 4, 20));
       vectorById = new Map(
         ranked.map((row) => [row.id, Number(row.score) || 0])
       );

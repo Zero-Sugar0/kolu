@@ -11,7 +11,7 @@ import {
   validateKnowledge,
 } from "@/lib/knowledge/rules";
 
-export function listKnowledge(userId: string) {
+export function listKnowledge(userId: string, limit = 100) {
   return db
     .select({
       content: knowledgeEntry.content,
@@ -25,7 +25,8 @@ export function listKnowledge(userId: string) {
     })
     .from(knowledgeEntry)
     .where(eq(knowledgeEntry.userId, userId))
-    .orderBy(desc(knowledgeEntry.updatedAt));
+    .orderBy(desc(knowledgeEntry.updatedAt))
+    .limit(limit);
 }
 
 export async function getKnowledge(userId: string, id: string) {

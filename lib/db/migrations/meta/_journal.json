@@ -652,6 +652,13 @@
       "when": 1798605600000,
       "tag": "0092_chat_active_turn",
       "breakpoints": true
+    },
+    {
+      "idx": 93,
+      "version": "7",
+      "when": 1798606000000,
+      "tag": "0093_workbook_scale_indexes",
+      "breakpoints": true
     }
   ]
 }

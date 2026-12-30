@@ -66,7 +66,7 @@ jobs:
       - run: pnpm test:billing
       - run: pnpm test:artifacts
       - name: Database tests
-        run: pnpm exec tsx --conditions=react-server --test lib/missions/durability.test.ts lib/missions/reliability.test.ts lib/missions/store.test.ts lib/billing/credits.test.ts lib/autopilot/cycle.e2e.test.ts lib/autopilot/store.test.ts lib/autopilot/owner-routes.test.ts lib/workbook/store.test.ts lib/workbook/queries.test.ts
+        run: pnpm exec tsx --conditions=react-server --test lib/missions/durability.test.ts lib/missions/reliability.test.ts lib/missions/store.test.ts lib/billing/credits.test.ts lib/autopilot/cycle.e2e.test.ts lib/autopilot/store.test.ts lib/autopilot/owner-routes.test.ts lib/workbook/store.test.ts lib/workbook/queries.test.ts lib/account/purge.test.ts lib/account/export.test.ts
       - run: pnpm test:voice
       - run: pnpm test:apps
       - run: pnpm test:followups

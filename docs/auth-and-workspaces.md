@@ -6,7 +6,7 @@ NextAuth v5 lives in [`app/(auth)/auth.ts`](<../app/(auth)/auth.ts>). Routes: `/
 
 - `AUTH_SECRET` is required.
 - Email/password accounts must verify email before sign-in.
-- `deletionRequestedAt` blocks login.
+- `deletionRequestedAt` blocks login. The daily purge does not delete the account until `ACCOUNT_PURGE_ENABLED=true`. See [payment/polar.md](payment/polar.md).
 - Confirmation, reset, and invite mail use Resend when `RESEND_API_KEY` is set. `EMAIL_FROM` must be on a verified domain. Outside production, missing Resend writes the message to the server log.
 - Links use `APP_URL`, then `PUBLIC_API_BASE_URL`, then the Vercel URL. See [`lib/auth/app-url.ts`](../lib/auth/app-url.ts).
 

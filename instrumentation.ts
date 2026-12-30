@@ -35,6 +35,8 @@ export async function register() {
   await ensureRecipeTickFromEnv();
   const { ensureMemoryMaintainFromEnv } = await import("@/lib/memory/schedule");
   await ensureMemoryMaintainFromEnv();
+  const { ensureAccountPurgeFromEnv } = await import("@/lib/account/schedule");
+  await ensureAccountPurgeFromEnv();
   const { retargetTimerCallbackSchedules } = await import(
     "@/lib/timers/service"
   );
