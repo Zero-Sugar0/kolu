@@ -69,10 +69,12 @@ type PlanView = {
 };
 
 type MemoryView = {
+  autoSaved?: boolean;
   content: string;
   id: string;
   kind: "company" | "preference" | "project" | "fact";
   key: string;
+  source?: string | null;
   updatedAt: string;
 };
 
@@ -409,6 +411,9 @@ function MemoryCard({ item }: { item: MemoryView }) {
         </Markdown>
         <p className="mt-2 text-xs text-muted-foreground">
           Updated {formatDate(item.updatedAt)}
+          {item.autoSaved
+            ? ` · Saved automatically${item.source ? ` from ${item.source}` : ""}`
+            : ""}
         </p>
       </div>
       <button

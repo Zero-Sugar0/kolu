@@ -33,7 +33,15 @@ export async function getWorkbookData(userId: string) {
       .orderBy(desc(plan.updatedAt))
       .limit(100),
     db
-      .select()
+      .select({
+        autoSaved: businessMemory.autoSaved,
+        content: businessMemory.content,
+        id: businessMemory.id,
+        key: businessMemory.key,
+        kind: businessMemory.kind,
+        source: businessMemory.source,
+        updatedAt: businessMemory.updatedAt,
+      })
       .from(businessMemory)
       .where(
         and(

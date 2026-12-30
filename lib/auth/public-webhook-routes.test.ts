@@ -13,6 +13,7 @@ describe("public webhook routes", () => {
     assert.equal(isPublicWebhookRoute("/api/agent/daily-check"), true);
     assert.equal(isPublicWebhookRoute("/api/missions/watchdog"), true);
     assert.equal(isPublicWebhookRoute("/api/agent/followup"), true);
+    assert.equal(isPublicWebhookRoute("/api/agent/memory-maintain"), true);
   });
 
   it("still requires a session for ordinary app APIs", () => {

@@ -9,6 +9,7 @@ export const QSTASH_WORKER_PATHS = [
   "/api/agent/callback",
   "/api/agent/daily-check",
   "/api/agent/followup",
+  "/api/agent/memory-maintain",
   "/api/agent/recipes-tick",
   "/api/forge/poll",
   "/api/missions/watchdog",

@@ -113,6 +113,12 @@ export async function writeMemoryFile({
       target: [agentMemoryFile.userId, agentMemoryFile.name],
     })
     .returning();
+  const { indexMemoryFile } = await import("@/lib/memory/index-write");
+  await indexMemoryFile({
+    content: saved.content,
+    fileId: saved.id,
+    userId,
+  }).catch(() => undefined);
   return saved;
 }
 
@@ -140,6 +146,43 @@ export async function searchMemoryFiles(
   const term = query.trim();
   if (!term) {
     return [];
+  }
+  try {
+    const { searchMemoryFilesHybrid } = await import("@/lib/memory/search");
+    const chunks = await searchMemoryFilesHybrid(userId, term);
+    if (chunks.length > 0) {
+      const byId = new Map(
+        (
+          await db
+            .select()
+            .from(agentMemoryFile)
+            .where(eq(agentMemoryFile.userId, userId))
+        ).map((file) => [file.id, file])
+      );
+      const seen = new Set<string>();
+      const matches: Array<{
+        description: string;
+        excerpt: string;
+        name: string;
+      }> = [];
+      for (const chunk of chunks) {
+        const file = byId.get(chunk.fileId);
+        if (!file || seen.has(file.name)) {
+          continue;
+        }
+        seen.add(file.name);
+        matches.push({
+          description: file.description,
+          excerpt: chunk.content.slice(0, 320),
+          name: file.name,
+        });
+      }
+      if (matches.length > 0) {
+        return matches;
+      }
+    }
+  } catch {
+    // Keyword search below still runs when embeddings are missing.
   }
   const pattern = `%${escapeLike(term)}%`;
   const rows = await db

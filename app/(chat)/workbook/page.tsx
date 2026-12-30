@@ -95,10 +95,12 @@ export default async function Page({
         updatedAt: entry.updatedAt.toISOString(),
       }))}
       memory={data.memory.map((item) => ({
+        autoSaved: item.autoSaved,
         content: item.content,
         id: item.id,
         key: item.key,
         kind: item.kind,
+        source: item.source,
         updatedAt: item.updatedAt.toISOString(),
       }))}
       plans={data.plans.map((item) => ({
