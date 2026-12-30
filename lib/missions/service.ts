@@ -4,7 +4,7 @@ import { randomUUID } from "node:crypto";
 import type { ToolSet } from "ai";
 import { getAppsAgentTools } from "@/lib/ai/tools/apps";
 import { entitledPlanFor } from "@/lib/billing/subscriptions";
-import { createTask } from "@/lib/business/store";
+import { createTask, getUserTimeZone } from "@/lib/business/store";
 import type { MissionApproval } from "@/lib/db/schema";
 import { applyKnowledgeProposal } from "@/lib/knowledge/store";
 import { nativeMissionTools } from "@/lib/missions/native-tools";
@@ -371,7 +371,10 @@ async function carryOutApprovedCall(row: MissionApproval): Promise<{
   // from here with the same tools the agent would have used.
   const tools: ToolSet = {
     ...(await getAppsAgentTools(row.userId)),
-    ...nativeMissionTools(row.userId, "UTC"),
+    ...nativeMissionTools(
+      row.userId,
+      (await getUserTimeZone(row.userId)) ?? "UTC"
+    ),
   };
   const tool = tools[payload.toolName];
   if (!tool?.execute) {

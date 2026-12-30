@@ -496,6 +496,7 @@ export async function claimLease(
       and(
         eq(autopilot.id, autopilotId),
         eq(autopilot.userId, userId),
+        eq(autopilot.status, "active"),
         or(isNull(autopilot.leaseUntil), lt(autopilot.leaseUntil, now))
       )
     )

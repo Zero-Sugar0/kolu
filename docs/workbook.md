@@ -17,6 +17,8 @@ Every route is scoped to the signed-in owner.
 
 Task cards show description, assignee, and the linked plan. Archive marks a task cancelled or a plan archived. It does not remove the row.
 
+Each tab loads only its own rows. Lists are paged on the server, and search covers tasks, plans, memory, knowledge, and events. Open tasks and future events stay reachable by paging or search. Failed activity events can be retried from the Activity tab.
+
 A missing autopilot or lead returns 404. The Autopilot tab shows that error.
 
 Knowledge proposals have no mission id. Missions and the dashboard send those items to `/workbook?tab=knowledge`. The mission link is hidden when `missionId` is null.

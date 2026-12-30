@@ -30,7 +30,7 @@ import { getConnectedToolkitSlugs } from "@/lib/apps";
 import { entitledPlanFor } from "@/lib/billing/subscriptions";
 import { ensureDefaultMemoryFiles } from "@/lib/business/memory-files";
 import { MEMORY_POLICY } from "@/lib/business/memory-policy";
-import { listTasks } from "@/lib/business/store";
+import { listTasks, openTaskCounts } from "@/lib/business/store";
 import { collectAttention, weeklyCallCounts } from "@/lib/dashboard/attention";
 import { weekKey } from "@/lib/dashboard/trend-rules";
 import { db } from "@/lib/db/queries";
@@ -224,10 +224,11 @@ async function weeklySummary(userId: string, now: Date, timeZone: string) {
     return;
   }
   const { current, previous } = await weeklyCallCounts(userId, now);
-  const [open, pending] = await Promise.all([
-    listTasks({ limit: 200, userId }),
+  const [openCounts, pending] = await Promise.all([
+    openTaskCounts(userId, now),
     listPendingApprovals(userId),
   ]);
+  const open = openCounts.reduce((sum, row) => sum + row.total, 0);
   const trend =
     current === previous
       ? "the same as the week before"
@@ -235,7 +236,7 @@ async function weeklySummary(userId: string, now: Date, timeZone: string) {
         ? `up from ${previous} the week before`
         : `down from ${previous} the week before`;
   await notifyOwnerNow({
-    text: `Week in review: ${current} calls, ${trend}. ${open.length} open tasks. ${pending.length} approvals waiting for you.`,
+    text: `Week in review: ${current} calls, ${trend}. ${open} open tasks. ${pending.length} approvals waiting for you.`,
     userId,
   });
   await markSurfaced(userId, [key], now);

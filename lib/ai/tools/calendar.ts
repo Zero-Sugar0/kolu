@@ -1,5 +1,6 @@
 import { tool } from "ai";
 import { z } from "zod";
+import { parseOwnerDateTime } from "@/lib/business/parse-when";
 import {
   CalendarError,
   cancelEvent,
@@ -23,45 +24,14 @@ function parseDate(
     return { date: fallback, note: null };
   }
   const trimmed = value.trim();
-  if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) {
-    const local = new Date(`${trimmed}T00:00:00`);
-    const offset = zoneOffsetMinutes(local, timeZone);
-    const utc = new Date(local.getTime() - offset * 60_000);
-    return { date: utc, note: null };
+  const parsed = parseOwnerDateTime(trimmed, timeZone);
+  if (parsed) {
+    return { date: parsed, note: null };
   }
-  const parsed = new Date(trimmed);
-  if (Number.isNaN(parsed.getTime())) {
-    return {
-      date: fallback,
-      note: `Could not read "${value}" as a date, so the default range was used.`,
-    };
-  }
-  return { date: parsed, note: null };
-}
-
-// Minutes the zone is ahead of UTC at a given moment.
-function zoneOffsetMinutes(date: Date, timeZone: string) {
-  const parts = new Intl.DateTimeFormat("en-US", {
-    day: "numeric",
-    hour: "numeric",
-    hour12: false,
-    minute: "numeric",
-    month: "numeric",
-    second: "numeric",
-    timeZone,
-    year: "numeric",
-  }).formatToParts(date);
-  const get = (type: string) =>
-    Number(parts.find((part) => part.type === type)?.value ?? 0);
-  const asUtc = Date.UTC(
-    get("year"),
-    get("month") - 1,
-    get("day"),
-    get("hour") % 24,
-    get("minute"),
-    get("second")
-  );
-  return Math.round((asUtc - date.getTime()) / 60_000);
+  return {
+    date: fallback,
+    note: `Could not read "${value}" as a date, so the default range was used.`,
+  };
 }
 
 function errorMessage(error: unknown) {
@@ -103,9 +73,12 @@ export function createCalendarTools(
         "Add an event to your calendar, for a planned activity such as a call, a delivery, a deadline or a meeting. Give startsAt as an ISO 8601 date-time with its UTC offset. To set a reminder, pass remindBeforeMinutes (0 means at the start time) or remindAt. Reminders can be set for any future time. Use calendarList first to avoid duplicates.",
       execute: async (input) => {
         try {
-          const startsAt = new Date(input.startsAt);
+          const startsAt = parseOwnerDateTime(input.startsAt, timeZone);
+          if (!startsAt) {
+            return { error: `"${input.startsAt}" is not a valid date-time.` };
+          }
           let remindAt: Date | null = input.remindAt
-            ? new Date(input.remindAt)
+            ? parseOwnerDateTime(input.remindAt, timeZone)
             : null;
           if (!remindAt && input.remindBeforeMinutes !== undefined) {
             remindAt = new Date(
@@ -196,8 +169,10 @@ export function createCalendarTools(
                   ? undefined
                   : remindAt === null
                     ? null
-                    : new Date(remindAt),
-              startsAt: startsAt ? new Date(startsAt) : undefined,
+                    : parseOwnerDateTime(remindAt, timeZone),
+              startsAt: startsAt
+                ? (parseOwnerDateTime(startsAt, timeZone) ?? undefined)
+                : undefined,
               title,
             },
             timeZone,

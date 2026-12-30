@@ -50,7 +50,13 @@ function StepIcon({ status }: { status: string }) {
   );
 }
 
-export function PlansList({ plans }: { plans: PlanView[] }) {
+export function PlansList({
+  plans,
+  query = "",
+}: {
+  plans: PlanView[];
+  query?: string;
+}) {
   const router = useRouter();
   const [objective, setObjective] = useState("");
   const [steps, setSteps] = useState("");
@@ -173,7 +179,9 @@ export function PlansList({ plans }: { plans: PlanView[] }) {
 
       {plans.length === 0 ? (
         <div className="rounded-xl border border-dashed border-border p-5 text-sm text-muted-foreground">
-          No plans yet. Add one here, or ask Yed to plan a multi-step goal.
+          {query
+            ? "No plans match that search."
+            : "No plans yet. Add one here, or ask Yed to plan a multi-step goal."}
         </div>
       ) : (
         <div className="grid min-w-0 gap-3 lg:grid-cols-2">

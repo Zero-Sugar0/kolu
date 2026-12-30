@@ -22,6 +22,7 @@ import { createBusinessTools } from "@/lib/ai/tools/business";
 import { createMemoryFileTools } from "@/lib/ai/tools/memory-files";
 import { skillTools } from "@/lib/ai/tools/skill-tools";
 import { entitledPlanFor } from "@/lib/billing/subscriptions";
+import { getUserTimeZone } from "@/lib/business/store";
 import { armCalendarReminder } from "@/lib/calendar/service";
 import { postToOwnerChannel } from "@/lib/channels/owner-notify";
 import { saveMessages } from "@/lib/db/queries";
@@ -57,7 +58,10 @@ async function runCheck(timer: AgentTimer): Promise<string> {
   }
   const raw = withToolFinder({
     ...skillTools,
-    ...createBusinessTools(timer.userId),
+    ...createBusinessTools(
+      timer.userId,
+      (await getUserTimeZone(timer.userId)) ?? undefined
+    ),
     ...createMemoryFileTools(timer.userId),
     ...externalAgentTools(timer.userId),
     ...(await getAppsAgentTools(timer.userId)),

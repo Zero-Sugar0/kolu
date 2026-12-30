@@ -191,6 +191,12 @@ async function runCycle(options: CycleOptions) {
   if (!status) {
     return { ran: false as const, why: "No autopilot has that id." };
   }
+  if (status.status !== "active") {
+    return {
+      ran: false as const,
+      why: "This autopilot is not active.",
+    };
+  }
   const budget = budgetDecision({
     budgetCents: status.budgetCents,
     spentCents: status.spentCents,

@@ -35,9 +35,11 @@ export type KnowledgeProposal = {
 export function KnowledgePanel({
   entries,
   proposals,
+  query = "",
 }: {
   entries: KnowledgeRow[];
   proposals: KnowledgeProposal[];
+  query?: string;
 }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
@@ -325,7 +327,9 @@ export function KnowledgePanel({
       <section className="flex flex-col gap-3">
         {entries.length === 0 ? (
           <p className="text-muted-foreground text-sm">
-            No entries yet. Add the answers Yed should give about your business.
+            {query
+              ? "No answers match that search."
+              : "No entries yet. Add the answers Yed should give about your business."}
           </p>
         ) : null}
         {entries.map((entry) => (

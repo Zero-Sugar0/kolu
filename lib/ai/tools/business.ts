@@ -7,6 +7,7 @@ import {
   getPlan,
   getUserTimeZone,
   listMemory,
+  listPlans,
   listTasks,
   replanSteps,
   saveMemory,
@@ -265,6 +266,23 @@ export function createBusinessTools(userId: string, userTimeZone?: string) {
       }),
     }),
 
+    listPlans: tool({
+      description:
+        "List plans with id, objective, status, and a step summary. Use this before creating a plan, so existing work is resumed instead of duplicated.",
+      execute: async (input) => {
+        const plans = await listPlans({
+          limit: input.limit,
+          status: input.status,
+          userId,
+        });
+        return { count: plans.length, plans };
+      },
+      inputSchema: z.object({
+        limit: z.number().int().min(1).max(100).optional(),
+        status: z.enum(["active", "completed", "archived"]).optional(),
+      }),
+    }),
+
     listTasks: tool({
       description:
         "List open tasks, most urgent first (urgent, high, medium, low), then by due date. Filter by priority or status. Set overdueOnly to find tasks past their due date, oldest first.",
@@ -391,6 +409,7 @@ const BUSINESS_TOOL_NAMES = [
   "listTasks",
   "createPlan",
   "getPlan",
+  "listPlans",
   "updatePlanStep",
   "replanSteps",
   "saveMemory",

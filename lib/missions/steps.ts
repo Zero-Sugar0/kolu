@@ -7,6 +7,7 @@ import {
   reserveCredits,
   stepCreditsFor,
 } from "@/lib/billing/credits";
+import { getUserTimeZone } from "@/lib/business/store";
 import { isHarmlessApproval } from "@/lib/missions/approval-copy";
 import {
   approvalDecisionEventSummary,
@@ -502,7 +503,9 @@ export async function executeApprovedActionStep(approvalId: string) {
     ...(await getAppsAgentTools(mission.userId)),
     ...nativeMissionTools(
       mission.userId,
-      rules.quietHours?.timeZone ?? "UTC",
+      rules.quietHours?.timeZone ??
+        (await getUserTimeZone(mission.userId)) ??
+        "UTC",
       mission.id
     ),
   };

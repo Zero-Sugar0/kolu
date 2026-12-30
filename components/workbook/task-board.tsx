@@ -57,9 +57,11 @@ function toLocalInput(value: string | null) {
 
 export function TasksBoard({
   plans,
+  query = "",
   tasks,
 }: {
   plans: { id: string; objective: string; status?: string }[];
+  query?: string;
   tasks: TaskView[];
 }) {
   const router = useRouter();
@@ -215,7 +217,9 @@ export function TasksBoard({
 
       {tasks.length === 0 ? (
         <div className="rounded-xl border border-dashed border-border p-5 text-sm text-muted-foreground">
-          No tasks yet. Add one here, or ask Yed to add one as it works.
+          {query
+            ? "No tasks match that search."
+            : "No tasks yet. Add one here, or ask Yed to add one as it works."}
         </div>
       ) : (
         <div className="grid min-w-0 gap-3 sm:grid-cols-2 xl:grid-cols-4">

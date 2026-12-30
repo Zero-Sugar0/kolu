@@ -153,7 +153,13 @@ function Empty({ text }: { text: string }) {
 const MEMORY_PAGE_SIZE = 8;
 const MEMORY_KINDS = ["company", "project", "preference", "fact"] as const;
 
-function MemoryList({ memory }: { memory: MemoryView[] }) {
+function MemoryList({
+  memory,
+  query = "",
+}: {
+  memory: MemoryView[];
+  query?: string;
+}) {
   const [page, setPage] = useState(1);
   // Grouped by kind first, then paged, so a page holds whole runs of one kind.
   const ordered = MEMORY_KINDS.flatMap((kind) =>
@@ -161,7 +167,13 @@ function MemoryList({ memory }: { memory: MemoryView[] }) {
   );
   if (ordered.length === 0) {
     return (
-      <Empty text="Nothing saved yet. Facts, preferences and company details Yed remembers show here." />
+      <Empty
+        text={
+          query
+            ? "No memory matches that search."
+            : "Nothing saved yet. Facts, preferences and company details Yed remembers show here."
+        }
+      />
     );
   }
   const { current, items, pageCount } = pageOf(ordered, page, MEMORY_PAGE_SIZE);
@@ -362,7 +374,39 @@ function MemoryCard({ item }: { item: MemoryView }) {
   );
 }
 
-function ActivityList({ activity }: { activity: ActivityView[] }) {
+function WorkbookSearch({
+  activeTab,
+  query,
+}: {
+  activeTab: WorkbookTab;
+  query: string;
+}) {
+  return (
+    <form action="/workbook" className="flex min-w-0 gap-2" method="get">
+      <input name="tab" type="hidden" value={activeTab} />
+      <input
+        aria-label="Search this tab"
+        className="h-9 min-w-0 flex-1 rounded-md border border-input bg-background px-3 text-sm"
+        defaultValue={query}
+        name="q"
+        placeholder="Search"
+        type="search"
+      />
+      <Button size="sm" type="submit">
+        Search
+      </Button>
+    </form>
+  );
+}
+
+function ActivityList({
+  activity,
+  query = "",
+}: {
+  activity: ActivityView[];
+  query?: string;
+}) {
+  const router = useRouter();
   const [page, setPage] = useState(0);
   const pageCount = Math.ceil(activity.length / ACTIVITY_PAGE_SIZE);
   const goToPreviousPage = useCallback(
@@ -375,7 +419,13 @@ function ActivityList({ activity }: { activity: ActivityView[] }) {
   );
   if (activity.length === 0) {
     return (
-      <Empty text="No activity yet. Events from connected apps and their results show here." />
+      <Empty
+        text={
+          query
+            ? "No activity matches that search."
+            : "No activity yet. Events from connected apps and their results show here."
+        }
+      />
     );
   }
   const currentPage = Math.min(page, pageCount - 1);
@@ -403,14 +453,39 @@ function ActivityList({ activity }: { activity: ActivityView[] }) {
                 <Markdown className="mt-2">{event.result}</Markdown>
               ) : null}
             </div>
-            {event.chatId ? (
-              <Link
-                className="shrink-0 text-sm text-primary underline-offset-4 hover:underline"
-                href={`/chat/${event.chatId}`}
-              >
-                Open chat
-              </Link>
-            ) : null}
+            <div className="flex shrink-0 flex-col items-end gap-2">
+              {event.chatId ? (
+                <Link
+                  className="text-sm text-primary underline-offset-4 hover:underline"
+                  href={`/chat/${event.chatId}`}
+                >
+                  Open chat
+                </Link>
+              ) : null}
+              {event.status === "failed" ? (
+                <Button
+                  onClick={async () => {
+                    const response = await fetch(
+                      `/api/workbook/activity/${event.id}/retry`,
+                      { method: "POST" }
+                    );
+                    if (!response.ok) {
+                      toast({
+                        description: "That event could not be retried.",
+                        type: "error",
+                      });
+                      return;
+                    }
+                    router.refresh();
+                  }}
+                  size="sm"
+                  type="button"
+                  variant="outline"
+                >
+                  Retry
+                </Button>
+              ) : null}
+            </div>
           </div>
         ))}
       </div>
@@ -455,6 +530,9 @@ export function WorkbookView({
   memoryFiles = [],
   plans,
   proposals = [],
+  page = 1,
+  pageCount = 1,
+  query = "",
   reminders = [],
   tasks,
 }: {
@@ -466,8 +544,11 @@ export function WorkbookView({
   knowledge?: KnowledgeRow[];
   memory: MemoryView[];
   memoryFiles?: MemoryFileSummaryView[];
+  page?: number;
+  pageCount?: number;
   plans: PlanView[];
   proposals?: KnowledgeProposal[];
+  query?: string;
   reminders?: ReminderView[];
   tasks: TaskView[];
 }) {
@@ -518,6 +599,9 @@ export function WorkbookView({
           );
         })}
       </nav>
+      {activeTab === "followups" || activeTab === "autopilot" ? null : (
+        <WorkbookSearch activeTab={activeTab} query={query} />
+      )}
       <section>
         {activeTab === "followups" && followups ? (
           <FollowupsTab data={followups} />
@@ -534,6 +618,7 @@ export function WorkbookView({
                 objective: plan.objective,
                 status: plan.status,
               }))}
+              query={query}
               tasks={tasks}
             />
           </>
@@ -544,7 +629,7 @@ export function WorkbookView({
               text="Goals Yed is working through, step by step."
               title="Plans"
             />
-            <PlansList plans={plans} />
+            <PlansList plans={plans} query={query} />
           </>
         ) : null}
         {activeTab === "calendar" ? (
@@ -564,7 +649,7 @@ export function WorkbookView({
             />
             <MemoryFilesPanel files={memoryFiles} />
             <h2 className="font-medium text-lg">Facts</h2>
-            <MemoryList memory={memory} />
+            <MemoryList memory={memory} query={query} />
           </>
         ) : null}
         {activeTab === "autopilot" ? (
@@ -582,7 +667,11 @@ export function WorkbookView({
               text="The answers Yed gives about your business. Yed can propose changes, and they wait here for your approval."
               title="Answers"
             />
-            <KnowledgePanel entries={knowledge} proposals={proposals} />
+            <KnowledgePanel
+              entries={knowledge}
+              proposals={proposals}
+              query={query}
+            />
           </>
         ) : null}
         {activeTab === "activity" ? (
@@ -591,8 +680,38 @@ export function WorkbookView({
               text="Events Yed handled on its own, and where it reported them."
               title="Activity"
             />
-            <ActivityList activity={activity} />
+            <ActivityList activity={activity} query={query} />
           </>
+        ) : null}
+        {pageCount > 1 ? (
+          <nav
+            aria-label="Workbook pages"
+            className="mt-4 flex items-center justify-between gap-3"
+          >
+            {page > 1 ? (
+              <Link
+                className="text-sm text-primary underline-offset-4 hover:underline"
+                href={`/workbook?tab=${activeTab}&page=${page - 1}${query ? `&q=${encodeURIComponent(query)}` : ""}`}
+              >
+                Previous
+              </Link>
+            ) : (
+              <span />
+            )}
+            <p className="text-xs text-muted-foreground">
+              Page {page} of {pageCount}
+            </p>
+            {page < pageCount ? (
+              <Link
+                className="text-sm text-primary underline-offset-4 hover:underline"
+                href={`/workbook?tab=${activeTab}&page=${page + 1}${query ? `&q=${encodeURIComponent(query)}` : ""}`}
+              >
+                Next
+              </Link>
+            ) : (
+              <span />
+            )}
+          </nav>
         ) : null}
       </section>
     </div>

@@ -195,6 +195,69 @@ export function listTasks({
     .limit(Math.min(limit, 200));
 }
 
+export async function listPlans({
+  userId,
+  status,
+  limit = 50,
+}: {
+  userId: string;
+  status?: Plan["status"];
+  limit?: number;
+}): Promise<
+  {
+    id: string;
+    objective: string;
+    status: Plan["status"];
+    stepsDone: number;
+    stepsTotal: number;
+  }[]
+> {
+  const conditions = [eq(plan.userId, userId)];
+  if (status) {
+    conditions.push(eq(plan.status, status));
+  }
+  const rows = await db
+    .select({
+      id: plan.id,
+      objective: plan.objective,
+      status: plan.status,
+    })
+    .from(plan)
+    .where(and(...conditions))
+    .orderBy(asc(plan.createdAt))
+    .limit(Math.min(limit, 100));
+  if (rows.length === 0) {
+    return [];
+  }
+  const steps = await db
+    .select({
+      planId: planStep.planId,
+      status: planStep.status,
+    })
+    .from(planStep)
+    .where(
+      and(
+        eq(planStep.userId, userId),
+        inArray(
+          planStep.planId,
+          rows.map((row) => row.id)
+        )
+      )
+    );
+  return rows.map((row) => {
+    const own = steps.filter((step) => step.planId === row.id);
+    return {
+      id: row.id,
+      objective: row.objective,
+      status: row.status,
+      stepsDone: own.filter(
+        (step) => step.status === "done" || step.status === "skipped"
+      ).length,
+      stepsTotal: own.length,
+    };
+  });
+}
+
 export function createPlan({
   userId,
   objective,
@@ -282,16 +345,23 @@ export function updatePlanStep({
       .where(
         and(eq(planStep.planId, updated.planId), eq(planStep.userId, userId))
       );
-    await tx
-      .update(plan)
-      .set({
-        status:
-          summary.total > 0 && summary.unfinished === 0
-            ? "completed"
-            : "active",
-        updatedAt: new Date(),
-      })
-      .where(and(eq(plan.id, updated.planId), eq(plan.userId, userId)));
+    const [current] = await tx
+      .select({ status: plan.status })
+      .from(plan)
+      .where(and(eq(plan.id, updated.planId), eq(plan.userId, userId)))
+      .limit(1);
+    if (current?.status !== "archived") {
+      await tx
+        .update(plan)
+        .set({
+          status:
+            summary.total > 0 && summary.unfinished === 0
+              ? "completed"
+              : "active",
+          updatedAt: new Date(),
+        })
+        .where(and(eq(plan.id, updated.planId), eq(plan.userId, userId)));
+    }
     return updated;
   });
 }

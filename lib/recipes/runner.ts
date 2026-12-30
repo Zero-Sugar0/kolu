@@ -17,6 +17,7 @@ import { skillTools } from "@/lib/ai/tools/skill-tools";
 import { entitledPlanFor } from "@/lib/billing/subscriptions";
 import { ensureDefaultMemoryFiles } from "@/lib/business/memory-files";
 import { MEMORY_POLICY } from "@/lib/business/memory-policy";
+import { getUserTimeZone } from "@/lib/business/store";
 import { withRoutedSkill } from "@/lib/decisions/skill-router";
 import { nativeMissionTools } from "@/lib/missions/native-tools";
 import { gateBackgroundTools } from "@/lib/policy/gate";
@@ -44,7 +45,7 @@ export async function recipeTools(
   userRequest?: string | null
 ): Promise<ToolSet> {
   const tools: ToolSet = withToolFinder({
-    ...nativeMissionTools(userId, "UTC"),
+    ...nativeMissionTools(userId, (await getUserTimeZone(userId)) ?? "UTC"),
     ...(await getAppsAgentTools(userId)),
     ...skillTools,
   });

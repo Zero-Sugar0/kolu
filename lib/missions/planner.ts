@@ -12,7 +12,7 @@ import { poolPrepareStep, withToolFinder } from "@/lib/ai/tool-pool";
 import { getAppsAgentTools } from "@/lib/ai/tools/apps";
 import { skillTools } from "@/lib/ai/tools/skill-tools";
 import { getMemoryFile } from "@/lib/business/memory-files";
-import { createPlan, getPlan } from "@/lib/business/store";
+import { createPlan, getPlan, getUserTimeZone } from "@/lib/business/store";
 import type { Mission, MissionEvent } from "@/lib/db/schema";
 import { isDecisionsEnabled } from "@/lib/decisions/config";
 import { unifiedApprovalDecision } from "@/lib/decisions/unified";
@@ -340,7 +340,9 @@ export async function planCycle({
   const appTools = await getAppsAgentTools(mission.userId);
   const nativeTools = nativeMissionTools(
     mission.userId,
-    rules.quietHours?.timeZone ?? "UTC",
+    rules.quietHours?.timeZone ??
+      (await getUserTimeZone(mission.userId)) ??
+      "UTC",
     mission.id
   );
   const gatedTools: ToolSet = {};
