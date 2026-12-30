@@ -120,9 +120,14 @@ export async function durableChatTurn(input: DurableChatInput) {
       hasToolCall("askQuestionnaire"),
       stallStopWhen(),
     ],
-    // No telemetry integration is registered. With telemetry on, the SDK
-    // sends each error to a step, and a gateway error object cannot be stored.
-    telemetry: { isEnabled: false },
+    // Trace the durable turn. Inputs and outputs stay off so a gateway error
+    // object is not written into workflow state; the catch below stores text.
+    telemetry: {
+      functionId: "durable-chat-turn",
+      isEnabled: true,
+      recordInputs: false,
+      recordOutputs: false,
+    },
     toolApproval: durableToolApprovalRules(
       input.context.userId,
       input.manifest.map((entry) => entry.name),

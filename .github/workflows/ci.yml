@@ -2,9 +2,9 @@ name: CI
 
 on:
   pull_request:
-    branches: [main]
+    branches: [main, 'cursor/**']
   push:
-    branches: [main, 'feat/**', 'fix/**']
+    branches: [main, 'feat/**', 'fix/**', 'cursor/**']
 
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
@@ -28,6 +28,7 @@ jobs:
           --health-timeout 5s
           --health-retries 5
     env:
+      AUTH_SECRET: ci-auth-secret-for-playwright-chat
       POSTGRES_URL: postgres://postgres@localhost:5432/yed
     steps:
       - uses: actions/checkout@v4
@@ -63,6 +64,9 @@ jobs:
       - run: pnpm test:skills
       - run: pnpm exec tsx --test lib/db/migrate-rules.test.ts
       - run: pnpm test:tools
+      - run: pnpm test:golden
+      - run: pnpm test:agent-context
+      - run: pnpm test:channels
       - run: pnpm test:billing
       - run: pnpm test:artifacts
       - name: Database tests
@@ -77,3 +81,5 @@ jobs:
       - run: pnpm test:editor
       - run: pnpm check
       - run: pnpm exec tsc --noEmit
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm exec playwright test tests/e2e/chat-path.test.ts

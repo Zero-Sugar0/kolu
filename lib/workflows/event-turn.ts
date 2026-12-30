@@ -87,7 +87,12 @@ export async function durableEventTurn(input: EventTurnInput) {
         return poolPrepareStep(tools)({ messages });
       },
       stopWhen: [isStepCount(EVENT_MAX_STEPS), stallStopWhen()],
-      telemetry: { isEnabled: false },
+      telemetry: {
+        functionId: "durable-event-turn",
+        isEnabled: true,
+        recordInputs: false,
+        recordOutputs: false,
+      },
       tools,
     });
     const result = await agent.generate({

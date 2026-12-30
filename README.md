@@ -207,9 +207,12 @@ pnpm test:decisions
 pnpm test:workflows
 pnpm test:missions
 pnpm test:tools
+pnpm test:golden
+pnpm test:agent-context
 pnpm test:policy
 pnpm test:composio
 pnpm test:channels
+pnpm exec playwright test tests/e2e/chat-path.test.ts
 pnpm test:voice
 pnpm test:meetings
 pnpm test:billing
