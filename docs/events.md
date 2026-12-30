@@ -27,7 +27,7 @@ Monthly automation allowances are in `lib/billing/allowances.ts`.
 
 ## Policy
 
-Event tools go through `gateEventTool` and the shared background gate. When decisions are on, the owner's approval mode decides, including payments, deletions, calls, and meeting joins. `approve_for_me` cannot lift a critical action. `auto` can run those actions when the injection guard is clear. When decisions are off, the previous event policy applies.
+Event tools go through `gateEventTool` and the shared background gate. When decisions are on, the owner's approval mode decides payments, deletions, calls, meeting joins, and outbound sends. `approve_for_me` cannot lift a critical action. `auto` can run those actions when the injection guard is clear, and holds them when the check is uncertain. When decisions are off, the previous event policy applies. The event JSON is passed as a user message and framed as untrusted data.
 
 ## Env
 

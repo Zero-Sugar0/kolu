@@ -12,6 +12,24 @@ import {
 
 const saved = snapshotEnv();
 
+function clearInjection() {
+  mockDecisionTransport((body) => {
+    const { questions } = body as { questions: { name: string }[] };
+    if (questions.some((question) => question.name === "injection")) {
+      return {
+        answers: [{ name: "injection", probability: 0.01, type: "predicate" }],
+      };
+    }
+    return {
+      answers: [
+        { name: "matches_request", probability: 0.99, type: "predicate" },
+        { name: "safe", probability: 0.99, type: "predicate" },
+        { name: "harm", probability: 0.01, type: "predicate" },
+      ],
+    };
+  });
+}
+
 describe("chat approval modes", () => {
   afterEach(() => {
     resetDecisionTransport();
@@ -39,18 +57,16 @@ describe("chat approval modes", () => {
     );
   });
 
-  it("lets a Composio send run in the default always_ask mode", async () => {
+  it("asks before a Composio send in the default always_ask mode", async () => {
     enableDecisions();
-    mockDecisionTransport(() => ({
-      answers: [{ name: "injection", probability: 0.01, type: "predicate" }],
-    }));
+    clearInjection();
     assert.equal(
       await decideChatToolApproval({
         payload: { to: "a@b.co" },
         toolName: "GMAIL_SEND_EMAIL",
         userId: "user-1",
       }),
-      "approved"
+      "user-approval"
     );
   });
 

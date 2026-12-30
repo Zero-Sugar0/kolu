@@ -1,6 +1,7 @@
 // How a mission's native tools are gated. Pure, so the mapping is testable.
-// Unknown names use the name-based rules. Only payments, deletions, calls, and
-// meeting joins wait for the owner.
+// Unknown names use the name-based rules. Payments, deletions, calls, meeting
+// joins, and outbound sends follow the owner's approval mode when decisions
+// are on.
 import { classifyToolName, type MissionAction } from "@/lib/missions/rules";
 
 // Tools that act on the outside world, classified by what they do.
@@ -140,6 +141,8 @@ const DRAFT = new Set([
   "saveMemory",
   "editMemoryFile",
   "writeMemoryFile",
+  // Attaches a file to the owner's own chat reply. It is not a send to a third party.
+  "sendFile",
 ]);
 
 // Removing the owner's own records always waits for the owner.

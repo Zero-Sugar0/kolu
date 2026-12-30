@@ -15,6 +15,11 @@ describe("skillInstructions", () => {
     assert.match(text, /read_skill_resource/);
     assert.match(text, /Loading a skill is optional/);
     assert.doesNotMatch(text, /Code will refuse a tool call/);
+    assert.doesNotMatch(
+      text,
+      /Code refuses an action when a matching skill has not been loaded/
+    );
+    assert.match(text, /outbound sends follow the owner's mode/);
   });
 
   it("does not list the on-demand skills, since there will be many", () => {

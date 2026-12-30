@@ -4,6 +4,7 @@ import { EVENT_INSTRUCTIONS } from "@/lib/agent-events/instructions";
 import { EVENT_MAX_STEPS } from "@/lib/ai/budgets";
 import { unattendedModelId } from "@/lib/ai/models";
 import { poolPrepareStep, withToolFinder } from "@/lib/ai/tool-pool";
+import { frameUntrusted } from "@/lib/missions/prompt-frame";
 import { loadAgentContextStep } from "@/lib/workflows/agent-context-step";
 import { creditCheckStep } from "@/lib/workflows/credit-steps";
 import { routeSkillStep } from "@/lib/workflows/decision-steps";
@@ -72,7 +73,7 @@ export async function durableEventTurn(input: EventTurnInput) {
 
     const agent = new WorkflowAgent({
       includeMessagesInToolExecution: false,
-      instructions: `${EVENT_INSTRUCTIONS}\n\n${skills}\n\n${agentContext}${routedSkill ? `\n\n${routedSkill}` : ""}\n\nTrigger: ${input.source} (${input.triggerSlug})\nEvent data:\n${input.eventJson}`,
+      instructions: `${EVENT_INSTRUCTIONS}\n\n${skills}\n\n${agentContext}${routedSkill ? `\n\n${routedSkill}` : ""}\n\nTrigger: ${input.source} (${input.triggerSlug})`,
       model: modelId,
       // Each model step takes credits from the plan, as a chat turn does. A step that finds none stops
       // the run, and the owner is told (see the catch below).
@@ -91,7 +92,7 @@ export async function durableEventTurn(input: EventTurnInput) {
     const result = await agent.generate({
       messages: [
         {
-          content: `Handle this ${input.triggerSlug} event now.`,
+          content: `Handle this ${input.triggerSlug} event now.\n\n${frameUntrusted("Event data", input.eventJson)}`,
           role: "user",
         },
       ],

@@ -126,6 +126,22 @@ describe("read-only chat tools never ask in always_ask", () => {
           toolName: "GMAIL_SEND_EMAIL",
           userId: "user-1",
         }),
+        "user-approval"
+      );
+      assert.equal(
+        await decideChatToolApproval({
+          payload: { name: "hours.pdf" },
+          toolName: "sendFile",
+          userId: "user-1",
+        }),
+        "approved"
+      );
+      assert.equal(
+        await decideChatToolApproval({
+          payload: { subject: "Hours" },
+          toolName: "GMAIL_CREATE_EMAIL_DRAFT",
+          userId: "user-1",
+        }),
         "approved"
       );
       assert.equal(

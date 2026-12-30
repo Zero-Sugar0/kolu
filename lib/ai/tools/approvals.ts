@@ -31,7 +31,7 @@ export function createApprovalTools(userId: string, missionId?: string | null) {
     }),
     approvalRequest: tool({
       description:
-        "Ask the owner to approve an action before you do it. Pick the action that matches the work: pay for money, delete for removal, send_outreach or send_followup for a message, place_call, join_meeting, commit_terms only for a binding commercial commitment. Pass toolName when a specific tool will run, so the label matches that tool. Describe exactly what you want to do and why. Do the action only after it is approved.",
+        "Ask the owner to approve an action before you do it. Pick the action that matches the work: pay for money, delete for removal, send_outreach or send_followup for a message, place_call, join_meeting, commit_terms only for a binding commercial commitment. Outbound sends follow the owner's approval mode. Pass toolName when a specific tool will run, so the label matches that tool. Describe exactly what you want to do and why. Do the action only after it is approved.",
       execute: async ({ action, payload, reason, summary, toolName }) => {
         const labeled = toolName
           ? classifyBackgroundTool(toolName, payload ?? {})

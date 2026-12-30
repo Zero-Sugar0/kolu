@@ -21,7 +21,7 @@ The owner can list, read, create, update, and delete memory files from the Workb
 
 Search is hybrid: keyword plus pgvector similarity, using `openai/text-embedding-3-small`. Unchanged content is skipped by hash. If embeddings are missing, search falls back to keyword matching. A resumable worker job at `/api/agent/memory-maintain` backfills embeddings and, when automatic memory is on, extracts durable facts from idle chats, meetings, and calls.
 
-Automatic memory is on by default. The owner can turn it off in Settings → Proactive. Auto-saved rows show their source on the Memory tab and can be deleted there.
+Automatic memory is on by default. The owner can turn it off in Settings → Proactive. Auto-saved rows show their source on the Memory tab and can be deleted there. The extractor receives the finished transcript framed as untrusted data, and the existing secret filter still drops unsafe facts.
 
 Extraction never overwrites a fact the owner or the agent wrote (`autoSaved` is false). It may insert a new key, or refresh a row that extraction itself saved earlier. The hourly job pages owners by oldest extract cursor, then user id, so the same 20 accounts are not the only ones processed. Chat extraction advances the cursor to the last message it actually read.
 

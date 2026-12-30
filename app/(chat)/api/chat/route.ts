@@ -88,6 +88,10 @@ import {
 } from "@/lib/db/queries";
 import type { DBMessage } from "@/lib/db/schema";
 import { toolApprovalRulesFor } from "@/lib/decisions/chat-approval";
+import {
+  inboundChatSafety,
+  inboundUserText,
+} from "@/lib/decisions/inbound-safety";
 import { withRoutedSkill } from "@/lib/decisions/skill-router";
 import { YedError } from "@/lib/errors";
 import { withLatestScreenshot } from "@/lib/files/screenshots";
@@ -220,6 +224,14 @@ export async function POST(request: Request) {
     if (message?.role === "user") {
       // Proactive results go to the chat the user last wrote in.
       await setLastChatId({ chatId: id, userId: session.user.id });
+      const inboundSafety = await inboundChatSafety({
+        chatId: id,
+        text: inboundUserText(message.parts),
+        userId: session.user.id,
+      });
+      if (inboundSafety.blocked) {
+        return Response.json({ error: inboundSafety.refusal }, { status: 403 });
+      }
     }
 
     // A finished approval continuation can be posted again if the browser still

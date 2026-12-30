@@ -13,7 +13,7 @@ The main chat model is slow and expensive for small yes/no or pick-one questions
 - Does this untrusted text look like prompt injection?
 - May this queued or approval-gated action run without asking the owner?
 
-`User.approvalMode` is the single source of truth for the three modes. When decisions are on, [`unifiedApprovalDecision`](../lib/decisions/unified.ts) asks only before payments, deletions, phone calls, and meeting joins. Sends, timers, memory, documents, catalog calls, and other ordinary writes run. Follow-up sends from meetings, calls, and interaction missions are the exception: they follow the owner's approval mode after hard recipient and contact-limit checks. The prompt-injection guard still applies. When `DECISIONS_ENABLED` is off, the previous policy and the old chat waits (purchases and `callPlace`) return, and follow-up sends ask the owner.
+`User.approvalMode` is the single source of truth for the three modes. When decisions are on, [`unifiedApprovalDecision`](../lib/decisions/unified.ts) applies that mode to payments, deletions, phone calls, meeting joins, and outbound sends (email, messages on any channel, public posts, and outreach). Timers, memory, documents, catalog calls, and other ordinary writes run. Attaching a file to the owner's own reply (`sendFile`) and creating or updating an email draft are not outbound sends. Reading a message, and labeling mail, are not sends either. Follow-up recaps from meetings, calls, and interaction missions keep their verified-contact path and then follow the same modes. The prompt-injection guard still applies. When `DECISIONS_ENABLED` is off, the previous policy and the old chat waits (purchases and `callPlace`) return, and follow-up sends ask the owner.
 
 ## Architecture
 
@@ -35,7 +35,7 @@ Public exports are listed in [`lib/decisions/index.ts`](../lib/decisions/index.t
 
 | Surface | File | What decisions do |
 | --- | --- | --- |
-| Web chat | `app/(chat)/api/chat/route.ts` | `withRoutedSkill`, `toolApprovalRulesFor` |
+| Web chat | `app/(chat)/api/chat/route.ts` | `checkSafety` on inbound text; `withRoutedSkill`, `toolApprovalRulesFor` |
 | Durable chat | `lib/workflows/decision-steps.ts`, `lib/workflows/chat-approval-step.ts` | Same routing and approvals inside workflow steps |
 | Channels | `lib/channels/bot.ts` | `checkSafety` on inbound text; `withRoutedSkill` |
 | Composio events | `app/api/agent/event/route.ts` | `triageEvent` before the durable event turn |
@@ -152,10 +152,10 @@ Callers:
 - Approval gate: blocked or uncertain → ask the owner.
 - Event triage: blocked → skip the run (unless shadow).
 - `shouldHoldForSafety`: blocked → queue instead of run.
-- Channels: blocked inbound message is refused with a short reply.
+- Channels and web chat: blocked inbound message is refused with a short reply.
 - Autopilot: blocked stage prompt stops that cycle path.
 
-Uncertain is fail-closed for approvals (ask) and is **not** a hard block on its own.
+Uncertain is fail-closed for approvals (ask). An uncertain check also holds an outbound send. It is not a hard block on an inbound chat message or a read.
 
 ## Approval modes
 
@@ -163,7 +163,7 @@ Stored on `User.approvalMode`. Allowed values: `always_ask`, `approve_for_me`, `
 
 ### `always_ask`
 
-`evaluateApprovalGate` returns ask immediately. It does not call Jev. Background policy still queues according to `lib/policy`. `shouldHoldForSafety` can still hold a run when injection is blocked, regardless of mode.
+`evaluateApprovalGate` returns ask immediately. It does not call Jev. Background policy still queues according to `lib/policy`. `shouldHoldForSafety` can still hold a run when injection is blocked, and it holds an outbound send when the check is uncertain, regardless of mode.
 
 ### `approve_for_me`
 
@@ -184,7 +184,7 @@ Stored on `User.approvalMode`. Allowed values: `always_ask`, `approve_for_me`, `
 
 Safety only. If injection is clear and safety is not uncertain, the gate auto-approves. It does **not** run the three predicates and does **not** apply the critical blocklist. The unit test `auto-approves in auto mode when the injection guard is clear` uses `action: "pay"` and `STRIPE_CREATE_REFUND`. Shadow mode logs `shadow_auto` and asks.
 
-The chat picker copy says Auto mode keeps the injection guard active. That matches the code. It does not say that money and deletions still wait; in `auto` they do not wait at this gate.
+The chat picker copy describes each mode for payments, deletions, calls, meeting joins, and outbound sends. In `auto`, those actions run when the injection guard is clear. An uncertain check holds them.
 
 ### Critical blocklist (`approve_for_me` only)
 
@@ -203,11 +203,11 @@ The API requires a session. `GET` and `PATCH` return `{ approvalMode, decisionsE
 
 ### Where the mode is enforced
 
-**Chat tool approvals.** When decisions are off, [`chat-approval.ts`](../lib/decisions/chat-approval.ts) still waits only for Chusky purchase tools and `callPlace`. When decisions are on, every tool on the turn is listed and `decideChatToolApproval` classifies it. Only payments, deletions, `callPlace`, and `meetingJoin` follow the owner's mode. Sends, including a `COMPOSIO_MULTI_EXECUTE_TOOL` batch of sends, run without an Allow card. A batch still waits when an inner tool is a payment or deletion. The approval check receives the current user request, and falls back to the latest saved user message for that chat, so `approve_for_me` can ask Jev whether the action matches the request.
+**Chat tool approvals.** When decisions are off, [`chat-approval.ts`](../lib/decisions/chat-approval.ts) still waits only for Chusky purchase tools and `callPlace`. When decisions are on, every tool on the turn is listed and `decideChatToolApproval` classifies it. Payments, deletions, `callPlace`, `meetingJoin`, and outbound sends follow the owner's mode. A `COMPOSIO_MULTI_EXECUTE_TOOL` batch of sends follows that same mode. A batch still waits when an inner tool is a payment or deletion. The approval check receives the current user request, and falls back to the latest saved user message for that chat, so `approve_for_me` can ask Jev whether the action matches the request.
 
 Durable chat uses `durableToolApprovalRules` with the turn's tool names and the latest user text.
 
-**Background tools.** [`lib/policy/gate.ts`](../lib/policy/gate.ts) classifies the action, then asks [`unifiedApprovalDecision`](../lib/decisions/unified.ts). When decisions are on, that mode is the approval decision for payments, deletions, calls, and meetings. Sends and other ordinary writes run. `approve_for_me` still asks before critical actions. `auto` runs them when the injection guard is clear. When decisions are off, confirm-class actions still queue. The daily check stays read-only: high-impact actions on that surface never run, including in `auto`. Recipes, timers, autopilot, events, missions, calls, and meetings pass their task text into the approval check.
+**Background tools.** [`lib/policy/gate.ts`](../lib/policy/gate.ts) classifies the action, then asks [`unifiedApprovalDecision`](../lib/decisions/unified.ts). When decisions are on, that mode is the approval decision for payments, deletions, calls, meetings, and outbound sends. Other ordinary writes run. `approve_for_me` still asks before critical actions. `auto` runs gated actions when the injection guard is clear, and holds them when the check is uncertain. When decisions are off, confirm-class actions still queue. The daily check stays read-only: high-impact actions on that surface never run, including in `auto`. Recipes, timers, autopilot, events, missions, calls, and meetings pass their task text into the approval check.
 
 ## Thresholds
 

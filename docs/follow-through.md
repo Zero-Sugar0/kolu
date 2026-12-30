@@ -60,7 +60,7 @@ Approvals store the recipients, channel, exact subject and body, source key, cho
 
 A call contact with only a phone number stays an owner task until a verified email is known. Yed has no SMS sender. WhatsApp in this repo is the owner's linked channel. Free-form WhatsApp needs a 24-hour customer window, and a template needs opt-in; neither is available for an arbitrary call contact.
 
-Follow-up sends, including recaps, outside-contact drafts, and interaction-mission `send_followup` / `send_outreach`, follow `User.approvalMode`. `always_ask` waits for the owner. `approve_for_me` runs the approval gate with the draft, recipients, channel, and interaction context. `auto` sends to verified contacts after the safety check. Unverified addresses stay an owner task in every mode. Decisions off or shadow mode still ask. The Follow-ups view and digest record whether the owner or Yed approved the send, and why.
+Follow-up sends, including recaps, outside-contact drafts, and interaction-mission `send_followup` / `send_outreach`, follow `User.approvalMode`. `always_ask` waits for the owner. `approve_for_me` runs the approval gate with the draft, recipients, channel, and interaction context. `auto` sends to verified contacts after the safety check. Unverified addresses stay an owner task in every mode. Decisions off or shadow mode still ask. Ordinary chat, event, and channel sends use the same three modes. The Follow-ups view and digest record whether the owner or Yed approved the send, and why.
 
 Follow-up approvals expire after 24 hours. The owner gets one reminder before expiry. An expired approval becomes an owner task.
 

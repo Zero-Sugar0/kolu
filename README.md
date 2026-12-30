@@ -126,7 +126,7 @@ Read [docs/architecture.md](docs/architecture.md) and [docs/agent-execution.md](
 - Chat turns run as workflow runs by default. Set `DURABLE_CHAT=0` to use the inline path.
 - Each model call and each tool call is a step with its own retries. The browser reconnects after the 300-second route limit.
 - Stop cancels the run on the server.
-- When decisions are on, only payments, deletions, phone calls, and meeting joins wait or run according to the owner's approval mode. Sends and other ordinary writes run. When decisions are off, purchases and `callPlace` still wait. See [docs/decisions.md](docs/decisions.md).
+- When decisions are on, payments, deletions, phone calls, meeting joins, and outbound sends wait or run according to the owner's approval mode. Other ordinary writes run. When decisions are off, purchases and `callPlace` still wait. See [docs/decisions.md](docs/decisions.md).
 - Agents can load a matching skill before acting. Skill tools stay available, and a missing skill never blocks a tool. See [docs/skills.md](docs/skills.md).
 - `DURABLE_CHAT_MAX_STEPS` sets how many steps one turn may take (default 48).
 - Sub-agent work runs inside one parent step, so a long department task can hit the step time limit.

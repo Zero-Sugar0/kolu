@@ -29,7 +29,7 @@ export function createMissionTools(
   return {
     missionCreate: tool({
       description:
-        "Start a mission: a goal that takes time, such as work that needs waiting between steps, a check later, or pausing and resuming. Do NOT use it for one-off tasks you can finish in this chat (listing or summarising emails, answering a question, drafting something). Those you just do. Missions report progress back into this chat. When decisions are on, payments, deletions, phone calls, and meeting joins follow the owner's approval mode (always ask, approve for me, or auto). Sends and other ordinary writes run. When decisions are off, payments, deletions, calls, and meeting joins still wait.",
+        "Start a mission: a goal that takes time, such as work that needs waiting between steps, a check later, or pausing and resuming. Do NOT use it for one-off tasks you can finish in this chat (listing or summarising emails, answering a question, drafting something). Those you just do. Missions report progress back into this chat. When decisions are on, payments, deletions, phone calls, meeting joins, and outbound sends follow the owner's approval mode (always ask, approve for me, or auto). Other ordinary writes run. When decisions are off, payments, deletions, calls, and meeting joins still wait.",
       execute: async ({
         cycleEveryMinutes,
         goal,

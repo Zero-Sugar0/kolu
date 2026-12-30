@@ -6,8 +6,10 @@ import {
 
 export type EventToolDecision = "run" | "queue";
 
-// Event runs use the shared workspace policy. Payments, deletions, calls and
-// meeting joins always wait. Sends and other ordinary writes run.
+// Event runs use the shared workspace policy when decisions are off.
+// Payments, deletions, calls and meeting joins always wait. Sends and other
+// ordinary writes run on this legacy path. When decisions are on,
+// unifiedApprovalDecision applies the owner's mode to sends as well.
 export function eventToolDecision(
   name: string,
   input: unknown,

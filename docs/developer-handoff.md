@@ -27,9 +27,9 @@ Default model remains `openai/gpt-6-luna`. The daily check stays read-only. Skil
 
 ## Architecture and decisions
 
-Missions run on Upstash Workflow. Chat runs on Vercel Workflow. Approval mode is the single source of truth when decisions are on. Only payments, deletions, phone calls, and meeting joins follow that mode, including `always_ask`. Sends and other ordinary writes run. Prompt-injection checks still apply.
+Missions run on Upstash Workflow. Chat runs on Vercel Workflow. Approval mode is the single source of truth when decisions are on. Payments, deletions, phone calls, meeting joins, and outbound sends follow that mode, including `always_ask`. Other ordinary writes run. Prompt-injection checks still apply.
 
-A Composio batch is classified by its inner tool slugs. A batch of reads or sends runs. A batch that includes a payment or deletion still asks.
+A Composio batch is classified by its inner tool slugs. A batch of reads runs. A batch of sends follows the owner's approval mode. A batch that includes a payment or deletion still asks.
 
 QStash workflow run ids are stored bare on the mission and signaled as `wfr_<id>`. Notify without that prefix returns HTTP 400, so an approval decision was saved but the waiting run was not woken until its reminder timeout.
 

@@ -149,6 +149,15 @@ describe("classifyToolName", () => {
   it("treats reads as research, sends as outreach, payments and deletions as confirm", () => {
     assert.equal(classifyToolName("GMAIL_FETCH_EMAILS"), "research");
     assert.equal(classifyToolName("GMAIL_SEND_EMAIL"), "send_outreach");
+    assert.equal(classifyToolName("GMAIL_CREATE_EMAIL_DRAFT"), "draft");
+    assert.equal(classifyToolName("GMAIL_UPDATE_EMAIL_DRAFT"), "draft");
+    assert.equal(classifyToolName("OUTLOOK_CREATE_EMAIL_DRAFT"), "draft");
+    assert.equal(classifyToolName("GMAIL_SEND_DRAFT"), "send_outreach");
+    assert.equal(classifyToolName("GMAIL_GET_MESSAGE"), "research");
+    assert.equal(classifyToolName("OUTLOOK_GET_MESSAGE"), "research");
+    assert.equal(classifyToolName("SLACK_GET_MESSAGE"), "research");
+    assert.equal(classifyToolName("GMAIL_FORWARD_EMAIL"), "send_outreach");
+    assert.equal(classifyToolName("GMAIL_ADD_LABEL_TO_EMAIL"), "draft");
     assert.equal(classifyToolName("STRIPE_CREATE_PAYMENT"), "pay");
     assert.equal(classifyToolName("GMAIL_DELETE_EMAIL"), "delete");
   });

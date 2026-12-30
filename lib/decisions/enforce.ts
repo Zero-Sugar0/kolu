@@ -2,9 +2,11 @@ import "server-only";
 
 import { evaluateApprovalGate } from "@/lib/decisions/approval-gate";
 import { loadApprovalMode } from "@/lib/decisions/approval-mode";
+import { isOutboundSendAction } from "@/lib/decisions/approval-policy";
 import { isDecisionsEnabled } from "@/lib/decisions/config";
 import { checkSafety } from "@/lib/decisions/safety-guard";
 import type { MissionAction } from "@/lib/missions/rules";
+import { classifyBackgroundTool } from "@/lib/policy/classify";
 
 export type EnforceContext = {
   action?: MissionAction | string | null;
@@ -44,8 +46,15 @@ export async function shouldAutoApproveQueuedAction(
   return gate.autoApprove;
 }
 
+function resolvedAction(context: EnforceContext): MissionAction | string {
+  return (
+    context.action ?? classifyBackgroundTool(context.name, context.payload)
+  );
+}
+
 // When decisions are on, a high-confidence injection on the tool payload stops
-// an otherwise automatic run and falls back to asking the owner.
+// an otherwise automatic run and falls back to asking the owner. An uncertain
+// check also holds an outbound send, so a downed guard cannot release a message.
 export async function shouldHoldForSafety(
   context: EnforceContext
 ): Promise<boolean> {
@@ -60,5 +69,8 @@ export async function shouldHoldForSafety(
     .filter((part): part is string => Boolean(part && String(part).trim()))
     .join("\n");
   const safety = await checkSafety(text, context);
-  return safety.blocked;
+  if (safety.blocked) {
+    return true;
+  }
+  return safety.uncertain && isOutboundSendAction(resolvedAction(context));
 }

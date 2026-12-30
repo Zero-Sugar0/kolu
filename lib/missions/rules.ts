@@ -71,8 +71,9 @@ export type MissionRules = {
   quietHours: QuietHours | null;
 };
 
-// Payments, deletions, calls, and meeting joins always stop for the owner.
-// Sends and other ordinary writes run.
+// When decisions are off, payments, deletions, calls, and meeting joins stop
+// for the owner. Sends and other ordinary writes run on that legacy path.
+// When decisions are on, outbound sends also follow the owner's approval mode.
 export const DEFAULT_MISSION_RULES: MissionRules = {
   autoApprove: [],
   cycleEveryMinutes: 1440,
@@ -366,9 +367,7 @@ const READ_TOKENS = new Set([
 const OUTBOUND_TOKENS = new Set([
   "BOOK",
   "COMMENT",
-  "EMAIL",
   "INVITE",
-  "MESSAGE",
   "POST",
   "REPLY",
   "SCHEDULE",
@@ -420,6 +419,20 @@ export function classifyToolName(name: string): MissionAction {
   }
   if (hasToken(tokens, PAY_TOKENS)) {
     return "pay";
+  }
+  // A draft is not a send. EMAIL and MESSAGE are nouns, so a read or a label
+  // change is not outreach unless the slug also sends, replies, or forwards.
+  if (tokens.includes("DRAFT") && !hasToken(tokens, OUTBOUND_TOKENS)) {
+    return "draft";
+  }
+  // Forwarding mail is a send. Browser "forward" is not.
+  if (
+    tokens.includes("FORWARD") &&
+    (tokens.includes("EMAIL") ||
+      tokens.includes("MAIL") ||
+      tokens.includes("MESSAGE"))
+  ) {
+    return "send_outreach";
   }
   // A reply or send is outreach even when the slug also contains a read-like
   // token such as THREAD.

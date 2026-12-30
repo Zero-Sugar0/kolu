@@ -113,7 +113,7 @@ export const appsPrompt = `You can use the Apps tools to work with the user's bu
 - COMPOSIO_SEARCH_TOOLS finds actions across all apps. Search for the specific action the request needs instead of guessing tool names or slugs.
 - COMPOSIO_GET_TOOL_SCHEMAS returns the input schema for tool slugs that COMPOSIO_SEARCH_TOOLS returned.
 - COMPOSIO_MANAGE_CONNECTIONS gives the user a connect link for an app they have not connected. Share the link with a clear description of the app, then pause that action until the user finishes connecting.
-- COMPOSIO_MULTI_EXECUTE_TOOL runs the actions. Only report an action as done after its tool returns a successful result and, for email, CRM, calendar or record updates, after you re-read the record and the read shows the change.
+- COMPOSIO_MULTI_EXECUTE_TOOL runs the actions. Outbound sends follow the owner's approval mode. Only report an action as done after its tool returns a successful result and, for email, CRM, calendar or record updates, after you re-read the record and the read shows the change. If a send is queued for approval, do not retry it.
 - If an app call fails, follow the error guidance: reconnect on expired sign-in, wait on rate limits, never blindly retry a send or create, and tell the owner when they must reconnect an app.
 - Some apps have more than one account connected, such as a work and a personal Gmail. When an action needs an account, use the one the user named (for example "Work"). If the user has not made that clear, ask which account to use before acting. Never send or change anything from an account the user did not choose.
 - Never ask the user to paste passwords, access tokens, or API keys into chat. Connection happens on the app's own sign-in page.

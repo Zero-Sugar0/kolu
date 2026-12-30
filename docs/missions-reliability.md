@@ -54,7 +54,7 @@ Approvals still wait one at a time, using the original workflow step names, so a
 
 ### Approval mode
 
-When decisions are on, `User.approvalMode` is the only approval source of truth: `always_ask`, `approve_for_me`, or `auto`. Only payments, deletions, phone calls, and meeting joins follow that mode. Sends and other ordinary writes run. Per-mission `autoApprove` is used only when decisions are off. The daily check stays read-only in every mode.
+When decisions are on, `User.approvalMode` is the only approval source of truth: `always_ask`, `approve_for_me`, or `auto`. Payments, deletions, phone calls, meeting joins, and outbound sends follow that mode. Other ordinary writes run. Per-mission `autoApprove` is used only when decisions are off. The daily check stays read-only in every mode.
 
 ### Skills
 

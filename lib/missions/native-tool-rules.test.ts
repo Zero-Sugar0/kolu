@@ -9,6 +9,7 @@ describe("classifyNativeTool", () => {
     assert.equal(classifyNativeTool("editMemoryFile"), "draft");
     assert.equal(classifyNativeTool("saveMemory"), "draft");
     assert.equal(classifyNativeTool("notifyOwner"), "research");
+    assert.equal(classifyNativeTool("sendFile"), "draft");
   });
 
   it("makes deletions wait for the owner", () => {
