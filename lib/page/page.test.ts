@@ -273,7 +273,30 @@ describe("pageFromToolOutput", () => {
         ?.notes?.[0],
       "Section 2 was left out."
     );
-    assert.equal(pageFromToolOutput({ notes: [], page: { title: "x" } }), null);
+    assert.equal(
+      pageFromToolOutput({ notes: [], page: { title: "x" } })?.title,
+      "x"
+    );
+    assert.deepEqual(
+      pageFromToolOutput({ notes: [], page: { title: "x" } })?.sections,
+      []
+    );
+  });
+
+  it("drops a bad section and keeps a readable title", () => {
+    const page = pageFromToolOutput({
+      id: "week",
+      sections: [
+        { body: "Hello", kind: "text" },
+        { kind: "table", title: "Broken" },
+        null,
+      ],
+      title: "Week",
+    });
+    assert.equal(page?.title, "Week");
+    assert.equal(page?.sections.length, 1);
+    assert.equal(page?.sections[0]?.kind, "text");
+    assert.ok(page?.notes?.some((note) => note.includes("Section 2")));
   });
 });
 

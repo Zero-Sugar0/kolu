@@ -31,6 +31,6 @@ Label every generated asset systematically (`campaign_concept_hook_aspect_v1`) s
 
 ## Guardrails & Gotchas
 
-- **Async discipline:** Video and music generation often return a job/prediction ID first. Poll cleanly to completion—never hand back a dead/pending URL as finished work.
+- **Async discipline:** Video and music generation often return a job/prediction ID first. Poll cleanly to completion—never hand back a dead/pending URL as finished work. If the result includes `downloads`, give the user the matching url.
 - **Cost guardrails:** Always calculate `unit_cost × variant_count` and get confirmation before firing large video/audio batch runs.
 - **Brand & IP safety:** Avoid impersonating real individuals without consent or generating misleading competitor trademarks/claims.

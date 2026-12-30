@@ -1,34 +1,15 @@
-import { Receiver } from "@upstash/qstash";
 import { and, eq, lt, or, sql } from "drizzle-orm";
 import { db } from "@/lib/db/queries";
 import { recallWebhookEvent } from "@/lib/db/schema";
+import { processCalendarWebhook } from "@/lib/meetings/calendar";
 import { processRecallEvent } from "@/lib/meetings/recall";
-
-function getReceiver() {
-  const currentSigningKey = process.env.QSTASH_CURRENT_SIGNING_KEY;
-  const nextSigningKey = process.env.QSTASH_NEXT_SIGNING_KEY;
-  if (!currentSigningKey || !nextSigningKey) {
-    throw new Error("QStash signing keys are not configured.");
-  }
-  return new Receiver({ currentSigningKey, nextSigningKey });
-}
+import { verifyQStashSignature } from "@/lib/qstash/verify";
 
 export async function POST(request: Request) {
   const raw = await request.text();
-  const signature = request.headers.get("upstash-signature") ?? "";
 
   try {
-    const valid = await getReceiver().verify({
-      body: raw,
-      signature,
-      url: request.url,
-    });
-    if (!valid) {
-      return Response.json(
-        { error: "Invalid QStash signature." },
-        { status: 401 }
-      );
-    }
+    await verifyQStashSignature({ body: raw, request });
   } catch (error) {
     console.error("[recall] QStash signature verification failed", error);
     return Response.json(
@@ -105,10 +86,22 @@ export async function POST(request: Request) {
   }
 
   try {
-    await processRecallEvent(
-      claimed.payload as Parameters<typeof processRecallEvent>[0],
-      eventId
-    );
+    const payload = claimed.payload as Parameters<
+      typeof processRecallEvent
+    >[0] &
+      Record<string, unknown>;
+    if (
+      payload.event === "calendar.sync_events" ||
+      payload.event === "calendar.update"
+    ) {
+      await processCalendarWebhook(payload);
+    } else {
+      await processRecallEvent(payload, eventId);
+    }
+    console.info("[recall] worker processed event", {
+      event: typeof payload.event === "string" ? payload.event : "unknown",
+      eventId,
+    });
     await db
       .update(recallWebhookEvent)
       .set({ error: null, status: "processed", updatedAt: new Date() })

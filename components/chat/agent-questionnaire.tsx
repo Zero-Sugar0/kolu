@@ -76,10 +76,10 @@ export function AgentQuestionnaire({
   }
 
   return (
-    <div className="flex w-full min-w-0 max-w-full flex-col gap-3 rounded-xl border bg-card p-3 sm:p-4">
+    <div className="flex w-full min-w-0 max-w-full flex-col gap-2 rounded-lg border bg-card p-2.5 sm:p-3">
       {title ? <p className="font-medium text-sm">{title}</p> : null}
       <Questionnaire
-        className="min-w-0"
+        className="min-w-0 gap-2"
         defaultItem={questions[0]?.name}
         items={questions}
         onSubmit={handleSubmit}
@@ -88,21 +88,28 @@ export function AgentQuestionnaire({
         <QuestionnaireProgress />
         {questions.map((question) => (
           <QuestionnaireItem
+            className="gap-3"
             key={question.name}
             multiple={question.multiple ?? false}
             name={question.name}
             required={question.required ?? false}
           >
-            <QuestionnaireTitle>{question.title}</QuestionnaireTitle>
+            <QuestionnaireTitle className="mb-2 text-sm font-medium [&:not(:has(~[data-slot=questionnaire-description]))]:mb-2">
+              {question.title}
+            </QuestionnaireTitle>
             {question.description ? (
-              <QuestionnaireDescription>
+              <QuestionnaireDescription className="text-sm">
                 {question.description}
               </QuestionnaireDescription>
             ) : null}
-            <QuestionnaireChoices>
+            <QuestionnaireChoices className="gap-1.5">
               {question.choices.map((choice) => (
-                <QuestionnaireChoice key={choice.value} value={choice.value}>
-                  <span className="font-medium">{choice.label}</span>
+                <QuestionnaireChoice
+                  className="min-h-8 rounded-lg px-2.5 py-1.5 text-sm sm:px-2.5 sm:py-1.5"
+                  key={choice.value}
+                  value={choice.value}
+                >
+                  <span className="font-medium text-sm">{choice.label}</span>
                   {choice.description ? (
                     <span className="text-muted-foreground text-xs">
                       {choice.description}
@@ -113,6 +120,7 @@ export function AgentQuestionnaire({
               {question.allowCustom ? (
                 <QuestionnaireInput
                   aria-label={question.customLabel ?? "Your own answer"}
+                  className="h-8 min-h-8 rounded-lg text-sm sm:min-h-8"
                   placeholder={
                     question.customPlaceholder ?? "Type your own answer…"
                   }
@@ -122,11 +130,15 @@ export function AgentQuestionnaire({
             <QuestionnaireError />
           </QuestionnaireItem>
         ))}
-        <QuestionnaireActions className="[&>*]:min-w-0">
-          <QuestionnairePrevious />
-          <QuestionnaireSkip />
-          <QuestionnaireNext>Next</QuestionnaireNext>
-          <QuestionnaireSubmit>Send answers</QuestionnaireSubmit>
+        <QuestionnaireActions className="min-h-8 sm:min-h-8 [&>*]:min-w-0">
+          <QuestionnairePrevious className="min-h-8 sm:min-h-8" size="sm" />
+          <QuestionnaireSkip className="min-h-8 sm:min-h-8" size="sm" />
+          <QuestionnaireNext className="min-h-8 sm:min-h-8" size="sm">
+            Next
+          </QuestionnaireNext>
+          <QuestionnaireSubmit className="min-h-8 sm:min-h-8" size="sm">
+            Send answers
+          </QuestionnaireSubmit>
         </QuestionnaireActions>
       </Questionnaire>
     </div>
@@ -142,7 +154,7 @@ export function AnsweredQuestionnaire({
   title?: string;
 }) {
   return (
-    <div className="flex w-full min-w-0 max-w-full flex-col gap-2 rounded-xl border bg-card p-3 sm:p-4">
+    <div className="flex w-full min-w-0 max-w-full flex-col gap-2 rounded-lg border bg-card p-2.5 sm:p-3">
       {title ? (
         <p className="text-muted-foreground text-xs uppercase tracking-wide">
           {title}
@@ -153,7 +165,7 @@ export function AnsweredQuestionnaire({
           <p className="min-w-0 break-words font-medium text-sm">
             {answer.title}
           </p>
-          <p className="min-w-0 break-words rounded-lg bg-muted/60 px-2.5 py-1.5 text-sm">
+          <p className="min-w-0 break-words rounded-lg bg-muted/60 px-2 py-1 text-sm">
             {summarizeAnswer(answer)}
           </p>
         </div>

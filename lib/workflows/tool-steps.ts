@@ -15,6 +15,7 @@ import { normalizeQuestionnaireInput } from "@/lib/ai/questionnaire-normalize";
 import { getAppsAgentTools } from "@/lib/ai/tools/apps";
 import type { ChatMessage } from "@/lib/types";
 import { createChatChunkTransform } from "@/lib/workflows/chat-chunks";
+import { hasPersistableAssistantParts } from "@/lib/workflows/reply-parts";
 import { logStepEvent, withStepErrors } from "@/lib/workflows/step-errors";
 import {
   settleToolOutput,
@@ -197,6 +198,7 @@ type DurableReplyArgs = {
   failureText?: string;
   runId: string;
   status: "completed" | "failed" | "interrupted";
+  turnId?: string;
 };
 
 export async function persistDurableReplyStep(
@@ -249,11 +251,29 @@ export async function persistDurableReply(
     }
   }
 
-  const { upsertMessage } = await import("@/lib/db/queries");
+  const { getMessageById, upsertMessage } = await import("@/lib/db/queries");
+  const {
+    continuationBaseCount,
+    mergeContinuationParts,
+    partsBeforeContinuation,
+  } = await import("@/lib/ai/continuation-parts");
   const replyParts = toPersistedParts(reply?.parts ?? []);
-  const hasText = replyParts.some(
-    (part) => part.type === "text" && part.text.trim().length > 0
+  const [existing] = await getMessageById({ id: args.messageId });
+  const priorParts = Array.isArray(existing?.parts)
+    ? toPersistedParts(existing.parts as { type: string }[])
+    : [];
+  const baseCount = continuationBaseCount(
+    priorParts as { data?: { count?: unknown }; type?: string }[]
   );
+  const mergedReplyParts =
+    existing?.role === "assistant" && baseCount !== null
+      ? mergeContinuationParts(partsBeforeContinuation(priorParts), replyParts)
+      : replyParts;
+  const hasText = mergedReplyParts.some((part) => {
+    const text =
+      "text" in part && typeof part.text === "string" ? part.text : "";
+    return part.type === "text" && text.trim().length > 0;
+  });
   // A failed reply with no text would save as an empty bubble, which vanishes
   // on refresh. Say what happened instead.
   const failureParts = [
@@ -264,6 +284,25 @@ export async function persistDurableReply(
       type: "text" as const,
     },
   ];
+  const parts = [
+    ...mergedReplyParts,
+    ...(args.status !== "completed" && !hasText ? failureParts : []),
+  ];
+
+  // Approval continuations can rebuild to a message that only has stream
+  // status. Saving that leaves a blank bubble, so skip it.
+  if (args.status === "completed" && !hasPersistableAssistantParts(parts)) {
+    logStepEvent("info", "chat.reply.skipped_empty", {
+      chatId: args.chatId,
+      runId: args.runId,
+      status: args.status,
+    });
+    if (args.turnId) {
+      const { releaseChatTurn } = await import("@/lib/chat/turn-lock");
+      await releaseChatTurn({ chatId: args.chatId, turnId: args.turnId });
+    }
+    return;
+  }
 
   logStepEvent("info", "chat.reply.saved", {
     chatId: args.chatId,
@@ -278,8 +317,7 @@ export async function persistDurableReply(
       createdAt: new Date(),
       id: args.messageId,
       parts: [
-        ...replyParts,
-        ...(args.status !== "completed" && !hasText ? failureParts : []),
+        ...parts,
         {
           data: { status: args.status },
           id: `stream-status-${args.messageId}`,
@@ -289,4 +327,8 @@ export async function persistDurableReply(
       role: "assistant",
     },
   });
+  if (args.turnId) {
+    const { releaseChatTurn } = await import("@/lib/chat/turn-lock");
+    await releaseChatTurn({ chatId: args.chatId, turnId: args.turnId });
+  }
 }

@@ -10,10 +10,23 @@ import { Label } from "@/components/ui/label";
 import { useVoiceRefresh } from "@/components/voice/use-voice-refresh";
 import { NumberGlyph } from "@/components/voice/voice-icons";
 import { cn, fetcher } from "@/lib/utils";
+import {
+  areaCodePlaceholder,
+  DEFAULT_NUMBER_COUNTRY,
+  NUMBER_COUNTRIES,
+  NUMBER_COUNTRY_OPTION_LABEL,
+  type NumberCountry,
+  type NumberKind,
+  numberCountryLabel,
+  numberKindFromE164,
+  numberKindLabel,
+  parseNumberCountry,
+} from "@/lib/voice/number-country";
 import { formatCents } from "@/lib/voice/options";
 
 type NumberRow = {
   agentId: string | null;
+  country?: string | null;
   e164: string;
   id: string;
   locality: string | null;
@@ -24,15 +37,38 @@ type NumberRow = {
 type AgentOption = { id: string; name: string };
 
 type SearchResult = {
+  country: NumberCountry;
   e164: string;
+  kind: NumberKind;
   locality: string | null;
   region: string | null;
 };
 
-type Quote = { priceCents: number };
+type Quote = { country?: NumberCountry; kind?: NumberKind; priceCents: number };
 
 const selectClass =
   "h-11 w-full rounded-lg border border-input bg-background px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring";
+
+function ownedCountry(value: string | null | undefined): NumberCountry {
+  return parseNumberCountry(value) ?? DEFAULT_NUMBER_COUNTRY;
+}
+
+function locationLine(input: {
+  country: NumberCountry;
+  kind?: NumberKind;
+  locality: string | null;
+  region: string | null;
+}): string {
+  const place = [input.locality, input.region].filter(Boolean).join(", ");
+  const country = numberCountryLabel(input.country);
+  if (place) {
+    return `${place} · ${country}`;
+  }
+  if (input.kind === "tollFree") {
+    return `Toll-free · ${country}`;
+  }
+  return country;
+}
 
 async function sendJson(
   url: string,
@@ -53,8 +89,9 @@ async function sendJson(
 
 export function NumbersPanel() {
   const refresh = useVoiceRefresh();
+  const [country, setCountry] = useState<NumberCountry>(DEFAULT_NUMBER_COUNTRY);
   const { data } = useSWR<{ numbers: NumberRow[]; quote: Quote }>(
-    "/api/voice/numbers",
+    `/api/voice/numbers?country=${country}`,
     fetcher
   );
   const { data: agentData } = useSWR<{ agents: AgentOption[] }>(
@@ -72,12 +109,20 @@ export function NumbersPanel() {
   const numbers = data?.numbers ?? [];
   const agents = agentData?.agents ?? [];
   const monthly = quote?.priceCents ?? data?.quote.priceCents;
+  const quoteKind = quote?.kind ?? data?.quote.kind ?? "local";
+
+  function changeCountry(next: NumberCountry) {
+    setCountry(next);
+    setAreaCode("");
+    setResults(null);
+    setQuote(null);
+  }
 
   async function search(event: React.FormEvent) {
     event.preventDefault();
     setSearching(true);
     try {
-      const params = new URLSearchParams();
+      const params = new URLSearchParams({ country });
       if (areaCode) {
         params.set("areaCode", areaCode);
       }
@@ -109,7 +154,12 @@ export function NumbersPanel() {
   async function buy(number: SearchResult) {
     setBusy(number.e164);
     try {
-      await sendJson("/api/voice/numbers", "POST", number);
+      await sendJson("/api/voice/numbers", "POST", {
+        country: number.country,
+        e164: number.e164,
+        locality: number.locality,
+        region: number.region,
+      });
       toast.success(
         `${number.e164} is yours. Give it to an agent to start taking calls.`
       );
@@ -178,75 +228,86 @@ export function NumbersPanel() {
           </p>
         ) : null}
         <ul className="grid gap-3 md:grid-cols-2">
-          {numbers.map((number) => (
-            <li
-              className="flex flex-col gap-3 rounded-xl border border-border p-4"
-              key={number.id}
-            >
-              <div className="flex items-start gap-3">
-                <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-muted text-foreground">
-                  <NumberGlyph className="size-5" />
-                </span>
-                <div className="min-w-0 flex-1">
-                  <p className="font-mono font-medium text-base tracking-tight">
-                    {number.e164}
-                  </p>
-                  <p className="truncate text-muted-foreground text-xs">
-                    {[number.locality, number.region]
-                      .filter(Boolean)
-                      .join(", ") || "United States"}{" "}
-                    · {formatCents(number.priceCents)} a month
-                  </p>
+          {numbers.map((number) => {
+            const owned = ownedCountry(number.country);
+            return (
+              <li
+                className="flex flex-col gap-3 rounded-xl border border-border p-4"
+                key={number.id}
+              >
+                <div className="flex items-start gap-3">
+                  <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-muted text-foreground">
+                    <NumberGlyph className="size-5" />
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <p className="font-mono font-medium text-base tracking-tight">
+                        {number.e164}
+                      </p>
+                      <span className="rounded-md bg-muted px-1.5 py-0.5 font-medium text-[11px] text-muted-foreground tracking-wide">
+                        {owned}
+                      </span>
+                    </div>
+                    <p className="truncate text-muted-foreground text-xs">
+                      {locationLine({
+                        country: owned,
+                        kind: numberKindFromE164(number.e164),
+                        locality: number.locality,
+                        region: number.region,
+                      })}{" "}
+                      · {formatCents(number.priceCents)} a month
+                    </p>
+                  </div>
                 </div>
-              </div>
-              <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-                <select
-                  aria-label={`Agent for ${number.e164}`}
-                  className={cn(selectClass, "sm:flex-1")}
-                  disabled={busy === number.id}
-                  onChange={(event) => assign(number.id, event.target.value)}
-                  value={number.agentId ?? ""}
-                >
-                  <option value="">Not assigned</option>
-                  {agents.map((agent) => (
-                    <option key={agent.id} value={agent.id}>
-                      {agent.name}
-                    </option>
-                  ))}
-                </select>{" "}
-                {confirming === number.id ? (
-                  <div className="flex gap-2">
-                    <Button
-                      className="min-h-11 flex-1 sm:flex-none"
-                      disabled={busy === number.id}
-                      onClick={() => release(number.id)}
-                      type="button"
-                      variant="destructive"
-                    >
-                      Confirm release
-                    </Button>
+                <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+                  <select
+                    aria-label={`Agent for ${number.e164}`}
+                    className={cn(selectClass, "sm:flex-1")}
+                    disabled={busy === number.id}
+                    onChange={(event) => assign(number.id, event.target.value)}
+                    value={number.agentId ?? ""}
+                  >
+                    <option value="">Not assigned</option>
+                    {agents.map((agent) => (
+                      <option key={agent.id} value={agent.id}>
+                        {agent.name}
+                      </option>
+                    ))}
+                  </select>{" "}
+                  {confirming === number.id ? (
+                    <div className="flex gap-2">
+                      <Button
+                        className="min-h-11 flex-1 sm:flex-none"
+                        disabled={busy === number.id}
+                        onClick={() => release(number.id)}
+                        type="button"
+                        variant="destructive"
+                      >
+                        Confirm release
+                      </Button>
+                      <Button
+                        className="min-h-11"
+                        onClick={() => setConfirming(null)}
+                        type="button"
+                        variant="ghost"
+                      >
+                        Keep
+                      </Button>
+                    </div>
+                  ) : (
                     <Button
                       className="min-h-11"
-                      onClick={() => setConfirming(null)}
+                      onClick={() => setConfirming(number.id)}
                       type="button"
                       variant="ghost"
                     >
-                      Keep
+                      Release
                     </Button>
-                  </div>
-                ) : (
-                  <Button
-                    className="min-h-11"
-                    onClick={() => setConfirming(number.id)}
-                    type="button"
-                    variant="ghost"
-                  >
-                    Release
-                  </Button>
-                )}
-              </div>
-            </li>
-          ))}
+                  )}
+                </div>
+              </li>
+            );
+          })}
         </ul>
       </div>
 
@@ -254,17 +315,38 @@ export function NumbersPanel() {
         <div>
           <h2 className="font-medium">Get a number</h2>
           <p className="text-muted-foreground text-sm">
-            US local numbers
+            {numberKindLabel(quoteKind)} numbers in{" "}
+            {numberCountryLabel(country)}
             {monthly
               ? `, ${formatCents(monthly)} a month including our fee`
               : ""}
-            .
+            . Search a toll-free area code such as 800 to see toll-free numbers.
           </p>
         </div>
         <form
-          className="grid gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end"
+          className="grid gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(12rem,1.2fr)_1fr_1fr_auto] lg:items-end"
           onSubmit={search}
         >
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor="voice-country">Country</Label>
+            <select
+              className={selectClass}
+              id="voice-country"
+              onChange={(event) => {
+                const next = parseNumberCountry(event.target.value);
+                if (next) {
+                  changeCountry(next);
+                }
+              }}
+              value={country}
+            >
+              {NUMBER_COUNTRIES.map((code) => (
+                <option key={code} value={code}>
+                  {NUMBER_COUNTRY_OPTION_LABEL[code]}
+                </option>
+              ))}
+            </select>
+          </div>
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="voice-area-code">Area code</Label>
             <Input
@@ -275,9 +357,12 @@ export function NumbersPanel() {
               onChange={(event) =>
                 setAreaCode(event.target.value.replace(/\D/g, ""))
               }
-              placeholder="e.g. 415"
+              placeholder={areaCodePlaceholder(country)}
               value={areaCode}
             />
+            <p className="text-muted-foreground text-xs">
+              {areaCodePlaceholder(country)}
+            </p>
           </div>
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="voice-contains">Contains</Label>
@@ -308,11 +393,14 @@ export function NumbersPanel() {
                   key={number.e164}
                 >
                   <div className="min-w-0 flex-1">
-                    <p className="font-mono text-sm">{number.e164}</p>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <p className="font-mono text-sm">{number.e164}</p>
+                      <span className="rounded-md bg-muted px-1.5 py-0.5 font-medium text-[11px] text-muted-foreground tracking-wide">
+                        {number.country}
+                      </span>
+                    </div>
                     <p className="truncate text-muted-foreground text-xs">
-                      {[number.locality, number.region]
-                        .filter(Boolean)
-                        .join(", ") || "United States"}
+                      {locationLine(number)}
                     </p>
                   </div>
                   <Button

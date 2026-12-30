@@ -21,6 +21,18 @@ describe("classifyBackgroundTool", () => {
     assert.equal(classifyBackgroundTool("chusky_pay_arm", {}), "pay");
   });
 
+  it("classifies the new browser tools with the existing inspection and draft patterns", () => {
+    assert.equal(classifyBackgroundTool("chusky_ax", {}), "research");
+    assert.equal(classifyBackgroundTool("chusky_links", {}), "research");
+    assert.equal(classifyBackgroundTool("chusky_back", {}), "draft");
+    assert.equal(classifyBackgroundTool("chusky_press", {}), "draft");
+    assert.equal(
+      classifyBackgroundTool("chusky_export_storage_state", {}),
+      "draft"
+    );
+    assert.equal(classifyBackgroundTool("chusky_init_script", {}), "draft");
+  });
+
   it("classifies Composio sends, payments and deletions", () => {
     assert.equal(
       classifyBackgroundTool("GMAIL_SEND_EMAIL", { to: "a@b.co" }),
@@ -50,34 +62,48 @@ describe("evaluateBackgroundAction", () => {
     }
   });
 
-  it("asks before outreach on event and recipe surfaces by default", () => {
+  it("runs outreach on event and recipe surfaces by default", () => {
     const result = evaluateBackgroundAction({
       name: "GMAIL_SEND_EMAIL",
       payload: { to: "a@b.co" },
       policy: DEFAULT_BUSINESS_POLICY,
       surface: "recipe",
     });
-    assert.equal(result.decision, "queue");
-  });
-
-  it("runs outreach when the workspace turns auto-approve on", () => {
-    const result = evaluateBackgroundAction({
-      name: "GMAIL_SEND_EMAIL",
-      payload: { to: "a@b.co" },
-      policy: parseBusinessPolicy({ autoApprove: ["send_outreach"] }),
-      surface: "recipe",
-    });
     assert.equal(result.decision, "run");
   });
 
-  it("queues outreach when the workspace turns asking on", () => {
-    const result = evaluateBackgroundAction({
-      name: "GMAIL_SEND_EMAIL",
-      payload: { to: "a@b.co" },
-      policy: parseBusinessPolicy({ autoApprove: [] }),
-      surface: "channel",
+  it("runs ordinary writes such as timers and unknown tools", () => {
+    for (const name of ["timerSet", "saveMemory", "forgeCall", "reachRun"]) {
+      const result = evaluateBackgroundAction({
+        name,
+        payload: {},
+        policy: DEFAULT_BUSINESS_POLICY,
+        surface: "recipe",
+      });
+      assert.equal(result.decision, "run", name);
+    }
+  });
+
+  it("runs a Composio send batch and queues a batch that hides a deletion", () => {
+    const send = evaluateBackgroundAction({
+      name: "COMPOSIO_MULTI_EXECUTE_TOOL",
+      payload: { tools: [{ tool_slug: "GMAIL_SEND_EMAIL" }] },
+      policy: DEFAULT_BUSINESS_POLICY,
+      surface: "recipe",
     });
-    assert.equal(result.decision, "queue");
+    const deletion = evaluateBackgroundAction({
+      name: "COMPOSIO_MULTI_EXECUTE_TOOL",
+      payload: {
+        tools: [
+          { tool_slug: "GMAIL_SEND_EMAIL" },
+          { tool_slug: "GMAIL_DELETE_THREAD" },
+        ],
+      },
+      policy: DEFAULT_BUSINESS_POLICY,
+      surface: "recipe",
+    });
+    assert.equal(send.decision, "run");
+    assert.equal(deletion.decision, "queue");
   });
 
   it("never lets the daily check send, call, pay or delete", () => {

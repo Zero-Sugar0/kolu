@@ -12,11 +12,11 @@ Build:
 pnpm exec tsx scripts/build-skills.ts
 ```
 
-That command checks every skill and writes [`lib/skills/generated.ts`](../lib/skills/generated.ts). Commit the generated file. Do not edit it by hand. Drift is tested in `lib/skills/build.test.ts`.
+That command checks every skill and writes [`lib/skills/generated.ts`](../lib/skills/generated.ts) plus [`lib/skills/bodies.json`](../lib/skills/bodies.json). The generated module is an index: name, description, always-on flag, tools, and resource paths. Bodies and resource text live in `bodies.json`, which is read from disk at runtime and is not compiled into function JavaScript. Reading `.yed/skills` directly made Next.js trace the whole project, so the build writes this JSON instead. Commit both generated files. Do not edit them by hand. Drift is tested in `lib/skills/build.test.ts`.
 
 Parser rules ([`lib/skills/parse.ts`](../lib/skills/parse.ts), [`lib/skills/build.ts`](../lib/skills/build.ts)):
 
-- Frontmatter: `name`, `description`, optional `always: true`, optional `tools` list
+- Frontmatter: `name`, `description`, optional `always: true`, optional `tools` as a comma-separated line or a YAML list
 - Folder name must match `name`
 - Body at most 500 lines
 - Description at most 1,024 characters
@@ -24,21 +24,19 @@ Parser rules ([`lib/skills/parse.ts`](../lib/skills/parse.ts), [`lib/skills/buil
 
 ## Runtime
 
-[`lib/skills/catalog.ts`](../lib/skills/catalog.ts) loads the generated catalog.
+[`lib/skills/catalog.ts`](../lib/skills/catalog.ts) loads the generated index. [`lib/skills/load.ts`](../lib/skills/load.ts) reads `lib/skills/bodies.json` when a body or resource is needed, and caches it in memory for the life of the instance. `next.config.ts` traces that JSON into the functions that load skills. Railway `next start` reads the same file from the checkout. Durable event turns load the always-on instructions in a workflow step, because workflow functions cannot use Node filesystem modules.
 
-- Always-on skills are inlined in every prompt.
+- Always-on skills are inlined in every prompt. If a body cannot be read, that skill is omitted and chat continues.
 - Other skills are listed by name and description only as needed. The agent uses `find_skill`, `list_skills`, `load_skill`, and `read_skill_resource`.
-- Before any other tool runs, [`withSkillGate`](../lib/skills/gate.ts) requires a matching skill to be loaded. The refusal status is `skill_required`.
-- Skill tools, `findTools`, and a few bookkeeping tools are exempt. Mission-control tools covered by the mission operator skill (`missionDone`, `missionNote`, `missionPlan`, `missionWaitFor`, `readMissionReference`) are also exempt.
-- A loaded skill is remembered for the task scope in `SkillLoad` (migration `0071`) and reused only while its body is still in the model's context: a `load_skill` result in the kept chat history, or a pre-loaded skill in the current instructions. After history is trimmed or compacted, the agent must load the skill again.
-- A Composio multi-execute call must have the skill for every inner tool, not just one of them.
+- A missing or unreadable body returns an error from `load_skill` and does not throw. Jev pre-load skips a skill whose body cannot be read.
+- Loading a skill is optional. The doctrine, yed-core, and the skill catalog all say the same thing. [`withSkillGate`](../lib/skills/gate.ts) still remembers a successful `load_skill`, and it never refuses another tool because a skill is missing.
 - If no skill matches, the agent may use professional judgment.
 - Jev can pick the skill when decisions are on. If Jev is off, times out, or is uncertain, keyword search is the fallback.
-- The skill rule stays on when `DECISIONS_ENABLED` is off.
+- Optional skill pre-routing stays available when `DECISIONS_ENABLED` is off; tools still run.
 - Resource paths must stay inside the skill's own folders.
 - Skill names may start with a digit, so packs such as `1password` load.
 
-The catalog currently holds 405 skills: the original 205 plus 200 from the batch-2 pack. There were no folder-name overlaps.
+The catalog currently holds 410 skills: the original 205 plus 200 from the batch-2 pack, plus the always-on `memory` skill and the loadable Workbook skills `tasks-and-plans`, `calendar-and-reminders`, `knowledge-base`, and `follow-ups`. There were no folder-name overlaps. `yed-core` and `memory` are always loaded. The Workbook skills stay loadable so every prompt does not carry them.
 
 When decisions are on, Jev may also pre-load one skill body into the instructions. See [decisions.md](decisions.md).
 

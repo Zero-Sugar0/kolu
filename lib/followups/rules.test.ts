@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
+  callHasConversation,
   callNeedsFollowup,
   FOLLOWUP_DELAY_SECONDS,
   followupKey,
@@ -40,13 +41,20 @@ describe("meetingNeedsFollowup", () => {
     );
   });
 
-  it("is not due when the bot failed or nobody spoke", () => {
+  it("is due when a fatal meeting still has transcript lines", () => {
     assert.equal(
       meetingNeedsFollowup({ status: "fatal", transcriptLines: 4 }),
+      true
+    );
+  });
+
+  it("is not due when nobody spoke", () => {
+    assert.equal(
+      meetingNeedsFollowup({ status: "done", transcriptLines: 0 }),
       false
     );
     assert.equal(
-      meetingNeedsFollowup({ status: "done", transcriptLines: 0 }),
+      meetingNeedsFollowup({ status: "fatal", transcriptLines: 0 }),
       false
     );
   });
@@ -66,12 +74,28 @@ describe("callNeedsFollowup", () => {
       false
     );
     assert.equal(
+      callNeedsFollowup({
+        durationSeconds: 0,
+        status: "completed",
+        transcriptLines: 2,
+      }),
+      true
+    );
+    assert.equal(
       callNeedsFollowup({ durationSeconds: 0, status: "no_answer" }),
       false
     );
     assert.equal(
       callNeedsFollowup({ durationSeconds: 30, status: "failed" }),
       false
+    );
+    assert.equal(
+      callHasConversation({
+        durationSeconds: 0,
+        messageCount: 1,
+        status: "completed",
+      }),
+      true
     );
   });
 });

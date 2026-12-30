@@ -28,4 +28,4 @@ After editing `.yed/skills`, run:
 pnpm exec tsx scripts/build-skills.ts
 ```
 
-Commit the regenerated `lib/skills/generated.ts`. Do not hand-edit that file.
+Commit the regenerated `lib/skills/generated.ts` and `lib/skills/bodies.json`. Do not hand-edit those files.

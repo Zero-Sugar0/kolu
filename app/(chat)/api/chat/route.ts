@@ -16,11 +16,22 @@ import { start } from "workflow/api";
 import { auth, type UserType } from "@/app/(auth)/auth";
 import { loadAgentContextParts } from "@/lib/ai/agent-context";
 import {
+  continuationAlreadyPersisted,
+  lastAssistantMessageId,
+} from "@/lib/ai/approval-continuation";
+import {
   buildChatTools,
   type ChatToolContext,
   rememberPreloadedSkill,
 } from "@/lib/ai/chat-tools";
-import { compactDroppedHistory } from "@/lib/ai/cross-channel";
+import {
+  continuationBaseCount,
+  partsBeforeContinuation,
+} from "@/lib/ai/continuation-parts";
+import {
+  compactDroppedHistory,
+  renderCrossChannelContext,
+} from "@/lib/ai/cross-channel";
 import { maxMessagesPerHour } from "@/lib/ai/entitlements";
 import { generateTitleFromUserMessage } from "@/lib/ai/generate-title";
 import { withToolFinderFor } from "@/lib/ai/guest-tools";
@@ -39,9 +50,14 @@ import {
   getReasoningProviderOptions,
 } from "@/lib/ai/models";
 import { toPersistedParts } from "@/lib/ai/persisted-parts";
-import { type RequestHints, systemPrompt } from "@/lib/ai/prompts";
+import {
+  type RequestHints,
+  systemPrompt,
+  withContinuationInstruction,
+} from "@/lib/ai/prompts";
 import { getLanguageModel } from "@/lib/ai/providers";
 import { mergeQuestionnaireAnswers } from "@/lib/ai/questionnaire-persist";
+import { loadRecentWork } from "@/lib/ai/recent-work";
 import { isApprovalExpired } from "@/lib/ai/tool-approvals";
 import { poolPrepareStep, toolHintsPrompt } from "@/lib/ai/tool-pool";
 import { repairInvalidToolInput } from "@/lib/ai/tool-repair";
@@ -63,12 +79,13 @@ import {
   listMemoryFiles,
 } from "@/lib/business/memory-files";
 import { getUserTimeZone, setUserTimeZone } from "@/lib/business/store";
-import { takeSteers } from "@/lib/chat/steer";
+import { claimChatTurn, releaseChatTurn } from "@/lib/chat/turn-lock";
 import { isProductionEnvironment } from "@/lib/constants";
 import {
   createStreamId,
   deleteChatById,
   getChatById,
+  getMessageById,
   getMessageCountByUserId,
   getMessagesByChatId,
   saveChat,
@@ -80,6 +97,10 @@ import {
 } from "@/lib/db/queries";
 import type { DBMessage } from "@/lib/db/schema";
 import { toolApprovalRulesFor } from "@/lib/decisions/chat-approval";
+import {
+  inboundChatSafety,
+  inboundUserText,
+} from "@/lib/decisions/inbound-safety";
 import { withRoutedSkill } from "@/lib/decisions/skill-router";
 import { YedError } from "@/lib/errors";
 import { withLatestScreenshot } from "@/lib/files/screenshots";
@@ -95,6 +116,7 @@ import {
   durableChatMaxSteps,
   isDurableChatEnabled,
 } from "@/lib/workflows/durable-flag";
+import { hasPersistableAssistantParts } from "@/lib/workflows/reply-parts";
 import { DURABLE_RUN_HEADER } from "@/lib/workflows/resumable-stream";
 import { bridgeToolManifest } from "@/lib/workflows/tool-bridge";
 import { resolveToolManifestStep } from "@/lib/workflows/tool-steps";
@@ -130,9 +152,15 @@ export async function POST(request: Request) {
     return new YedError("bad_request:api").toResponse();
   }
 
+  let claimedTurn = false;
+  let durableStarted = false;
+  let turnId = "";
+  let chatIdForLock = "";
+
   try {
     const { id, message, messages, selectedChatModel, selectedVisibilityType } =
       requestBody;
+    chatIdForLock = id;
 
     const [botIdResult, session] = await Promise.all([
       checkBotId().catch(() => null),
@@ -188,6 +216,7 @@ export async function POST(request: Request) {
     }
 
     const isToolApprovalFlow = Boolean(messages);
+    turnId = generateUUID();
 
     const chat = await getChatById({ id });
     let messagesFromDb: DBMessage[] = [];
@@ -208,9 +237,56 @@ export async function POST(request: Request) {
       titlePromise = generateTitleFromUserMessage({ message });
     }
 
+    if (!(await claimChatTurn({ chatId: id, turnId }))) {
+      return Response.json(
+        {
+          error:
+            "This chat already has a reply in progress. Wait for it to finish.",
+        },
+        { status: 409 }
+      );
+    }
+    claimedTurn = true;
+
     if (message?.role === "user") {
       // Proactive results go to the chat the user last wrote in.
       await setLastChatId({ chatId: id, userId: session.user.id });
+      const inboundSafety = await inboundChatSafety({
+        chatId: id,
+        text: inboundUserText(message.parts),
+        userId: session.user.id,
+      });
+      if (inboundSafety.blocked) {
+        return Response.json({ error: inboundSafety.refusal }, { status: 403 });
+      }
+    }
+
+    // A finished approval continuation can be posted again if the browser still
+    // holds the old approval-responded part. Do not run the tool or model twice.
+    if (
+      isToolApprovalFlow &&
+      messages &&
+      continuationAlreadyPersisted({
+        incomingMessages: messages,
+        savedMessages: convertToUIMessages(messagesFromDb),
+      })
+    ) {
+      const resumeMessageId = lastAssistantMessageId(
+        convertToUIMessages(messagesFromDb)
+      );
+      return createUIMessageStreamResponse({
+        stream: createUIMessageStream({
+          execute: ({ writer }) => {
+            writer.write({
+              ...(resumeMessageId ? { messageId: resumeMessageId } : {}),
+              type: "start",
+            });
+            writer.write({ type: "finish" });
+          },
+          generateId: () => resumeMessageId ?? generateUUID(),
+          onEnd: () => undefined,
+        }),
+      });
     }
 
     let uiMessages: ChatMessage[];
@@ -360,9 +436,13 @@ export async function POST(request: Request) {
       }))
     );
     let modelErrorMessage: string | null = null;
-    const assistantMessageId = isToolApprovalFlow ? undefined : generateUUID();
+    // Continuations reuse the waiting assistant message so the browser updates
+    // that turn in place instead of drawing its earlier parts again.
+    const assistantMessageId = isToolApprovalFlow
+      ? lastAssistantMessageId(uiMessages)
+      : generateUUID();
 
-    if (assistantMessageId) {
+    if (assistantMessageId && !isToolApprovalFlow) {
       await saveMessages({
         messages: [
           {
@@ -384,9 +464,9 @@ export async function POST(request: Request) {
     }
 
     // Durable path (the production default; DURABLE_CHAT=0 opts out): the turn
-    // runs as a workflow run, and this response reads its stream. An approval answer is a new run. Its
-    // reply gets a message of its own, and the decided approval is saved first
-    // so the approved call is on record.
+    // runs as a workflow run, and this response reads its stream. An approval
+    // answer is a new run on the same assistant message. The decided approval
+    // is saved first so the approved call is on record.
     const durableMessageId = assistantMessageId ?? generateUUID();
     if (isToolApprovalFlow) {
       const decided = uiMessages.filter((candidate) =>
@@ -400,12 +480,19 @@ export async function POST(request: Request) {
         })
       );
       await Promise.all(
-        decided.map((candidate) =>
-          updateMessage({
+        decided.map((candidate) => {
+          const parts = toPersistedParts(candidate.parts);
+          return updateMessage({
             id: candidate.id,
-            parts: toPersistedParts(candidate.parts),
-          })
-        )
+            parts: [
+              ...parts,
+              {
+                data: { count: parts.length },
+                type: "data-continuationBase",
+              },
+            ],
+          });
+        })
       );
     }
     if (isDurableChatEnabled() && supportsTools) {
@@ -436,30 +523,39 @@ export async function POST(request: Request) {
         throw new Error("Hint-only tools cannot run.");
       });
       const contextParts = await loadAgentContextParts(session.user.id);
-      const instructions = await withRoutedSkill(
-        systemPrompt({
-          agentContext: contextParts.stable,
-          currentTime: [contextParts.currentTime, compactedHistory]
-            .filter(Boolean)
-            .join("\n\n"),
-          hasAppsTools: Object.keys(appsForPrompt).length > 0,
-          isGuest: userType === "guest",
-          memoryFiles,
-          requestHints,
-          supportsTools,
-          toolHints: [
-            supportsTools && CHUSKY_ENABLED() ? CHUSKY_GUIDE : "",
-            toolHintsPrompt(hintTools),
-          ]
-            .filter(Boolean)
-            .join("\n"),
-        }),
-        latestUserText,
-        { chatId: id, userId: session.user.id }
+      const recentWork = await loadRecentWork(session.user.id);
+      const instructions = withContinuationInstruction(
+        await withRoutedSkill(
+          systemPrompt({
+            agentContext: contextParts.stable,
+            currentTime: [
+              contextParts.currentTime,
+              compactedHistory,
+              renderCrossChannelContext({ memoryFiles, recent: recentWork }),
+            ]
+              .filter(Boolean)
+              .join("\n\n"),
+            hasAppsTools: Object.keys(appsForPrompt).length > 0,
+            isGuest: userType === "guest",
+            memoryFiles,
+            requestHints,
+            supportsTools,
+            toolHints: [
+              supportsTools && CHUSKY_ENABLED() ? CHUSKY_GUIDE : "",
+              toolHintsPrompt(hintTools),
+            ]
+              .filter(Boolean)
+              .join("\n"),
+          }),
+          latestUserText,
+          { chatId: id, userId: session.user.id }
+        ),
+        isToolApprovalFlow
       );
       await rememberPreloadedSkill(session.user.id, id, instructions);
       durableContext.instructions = instructions;
 
+      durableStarted = true;
       const run = await start(durableChatTurn, [
         {
           assistantMessageId: durableMessageId,
@@ -469,6 +565,7 @@ export async function POST(request: Request) {
           maxSteps: durableChatMaxSteps(),
           messages: modelMessages,
           modelName: modelConfig?.name ?? chatModel,
+          turnId,
         },
       ]);
 
@@ -493,10 +590,24 @@ export async function POST(request: Request) {
           keepRunFlowing.pipeTo(new WritableStream()).catch(() => undefined);
           writer.merge(
             toBrowser.pipeThrough(createChatChunkTransform()).pipeThrough(
-              createTextCheckpointTransform((text) =>
-                updateMessage({
+              createTextCheckpointTransform(async (text) => {
+                const [existing] = await getMessageById({
+                  id: durableMessageId,
+                });
+                const prior = Array.isArray(existing?.parts)
+                  ? (existing.parts as {
+                      data?: { count?: unknown };
+                      type?: string;
+                    }[])
+                  : [];
+                const kept =
+                  continuationBaseCount(prior) === null
+                    ? []
+                    : partsBeforeContinuation(prior);
+                await updateMessage({
                   id: durableMessageId,
                   parts: [
+                    ...kept,
                     { text, type: "text" },
                     {
                       data: { status: "streaming" },
@@ -504,8 +615,8 @@ export async function POST(request: Request) {
                       type: "data-streamStatus",
                     },
                   ],
-                })
-              )
+                });
+              })
             )
           );
           if (titlePromise) {
@@ -654,32 +765,35 @@ export async function POST(request: Request) {
           // (see prepareStep). Sending them to a model without tool support
           // makes the provider reject the whole request.
           instructions: await (async () => {
-            const routed = await withRoutedSkill(
-              systemPrompt({
-                agentContext: (await loadAgentContextParts(session.user.id))
-                  .stable,
-                currentTime: [
-                  (await loadAgentContextParts(session.user.id)).currentTime,
-                  compactedHistory,
-                ]
-                  .filter(Boolean)
-                  .join("\n\n"),
-                hasAppsTools: Object.keys(appsTools).length > 0,
-                isGuest: userType === "guest",
-                memoryFiles,
-                requestHints,
-                supportsTools,
-                toolHints: [
-                  supportsTools && CHUSKY_ENABLED() ? CHUSKY_GUIDE : "",
-                  toolHintsPrompt(tools),
-                ]
-                  .filter(Boolean)
-                  .join("\n"),
-              }),
-              message?.role === "user"
-                ? historyMessageText(message as ChatMessage)
-                : "",
-              { chatId: id, userId: session.user.id }
+            const routed = withContinuationInstruction(
+              await withRoutedSkill(
+                systemPrompt({
+                  agentContext: (await loadAgentContextParts(session.user.id))
+                    .stable,
+                  currentTime: [
+                    (await loadAgentContextParts(session.user.id)).currentTime,
+                    compactedHistory,
+                  ]
+                    .filter(Boolean)
+                    .join("\n\n"),
+                  hasAppsTools: Object.keys(appsTools).length > 0,
+                  isGuest: userType === "guest",
+                  memoryFiles,
+                  requestHints,
+                  supportsTools,
+                  toolHints: [
+                    supportsTools && CHUSKY_ENABLED() ? CHUSKY_GUIDE : "",
+                    toolHintsPrompt(tools),
+                  ]
+                    .filter(Boolean)
+                    .join("\n"),
+                }),
+                message?.role === "user"
+                  ? historyMessageText(message as ChatMessage)
+                  : "",
+                { chatId: id, userId: session.user.id }
+              ),
+              isToolApprovalFlow
             );
             await rememberPreloadedSkill(session.user.id, id, routed);
             toolContext.instructions = routed;
@@ -706,9 +820,23 @@ export async function POST(request: Request) {
                   checkpointText.length - lastCheckpointLength >= 48)
               ) {
                 lastCheckpointLength = checkpointText.length;
+                const [existing] = await getMessageById({
+                  id: assistantMessageId,
+                });
+                const prior = Array.isArray(existing?.parts)
+                  ? (existing.parts as {
+                      data?: { count?: unknown };
+                      type?: string;
+                    }[])
+                  : [];
+                const kept =
+                  continuationBaseCount(prior) === null
+                    ? []
+                    : partsBeforeContinuation(prior);
                 await updateMessage({
                   id: assistantMessageId,
                   parts: [
+                    ...kept,
                     { text: checkpointText, type: "text" },
                     {
                       data: { status: "streaming" },
@@ -777,28 +905,14 @@ export async function POST(request: Request) {
                 periodStart: reservation.periodStart,
               };
             }
-            // Messages the person sent during this reply join the conversation
-            // here, at the start of the next model step.
-            const steered = await takeSteers({
-              chatId: id,
-              userId: session.user.id,
-            });
-            const stepMessages =
-              steered.length > 0
-                ? [
-                    ...step.messages,
-                    ...steered.map((row) => ({
-                      content: [{ text: row.text, type: "text" as const }],
-                      role: "user" as const,
-                    })),
-                  ]
-                : step.messages;
+            // A message sent during this reply waits and is answered as the
+            // next turn. It is not injected into this reply.
             return {
               ...(supportsTools
                 ? poolPrepareStep(tools)(step)
                 : { activeTools: [] }),
               messages: await withLatestScreenshot(
-                stepMessages,
+                step.messages,
                 session.user.id
               ),
             };
@@ -913,18 +1027,30 @@ export async function POST(request: Request) {
 
         await Promise.all(
           messagesToPersist.map(async (finishedMessage) => {
+            const parts = getPersistedParts(finishedMessage);
+            // Approval continuations can finish with only stream status.
+            // Saving that message leaves a blank bubble after refresh.
+            if (
+              finishedMessage.role === "assistant" &&
+              finalStatus === "completed" &&
+              !modelErrorMessage &&
+              !hasPersistableAssistantParts(parts)
+            ) {
+              return;
+            }
             await upsertMessage({
               message: {
                 attachments: [],
                 chatId: id,
                 createdAt: new Date(),
                 id: finishedMessage.id,
-                parts: getPersistedParts(finishedMessage),
+                parts,
                 role: finishedMessage.role,
               },
             });
           })
         );
+        await releaseChatTurn({ chatId: id, turnId });
       },
       onError: (error) => {
         const errorDetails = error as Record<string, unknown> | undefined;
@@ -970,6 +1096,11 @@ export async function POST(request: Request) {
       stream,
     });
   } catch (error) {
+    if (claimedTurn && !durableStarted && chatIdForLock && turnId) {
+      await releaseChatTurn({ chatId: chatIdForLock, turnId }).catch(
+        () => undefined
+      );
+    }
     const vercelId = request.headers.get("x-vercel-id");
 
     if (error instanceof YedError) {

@@ -9,7 +9,7 @@ Composio triggers become durable agent runs. The owner connects an app, Yed subs
 3. `POST /api/agent/event` claims the row.
 4. [`triageEvent`](../lib/decisions/event-triage.ts) may halt a high-confidence ignore, spam, FYI, or injection event. See [decisions.md](decisions.md).
 5. Otherwise the route reserves a monthly automation unit and starts `durableEventTurn`.
-6. The turn uses the unattended model, the tool pool, and `findTools`. Unfinished work can hand off to a mission.
+6. The turn uses the unattended model, the tool pool, and `findTools`. It stops on the step cap or a stall. Unfinished work can hand off to a mission.
 7. Matching recipes can also start from the same trigger (`dispatchTriggerRecipes`).
 
 ## Limits
@@ -27,13 +27,13 @@ Monthly automation allowances are in `lib/billing/allowances.ts`.
 
 ## Policy
 
-Event tools go through `gateEventTool` and the shared background gate. When decisions are on, the owner's approval mode decides, including payments, deletions, calls, and meeting joins. `approve_for_me` cannot lift a critical action. `auto` can run those actions when the injection guard is clear. When decisions are off, the previous event policy applies.
+Event tools go through `gateEventTool` and the shared background gate. When decisions are on, the owner's approval mode decides payments, deletions, calls, meeting joins, and outbound sends. `approve_for_me` cannot lift a critical action. `auto` can run those actions when the injection guard is clear, and holds them when the check is uncertain. When decisions are off, the previous event policy applies. The event JSON is passed as a user message and framed as untrusted data.
 
 ## Env
 
 - `COMPOSIO_API_KEY`
 - `QSTASH_TOKEN` and signing keys
-- `PUBLIC_API_BASE_URL`
+- `PUBLIC_API_BASE_URL` (event turns stay on this origin even when `QSTASH_WORKER_BASE_URL` is set, because they start Vercel Workflow)
 
 ## Tests
 

@@ -23,6 +23,7 @@ import {
   missionStatusStep,
   notifyStep,
   readApprovalStep,
+  recordApprovalDecisionStep,
   recordEventStep,
   remindApprovalStep,
   runCycleStep,
@@ -298,12 +299,7 @@ async function handleApproval(
 ) {
   const decision = await waitForApproval(flow, approvalId);
   await flow.run("approval-recorded", () =>
-    recordEventStep(
-      missionId,
-      decision.decision === "approved" ? "approved" : "rejected",
-      decision.note ?? `${decision.decision} by the owner.`,
-      { approvalId }
-    )
+    recordApprovalDecisionStep(missionId, approvalId, decision)
   );
   if (decision.decision !== "approved") {
     return;

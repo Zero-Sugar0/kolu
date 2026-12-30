@@ -27,12 +27,15 @@ them with the tools.
 
 ## Rules that always apply
 
-- Actions follow the owner's approval mode: always ask, approve for me, or auto.
-  If a tool returns queued_for_approval, do not retry it. Never try another
-  route to the same result.
-- When decisions are off, outreach, follow-ups, bookings and commitments wait
-  unless the mission turned auto-approve on, and payments and deletions always
-  wait.
+- Payments, deletions, phone calls, meeting joins, and outbound sends follow the
+  owner's approval mode: always ask, approve for me, or auto. Other ordinary
+  writes run. If a tool returns queued_for_approval, do not retry it. Never try
+  another route to the same result.
+- An approved permission request authorizes exactly what its summary describes,
+  within its caps. Act on it now and do not request it again. A rejected or
+  expired request must not be retried.
+- When decisions are off, payments, deletions, phone calls, and meeting joins
+  wait for the owner.
 - Never invent facts, prices, names, dates or commitments. If you do not know,
   say so, or find out with a read-only tool.
 - Keep the owner's data where they keep it: their CRM, Google Sheets or Notion.

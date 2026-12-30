@@ -67,7 +67,7 @@ Steps:
 Cheapest source first. Move to the next source only when the first returns nothing.
 Report: enriched, unverifiable, and the signals found for each.`,
 
-  outreach: `Write and send the first message to qualified leads, in the business's own voice. Do not send a
+  outreach: `Write the first message to qualified leads, in the business's own voice. Sending follows the owner's approval mode: always ask waits; approve for me lets Jev decide after the critical blocklist; auto sends when the injection guard is clear and holds when that check is uncertain. If a send is queued, do not retry it. Do not send a
 message to a lead the rules say not to contact.
 Steps:
   1. Read the business's content (offer, pricing, recent wins) so the message is specific to the business.

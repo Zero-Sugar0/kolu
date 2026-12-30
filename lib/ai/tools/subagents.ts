@@ -47,7 +47,7 @@ export function createSubagentTools({
   const delegate = tool({
     description: `Hand a task to a department agent. Research reads the business's own data and does not use Forge or Reach. Lead finds people and companies. Enrichment fills in and verifies emails, phones, and profiles. Both spend Forge and Reach credits, not a separate subscription. Coding uses the agent's computer (terminal and project files) without asking. Communication places a named call or joins a meeting and talks live. Agents: ${AGENT_GUIDE}.`,
     async *execute({ agent, task }, { abortSignal }) {
-      const runner = createAgent(agent, deps);
+      const runner = await createAgent(agent, deps);
       const result = await runner.stream({ abortSignal, prompt: task });
 
       for await (const message of readUIMessageStream({

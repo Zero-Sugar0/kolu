@@ -2,12 +2,14 @@
 
 Work that runs when the owner is not in the chat. Most of it needs QStash.
 
+When `QSTASH_WORKER_BASE_URL` is set, QStash HTTP callbacks and Upstash Workflow missions go to that origin. Recipe ticks and event turns stay on the primary Vercel origin because they start Vercel Workflow. Incoming QStash signatures are checked against that public URL, not the localhost URL Next.js sees behind Railway's reverse proxy. See [deployment.md](deployment.md).
+
 ## Recipes
 
-Reusable automations. Catalog: [`lib/recipes/catalog.ts`](../lib/recipes/catalog.ts). Runner: [`lib/recipes/runner.ts`](../lib/recipes/runner.ts). Durable entry: [`lib/workflows/recipe-turn.ts`](../lib/workflows/recipe-turn.ts).
+Reusable automations. Catalog: [`lib/recipes/catalog.ts`](../lib/recipes/catalog.ts). Runner: [`lib/recipes/runner.ts`](../lib/recipes/runner.ts). Durable entry: [`lib/workflows/recipe-turn.ts`](../lib/workflows/recipe-turn.ts). A retry does not re-enter a run whose status is already `running`, so a crashed attempt cannot send the same action twice.
 
 - Step cap: 28
-- Scheduled tick: `app/api/agent/recipes`, hourly (`0 * * * *`)
+- Scheduled tick: hourly (`0 * * * *`). When `QSTASH_WORKER_BASE_URL` is set, QStash calls the worker route `app/api/agent/recipes-tick`. That route lists due recipes and, only if any are due, publishes to the primary Vercel route `app/api/agent/recipes`. `start(durableRecipeRun)` stays on Vercel. When the split is off, QStash still calls `/api/agent/recipes` directly.
 - An idle tick only lists due recipes. The catalog, skills, and durable runner load when a recipe is due
 - Trigger recipes start from Composio events
 - Tools go through the background policy gate
@@ -19,17 +21,19 @@ UI and HTTP: `/api/recipes/*`.
 
 One-time and recurring timers. [`lib/timers/service.ts`](../lib/timers/service.ts).
 
-- Maximum delay: 7 days
+- Maximum delay: 7 days. Commitment chase checks use kind `followup` and chain longer waits the same way calendar reminders do.
 - Delivery: QStash → `POST /api/agent/callback`
 - Step cap: 16
-- A timer that cannot be scheduled is marked failed
+- A timer that cannot be scheduled is marked failed. The follow-up sweep reschedules missing commitment chase timers.
 - Without `QSTASH_TOKEN`, timers return an error and are not scheduled
+- `timerSet` is idempotent even when the model omits `idempotencyKey`. A second call for the same user, chat, label, payload, and fire time within three minutes reuses the scheduled reminder.
+- A timer can be set without a web `chatId` (calls, meetings, and other unattended work). When it fires, the result is posted to the owner's linked channel. If there is no channel and no `chatId`, it is posted to the owner's latest chat.
 
 ## Daily check and proactive check-ins
 
-[`lib/agent-runs/daily-check.ts`](../lib/agent-runs/daily-check.ts) reviews tasks and messages the owner only when something needs them. Step cap: 16. The daily check stays read-only for connected apps. High-impact actions are queued and never run, including when the owner's approval mode is `auto`.
+[`lib/agent-runs/daily-check.ts`](../lib/agent-runs/daily-check.ts) reviews tasks and messages the owner only when something needs them. Step cap: 16. The daily check can read the calendar, tasks, memory, and knowledge, and it can update a task or memory file. Connected apps stay read-only. High-impact actions are queued and never run, including when the owner's approval mode is `auto`. Tools go through `gateBackgroundTools`.
 
-The QStash tick is hourly (`0 * * * *`). Startup registers the schedule; each tick does not list QStash schedules again. An idle tick only queries which owners are due. Skills, tools, and the model load when a check-in actually starts. Check-in times stay on a 15-minute grid; a slot is still run if the next hourly tick falls within 75 minutes.
+The QStash tick is hourly (`0 * * * *`). Startup registers the schedule; each tick does not list QStash schedules again. An idle tick only queries which owners are due. The owner query keeps guests, owners with no check-in times, suspended owners, and owners whose local slot is outside the grace window out of the page. The route still applies the same timezone and 15-minute slot rules in code. Skills, tools, and the model load when a check-in actually starts. Check-in times stay on a 15-minute grid; a slot is still run if the next hourly tick falls within 75 minutes.
 
 Users can set check-in times and days. Settings tools: `lib/proactive/tools.ts`.
 
@@ -39,19 +43,25 @@ Create the QStash schedule once per deployment:
 pnpm exec tsx --conditions=react-server scripts/schedule-daily-check.ts
 ```
 
-`PUBLIC_API_BASE_URL` must be an `https://` origin.
+`PUBLIC_API_BASE_URL` must be an `https://` origin. With the optional Railway split, daily-check callbacks use `QSTASH_WORKER_BASE_URL` when that variable is set.
 
 Daily-check policy blocks a fixed set of high-impact actions (`DAILY_CHECK_BLOCKED` in `lib/policy/rules.ts`).
 
+When a check-in pass throws, the hourly route logs a truncated error name, message, code, and cause. Shown-item keys are deduplicated before they are written, so a repeated subject in one batch does not fail the insert.
+
+## Memory maintain
+
+Hourly QStash route: `app/api/agent/memory-maintain`. It backfills missing embeddings in small batches and extracts durable facts from idle conversations when the owner has automatic memory on. Extraction skips keys the owner or the agent already wrote. Each tick pages owners who have waited longest since their last extract cursor. If embeddings remain, the route republishes itself after a short delay.
+
 ## Autopilot
 
-Workbook autopilot cycles. [`lib/autopilot/run.ts`](../lib/autopilot/run.ts). Step cap: 20. Hourly QStash route: `app/api/agent/autopilot`. Tools: `lib/ai/tools/autopilot.ts`.
+Workbook autopilot cycles. [`lib/autopilot/run.ts`](../lib/autopilot/run.ts). Step cap: 20. Hourly QStash route: `app/api/agent/autopilot`. Tools: `lib/ai/tools/autopilot.ts`. The owner can pause, edit, or delete a goal from the Workbook. A status or lead update that matches no row returns 404.
 
 Inbound stage prompts go through the decisions safety check when decisions are on.
 
 ## Missions
 
-Long-running goals. See [missions-phase-0.md](missions-phase-0.md). The watchdog ticks hourly. Watchdog schedule:
+Long-running goals. See [missions-phase-0.md](missions-phase-0.md). The watchdog ticks hourly. The same tick also recovers stuck follow-ups; see [follow-through.md](follow-through.md). Watchdog schedule:
 
 ```bash
 pnpm exec tsx --conditions=react-server scripts/schedule-mission-watchdog.ts

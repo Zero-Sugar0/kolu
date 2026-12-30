@@ -1,4 +1,3 @@
-import { Receiver } from "@upstash/qstash";
 import { and, eq, lt, or, sql } from "drizzle-orm";
 import { start } from "workflow/api";
 import { HookConflictError } from "workflow/errors";
@@ -11,6 +10,7 @@ import { db } from "@/lib/db/queries";
 import { composioTriggerEvent } from "@/lib/db/schema";
 import { triageEvent } from "@/lib/decisions/event-triage";
 import { notifyOwnerNow } from "@/lib/owner/notify";
+import { verifyQStashSignature } from "@/lib/qstash/verify";
 import { releaseMonthlyUnit, reserveMonthlyUnit } from "@/lib/usage/quota";
 import { limitNotice } from "@/lib/workflows/event-notice";
 import { durableEventTurn } from "@/lib/workflows/event-turn";
@@ -32,30 +32,10 @@ const STALE_CLAIM_MS = 2 * 60 * 60 * 1000;
 
 const bodySchema = z.object({ eventId: z.string().min(1) });
 
-function getReceiver() {
-  const currentSigningKey = process.env.QSTASH_CURRENT_SIGNING_KEY;
-  const nextSigningKey = process.env.QSTASH_NEXT_SIGNING_KEY;
-  if (!currentSigningKey || !nextSigningKey) {
-    throw new Error("QStash signing keys are not configured.");
-  }
-  return new Receiver({ currentSigningKey, nextSigningKey });
-}
-
 async function handler(request: Request) {
   const raw = await request.text();
-  const signature = request.headers.get("upstash-signature") ?? "";
   try {
-    const valid = await getReceiver().verify({
-      body: raw,
-      signature,
-      url: request.url,
-    });
-    if (!valid) {
-      return Response.json(
-        { error: "Invalid QStash signature." },
-        { status: 401 }
-      );
-    }
+    await verifyQStashSignature({ body: raw, request });
   } catch {
     return Response.json(
       { error: "Invalid QStash signature." },

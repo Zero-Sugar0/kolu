@@ -9,7 +9,6 @@ import { poolPrepareStep } from "@/lib/ai/tool-pool";
 import { creditCheckStep } from "@/lib/workflows/credit-steps";
 import { durableToolApprovalRules } from "@/lib/workflows/durable-tool-approval";
 import { repairDurableToolCall } from "@/lib/workflows/repair-step";
-import { takeSteersStep } from "@/lib/workflows/steer-steps";
 import {
   bridgeToolManifest,
   type ToolManifestEntry,
@@ -47,6 +46,7 @@ export type DurableChatInput = {
   assistantMessageId: string;
   context: ChatToolContext;
   instructions: string;
+  turnId?: string;
   manifest: ToolManifestEntry[];
   maxSteps: number;
   messages: ModelMessage[];
@@ -76,37 +76,21 @@ export async function durableChatTurn(input: DurableChatInput) {
     // would fail to serialize its arguments. The SDK resolves the id through
     // the AI gateway, the same as getLanguageModel does.
     model: input.context.modelId,
-    // Messages the person sent during this turn are added here, at the start of
-    // the next model step, the same as on the legacy path.
     // Each model step is checked against the credits left. A step that finds none
-    // stops the turn.
+    // stops the turn. A message sent during this turn waits for the next turn.
     prepareStep: async ({ messages }) => {
       await creditCheckStep({
         modelId: input.context.modelId,
         userId: input.context.userId,
         userType: input.context.userType,
       });
-      const steered = await takeSteersStep({
-        chatId: input.context.chatId,
-        userId: input.context.userId,
-      });
+      // A message sent during this reply waits and is answered as the next
+      // turn. Injecting it here would answer it inside this reply, and the
+      // queue would send it again after the run.
       // Only the tools the model needs for this step: always-on tools, plus any it has loaded
       // with findTools. Sending every tool breaks the gateway's 128-tool limit for owners
       // with apps connected.
-      return {
-        ...poolPrepareStep(tools)({ messages }),
-        ...(steered.length > 0
-          ? {
-              messages: [
-                ...messages,
-                ...steered.map((row) => ({
-                  content: [{ text: row.text, type: "text" as const }],
-                  role: "user" as const,
-                })),
-              ],
-            }
-          : {}),
-      };
+      return poolPrepareStep(tools)({ messages });
     },
     providerOptions: input.context.providerOptions as never,
     // Invalid tool input is repaired inside a step (see repair-step.ts), the same
@@ -119,9 +103,14 @@ export async function durableChatTurn(input: DurableChatInput) {
       hasToolCall("askQuestionnaire"),
       stallStopWhen(),
     ],
-    // No telemetry integration is registered. With telemetry on, the SDK
-    // sends each error to a step, and a gateway error object cannot be stored.
-    telemetry: { isEnabled: false },
+    // Trace the durable turn. Inputs and outputs stay off so a gateway error
+    // object is not written into workflow state; the catch below stores text.
+    telemetry: {
+      functionId: "durable-chat-turn",
+      isEnabled: true,
+      recordInputs: false,
+      recordOutputs: false,
+    },
     toolApproval: durableToolApprovalRules(
       input.context.userId,
       input.manifest.map((entry) => entry.name),
@@ -157,5 +146,6 @@ export async function durableChatTurn(input: DurableChatInput) {
     messageId: input.assistantMessageId,
     runId: workflowRunId,
     status,
+    turnId: input.turnId,
   });
 }

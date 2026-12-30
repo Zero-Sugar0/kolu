@@ -1,6 +1,12 @@
 import "server-only";
 import { getUserTimeZone } from "@/lib/business/store";
 import type { VoiceCall } from "@/lib/db/schema";
+import { loadCallFollowupContext } from "@/lib/followups/contact-context";
+import { finalizeInteraction } from "@/lib/followups/finalize";
+import {
+  conversationCount,
+  shouldSuppressCallEndNotice,
+} from "@/lib/followups/rules";
 import { withBusiness } from "@/lib/voice/agent-config";
 import { callFunctions, runCallTool } from "@/lib/voice/call-tools";
 import { recordCallMinutes } from "@/lib/voice/charge";
@@ -60,7 +66,11 @@ async function withTools(
   config: CallConfig,
   call: VoiceCall
 ): Promise<CallConfig> {
-  const functions = await callFunctions(call);
+  const provider = config.think.provider.type;
+  const functions = await callFunctions(
+    call,
+    typeof provider === "string" ? provider : ""
+  );
   return {
     ...config,
     functions,
@@ -201,10 +211,13 @@ export async function claimCall(callId: string): Promise<Resolved | null> {
     ...account,
     callId: call.id,
     config: await withTools(
-      buildCallConfig(
-        await withBusiness(agent, call.userId),
-        await withTimeZone(call.userId, callOptions(call, new Date()))
-      ),
+      buildCallConfig(await withBusiness(agent, call.userId), {
+        ...(await withTimeZone(call.userId, callOptions(call, new Date()))),
+        followupContext: await loadCallFollowupContext({
+          phone: call.direction === "inbound" ? call.fromNumber : call.toNumber,
+          userId: call.userId,
+        }).catch(() => ""),
+      }),
       call
     ),
   };
@@ -300,13 +313,25 @@ export async function endCall(input: {
       await markCallEnded(call.id, endedReason);
     }
     const minutes = voiceMinutes(duration);
-    await notifyOwner(
-      call.userId,
-      minutes > 0
-        ? `**Call ${call.direction === "inbound" ? "from" : "to"} ${call.direction === "inbound" ? call.fromNumber : call.toNumber}** ended after ${minutes} min.`
-        : `**Call ${call.direction === "inbound" ? "from" : "to"} ${call.direction === "inbound" ? call.fromNumber : call.toNumber}** ended.`
-    );
+    const latest = (await getCallById(call.id)) ?? call;
+    if (
+      !shouldSuppressCallEndNotice({
+        durationSeconds: duration,
+        messageCount: conversationCount(latest.messages),
+        status: "completed",
+        transcript: latest.transcript,
+        voicemail: latest.voicemail,
+      })
+    ) {
+      await notifyOwner(
+        call.userId,
+        minutes > 0
+          ? `**Call ${call.direction === "inbound" ? "from" : "to"} ${call.direction === "inbound" ? call.fromNumber : call.toNumber}** ended after ${minutes} min.`
+          : `**Call ${call.direction === "inbound" ? "from" : "to"} ${call.direction === "inbound" ? call.fromNumber : call.toNumber}** ended.`
+      );
+    }
   }
+  await finalizeInteraction(call.userId, { id: call.id, kind: "call" });
   if (!claimed) {
     return;
   }

@@ -41,5 +41,14 @@ After launching a campaign, compare your posts' saves, shares, comments, and wat
 
 - **`searchXPosts`** — X posts by words. Put recency and engagement filters inside the query: `since_time:` for recent posts and `min_faves:` for a minimum number of likes (start around 100 for a broad topic, lower for a niche one). Report the post links.
 - **`searchTikTokVideos`** — TikTok videos by topic. Use it for what is being posted in a field and what gets attention. Report each video's creator and engagement.
+- **`searchInstagramReels`** — Instagram reels by `q`. Page with `cursor`.
+- **`searchThreadsPosts`** — Threads posts by `query`. Optional `start_date` and `end_date`.
+- **`searchBilibiliVideos`** — Bilibili videos by `q`.
+- **`getLinkedInCompanyPosts`** — a company's posts, by `linkedin_url` or `linkedin_id`.
+- **`getLinkedInPosts`** — a person's posts, by `linkedin_url` or `linkedin_handle`.
+- **`getYouTubeComments`** — comments on a video, by `video_id` or `url`.
+- **`getFacebookPosts`** — a profile or page's posts, by `profile_id` or `url`.
+- **`getDouyinVideo`** — one Douyin video, by `video_id` or `url`.
+- **`getWeiboPost`** — one Weibo post, by `post_id`.
 
 **Rule:** a rough list is not a verdict. Read the rows yourself before you rank them, and say when a result set is thin or off-topic.

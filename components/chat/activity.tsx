@@ -282,6 +282,12 @@ function copyFor(name: string, input: Record<string, unknown>): Copy {
         meta: str(input.name) || undefined,
         running: "Saving a memory file",
       };
+    case "editMemoryFile":
+      return {
+        done: "Edited a memory file",
+        meta: str(input.name) || undefined,
+        running: "Editing a memory file",
+      };
     case "searchMemoryFiles":
       return {
         done: "Searched memory files",
@@ -320,6 +326,61 @@ function copyFor(name: string, input: Record<string, unknown>): Copy {
       return { done: "Typed on the page", running: "Typing on the page" };
     case "chusky_close_tab":
       return { done: "Closed the tab", running: "Closing the tab" };
+    case "chusky_back":
+      return { done: "Went back a page", running: "Going back a page" };
+    case "chusky_forward":
+      return { done: "Went forward a page", running: "Going forward a page" };
+    case "chusky_refresh":
+      return { done: "Reloaded the page", running: "Reloading the page" };
+    case "chusky_activate":
+      return {
+        done: "Switched browser tabs",
+        running: "Switching browser tabs",
+      };
+    case "chusky_ax":
+      return {
+        done: "Read the accessibility tree",
+        running: "Reading the accessibility tree",
+      };
+    case "chusky_actionables":
+      return {
+        done: "Listed clickable elements",
+        running: "Listing clickable elements",
+      };
+    case "chusky_table_rows":
+      return { done: "Read table rows", running: "Reading table rows" };
+    case "chusky_links":
+      return { done: "Listed page links", running: "Listing page links" };
+    case "chusky_images":
+      return { done: "Listed page images", running: "Listing page images" };
+    case "chusky_drag":
+      return { done: "Dragged on the page", running: "Dragging on the page" };
+    case "chusky_mouse_wheel":
+      return {
+        done: "Wheeled a scrollable area",
+        running: "Wheeling a scrollable area",
+      };
+    case "chusky_press":
+      return {
+        done: "Pressed a key",
+        meta: str(input.key) || undefined,
+        running: "Pressing a key",
+      };
+    case "chusky_init_script":
+      return {
+        done: "Registered a page script",
+        running: "Registering a page script",
+      };
+    case "chusky_export_storage_state":
+      return {
+        done: "Exported browser session state",
+        running: "Exporting browser session state",
+      };
+    case "chusky_import_local_storage":
+      return {
+        done: "Imported local storage",
+        running: "Importing local storage",
+      };
     case "chusky_buy":
       return {
         done: "Shopping request sent",

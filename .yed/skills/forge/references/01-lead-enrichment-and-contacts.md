@@ -48,6 +48,6 @@ Use Forge to turn raw company names, domains, LinkedIn URLs, or attendee lists i
 
 ## Guardrails & Gotchas
 
-- **Verify before sending:** Catch-all (`accept-all`) domains look valid on syntax checks but still bounce—flag them separately (`risky / catch-all`) rather than labeling them `verified`.
+- **Verify before sending:** Catch-all (`accept-all`) domains look valid on syntax checks but still bounce—flag them separately (`risky / catch-all`) rather than labeling them `verified`. When a domain was sent, read `_treg.domain_match` before treating the address as current.
 - **Waterfall consciously to save money:** Don't call three paid enrichment providers simultaneously on every row. Try the best-value provider first; only run a second provider on rows that returned empty/missing emails.
 - **Role vs. personal email:** Prefer corporate work emails for B2B outreach and respect GDPR/CAN-SPAM/opt-out rules.

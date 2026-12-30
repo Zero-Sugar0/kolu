@@ -4,20 +4,21 @@
 // depend on remembering earlier cycles.
 export function describePlan(
   state: {
-    plan: { objective: string };
-    steps: { position: number; status: string; title: string }[];
+    plan: { id: string; objective: string };
+    steps: { id: string; position: number; status: string; title: string }[];
   } | null
 ): string {
   if (!state) {
     return "Plan: none yet. Your first action this cycle must be missionPlan, with the ordered steps that achieve the goal.";
   }
   const lines = state.steps.map(
-    (step) => `${step.position}. [${step.status}] ${step.title}`
+    (step) =>
+      `${step.position}. [${step.status}] ${step.title} (stepId: ${step.id})`
   );
   const open = state.steps.filter((step) => step.status !== "done");
   const instruction =
     open.length > 0
-      ? "Work the first open step this cycle. When it is finished, mark it done with updatePlanStep. Do not skip ahead."
+      ? "Work the first open step this cycle. When it is finished, mark it done with updatePlanStep, passing that exact stepId. Do not skip ahead."
       : "Every step is done. Call missionDone with a summary of the result.";
-  return `Plan (your checklist):\n${lines.join("\n")}\n${instruction}`;
+  return `Plan (your checklist, planId: ${state.plan.id}):\n${lines.join("\n")}\n${instruction}`;
 }

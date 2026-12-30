@@ -1,6 +1,7 @@
-import { verifySignatureAppRouter } from "@upstash/qstash/nextjs";
 import { generateText, stepCountIs } from "ai";
 import { z } from "zod";
+import { resolveProactiveChatId } from "@/lib/agent-events/target";
+import { loadAgentContext, ownerTimeZone } from "@/lib/ai/agent-context";
 import { TIMER_MAX_STEPS } from "@/lib/ai/budgets";
 import {
   capHandoffNote,
@@ -19,15 +20,20 @@ import { repairInvalidToolInput } from "@/lib/ai/tool-repair";
 import { externalAgentTools } from "@/lib/ai/tools/agent-toolkit";
 import { getAppsAgentTools } from "@/lib/ai/tools/apps";
 import { createBusinessTools } from "@/lib/ai/tools/business";
+import { createKnowledgeTools } from "@/lib/ai/tools/knowledge";
 import { createMemoryFileTools } from "@/lib/ai/tools/memory-files";
 import { skillTools } from "@/lib/ai/tools/skill-tools";
 import { entitledPlanFor } from "@/lib/billing/subscriptions";
+import { listMemoryFiles } from "@/lib/business/memory-files";
+import { getUserTimeZone } from "@/lib/business/store";
 import { armCalendarReminder } from "@/lib/calendar/service";
 import { postToOwnerChannel } from "@/lib/channels/owner-notify";
 import { saveMessages } from "@/lib/db/queries";
 import type { AgentTimer } from "@/lib/db/schema";
 import { withRoutedSkill } from "@/lib/decisions/skill-router";
+import { runFollowupTimer } from "@/lib/followups/chase";
 import { gateBackgroundTools } from "@/lib/policy/gate";
+import { verifyQStashAppRouter } from "@/lib/qstash/verify";
 import { alertOwnerFailure } from "@/lib/recovery/alerts";
 import { recordBackgroundFailure } from "@/lib/recovery/failures";
 import { skillInstructions } from "@/lib/skills/catalog";
@@ -53,10 +59,12 @@ async function runCheck(timer: AgentTimer): Promise<string> {
   if (!(await entitledPlanFor(timer.userId))) {
     throw new Error("Choose a plan to use the agent.");
   }
+  const timeZone = ownerTimeZone(await getUserTimeZone(timer.userId));
   const raw = withToolFinder({
     ...skillTools,
-    ...createBusinessTools(timer.userId),
+    ...createBusinessTools(timer.userId, timeZone),
     ...createMemoryFileTools(timer.userId),
+    ...createKnowledgeTools(timer.userId),
     ...externalAgentTools(timer.userId),
     ...(await getAppsAgentTools(timer.userId)),
   });
@@ -66,9 +74,13 @@ async function runCheck(timer: AgentTimer): Promise<string> {
     userId: timer.userId,
     userRequest: timer.payload,
   });
+  const memoryFiles = await listMemoryFiles(timer.userId);
+  const fileList = memoryFiles
+    .map((file) => `${file.name}: ${file.description}`)
+    .join("\n");
   const result = await generateText({
     instructions: await withRoutedSkill(
-      `${CHECK_INSTRUCTIONS}\n\n${skillInstructions()}\n\n${toolPoolPrompt(toolHintsPrompt(tools))}`,
+      `${CHECK_INSTRUCTIONS}\n\n${await loadAgentContext(timer.userId)}\n\nMemory files:\n${fileList || "(none)"}\n\n${skillInstructions()}\n\n${toolPoolPrompt(toolHintsPrompt(tools))}`,
       timer.payload,
       { chatId: timer.chatId, userId: timer.userId }
     ),
@@ -100,14 +112,19 @@ async function postToChat(
     text: `${timer.label}\n\n${text}`.slice(0, 3000),
     userId: timer.userId,
   });
-  if (!timer.chatId) {
+  // Meeting and call timers have no web chatId. Prefer the linked channel,
+  // then the owner's latest chat, so a reminder still reaches them.
+  const chatId =
+    timer.chatId ??
+    (channel ? null : await resolveProactiveChatId(timer.userId));
+  if (!chatId) {
     return { channel, chat: false };
   }
   await saveMessages({
     messages: [
       {
         attachments: [],
-        chatId: timer.chatId,
+        chatId,
         createdAt: new Date(),
         id: crypto.randomUUID(),
         parts: [{ text: `**${timer.label}**\n\n${text}`, type: "text" }],
@@ -201,6 +218,22 @@ async function handler(request: Request) {
     }
   }
 
+  if (timer.kind === "followup") {
+    const claimed = await claimTimer(timer.id);
+    if (!claimed) {
+      return Response.json({ skipped: "already handled" });
+    }
+    try {
+      const result = await runFollowupTimer(claimed);
+      await finishTimer(timer.id, { result, status: "done" });
+      return Response.json({ ok: true, result });
+    } catch (error) {
+      const message =
+        error instanceof Error ? error.message : "The follow-up check failed.";
+      return failTimer(claimed, message, false);
+    }
+  }
+
   if (timer.kind === "call") {
     const claimed = await claimTimer(timer.id);
     if (!claimed) {
@@ -270,4 +303,4 @@ async function handler(request: Request) {
   }
 }
 
-export const POST = verifySignatureAppRouter(handler);
+export const POST = verifyQStashAppRouter(handler);

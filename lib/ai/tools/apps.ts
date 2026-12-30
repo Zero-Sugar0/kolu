@@ -107,6 +107,101 @@ export async function getAppsAgentTools(
   }
 }
 
+type AppSessionExecute = (
+  toolName: string,
+  input: Record<string, unknown>,
+  options?: { account?: string }
+) => Promise<{
+  data?: unknown;
+  error?: string | null;
+  resultType: "completed" | "failed";
+}>;
+
+let appSessionExecuteForTests: AppSessionExecute | null = null;
+
+export function setAppSessionExecuteForTests(
+  execute: AppSessionExecute | null
+) {
+  appSessionExecuteForTests = execute;
+}
+
+// session.tools() returns only meta-tools. Direct sends run through
+// session.execute, with the same app_call metering and write verification.
+export async function executeAppTool(
+  userId: string,
+  toolName: string,
+  input: Record<string, unknown>,
+  options?: { account?: string }
+): Promise<unknown> {
+  const plan = await entitledPlanFor(userId);
+  const limit = plan ? COMPOSIO_TOOL_CALLS_PER_MONTH[plan] : 0;
+  const refusal = plan ? APP_CALL_REFUSAL : APP_NEEDS_PLAN;
+  const reserved = await reserveMonthlyUnit({
+    kind: "app_call",
+    limit,
+    refusal,
+    userId,
+  });
+  if (!reserved.ok) {
+    return { error: reserved.error };
+  }
+  try {
+    const result = appSessionExecuteForTests
+      ? await appSessionExecuteForTests(toolName, input, options)
+      : await executeLiveAppTool(userId, toolName, input, options);
+    if (result.resultType === "failed") {
+      return {
+        error:
+          result.error?.trim() ||
+          "The connected app reported that the action failed.",
+      };
+    }
+    return attachWriteVerification(toolName, result);
+  } catch (error) {
+    await releaseMonthlyUnit(reserved.id);
+    throw error;
+  }
+}
+
+async function executeLiveAppTool(
+  userId: string,
+  toolName: string,
+  input: Record<string, unknown>,
+  options?: { account?: string }
+): Promise<{
+  data?: unknown;
+  error?: string | null;
+  resultType: "completed" | "failed";
+}> {
+  const apiKey = process.env.COMPOSIO_API_KEY;
+  if (!apiKey) {
+    return {
+      error: "Connected apps are not available.",
+      resultType: "failed",
+    };
+  }
+  const composio = new Composio({
+    apiKey,
+    provider: new VercelProvider(),
+  });
+  const session = await composio.create(userId, {
+    multiAccount: MULTI_ACCOUNT_SESSION,
+  });
+  const result = await session.execute(
+    toolName,
+    input,
+    options?.account ? { account: options.account } : undefined
+  );
+  if (result.resultType === "completed") {
+    return { data: result.data, error: result.error, resultType: "completed" };
+  }
+  return {
+    data: result.data,
+    error: result.error,
+    resultType: "failed",
+  };
+}
+
 function appsUnavailableTools(): ToolSet {
   return {
     COMPOSIO_SESSION_STATUS: tool({

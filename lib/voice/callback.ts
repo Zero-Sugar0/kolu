@@ -8,6 +8,7 @@ import {
   MAX_CALLBACK_WAITS,
   nextStep,
   parseCallbackPayload,
+  preserveCallbackBrief,
 } from "@/lib/voice/callback-rules";
 import { notifyOwner } from "@/lib/voice/notify";
 import { outboundBlock, placeCall } from "@/lib/voice/service";
@@ -18,12 +19,15 @@ import { outboundBlock, placeCall } from "@/lib/voice/service";
 
 export type CallbackRequest = {
   agentId: string;
+  brief?: VoiceBrief;
   callbackTries?: number;
   delayMinutes: number;
   idempotencyKey?: string;
   label: string;
   numberId: string;
   purpose: string;
+  retryCount?: number;
+  retryOfId?: string;
   to: string;
   userId: string;
 };
@@ -32,11 +36,16 @@ export async function scheduleCallbackCall(
   request: CallbackRequest,
   attempt = 0
 ): Promise<{ fireAt: Date; timerId: string }> {
+  const brief = request.brief
+    ? preserveCallbackBrief(request.brief, request.callbackTries ?? 0)
+    : callbackBrief(request.purpose, request.callbackTries ?? 0);
   const payload = JSON.stringify({
     agentId: request.agentId,
     attempt,
-    brief: callbackBrief(request.purpose, request.callbackTries ?? 0),
+    brief,
     numberId: request.numberId,
+    retryCount: request.retryCount,
+    retryOfId: request.retryOfId,
     to: request.to,
   });
   const { timer } = await scheduleTimer({
@@ -76,7 +85,8 @@ export async function runCallbackTimer(
   if (!payload) {
     return "invalid";
   }
-  const { agentId, attempt, brief, numberId, to } = payload;
+  const { agentId, attempt, brief, numberId, retryCount, retryOfId, to } =
+    payload;
   const { purpose } = brief;
 
   const block = await outboundBlock(timer.userId, to);
@@ -101,11 +111,14 @@ export async function runCallbackTimer(
     await scheduleCallbackCall(
       {
         agentId,
+        brief: brief as VoiceBrief,
         callbackTries: brief.callbackTries,
         delayMinutes: CALLBACK_WAIT_MINUTES[block.code],
         label: timer.label,
         numberId,
         purpose,
+        retryCount,
+        retryOfId,
         to,
         userId: timer.userId,
       },
@@ -118,6 +131,8 @@ export async function runCallbackTimer(
     agentId,
     brief: brief as VoiceBrief,
     numberId,
+    retryCount,
+    retryOfId,
     to,
   });
   if (!result.ok) {

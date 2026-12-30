@@ -5,8 +5,18 @@ import type { MeetingAction } from "@/lib/db/schema";
 const MUTATING =
   /(^|_)(send|create|delete|remove|update|reply|post|add|pay|cancel|book|submit|upload|forward|invite|schedule|charge|refund|transfer|archive|close)(_|$)/i;
 
+// CamelCase native tools whose verbs are not split by underscores.
+const MUTATING_NATIVE = new Set([
+  "notifyOwner",
+  "share_meeting_media",
+  "timerSet",
+  "updateTask",
+  "editMemoryFile",
+  "writeMemoryFile",
+]);
+
 export function isMutatingTool(name: string): boolean {
-  return MUTATING.test(name);
+  return MUTATING.test(name) || MUTATING_NATIVE.has(name);
 }
 
 export function argsKey(input: unknown): string {

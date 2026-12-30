@@ -19,8 +19,10 @@ When a feature changes, update the matching page in the same pull request. See [
 | [Mission reliability](missions-reliability.md) | Where to start after the mission audit, what was fixed, and how it works |
 | [Mission QA suite](reach/mission-audit/README.md) | Manual mission tests; outside runtime skills |
 | [Developer handoff](developer-handoff.md) | Current mission work, how to continue, and the pull request workflow |
+| [Changes on 29–30 December 2026](changes-2026-12-29-30.md) | Hosting, memory, Workbook, agent safety, and the open items from that batch |
 | [Events](events.md) | Composio triggers, queue, durable event turns |
 | [Memory](memory.md) | Memory files, business memory, knowledge base |
+| [Workbook](workbook.md) | Owner tasks, plans, calendar, answers, and autopilot |
 | [Background work](background-work.md) | Recipes, timers, daily check, autopilot |
 | [Database](database.md) | Schema, migrations, Drizzle commands |
 | [Auth and workspaces](auth-and-workspaces.md) | Sessions, teams, owner admin |
@@ -34,7 +36,8 @@ When a feature changes, update the matching page in the same pull request. See [
 | [WhatsApp](whatsapp.md) | Meta Cloud API setup |
 | [iMessage](imessage-photon.md) | Photon Beta setup |
 | [Voice calls](voice-calls.md) | Twilio, Railway bridge, outbound rules |
-| [Meetings](meetings-recall-setup.md) | Recall.ai webhooks and transcripts |
+| [Meetings](meetings-recall-setup.md) | Recall.ai webhooks, transcripts, Calendar V2, screenshare, and post-meeting media |
+| [Follow-through](follow-through.md) | Follow-ups after meetings and calls: queueing, commitments, digest, and recovery |
 | [Chat credits](billing/chat-credits.md) | Plan pools and model tiers |
 | [Polar billing](payment/polar.md) | Checkout, webhooks, meters |
 | [Autonomy](design/autonomy.md) | Department boundaries and what still asks |

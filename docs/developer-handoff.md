@@ -27,9 +27,9 @@ Default model remains `openai/gpt-6-luna`. The daily check stays read-only. Skil
 
 ## Architecture and decisions
 
-Missions run on Upstash Workflow. Chat runs on Vercel Workflow. Approval mode is the single source of truth when decisions are on. Research and drafts run in every mode, including `always_ask`. Consequential actions still follow the owner's mode. Prompt-injection checks still apply.
+Missions run on Upstash Workflow. Chat runs on Vercel Workflow. Approval mode is the single source of truth when decisions are on. Payments, deletions, phone calls, meeting joins, and outbound sends follow that mode, including `always_ask`. Other ordinary writes run. Prompt-injection checks still apply.
 
-A Composio batch is classified by its inner tool slugs. A batch of reads is research. A batch that includes a send, payment, or deletion takes the strongest of those actions. Workbench and connection-management calls are not blanket-allowed.
+A Composio batch is classified by its inner tool slugs. A batch of reads runs. A batch of sends follows the owner's approval mode. A batch that includes a payment or deletion still asks.
 
 QStash workflow run ids are stored bare on the mission and signaled as `wfr_<id>`. Notify without that prefix returns HTTP 400, so an approval decision was saved but the waiting run was not woken until its reminder timeout.
 
@@ -54,3 +54,20 @@ Durable chat saves the reply from the run stream. If a tool output arrives befor
 ## Pull request workflow
 
 Keep related mission fixes in one pull request so production deploys once. Push the branch, open the PR against `main`, wait for CI, and leave merge to the owner.
+
+## Follow-through Phase 3 (PR 455) status
+
+As of Dec 29, 2026, the eight round-1 review defects are fixed in commit `9522f7b`, and a later review-fix pass closed the sent-approval close, past-calendar close, rejected/expired chaser, channel-reply hook, chase-schedule recovery, retry columns, and stage labels. Leave the merge to the owner. Before merging:
+
+1. Apply migrations through `0087` on a scratch Postgres database and run `pnpm check`, `pnpm exec tsc --noEmit`, and the followups, missions, meetings, voice, decisions, channels and composio unit suites with `POSTGRES_URL` set.
+2. Probe the database for the defects that were fixed:
+   - Chained, weekend and deferred chase timers all keep their own rows.
+   - The only contact is never chased for someone else's commitment.
+   - A reply marks only its matching commitment.
+   - Completing the escalation task closes the commitment.
+   - Escalation waits its window after chase 2.
+   - A chase advances only after a real send. Pending approvals recheck, failed sends do not count, and do-not-contact or unverified items make one owner task and stop.
+3. Check that the Gmail reply check uses epoch seconds, that Outlook reads `data.value`, and that both pass `{ account }`.
+4. Run live tests: one meeting and one call with an outside participant. Check the recap draft, a send through Gmail or Outlook under the owner's approval mode, the sent status in Follow-ups, the chase and escalation timing, and the digest.
+
+The full defect list is in the PR 455 conversation. Leave the merge to the owner.

@@ -5,10 +5,14 @@ export const PUBLIC_WEBHOOK_ROUTES = [
   "/api/agent/callback",
   "/api/agent/event",
   "/api/agent/followup",
+  "/api/agent/account-purge",
+  "/api/agent/memory-maintain",
   "/api/agent/recipes",
+  "/api/agent/recipes-tick",
   "/api/forge/poll",
   "/api/webhooks/composio",
   "/api/webhooks/recall",
+  "/api/webhooks/recall/video",
   "/api/webhooks/recall/worker",
   "/api/webhooks/photon",
   "/api/webhooks/polar",
@@ -21,6 +25,7 @@ export const PUBLIC_WEBHOOK_ROUTES = [
   "/api/webhooks/telegram",
   "/api/workflows/missions",
   "/api/voice/status",
+  "/api/voice/amd",
 ] as const;
 
 const PUBLIC_WEBHOOK_ROUTE_SET = new Set<string>(PUBLIC_WEBHOOK_ROUTES);

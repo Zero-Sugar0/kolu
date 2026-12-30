@@ -10,6 +10,7 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
+import { APPROVAL_MODE_COPY } from "@/lib/decisions/approval-policy";
 import type { ApprovalMode } from "@/lib/decisions/types";
 import { cn } from "@/lib/utils";
 
@@ -24,23 +25,9 @@ const OPTIONS: {
   id: ApprovalMode;
   label: string;
 }[] = [
-  {
-    description: "Ask before external or mutating actions.",
-    id: "always_ask",
-    label: "Always ask",
-  },
-  {
-    description:
-      "Jev auto-approves safe routine actions; still asks for money, deletions, or uncertain cases.",
-    id: "approve_for_me",
-    label: "Approve for me",
-  },
-  {
-    description:
-      "Run autonomously without asking (injection guard stays active).",
-    id: "auto",
-    label: "Auto mode",
-  },
+  { id: "always_ask", ...APPROVAL_MODE_COPY.always_ask },
+  { id: "approve_for_me", ...APPROVAL_MODE_COPY.approve_for_me },
+  { id: "auto", ...APPROVAL_MODE_COPY.auto },
 ];
 
 const ENDPOINT = `${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/api/user/approval-mode`;

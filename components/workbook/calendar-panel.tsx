@@ -35,7 +35,7 @@ export type ReminderView = {
   fireAt: string | null;
   firedAt: string | null;
   id: string;
-  kind: "reminder" | "check" | "arm" | "call";
+  kind: "reminder" | "check" | "arm" | "call" | "followup";
   label: string;
   result: string | null;
   status:
@@ -54,7 +54,7 @@ type Item = {
   id: string;
   kind: "event" | "reminder";
   title: string;
-  tone: "upcoming" | "sent" | "problem";
+  tone: "upcoming" | "past" | "sent" | "problem";
 };
 
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
@@ -114,6 +114,133 @@ function reminderStatusLabel(reminder: ReminderView) {
   return "Scheduled";
 }
 
+function toDateInput(value: string) {
+  const date = new Date(value);
+  const pad = (part: number) => String(part).padStart(2, "0");
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+}
+
+function toTimeInput(value: string) {
+  const date = new Date(value);
+  const pad = (part: number) => String(part).padStart(2, "0");
+  return `${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+
+function remindChoice(event: CalendarEventView) {
+  if (!event.remindAt) {
+    return "null";
+  }
+  const minutes = Math.round(
+    (new Date(event.startsAt).getTime() - new Date(event.remindAt).getTime()) /
+      60_000
+  );
+  const match = REMIND_OPTIONS.find((option) => option.minutes === minutes);
+  return match?.minutes === null || match?.minutes === undefined
+    ? "null"
+    : String(match.minutes);
+}
+
+function EventEditForm({
+  event,
+  onCancel,
+  onSave,
+}: {
+  event: CalendarEventView | undefined;
+  onCancel: () => void;
+  onSave: (draft: {
+    date: string;
+    notes: string;
+    remind: string;
+    time: string;
+    title: string;
+  }) => Promise<void>;
+}) {
+  const [draft, setDraft] = useState(() => ({
+    date: event ? toDateInput(event.startsAt) : "",
+    notes: event?.notes ?? "",
+    remind: event ? remindChoice(event) : "15",
+    time: event ? toTimeInput(event.startsAt) : "09:00",
+    title: event?.title ?? "",
+  }));
+  if (!event) {
+    return null;
+  }
+  return (
+    <form
+      className="mt-2 grid gap-2"
+      onSubmit={(formEvent) => {
+        formEvent.preventDefault();
+        onSave(draft).catch(() => undefined);
+      }}
+    >
+      <Input
+        aria-label="Edit event title"
+        onChange={(change) =>
+          setDraft((current) => ({ ...current, title: change.target.value }))
+        }
+        value={draft.title}
+      />
+      <div className="grid grid-cols-2 gap-2">
+        <Input
+          aria-label="Edit event date"
+          onChange={(change) =>
+            setDraft((current) => ({ ...current, date: change.target.value }))
+          }
+          type="date"
+          value={draft.date}
+        />
+        <Input
+          aria-label="Edit event time"
+          onChange={(change) =>
+            setDraft((current) => ({ ...current, time: change.target.value }))
+          }
+          type="time"
+          value={draft.time}
+        />
+      </div>
+      <select
+        aria-label="Edit reminder"
+        className="h-9 rounded-md border border-input bg-background px-2 text-sm"
+        onChange={(change) =>
+          setDraft((current) => ({ ...current, remind: change.target.value }))
+        }
+        value={draft.remind}
+      >
+        {REMIND_OPTIONS.map((option) => (
+          <option
+            key={option.label}
+            value={option.minutes === null ? "null" : option.minutes}
+          >
+            {option.label}
+          </option>
+        ))}
+      </select>
+      <Label
+        className="text-[11px] font-medium text-muted-foreground"
+        htmlFor="calendar-edit-notes"
+      >
+        Notes
+      </Label>
+      <Input
+        aria-label="Edit event notes"
+        id="calendar-edit-notes"
+        onChange={(change) =>
+          setDraft((current) => ({ ...current, notes: change.target.value }))
+        }
+        value={draft.notes}
+      />
+      <div className="flex gap-2">
+        <Button size="sm" type="submit">
+          Save
+        </Button>
+        <Button onClick={onCancel} size="sm" type="button" variant="outline">
+          Close
+        </Button>
+      </div>
+    </form>
+  );
+}
+
 export function CalendarPanel({
   events,
   reminders,
@@ -130,6 +257,7 @@ export function CalendarPanel({
   const [adding, setAdding] = useState(false);
   const [saving, setSaving] = useState(false);
   const [cancellingId, setCancellingId] = useState<string | null>(null);
+  const [editingId, setEditingId] = useState<string | null>(null);
   const [draft, setDraft] = useState({
     date: selected,
     notes: "",
@@ -163,7 +291,7 @@ export function CalendarPanel({
         id: `event-${event.id}`,
         kind: "event",
         title: event.title,
-        tone: "upcoming",
+        tone: at.getTime() < Date.now() ? "past" : "upcoming",
       });
     }
     for (const reminder of reminders) {
@@ -248,6 +376,47 @@ export function CalendarPanel({
     } finally {
       setSaving(false);
     }
+  }
+
+  async function saveEventEdit(
+    eventId: string,
+    draftEdit: {
+      date: string;
+      notes: string;
+      remind: string;
+      time: string;
+      title: string;
+    }
+  ) {
+    const startsAt = new Date(`${draftEdit.date}T${draftEdit.time}`);
+    if (Number.isNaN(startsAt.getTime())) {
+      toast.error("Pick a date and time.");
+      return;
+    }
+    const remindOption = REMIND_OPTIONS.find(
+      (option) => String(option.minutes) === draftEdit.remind
+    );
+    const response = await fetch(`/api/calendar/events/${eventId}`, {
+      body: JSON.stringify({
+        notes: draftEdit.notes.trim() || null,
+        remindBeforeMinutes: remindOption?.minutes ?? null,
+        startsAt: startsAt.toISOString(),
+        timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+        title: draftEdit.title.trim(),
+      }),
+      headers: { "Content-Type": "application/json" },
+      method: "PATCH",
+    });
+    const body = (await response.json().catch(() => ({}))) as {
+      error?: string;
+    };
+    if (!response.ok) {
+      toast.error(body.error ?? "The event could not be saved.");
+      return;
+    }
+    toast.success("Event updated.");
+    setEditingId(null);
+    router.refresh();
   }
 
   async function cancelEvent(eventId: string) {
@@ -566,6 +735,11 @@ export function CalendarPanel({
                         {item.title}
                       </span>
                     </span>
+                    {item.tone === "past" ? (
+                      <span className="mt-0.5 block text-muted-foreground text-xs">
+                        Past
+                      </span>
+                    ) : null}
                     {item.detail ? (
                       <span
                         className={cn(
@@ -578,18 +752,44 @@ export function CalendarPanel({
                         {item.detail}
                       </span>
                     ) : null}
+                    {item.eventId && editingId === item.eventId ? (
+                      <EventEditForm
+                        event={events.find(
+                          (entry) => entry.id === item.eventId
+                        )}
+                        onCancel={() => setEditingId(null)}
+                        onSave={(draftEdit) =>
+                          saveEventEdit(item.eventId as string, draftEdit)
+                        }
+                      />
+                    ) : null}
                   </span>
                   {item.eventId ? (
-                    <Button
-                      aria-label={`Cancel ${item.title}`}
-                      className="h-8 shrink-0 px-2 text-xs text-muted-foreground"
-                      disabled={cancellingId === item.eventId}
-                      onClick={() => cancelEvent(item.eventId as string)}
-                      type="button"
-                      variant="ghost"
-                    >
-                      Cancel
-                    </Button>
+                    <div className="flex shrink-0 flex-col gap-1">
+                      <Button
+                        aria-label={`Edit ${item.title}`}
+                        className="h-8 px-2 text-xs"
+                        onClick={() =>
+                          setEditingId((current) =>
+                            current === item.eventId ? null : item.eventId
+                          )
+                        }
+                        type="button"
+                        variant="ghost"
+                      >
+                        Edit
+                      </Button>
+                      <Button
+                        aria-label={`Cancel ${item.title}`}
+                        className="h-8 px-2 text-xs text-muted-foreground"
+                        disabled={cancellingId === item.eventId}
+                        onClick={() => cancelEvent(item.eventId as string)}
+                        type="button"
+                        variant="ghost"
+                      >
+                        Cancel
+                      </Button>
+                    </div>
                   ) : (
                     <Badge className="shrink-0 text-[10px]" variant="outline">
                       Reminder

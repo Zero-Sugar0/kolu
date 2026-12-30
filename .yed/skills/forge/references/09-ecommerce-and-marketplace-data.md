@@ -28,6 +28,12 @@ Aggregate 1★–3★ reviews on competing SKUs into ranked **defect & wish-list
 ### 5. Marketplace Expansion Planning
 Evaluate search volume (pair with `references/03-seo-keywords-serp-and-aeo.md`), average review moat (how many reviews top 5 listings hold), price compression, and ad density before expanding into a new channel or region.
 
+## Typed marketplace tools
+
+- **`getAmazonProduct`** — one product by `asin`, optional `country`.
+- **`getAmazonProductReviews`** — reviews by `asin` or `url`.
+- **`searchEtsyProducts`** — Etsy listings by `query`.
+
 ## Guardrails & Gotchas
 
 - **Sponsored vs. organic rankings:** Always separate paid/sponsored placements from organic bestsellers so demand isn't overstated.

@@ -10,7 +10,7 @@ Guests can use document tools and `getWeather` only.
 
 ## Chat approvals
 
-When decisions are off, purchases and outbound calls wait for the owner. When decisions are on, every mutating chat tool, including Composio, follows the owner's approval mode. A `COMPOSIO_MULTI_EXECUTE_TOOL` batch needs the skill for each inner app. The chat approval check also sends the current user request to Jev:
+When decisions are off, purchases and outbound calls wait for the owner. When decisions are on, payments, deletions, phone calls, meeting joins, and outbound sends follow the owner's approval mode. Timers, memory, documents, catalog calls, and Composio search or schema lookups run without an Allow card. The chat approval check also sends the current user request to Jev:
 
 - `chusky_buy` when `confirm === true`
 - `chusky_pay_arm`
@@ -34,7 +34,7 @@ Yed uses Composio Platform (`@composio/core`, `@composio/vercel`) so each busine
 
 Set `COMPOSIO_API_KEY`. Leave it empty to turn apps tools off.
 
-The agent searches for an action instead of using a hand-written tool per app. Guests do not get apps tools.
+The agent searches for an action instead of using a hand-written tool per app. Guests do not get apps tools. `session.tools()` returns the session meta-tools (`COMPOSIO_SEARCH_TOOLS`, `COMPOSIO_MULTI_EXECUTE_TOOL`, and the rest), not `GMAIL_SEND_EMAIL`. Follow-up sends call `session.execute` through [`executeAppTool`](../lib/ai/tools/apps.ts), which still meters `app_call` and attaches write verification.
 
 Error kinds: `oauth`, `rate-limit`, `transient`, `permission`, `malformed`, `quota`, `unknown`. Each result includes guidance and whether a retry is reasonable.
 
@@ -51,13 +51,19 @@ Lead and enrichment departments spend catalog credit. Neither catalog is a separ
 | Forge | `FORGE_API_KEY` | `https://treg.to` (`FORGE_BASE_URL`, optional `FORGE_ORG`) |
 | Reach | `REACH_API_KEY` | `https://api.monid.ai` (`REACH_BASE_URL`) |
 
-Forge tools: `lib/ai/tools/forge.ts`, `lib/ai/tools/forge-routed.ts`. Reach tools: `lib/ai/tools/reach.ts`. Research agents do not receive these tools.
+Forge tools: `lib/ai/tools/forge.ts`, `lib/ai/tools/forge-routed.ts`. Reach tools: `lib/ai/tools/reach.ts`. Research agents do not receive these tools. The typed routed tools are on chat, the agent toolkit, and mission and department pools when `FORGE_API_KEY` is set. They are not on the live meeting tool set.
+
+Adyntel ad tools (`searchGoogleAds`, `searchTikTokAds`, `searchLinkedInAds`, `searchMetaAds`) do not offer `dailyFree`. Those catalog ids have no `:free` variant. The free Meta search is `searchMetaAdLibrary` (`treg.meta-ads.library.search`). The free LinkedIn ad search is `searchLinkedInAdLibrary` (`harvestapi.linkedin.ads.search`, a GET). `searchGoogleNews` stays the Google News tool; `searchNews` is the wider news search.
+
+Forge talks to Treg at `FORGE_BASE_URL` (default `https://treg.to`) with `FORGE_API_KEY` and optional `FORGE_ORG`. Paid calls are tagged with `X-Treg-Meta: customer=<userId>`. Free calls (`dailyFree`, or a path/model suffix `:free`) omit that header, because Treg rejects tagged free calls. Catalog search and get show the owner price, twice Treg's charge (`FORGE_MARKUP = 2`). `maxCostUsd` is that owner price; the provider ceiling sent to Treg is half of it. An idempotent replay bills the original charge only when that call was not already billed. Slow jobs reserve on the first call and settle later from `GET /calls/{callId}` `charged_micro`. `forgeCallResult` can page a stored answer, and `forgeResources` lists team provider objects without returning keys or wallet details.
+
+Reach talks to `https://api.monid.ai` with `REACH_API_KEY`. Discover uses `POST /v1/discover/endpoints` and falls back to the older `POST /v1/discover` if that route is missing. A run sends composite input (`body`, `queryParams`, `pathParams`), a provider-side `maxCost`, and an idempotency key. Async runs are polled briefly, then `reachRunStatus` continues. A run that is still going keeps its catalog-credit hold until `reachRunStatus` or `reachStopRun` sees the terminal `cost`, then the owner is billed once at 2×. The same `runId` or `idempotencyKey` is never charged twice. `reachListRuns` finds a lost run and shows the owner's price and cost. `reachStopRun` stops a run only when the catalog marks it stoppable. The agent never sees the catalog wallet.
 
 ## Browser tools
 
-[`lib/ai/tools/chuskybrowser/`](../lib/ai/tools/chuskybrowser/) wraps the chuskybrowser API. Enable with `CHUSKYBROWSER_API_KEY`.
+[`lib/ai/tools/chuskybrowser/`](../lib/ai/tools/chuskybrowser/) wraps the chuskybrowser API. Enable with `CHUSKYBROWSER_API_KEY`. The package currently exposes 58 tools.
 
-Yed binds the browser owner from the signed-in session (`runAsChuskyUser`). `CHUSKY_AGENT_USER_ID` is not read. Purchase tools wait for approval. The nested [README](../lib/ai/tools/chuskybrowser/README.md) is the upstream package guide; the Yed note at the top of that file overrides the standalone install steps.
+Yed binds the browser owner from the signed-in session (`runAsChuskyUser`). `CHUSKY_AGENT_USER_ID` is not read. Purchase tools wait for approval. Read-only inspection (`chusky_ax`, `chusky_actionables`, `chusky_table_rows`, `chusky_links`, `chusky_images`) is classified as research, like `chusky_snapshot`. Navigation (`chusky_back`, `chusky_forward`, `chusky_refresh`, `chusky_activate`) and interaction (`chusky_drag`, `chusky_mouse_wheel`, `chusky_press`) run as drafts, like `chusky_navigate` and `chusky_click`. Session-state tools (`chusky_init_script`, `chusky_export_storage_state`, `chusky_import_local_storage`) follow `chusky_evaluate` and `chusky_import_cookies`: they stay off the purchase-approval list and off the research list. The nested [README](../lib/ai/tools/chuskybrowser/README.md) is the upstream package guide; the Yed note at the top of that file overrides the standalone install steps.
 
 ## Computer tools
 

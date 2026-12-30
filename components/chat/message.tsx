@@ -10,7 +10,7 @@ import {
 } from "@/components/chat/agent-questionnaire";
 import { parseQuestionnaireInput } from "@/lib/ai/questionnaire-normalize";
 import type { AutopilotStatus } from "@/lib/autopilot/status";
-import type { DashboardData } from "@/lib/dashboard/types";
+import { dashboardFromToolOutput } from "@/lib/dashboard/output";
 import type { Vote } from "@/lib/db/schema";
 import { EVENT_UPDATE_PART } from "@/lib/events/card-rules";
 import {
@@ -373,12 +373,15 @@ const PurePreviewMessage = ({
           return null;
         }
         return (
-          <p
-            className="rounded-lg border border-border/60 px-3 py-2 text-muted-foreground text-sm"
+          <article
+            className="rounded-lg border border-border/60 px-3 py-2"
             key={part.toolCallId}
           >
-            This page could not be shown.
-          </p>
+            <p className="font-medium text-sm">Page</p>
+            <p className="text-muted-foreground text-sm">
+              This page could not be shown.
+            </p>
+          </article>
         );
       }
       if (part.state !== "output-available") {
@@ -394,12 +397,15 @@ const PurePreviewMessage = ({
           return null;
         }
         return (
-          <p
-            className="rounded-lg border border-border/60 px-3 py-2 text-muted-foreground text-sm"
+          <article
+            className="rounded-lg border border-border/60 px-3 py-2"
             key={part.toolCallId}
           >
-            This page could not be shown.
-          </p>
+            <p className="font-medium text-sm">Page</p>
+            <p className="text-muted-foreground text-sm">
+              This page could not be shown.
+            </p>
+          </article>
         );
       }
       return (
@@ -425,9 +431,25 @@ const PurePreviewMessage = ({
       if (part.state !== "output-available") {
         return null;
       }
+      const dashboard = dashboardFromToolOutput(part.output);
+      if (!dashboard) {
+        return (
+          <article
+            className="rounded-lg border border-border/60 px-3 py-2"
+            key={part.toolCallId}
+          >
+            <p className="font-medium text-sm">Dashboard</p>
+            <p className="text-muted-foreground text-sm">
+              This dashboard could not be shown.
+            </p>
+          </article>
+        );
+      }
       return (
         <div className="w-full min-w-0 max-w-full" key={part.toolCallId}>
-          <DashboardRefreshable data={part.output as DashboardData} />
+          <RenderBoundary label={dashboard.title}>
+            <DashboardRefreshable data={dashboard} />
+          </RenderBoundary>
         </div>
       );
     }

@@ -1,15 +1,17 @@
 import "server-only";
 
 import type { VoiceCall } from "@/lib/db/schema";
-import { callNeedsFollowup } from "@/lib/followups/rules";
-import { queueFollowupQuietly } from "@/lib/followups/service";
+import { finalizeInteraction } from "@/lib/followups/finalize";
+import {
+  callHasConversation,
+  conversationCount,
+  shouldSuppressCallEndNotice,
+} from "@/lib/followups/rules";
 import { isTerminal, mapTwilioStatus } from "@/lib/voice/call-status";
 import { scheduleCallbackCall } from "@/lib/voice/callback";
 import {
   E164_PATTERN,
-  MAX_NO_ANSWER_TRIES,
   MISSED_CALL_DELAY_MINUTES,
-  NO_ANSWER_WAIT_MINUTES,
 } from "@/lib/voice/callback-rules";
 import { recordCallMinutes } from "@/lib/voice/charge";
 import { decryptSecret } from "@/lib/voice/crypto";
@@ -17,10 +19,12 @@ import { connectedSeconds, voiceMinutes } from "@/lib/voice/minutes";
 import { notifyOwner } from "@/lib/voice/notify";
 import { dispatchWaitingQuietly } from "@/lib/voice/queue";
 import { isMissedInbound } from "@/lib/voice/queue-rules";
+import { retryUnansweredOutbound } from "@/lib/voice/retry";
 import {
   applyCallStatus,
   claimCallDuration,
   findCallByTwilioSid,
+  getCallById,
   getVoiceAccountBySid,
 } from "@/lib/voice/store";
 import { cleanupTestRows, TEST_CALL_PURPOSE } from "@/lib/voice/test-call";
@@ -39,28 +43,7 @@ async function followUpUnanswered(
     return;
   }
   if (call.direction === "outbound" && call.toNumber) {
-    const tries = call.brief?.callbackTries;
-    if (tries === undefined) {
-      return;
-    }
-    if (tries + 1 < MAX_NO_ANSWER_TRIES) {
-      await scheduleCallbackCall({
-        agentId: call.agentId,
-        callbackTries: tries + 1,
-        delayMinutes: NO_ANSWER_WAIT_MINUTES,
-        idempotencyKey: `retry:${call.id}`,
-        label: `Retry call: ${call.purpose ?? "follow-up"}`.slice(0, 200),
-        numberId: call.phoneNumberId,
-        purpose: call.brief?.purpose ?? call.purpose ?? "Follow-up call",
-        to: call.toNumber,
-        userId: call.userId,
-      });
-      return;
-    }
-    await notifyOwner(
-      call.userId,
-      `Stopped calling ${call.toNumber} after ${MAX_NO_ANSWER_TRIES} unanswered tries${call.purpose ? ` (${call.purpose})` : ""}. Open Calls to follow up.`
-    );
+    await retryUnansweredOutbound(call, status);
     return;
   }
   if (
@@ -130,11 +113,20 @@ export async function handleStatusCallback(input: {
   if (call.purpose === TEST_CALL_PURPOSE) {
     await cleanupTestRows(call.userId);
   }
+  const latest = (await getCallById(call.id)) ?? call;
+  const latestSeconds =
+    seconds || latest.durationSeconds || call.durationSeconds || 0;
+  const latestStatus = latest.status;
   if (
-    changed &&
-    callNeedsFollowup({ durationSeconds: seconds, status: mapped.status })
+    callHasConversation({
+      durationSeconds: latestSeconds,
+      messageCount: conversationCount(latest.messages),
+      status: latestStatus,
+      transcript: latest.transcript,
+      voicemail: latest.voicemail,
+    })
   ) {
-    await queueFollowupQuietly(call.userId, { id: call.id, kind: "call" });
+    await finalizeInteraction(call.userId, { id: call.id, kind: "call" });
   }
   // A caller who reached the business but got no answer, or hit a busy or failed line,
   // is worth knowing about. Nothing else would tell the owner.
@@ -151,7 +143,17 @@ export async function handleStatusCallback(input: {
       `Missed call from ${call.fromNumber ?? "an unknown number"}${call.purpose ? ` about ${call.purpose}` : ""} (${mapped.endedReason}). Open Calls to call back or follow up.`
     );
   }
-  if (changed && call.direction === "outbound") {
+  if (
+    changed &&
+    call.direction === "outbound" &&
+    !shouldSuppressCallEndNotice({
+      durationSeconds: latestSeconds,
+      messageCount: conversationCount(latest.messages),
+      status: latestStatus,
+      transcript: latest.transcript,
+      voicemail: latest.voicemail,
+    })
+  ) {
     await notifyOwner(
       call.userId,
       `Outbound call${call.purpose ? ` (${call.purpose})` : ""} ended: ${mapped.endedReason}.`

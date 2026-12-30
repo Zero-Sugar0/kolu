@@ -6,6 +6,7 @@ import { getAppsAgentTools } from "@/lib/ai/tools/apps";
 import { createCalendarTools } from "@/lib/ai/tools/calendar";
 import { createMissionTools } from "@/lib/ai/tools/missions";
 import { createTimerTools } from "@/lib/ai/tools/timers";
+import { getUserTimeZone } from "@/lib/business/store";
 import { isDecisionsEnabled } from "@/lib/decisions/config";
 import {
   shouldAutoApproveQueuedAction,
@@ -34,10 +35,11 @@ export async function buildEventTools({
   chatId: string;
   userRequest?: string | null;
 }): Promise<ToolSet> {
+  const timeZone = (await getUserTimeZone(userId)) ?? "UTC";
   const tools: ToolSet = {
-    ...nativeMissionTools(userId, "UTC"),
+    ...nativeMissionTools(userId, timeZone),
     ...createTimerTools(userId, chatId),
-    ...createCalendarTools(userId, { chatId }),
+    ...createCalendarTools(userId, { chatId, timeZone }),
     ...createMissionTools(userId, { chatId, modelId: unattendedModelId() }),
     ...(await getAppsAgentTools(userId)),
   };

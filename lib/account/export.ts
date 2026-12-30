@@ -2,6 +2,8 @@ import "server-only";
 import { eq, inArray } from "drizzle-orm";
 import { db } from "@/lib/db/queries";
 import {
+  agentMemoryFile,
+  businessMemory,
   chat,
   knowledgeEntry,
   message,
@@ -61,6 +63,28 @@ export async function buildAccountExport(userId: string) {
     .from(knowledgeEntry)
     .where(eq(knowledgeEntry.userId, userId));
 
+  const memory = await db
+    .select({
+      autoSaved: businessMemory.autoSaved,
+      content: businessMemory.content,
+      key: businessMemory.key,
+      kind: businessMemory.kind,
+      source: businessMemory.source,
+      updatedAt: businessMemory.updatedAt,
+    })
+    .from(businessMemory)
+    .where(eq(businessMemory.userId, userId));
+
+  const memoryFiles = await db
+    .select({
+      content: agentMemoryFile.content,
+      description: agentMemoryFile.description,
+      name: agentMemoryFile.name,
+      updatedAt: agentMemoryFile.updatedAt,
+    })
+    .from(agentMemoryFile)
+    .where(eq(agentMemoryFile.userId, userId));
+
   const usage = await db
     .select({
       costUsd: usageEvent.costUsd,
@@ -80,6 +104,8 @@ export async function buildAccountExport(userId: string) {
     })),
     exportedAt: new Date().toISOString(),
     knowledge,
+    memory,
+    memoryFiles,
     profile,
     usage,
   };

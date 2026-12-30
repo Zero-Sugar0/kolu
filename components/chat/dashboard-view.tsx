@@ -147,9 +147,10 @@ function BarChart({ series }: { series: DashboardSeries }) {
   const motion = usePrefersMotion();
   const [grown, setGrown] = useState(!motion);
   const [active, setActive] = useState<number | null>(null);
-  const values = series.points.map((point) => point.value);
+  const points = Array.isArray(series.points) ? series.points : [];
+  const values = points.map((point) => point.value);
   const bars = barGeometry(values);
-  const summary = summariseSeries(series.points);
+  const summary = summariseSeries(points);
   const tone = toneClasses(series.tone);
   const peakIndex = summary.peak?.index ?? -1;
 
@@ -163,7 +164,7 @@ function BarChart({ series }: { series: DashboardSeries }) {
   }, [motion]);
 
   const releaseActive = useCallback(() => setActive(null), []);
-  const activePoint = active === null ? null : series.points[active];
+  const activePoint = active === null ? null : points[active];
   const bubbleLeft =
     active === null
       ? 0
@@ -205,7 +206,7 @@ function BarChart({ series }: { series: DashboardSeries }) {
           viewBox={`0 0 ${CHART_WIDTH} ${CHART_HEIGHT}`}
         >
           {bars.map((bar, index) => {
-            const point = series.points[index];
+            const point = points[index];
             return (
               <ChartBar
                 bar={bar}
@@ -215,14 +216,14 @@ function BarChart({ series }: { series: DashboardSeries }) {
                 }
                 grown={grown}
                 index={index}
-                key={point.label}
-                label={point.label}
+                key={point?.label ?? index}
+                label={point?.label ?? ""}
                 motion={motion}
                 onActivate={setActive}
                 onRelease={releaseActive}
                 toneBar={tone.bar}
                 toneSoft={tone.barSoft}
-                value={point.value}
+                value={point?.value ?? 0}
               />
             );
           })}
@@ -230,8 +231,8 @@ function BarChart({ series }: { series: DashboardSeries }) {
       </div>
 
       <div className="mt-1 flex min-w-0 justify-between gap-2 text-[10px] text-muted-foreground">
-        <span className="truncate">{series.points[0]?.label}</span>
-        <span className="truncate">{series.points.at(-1)?.label}</span>
+        <span className="truncate">{points[0]?.label}</span>
+        <span className="truncate">{points.at(-1)?.label}</span>
       </div>
       <p className="mt-1.5 flex min-w-0 flex-wrap gap-x-3 gap-y-0.5 text-[11px] text-muted-foreground tabular-nums">
         <span>Avg {summary.average}</span>
@@ -320,8 +321,10 @@ function DataTable({
   const [expanded, setExpanded] = useState(false);
   const toggle = useCallback(() => setExpanded((value) => !value), []);
   const tone = toneClasses(table.tone);
-  const shown = limit && !expanded ? table.rows.slice(0, limit) : table.rows;
-  const hidden = table.rows.length - shown.length;
+  const rows = Array.isArray(table.rows) ? table.rows : [];
+  const columns = Array.isArray(table.columns) ? table.columns : [];
+  const shown = limit && !expanded ? rows.slice(0, limit) : rows;
+  const hidden = rows.length - shown.length;
   return (
     <section className="min-w-0">
       <h4 className="mb-1 flex min-w-0 items-center gap-1.5 font-medium text-xs">
@@ -331,10 +334,10 @@ function DataTable({
         />
         <span className="truncate">{table.title}</span>
         <span className="shrink-0 font-normal text-muted-foreground tabular-nums">
-          {table.rows.length}
+          {rows.length}
         </span>
       </h4>
-      {table.rows.length === 0 ? (
+      {rows.length === 0 ? (
         <p className="text-muted-foreground text-xs">Nothing here yet.</p>
       ) : (
         <div
@@ -343,7 +346,7 @@ function DataTable({
           <table className="w-full min-w-max border-collapse text-xs">
             <thead className={tone.tint}>
               <tr className="border-border/60 border-b text-left text-muted-foreground">
-                {table.columns.map((column) => (
+                {columns.map((column) => (
                   <th className="px-2 py-1.5 font-medium" key={column}>
                     {column}
                   </th>
@@ -359,10 +362,10 @@ function DataTable({
                     className="border-border/40 border-b transition-colors last:border-0 hover:bg-muted/40"
                     key={rowKey}
                   >
-                    {row.map((cell, cellIndex) => (
+                    {(Array.isArray(row) ? row : []).map((cell, cellIndex) => (
                       <td
                         className="max-w-[18rem] px-2 py-1.5 align-top break-words"
-                        key={`${table.columns[cellIndex] ?? "cell"}-${rowKey}`}
+                        key={`${columns[cellIndex] ?? "cell"}-${rowKey}`}
                       >
                         {cell}
                       </td>
@@ -374,7 +377,7 @@ function DataTable({
           </table>
         </div>
       )}
-      {limit && table.rows.length > limit ? (
+      {limit && rows.length > limit ? (
         <button
           className="mt-1.5 inline-flex min-h-8 items-center gap-1 font-medium text-primary text-xs hover:underline"
           onClick={toggle}
@@ -388,7 +391,7 @@ function DataTable({
           ) : (
             <>
               <ChevronDownIcon aria-hidden="true" className="size-3.5" /> Show
-              all {table.rows.length} ({hidden} more)
+              all {rows.length} ({hidden} more)
             </>
           )}
         </button>
@@ -401,8 +404,11 @@ export function DashboardCard({ data }: { data: DashboardData }) {
   const [open, setOpen] = useState(false);
   const openCenter = useCallback(() => setOpen(true), []);
   const [chart, setChart] = useState(0);
-  const [firstTable] = data.tables;
-  const currentSeries = data.series[chart] ?? data.series[0];
+  const tables = Array.isArray(data.tables) ? data.tables : [];
+  const seriesList = Array.isArray(data.series) ? data.series : [];
+  const metrics = Array.isArray(data.metrics) ? data.metrics : [];
+  const [firstTable] = tables;
+  const currentSeries = seriesList[chart] ?? seriesList[0];
   const tone = toneClasses(currentSeries?.tone ?? firstTable?.tone);
   // The card shows the attention list and the first trend; the command center shows every block.
   const cardBlocks = (data.blocks ?? [])
@@ -435,21 +441,21 @@ export function DashboardCard({ data }: { data: DashboardData }) {
         </p>
       ) : null}
 
-      {data.metrics.length > 0 ? (
+      {metrics.length > 0 ? (
         <Metrics
           columns="grid-cols-2 sm:grid-cols-4"
-          metrics={data.metrics.slice(0, 4)}
+          metrics={metrics.slice(0, 4)}
         />
       ) : null}
 
       {cardBlocks.length > 0 ? <DashboardBlocks blocks={cardBlocks} /> : null}
       {currentSeries ? (
         <>
-          {data.series.length > 1 ? (
+          {seriesList.length > 1 ? (
             <SeriesSwitch
               active={chart}
               onChange={setChart}
-              series={data.series}
+              series={seriesList}
             />
           ) : null}
           <BarChart series={currentSeries} />
@@ -477,17 +483,14 @@ export function DashboardCard({ data }: { data: DashboardData }) {
                 {data.notice}
               </p>
             ) : null}
-            <Metrics
-              columns="grid-cols-2 md:grid-cols-4"
-              metrics={data.metrics}
-            />
+            <Metrics columns="grid-cols-2 md:grid-cols-4" metrics={metrics} />
             {data.blocks && data.blocks.length > 0 ? (
               <DashboardBlocks blocks={data.blocks} />
             ) : null}
-            {data.series.map((series) => (
+            {seriesList.map((series) => (
               <BarChart key={series.title} series={series} />
             ))}
-            {data.tables.map((table) => (
+            {tables.map((table) => (
               <DataTable key={table.title} table={table} />
             ))}
           </div>

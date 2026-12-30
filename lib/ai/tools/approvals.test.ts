@@ -9,6 +9,10 @@ const tools = createApprovalTools("user-test") as unknown as Record<
   string,
   ToolLike
 >;
+const missionTools = createApprovalTools(
+  "user-test",
+  "mission-test"
+) as unknown as Record<string, ToolLike>;
 
 describe("approvalRequest", () => {
   const schema = tools.approvalRequest.inputSchema;
@@ -20,6 +24,21 @@ describe("approvalRequest", () => {
           action,
           reason: "The owner has to approve this before it happens.",
           summary: "Describe the action for the owner.",
+        }).success,
+        true,
+        action
+      );
+    }
+  });
+
+  it("accepts the action that matches the work, including a send or a call", () => {
+    for (const action of ["send_outreach", "place_call", "draft"]) {
+      assert.equal(
+        schema?.safeParse({
+          action,
+          reason: "The owner has to approve this before it happens.",
+          summary: "Describe the action for the owner.",
+          toolName: "GMAIL_REPLY_TO_THREAD",
         }).success,
         true,
         action
@@ -44,6 +63,17 @@ describe("approvalRequest", () => {
         summary: "Not a real action at all.",
       }).success,
       false
+    );
+  });
+
+  it("keeps the same request schema when the tools are scoped to a mission", () => {
+    assert.equal(
+      missionTools.approvalRequest.inputSchema?.safeParse({
+        action: "pay",
+        reason: "The owner has to approve this before it happens.",
+        summary: "Spend up to $0.30 on paid Forge lookups.",
+      }).success,
+      true
     );
   });
 });

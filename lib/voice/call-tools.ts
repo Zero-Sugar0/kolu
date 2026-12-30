@@ -6,6 +6,7 @@ import { getAppsAgentTools } from "@/lib/ai/tools/apps";
 import { createBusinessTools } from "@/lib/ai/tools/business";
 import { createCalendarTools } from "@/lib/ai/tools/calendar";
 import { createKnowledgeTools } from "@/lib/ai/tools/knowledge";
+import { createMemoryFileTools } from "@/lib/ai/tools/memory-files";
 import { createOwnerNotifyTools } from "@/lib/ai/tools/owner-notify";
 import { skillTools } from "@/lib/ai/tools/skill-tools";
 import { createTimerTools } from "@/lib/ai/tools/timers";
@@ -45,6 +46,7 @@ function nativeTools(call: VoiceCall, zone: string): ToolSet {
   const { userId } = call;
   const timers = createTimerTools(userId);
   const knowledge = createKnowledgeTools(userId);
+  const memory = createMemoryFileTools(userId);
   const time = createBusinessTools(userId, zone);
   const localTime = (date: Date) =>
     date.toLocaleString("en-US", {
@@ -218,6 +220,10 @@ function nativeTools(call: VoiceCall, zone: string): ToolSet {
     getTime: time.getTime,
     knowledgeRead: knowledge.knowledgeRead,
     knowledgeSearch: knowledge.knowledgeSearch,
+    listMemory: time.listMemory,
+    listMemoryFiles: memory.listMemoryFiles,
+    readMemoryFile: memory.readMemoryFile,
+    searchMemoryFiles: memory.searchMemoryFiles,
     ...createOwnerNotifyTools(userId),
   };
 }
@@ -305,9 +311,10 @@ import { runTool } from "@/lib/voice/call-tool-run";
 
 // The functions to advertise to the voice agent for this call.
 export async function callFunctions(
-  call: VoiceCall
+  call: VoiceCall,
+  provider: string
 ): Promise<CallToolDefinition[]> {
-  return callToolDefinitions(await callTools(call));
+  return callToolDefinitions(await callTools(call), { provider });
 }
 
 // Runs one function the agent asked for, using this call's tool set.

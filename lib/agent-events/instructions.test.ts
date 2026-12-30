@@ -3,10 +3,10 @@ import { describe, it } from "node:test";
 import { EVENT_INSTRUCTIONS } from "@/lib/agent-events/instructions";
 
 describe("event instructions", () => {
-  it("say payments, deletions, calls and meeting joins wait for the owner", () => {
+  it("say payments, deletions, calls, meeting joins, and outbound sends follow the approval mode", () => {
     assert.match(
       EVENT_INSTRUCTIONS,
-      /Payments, deletions, phone calls and meeting joins are the actions that wait for the owner/
+      /Payments, deletions, phone calls, meeting joins, and every outbound email, message, public post, and outreach follow the owner's approval mode/
     );
   });
 

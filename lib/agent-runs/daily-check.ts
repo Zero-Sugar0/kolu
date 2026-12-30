@@ -22,18 +22,26 @@ import { readOnlyAppsTools } from "@/lib/ai/subagents/apps";
 import { createApprovalTools } from "@/lib/ai/tools/approvals";
 import { getAppsAgentTools } from "@/lib/ai/tools/apps";
 import { createBusinessTools } from "@/lib/ai/tools/business";
+import { createCalendarTools } from "@/lib/ai/tools/calendar";
+import { createKnowledgeTools } from "@/lib/ai/tools/knowledge";
 import { createMemoryFileTools } from "@/lib/ai/tools/memory-files";
 import { createOwnerNotifyTools } from "@/lib/ai/tools/owner-notify";
 import { skillTools } from "@/lib/ai/tools/skill-tools";
 import { getConnectedToolkitSlugs } from "@/lib/apps";
 import { entitledPlanFor } from "@/lib/billing/subscriptions";
-import { listTasks } from "@/lib/business/store";
+import { ensureDefaultMemoryFiles } from "@/lib/business/memory-files";
+import { MEMORY_POLICY } from "@/lib/business/memory-policy";
+import { listTasks, openTaskCounts } from "@/lib/business/store";
 import { collectAttention, weeklyCallCounts } from "@/lib/dashboard/attention";
 import { weekKey } from "@/lib/dashboard/trend-rules";
 import { db } from "@/lib/db/queries";
 import { user } from "@/lib/db/schema";
 import { withRoutedSkill } from "@/lib/decisions/skill-router";
-import { listPendingApprovals } from "@/lib/missions/store";
+import {
+  describeRecentApprovalDecisions,
+  listPendingApprovals,
+  listRecentDecidedApprovals,
+} from "@/lib/missions/store";
 import { notifyOwnerNow } from "@/lib/owner/notify";
 import { loadSurfacedAt, markSurfaced } from "@/lib/owner/surfaced";
 import {
@@ -41,6 +49,7 @@ import {
   freshSubjects,
   taskSubject,
 } from "@/lib/owner/surfaced-rules";
+import { gateBackgroundTools } from "@/lib/policy/gate";
 import { skillInstructions } from "@/lib/skills/catalog";
 import { withSkillGate } from "@/lib/skills/gate";
 
@@ -49,7 +58,8 @@ const DUE_SOON_MS = 24 * 3_600_000;
 const CHECK_INSTRUCTIONS = `You are Yed, the business teammate, reviewing things for the owner. Find what needs the owner's attention, and take the safe steps yourself.
 
 What you can do:
-- Read open tasks. Update a task, or write a short note with writeMemoryFile.
+- Read open tasks, business memory, memory files, and the knowledge base. Update a task, or save a short durable fact or note.
+${MEMORY_POLICY}
 - Read the owner's connected apps with the app tools. Reads only: never send, change, pay or book anything. Find the right read action first.
 - Ask the owner for approval (approvalRequest) for anything else, including calls, meetings, the browser, paid lookups and any change in an app. Then stop.
 - Message the owner (notifyOwner) once, and only when something needs their attention now.
@@ -68,13 +78,23 @@ export async function dailyCheckTools(
   timeZone: string
 ): Promise<ToolSet> {
   const business = createBusinessTools(userId, timeZone);
+  const calendar = createCalendarTools(userId, { timeZone });
   const memory = createMemoryFileTools(userId);
+  const knowledge = createKnowledgeTools(userId);
   const approvals = createApprovalTools(userId);
   const notify = createOwnerNotifyTools(userId);
   const tools = {
     approvalRequest: approvals.approvalRequest,
+    calendarList: calendar.calendarList,
+    editMemoryFile: memory.editMemoryFile,
+    knowledgeSearch: knowledge.knowledgeSearch,
+    listMemory: business.listMemory,
+    listMemoryFiles: memory.listMemoryFiles,
     listTasks: business.listTasks,
     notifyOwner: notify.notifyOwner,
+    readMemoryFile: memory.readMemoryFile,
+    saveMemory: business.saveMemory,
+    searchMemoryFiles: memory.searchMemoryFiles,
     updateTask: business.updateTask,
     writeMemoryFile: memory.writeMemoryFile,
   };
@@ -88,9 +108,16 @@ export async function dailyCheckTools(
   }
   // The owner's connected apps, read-only: searches and reads, never a change.
   const apps = readOnlyAppsTools(await getAppsAgentTools(userId));
-  return withSkillGate(
-    { ...tools, ...apps, ...skillTools },
-    { scope: userId, userId }
+  return gateBackgroundTools(
+    withSkillGate(
+      { ...tools, ...apps, ...skillTools },
+      { scope: userId, userId }
+    ),
+    {
+      chatId: null,
+      surface: "daily-check",
+      userId,
+    }
   );
 }
 
@@ -208,10 +235,11 @@ async function weeklySummary(userId: string, now: Date, timeZone: string) {
     return;
   }
   const { current, previous } = await weeklyCallCounts(userId, now);
-  const [open, pending] = await Promise.all([
-    listTasks({ limit: 200, userId }),
+  const [openCounts, pending] = await Promise.all([
+    openTaskCounts(userId, now),
     listPendingApprovals(userId),
   ]);
+  const open = openCounts.reduce((sum, row) => sum + row.total, 0);
   const trend =
     current === previous
       ? "the same as the week before"
@@ -219,7 +247,7 @@ async function weeklySummary(userId: string, now: Date, timeZone: string) {
         ? `up from ${previous} the week before`
         : `down from ${previous} the week before`;
   await notifyOwnerNow({
-    text: `Week in review: ${current} calls, ${trend}. ${open.length} open tasks. ${pending.length} approvals waiting for you.`,
+    text: `Week in review: ${current} calls, ${trend}. ${open} open tasks. ${pending.length} approvals waiting for you.`,
     userId,
   });
   await markSurfaced(userId, [key], now);
@@ -279,6 +307,10 @@ async function reviewOwner(userId: string, now: Date, label: string) {
     .where(eq(user.id, userId))
     .limit(1);
   const timeZone = row?.timeZone || "UTC";
+  await ensureDefaultMemoryFiles(userId);
+  const recentDecisions = describeRecentApprovalDecisions(
+    await listRecentDecidedApprovals(userId)
+  );
   const review = overdueForReview(freshOverdue);
   const shownApprovals = freshApprovals.slice(0, 10);
   const lines = [
@@ -307,6 +339,7 @@ async function reviewOwner(userId: string, now: Date, label: string) {
     ...shownApprovals.map(
       (approval) => `Waiting for the owner's approval: ${approval.summary}`
     ),
+    ...(recentDecisions ? [recentDecisions] : []),
   ];
   // Only what was listed is marked as shown, so anything cut from the list comes up next time.
   const shownKeys = [

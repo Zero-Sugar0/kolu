@@ -9,6 +9,31 @@ type ParticipantEvent = {
 // The name used when Recall does not give one. It is never shown to people.
 export const UNKNOWN_NAME = "Participant";
 
+function participantFlags(person: MeetingParticipant | undefined): {
+  screenshareOn: boolean;
+  speaking: boolean;
+  webcamOn: boolean;
+} {
+  return {
+    screenshareOn: person?.screenshareOn ?? false,
+    speaking: person?.speaking ?? false,
+    webcamOn: person?.webcamOn ?? false,
+  };
+}
+
+function sameParticipant(
+  left: MeetingParticipant,
+  right: MeetingParticipant
+): boolean {
+  return (
+    left.name === right.name &&
+    left.present === right.present &&
+    Boolean(left.speaking) === Boolean(right.speaking) &&
+    Boolean(left.webcamOn) === Boolean(right.webcamOn) &&
+    Boolean(left.screenshareOn) === Boolean(right.screenshareOn)
+  );
+}
+
 // Applies one Recall participant event to the list of people in the meeting.
 // The bot itself is left out.
 export function applyParticipantEvent(
@@ -25,25 +50,58 @@ export function applyParticipantEvent(
     return roster;
   }
   const existing = roster.find((person) => person.id === id);
+  const flags = participantFlags(existing);
   let present = existing?.present ?? true;
   if (event.type === "participant_events.join") {
     present = true;
   } else if (event.type === "participant_events.leave") {
     present = false;
+    flags.speaking = false;
+    flags.webcamOn = false;
+    flags.screenshareOn = false;
+  } else if (event.type === "participant_events.speech_on") {
+    present = existing?.present ?? true;
+    flags.speaking = true;
+  } else if (event.type === "participant_events.speech_off") {
+    flags.speaking = false;
+  } else if (event.type === "participant_events.webcam_on") {
+    present = existing?.present ?? true;
+    flags.webcamOn = true;
+  } else if (event.type === "participant_events.webcam_off") {
+    flags.webcamOn = false;
+  } else if (event.type === "participant_events.screenshare_on") {
+    present = existing?.present ?? true;
+    flags.screenshareOn = true;
+  } else if (event.type === "participant_events.screenshare_off") {
+    flags.screenshareOn = false;
   }
   const next: MeetingParticipant = {
     id,
     name: name || existing?.name || UNKNOWN_NAME,
     present,
+    screenshareOn: flags.screenshareOn,
+    speaking: flags.speaking,
+    webcamOn: flags.webcamOn,
   };
-  if (
-    existing &&
-    existing.name === next.name &&
-    existing.present === next.present
-  ) {
+  if (existing && sameParticipant(existing, next)) {
     return roster;
   }
   return [...roster.filter((person) => person.id !== id), next];
+}
+
+function namedPresent(roster: MeetingParticipant[]): MeetingParticipant[] {
+  return roster.filter(
+    (person) => person.present && person.name !== UNKNOWN_NAME
+  );
+}
+
+function namesWhere(
+  roster: MeetingParticipant[],
+  predicate: (person: MeetingParticipant) => boolean
+): string[] {
+  return namedPresent(roster)
+    .filter(predicate)
+    .map((person) => person.name);
 }
 
 // What the agent is told before each reply: who is here and who spoke last.
@@ -51,12 +109,22 @@ export function rosterSummary(
   roster: MeetingParticipant[],
   lastSpeaker: string | undefined
 ): string {
-  const here = roster
-    .filter((person) => person.present && person.name !== UNKNOWN_NAME)
-    .map((person) => person.name);
+  const here = namedPresent(roster).map((person) => person.name);
+  const speaking = namesWhere(roster, (person) => Boolean(person.speaking));
+  const cameras = namesWhere(roster, (person) => Boolean(person.webcamOn));
+  const screens = namesWhere(roster, (person) => Boolean(person.screenshareOn));
   const lines: string[] = [];
   if (here.length > 0) {
     lines.push(`People in the meeting now: ${here.join(", ")}.`);
+  }
+  if (speaking.length > 0) {
+    lines.push(`Currently speaking: ${speaking.join(", ")}.`);
+  }
+  if (cameras.length > 0) {
+    lines.push(`Camera on: ${cameras.join(", ")}.`);
+  }
+  if (screens.length > 0) {
+    lines.push(`Sharing a screen: ${screens.join(", ")}.`);
   }
   if (lastSpeaker && lastSpeaker !== UNKNOWN_NAME) {
     lines.push(

@@ -1,10 +1,10 @@
-import { verifySignatureAppRouter } from "@upstash/qstash/nextjs";
 import { and, asc, eq, isNull, lt, or, sql } from "drizzle-orm";
 import { pickDue } from "@/lib/autopilot/due";
 import { runAutopilotCycle } from "@/lib/autopilot/run";
 import { entitledPlanFor } from "@/lib/billing/subscriptions";
 import { db } from "@/lib/db/queries";
 import { autopilot } from "@/lib/db/schema";
+import { verifyQStashAppRouter } from "@/lib/qstash/verify";
 import { alertOwnerFailure } from "@/lib/recovery/alerts";
 
 // Called hourly by QStash, which signs each request. Each active autopilot that has not run in the last
@@ -76,4 +76,4 @@ async function handler(): Promise<Response> {
   return Response.json({ due: due.length, ran });
 }
 
-export const POST = verifySignatureAppRouter(handler);
+export const POST = verifyQStashAppRouter(handler);

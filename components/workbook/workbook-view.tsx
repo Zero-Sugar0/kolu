@@ -1,13 +1,10 @@
+// biome-ignore-all lint/performance/noJsxPropsBind: handlers are inline on purpose in these short lists; each row re-renders cheaply.
 "use client";
 
 import {
   ActivityIcon,
   BookOpenIcon,
   CalendarDaysIcon,
-  CheckCircle2Icon,
-  CircleDashedIcon,
-  CircleIcon,
-  CircleSlashIcon,
   ListChecksIcon,
   NotebookIcon,
   RocketIcon,
@@ -21,9 +18,9 @@ import { useCallback, useEffect, useState } from "react";
 import { MessageResponse } from "@/components/ai-elements/message";
 import { SidebarToggle } from "@/components/chat/sidebar-toggle";
 import { toast } from "@/components/chat/toast";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ListPager } from "@/components/ui/list-pager";
+import { Textarea } from "@/components/ui/textarea";
 import { AutopilotGoals } from "@/components/workbook/autopilot-goals";
 import {
   type CalendarEventView,
@@ -36,6 +33,12 @@ import {
   type KnowledgeProposal,
   type KnowledgeRow,
 } from "@/components/workbook/knowledge-panel";
+import {
+  type MemoryFileSummaryView,
+  MemoryFilesPanel,
+} from "@/components/workbook/memory-files-panel";
+import { PlansList, type PlanView } from "@/components/workbook/plans-list";
+import { TasksBoard, type TaskView } from "@/components/workbook/task-board";
 import type { AutopilotStatus } from "@/lib/autopilot/status";
 import type { FollowupsTabData } from "@/lib/followups/query";
 import { pageOf } from "@/lib/pagination";
@@ -51,28 +54,13 @@ export type WorkbookTab =
   | "followups"
   | "autopilot";
 
-type TaskView = {
-  dueAt: string | null;
-  id: string;
-  planId: string | null;
-  priority: "low" | "medium" | "high" | "urgent";
-  status: "open" | "in_progress" | "done" | "cancelled";
-  title: string;
-  updatedAt: string;
-};
-
-type PlanView = {
-  id: string;
-  objective: string;
-  status: "active" | "completed" | "archived";
-  steps: { id: string; status: string; title: string }[];
-};
-
 type MemoryView = {
+  autoSaved?: boolean;
   content: string;
   id: string;
   kind: "company" | "preference" | "project" | "fact";
   key: string;
+  source?: string | null;
   updatedAt: string;
 };
 
@@ -97,20 +85,6 @@ const TABS: { id: WorkbookTab; label: string; icon: typeof ListChecksIcon }[] =
     { icon: WorkflowIcon, id: "followups", label: "Follow-ups" },
     { icon: RocketIcon, id: "autopilot", label: "Autopilot" },
   ];
-
-const TASK_COLUMNS: { id: TaskView["status"]; label: string }[] = [
-  { id: "open", label: "To do" },
-  { id: "in_progress", label: "In progress" },
-  { id: "done", label: "Done" },
-  { id: "cancelled", label: "Cancelled" },
-];
-
-const PRIORITY_STYLE: Record<TaskView["priority"], string> = {
-  high: "border-primary/40 text-primary",
-  low: "text-muted-foreground",
-  medium: "text-foreground",
-  urgent: "border-destructive/50 text-destructive",
-};
 
 const ACTIVITY_PAGE_SIZE = 7;
 
@@ -176,148 +150,16 @@ function Empty({ text }: { text: string }) {
   );
 }
 
-function TasksBoard({ tasks }: { tasks: TaskView[] }) {
-  if (tasks.length === 0) {
-    return (
-      <Empty text="No tasks yet. Ask Yed to add one, or it will add them as it works." />
-    );
-  }
-  return (
-    <div className="grid min-w-0 gap-3 sm:grid-cols-2 xl:grid-cols-4">
-      {TASK_COLUMNS.map((column) => {
-        const items = tasks.filter((item) => item.status === column.id);
-        return (
-          <div
-            className="flex min-h-32 min-w-0 flex-col gap-2 rounded-xl bg-muted/40 p-2.5"
-            key={column.id}
-          >
-            <div className="flex items-center justify-between px-1">
-              <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                {column.label}
-              </h3>
-              <span className="text-xs text-muted-foreground">
-                {items.length}
-              </span>
-            </div>
-            {items.map((item) => (
-              <div
-                className="min-w-0 rounded-lg border border-border/70 bg-card p-2.5 shadow-[var(--shadow-card)]"
-                key={item.id}
-              >
-                <Markdown className="font-medium">{item.title}</Markdown>
-                <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-                  <Badge
-                    className={cn("capitalize", PRIORITY_STYLE[item.priority])}
-                    variant="outline"
-                  >
-                    {item.priority}
-                  </Badge>
-                  {item.dueAt ? (
-                    <span>Due {formatDate(item.dueAt)}</span>
-                  ) : null}
-                  <span>Updated {formatDate(item.updatedAt)}</span>
-                </div>
-              </div>
-            ))}
-          </div>
-        );
-      })}
-    </div>
-  );
-}
-
-function StepIcon({ status }: { status: string }) {
-  if (status === "done") {
-    return (
-      <CheckCircle2Icon aria-label="Done" className="size-4 text-primary" />
-    );
-  }
-  if (status === "in_progress") {
-    return (
-      <CircleDashedIcon
-        aria-label="In progress"
-        className="size-4 text-primary"
-      />
-    );
-  }
-  if (status === "skipped") {
-    return (
-      <CircleSlashIcon
-        aria-label="Skipped"
-        className="size-4 text-muted-foreground"
-      />
-    );
-  }
-  return (
-    <CircleIcon aria-label="Pending" className="size-4 text-muted-foreground" />
-  );
-}
-
-function PlansList({ plans }: { plans: PlanView[] }) {
-  if (plans.length === 0) {
-    return (
-      <Empty text="No plans yet. When Yed plans a multi-step goal, it shows here." />
-    );
-  }
-  return (
-    <div className="grid min-w-0 gap-3 lg:grid-cols-2">
-      {plans.map((item) => {
-        const done = item.steps.filter((step) => step.status === "done").length;
-        const percent = item.steps.length
-          ? Math.round((done / item.steps.length) * 100)
-          : 0;
-        return (
-          <div
-            className="min-w-0 rounded-xl border border-border/70 bg-card p-3 shadow-[var(--shadow-card)] sm:p-4"
-            key={item.id}
-          >
-            <div className="flex items-start justify-between gap-3">
-              <Markdown className="min-w-0 font-medium">
-                {item.objective}
-              </Markdown>
-              <Badge className="shrink-0 capitalize" variant="secondary">
-                {item.status}
-              </Badge>
-            </div>
-            <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-muted">
-              <div
-                className="h-full rounded-full bg-primary"
-                style={{ width: `${percent}%` }}
-              />
-            </div>
-            <p className="mt-1 text-xs text-muted-foreground">
-              {done} of {item.steps.length} steps done
-            </p>
-            <ol className="mt-3 flex flex-col gap-2">
-              {item.steps.map((step) => (
-                <li
-                  className="flex min-w-0 items-center gap-2 text-sm"
-                  key={step.id}
-                >
-                  <StepIcon status={step.status} />
-                  <Markdown
-                    className={cn(
-                      "min-w-0 flex-1",
-                      step.status === "done" &&
-                        "text-muted-foreground [&_*]:line-through"
-                    )}
-                  >
-                    {step.title}
-                  </Markdown>
-                </li>
-              ))}
-            </ol>
-          </div>
-        );
-      })}
-    </div>
-  );
-}
-
 const MEMORY_PAGE_SIZE = 8;
 const MEMORY_KINDS = ["company", "project", "preference", "fact"] as const;
 
-function MemoryList({ memory }: { memory: MemoryView[] }) {
+function MemoryList({
+  memory,
+  query = "",
+}: {
+  memory: MemoryView[];
+  query?: string;
+}) {
   const [page, setPage] = useState(1);
   // Grouped by kind first, then paged, so a page holds whole runs of one kind.
   const ordered = MEMORY_KINDS.flatMap((kind) =>
@@ -325,7 +167,13 @@ function MemoryList({ memory }: { memory: MemoryView[] }) {
   );
   if (ordered.length === 0) {
     return (
-      <Empty text="Nothing saved yet. Facts, preferences and company details Yed remembers show here." />
+      <Empty
+        text={
+          query
+            ? "No memory matches that search."
+            : "Nothing saved yet. Facts, preferences and company details Yed remembers show here."
+        }
+      />
     );
   }
   const { current, items, pageCount } = pageOf(ordered, page, MEMORY_PAGE_SIZE);
@@ -366,6 +214,36 @@ function MemoryCard({ item }: { item: MemoryView }) {
 
   const [confirming, setConfirming] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const [content, setContent] = useState(item.content);
+  const [kind, setKind] = useState(item.kind);
+  const [saving, setSaving] = useState(false);
+
+  const save = useCallback(async () => {
+    setSaving(true);
+    try {
+      const response = await fetch(
+        `${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/api/workbook/memory/${item.id}`,
+        {
+          body: JSON.stringify({ content: content.trim(), kind }),
+          headers: { "Content-Type": "application/json" },
+          method: "PATCH",
+        }
+      );
+      if (!response.ok) {
+        throw new Error(`status ${response.status}`);
+      }
+      setEditing(false);
+      router.refresh();
+    } catch {
+      toast({
+        description: "That memory could not be saved.",
+        type: "error",
+      });
+    } finally {
+      setSaving(false);
+    }
+  }, [content, item.id, kind, router]);
 
   useEffect(() => {
     if (!confirming) {
@@ -404,13 +282,76 @@ function MemoryCard({ item }: { item: MemoryView }) {
     <div className="flex min-w-0 items-start gap-2 rounded-xl border border-border/70 bg-card p-3 sm:p-4">
       <div className="min-w-0 flex-1">
         <p className="break-words text-sm font-medium">{item.key}</p>
-        <Markdown className="mt-1 text-muted-foreground">
-          {item.content}
-        </Markdown>
+        {editing ? (
+          <div className="mt-2 flex flex-col gap-2">
+            <Textarea
+              aria-label={`Edit ${item.key}`}
+              onChange={(event) => setContent(event.target.value)}
+              rows={3}
+              value={content}
+            />
+            <select
+              aria-label={`Kind for ${item.key}`}
+              className="h-9 rounded-md border border-input bg-background px-2 text-sm"
+              onChange={(event) =>
+                setKind(event.target.value as MemoryView["kind"])
+              }
+              value={kind}
+            >
+              {MEMORY_KINDS.map((entry) => (
+                <option key={entry} value={entry}>
+                  {entry}
+                </option>
+              ))}
+            </select>
+            <div className="flex flex-wrap gap-2">
+              <Button
+                disabled={saving || !content.trim()}
+                onClick={() => {
+                  save().catch(() => undefined);
+                }}
+                size="sm"
+                type="button"
+              >
+                Save
+              </Button>
+              <Button
+                onClick={() => {
+                  setContent(item.content);
+                  setKind(item.kind);
+                  setEditing(false);
+                }}
+                size="sm"
+                type="button"
+                variant="outline"
+              >
+                Cancel
+              </Button>
+            </div>
+          </div>
+        ) : (
+          <Markdown className="mt-1 text-muted-foreground">
+            {item.content}
+          </Markdown>
+        )}
         <p className="mt-2 text-xs text-muted-foreground">
           Updated {formatDate(item.updatedAt)}
+          {item.autoSaved
+            ? ` · Saved automatically${item.source ? ` from ${item.source}` : ""}`
+            : ""}
         </p>
       </div>
+      {editing ? null : (
+        <Button
+          aria-label={`Edit ${item.key}`}
+          onClick={() => setEditing(true)}
+          size="sm"
+          type="button"
+          variant="ghost"
+        >
+          Edit
+        </Button>
+      )}
       <button
         aria-label={
           confirming ? `Confirm delete ${item.key}` : `Delete ${item.key}`
@@ -433,7 +374,39 @@ function MemoryCard({ item }: { item: MemoryView }) {
   );
 }
 
-function ActivityList({ activity }: { activity: ActivityView[] }) {
+function WorkbookSearch({
+  activeTab,
+  query,
+}: {
+  activeTab: WorkbookTab;
+  query: string;
+}) {
+  return (
+    <form action="/workbook" className="flex min-w-0 gap-2" method="get">
+      <input name="tab" type="hidden" value={activeTab} />
+      <input
+        aria-label="Search this tab"
+        className="h-9 min-w-0 flex-1 rounded-md border border-input bg-background px-3 text-sm"
+        defaultValue={query}
+        name="q"
+        placeholder="Search"
+        type="search"
+      />
+      <Button size="sm" type="submit">
+        Search
+      </Button>
+    </form>
+  );
+}
+
+function ActivityList({
+  activity,
+  query = "",
+}: {
+  activity: ActivityView[];
+  query?: string;
+}) {
+  const router = useRouter();
   const [page, setPage] = useState(0);
   const pageCount = Math.ceil(activity.length / ACTIVITY_PAGE_SIZE);
   const goToPreviousPage = useCallback(
@@ -446,7 +419,13 @@ function ActivityList({ activity }: { activity: ActivityView[] }) {
   );
   if (activity.length === 0) {
     return (
-      <Empty text="No activity yet. Events from connected apps and their results show here." />
+      <Empty
+        text={
+          query
+            ? "No activity matches that search."
+            : "No activity yet. Events from connected apps and their results show here."
+        }
+      />
     );
   }
   const currentPage = Math.min(page, pageCount - 1);
@@ -474,14 +453,39 @@ function ActivityList({ activity }: { activity: ActivityView[] }) {
                 <Markdown className="mt-2">{event.result}</Markdown>
               ) : null}
             </div>
-            {event.chatId ? (
-              <Link
-                className="shrink-0 text-sm text-primary underline-offset-4 hover:underline"
-                href={`/chat/${event.chatId}`}
-              >
-                Open chat
-              </Link>
-            ) : null}
+            <div className="flex shrink-0 flex-col items-end gap-2">
+              {event.chatId ? (
+                <Link
+                  className="text-sm text-primary underline-offset-4 hover:underline"
+                  href={`/chat/${event.chatId}`}
+                >
+                  Open chat
+                </Link>
+              ) : null}
+              {event.status === "failed" ? (
+                <Button
+                  onClick={async () => {
+                    const response = await fetch(
+                      `/api/workbook/activity/${event.id}/retry`,
+                      { method: "POST" }
+                    );
+                    if (!response.ok) {
+                      toast({
+                        description: "That event could not be retried.",
+                        type: "error",
+                      });
+                      return;
+                    }
+                    router.refresh();
+                  }}
+                  size="sm"
+                  type="button"
+                  variant="outline"
+                >
+                  Retry
+                </Button>
+              ) : null}
+            </div>
           </div>
         ))}
       </div>
@@ -523,8 +527,12 @@ export function WorkbookView({
   autopilots,
   knowledge = [],
   memory,
+  memoryFiles = [],
   plans,
   proposals = [],
+  page = 1,
+  pageCount = 1,
+  query = "",
   reminders = [],
   tasks,
 }: {
@@ -535,8 +543,12 @@ export function WorkbookView({
   autopilots?: AutopilotStatus[];
   knowledge?: KnowledgeRow[];
   memory: MemoryView[];
+  memoryFiles?: MemoryFileSummaryView[];
+  page?: number;
+  pageCount?: number;
   plans: PlanView[];
   proposals?: KnowledgeProposal[];
+  query?: string;
   reminders?: ReminderView[];
   tasks: TaskView[];
 }) {
@@ -587,6 +599,9 @@ export function WorkbookView({
           );
         })}
       </nav>
+      {activeTab === "followups" || activeTab === "autopilot" ? null : (
+        <WorkbookSearch activeTab={activeTab} query={query} />
+      )}
       <section>
         {activeTab === "followups" && followups ? (
           <FollowupsTab data={followups} />
@@ -597,7 +612,15 @@ export function WorkbookView({
               text="Open, in progress and finished work."
               title="Tasks"
             />
-            <TasksBoard tasks={tasks} />
+            <TasksBoard
+              plans={plans.map((plan) => ({
+                id: plan.id,
+                objective: plan.objective,
+                status: plan.status,
+              }))}
+              query={query}
+              tasks={tasks}
+            />
           </>
         ) : null}
         {activeTab === "plans" ? (
@@ -606,7 +629,7 @@ export function WorkbookView({
               text="Goals Yed is working through, step by step."
               title="Plans"
             />
-            <PlansList plans={plans} />
+            <PlansList plans={plans} query={query} />
           </>
         ) : null}
         {activeTab === "calendar" ? (
@@ -624,7 +647,9 @@ export function WorkbookView({
               text="What Yed has saved about you and your business."
               title="Memory"
             />
-            <MemoryList memory={memory} />
+            <MemoryFilesPanel files={memoryFiles} />
+            <h2 className="font-medium text-lg">Facts</h2>
+            <MemoryList memory={memory} query={query} />
           </>
         ) : null}
         {activeTab === "autopilot" ? (
@@ -642,7 +667,11 @@ export function WorkbookView({
               text="The answers Yed gives about your business. Yed can propose changes, and they wait here for your approval."
               title="Answers"
             />
-            <KnowledgePanel entries={knowledge} proposals={proposals} />
+            <KnowledgePanel
+              entries={knowledge}
+              proposals={proposals}
+              query={query}
+            />
           </>
         ) : null}
         {activeTab === "activity" ? (
@@ -651,8 +680,38 @@ export function WorkbookView({
               text="Events Yed handled on its own, and where it reported them."
               title="Activity"
             />
-            <ActivityList activity={activity} />
+            <ActivityList activity={activity} query={query} />
           </>
+        ) : null}
+        {pageCount > 1 ? (
+          <nav
+            aria-label="Workbook pages"
+            className="mt-4 flex items-center justify-between gap-3"
+          >
+            {page > 1 ? (
+              <Link
+                className="text-sm text-primary underline-offset-4 hover:underline"
+                href={`/workbook?tab=${activeTab}&page=${page - 1}${query ? `&q=${encodeURIComponent(query)}` : ""}`}
+              >
+                Previous
+              </Link>
+            ) : (
+              <span />
+            )}
+            <p className="text-xs text-muted-foreground">
+              Page {page} of {pageCount}
+            </p>
+            {page < pageCount ? (
+              <Link
+                className="text-sm text-primary underline-offset-4 hover:underline"
+                href={`/workbook?tab=${activeTab}&page=${page + 1}${query ? `&q=${encodeURIComponent(query)}` : ""}`}
+              >
+                Next
+              </Link>
+            ) : (
+              <span />
+            )}
+          </nav>
         ) : null}
       </section>
     </div>

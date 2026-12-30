@@ -16,7 +16,6 @@ import {
 } from "drizzle-orm";
 import { db } from "@/lib/db/queries";
 import {
-  businessMemory,
   type Mission,
   type MissionApproval,
   type MissionEvent,
@@ -25,6 +24,7 @@ import {
   missionCycleBilling,
   missionEvent,
 } from "@/lib/db/schema";
+import { redactApprovalText } from "@/lib/missions/approval-feedback";
 import { isCycleApprovalKey } from "@/lib/missions/prompt-frame";
 import {
   APPROVAL_TTL_MS,
@@ -40,12 +40,28 @@ import {
 export async function createMission(input: {
   chatId?: string | null;
   goal: string;
+  idempotencyKey?: string;
   modelId?: string;
   rules?: unknown;
   startAt?: Date | null;
   title: string;
   userId: string;
 }): Promise<Mission> {
+  if (input.idempotencyKey) {
+    const [existing] = await db
+      .select()
+      .from(mission)
+      .where(
+        and(
+          eq(mission.userId, input.userId),
+          eq(mission.idempotencyKey, input.idempotencyKey)
+        )
+      )
+      .limit(1);
+    if (existing) {
+      return existing;
+    }
+  }
   const rules: MissionRules = parseMissionRules({
     ...DEFAULT_MISSION_RULES,
     ...(input.rules && typeof input.rules === "object" ? input.rules : {}),
@@ -55,6 +71,7 @@ export async function createMission(input: {
     .values({
       chatId: input.chatId ?? null,
       goal: input.goal,
+      idempotencyKey: input.idempotencyKey ?? null,
       modelId: input.modelId ?? DEFAULT_MODEL_ID,
       rules,
       startAt: input.startAt ?? null,
@@ -363,6 +380,67 @@ export function listPendingApprovals(
     .limit(100);
 }
 
+export type RecentApprovalDecision = {
+  action: string;
+  decidedAt: Date | null;
+  id: string;
+  status: string;
+  summary: string;
+};
+
+// Recent owner decisions for a review prompt. Summaries are short and redacted.
+// These rows stay on missionApproval; they are not copied into business memory.
+export async function listRecentDecidedApprovals(
+  userId: string,
+  limit = 8
+): Promise<RecentApprovalDecision[]> {
+  const rows = await db
+    .select({
+      action: missionApproval.action,
+      decidedAt: missionApproval.decidedAt,
+      id: missionApproval.id,
+      status: missionApproval.status,
+      summary: missionApproval.summary,
+    })
+    .from(missionApproval)
+    .where(
+      and(
+        eq(missionApproval.userId, userId),
+        inArray(missionApproval.status, [
+          "approved",
+          "rejected",
+          "expired",
+          "sent",
+          "failed",
+        ])
+      )
+    )
+    .orderBy(desc(missionApproval.decidedAt), desc(missionApproval.createdAt))
+    .limit(limit);
+  return rows.map((row) => ({
+    action: row.action,
+    decidedAt: row.decidedAt,
+    id: row.id,
+    status: row.status,
+    summary: redactApprovalText(row.summary),
+  }));
+}
+
+export function describeRecentApprovalDecisions(
+  rows: RecentApprovalDecision[]
+): string {
+  if (rows.length === 0) {
+    return "";
+  }
+  return [
+    "Recent owner decisions:",
+    ...rows.map((row) => {
+      const when = row.decidedAt?.toISOString() ?? "unknown time";
+      return `- ${row.status} ${row.action} at ${when}: ${row.summary}`;
+    }),
+  ].join("\n");
+}
+
 // Only a pending approval can be decided. The first decision wins.
 export async function decideApproval(
   id: string,
@@ -379,18 +457,6 @@ export async function decideApproval(
       and(eq(missionApproval.id, id), eq(missionApproval.status, "pending"))
     )
     .returning();
-  if (row) {
-    // Remember the owner's decision, so the next review knows what they chose.
-    await db
-      .insert(businessMemory)
-      .values({
-        content: `The owner ${decision.decision} a proposed ${row.action}: ${row.summary.slice(0, 200)}${decision.note ? ` (note: ${decision.note.slice(0, 200)})` : ""}`,
-        key: `decision:${row.id}`,
-        kind: "fact",
-        userId: row.userId,
-      })
-      .onConflictDoNothing();
-  }
   return row;
 }
 
@@ -399,7 +465,7 @@ export async function decideApproval(
 export async function claimApprovalForSend(id: string): Promise<boolean> {
   const rows = await db
     .update(missionApproval)
-    .set({ status: "sending" })
+    .set({ sendingAt: new Date(), status: "sending" })
     .where(
       and(eq(missionApproval.id, id), eq(missionApproval.status, "approved"))
     )
@@ -420,7 +486,9 @@ export async function finishApprovalSend(
         ? { status }
         : { decisionNote: note.slice(0, 1000), status }
     )
-    .where(eq(missionApproval.id, id));
+    .where(
+      and(eq(missionApproval.id, id), eq(missionApproval.status, "sending"))
+    );
 }
 
 // Records what happened after an approval, such as a payment that was carried out.
@@ -606,7 +674,13 @@ export async function claimRunRestart(
 }
 
 export function listMissionsForWatchdog(limit = 500) {
-  const lastEventAt = sql<Date | null>`(select max(${missionEvent.createdAt}) from ${missionEvent} where ${missionEvent.missionId} = ${mission.id})`;
+  const lastEventAt = sql<Date | null>`(
+    select ${missionEvent.createdAt}
+    from ${missionEvent}
+    where ${missionEvent.missionId} = ${mission.id}
+    order by ${missionEvent.createdAt} desc
+    limit 1
+  )`;
   return db
     .select({
       createdAt: mission.createdAt,

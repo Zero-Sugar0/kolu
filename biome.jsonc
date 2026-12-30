@@ -18,7 +18,8 @@
       "!lib/utils.ts",
       "!hooks/use-mobile.ts",
       "!lib/ai/tools/chuskybrowser",
-      "!lib/skills/generated.ts"
+      "!lib/skills/generated.ts",
+      "!lib/skills/bodies.json"
     ]
   },
   "linter": {

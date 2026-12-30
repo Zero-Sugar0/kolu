@@ -24,8 +24,8 @@ import { toast } from "@/components/chat/toast";
 import type { VisibilityType } from "@/components/chat/visibility-selector";
 import { useAutoResume } from "@/hooks/use-auto-resume";
 import { useViewerType } from "@/hooks/use-viewer-type";
+import { shouldSendChatAutomatically } from "@/lib/ai/chat-auto-continue";
 import { chatModels, DEFAULT_CHAT_MODEL } from "@/lib/ai/models";
-import { shouldContinueAfterQuestionnaire } from "@/lib/ai/questionnaire-continue";
 import { viewerCanUseModel } from "@/lib/billing/access-rules";
 import { billingRefusalFrom } from "@/lib/billing/chat-refusal";
 import type { Vote } from "@/lib/db/schema";
@@ -101,6 +101,7 @@ export function ActiveChatProvider({ children }: { children: ReactNode }) {
   });
   const currentModelIdRef = useRef(currentModelId);
   const continuedQuestionnairesRef = useRef(new Set<string>());
+  const continuedApprovalsRef = useRef(new Set<string>());
   useEffect(() => {
     currentModelIdRef.current = currentModelId;
   }, [currentModelId]);
@@ -215,36 +216,12 @@ export function ActiveChatProvider({ children }: { children: ReactNode }) {
       }
       mutate(unstable_serialize(getChatHistoryPaginationKey));
     },
-    sendAutomaticallyWhen: ({ messages: currentMessages }) => {
-      const lastMessage = currentMessages.at(-1);
-      return (
-        lastMessage?.parts?.some(
-          (part) =>
-            // Answers to the agent's questions continue the run straight away.
-            (() => {
-              const questionnaire = part as {
-                output?: unknown;
-                state?: string;
-                toolCallId?: string;
-                type: string;
-              };
-              if (!shouldContinueAfterQuestionnaire(questionnaire)) {
-                return false;
-              }
-              const callId = questionnaire.toolCallId;
-              if (!callId || continuedQuestionnairesRef.current.has(callId)) {
-                return false;
-              }
-              continuedQuestionnairesRef.current.add(callId);
-              return true;
-            })() ||
-            ("state" in part &&
-              part.state === "approval-responded" &&
-              "approval" in part &&
-              (part.approval as { approved?: boolean })?.approved === true)
-        ) ?? false
-      );
-    },
+    sendAutomaticallyWhen: ({ messages: currentMessages }) =>
+      shouldSendChatAutomatically({
+        continuedApprovals: continuedApprovalsRef.current,
+        continuedQuestionnaires: continuedQuestionnairesRef.current,
+        messages: currentMessages,
+      }),
     transport: new DefaultChatTransport({
       api: `${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/api/chat`,
       fetch: createResumingFetch(fetchWithErrorHandlers),
@@ -342,6 +319,8 @@ export function ActiveChatProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (prevChatIdRef.current !== chatId) {
       prevChatIdRef.current = chatId;
+      continuedApprovalsRef.current = new Set();
+      continuedQuestionnairesRef.current = new Set();
       setResponseErrorMessage(null);
       if (isNewChat) {
         setMessages([]);

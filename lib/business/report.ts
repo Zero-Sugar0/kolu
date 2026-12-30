@@ -88,9 +88,14 @@ export async function buildBusinessReport(userId: string) {
     const steps = stepRows.filter((step) => step.planId === row.id);
     const total = steps.reduce((sum, step) => sum + step.value, 0);
     const done = steps
-      .filter((step) => step.status === "done")
+      .filter((step) => step.status === "done" || step.status === "skipped")
       .reduce((sum, step) => sum + step.value, 0);
-    return { objective: row.objective, stepsDone: done, stepsTotal: total };
+    return {
+      id: row.id,
+      objective: row.objective,
+      stepsDone: done,
+      stepsTotal: total,
+    };
   });
 
   return {

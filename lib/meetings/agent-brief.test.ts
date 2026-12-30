@@ -1,6 +1,10 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { agentBrief, GENERAL_BRIEF } from "@/lib/meetings/agent-brief";
+import {
+  agentBrief,
+  GENERAL_BRIEF,
+  MEETING_BUILTIN_TOOLS,
+} from "@/lib/meetings/agent-brief";
 
 const agent = {
   apps: [{ name: "Zendesk" }],
@@ -13,6 +17,30 @@ const agent = {
   role: "Helps customers.",
   tone: "Warm.",
 };
+
+const BUILTIN_NAMES = [
+  "send_meeting_chat",
+  "read_meeting_chat",
+  "meeting_roster",
+  "inspect_screen",
+  "share_meeting_media",
+  "create_task",
+  "listTasks",
+  "updateTask",
+  "timerSet",
+  "timerList",
+  "listMemory",
+  "listMemoryFiles",
+  "searchMemoryFiles",
+  "readMemoryFile",
+  "writeMemoryFile",
+  "editMemoryFile",
+  "getTime",
+  "dateMath",
+  "calculate",
+  "notifyOwner",
+  "leave_meeting",
+];
 
 describe("agentBrief", () => {
   it("is the general brief when there is no agent", () => {
@@ -33,10 +61,23 @@ describe("agentBrief", () => {
     assert.match(text, /The apps you can use: Zendesk\./);
   });
 
+  it("tells a custom agent about the live meeting tools and its apps", () => {
+    const text = agentBrief(agent);
+    assert.match(text, /built-in meeting tools/);
+    for (const name of BUILTIN_NAMES) {
+      assert.match(text, new RegExp(name));
+    }
+    assert.match(text, /meeting_roster/);
+    assert.match(text, /notifyOwner/);
+    assert.match(text, /The apps you can use: Zendesk\./);
+    assert.match(MEETING_BUILTIN_TOOLS, /notifyOwner/);
+  });
+
   it("leaves out empty parts and says when there are no apps", () => {
     const text = agentBrief({ ...agent, apps: [], background: "  ", tone: "" });
     assert.doesNotMatch(text, /How you sound/);
     assert.doesNotMatch(text, /Background/);
     assert.match(text, /no connected apps/);
+    assert.match(text, /built-in meeting tools/);
   });
 });

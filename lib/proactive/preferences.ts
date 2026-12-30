@@ -12,11 +12,13 @@ export const ALL_DAYS = [1, 2, 3, 4, 5, 6, 7];
 export const MAX_TIMES = 12;
 
 export type ProactivePreferences = {
+  autoMemoryEnabled: boolean;
   checkInDays: number[];
   checkInTimes: string[];
 };
 
 export const DEFAULT_PREFERENCES: ProactivePreferences = {
+  autoMemoryEnabled: true,
   checkInDays: ALL_DAYS,
   checkInTimes: [],
 };
@@ -30,6 +32,7 @@ export const SCHEDULE_PRESETS = [
 ];
 
 export const proactiveInputSchema = z.object({
+  autoMemoryEnabled: z.boolean().optional(),
   checkInDays: z
     .array(z.number().int())
     .refine(

@@ -17,6 +17,36 @@ export type ParsedSkill = {
 
 export type ParseResult = { errors: string[]; skill: ParsedSkill | null };
 
+function parseTools(frontmatter: string, inline: string | undefined): string[] {
+  const lines = frontmatter.split(/\r?\n/);
+  const start = lines.findIndex((line) => /^tools:\s*(.*)$/.test(line));
+  if (start === -1) {
+    return [];
+  }
+  const first = lines[start].replace(/^tools:\s*/, "").trim();
+  if (first && first !== "|" && first !== ">") {
+    return first
+      .split(",")
+      .map((item) => item.trim())
+      .filter(Boolean);
+  }
+  const tools: string[] = [];
+  for (const line of lines.slice(start + 1)) {
+    const item = line.match(/^\s*-\s+(.+)$/);
+    if (!item) {
+      break;
+    }
+    tools.push(item[1].trim());
+  }
+  if (tools.length > 0) {
+    return tools;
+  }
+  return (inline ?? "")
+    .split(",")
+    .map((item) => item.trim())
+    .filter(Boolean);
+}
+
 export function parseSkill(source: string): ParseResult {
   const errors: string[] = [];
   const match = source.match(/^---\r?\n([\s\S]*?)\r?\n---\r?\n?([\s\S]*)$/);
@@ -58,12 +88,14 @@ export function parseSkill(source: string): ParseResult {
     return { errors, skill: null };
   }
 
-  const tools = (fields.tools ?? "")
-    .split(",")
-    .map((item) => item.trim())
-    .filter(Boolean);
   return {
     errors: [],
-    skill: { always: fields.always === "true", body, description, name, tools },
+    skill: {
+      always: fields.always === "true",
+      body,
+      description,
+      name,
+      tools: parseTools(match[1], fields.tools),
+    },
   };
 }

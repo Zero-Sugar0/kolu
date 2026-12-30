@@ -32,4 +32,28 @@ describe("withServerEndpoints", () => {
     assert.equal(configured[1].name, "create_task");
     assert.equal(configured[1].description, "Create a task.");
   });
+
+  it("keeps object parameters that already include properties", () => {
+    const [timer] = withServerEndpoints(
+      [
+        {
+          description: "Set a reminder.",
+          name: "timerSet",
+          parameters: {
+            properties: { delaySeconds: { type: "integer" } },
+            type: "object",
+          },
+        },
+      ],
+      {
+        meetingId: "m1",
+        publicUrl: "https://app.example",
+        token: "t0k3n",
+      }
+    );
+    assert.equal(timer?.parameters.type, "object");
+    assert.deepEqual(timer?.parameters.properties, {
+      delaySeconds: { type: "integer" },
+    });
+  });
 });

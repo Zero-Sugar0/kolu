@@ -11,6 +11,18 @@ import { fetcher } from "@/lib/utils";
 type ApprovalStatus = {
   action: string;
   id: string;
+  decisionNote?: string | null;
+  payload?: {
+    accountLabel?: string | null;
+    body?: string | null;
+    channel?: string | null;
+    contact?: string | null;
+    draft?: string | null;
+    mailbox?: string | null;
+    recipients?: { address: string; name: string | null }[];
+    subject?: string | null;
+    toolName?: string | null;
+  } | null;
   reason: string | null;
   status: "pending" | "approved" | "rejected";
   summary: string;
@@ -80,18 +92,21 @@ export function OwnerApprovalCard({
       // Some approvals (from event runs) are carried out by the server on approval.
       // Tell the agent so it reports the result instead of doing it again.
       const body = (await response.json().catch(() => null)) as {
-        approval?: { carriedOut?: boolean };
+        approval?: { carriedOut?: boolean; decisionNote?: string | null };
       } | null;
       const carriedOut = body?.approval?.carriedOut;
+      const note = body?.approval?.decisionNote;
       sendMessage?.({
         text:
           decision === "rejected"
             ? `Rejected: ${summary} Do not send or do it.`
             : carriedOut === true
               ? `The owner approved this, and it was carried out: ${summary} Do not repeat it. Report the result in one line.`
-              : carriedOut === false
-                ? `The owner approved this, but it could not be carried out: ${summary} Tell the owner what to do next.`
-                : `Approved: ${summary} Go ahead.`,
+              : note?.includes("added a task")
+                ? `Approved, added a task for you to send it. ${note}`
+                : carriedOut === false
+                  ? `The owner approved this, but it could not be carried out: ${summary} Tell the owner what to do next.`
+                  : `Approved: ${summary} Go ahead.`,
       });
     },
     [key, mutate, sendMessage, summary]
@@ -137,6 +152,36 @@ export function OwnerApprovalCard({
           {parts.text}
         </p>
       )}
+      {approval?.payload?.recipients &&
+      approval.payload.recipients.length > 0 ? (
+        <p className="text-sm">
+          To:{" "}
+          {approval.payload.recipients.map((item) => item.address).join(", ")}
+        </p>
+      ) : approval?.payload?.contact ? (
+        <p className="text-sm">To: {approval.payload.contact}</p>
+      ) : null}
+      {approval?.payload?.channel ? (
+        <p className="text-sm">Channel: {approval.payload.channel}</p>
+      ) : null}
+      {approval?.payload?.mailbox === "gmail" ||
+      approval?.payload?.toolName === "GMAIL_SEND_EMAIL" ? (
+        <p className="text-sm">Mailbox: Gmail</p>
+      ) : approval?.payload?.mailbox === "outlook" ||
+        approval?.payload?.toolName === "OUTLOOK_SEND_EMAIL" ? (
+        <p className="text-sm">Mailbox: Outlook</p>
+      ) : null}
+      {approval?.payload?.accountLabel ? (
+        <p className="text-sm">Account: {approval.payload.accountLabel}</p>
+      ) : null}
+      {approval?.payload?.subject ? (
+        <p className="text-sm">Subject: {approval.payload.subject}</p>
+      ) : null}
+      {approval?.payload?.body || approval?.payload?.draft ? (
+        <p className="whitespace-pre-wrap break-words text-sm">
+          {approval.payload.body ?? approval.payload.draft}
+        </p>
+      ) : null}
       {status === "pending" && (
         <div className="flex items-center gap-2">
           <Button

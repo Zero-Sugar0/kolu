@@ -9,6 +9,7 @@ const row = {
   itemsTotal: 3,
   key: "meeting:abc",
   label: "Meeting",
+  loopStage: null,
   state: "working" as const,
   stateLabel: "Working on it",
   updatedAt: "2026-12-10T10:05:00.000Z",
@@ -47,20 +48,32 @@ describe("followupToolResult", () => {
           ...row,
           checkNote:
             "Could not confirm 1 step(s) from an earlier run. Please check them.",
+          commitments: [],
+          decisions: [],
           error:
             "Could not confirm 1 step(s) from an earlier run. Please check them.",
           items: [
             {
               index: 0,
               kind: "Task",
+              reason: null,
               state: "check",
               title: "Send the policy",
               where: { href: "/x", label: "y" },
             },
           ],
+          needsVerifiedEmail: false,
+          outcome: null,
+          recap: null,
+          recapApprovalMode: null,
+          recapApprovalReason: null,
+          recapApprovedBy: null,
+          recapStatus: null,
+          skipReason: null,
           state: "check",
           stateLabel: "Needs your check",
           summary: "Agreed to send the policy.",
+          unresolvedParticipants: [],
         },
       })
     );
@@ -78,11 +91,22 @@ describe("followupToolResult", () => {
     const base = {
       ...row,
       checkNote: null,
+      commitments: [],
+      decisions: [],
       error: "Owner summary not delivered.",
       items: [],
+      needsVerifiedEmail: false,
+      outcome: null,
+      recap: null,
+      recapApprovalMode: null,
+      recapApprovalReason: null,
+      recapApprovedBy: null,
+      recapStatus: null,
+      skipReason: null,
       state: "done" as const,
       stateLabel: "Done",
       summary: null,
+      unresolvedParticipants: [],
     };
     assert.equal(
       followupToolResult(data({ selected: { ...base, state: "done" } }))
