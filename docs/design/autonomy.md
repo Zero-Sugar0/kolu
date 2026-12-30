@@ -8,7 +8,7 @@ The main agent hands work to a department with `delegate`. A manager can hand a 
 
 | Department | Does | Does not |
 | --- | --- | --- |
-| Research | Reads tasks, plans, the report, and memory. Can read connected apps. | Forge, Reach, the computer, calls, meetings, writes |
+| Research | Reads tasks, plans, the report, memory, and connected apps. App multi-execute runs only read actions. | Forge, Reach, the computer, calls, meetings, writes |
 | Lead | Finds people and companies with Forge and Reach | Calls, meetings, the computer |
 | Enrichment | Fills in and verifies email, phone, and profile with Forge and Reach | Sends the email, places the call |
 | Coding | Terminal, project files, processes, desktop. The machine runs without asking | Forge, Reach, calls, meetings |

@@ -2,6 +2,7 @@ import { WorkflowAgent } from "@ai-sdk/workflow";
 import { isStepCount, type ToolSet } from "ai";
 import { EVENT_INSTRUCTIONS } from "@/lib/agent-events/instructions";
 import { EVENT_MAX_STEPS } from "@/lib/ai/budgets";
+import { stallStopWhen } from "@/lib/ai/loop-guard";
 import { unattendedModelId } from "@/lib/ai/models";
 import { poolPrepareStep, withToolFinder } from "@/lib/ai/tool-pool";
 import { frameUntrusted } from "@/lib/missions/prompt-frame";
@@ -85,7 +86,7 @@ export async function durableEventTurn(input: EventTurnInput) {
         });
         return poolPrepareStep(tools)({ messages });
       },
-      stopWhen: isStepCount(EVENT_MAX_STEPS),
+      stopWhen: [isStepCount(EVENT_MAX_STEPS), stallStopWhen()],
       telemetry: { isEnabled: false },
       tools,
     });

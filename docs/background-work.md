@@ -6,7 +6,7 @@ When `QSTASH_WORKER_BASE_URL` is set, QStash HTTP callbacks and Upstash Workflow
 
 ## Recipes
 
-Reusable automations. Catalog: [`lib/recipes/catalog.ts`](../lib/recipes/catalog.ts). Runner: [`lib/recipes/runner.ts`](../lib/recipes/runner.ts). Durable entry: [`lib/workflows/recipe-turn.ts`](../lib/workflows/recipe-turn.ts).
+Reusable automations. Catalog: [`lib/recipes/catalog.ts`](../lib/recipes/catalog.ts). Runner: [`lib/recipes/runner.ts`](../lib/recipes/runner.ts). Durable entry: [`lib/workflows/recipe-turn.ts`](../lib/workflows/recipe-turn.ts). A retry does not re-enter a run whose status is already `running`, so a crashed attempt cannot send the same action twice.
 
 - Step cap: 28
 - Scheduled tick: hourly (`0 * * * *`). When `QSTASH_WORKER_BASE_URL` is set, QStash calls the worker route `app/api/agent/recipes-tick`. That route lists due recipes and, only if any are due, publishes to the primary Vercel route `app/api/agent/recipes`. `start(durableRecipeRun)` stays on Vercel. When the split is off, QStash still calls `/api/agent/recipes` directly.

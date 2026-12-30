@@ -12,6 +12,7 @@ import { z } from "zod";
 import { gateEventTool } from "@/lib/agent-events/tools";
 import { loadAgentContext } from "@/lib/ai/agent-context";
 import { getLanguageModel } from "@/lib/ai/providers";
+import { readOnlyAppsTools } from "@/lib/ai/subagents/apps";
 import {
   AGENTS,
   type AgentSpec,
@@ -154,17 +155,13 @@ function pick(pool: ToolSet, names: readonly string[]): ToolSet {
   );
 }
 
-// Connected apps for research. A payment or a deletion is queued for the owner.
+// Connected apps for research stay read-only. Search and schema lookups run.
+// Multi-execute refuses any slug that is not a read.
 function appTools(deps: AgentDeps): ToolSet {
   if (!deps.apps) {
     return {};
   }
-  return Object.fromEntries(
-    Object.entries(deps.apps).map(([name, definition]) => [
-      name,
-      gateEventTool(deps.userId, deps.chatId ?? null, name, definition),
-    ])
-  );
+  return readOnlyAppsTools(deps.apps);
 }
 
 // Queues each call and meeting join in the chat for approval. Other tools in the
@@ -203,7 +200,8 @@ function toolsFor(spec: AgentSpec, deps: AgentDeps): ToolSet {
   const approved = Object.fromEntries(
     Object.entries(withSkills).map(([name, definition]) => [
       name,
-      name in skillTools
+      name in skillTools ||
+      (spec.department === "research" && name.startsWith("COMPOSIO_"))
         ? definition
         : gateEventTool(deps.userId, deps.chatId ?? null, name, definition),
     ])

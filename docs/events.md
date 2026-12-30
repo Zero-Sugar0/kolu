@@ -9,7 +9,7 @@ Composio triggers become durable agent runs. The owner connects an app, Yed subs
 3. `POST /api/agent/event` claims the row.
 4. [`triageEvent`](../lib/decisions/event-triage.ts) may halt a high-confidence ignore, spam, FYI, or injection event. See [decisions.md](decisions.md).
 5. Otherwise the route reserves a monthly automation unit and starts `durableEventTurn`.
-6. The turn uses the unattended model, the tool pool, and `findTools`. Unfinished work can hand off to a mission.
+6. The turn uses the unattended model, the tool pool, and `findTools`. It stops on the step cap or a stall. Unfinished work can hand off to a mission.
 7. Matching recipes can also start from the same trigger (`dispatchTriggerRecipes`).
 
 ## Limits

@@ -209,6 +209,41 @@ test("research agents do not get Forge, Reach, the machine, or the phone", async
   }
 });
 
+test("research app tools refuse a write and still allow a read", async () => {
+  const calls: unknown[] = [];
+  const agent = await createAgent("business-data-analyst", {
+    apps: {
+      COMPOSIO_MULTI_EXECUTE_TOOL: {
+        description: "run",
+        execute: (input: unknown) => {
+          calls.push(input);
+          return Promise.resolve({ successful: true });
+        },
+      },
+      COMPOSIO_SEARCH_TOOLS: { description: "search" },
+    } as never,
+    model: replyingModel(SUMMARY),
+    modelId: "test-model",
+    userId: "user-1",
+  });
+  const tools = agent.tools as Record<
+    string,
+    { execute: (input: unknown, options: unknown) => Promise<unknown> }
+  >;
+  const { execute } = tools.COMPOSIO_MULTI_EXECUTE_TOOL;
+  const read = await execute(
+    { tools: [{ arguments: {}, tool_slug: "GMAIL_FETCH_EMAILS" }] },
+    {}
+  );
+  const write = await execute(
+    { tools: [{ arguments: {}, tool_slug: "GMAIL_SEND_EMAIL" }] },
+    {}
+  );
+  assert.deepEqual(read, { successful: true });
+  assert.equal((write as { successful: boolean }).successful, false);
+  assert.equal(calls.length, 1);
+});
+
 test("lead and enrichment use Forge and Reach, not the machine or the phone", async () => {
   const deps = {
     model: replyingModel(SUMMARY),

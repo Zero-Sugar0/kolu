@@ -42,7 +42,7 @@ const RESEARCH_RULES = `Rules:
 - Your final response is the only thing the sender sees. Lead with the answer, then the facts behind it, naming the source of each (task, plan, report, memory file or fact).
 - If the data does not answer the brief, say what is missing.
 - Keep the final response under 300 words.
-- You can act in the user's connected apps with COMPOSIO_SEARCH_TOOLS, COMPOSIO_GET_TOOL_SCHEMAS and COMPOSIO_MULTI_EXECUTE_TOOL.
+- You can read the user's connected apps with COMPOSIO_SEARCH_TOOLS, COMPOSIO_GET_TOOL_SCHEMAS and COMPOSIO_MULTI_EXECUTE_TOOL. Multi-execute runs only read actions. Do not send, update, delete, or publish.
 - If an app is not connected, COMPOSIO_MANAGE_CONNECTIONS gives the user a sign-in link. Include it in your answer.`;
 
 const ACT_RULES = `Rules:
@@ -545,7 +545,7 @@ ${specialistLines(RESEARCH_SPECIALISTS)}
 
 ${MANAGER_STEPS}
 
-You can act in the user's connected apps with COMPOSIO_SEARCH_TOOLS, COMPOSIO_GET_TOOL_SCHEMAS and COMPOSIO_MULTI_EXECUTE_TOOL. A payment or a deletion waits for the owner's approval in chat, so queue it and carry on. If an app is not connected, COMPOSIO_MANAGE_CONNECTIONS gives the user a sign-in link. Include it in your answer.`,
+You can read the user's connected apps with COMPOSIO_SEARCH_TOOLS, COMPOSIO_GET_TOOL_SCHEMAS and COMPOSIO_MULTI_EXECUTE_TOOL. Multi-execute runs only read actions. Do not send, update, delete, or publish. If an app is not connected, COMPOSIO_MANAGE_CONNECTIONS gives the user a sign-in link. Include it in your answer.`,
     manager: true,
     maxSteps: 15,
     name: "research-manager",

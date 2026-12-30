@@ -78,6 +78,11 @@ export async function executeRecipeRun(runId: string): Promise<{
   if (run.status === "succeeded" || run.status === "dead") {
     return { ok: run.status === "succeeded", retry: false };
   }
+  // A retry must not re-enter a run that is already executing. That would
+  // repeat sends and other writes from the first attempt.
+  if (run.status === "running") {
+    return { ok: false, retry: false };
+  }
   const installed = await getInstalledRecipe(run.userId, run.installedRecipeId);
   if (!installed || installed.status === "paused") {
     await markRecipeRun(run.id, {
