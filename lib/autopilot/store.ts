@@ -205,14 +205,16 @@ export async function setLeadStatus(
   userId: string,
   leadId: string,
   status: string
-) {
-  await db
+): Promise<boolean> {
+  const updated = await db
     .update(autopilotLead)
     .set({
       status: status as (typeof autopilotLead.$inferInsert)["status"],
       updatedAt: new Date(),
     })
-    .where(and(eq(autopilotLead.id, leadId), eq(autopilotLead.userId, userId)));
+    .where(and(eq(autopilotLead.id, leadId), eq(autopilotLead.userId, userId)))
+    .returning({ id: autopilotLead.id });
+  return updated.length > 0;
 }
 
 // Records a message that was sent. The contact rules are checked here, on the server, so a send that
@@ -310,11 +312,66 @@ export async function setAutopilotStatus(
   userId: string,
   autopilotId: string,
   status: "active" | "paused" | "stopped" | "completed"
-) {
-  await db
+): Promise<boolean> {
+  const updated = await db
     .update(autopilot)
     .set({ status, updatedAt: new Date() })
-    .where(and(eq(autopilot.id, autopilotId), eq(autopilot.userId, userId)));
+    .where(and(eq(autopilot.id, autopilotId), eq(autopilot.userId, userId)))
+    .returning({ id: autopilot.id });
+  return updated.length > 0;
+}
+
+export async function updateAutopilot(
+  userId: string,
+  autopilotId: string,
+  patch: {
+    budgetCents?: number;
+    deadline?: Date | null;
+    goal?: string;
+    name?: string;
+    target?: number;
+  }
+): Promise<boolean> {
+  const fields: {
+    budgetCents?: number;
+    deadline?: Date | null;
+    goal?: string;
+    name?: string;
+    target?: number;
+    updatedAt: Date;
+  } = { updatedAt: new Date() };
+  if (patch.budgetCents !== undefined) {
+    fields.budgetCents = patch.budgetCents;
+  }
+  if (patch.deadline !== undefined) {
+    fields.deadline = patch.deadline;
+  }
+  if (patch.goal !== undefined) {
+    fields.goal = patch.goal;
+  }
+  if (patch.name !== undefined) {
+    fields.name = patch.name;
+  }
+  if (patch.target !== undefined) {
+    fields.target = patch.target;
+  }
+  const updated = await db
+    .update(autopilot)
+    .set(fields)
+    .where(and(eq(autopilot.id, autopilotId), eq(autopilot.userId, userId)))
+    .returning({ id: autopilot.id });
+  return updated.length > 0;
+}
+
+export async function deleteAutopilot(
+  userId: string,
+  autopilotId: string
+): Promise<boolean> {
+  const deleted = await db
+    .delete(autopilot)
+    .where(and(eq(autopilot.id, autopilotId), eq(autopilot.userId, userId)))
+    .returning({ id: autopilot.id });
+  return deleted.length > 0;
 }
 
 // Adds the cost of a run to what the autopilot has spent so far.
@@ -413,11 +470,13 @@ export async function updateLeadDetails(
     name?: string;
     title?: string | null;
   }
-) {
-  await db
+): Promise<boolean> {
+  const updated = await db
     .update(autopilotLead)
     .set({ ...fields, updatedAt: new Date() })
-    .where(and(eq(autopilotLead.id, leadId), eq(autopilotLead.userId, userId)));
+    .where(and(eq(autopilotLead.id, leadId), eq(autopilotLead.userId, userId)))
+    .returning({ id: autopilotLead.id });
+  return updated.length > 0;
 }
 
 // A cycle holds the autopilot's lease while it runs, so a scheduled run and a manual run cannot both

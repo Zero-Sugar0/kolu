@@ -108,8 +108,12 @@ export async function updateTask({
     priority?: TaskPriority;
     dueAt?: Date | null;
     assignee?: string | null;
+    planId?: string | null;
   };
 }): Promise<Task | null> {
+  if (patch.planId) {
+    await assertPlanOwned(userId, patch.planId);
+  }
   const completedAt =
     patch.status === "done"
       ? new Date()
@@ -128,6 +132,20 @@ export async function updateTask({
     .returning();
 
   return updated ?? null;
+}
+
+export async function archiveTask({
+  userId,
+  taskId,
+}: {
+  userId: string;
+  taskId: string;
+}): Promise<Task | null> {
+  return await updateTask({
+    patch: { status: "cancelled" },
+    taskId,
+    userId,
+  });
 }
 
 // Position of each priority in TASK_PRIORITIES, as SQL. Anything unexpected sorts last.
@@ -278,6 +296,43 @@ export function updatePlanStep({
   });
 }
 
+export async function updatePlan({
+  userId,
+  planId,
+  patch,
+}: {
+  userId: string;
+  planId: string;
+  patch: {
+    objective?: string;
+    status?: Plan["status"];
+  };
+}): Promise<Plan | null> {
+  const [updated] = await db
+    .update(plan)
+    .set({
+      ...patch,
+      updatedAt: new Date(),
+    })
+    .where(and(eq(plan.id, planId), eq(plan.userId, userId)))
+    .returning();
+  return updated ?? null;
+}
+
+export async function archivePlan({
+  userId,
+  planId,
+}: {
+  userId: string;
+  planId: string;
+}): Promise<Plan | null> {
+  return await updatePlan({
+    patch: { status: "archived" },
+    planId,
+    userId,
+  });
+}
+
 // Re-plan: keep finished and skipped steps, replace everything still open.
 export async function replanSteps({
   userId,
@@ -419,6 +474,44 @@ function normalizeKey(key: string) {
     .replace(/\s+/g, " ")
     .trim()
     .toLowerCase();
+}
+
+export async function updateMemoryById({
+  userId,
+  id,
+  content,
+  kind,
+}: {
+  userId: string;
+  id: string;
+  content: string;
+  kind?: BusinessMemory["kind"];
+}): Promise<BusinessMemory | null> {
+  const trimmed = content.trim();
+  if (!trimmed) {
+    throw new Error("A memory needs content.");
+  }
+  const [saved] = await db
+    .update(businessMemory)
+    .set({
+      autoSaved: false,
+      content: trimmed,
+      ...(kind ? { kind } : {}),
+      source: "owner",
+      updatedAt: new Date(),
+    })
+    .where(and(eq(businessMemory.userId, userId), eq(businessMemory.id, id)))
+    .returning();
+  if (!saved) {
+    return null;
+  }
+  const { indexBusinessMemory } = await import("@/lib/memory/index-write");
+  await indexBusinessMemory({
+    content: saved.content,
+    id: saved.id,
+    userId,
+  }).catch(() => undefined);
+  return saved;
 }
 
 // Deletes one memory the owner chose on the Memory page. Only their own rows match.

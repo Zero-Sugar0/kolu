@@ -139,9 +139,13 @@ export default async function Page({
         status: timer.status,
       }))}
       tasks={data.tasks.map((item) => ({
+        assignee: item.assignee,
+        description: item.description,
         dueAt: item.dueAt?.toISOString() ?? null,
         id: item.id,
         planId: item.planId,
+        planObjective:
+          data.plans.find((plan) => plan.id === item.planId)?.objective ?? null,
         priority: item.priority,
         status: item.status,
         title: item.title,

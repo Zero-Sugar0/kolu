@@ -21,6 +21,7 @@ When a feature changes, update the matching page in the same pull request. See [
 | [Developer handoff](developer-handoff.md) | Current mission work, how to continue, and the pull request workflow |
 | [Events](events.md) | Composio triggers, queue, durable event turns |
 | [Memory](memory.md) | Memory files, business memory, knowledge base |
+| [Workbook](workbook.md) | Owner tasks, plans, calendar, answers, and autopilot |
 | [Background work](background-work.md) | Recipes, timers, daily check, autopilot |
 | [Database](database.md) | Schema, migrations, Drizzle commands |
 | [Auth and workspaces](auth-and-workspaces.md) | Sessions, teams, owner admin |

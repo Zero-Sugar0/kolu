@@ -55,7 +55,7 @@ Hourly QStash route: `app/api/agent/memory-maintain`. It backfills missing embed
 
 ## Autopilot
 
-Workbook autopilot cycles. [`lib/autopilot/run.ts`](../lib/autopilot/run.ts). Step cap: 20. Hourly QStash route: `app/api/agent/autopilot`. Tools: `lib/ai/tools/autopilot.ts`.
+Workbook autopilot cycles. [`lib/autopilot/run.ts`](../lib/autopilot/run.ts). Step cap: 20. Hourly QStash route: `app/api/agent/autopilot`. Tools: `lib/ai/tools/autopilot.ts`. The owner can pause, edit, or delete a goal from the Workbook. A status or lead update that matches no row returns 404.
 
 Inbound stage prompts go through the decisions safety check when decisions are on.
 
