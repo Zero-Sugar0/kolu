@@ -13,6 +13,8 @@ const BASE_RULES: Record<
 > = {
   ...chuskyApprovalRules,
   callPlace: () => "user-approval",
+  deleteMemoryFile: () => "user-approval",
+  forgetMemory: () => "user-approval",
 };
 
 export async function decideChatToolApproval(input: {
@@ -23,6 +25,12 @@ export async function decideChatToolApproval(input: {
   userId: string;
   userRequest?: string | null;
 }): Promise<ApprovalDecision> {
+  if (
+    input.toolName === "forgetMemory" ||
+    input.toolName === "deleteMemoryFile"
+  ) {
+    return "user-approval";
+  }
   if (!isDecisionsEnabled()) {
     const base = BASE_RULES[input.toolName];
     return base ? base(input.payload) : "approved";

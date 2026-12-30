@@ -15,7 +15,7 @@ Named markdown files the agent keeps across chats. Defaults: instructions, profi
 | Limits | 100 files per user, 50,000 characters per file |
 | Names | lowercase letters, numbers, dashes, underscores, up to 64 characters |
 
-`readMemoryFile`, `searchMemoryFiles`, `writeMemoryFile`, and `editMemoryFile` are always-on chat tools. Use append to add text, `editMemoryFile` to change a passage, and replace only for a full rewrite. Channels include the file list in the prompt.
+`readMemoryFile`, `searchMemoryFiles`, `writeMemoryFile`, and `editMemoryFile` are always-on chat tools. `saveMemory` and `knowledgeSearch` are also always on. Use append to add text, `editMemoryFile` to change a passage, and replace only for a full rewrite. Channels include the file list in the prompt.
 
 The owner can list, read, create, update, and delete memory files from the Workbook Memory tab. The routes require a signed-in plan owner and only touch that owner's files. Creating a file whose normalized name already exists returns 409 and leaves the existing file unchanged. Default files cannot be deleted; their content can be cleared. An owner edit is marked owner-written, and an agent edit is marked agent-written, so onboarding fill does not overwrite either.
 

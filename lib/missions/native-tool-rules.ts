@@ -42,6 +42,7 @@ const RESEARCH = new Set([
   "knowledgeRead",
   "knowledgeSearch",
   "listMemory",
+  "listPlans",
   "listTasks",
   "listMemoryFiles",
   "readMemoryFile",
@@ -138,6 +139,8 @@ const DRAFT = new Set([
   "timerSet",
   "updatePlanStep",
   "updateTask",
+  "calendarAdd",
+  "calendarUpdate",
   "saveMemory",
   "editMemoryFile",
   "writeMemoryFile",
@@ -146,7 +149,7 @@ const DRAFT = new Set([
 ]);
 
 // Removing the owner's own records always waits for the owner.
-const DELETE = new Set(["deleteMemoryFile", "forgetMemory"]);
+const DELETE = new Set(["calendarCancel", "deleteMemoryFile", "forgetMemory"]);
 
 // The agent's own machine: running code, driving the desktop, and its files.
 const AGENT_MACHINE = /^(sandbox|computer)/;

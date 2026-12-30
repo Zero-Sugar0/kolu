@@ -517,6 +517,19 @@ export const SKILLS: GeneratedSkill[] = [
   },
   {
     "always": false,
+    "description": "Add, move, and remind about calendar events in the owner's time zone. Use when planning a time, a reminder, or a meeting.",
+    "name": "calendar-and-reminders",
+    "resources": [],
+    "tools": [
+      "calendarList",
+      "calendarAdd",
+      "calendarUpdate",
+      "calendarCancel",
+      "getTime"
+    ]
+  },
+  {
+    "always": false,
     "description": "\"Operate Calendly to execute appointment scheduling links, booked events, invitees, and availability. Use this skill whenever a task involves Calendly or asks YED to find open slots, manage bookings, process form submissions, or track e-signature contracts—even if the user only describes the business outcome rather than naming Calendly explicitly.\"",
     "name": "calendly",
     "resources": [
@@ -1309,6 +1322,17 @@ export const SKILLS: GeneratedSkill[] = [
       "references/playbooks.md"
     ],
     "tools": []
+  },
+  {
+    "always": false,
+    "description": "Read meeting and call follow-ups, commitments, recaps, and chasers. Use after a meeting or call, or when the owner asks what was promised.",
+    "name": "follow-ups",
+    "resources": [],
+    "tools": [
+      "followupList",
+      "approvalRequest",
+      "listTasks"
+    ]
   },
   {
     "always": false,
@@ -2125,6 +2149,17 @@ export const SKILLS: GeneratedSkill[] = [
   },
   {
     "always": false,
+    "description": "Search the knowledge base before stating a policy, price, hours rule, or FAQ. Propose changes; never invent an answer.",
+    "name": "knowledge-base",
+    "resources": [],
+    "tools": [
+      "knowledgeSearch",
+      "knowledgeRead",
+      "knowledgeProposeEntry"
+    ]
+  },
+  {
+    "always": false,
     "description": "\"Operate Langfuse to execute LLM observability, tracing, prompt management, evals, and cost tracking. Use this skill whenever a task involves Langfuse or asks YED to run grounded research, extract structured web/media data, process audio/video, or monitor AI pipelines—even if the user only describes the business outcome rather than naming Langfuse explicitly.\"",
     "name": "langfuse",
     "resources": [
@@ -2315,7 +2350,16 @@ export const SKILLS: GeneratedSkill[] = [
     "description": "When to save, update, or forget business memory, memory files, and knowledge. Always loaded.",
     "name": "memory",
     "resources": [],
-    "tools": []
+    "tools": [
+      "saveMemory",
+      "listMemory",
+      "forgetMemory",
+      "readMemoryFile",
+      "writeMemoryFile",
+      "editMemoryFile",
+      "searchMemoryFiles",
+      "knowledgeSearch"
+    ]
   },
   {
     "always": false,
@@ -3746,6 +3790,22 @@ export const SKILLS: GeneratedSkill[] = [
       "references/playbooks.md"
     ],
     "tools": []
+  },
+  {
+    "always": false,
+    "description": "Create, resume, and update Workbook tasks and plans. Use when work has an owner, a due date, or more than one step.",
+    "name": "tasks-and-plans",
+    "resources": [],
+    "tools": [
+      "createTask",
+      "updateTask",
+      "listTasks",
+      "createPlan",
+      "getPlan",
+      "listPlans",
+      "updatePlanStep",
+      "replanSteps"
+    ]
   },
   {
     "always": false,

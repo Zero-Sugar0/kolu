@@ -14,6 +14,8 @@ describe("classifyNativeTool", () => {
 
   it("makes deletions wait for the owner", () => {
     assert.equal(classifyNativeTool("deleteMemoryFile"), "delete");
+    assert.equal(classifyNativeTool("forgetMemory"), "delete");
+    assert.equal(classifyNativeTool("calendarCancel"), "delete");
   });
 
   it("runs the agent's own sandbox and computer without asking", () => {

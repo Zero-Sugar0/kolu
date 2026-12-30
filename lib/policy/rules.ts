@@ -62,7 +62,7 @@ export function evaluateBackgroundAction(input: {
   const action = classifyBackgroundTool(input.name, input.payload);
   const autonomy = autonomyFor(action, input.policy);
 
-  // The daily check is read-only. Any high-impact action is queued, never run.
+  // The daily check queues high-impact actions and never runs them.
   if (input.surface === "daily-check" && DAILY_CHECK_BLOCKED.has(action)) {
     return { action, autonomy: "confirm", decision: "queue" };
   }
@@ -77,7 +77,7 @@ export function alwaysAsks(action: MissionAction): boolean {
   return ACTION_CLASS[action] === "confirm";
 }
 
-// The daily check is a read-only surface. This is not an approval mode, so it
+// The daily check queues high-impact actions. This is not an approval mode, so it
 // still blocks high-impact actions when decisions are on or off.
 export function dailyCheckBlocks(
   surface: BackgroundSurface,

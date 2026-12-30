@@ -31,7 +31,7 @@ One-time and recurring timers. [`lib/timers/service.ts`](../lib/timers/service.t
 
 ## Daily check and proactive check-ins
 
-[`lib/agent-runs/daily-check.ts`](../lib/agent-runs/daily-check.ts) reviews tasks and messages the owner only when something needs them. Step cap: 16. The daily check stays read-only for connected apps. High-impact actions are queued and never run, including when the owner's approval mode is `auto`.
+[`lib/agent-runs/daily-check.ts`](../lib/agent-runs/daily-check.ts) reviews tasks and messages the owner only when something needs them. Step cap: 16. The daily check can read the calendar, tasks, memory, and knowledge, and it can update a task or memory file. Connected apps stay read-only. High-impact actions are queued and never run, including when the owner's approval mode is `auto`. Tools go through `gateBackgroundTools`.
 
 The QStash tick is hourly (`0 * * * *`). Startup registers the schedule; each tick does not list QStash schedules again. An idle tick only queries which owners are due. The owner query keeps guests, owners with no check-in times, suspended owners, and owners whose local slot is outside the grace window out of the page. The route still applies the same timezone and 15-minute slot rules in code. Skills, tools, and the model load when a check-in actually starts. Check-in times stay on a 15-minute grid; a slot is still run if the next hourly tick falls within 75 minutes.
 

@@ -41,6 +41,9 @@ export const ALWAYS_ON_TOOLS = [
   "updateTask",
   "listPlans",
   "getPlan",
+  "saveMemory",
+  "listMemory",
+  "knowledgeSearch",
   "dateMath",
   // Skills: the model finds and loads a skill before it can read its steps.
   "find_skill",

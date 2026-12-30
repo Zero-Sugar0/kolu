@@ -22,6 +22,7 @@ import { readOnlyAppsTools } from "@/lib/ai/subagents/apps";
 import { createApprovalTools } from "@/lib/ai/tools/approvals";
 import { getAppsAgentTools } from "@/lib/ai/tools/apps";
 import { createBusinessTools } from "@/lib/ai/tools/business";
+import { createCalendarTools } from "@/lib/ai/tools/calendar";
 import { createKnowledgeTools } from "@/lib/ai/tools/knowledge";
 import { createMemoryFileTools } from "@/lib/ai/tools/memory-files";
 import { createOwnerNotifyTools } from "@/lib/ai/tools/owner-notify";
@@ -48,6 +49,7 @@ import {
   freshSubjects,
   taskSubject,
 } from "@/lib/owner/surfaced-rules";
+import { gateBackgroundTools } from "@/lib/policy/gate";
 import { skillInstructions } from "@/lib/skills/catalog";
 import { withSkillGate } from "@/lib/skills/gate";
 
@@ -76,12 +78,14 @@ export async function dailyCheckTools(
   timeZone: string
 ): Promise<ToolSet> {
   const business = createBusinessTools(userId, timeZone);
+  const calendar = createCalendarTools(userId, { timeZone });
   const memory = createMemoryFileTools(userId);
   const knowledge = createKnowledgeTools(userId);
   const approvals = createApprovalTools(userId);
   const notify = createOwnerNotifyTools(userId);
   const tools = {
     approvalRequest: approvals.approvalRequest,
+    calendarList: calendar.calendarList,
     editMemoryFile: memory.editMemoryFile,
     knowledgeSearch: knowledge.knowledgeSearch,
     listMemory: business.listMemory,
@@ -104,9 +108,16 @@ export async function dailyCheckTools(
   }
   // The owner's connected apps, read-only: searches and reads, never a change.
   const apps = readOnlyAppsTools(await getAppsAgentTools(userId));
-  return withSkillGate(
-    { ...tools, ...apps, ...skillTools },
-    { scope: userId, userId }
+  return gateBackgroundTools(
+    withSkillGate(
+      { ...tools, ...apps, ...skillTools },
+      { scope: userId, userId }
+    ),
+    {
+      chatId: null,
+      surface: "daily-check",
+      userId,
+    }
   );
 }
 

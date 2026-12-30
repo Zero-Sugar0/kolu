@@ -221,6 +221,7 @@ function nativeTools(call: VoiceCall, zone: string): ToolSet {
     knowledgeRead: knowledge.knowledgeRead,
     knowledgeSearch: knowledge.knowledgeSearch,
     listMemory: time.listMemory,
+    listMemoryFiles: memory.listMemoryFiles,
     readMemoryFile: memory.readMemoryFile,
     searchMemoryFiles: memory.searchMemoryFiles,
     ...createOwnerNotifyTools(userId),

@@ -22,6 +22,7 @@ describe("daily check tools", () => {
   it("allows only the safe morning actions", () => {
     assert.deepEqual(DAILY_CHECK_TOOL_NAMES, [
       "approvalRequest",
+      "calendarList",
       "knowledgeSearch",
       "listMemory",
       "listMemoryFiles",

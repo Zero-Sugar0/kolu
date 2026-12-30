@@ -6,6 +6,7 @@
 // risky, and send one message. It cannot call, meet, browse, or spend.
 export const DAILY_CHECK_TOOL_NAMES = [
   "approvalRequest",
+  "calendarList",
   "knowledgeSearch",
   "listMemory",
   "listMemoryFiles",

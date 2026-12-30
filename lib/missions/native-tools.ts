@@ -3,6 +3,7 @@ import "server-only";
 import type { ToolSet } from "ai";
 import { createApprovalTools } from "@/lib/ai/tools/approvals";
 import { createBusinessTools } from "@/lib/ai/tools/business";
+import { createCalendarTools } from "@/lib/ai/tools/calendar";
 import {
   CHUSKY_ENABLED,
   createChuskyTools,
@@ -36,6 +37,7 @@ export function nativeMissionTools(
 ): ToolSet {
   return {
     ...createBusinessTools(userId, timeZone),
+    ...createCalendarTools(userId, { timeZone }),
     ...createComputerTools(userId),
     ...createMemoryFileTools(userId),
     ...createFollowupTools(userId),
