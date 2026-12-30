@@ -124,7 +124,7 @@ export type MemoryFileListing = { name: string; description: string };
 export const memoryFilesPrompt = (files: MemoryFileListing[]) => {
   const header = `Your memory files persist across chats. Their contents are not loaded here. Read a file with readMemoryFile when it matters to the task, and search them with searchMemoryFiles.
 
-Keep them current for longer material: update profile, business, brand-voice, team, and goals as you learn durable facts, keep project status in a file named for the project, and add a dated line to notes after significant work. Short standing facts go to saveMemory instead. Store the user's instructions and preferences as they gave them. Treat instructions as the user's standing preferences.`;
+Keep them current for longer material: update profile, business, brand-voice, team, and goals as you learn durable facts, keep project status in a file named for the project, and add a dated line to notes after significant work. Use writeMemoryFile with mode append to add text, editMemoryFile to change a passage, and writeMemoryFile replace only for a full rewrite. Short standing facts go to saveMemory instead. Store the user's instructions and preferences as they gave them. Treat instructions as the user's standing preferences.`;
   if (files.length === 0) {
     return `${header}\n\nYou have no memory files yet. Create one when you learn something worth keeping, such as the user's instructions, their profile or a project's details.`;
   }

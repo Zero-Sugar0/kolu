@@ -13,6 +13,7 @@ export const DAILY_CHECK_TOOL_NAMES = [
   "notifyOwner",
   "readMemoryFile",
   "saveMemory",
+  "editMemoryFile",
   "searchMemoryFiles",
   "updateTask",
   "writeMemoryFile",

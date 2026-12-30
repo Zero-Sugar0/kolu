@@ -2,6 +2,7 @@ import "server-only";
 
 import { and, asc, desc, eq, ilike, or, sql } from "drizzle-orm";
 import { DEFAULT_MEMORY_FILES } from "@/lib/business/memory-defaults";
+import { applyMemoryFileEdit } from "@/lib/business/memory-edit";
 import { db } from "@/lib/db/queries";
 import { type AgentMemoryFile, agentMemoryFile } from "@/lib/db/schema";
 
@@ -57,18 +58,32 @@ export async function getMemoryFile(
   return file;
 }
 
+export type MemoryFileWriter = "agent" | "onboarding" | "owner" | "seed";
+
+export const MEMORY_FILE_EXISTS_ERROR =
+  "A memory file with that name already exists";
+
+export class MemoryFileExistsError extends Error {
+  constructor() {
+    super(MEMORY_FILE_EXISTS_ERROR);
+    this.name = "MemoryFileExistsError";
+  }
+}
+
 export async function writeMemoryFile({
   userId,
   rawName,
   description,
   content,
   mode,
+  writtenBy = "agent",
 }: {
   userId: string;
   rawName: string;
   description?: string;
   content: string;
   mode: "replace" | "append";
+  writtenBy?: MemoryFileWriter;
 }): Promise<AgentMemoryFile> {
   const name = normalizeFileName(rawName);
   const existing = await getMemoryFile(userId, name);
@@ -103,12 +118,14 @@ export async function writeMemoryFile({
       description: nextDescription,
       name,
       userId,
+      writtenBy,
     })
     .onConflictDoUpdate({
       set: {
         content: nextContent,
         description: nextDescription,
         updatedAt: new Date(),
+        writtenBy,
       },
       target: [agentMemoryFile.userId, agentMemoryFile.name],
     })
@@ -122,8 +139,110 @@ export async function writeMemoryFile({
   return saved;
 }
 
-export async function deleteMemoryFile(userId: string, rawName: string) {
+// Owner create. Unlike writeMemoryFile, this never replaces a file that already
+// uses the same normalized name.
+export async function createMemoryFile({
+  userId,
+  rawName,
+  description,
+  content,
+  writtenBy = "owner",
+}: {
+  userId: string;
+  rawName: string;
+  description?: string;
+  content: string;
+  writtenBy?: MemoryFileWriter;
+}): Promise<AgentMemoryFile> {
   const name = normalizeFileName(rawName);
+  if (content.length > MAX_FILE_CHARS) {
+    throw new Error(
+      `This file would be ${content.length} characters. The limit is ${MAX_FILE_CHARS}. Shorten it or split it into another file.`
+    );
+  }
+  if (await getMemoryFile(userId, name)) {
+    throw new MemoryFileExistsError();
+  }
+  const count = await db
+    .select({ value: sql<number>`count(*)::int` })
+    .from(agentMemoryFile)
+    .where(eq(agentMemoryFile.userId, userId));
+  if ((count[0]?.value ?? 0) >= MAX_FILES_PER_USER) {
+    throw new Error(
+      `You can keep at most ${MAX_FILES_PER_USER} memory files. Delete one first.`
+    );
+  }
+  const [saved] = await db
+    .insert(agentMemoryFile)
+    .values({
+      content,
+      description: description?.trim() || "",
+      name,
+      userId,
+      writtenBy,
+    })
+    .onConflictDoNothing()
+    .returning();
+  if (!saved) {
+    throw new MemoryFileExistsError();
+  }
+  const { indexMemoryFile } = await import("@/lib/memory/index-write");
+  await indexMemoryFile({
+    content: saved.content,
+    fileId: saved.id,
+    userId,
+  }).catch(() => undefined);
+  return saved;
+}
+
+export async function editMemoryFile({
+  userId,
+  rawName,
+  oldString,
+  newString,
+  replaceAll,
+}: {
+  userId: string;
+  rawName: string;
+  oldString: string;
+  newString: string;
+  replaceAll?: boolean;
+}): Promise<AgentMemoryFile> {
+  const existing = await getMemoryFile(userId, rawName);
+  if (!existing) {
+    throw new Error(`No memory file named "${normalizeFileName(rawName)}".`);
+  }
+  const nextContent = applyMemoryFileEdit({
+    content: existing.content,
+    newString,
+    oldString,
+    replaceAll,
+  });
+  return writeMemoryFile({
+    content: nextContent,
+    description: existing.description,
+    mode: "replace",
+    rawName,
+    userId,
+    writtenBy: "agent",
+  });
+}
+
+export function isDefaultMemoryFile(name: string): boolean {
+  return DEFAULT_MEMORY_FILES.some((file) => file.name === name);
+}
+
+export async function deleteMemoryFile(
+  userId: string,
+  rawName: string,
+  options?: { protectDefaults?: boolean }
+) {
+  const name = normalizeFileName(rawName);
+  if (options?.protectDefaults && isDefaultMemoryFile(name)) {
+    throw new Error(
+      `The ${name} file is a default memory file. Clear its content instead of deleting it.`
+    );
+  }
   const deleted = await db
     .delete(agentMemoryFile)
     .where(
@@ -221,7 +340,7 @@ export async function ensureDefaultMemoryFiles(userId: string) {
   }
   await db
     .insert(agentMemoryFile)
-    .values(missing.map((file) => ({ ...file, userId })))
+    .values(missing.map((file) => ({ ...file, userId, writtenBy: "seed" })))
     .onConflictDoNothing();
   await fillOnboardingMemoryIfNeeded(userId);
 }

@@ -4,7 +4,7 @@
 // an unassigned meeting has no app tools.
 
 export const MEETING_BUILTIN_TOOLS =
-  "send_meeting_chat, read_meeting_chat, meeting_roster, inspect_screen, share_meeting_media, get_business_facts, knowledgeSearch, knowledgeRead, create_task, listTasks, updateTask, timerSet, timerList, listMemory, listMemoryFiles, searchMemoryFiles, readMemoryFile, writeMemoryFile, getTime, dateMath, calculate, notifyOwner (a silent ping to the owner) and leave_meeting";
+  "send_meeting_chat, read_meeting_chat, meeting_roster, inspect_screen, share_meeting_media, get_business_facts, knowledgeSearch, knowledgeRead, create_task, listTasks, updateTask, timerSet, timerList, listMemory, listMemoryFiles, searchMemoryFiles, readMemoryFile, writeMemoryFile, editMemoryFile, getTime, dateMath, calculate, notifyOwner (a silent ping to the owner) and leave_meeting";
 
 export const GENERAL_BRIEF = `You are Yed, the owner's general business teammate. This meeting has no assigned agent, so you have no connected-app tools. You can use ${MEETING_BUILTIN_TOOLS}. Keep to what the owner would want. Only payments, deletions, phone calls and meeting joins wait for the owner's approval.`;
 

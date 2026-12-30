@@ -8,6 +8,7 @@ tools:
   - forgetMemory
   - readMemoryFile
   - writeMemoryFile
+  - editMemoryFile
   - searchMemoryFiles
   - knowledgeSearch
 ---
@@ -33,7 +34,7 @@ Do not wait to be asked for a durable fact. Do not save passing chatter, a one-o
 ## Dedup
 
 1. Call `listMemory` and read the matching file before you write.
-2. If a key or file already holds the same fact, update that key or file.
+2. If a key or file already holds the same fact, update that key or file. For a file, append to add text, use `editMemoryFile` to change a passage, and replace only for a full rewrite.
 3. Do not add a near-duplicate key such as `prefers-email` next to `email-preference`.
 
 ## Never save

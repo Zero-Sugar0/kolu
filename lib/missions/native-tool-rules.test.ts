@@ -6,6 +6,7 @@ describe("classifyNativeTool", () => {
   it("runs reads and reversible writes without waiting", () => {
     assert.equal(classifyNativeTool("readMemoryFile"), "research");
     assert.equal(classifyNativeTool("writeMemoryFile"), "draft");
+    assert.equal(classifyNativeTool("editMemoryFile"), "draft");
     assert.equal(classifyNativeTool("saveMemory"), "draft");
     assert.equal(classifyNativeTool("notifyOwner"), "research");
   });

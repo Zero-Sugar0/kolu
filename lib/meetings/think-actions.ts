@@ -11,6 +11,7 @@ const MUTATING_NATIVE = new Set([
   "share_meeting_media",
   "timerSet",
   "updateTask",
+  "editMemoryFile",
   "writeMemoryFile",
 ]);
 

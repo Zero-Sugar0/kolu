@@ -21,6 +21,7 @@ export const MEETING_NATIVE_TOOL_NAMES = [
   "timerList",
   "timerSet",
   "updateTask",
+  "editMemoryFile",
   "writeMemoryFile",
 ] as const;
 
@@ -43,6 +44,7 @@ export function createMeetingNativeTools(
   return {
     calculate: calculateTool,
     dateMath: business.dateMath,
+    editMemoryFile: memory.editMemoryFile,
     getTime: business.getTime,
     listMemory: business.listMemory,
     listMemoryFiles: memory.listMemoryFiles,

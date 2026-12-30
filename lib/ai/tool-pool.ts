@@ -13,6 +13,7 @@ export const ALWAYS_ON_TOOLS = [
   "readMemoryFile",
   "searchMemoryFiles",
   "writeMemoryFile",
+  "editMemoryFile",
   "createDocument",
   "editDocument",
   "updateDocument",

@@ -34,6 +34,7 @@ const BUILTIN_NAMES = [
   "searchMemoryFiles",
   "readMemoryFile",
   "writeMemoryFile",
+  "editMemoryFile",
   "getTime",
   "dateMath",
   "calculate",

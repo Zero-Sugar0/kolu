@@ -578,6 +578,9 @@ export const agentMemoryFile = pgTable(
     userId: uuid("userId")
       .notNull()
       .references(() => user.id, { onDelete: "cascade" }),
+    // seed | onboarding | agent | owner. Agent and owner writes are never
+    // overwritten by onboarding fill.
+    writtenBy: varchar("writtenBy", { length: 16 }),
   },
   (table) => [
     uniqueIndex("AgentMemoryFile_userId_name_idx").on(table.userId, table.name),

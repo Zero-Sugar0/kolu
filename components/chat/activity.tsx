@@ -282,6 +282,12 @@ function copyFor(name: string, input: Record<string, unknown>): Copy {
         meta: str(input.name) || undefined,
         running: "Saving a memory file",
       };
+    case "editMemoryFile":
+      return {
+        done: "Edited a memory file",
+        meta: str(input.name) || undefined,
+        running: "Editing a memory file",
+      };
     case "searchMemoryFiles":
       return {
         done: "Searched memory files",

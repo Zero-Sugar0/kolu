@@ -6,6 +6,10 @@ import {
 } from "@/components/workbook/workbook-view";
 import { loadAutopilotStatuses } from "@/lib/autopilot/store";
 import { requirePlanPage } from "@/lib/billing/plan-denial";
+import {
+  ensureDefaultMemoryFiles,
+  listMemoryFiles,
+} from "@/lib/business/memory-files";
 import { loadFollowupsTab } from "@/lib/followups/query";
 import { listKnowledge } from "@/lib/knowledge/store";
 import { listPendingApprovals } from "@/lib/missions/store";
@@ -38,6 +42,8 @@ export default async function Page({
   }
 
   const data = await getWorkbookData(session.user.id);
+  await ensureDefaultMemoryFiles(session.user.id);
+  const memoryFiles = await listMemoryFiles(session.user.id);
   const knowledge = await listKnowledge(session.user.id);
   const proposals = (await listPendingApprovals(session.user.id))
     .filter((approval) => approval.action === "knowledge_update")
@@ -102,6 +108,11 @@ export default async function Page({
         kind: item.kind,
         source: item.source,
         updatedAt: item.updatedAt.toISOString(),
+      }))}
+      memoryFiles={memoryFiles.map((file) => ({
+        description: file.description,
+        name: file.name,
+        updatedAt: file.updatedAt.toISOString(),
       }))}
       plans={data.plans.map((item) => ({
         id: item.id,

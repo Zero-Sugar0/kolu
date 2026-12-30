@@ -147,6 +147,7 @@ test("the manager can call its specialist and does not expose writers", () => {
   assert.ok(names.includes("askSpecialist"));
   assert.ok(names.includes("readMemoryFile"));
   assert.ok(!names.includes("writeMemoryFile"));
+  assert.ok(!names.includes("editMemoryFile"));
   assert.ok(!names.includes("forgeCall"));
   assert.ok(!names.includes("reachRun"));
 });
@@ -171,6 +172,7 @@ test("each specialist only has the tools its role needs", () => {
 test("research agents do not get Forge, Reach, the machine, or the phone", () => {
   const blocked = [
     "writeMemoryFile",
+    "editMemoryFile",
     "deleteMemoryFile",
     "createTask",
     "updateTask",

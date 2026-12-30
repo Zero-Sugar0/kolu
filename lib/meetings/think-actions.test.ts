@@ -15,6 +15,7 @@ describe("isMutatingTool", () => {
     assert.equal(isMutatingTool("create_task"), true);
     assert.equal(isMutatingTool("updateTask"), true);
     assert.equal(isMutatingTool("writeMemoryFile"), true);
+    assert.equal(isMutatingTool("editMemoryFile"), true);
     assert.equal(isMutatingTool("timerSet"), true);
     assert.equal(isMutatingTool("notifyOwner"), true);
     assert.equal(isMutatingTool("share_meeting_media"), true);

@@ -2,6 +2,7 @@ import { tool } from "ai";
 import { z } from "zod";
 import {
   deleteMemoryFile,
+  editMemoryFile,
   getMemoryFile,
   listMemoryFiles,
   searchMemoryFiles,
@@ -30,6 +31,31 @@ export function createMemoryFileTools(userId: string) {
         }
       },
       inputSchema: z.object({ name: z.string().min(1).max(64) }),
+    }),
+
+    editMemoryFile: tool({
+      description:
+        "Change one passage in a memory file. Pass the exact old_string and the new_string. Fails if old_string is missing, or if it matches more than once unless replace_all is true. Use append on writeMemoryFile to add text, editMemoryFile to change a passage, and writeMemoryFile replace only for a full rewrite.",
+      execute: async ({ name, old_string, new_string, replace_all }) => {
+        try {
+          const saved = await editMemoryFile({
+            newString: new_string,
+            oldString: old_string,
+            rawName: name,
+            replaceAll: replace_all,
+            userId,
+          });
+          return { description: saved.description, name: saved.name };
+        } catch (error) {
+          return { error: errorMessage(error) };
+        }
+      },
+      inputSchema: z.object({
+        name: z.string().min(1).max(64),
+        new_string: z.string().max(50_000),
+        old_string: z.string().min(1).max(50_000),
+        replace_all: z.boolean().optional(),
+      }),
     }),
 
     listMemoryFiles: tool({
@@ -84,7 +110,7 @@ export function createMemoryFileTools(userId: string) {
 
     writeMemoryFile: tool({
       description:
-        "Create or update a memory file. Use mode append to add to a file without rewriting it. Keep a one-line description so it can be found later.",
+        "Create a memory file, append to one, or replace the whole file. Use mode append to add text. Use editMemoryFile to change a passage. Use mode replace only for a full rewrite. Keep a one-line description so it can be found later.",
       execute: async ({ name, description, content, mode }) => {
         try {
           const saved = await writeMemoryFile({
@@ -111,6 +137,7 @@ export function createMemoryFileTools(userId: string) {
 
 export const MEMORY_FILE_TOOL_NAMES = [
   "deleteMemoryFile",
+  "editMemoryFile",
   "listMemoryFiles",
   "readMemoryFile",
   "searchMemoryFiles",

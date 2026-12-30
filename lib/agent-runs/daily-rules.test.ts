@@ -29,6 +29,7 @@ describe("daily check tools", () => {
       "notifyOwner",
       "readMemoryFile",
       "saveMemory",
+      "editMemoryFile",
       "searchMemoryFiles",
       "updateTask",
       "writeMemoryFile",

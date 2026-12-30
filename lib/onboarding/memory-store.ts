@@ -90,6 +90,8 @@ export async function fillOnboardingMemoryFiles(
       const next = nextFiles[name];
       const existing = await getMemoryFile(userId, name);
       if (
+        existing?.writtenBy === "agent" ||
+        existing?.writtenBy === "owner" ||
         !next ||
         !shouldWriteOnboardingMemoryFile({
           content: existing?.content,
@@ -107,6 +109,7 @@ export async function fillOnboardingMemoryFiles(
         mode: "replace",
         rawName: name,
         userId,
+        writtenBy: "onboarding",
       });
     })
   );

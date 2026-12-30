@@ -14,6 +14,7 @@ describe("memory policy", () => {
     assert.match(MEMORY_POLICY, /saveMemory/);
     assert.match(MEMORY_POLICY, /knowledgeSearch/);
     assert.match(MEMORY_POLICY, /brand-voice/);
+    assert.match(MEMORY_POLICY, /editMemoryFile/);
     assert.match(MEMORY_POLICY, /Never save secrets/);
     assert.match(MEMORY_POLICY, /approval logs/);
   });

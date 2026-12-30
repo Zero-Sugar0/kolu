@@ -138,6 +138,7 @@ const DRAFT = new Set([
   "updatePlanStep",
   "updateTask",
   "saveMemory",
+  "editMemoryFile",
   "writeMemoryFile",
 ]);
 

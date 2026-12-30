@@ -82,6 +82,7 @@ export async function dailyCheckTools(
   const notify = createOwnerNotifyTools(userId);
   const tools = {
     approvalRequest: approvals.approvalRequest,
+    editMemoryFile: memory.editMemoryFile,
     knowledgeSearch: knowledge.knowledgeSearch,
     listMemory: business.listMemory,
     listMemoryFiles: memory.listMemoryFiles,
