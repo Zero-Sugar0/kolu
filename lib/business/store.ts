@@ -339,11 +339,17 @@ export async function saveMemory({
   key,
   content,
   kind = "fact",
+  autoSaved = false,
+  source,
+  sourceId,
 }: {
   userId: string;
   key: string;
   content: string;
   kind?: BusinessMemory["kind"];
+  autoSaved?: boolean;
+  source?: string;
+  sourceId?: string;
 }): Promise<BusinessMemory> {
   if (key.startsWith(DECISION_MEMORY_KEY_PREFIX)) {
     throw new Error(
@@ -352,12 +358,33 @@ export async function saveMemory({
   }
   const [saved] = await db
     .insert(businessMemory)
-    .values({ content, key, kind, userId })
+    .values({
+      autoSaved,
+      content,
+      key,
+      kind,
+      source: source ?? null,
+      sourceId: sourceId ?? null,
+      userId,
+    })
     .onConflictDoUpdate({
-      set: { content, kind, updatedAt: new Date() },
+      set: {
+        autoSaved,
+        content,
+        kind,
+        source: source ?? null,
+        sourceId: sourceId ?? null,
+        updatedAt: new Date(),
+      },
       target: [businessMemory.userId, businessMemory.key],
     })
     .returning();
+  const { indexBusinessMemory } = await import("@/lib/memory/index-write");
+  await indexBusinessMemory({
+    content: saved.content,
+    id: saved.id,
+    userId,
+  }).catch(() => undefined);
   return saved;
 }
 

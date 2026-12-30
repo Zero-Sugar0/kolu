@@ -14,6 +14,7 @@ import {
   uniqueIndex,
   uuid,
   varchar,
+  vector,
 } from "drizzle-orm/pg-core";
 import { CHANNEL_PROVIDERS } from "@/lib/channels/providers";
 
@@ -24,6 +25,8 @@ export const user = pgTable(
     approvalMode: varchar("approvalMode", { length: 20 })
       .notNull()
       .default("always_ask"),
+    // When true, idle conversations can propose durable business-memory facts.
+    autoMemoryEnabled: boolean("autoMemoryEnabled").notNull().default(true),
     checkInDays: integer("checkInDays")
       .array()
       .notNull()
@@ -329,8 +332,11 @@ export type Task = InferSelectModel<typeof task>;
 export const businessMemory = pgTable(
   "BusinessMemory",
   {
+    autoSaved: boolean("autoSaved").notNull().default(false),
     content: text("content").notNull(),
+    contentHash: text("contentHash"),
     createdAt: timestamp("createdAt").notNull().defaultNow(),
+    embedding: vector("embedding", { dimensions: 1536 }),
     id: uuid("id").primaryKey().notNull().defaultRandom(),
     key: text("key").notNull(),
     kind: varchar("kind", {
@@ -338,6 +344,8 @@ export const businessMemory = pgTable(
     })
       .notNull()
       .default("fact"),
+    source: varchar("source", { length: 32 }),
+    sourceId: text("sourceId"),
     updatedAt: timestamp("updatedAt").notNull().defaultNow(),
     userId: uuid("userId")
       .notNull()
@@ -577,6 +585,53 @@ export const agentMemoryFile = pgTable(
 );
 
 export type AgentMemoryFile = InferSelectModel<typeof agentMemoryFile>;
+
+export const memoryFileChunk = pgTable(
+  "MemoryFileChunk",
+  {
+    chunkIndex: integer("chunkIndex").notNull(),
+    content: text("content").notNull(),
+    contentHash: text("contentHash").notNull(),
+    embedding: vector("embedding", { dimensions: 1536 }),
+    fileId: uuid("fileId")
+      .notNull()
+      .references(() => agentMemoryFile.id, { onDelete: "cascade" }),
+    id: uuid("id").primaryKey().notNull().defaultRandom(),
+    updatedAt: timestamp("updatedAt").notNull().defaultNow(),
+    userId: uuid("userId")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+  },
+  (table) => [
+    uniqueIndex("MemoryFileChunk_fileId_chunkIndex_idx").on(
+      table.fileId,
+      table.chunkIndex
+    ),
+    index("MemoryFileChunk_userId_idx").on(table.userId),
+  ]
+);
+
+export const memoryExtractCursor = pgTable(
+  "MemoryExtractCursor",
+  {
+    extractedThrough: timestamp("extractedThrough", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    id: uuid("id").primaryKey().notNull().defaultRandom(),
+    source: varchar("source", { length: 32 }).notNull(),
+    sourceId: text("sourceId").notNull(),
+    userId: uuid("userId")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+  },
+  (table) => [
+    uniqueIndex("MemoryExtractCursor_user_source_idx").on(
+      table.userId,
+      table.source,
+      table.sourceId
+    ),
+  ]
+);
 export type MeetingUtterance = {
   id: string;
   speaker: string;
@@ -1437,9 +1492,11 @@ export const knowledgeEntry = pgTable(
   "KnowledgeEntry",
   {
     content: text("content").notNull(),
+    contentHash: text("contentHash"),
     createdAt: timestamp("createdAt", { withTimezone: true })
       .notNull()
       .defaultNow(),
+    embedding: vector("embedding", { dimensions: 1536 }),
     id: uuid("id").primaryKey().notNull().defaultRandom(),
     source: varchar("source", { enum: ["owner", "approved"], length: 16 })
       .notNull()

@@ -49,6 +49,10 @@ Daily-check policy blocks a fixed set of high-impact actions (`DAILY_CHECK_BLOCK
 
 When a check-in pass throws, the hourly route logs a truncated error name, message, code, and cause. Shown-item keys are deduplicated before they are written, so a repeated subject in one batch does not fail the insert.
 
+## Memory maintain
+
+Hourly QStash route: `app/api/agent/memory-maintain`. It backfills missing embeddings in small batches and extracts durable facts from idle conversations when the owner has automatic memory on. If embeddings remain, the route republishes itself after a short delay.
+
 ## Autopilot
 
 Workbook autopilot cycles. [`lib/autopilot/run.ts`](../lib/autopilot/run.ts). Step cap: 20. Hourly QStash route: `app/api/agent/autopilot`. Tools: `lib/ai/tools/autopilot.ts`.

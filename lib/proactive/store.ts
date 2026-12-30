@@ -16,7 +16,11 @@ export async function getProactivePreferences(
   userId: string
 ): Promise<ProactivePreferences> {
   const [row] = await db
-    .select({ checkInDays: user.checkInDays, checkInTimes: user.checkInTimes })
+    .select({
+      autoMemoryEnabled: user.autoMemoryEnabled,
+      checkInDays: user.checkInDays,
+      checkInTimes: user.checkInTimes,
+    })
     .from(user)
     .where(eq(user.id, userId))
     .limit(1);
@@ -24,6 +28,7 @@ export async function getProactivePreferences(
     return DEFAULT_PREFERENCES;
   }
   return {
+    autoMemoryEnabled: row.autoMemoryEnabled,
     checkInDays:
       normaliseCheckInDays(row.checkInDays) ?? DEFAULT_PREFERENCES.checkInDays,
     checkInTimes: normaliseCheckInTimes(row.checkInTimes) ?? [],
@@ -33,7 +38,9 @@ export async function getProactivePreferences(
 // Saves the schedule. Anything invalid is refused rather than stored.
 export async function saveProactivePreferences(
   userId: string,
-  prefs: ProactivePreferences
+  prefs: Omit<ProactivePreferences, "autoMemoryEnabled"> & {
+    autoMemoryEnabled?: boolean;
+  }
 ): Promise<void> {
   const times = normaliseCheckInTimes(prefs.checkInTimes);
   const days = normaliseCheckInDays(prefs.checkInDays);
@@ -42,6 +49,13 @@ export async function saveProactivePreferences(
   }
   await db
     .update(user)
-    .set({ checkInDays: days, checkInTimes: times, updatedAt: new Date() })
+    .set({
+      autoMemoryEnabled:
+        prefs.autoMemoryEnabled ??
+        (await getProactivePreferences(userId)).autoMemoryEnabled,
+      checkInDays: days,
+      checkInTimes: times,
+      updatedAt: new Date(),
+    })
     .where(eq(user.id, userId));
 }

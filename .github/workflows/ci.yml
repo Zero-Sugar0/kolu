@@ -15,7 +15,7 @@ jobs:
     runs-on: ubuntu-latest
     services:
       postgres:
-        image: postgres:16
+        image: pgvector/pgvector:pg16
         env:
           POSTGRES_DB: yed
           POSTGRES_HOST_AUTH_METHOD: trust
@@ -43,6 +43,7 @@ jobs:
       - run: pnpm test:computer
       - run: pnpm test:meetings
       - run: pnpm test:business
+      - run: pnpm test:memory
       - run: pnpm test:subagents
       - run: pnpm test:workflows
       - run: pnpm test:missions

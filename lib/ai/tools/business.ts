@@ -230,8 +230,24 @@ export function createBusinessTools(userId: string, userTimeZone?: string) {
 
     listMemory: tool({
       description:
-        "Retrieve saved business memory, optionally filtered by kind.",
+        "Retrieve saved business memory, optionally filtered by kind or a search query.",
       execute: async (input) => {
+        if (input.query?.trim()) {
+          const { searchBusinessMemoryHybrid } = await import(
+            "@/lib/memory/search"
+          );
+          const items = await searchBusinessMemoryHybrid(
+            userId,
+            input.query.trim()
+          );
+          return {
+            items: items.map((item) => ({
+              content: item.content,
+              key: item.key,
+              kind: item.kind,
+            })),
+          };
+        }
         const items = await listMemory({ kind: input.kind, userId });
         return {
           items: items.map((item) => ({
@@ -245,6 +261,7 @@ export function createBusinessTools(userId: string, userTimeZone?: string) {
       // of failing the call.
       inputSchema: z.object({
         kind: memoryKindEnum.optional().catch(undefined),
+        query: z.string().max(200).optional(),
       }),
     }),
 

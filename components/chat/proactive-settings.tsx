@@ -52,7 +52,8 @@ export function ProactiveSettings() {
 function sameSchedule(a: ProactivePreferences, b: ProactivePreferences) {
   return (
     a.checkInTimes.join(",") === b.checkInTimes.join(",") &&
-    a.checkInDays.join(",") === b.checkInDays.join(",")
+    a.checkInDays.join(",") === b.checkInDays.join(",") &&
+    a.autoMemoryEnabled === b.autoMemoryEnabled
   );
 }
 
@@ -81,13 +82,19 @@ function ScheduleForm({
   const [days, setDays] = useState<number[]>(
     initial.checkInDays ?? DEFAULT_PREFERENCES.checkInDays
   );
+  const [autoMemoryEnabled, setAutoMemoryEnabled] = useState(
+    initial.autoMemoryEnabled ?? DEFAULT_PREFERENCES.autoMemoryEnabled
+  );
   const [saving, setSaving] = useState(false);
 
   const draft: ProactivePreferences = {
+    autoMemoryEnabled,
     checkInDays: days,
     checkInTimes: times,
   };
   const current: ProactivePreferences = {
+    autoMemoryEnabled:
+      initial.autoMemoryEnabled ?? DEFAULT_PREFERENCES.autoMemoryEnabled,
     checkInDays: initial.checkInDays ?? DEFAULT_PREFERENCES.checkInDays,
     checkInTimes: initial.checkInTimes ?? DEFAULT_PREFERENCES.checkInTimes,
   };
@@ -127,6 +134,7 @@ function ScheduleForm({
     try {
       const response = await fetch("/api/proactive", {
         body: JSON.stringify({
+          autoMemoryEnabled,
           checkInDays: normaliseCheckInDays(days),
           checkInTimes: normaliseCheckInTimes(times),
         }),
@@ -238,6 +246,23 @@ function ScheduleForm({
             );
           })}
         </div>
+      </div>
+
+      <div className="flex flex-col gap-2">
+        <Label htmlFor="auto-memory">Automatic memory</Label>
+        <label
+          className="flex items-center gap-2 text-sm"
+          htmlFor="auto-memory"
+        >
+          <input
+            checked={autoMemoryEnabled}
+            id="auto-memory"
+            onChange={(event) => setAutoMemoryEnabled(event.target.checked)}
+            type="checkbox"
+          />
+          Save durable facts from finished conversations. You can delete them on
+          the Memory tab.
+        </label>
       </div>
 
       <div className="flex items-center justify-between gap-3 border-border/70 border-t pt-4">

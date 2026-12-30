@@ -16,6 +16,10 @@ Named markdown files the agent keeps across chats. Defaults: instructions, profi
 
 `readMemoryFile`, `searchMemoryFiles`, and `writeMemoryFile` are always-on chat tools. Channels include the file list in the prompt. There is no REST CRUD for these files.
 
+Search is hybrid: keyword plus pgvector similarity, using `openai/text-embedding-3-small`. Unchanged content is skipped by hash. If embeddings are missing, search falls back to keyword matching. A resumable worker job at `/api/agent/memory-maintain` backfills embeddings and, when automatic memory is on, extracts durable facts from idle chats, meetings, and calls.
+
+Automatic memory is on by default. The owner can turn it off in Settings → Proactive. Auto-saved rows show their source on the Memory tab and can be deleted there.
+
 ## Business memory
 
 Workbook "memory" rows live in `businessMemory` ([`lib/business/store.ts`](../lib/business/store.ts)). The UI is the workbook memory tab. Delete: `DELETE /api/workbook/memory/[id]`. Missions can write business memory.
