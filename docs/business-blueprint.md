@@ -21,7 +21,7 @@ A blueprint for running three very different businesses on yed, hour by hour, us
 
 If I were yed's agent, I would run a business as its operations manager, front desk, bookkeeper's assistant and sales coordinator in one, working for the owner and answering to the owner's approval mode. yed already has most of the pieces a small or mid-sized business needs to stop losing things: a phone line that an AI agent answers and can call out on, a meeting bot that joins and talks, an inbox and calendar reached through connected apps, a Workbook of tasks, plans, calendar, memory, answers, activity, follow-ups and autopilot, long-running missions, scheduled and trigger-based recipes, a daily check, lead autopilot, a browser and a computer, and a follow-up pipeline that turns every finished call and meeting into commitments and chases them.
 
-The honest limit is that yed is the coordinator, not the system of record for customers, jobs or money. There is no built-in CRM, contacts book, job board or ledger yet. Customer and pipeline records live in the apps the business connects through Composio (a CRM, Google Sheets, Notion, QuickBooks, Xero and so on), and yed's own follow-up contacts are created only from meetings and calls. So "nothing is lost" depends on connecting the right apps and on yed writing every enquiry, promise and decision into tasks, plans, memory and those apps.
+The honest limit is that yed is the coordinator, not the system of record for customers, jobs or money. yed does not keep a CRM, contacts book, job board or ledger of its own. That is by design: the business's own apps hold those records. Customer and pipeline records live in the apps the business connects through Composio (a CRM, Google Sheets, Notion, QuickBooks, Xero and so on), and yed's own follow-up contacts are created only from meetings and calls. So "nothing is lost" depends on connecting the right apps and on yed writing every enquiry, promise and decision into tasks, plans, memory and those apps.
 
 | Area | What exists today | Needs |
 | --- | --- | --- |
@@ -261,7 +261,7 @@ Scenario: a 15-person agency with account managers, designers and freelancers, s
 | Team coordination | Dispatcher and technicians as assignees | Front desk per location | Account managers, Slack channels |
 | Lead finding | Commercial buildings, property managers | Mostly inbound and reactivation | Autopilot prospecting |
 | Calls out | Visit confirmations, suppliers | Rare; reminders by message | Rare |
-| Biggest gap felt | No job board or dispatch of its own | No patient records of its own | No CRM pipeline of its own |
+| Biggest gap felt | No job board or dispatch of its own | No patient records of its own | Pipeline kept in the connected CRM |
 
 ## Onboarding checklist for a new business
 
@@ -284,7 +284,7 @@ These are setup steps for any business joining yed. None is marked done here, be
 
 Ranked by how much each one limits running a whole business.
 
-1. **No CRM or contacts book** (Highest impact). TODO 3 is planned, not built. The mission guide says yed keeps no contact or deal tables of its own. Follow-up contacts exist, but new contact identifiers default to verified, which matters before any CRM relies on them.
+1. **New follow-up contacts default to verified.** The `verified` column on the follow-up `contact` table defaults to true, so a new contact passes the verified-contact checks before anyone has confirmed the address. Changing the default, or setting it per contact when the contact is created, is not built.
 2. **Channels are the owner's link, not a customer inbox**. Slack, Telegram, WhatsApp and iMessage connect the owner to yed. Customer messages on those apps are not received as customer enquiries, and yed has no SMS sender.
 3. **Approvals from channel chats need the web**. When a request started in a linked channel waits for approval, the owner is told to open the same chat on the web and use the Allow card. Approve / Decline cards in the channel cover stored approvals from missions, events, follow-ups, meetings and calls.
 4. **Voice agent cannot act during a call**. Calls only take messages, transfer, create tasks, log outcomes and schedule callbacks. No booking, email or app actions on the call; no call recording; transcripts are stored but not summarised on their own (the follow-up pipeline summarises afterwards).
