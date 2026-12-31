@@ -1,5 +1,6 @@
 import "server-only";
 
+import { randomInt } from "node:crypto";
 import {
   and,
   asc,
@@ -11,11 +12,13 @@ import {
   inArray,
   lt,
   type SQL,
+  sql,
 } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
 import type { ArtifactKind } from "@/components/chat/artifact";
 import type { VisibilityType } from "@/components/chat/visibility-selector";
+import { normalizeEmail } from "../auth/token-core";
 import { YedError } from "../errors";
 import { generateUUID } from "../utils";
 import {
@@ -43,7 +46,11 @@ export const db = drizzle(client);
 
 export async function getUser(email: string): Promise<User[]> {
   try {
-    return await db.select().from(user).where(eq(user.email, email));
+    const normalized = normalizeEmail(email);
+    return await db
+      .select()
+      .from(user)
+      .where(sql`lower(${user.email}) = ${normalized}`);
   } catch (error) {
     throw new YedError("bad_request:database", { cause: error });
   }
@@ -86,11 +93,14 @@ export async function createUser(
   name?: string
 ) {
   const hashedPassword = generateHashedPassword(password);
+  const normalized = normalizeEmail(email);
 
   try {
-    return await db
-      .insert(user)
-      .values({ email, name: name ?? null, password: hashedPassword });
+    return await db.insert(user).values({
+      email: normalized,
+      name: name ?? null,
+      password: hashedPassword,
+    });
   } catch (error) {
     throw new YedError("bad_request:database", {
       cause: error,
@@ -99,7 +109,12 @@ export async function createUser(
 }
 
 export async function createGuestUser() {
-  const email = `guest-${Date.now()}`;
+  // guestRegex is /^guest-\d+$/, so the suffix stays numeric. Extra digits
+  // keep two guests created in the same millisecond from colliding now that
+  // email is unique.
+  const email = `guest-${Date.now()}${randomInt(0, 1_000_000)
+    .toString()
+    .padStart(6, "0")}`;
   const password = generateHashedPassword(generateUUID());
 
   try {

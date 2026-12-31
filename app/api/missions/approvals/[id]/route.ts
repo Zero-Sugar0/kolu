@@ -1,5 +1,10 @@
 import { z } from "zod";
 import { auth } from "@/app/(auth)/auth";
+import {
+  forbiddenManager,
+  memberUserId,
+  workspaceManagerId,
+} from "@/lib/auth/member-access";
 import { planDenial } from "@/lib/billing/plan-denial";
 import { decideMissionApproval } from "@/lib/missions/service";
 import { getApproval } from "@/lib/missions/store";
@@ -18,12 +23,13 @@ export async function GET(
   if (denial) {
     return denial;
   }
-  if (!session?.user?.id) {
+  const userId = memberUserId(session);
+  if (!userId) {
     return Response.json({ error: "unauthorized" }, { status: 401 });
   }
   const { id } = await params;
   const approval = await getApproval(id);
-  if (!approval || approval.userId !== session.user.id) {
+  if (!approval || approval.userId !== userId) {
     return Response.json({ error: "not found" }, { status: 404 });
   }
   return Response.json({
@@ -48,12 +54,17 @@ export async function POST(
   if (denial) {
     return denial;
   }
-  if (!session?.user?.id) {
+  const actorId = memberUserId(session);
+  if (!actorId) {
     return Response.json({ error: "unauthorized" }, { status: 401 });
+  }
+  const userId = workspaceManagerId(session);
+  if (!userId) {
+    return forbiddenManager();
   }
   const { id } = await params;
   const approval = await getApproval(id);
-  if (!approval || approval.userId !== session.user.id) {
+  if (!approval || approval.userId !== userId) {
     return Response.json({ error: "not found" }, { status: 404 });
   }
   const parsed = decisionSchema.safeParse(

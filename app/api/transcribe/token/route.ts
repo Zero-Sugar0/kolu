@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { auth } from "@/app/(auth)/auth";
+import { memberUserId } from "@/lib/auth/member-access";
 import { planDenial } from "@/lib/billing/plan-denial";
 
 // Mints a short-lived Deepgram token for the browser. The API key stays here on
@@ -11,7 +12,7 @@ export async function POST() {
   if (denial) {
     return denial;
   }
-  if (!session?.user?.id) {
+  if (!memberUserId(session)) {
     return NextResponse.json(
       { error: "Sign in to use voice input." },
       { status: 401 }

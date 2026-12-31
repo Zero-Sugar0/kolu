@@ -2,6 +2,12 @@ import { z } from "zod";
 import { auth } from "@/app/(auth)/auth";
 import { getConnectedAccountsByToolkit } from "@/lib/apps";
 import {
+  forbiddenManager,
+  memberUserId,
+  unauthorizedMember,
+  workspaceManagerId,
+} from "@/lib/auth/member-access";
+import {
   loadFollowupPhase3Settings,
   loadPreferredMailAccountId,
   loadPreferredMailApp,
@@ -24,24 +30,22 @@ const bodySchema = z.object({
 
 export async function GET() {
   const session = await auth();
-  if (!session?.user?.id || session.user.type === "guest") {
-    return Response.json({ error: "unauthorized" }, { status: 401 });
+  const userId = memberUserId(session);
+  if (!userId) {
+    return unauthorizedMember();
   }
-  const accounts = await getConnectedAccountsByToolkit(session.user.id).catch(
+  const accounts = await getConnectedAccountsByToolkit(userId).catch(
     () => new Map()
   );
-  const phase3 = await loadFollowupPhase3Settings(session.user.id);
+  const phase3 = await loadFollowupPhase3Settings(userId);
   return Response.json({
     ...phase3,
     gmailAccounts: accounts.get("gmail") ?? [],
     outlookAccounts: accounts.get("outlook") ?? [],
-    preferredGmailAccountId: await loadPreferredMailAccountId(
-      session.user.id,
-      "gmail"
-    ),
-    preferredMailApp: await loadPreferredMailApp(session.user.id),
+    preferredGmailAccountId: await loadPreferredMailAccountId(userId, "gmail"),
+    preferredMailApp: await loadPreferredMailApp(userId),
     preferredOutlookAccountId: await loadPreferredMailAccountId(
-      session.user.id,
+      userId,
       "outlook"
     ),
   });
@@ -49,8 +53,12 @@ export async function GET() {
 
 export async function POST(request: Request) {
   const session = await auth();
-  if (!session?.user?.id || session.user.type === "guest") {
-    return Response.json({ error: "unauthorized" }, { status: 401 });
+  if (!memberUserId(session)) {
+    return unauthorizedMember();
+  }
+  const userId = workspaceManagerId(session);
+  if (!userId) {
+    return forbiddenManager();
   }
   const parsed = bodySchema.safeParse(await request.json().catch(() => null));
   if (
@@ -66,43 +74,40 @@ export async function POST(request: Request) {
     return Response.json({ error: "invalid setting" }, { status: 400 });
   }
   if (parsed.data.preferredMailApp) {
-    await savePreferredMailApp(session.user.id, parsed.data.preferredMailApp);
+    await savePreferredMailApp(userId, parsed.data.preferredMailApp);
   }
   if (parsed.data.preferredGmailAccountId !== undefined) {
     await savePreferredMailAccountId(
-      session.user.id,
+      userId,
       "gmail",
       parsed.data.preferredGmailAccountId
     );
   }
   if (parsed.data.preferredOutlookAccountId !== undefined) {
     await savePreferredMailAccountId(
-      session.user.id,
+      userId,
       "outlook",
       parsed.data.preferredOutlookAccountId
     );
   }
-  await saveFollowupPhase3Settings(session.user.id, {
+  await saveFollowupPhase3Settings(userId, {
     followupCallRetriesEnabled: parsed.data.followupCallRetriesEnabled,
     followupChaseCadence: parsed.data.followupChaseCadence,
     followupChasersEnabled: parsed.data.followupChasersEnabled,
     followupVoicemailBehavior: parsed.data.followupVoicemailBehavior,
   });
-  const accounts = await getConnectedAccountsByToolkit(session.user.id).catch(
+  const accounts = await getConnectedAccountsByToolkit(userId).catch(
     () => new Map()
   );
-  const phase3 = await loadFollowupPhase3Settings(session.user.id);
+  const phase3 = await loadFollowupPhase3Settings(userId);
   return Response.json({
     ...phase3,
     gmailAccounts: accounts.get("gmail") ?? [],
     outlookAccounts: accounts.get("outlook") ?? [],
-    preferredGmailAccountId: await loadPreferredMailAccountId(
-      session.user.id,
-      "gmail"
-    ),
-    preferredMailApp: await loadPreferredMailApp(session.user.id),
+    preferredGmailAccountId: await loadPreferredMailAccountId(userId, "gmail"),
+    preferredMailApp: await loadPreferredMailApp(userId),
     preferredOutlookAccountId: await loadPreferredMailAccountId(
-      session.user.id,
+      userId,
       "outlook"
     ),
   });

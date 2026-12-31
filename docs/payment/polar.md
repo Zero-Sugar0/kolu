@@ -46,6 +46,7 @@ Set these per environment in Vercel. Do not copy values into this file.
 ## Checkout and billing
 
 - Pricing page: each plan's button calls `POST /api/billing/checkout`. Signed-in owners are sent to Polar's hosted checkout. Everyone else is sent to sign-up.
+- Polar's `success_url` is built from `APP_URL` (then `PUBLIC_API_BASE_URL`), not from the request Host header, so a forged Host cannot send the buyer to another site after payment.
 - After payment, Polar sends the webhook and the billing tab shows the plan.
 - Billing tab: current plan, status, renewal date, a Manage subscription link for subscribers (Polar's customer portal, where they can cancel or change plan), and invoices.
 - There is no trial. Billing starts the day the subscription starts (Polar product set to charge immediately on subscribe).
