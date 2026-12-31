@@ -1,6 +1,7 @@
 import "server-only";
 
-import { and, eq, sql } from "drizzle-orm";
+import { randomUUID } from "node:crypto";
+import { and, eq, isNull, sql } from "drizzle-orm";
 import { decideChatAccess } from "@/lib/billing/access-rules";
 import {
   billingPeriod,
@@ -10,23 +11,31 @@ import {
 import type { PlanId } from "@/lib/billing/plans";
 import { entitledPlan } from "@/lib/billing/subscription-events";
 import { getSubscription } from "@/lib/billing/subscriptions";
+import { topUpBalance } from "@/lib/billing/topups";
 import { db } from "@/lib/db/queries";
-import { chatCreditPeriod, chatCreditReservation } from "@/lib/db/schema";
+import {
+  chatCreditPeriod,
+  chatCreditReservation,
+  creditTopUp,
+  creditTopUpDebit,
+} from "@/lib/db/schema";
 
-// Credits are kept in one counter row per user per billing cycle. A reservation adds to
-// the counter only while it stays within the plan's total, in one statement, so two
-// concurrent steps cannot both spend the last credits.
+// Credits are kept in one counter row per user per billing cycle. A reservation
+// spends the plan pool first, then prepaid top-ups oldest first.
 
 export type CreditStatus = {
   left: number;
   plan: PlanId | null;
+  planLeft: number;
   // Null without a subscription: there is no cycle to reset.
   resetsAt: Date | null;
+  topUpLeft: number;
   total: number;
   used: number;
 };
 
-// The owner's cycle and plan right now. The period is null without a billing cycle.
+type CreditTx = Parameters<Parameters<typeof db.transaction>[0]>[0];
+
 async function cycleFor(userId: string) {
   const subscription = await getSubscription(userId);
   const plan = entitledPlan(subscription.plan, subscription.status);
@@ -58,10 +67,14 @@ export async function creditStatus(userId: string): Promise<CreditStatus> {
   const { period, plan } = await cycleFor(userId);
   const total = plan && period ? PLAN_CREDITS[plan] : 0;
   const used = period ? await usedInPeriod(userId, period.periodStart) : 0;
+  const planLeft = Math.max(0, total - used);
+  const topUpLeft = plan && period ? await topUpBalance(userId) : 0;
   return {
-    left: Math.max(0, total - used),
+    left: planLeft + topUpLeft,
     plan: plan && period ? plan : null,
+    planLeft,
     resetsAt: period?.resetsAt ?? null,
+    topUpLeft,
     total,
     used,
   };
@@ -71,8 +84,6 @@ export type ChatCreditGate =
   | { ok: true }
   | { code: "plan:chat" | "model:chat" | "credits:chat"; ok: false };
 
-// A pre-check for the reply the person is about to get. It does not spend anything:
-// reserveCredits does that, atomically, before each model step.
 export async function checkChatCredits(input: {
   modelId: string;
   userId: string;
@@ -96,12 +107,9 @@ export async function checkChatCredits(input: {
 }
 
 export type CreditReservation =
-  | { ok: true; periodStart: Date }
+  | { ok: true; periodStart: Date; reservationId: string }
   | { code: "plan:chat" | "credits:chat"; ok: false };
 
-// Spends credits from the current cycle, but only if the cycle has them. One statement
-// does the check and the add, so concurrent reservations cannot overspend. Without an
-// active plan and cycle there is nothing to spend from, so the reservation is refused.
 export async function reserveCredits(input: {
   credits: number;
   reservationKey?: string;
@@ -116,61 +124,26 @@ export async function reserveCredits(input: {
   if (!(plan && period)) {
     return { code: "plan:chat", ok: false };
   }
-  const total = PLAN_CREDITS[plan];
-  if (input.reservationKey) {
-    return await reserveCreditsForStep({
-      credits: input.credits,
-      periodStart: period.periodStart,
-      reservationKey: input.reservationKey,
-      total,
-      userId: input.userId,
-    });
-  }
-  const reserved = await spendCredits({
+  const reserved = await reserveCreditsForStep({
     credits: input.credits,
     periodStart: period.periodStart,
-    total,
+    reservationKey: input.reservationKey ?? `adhoc:${randomUUID()}`,
+    total: PLAN_CREDITS[plan],
     userId: input.userId,
   });
-  if (!reserved) {
-    return { code: "credits:chat", ok: false };
+  if (reserved.ok) {
+    const { notifyAllowanceAlerts } = await import(
+      "@/lib/billing/allowance-alerts"
+    );
+    try {
+      await notifyAllowanceAlerts(input.userId);
+    } catch {
+      // A notice failure must not undo a successful reservation.
+    }
   }
-  return { ok: true, periodStart: period.periodStart };
+  return reserved;
 }
 
-async function spendCredits(input: {
-  credits: number;
-  periodStart: Date;
-  total: number;
-  userId: string;
-}): Promise<boolean> {
-  // A cycle row is created at zero. Creating it again is a no-op.
-  await db
-    .insert(chatCreditPeriod)
-    .values({
-      periodStart: input.periodStart,
-      used: 0,
-      userId: input.userId,
-    })
-    .onConflictDoNothing({
-      target: [chatCreditPeriod.userId, chatCreditPeriod.periodStart],
-    });
-  const reserved = await db
-    .update(chatCreditPeriod)
-    .set({ used: sql`${chatCreditPeriod.used} + ${input.credits}` })
-    .where(
-      and(
-        eq(chatCreditPeriod.userId, input.userId),
-        eq(chatCreditPeriod.periodStart, input.periodStart),
-        sql`${chatCreditPeriod.used} + ${input.credits} <= ${input.total}`
-      )
-    )
-    .returning({ used: chatCreditPeriod.used });
-  return reserved.length > 0;
-}
-
-// A durable step can be retried after the reservation was written. The step id
-// is the key, so the second try returns the first reservation.
 async function reserveCreditsForStep(input: {
   credits: number;
   periodStart: Date;
@@ -180,15 +153,22 @@ async function reserveCreditsForStep(input: {
 }): Promise<CreditReservation> {
   return await db.transaction(async (tx) => {
     await tx.execute(
-      sql`select pg_advisory_xact_lock(hashtext(${`credit:${input.reservationKey}`}))`
+      sql`select pg_advisory_xact_lock(hashtext(${`credit:${input.userId}`}))`
     );
     const [existing] = await tx
-      .select({ periodStart: chatCreditReservation.periodStart })
+      .select({
+        periodStart: chatCreditReservation.periodStart,
+        releasedAt: chatCreditReservation.releasedAt,
+      })
       .from(chatCreditReservation)
       .where(eq(chatCreditReservation.stepId, input.reservationKey))
       .limit(1);
-    if (existing) {
-      return { ok: true, periodStart: existing.periodStart };
+    if (existing && !existing.releasedAt) {
+      return {
+        ok: true,
+        periodStart: existing.periodStart,
+        reservationId: input.reservationKey,
+      };
     }
     await tx
       .insert(chatCreditPeriod)
@@ -200,32 +180,141 @@ async function reserveCreditsForStep(input: {
       .onConflictDoNothing({
         target: [chatCreditPeriod.userId, chatCreditPeriod.periodStart],
       });
-    const reserved = await tx
-      .update(chatCreditPeriod)
-      .set({ used: sql`${chatCreditPeriod.used} + ${input.credits}` })
-      .where(
-        and(
-          eq(chatCreditPeriod.userId, input.userId),
-          eq(chatCreditPeriod.periodStart, input.periodStart),
-          sql`${chatCreditPeriod.used} + ${input.credits} <= ${input.total}`
-        )
-      )
-      .returning({ used: chatCreditPeriod.used });
-    if (reserved.length === 0) {
+    const spent = await spendFromPools(tx, input);
+    if (!spent) {
       return { code: "credits:chat", ok: false };
     }
-    await tx.insert(chatCreditReservation).values({
-      credits: input.credits,
+    if (existing?.releasedAt) {
+      await tx
+        .update(chatCreditReservation)
+        .set({
+          credits: input.credits,
+          periodStart: input.periodStart,
+          planCredits: spent.planCredits,
+          releasedAt: null,
+          topUpCredits: spent.topUpCredits,
+        })
+        .where(eq(chatCreditReservation.stepId, input.reservationKey));
+    } else {
+      await tx.insert(chatCreditReservation).values({
+        credits: input.credits,
+        periodStart: input.periodStart,
+        planCredits: spent.planCredits,
+        stepId: input.reservationKey,
+        topUpCredits: spent.topUpCredits,
+        userId: input.userId,
+      });
+    }
+    for (const debit of spent.debits) {
+      // biome-ignore lint/performance/noAwaitInLoops: debit rows are written in pack order
+      await tx.insert(creditTopUpDebit).values({
+        credits: debit.credits,
+        reservationStepId: input.reservationKey,
+        topUpId: debit.topUpId,
+        userId: input.userId,
+      });
+    }
+    return {
+      ok: true,
       periodStart: input.periodStart,
-      stepId: input.reservationKey,
-      userId: input.userId,
-    });
-    return { ok: true, periodStart: input.periodStart };
+      reservationId: input.reservationKey,
+    };
   });
 }
 
-// Charges the part of a cycle that was not reserved up front. The model already ran, so
-// this is not refused; a cycle can therefore go slightly past the pool.
+async function spendFromPools(
+  tx: CreditTx,
+  input: {
+    credits: number;
+    periodStart: Date;
+    total: number;
+    userId: string;
+  }
+): Promise<{
+  debits: { credits: number; topUpId: string }[];
+  planCredits: number;
+  topUpCredits: number;
+} | null> {
+  const [period] = await tx
+    .select({ used: chatCreditPeriod.used })
+    .from(chatCreditPeriod)
+    .where(
+      and(
+        eq(chatCreditPeriod.userId, input.userId),
+        eq(chatCreditPeriod.periodStart, input.periodStart)
+      )
+    )
+    .limit(1);
+  const planRoom = Math.max(0, input.total - (period?.used ?? 0));
+  const planCredits = Math.min(input.credits, planRoom);
+  const needTopUp = input.credits - planCredits;
+  const debits: { credits: number; topUpId: string }[] = [];
+  if (needTopUp > 0) {
+    const packs = await tx
+      .select()
+      .from(creditTopUp)
+      .where(
+        and(
+          eq(creditTopUp.userId, input.userId),
+          isNull(creditTopUp.refundedAt),
+          sql`${creditTopUp.remainingCredits} > 0`,
+          sql`(${creditTopUp.expiresAt} is null or ${creditTopUp.expiresAt} > now())`
+        )
+      )
+      .orderBy(creditTopUp.purchasedAt, creditTopUp.id)
+      .for("update");
+    let left = needTopUp;
+    for (const pack of packs) {
+      if (left <= 0) {
+        break;
+      }
+      const take = Math.min(left, pack.remainingCredits);
+      if (take <= 0) {
+        continue;
+      }
+      // biome-ignore lint/performance/noAwaitInLoops: packs are spent oldest first
+      await tx
+        .update(creditTopUp)
+        .set({
+          remainingCredits: sql`${creditTopUp.remainingCredits} - ${take}`,
+        })
+        .where(eq(creditTopUp.id, pack.id));
+      debits.push({ credits: take, topUpId: pack.id });
+      left -= take;
+    }
+    if (left > 0) {
+      for (const debit of debits) {
+        // biome-ignore lint/performance/noAwaitInLoops: restore each pack that was drawn
+        await tx
+          .update(creditTopUp)
+          .set({
+            remainingCredits: sql`${creditTopUp.remainingCredits} + ${debit.credits}`,
+          })
+          .where(eq(creditTopUp.id, debit.topUpId));
+      }
+      return null;
+    }
+  }
+  if (planCredits > 0) {
+    await tx
+      .update(chatCreditPeriod)
+      .set({ used: sql`${chatCreditPeriod.used} + ${planCredits}` })
+      .where(
+        and(
+          eq(chatCreditPeriod.userId, input.userId),
+          eq(chatCreditPeriod.periodStart, input.periodStart)
+        )
+      );
+  }
+  return {
+    debits,
+    planCredits,
+    topUpCredits: needTopUp,
+  };
+}
+
+// Charges credits that were not reserved up front. The model already ran, so
+// this spends what it can and may pass the plan pool.
 export async function chargeCredits(input: {
   credits: number;
   periodStart: Date;
@@ -234,40 +323,125 @@ export async function chargeCredits(input: {
   if (!(Number.isInteger(input.credits) && input.credits > 0)) {
     return;
   }
-  await db
-    .update(chatCreditPeriod)
-    .set({ used: sql`${chatCreditPeriod.used} + ${input.credits}` })
-    .where(
-      and(
-        eq(chatCreditPeriod.userId, input.userId),
-        eq(chatCreditPeriod.periodStart, input.periodStart)
-      )
+  const { plan } = await cycleFor(input.userId);
+  const total = plan ? PLAN_CREDITS[plan] : 0;
+  await db.transaction(async (tx) => {
+    await tx.execute(
+      sql`select pg_advisory_xact_lock(hashtext(${`credit:${input.userId}`}))`
     );
+    await tx
+      .insert(chatCreditPeriod)
+      .values({
+        periodStart: input.periodStart,
+        used: 0,
+        userId: input.userId,
+      })
+      .onConflictDoNothing({
+        target: [chatCreditPeriod.userId, chatCreditPeriod.periodStart],
+      });
+    const spent = await spendFromPools(tx, {
+      credits: input.credits,
+      periodStart: input.periodStart,
+      total,
+      userId: input.userId,
+    });
+    if (spent) {
+      return;
+    }
+    await tx
+      .update(chatCreditPeriod)
+      .set({ used: sql`${chatCreditPeriod.used} + ${input.credits}` })
+      .where(
+        and(
+          eq(chatCreditPeriod.userId, input.userId),
+          eq(chatCreditPeriod.periodStart, input.periodStart)
+        )
+      );
+  });
 }
 
 // Gives back a reservation for a step that did not finish. Never below zero.
 export async function releaseCredits(input: {
   credits: number;
   periodStart: Date;
+  reservationId?: string;
   userId: string;
 }): Promise<void> {
   if (!(Number.isInteger(input.credits) && input.credits > 0)) {
     return;
   }
-  await db
-    .update(chatCreditPeriod)
-    .set({
-      used: sql`greatest(${chatCreditPeriod.used} - ${input.credits}, 0)`,
-    })
-    .where(
-      and(
-        eq(chatCreditPeriod.userId, input.userId),
-        eq(chatCreditPeriod.periodStart, input.periodStart)
-      )
+  await db.transaction(async (tx) => {
+    await tx.execute(
+      sql`select pg_advisory_xact_lock(hashtext(${`credit:${input.userId}`}))`
     );
+    const reservation = input.reservationId
+      ? (
+          await tx
+            .select()
+            .from(chatCreditReservation)
+            .where(eq(chatCreditReservation.stepId, input.reservationId))
+            .limit(1)
+        ).at(0)
+      : (
+          await tx
+            .select()
+            .from(chatCreditReservation)
+            .where(
+              and(
+                eq(chatCreditReservation.userId, input.userId),
+                eq(chatCreditReservation.periodStart, input.periodStart),
+                eq(chatCreditReservation.credits, input.credits),
+                isNull(chatCreditReservation.releasedAt)
+              )
+            )
+            .limit(1)
+        ).at(0);
+
+    const planCredits = reservation
+      ? reservation.planCredits ||
+        (reservation.topUpCredits === 0 ? reservation.credits : 0)
+      : input.credits;
+    if (planCredits > 0) {
+      await tx
+        .update(chatCreditPeriod)
+        .set({
+          used: sql`greatest(${chatCreditPeriod.used} - ${planCredits}, 0)`,
+        })
+        .where(
+          and(
+            eq(chatCreditPeriod.userId, input.userId),
+            eq(chatCreditPeriod.periodStart, input.periodStart)
+          )
+        );
+    }
+    if (!reservation || reservation.releasedAt) {
+      return;
+    }
+    const debits = await tx
+      .select()
+      .from(creditTopUpDebit)
+      .where(eq(creditTopUpDebit.reservationStepId, reservation.stepId));
+    for (const debit of debits) {
+      // biome-ignore lint/performance/noAwaitInLoops: restore each pack that was drawn
+      await tx
+        .update(creditTopUp)
+        .set({
+          remainingCredits: sql`${creditTopUp.remainingCredits} + ${debit.credits}`,
+        })
+        .where(
+          and(eq(creditTopUp.id, debit.topUpId), isNull(creditTopUp.refundedAt))
+        );
+    }
+    await tx
+      .delete(creditTopUpDebit)
+      .where(eq(creditTopUpDebit.reservationStepId, reservation.stepId));
+    await tx
+      .update(chatCreditReservation)
+      .set({ releasedAt: new Date() })
+      .where(eq(chatCreditReservation.stepId, reservation.stepId));
+  });
 }
 
-// Credits for one model step. Zero for a model that has no tier.
 export function stepCreditsFor(modelId: string): number {
   return creditCostFor(modelId) ?? 0;
 }

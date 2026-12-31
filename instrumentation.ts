@@ -37,6 +37,10 @@ export async function register() {
   await ensureMemoryMaintainFromEnv();
   const { ensureAccountPurgeFromEnv } = await import("@/lib/account/schedule");
   await ensureAccountPurgeFromEnv();
+  const { ensureChargeRetryFromEnv } = await import(
+    "@/lib/billing/charge-retry-schedule"
+  );
+  await ensureChargeRetryFromEnv();
   const { retargetTimerCallbackSchedules } = await import(
     "@/lib/timers/service"
   );

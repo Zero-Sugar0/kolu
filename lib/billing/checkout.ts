@@ -34,6 +34,14 @@ export function createTestCheckout(input: {
   });
 }
 
+export function createTopUpCheckout(input: {
+  email: string;
+  productId: string;
+  userId: string;
+}): Promise<string> {
+  return createProductCheckout(input);
+}
+
 async function createProductCheckout(input: {
   email: string;
   productId: string | undefined;

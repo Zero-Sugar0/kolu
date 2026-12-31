@@ -43,7 +43,8 @@ No other file needs to change. The selector shows the label, and the gate enforc
 ## Where the code lives
 
 - `lib/billing/credit-rules.ts`: plan credits, tier costs, plan access, period dates. Pure, with tests.
-- `lib/billing/credits.ts`: reads the period counter and adds to it. Server-only.
+- `lib/billing/credits.ts`: reads the period counter, spends the plan pool, then top-up packs. Server-only.
+- `lib/billing/topups.ts` and `CreditTopUp`: prepaid packs, granted by `order.paid` and reduced by `order.refunded`.
 - `lib/db/schema.ts` and migration `0059_chat_credit_period.sql`: the counter table.
 - `lib/workflows/credit-steps.ts`: the per-step check and charge used by durable chat.
 - `lib/workflows/chat-turn.ts`: calls those steps before and after each model step.
@@ -55,7 +56,8 @@ No other file needs to change. The selector shows the label, and the gate enforc
 
 - Spending is kept in one counter row per user per billing period (`ChatCreditPeriod`). Each charge is one upsert into that row, so the table grows with users, not with use.
 - Balances are checked before each step, so two turns running at once can go slightly over the pool. A mission cycle can also go past the pool, because its steps are charged after they run.
-- Top-ups are not built. A user with no credits left waits for the reset.
+- Prepaid credit packs can be bought when `POLAR_TOPUP_PRODUCT_1K`, `POLAR_TOPUP_PRODUCT_3K`, or `POLAR_TOPUP_PRODUCT_10K` is set. The plan pool is spent first, then packs oldest first. A refund removes unused credits from that pack. With those env vars unset, packs stay hidden and order webhooks do not grant credits.
+- A mission paused for credits waits until the reset, and a paid top-up wakes active missions so they can try again.
 
 ## Pricing page
 

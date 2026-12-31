@@ -7,16 +7,15 @@ import { meetingMinutesIdempotencyKey } from "@/lib/billing/charge-keys";
 import { reportOverageMinutes } from "@/lib/billing/overage";
 import { planCode, planFromCode } from "@/lib/billing/plan-code";
 import type { PlanId } from "@/lib/billing/plans";
-import { entitledPlan } from "@/lib/billing/subscription-events";
-import { entitledPlanFor, getSubscription } from "@/lib/billing/subscriptions";
+import { entitledPlanFor } from "@/lib/billing/subscriptions";
 import { db } from "@/lib/db/queries";
 import { usageEvent } from "@/lib/db/schema";
+import { usageCycleFor } from "@/lib/usage/cycle";
 import {
   estimatedCostUsd,
   USAGE_KINDS,
   type UsageKind,
 } from "@/lib/usage/rates";
-import { usageWindowStart } from "@/lib/usage/window";
 
 // Records usage without ever failing the action that caused it. A lost row only
 // understates usage, so it is logged rather than thrown.
@@ -69,23 +68,13 @@ export type UsageSummaryRow = {
   quantity: number;
 };
 
-// Usage since the start of the current month (UTC), or since the current
-// subscription began if that is later, one row per kind. Included amounts and
-// the estimate use this window, so usage from before a subscription does not
-// count against the plan.
+// Usage in the current billing cycle, one row per kind. An active subscription
+// uses Polar's current period. With no subscription the window is the UTC month.
 export async function monthlyUsage(
   userId: string,
   now: Date = new Date()
 ): Promise<UsageSummaryRow[]> {
-  const monthStart = new Date(
-    Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1)
-  );
-  const subscription = await getSubscription(userId);
-  const since = usageWindowStart({
-    monthStart,
-    periodStartsAt: subscription.periodStartsAt ?? null,
-    plan: entitledPlan(subscription.plan, subscription.status),
-  });
+  const cycle = await usageCycleFor(userId, now);
   const rows = await db
     .select({
       cost: sql<number>`coalesce(sum(${usageEvent.costUsd}), 0)::float`,
@@ -93,7 +82,9 @@ export async function monthlyUsage(
       quantity: sql<number>`coalesce(sum(${usageEvent.quantity}), 0)::float`,
     })
     .from(usageEvent)
-    .where(and(eq(usageEvent.userId, userId), gte(usageEvent.createdAt, since)))
+    .where(
+      and(eq(usageEvent.userId, userId), gte(usageEvent.createdAt, cycle.start))
+    )
     .groupBy(usageEvent.kind);
   return summaryRows(rows);
 }
@@ -192,13 +183,22 @@ export async function recordMeetingUsage(input: {
         hours: input.hours,
         userId: input.userId,
       });
+      const { overageCapReached } = await import("@/lib/billing/cap");
+      const skipPolar =
+        split.overageHours > 0 && (await overageCapReached(input.userId))
+          ? 1
+          : 0;
       return {
         hours: input.hours,
         overageMinutes: Math.round(split.overageHours * 60),
         planCode: split.plan ? planCode(split.plan) : 0,
+        skipPolar,
       };
     },
     reportPolar: async (payload) => {
+      if ((payload.skipPolar ?? 0) > 0) {
+        return;
+      }
       const plan = planFromCode(payload.planCode ?? 0);
       await reportOverageMinutes({
         externalId: idempotencyKey,

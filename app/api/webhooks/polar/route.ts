@@ -1,12 +1,18 @@
 import { webhooks } from "@polar-sh/sdk/2026-10";
 import {
+  isTopUpOrderEvent,
+  orderEventSchema,
+} from "@/lib/billing/order-events";
+import {
   isSubscriptionEvent,
   subscriptionEventSchema,
 } from "@/lib/billing/subscription-events";
 import { applySubscriptionEvent } from "@/lib/billing/subscriptions";
+import { grantTopUp, refundTopUp } from "@/lib/billing/topups";
+import { wakeMissionsForCredits } from "@/lib/missions/credit-wake";
 
-// Polar sends subscription changes here. The body is verified against the
-// webhook secret before anything is written.
+// Polar sends subscription changes and one-time orders here. The body is
+// verified against the webhook secret before anything is written.
 export async function POST(request: Request) {
   const secret = process.env.POLAR_WEBHOOK_SECRET;
   if (!secret) {
@@ -36,6 +42,39 @@ export async function POST(request: Request) {
     typeof payload === "object" && payload !== null && "type" in payload
       ? String(payload.type)
       : "";
+
+  if (isTopUpOrderEvent(type)) {
+    const event = orderEventSchema.safeParse(payload);
+    if (!event.success) {
+      return Response.json(
+        { error: "Malformed order event." },
+        { status: 400 }
+      );
+    }
+    const userId = event.data.data.customer?.external_id;
+    const productId = event.data.data.product_id;
+    if (!(userId && productId)) {
+      return new Response(null, { status: 202 });
+    }
+    if (type === "order.paid") {
+      const result = await grantTopUp({
+        polarOrderId: event.data.data.id,
+        productId,
+        userId,
+      });
+      if (result === "granted") {
+        await wakeMissionsForCredits(userId);
+      }
+      return new Response(null, { status: 202 });
+    }
+    await refundTopUp({
+      polarOrderId: event.data.data.id,
+      productId,
+      userId,
+    });
+    return new Response(null, { status: 202 });
+  }
+
   if (!isSubscriptionEvent(type)) {
     return new Response(null, { status: 202 });
   }

@@ -3,11 +3,12 @@ import { redirect } from "next/navigation";
 import { auth } from "@/app/(auth)/auth";
 import { BillingPanel } from "@/components/chat/billing-panel";
 import { ChatCredits } from "@/components/chat/chat-credits";
+import { CreditActions } from "@/components/chat/credit-actions";
+import { OverageCapForm } from "@/components/chat/overage-cap-form";
 import { UsageHeader, UsageSummary } from "@/components/chat/usage-summary";
 import { Button } from "@/components/ui/button";
-import { creditStatus } from "@/lib/billing/credits";
-import { entitledPlanFor } from "@/lib/billing/subscriptions";
-import { monthlyUsage } from "@/lib/usage/usage";
+import { notifyAllowanceAlerts } from "@/lib/billing/allowance-alerts";
+import { usageDashboard } from "@/lib/usage/dashboard";
 
 // One page for usage and billing. The Billing tab is ?tab=billing.
 export default async function Page({
@@ -21,7 +22,10 @@ export default async function Page({
   }
   const { checkout, tab } = await searchParams;
   const onBilling = tab === "billing";
-  const credits = onBilling ? null : await creditStatus(session.user.id);
+  const dashboard = onBilling ? null : await usageDashboard(session.user.id);
+  if (dashboard) {
+    await notifyAllowanceAlerts(session.user.id);
+  }
 
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-4 px-4 py-4 sm:gap-5 sm:py-6">
@@ -29,7 +33,7 @@ export default async function Page({
         description={
           onBilling
             ? "Your plan and payment history."
-            : "Catalog credit is included. Other lines are estimates and are not billed yet."
+            : "Included amounts reset on your billing day. Call, meeting, browser, catalog, and extra-number overage is billed through Polar."
         }
       />
 
@@ -63,29 +67,51 @@ export default async function Page({
 
       {onBilling ? (
         <BillingPanel checkout={checkout} userId={session.user.id} />
-      ) : (
+      ) : dashboard ? (
         <>
           <div className="flex flex-wrap items-center justify-between gap-3">
             <p className="text-muted-foreground text-sm">
-              This month, by action.
+              This billing cycle, by allowance.
             </p>
             <Button asChild size="sm" variant="outline">
               <Link href="/pricing">See pricing</Link>
             </Button>
           </div>
-          {credits?.plan ? (
+          {dashboard.plan ? (
             <ChatCredits
-              left={credits.left}
-              resetsAt={credits.resetsAt}
-              total={credits.total}
+              left={dashboard.credits.left}
+              packs={dashboard.packs}
+              planLeft={dashboard.credits.planLeft}
+              resetsAt={dashboard.credits.resetsAt}
+              timeZone={dashboard.timeZone}
+              topUpLeft={dashboard.credits.topUpLeft}
+              total={dashboard.credits.total}
+            />
+          ) : (
+            <section className="flex flex-col gap-3 rounded-xl border border-border/70 p-4">
+              <h2 className="font-medium text-sm">No active plan</h2>
+              <p className="text-muted-foreground text-sm">
+                Allowances start when you subscribe. There is no Starter credit
+                on an account without a plan.
+              </p>
+              <CreditActions packs={[]} upgradeHref="/pricing" />
+            </section>
+          )}
+          {dashboard.plan ? (
+            <UsageSummary
+              alerts={dashboard.alerts}
+              bars={dashboard.bars}
+              lines={dashboard.lines}
+              overageTotalUsd={dashboard.overageTotalUsd}
+              projections={dashboard.projections}
+              timeZone={dashboard.timeZone}
             />
           ) : null}
-          <UsageSummary
-            plan={await entitledPlanFor(session.user.id)}
-            rows={await monthlyUsage(session.user.id)}
-          />
+          {dashboard.plan ? (
+            <OverageCapForm capCents={dashboard.capCents} />
+          ) : null}
         </>
-      )}
+      ) : null}
     </div>
   );
 }

@@ -4,7 +4,12 @@ import { and, eq } from "drizzle-orm";
 import { db } from "@/lib/db/queries";
 import { billingCharge } from "@/lib/db/schema";
 
-export type BillingChargeKind = "call" | "extra_number" | "meeting";
+export type BillingChargeKind =
+  | "browser"
+  | "call"
+  | "catalog"
+  | "extra_number"
+  | "meeting";
 
 export type BillingChargePayload = Record<string, number>;
 

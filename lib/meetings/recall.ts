@@ -301,6 +301,11 @@ export async function createMeeting(
   if (!isMeetingVoice(options.voiceModel)) {
     throw new Error("Choose a supported Deepgram voice.");
   }
+  const { meetingOverageCapBlock } = await import("@/lib/billing/overage-gate");
+  const capBlock = await meetingOverageCapBlock(userId);
+  if (capBlock) {
+    throw new Error(capBlock);
+  }
   const join = resolveJoinAt(options.joinAt);
   const purpose = normalizeMeetingPurpose(options.purpose);
   const purposeInstructions = normalizeMeetingPurposeInstructions(

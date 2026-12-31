@@ -13,13 +13,11 @@ import { planCode, planFromCode } from "@/lib/billing/plan-code";
 import { entitledPlanFor } from "@/lib/billing/subscriptions";
 import { db } from "@/lib/db/queries";
 import { usageEvent } from "@/lib/db/schema";
+import { usageCycleFor } from "@/lib/usage/cycle";
 import { recordUsageOrThrow } from "@/lib/usage/usage";
 
-function monthStart(now: Date) {
-  return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
-}
-
 async function includedMinutesUsed(userId: string, now: Date) {
+  const cycle = await usageCycleFor(userId, now);
   const [row] = await db
     .select({
       minutes: sql<number>`coalesce(sum(${usageEvent.quantity}), 0)::float`,
@@ -29,16 +27,16 @@ async function includedMinutesUsed(userId: string, now: Date) {
       and(
         eq(usageEvent.userId, userId),
         eq(usageEvent.kind, "voice_minute"),
-        gte(usageEvent.createdAt, monthStart(now))
+        gte(usageEvent.createdAt, cycle.start)
       )
     );
   return Number(row?.minutes ?? 0);
 }
 
 // Counts a finished call. Minutes inside the plan stay included. Minutes past
-// it are recorded at $0.14 each. Until a subscription is stored on the account,
-// the included amount is the Starter credit. Failures are thrown so the bridge
-// or Twilio can retry; the call id is the Polar external_id.
+// it are recorded at $0.14 each. With no active plan the included amount is 0.
+// Failures are thrown so the bridge or Twilio can retry; the call id is the
+// Polar external_id.
 export async function recordCallMinutes(input: {
   callId: string;
   minutes: number;
@@ -59,14 +57,21 @@ export async function recordCallMinutes(input: {
         input.minutes,
         includedCallMinutes(plan)
       );
+      const { overageCapReached } = await import("@/lib/billing/cap");
+      const skipPolar =
+        split.overage > 0 && (await overageCapReached(input.userId)) ? 1 : 0;
       return {
         included: split.included,
         minutes: input.minutes,
         overage: split.overage,
         planCode: plan ? planCode(plan) : 0,
+        skipPolar,
       };
     },
     reportPolar: async (payload) => {
+      if ((payload.skipPolar ?? 0) > 0) {
+        return;
+      }
       await reportOverageMinutes({
         externalId: idempotencyKey,
         meter: "call",

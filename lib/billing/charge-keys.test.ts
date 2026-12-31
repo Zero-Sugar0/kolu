@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
+  browserMinutesIdempotencyKey,
   callMinutesIdempotencyKey,
+  catalogOverageIdempotencyKey,
   extraNumberIdempotencyKey,
   meetingMinutesIdempotencyKey,
   utcBillingPeriod,
@@ -32,6 +34,17 @@ describe("billing idempotency keys", () => {
     assert.equal(
       meetingMinutesIdempotencyKey("meet-1"),
       "yed.meeting_minutes:meet-1"
+    );
+  });
+
+  it("keys browser and catalog Polar events so a retry reuses the same id", () => {
+    assert.equal(
+      browserMinutesIdempotencyKey("user-1", 1_700_000),
+      "yed.browser_minutes:user-1:1700000"
+    );
+    assert.equal(
+      catalogOverageIdempotencyKey("src-1"),
+      "yed.catalog_overage_cents:src-1"
     );
   });
 });

@@ -1,17 +1,18 @@
 import "server-only";
 
+import { randomUUID } from "node:crypto";
 import { and, eq, gte, sql } from "drizzle-orm";
-import { reportOverageCents } from "@/lib/billing/overage";
+import { settleCatalogOverage } from "@/lib/billing/catalog-overage";
 import { entitledPlanFor } from "@/lib/billing/subscriptions";
 import { db } from "@/lib/db/queries";
 import { usageEvent } from "@/lib/db/schema";
+import { usageCycleFor } from "@/lib/usage/cycle";
 import {
   CATALOG_CREDIT_USD,
   catalogCustomerChargeUsd,
   catalogProviderCap,
   forgeCustomerPriceUsd,
 } from "@/lib/usage/rates";
-import { recordUsage } from "@/lib/usage/usage";
 
 // Included catalog credit for Forge and Reach together. It is not a card charge.
 // The agent is never told the wallet balance or how many dollars are left.
@@ -29,6 +30,7 @@ export type CatalogHold = {
   askedProviderUsd: number;
   overage: boolean;
   reservationId: string | null;
+  sourceId?: string;
   userId: string;
 };
 
@@ -49,11 +51,7 @@ export type CatalogCredit<T> =
     }
   | { ok: false; error: string };
 
-function monthStart(now: Date = new Date()) {
-  return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
-}
-
-// Runs one catalog call inside the user's included monthly credit.
+// Runs one catalog call inside the user's included credit for this billing cycle.
 //
 // The call's largest possible price is reserved before it runs, inside a
 // transaction that holds a lock on the user. A call that starts while another is
@@ -149,16 +147,10 @@ export async function settleCatalogHold(
   if (!plan) {
     return 0;
   }
-  await recordUsage({
-    costUsd,
-    kind: "catalog_overage",
-    quantity: 1,
-    userId: hold.userId,
-  });
-  await reportOverageCents({
-    cents: costUsd * 100,
-    meter: "catalog",
+  await settleCatalogOverage({
+    cents: Math.round(costUsd * 100),
     plan,
+    sourceId: hold.sourceId ?? randomUUID(),
     userId: hold.userId,
   });
   return costUsd;
@@ -179,6 +171,7 @@ function reserveCatalogCredit(
     await tx.execute(
       sql`select pg_advisory_xact_lock(hashtext(${`catalog:${userId}`}))`
     );
+    const cycle = await usageCycleFor(userId);
     const [spent] = await tx
       .select({
         total: sql<number>`coalesce(sum(${usageEvent.costUsd}), 0)::float`,
@@ -188,7 +181,7 @@ function reserveCatalogCredit(
         and(
           eq(usageEvent.userId, userId),
           eq(usageEvent.kind, "catalog_call"),
-          gte(usageEvent.createdAt, monthStart())
+          gte(usageEvent.createdAt, cycle.start)
         )
       );
     const remainingUsd = Math.max(0, creditUsd - (spent?.total ?? 0));
@@ -232,6 +225,12 @@ async function runCatalogOverage<T>(
   if (!plan) {
     return { error: CATALOG_CREDIT_USED, ok: false };
   }
+  const { overageCapReached, OVERAGE_CAP_REACHED } = await import(
+    "@/lib/billing/cap"
+  );
+  if (await overageCapReached(userId)) {
+    return { error: OVERAGE_CAP_REACHED, ok: false };
+  }
   const outcome = await run(askedProviderUsd);
   if (outcome.deferSettlement) {
     return {
@@ -240,6 +239,7 @@ async function runCatalogOverage<T>(
         askedProviderUsd,
         overage: true,
         reservationId: null,
+        sourceId: randomUUID(),
         userId,
       },
       ok: true,
@@ -255,15 +255,10 @@ async function runCatalogOverage<T>(
       : 0;
   let usageEventId: string | null = null;
   if (costUsd > 0) {
-    usageEventId = await recordCatalogUsage({
-      costUsd,
-      kind: "catalog_overage",
-      userId,
-    });
-    await reportOverageCents({
-      cents: costUsd * 100,
-      meter: "catalog",
+    usageEventId = await settleCatalogOverage({
+      cents: Math.round(costUsd * 100),
       plan,
+      sourceId: randomUUID(),
       userId,
     });
   }
@@ -274,21 +269,4 @@ async function runCatalogOverage<T>(
     usageEventId,
     value: outcome.value,
   };
-}
-
-async function recordCatalogUsage(input: {
-  costUsd: number;
-  kind: "catalog_call" | "catalog_overage";
-  userId: string;
-}): Promise<string | null> {
-  const [row] = await db
-    .insert(usageEvent)
-    .values({
-      costUsd: input.costUsd,
-      kind: input.kind,
-      quantity: 1,
-      userId: input.userId,
-    })
-    .returning({ id: usageEvent.id });
-  return row?.id ?? null;
 }

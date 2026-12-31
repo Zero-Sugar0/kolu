@@ -74,6 +74,8 @@ export const user = pgTable(
     name: text("name"),
     // Set when the owner finishes or skips onboarding; the setup dialog shows until then.
     onboardedAt: timestamp("onboardedAt", { withTimezone: true }),
+    // Optional cap on overage charges this billing cycle, in cents. Null means no cap.
+    overageSpendCapCents: integer("overageSpendCapCents"),
     password: varchar("password", { length: 64 }),
     // Polar's subscription for this owner, kept in step by the Polar webhook.
     polarSubscriptionId: varchar("polarSubscriptionId", { length: 64 }),
@@ -1607,12 +1609,64 @@ export const chatCreditReservation = pgTable(
       .defaultNow(),
     credits: integer("credits").notNull(),
     periodStart: timestamp("periodStart", { withTimezone: true }).notNull(),
+    // Credits taken from the plan pool. The rest of `credits` came from top-ups.
+    planCredits: integer("planCredits").notNull().default(0),
+    releasedAt: timestamp("releasedAt", { withTimezone: true }),
     stepId: text("stepId").primaryKey().notNull(),
+    topUpCredits: integer("topUpCredits").notNull().default(0),
     userId: uuid("userId")
       .notNull()
       .references(() => user.id, { onDelete: "cascade" }),
   },
   (table) => [index("ChatCreditReservation_userId_idx").on(table.userId)]
+);
+
+// Prepaid chat-credit packs bought through Polar. Spent only after the plan pool.
+export const creditTopUp = pgTable(
+  "CreditTopUp",
+  {
+    credits: integer("credits").notNull(),
+    expiresAt: timestamp("expiresAt", { withTimezone: true }),
+    id: uuid("id").primaryKey().notNull().defaultRandom(),
+    polarOrderId: varchar("polarOrderId", { length: 80 }).notNull(),
+    productId: varchar("productId", { length: 80 }).notNull(),
+    purchasedAt: timestamp("purchasedAt", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    refundedAt: timestamp("refundedAt", { withTimezone: true }),
+    remainingCredits: integer("remainingCredits").notNull(),
+    userId: uuid("userId")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+  },
+  (table) => [
+    uniqueIndex("CreditTopUp_polarOrderId_idx").on(table.polarOrderId),
+    index("CreditTopUp_userId_purchasedAt_idx").on(
+      table.userId,
+      table.purchasedAt
+    ),
+  ]
+);
+
+export type CreditTopUp = InferSelectModel<typeof creditTopUp>;
+
+// Which top-up rows a reservation drew from, so a release can put those credits back.
+export const creditTopUpDebit = pgTable(
+  "CreditTopUpDebit",
+  {
+    credits: integer("credits").notNull(),
+    id: uuid("id").primaryKey().notNull().defaultRandom(),
+    reservationStepId: text("reservationStepId").notNull(),
+    topUpId: uuid("topUpId")
+      .notNull()
+      .references(() => creditTopUp.id, { onDelete: "cascade" }),
+    userId: uuid("userId")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+  },
+  (table) => [
+    index("CreditTopUpDebit_reservationStepId_idx").on(table.reservationStepId),
+  ]
 );
 
 // One-time links sent by email: confirm an address, or reset a password. Only a

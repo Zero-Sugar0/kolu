@@ -1,39 +1,8 @@
 import { SidebarToggle } from "@/components/chat/sidebar-toggle";
-import {
-  includedAppCalls,
-  includedAutomations,
-  type PlanId,
-} from "@/lib/billing/allowances";
-import { formatBrowserTime } from "@/lib/browser/allowance";
-import { formatMeetingTime } from "@/lib/meetings/duration";
-import { CATALOG_CREDIT_USD, type UsageKind } from "@/lib/usage/rates";
-import type { UsageSummaryRow } from "@/lib/usage/usage";
-
-const LABELS: Record<
-  UsageKind,
-  { label: string; unit: string; digits: number }
-> = {
-  app_call: { digits: 0, label: "App calls", unit: "calls" },
-  automation: { digits: 0, label: "Automations", unit: "runs" },
-  browser_minute: { digits: 0, label: "Browser time", unit: "minutes" },
-  browser_overage: {
-    digits: 0,
-    label: "Extra browser minutes",
-    unit: "minutes",
-  },
-  call_overage: { digits: 0, label: "Extra call minutes", unit: "minutes" },
-  catalog_call: { digits: 0, label: "Catalog credit", unit: "calls" },
-  catalog_overage: {
-    digits: 2,
-    label: "Extra Forge and Reach calls",
-    unit: "calls",
-  },
-  chat_message: { digits: 0, label: "Chat messages", unit: "messages" },
-  extra_number: { digits: 2, label: "Extra phone numbers", unit: "numbers" },
-  meeting_hour: { digits: 1, label: "Meeting hours", unit: "hours" },
-  mission_cycle: { digits: 0, label: "Mission cycles", unit: "cycles" },
-  voice_minute: { digits: 0, label: "Call minutes", unit: "minutes" },
-};
+import type { AllowanceAlert } from "@/lib/billing/allowance-alerts";
+import type { OverageLine } from "@/lib/billing/overage-spend";
+import type { AllowanceBar } from "@/lib/usage/dashboard";
+import { formatUsageDate } from "@/lib/usage/format-date";
 
 const usd = (value: number) =>
   new Intl.NumberFormat("en-US", {
@@ -42,37 +11,6 @@ const usd = (value: number) =>
     minimumFractionDigits: 2,
     style: "currency",
   }).format(value);
-
-function shownQuantity(kind: UsageKind, quantity: number, digits: number) {
-  if (kind === "browser_minute") {
-    return formatBrowserTime(quantity);
-  }
-  if (kind === "meeting_hour") {
-    return formatMeetingTime(quantity);
-  }
-  return quantity.toFixed(digits);
-}
-
-// The monthly allowance for a line, when the plan has one.
-function allowanceFor(kind: UsageKind, plan: PlanId | null): number | null {
-  if (kind === "app_call") {
-    return includedAppCalls(plan);
-  }
-  if (kind === "automation") {
-    return includedAutomations(plan);
-  }
-  return null;
-}
-
-// "2026-12" becomes "December 2026".
-export function monthLabel(month: string) {
-  const [year, index] = month.split("-").map(Number);
-  return new Date(Date.UTC(year, index - 1, 1)).toLocaleString("en-US", {
-    month: "long",
-    timeZone: "UTC",
-    year: "numeric",
-  });
-}
 
 export function UsageHeader({ description }: { description: string }) {
   return (
@@ -90,83 +28,120 @@ export function UsageHeader({ description }: { description: string }) {
   );
 }
 
+function barValue(bar: AllowanceBar) {
+  if (bar.unit === "USD") {
+    return `${usd(bar.used)} of ${usd(bar.included)}`;
+  }
+  const digits = bar.unit === "hours" ? 1 : 0;
+  return `${bar.used.toFixed(digits)} of ${bar.included.toLocaleString("en-US")} ${bar.unit}`;
+}
+
 export function UsageSummary({
-  rows,
-  plan = null,
-  now = new Date(),
+  alerts,
+  bars,
+  lines,
+  overageTotalUsd,
+  projections,
+  timeZone,
 }: {
-  rows: UsageSummaryRow[];
-  plan?: PlanId | null;
-  now?: Date;
+  alerts: AllowanceAlert[];
+  bars: AllowanceBar[];
+  lines: OverageLine[];
+  overageTotalUsd: number;
+  projections: { id: string; text: string }[];
+  timeZone: string | null;
 }) {
-  const credit = rows.find((row) => row.kind === "catalog_call");
-  const rest = rows.filter((row) => row.kind !== "catalog_call");
-  const total = rest.reduce((sum, row) => sum + row.estimatedCostUsd, 0);
-  const monthName = now.toLocaleString("en-US", {
-    month: "long",
-    timeZone: "UTC",
-    year: "numeric",
-  });
   return (
-    <section className="flex flex-col gap-3">
-      <p className="text-muted-foreground text-xs">{monthName} (UTC)</p>
-      <div className="grid grid-cols-2 gap-2 sm:gap-3">
-        {credit ? (
-          <div
-            className="col-span-2 flex min-w-0 flex-col gap-1 rounded-lg border border-border/60 p-3"
-            data-testid="usage-catalog_call"
-          >
-            <span className="truncate text-muted-foreground text-xs">
-              Catalog credit
-            </span>
-            <span className="font-semibold text-xl tabular-nums">
-              {usd(credit.estimatedCostUsd)}
-              <span className="ml-1 font-normal text-muted-foreground text-xs">
-                of {usd(CATALOG_CREDIT_USD[plan ?? "starter"])}
-              </span>
-            </span>
-            <span className="text-muted-foreground text-xs">
-              {credit.quantity.toFixed(0)} calls. Included this month. Not a
-              card charge. Forge and Reach share it.
-            </span>
-          </div>
-        ) : null}
-        {rest.map((row) => {
-          const meta = LABELS[row.kind];
-          const timed =
-            row.kind === "browser_minute" || row.kind === "meeting_hour";
+    <section className="flex flex-col gap-4">
+      {alerts.length > 0 ? (
+        <ul className="flex flex-col gap-2">
+          {alerts.map((alert) => (
+            <li
+              className="rounded-lg border border-border/60 bg-muted/40 px-3 py-2 text-sm"
+              key={`${alert.allowance}-${alert.threshold}`}
+            >
+              {alert.label}{" "}
+              {alert.threshold === 100 ? "are used up" : "are at 80%"} this
+              cycle.
+            </li>
+          ))}
+        </ul>
+      ) : null}
+
+      <div className="flex flex-col gap-3">
+        {bars.map((bar) => {
+          const share =
+            bar.included > 0
+              ? Math.min(100, Math.round((bar.used / bar.included) * 100))
+              : 0;
+          const projection = projections.find((item) => item.id === bar.id);
           return (
             <div
-              className="flex min-w-0 flex-col gap-1 rounded-lg border border-border/60 p-3"
-              data-testid={`usage-${row.kind}`}
-              key={row.kind}
+              className="flex flex-col gap-1 rounded-lg border border-border/60 p-3"
+              data-testid={`usage-${bar.id}`}
+              key={bar.id}
             >
-              <span className="truncate text-muted-foreground text-xs">
-                {meta.label}
+              <div className="flex flex-wrap items-baseline justify-between gap-2">
+                <span className="text-sm">{bar.label}</span>
+                <span className="font-semibold text-sm tabular-nums">
+                  {barValue(bar)}
+                </span>
+              </div>
+              <div
+                aria-hidden="true"
+                className="h-2 overflow-hidden rounded-full bg-muted"
+              >
+                <div
+                  className="h-full bg-foreground"
+                  style={{ width: `${share}%` }}
+                />
+              </div>
+              <span className="text-muted-foreground text-xs">
+                Resets {formatUsageDate(bar.resetsAt, timeZone)}
               </span>
-              <span className="font-semibold text-xl tabular-nums">
-                {shownQuantity(row.kind, row.quantity, meta.digits)}
-                {timed ? null : (
-                  <span className="ml-1 font-normal text-muted-foreground text-xs">
-                    {meta.unit}
-                    {allowanceFor(row.kind, plan)
-                      ? ` of ${allowanceFor(row.kind, plan)?.toLocaleString("en-US")}`
-                      : ""}
-                  </span>
-                )}
-              </span>
-              <span className="text-muted-foreground text-xs tabular-nums">
-                {row.kind === "browser_minute"
-                  ? "Debited from the plan's included hours."
-                  : usd(row.estimatedCostUsd)}
-              </span>
+              {projection ? (
+                <span className="text-muted-foreground text-xs">
+                  {projection.text}
+                </span>
+              ) : null}
             </div>
           );
         })}
       </div>
-      <div className="flex items-center justify-between rounded-lg border border-border/60 bg-muted/40 px-3 py-2.5">
-        <span className="text-sm">Estimated total this month</span>
-        <span className="font-semibold tabular-nums">{usd(total)}</span>
+
+      <div className="flex flex-col gap-2 rounded-lg border border-border/60 p-3">
+        <h2 className="font-medium text-sm">Overage this cycle</h2>
+        {lines.length === 0 ? (
+          <p className="text-muted-foreground text-xs">
+            No overage charges this cycle.
+          </p>
+        ) : (
+          <ul className="flex flex-col gap-2">
+            {lines.map((line) => (
+              <li
+                className="flex flex-wrap items-baseline justify-between gap-2 text-sm"
+                key={line.id}
+              >
+                <span>
+                  {line.label}:{" "}
+                  {line.unit === "USD"
+                    ? usd(line.quantity)
+                    : `${line.quantity.toLocaleString("en-US")} ${line.unit}`}{" "}
+                  at {line.rateLabel}
+                </span>
+                <span className="font-semibold tabular-nums">
+                  {usd(line.amountUsd)}
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+        <div className="flex items-center justify-between border-border/60 border-t pt-2">
+          <span className="text-sm">Overage total</span>
+          <span className="font-semibold tabular-nums">
+            {usd(overageTotalUsd)}
+          </span>
+        </div>
       </div>
     </section>
   );

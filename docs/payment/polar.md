@@ -22,6 +22,7 @@ Set these per environment in Vercel. Do not copy values into this file.
 - `POLAR_ENVIRONMENT`: `sandbox` on Preview, unset on Production.
 - `POLAR_PRODUCT_STARTER_ID`, `POLAR_PRODUCT_GROWTH_ID`, `POLAR_PRODUCT_BUSINESS_ID`: the three plan products in that environment.
 - `POLAR_PRODUCT_TEST_ID`: optional temporary $1 test plan. When set, a Test plan card appears on the pricing page. Remove it after testing.
+- `POLAR_TOPUP_PRODUCT_1K`, `POLAR_TOPUP_PRODUCT_3K`, `POLAR_TOPUP_PRODUCT_10K`: optional one-time products for 1,000, 3,000, and 10,000 chat credits. Leave them unset to keep top-ups hidden.
 - `POLAR_WEBHOOK_SECRET`: secret of the webhook endpoint for that environment.
 
 ## Products and meters
@@ -34,12 +35,12 @@ Set these per environment in Vercel. Do not copy values into this file.
 ## Webhook
 
 - Endpoint: `https://<deployment>/api/webhooks/polar`. Production is `https://kolu-sandy.vercel.app/api/webhooks/polar` until the Yed domain is connected, then it moves to the new domain.
-- Subscribe to all events, or at least every `subscription.*` event.
+- Subscribe to all events, or at least every `subscription.*` event plus `order.paid` and `order.refunded` when credit packs are enabled.
 - The route verifies each request with `POLAR_WEBHOOK_SECRET`. A bad signature returns 403. A valid request returns 202, including events we do not use.
 - Only `subscription.*` events change the plan (`lib/billing/subscription-events.ts`). Events older than the last one applied are ignored, so retries cannot roll a plan back.
 - Stored on the owner: plan, status, Polar subscription ID, the current billing period (start and end) and cancel-at-period-end.
 - Access is kept only while the status is `active`. There are no trials, so a `trialing` status grants nothing. Any other status removes plan access.
-- Chat credits reset on the billing period. Polar's `current_period_start` and `current_period_end` are used as they are, so a subscriber who starts on the 20th is billed and reset on the 20th.
+- Chat credits, call minutes, meeting hours, browser hours, catalog credit, app calls, and automations all reset on the billing period. Polar's `current_period_start` and `current_period_end` are used as they are, so a subscriber who starts on the 20th is billed and reset on the 20th. A mid-month subscriber does not get a second allowance when the UTC month rolls over.
 
 **Preview deployments must be reachable by Polar.** If Vercel Deployment Protection is on for the preview, Polar gets a 401 and nothing is stored. Allow it in Vercel, or point the sandbox webhook at an address that is not protected.
 
@@ -66,8 +67,14 @@ Each of those Polar events carries a stable `external_id`:
 - extra numbers: `yed.extra_number_cents:{userId}:{YYYY-MM}` for the UTC month
 - calls: `yed.call_minutes:{callId}`
 - meetings: `yed.meeting_minutes:{meetingId}`
+- browser: `yed.browser_minutes:{userId}:{minuteBucket}`
+- catalog: `yed.catalog_overage_cents:{sourceId}`
 
-Only owners with an active plan are billed. Browser and catalog reports still log a Polar failure and leave the usage row in the app. Call minutes, meeting hours, and extra-number charges take a `BillingCharge` row first, send Polar `external_id` as the idempotency key, and throw if Polar or the usage write fails. The webhook or QStash job then retries the same key. Polar skips a duplicate `external_id`, so a retry cannot bill twice.
+Only owners with an active plan are billed. Call minutes, meeting hours, browser minutes, catalog overage, and extra-number charges take a `BillingCharge` row first, send Polar `external_id` as the idempotency key, and throw if Polar or the usage write fails. The webhook or the QStash sweep at `/api/billing/charges/retry` then retries the same key. That sweep runs at minute 0 of each hour, with the other hourly ticks. When no charge is waiting, it returns after one lookup. Polar skips a duplicate `external_id`, so a retry cannot bill twice.
+
+Allowances use one window: the Polar current period, or the UTC month when there is no subscription. Extra-number charges keep the UTC-month `external_id` (`yed.extra_number_cents:{userId}:{YYYY-MM}`) so a cycle change cannot bill the same month twice.
+
+Browser events use `yed.browser_minutes:{userId}:{minuteBucket}`. Catalog events use `yed.catalog_overage_cents:{sourceId}`.
 
 ## Testing
 

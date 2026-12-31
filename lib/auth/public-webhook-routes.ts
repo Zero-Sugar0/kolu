@@ -19,6 +19,7 @@ export const PUBLIC_WEBHOOK_ROUTES = [
   "/api/agent/daily-check",
   "/api/missions/watchdog",
   "/api/voice/numbers/billing",
+  "/api/billing/charges/retry",
   "/api/agent/autopilot",
   "/api/webhooks/whatsapp",
   "/api/webhooks/slack",

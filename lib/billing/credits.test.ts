@@ -7,7 +7,16 @@ import {
   reserveCredits,
 } from "@/lib/billing/credits";
 import { db } from "@/lib/db/queries";
-import { chatCreditPeriod, chatCreditReservation, user } from "@/lib/db/schema";
+import {
+  chat,
+  chatCreditPeriod,
+  chatCreditReservation,
+  creditTopUp,
+  creditTopUpDebit,
+  message,
+  ownerNotice,
+  user,
+} from "@/lib/db/schema";
 
 // Reservation checks against a real database (POSTGRES_URL). They skip without one.
 const hasDatabase = Boolean(process.env.POSTGRES_URL);
@@ -51,11 +60,29 @@ async function insertUser(run: () => Promise<{ id: string }[]>) {
 
 async function removeUsers(userIds: string[]) {
   await db
+    .delete(creditTopUpDebit)
+    .where(inArray(creditTopUpDebit.userId, userIds));
+  await db.delete(creditTopUp).where(inArray(creditTopUp.userId, userIds));
+  await db
     .delete(chatCreditReservation)
     .where(inArray(chatCreditReservation.userId, userIds));
   await db
     .delete(chatCreditPeriod)
     .where(inArray(chatCreditPeriod.userId, userIds));
+  await db.delete(ownerNotice).where(inArray(ownerNotice.userId, userIds));
+  const chats = await db
+    .select({ id: chat.id })
+    .from(chat)
+    .where(inArray(chat.userId, userIds));
+  if (chats.length > 0) {
+    await db.delete(message).where(
+      inArray(
+        message.chatId,
+        chats.map((row) => row.id)
+      )
+    );
+    await db.delete(chat).where(inArray(chat.userId, userIds));
+  }
   await db.delete(user).where(inArray(user.id, userIds));
 }
 
@@ -139,5 +166,28 @@ describe("chat credit reservations", { skip: !hasDatabase }, () => {
     assert.equal(first.ok, true);
     assert.equal(second.ok, true);
     assert.equal((await creditStatus(userId)).used, 7);
+  });
+
+  it("spends the plan pool before older top-up credits", async () => {
+    const userId = await makeUser("starter");
+    userIds.push(userId);
+    await db.insert(creditTopUp).values({
+      credits: 100,
+      polarOrderId: `order-${userId}`,
+      productId: "prod_topup",
+      remainingCredits: 100,
+      userId,
+    });
+    const reserved = await reserveCredits({ credits: 1500, userId });
+    assert.equal(reserved.ok, true);
+    const afterPlan = await creditStatus(userId);
+    assert.equal(afterPlan.used, 1500);
+    assert.equal(afterPlan.topUpLeft, 100);
+
+    const fromTopUp = await reserveCredits({ credits: 40, userId });
+    assert.equal(fromTopUp.ok, true);
+    const afterTopUp = await creditStatus(userId);
+    assert.equal(afterTopUp.topUpLeft, 60);
+    assert.equal(afterTopUp.left, 60);
   });
 });
