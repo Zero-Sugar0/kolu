@@ -108,6 +108,33 @@ export function slotInstant(now: Date, timeZone: string, time: string): Date {
   return new Date(wallClock - zoneOffsetMs(new Date(once), timeZone));
 }
 
+// The latest check-in slot that is due now, or null when none is due.
+export function latestDueSlot(input: {
+  days: readonly number[];
+  now: Date;
+  timeZone: string;
+  times: readonly string[];
+}): Date | null {
+  if (input.times.length === 0) {
+    return null;
+  }
+  if (!input.days.includes(localParts(input.now, input.timeZone).weekday)) {
+    return null;
+  }
+  const nowMs = input.now.getTime();
+  const passed = input.times
+    .map((time) => slotInstant(input.now, input.timeZone, time).getTime())
+    .filter((slot) => slot <= nowMs);
+  if (passed.length === 0) {
+    return null;
+  }
+  const latest = Math.max(...passed);
+  if (nowMs - latest > SLOT_GRACE_MS) {
+    return null;
+  }
+  return new Date(latest);
+}
+
 export function isCheckInDue(input: {
   days: readonly number[];
   lastCheckInAt: Date | null;
@@ -115,22 +142,9 @@ export function isCheckInDue(input: {
   timeZone: string;
   times: readonly string[];
 }): boolean {
-  if (input.times.length === 0) {
+  const slot = latestDueSlot(input);
+  if (!slot) {
     return false;
   }
-  if (!input.days.includes(localParts(input.now, input.timeZone).weekday)) {
-    return false;
-  }
-  const nowMs = input.now.getTime();
-  const passed = input.times
-    .map((time) => slotInstant(input.now, input.timeZone, time).getTime())
-    .filter((slot) => slot <= nowMs);
-  if (passed.length === 0) {
-    return false;
-  }
-  const latest = Math.max(...passed);
-  if (nowMs - latest > SLOT_GRACE_MS) {
-    return false;
-  }
-  return !input.lastCheckInAt || input.lastCheckInAt.getTime() < latest;
+  return !input.lastCheckInAt || input.lastCheckInAt.getTime() < slot.getTime();
 }

@@ -57,6 +57,7 @@ import {
   decideApproval,
   expireApproval,
 } from "@/lib/missions/store";
+import { commitmentWindowNoticeKey } from "@/lib/owner/notice-rules";
 import { notifyOwnerNow } from "@/lib/owner/notify";
 import { MAX_DELAY_SECONDS, scheduleTimer } from "@/lib/timers/service";
 
@@ -273,11 +274,22 @@ async function batchOwnerReminders(userId: string, now: Date): Promise<string> {
     return "Owner reminder already sent for this window.";
   }
   const delivery = await notifyOwnerNow({
+    dedupeKey: commitmentWindowNoticeKey(now),
     text: ownerReminderText(
       due.map((row) => ({ description: row.description, dueAt: row.dueAt }))
     ),
     userId,
   });
+  if (delivery.duplicate) {
+    for (const row of due) {
+      // biome-ignore lint/performance/noAwaitInLoops: each reminded commitment records the window
+      await db
+        .update(interactionCommitment)
+        .set({ lastChasedAt: now, updatedAt: now })
+        .where(eq(interactionCommitment.id, row.id));
+    }
+    return "Owner reminder already sent for this window.";
+  }
   if (delivery.limited || delivery.delivered === "none") {
     throw new Error("Owner reminder was deferred by the notice limit.");
   }

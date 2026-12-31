@@ -52,7 +52,7 @@ pnpm exec tsx --conditions=react-server scripts/schedule-daily-check.ts
 pnpm exec tsx --conditions=react-server scripts/schedule-mission-watchdog.ts
 ```
 
-Both scripts are idempotent: they report the existing schedule id if it is already there.
+Both scripts are idempotent: they report the existing schedule id if it is already there. Startup uses the same reconcile path. Each tick is stored under a stable QStash schedule id derived from its path, and any extra schedule for that path is deleted. After this change deploys, the next production boot (or a re-run of the scripts above) replaces leftover random-id schedules. If two copies of the same tick are still listed in the QStash console, delete the extras and leave one schedule per path.
 
 ## Webhooks
 

@@ -10,6 +10,8 @@ describe("daily check tool surface", () => {
     );
     assert.equal(source.includes("externalAgentTools"), false);
     assert.match(source, /tools: await dailyCheckTools/);
+    assert.match(source, /lt\(column, slot\)/);
+    assert.match(source, /checkInNoticeKey/);
   });
 
   it("logs a truncated pass failure with code and cause", () => {

@@ -2,7 +2,8 @@ import { repairInvalidToolInput } from "@/lib/ai/tool-repair";
 import "server-only";
 
 import { generateText, stepCountIs, type ToolSet } from "ai";
-import { and, eq, isNull } from "drizzle-orm";
+import { and, eq, isNull, lt, or } from "drizzle-orm";
+import { latestDueSlot } from "@/lib/agent-runs/check-in-slots";
 import {
   DAILY_CHECK_TOOL_NAMES,
   isDailyCheckTool,
@@ -42,6 +43,7 @@ import {
   listPendingApprovals,
   listRecentDecidedApprovals,
 } from "@/lib/missions/store";
+import { checkInNoticeKey, weeklyNoticeKey } from "@/lib/owner/notice-rules";
 import { notifyOwnerNow } from "@/lib/owner/notify";
 import { loadSurfacedAt, markSurfaced } from "@/lib/owner/surfaced";
 import {
@@ -75,14 +77,15 @@ How to work:
 // The review tools, and nothing else. A name outside the allowlist is refused.
 export async function dailyCheckTools(
   userId: string,
-  timeZone: string
+  timeZone: string,
+  noticeKey?: string
 ): Promise<ToolSet> {
   const business = createBusinessTools(userId, timeZone);
   const calendar = createCalendarTools(userId, { timeZone });
   const memory = createMemoryFileTools(userId);
   const knowledge = createKnowledgeTools(userId);
   const approvals = createApprovalTools(userId);
-  const notify = createOwnerNotifyTools(userId);
+  const notify = createOwnerNotifyTools(userId, { dedupeKey: noticeKey });
   const tools = {
     approvalRequest: approvals.approvalRequest,
     calendarList: calendar.calendarList,
@@ -141,20 +144,35 @@ async function claimPass(
 ): Promise<{ ok: false } | { ok: true; previous: Date | null }> {
   const { column, set } = PASSES[pass];
   const [existing] = await db
-    .select({ at: column })
+    .select({
+      at: column,
+      checkInDays: user.checkInDays,
+      checkInTimes: user.checkInTimes,
+      timeZone: user.timeZone,
+    })
     .from(user)
     .where(eq(user.id, userId))
     .limit(1);
   if (!existing) {
     return { ok: false };
   }
+  // Compare against the value we just read, and when a slot is due also
+  // require lastCheckInAt to still sit before that slot. A second overlapping
+  // tick that re-reads the timestamp written by the first claim then loses.
+  const slot = latestDueSlot({
+    days: existing.checkInDays,
+    now,
+    times: existing.checkInTimes,
+    timeZone: existing.timeZone || "UTC",
+  });
   const claimed = await db
     .update(user)
     .set(set(now))
     .where(
       and(
         eq(user.id, userId),
-        existing.at ? eq(column, existing.at) : isNull(column)
+        existing.at ? eq(column, existing.at) : isNull(column),
+        slot ? or(isNull(column), lt(column, slot)) : undefined
       )
     )
     .returning({ id: user.id });
@@ -247,6 +265,7 @@ async function weeklySummary(userId: string, now: Date, timeZone: string) {
         ? `up from ${previous} the week before`
         : `down from ${previous} the week before`;
   await notifyOwnerNow({
+    dedupeKey: weeklyNoticeKey(weekKey(now)),
     text: `Week in review: ${current} calls, ${trend}. ${open} open tasks. ${pending.length} approvals waiting for you.`,
     userId,
   });
@@ -302,11 +321,21 @@ async function reviewOwner(userId: string, now: Date, label: string) {
   }
 
   const [row] = await db
-    .select({ timeZone: user.timeZone })
+    .select({
+      checkInDays: user.checkInDays,
+      checkInTimes: user.checkInTimes,
+      timeZone: user.timeZone,
+    })
     .from(user)
     .where(eq(user.id, userId))
     .limit(1);
   const timeZone = row?.timeZone || "UTC";
+  const slot = latestDueSlot({
+    days: row?.checkInDays ?? [],
+    now,
+    times: row?.checkInTimes ?? [],
+    timeZone,
+  });
   await ensureDefaultMemoryFiles(userId);
   const recentDecisions = describeRecentApprovalDecisions(
     await listRecentDecidedApprovals(userId)
@@ -359,7 +388,11 @@ async function reviewOwner(userId: string, now: Date, label: string) {
     prompt: `${label}. ${hasWork ? "Items to review" : "Nothing new to review. Check the connected apps for anything the owner should know about"}:\n${lines.join("\n")}`,
     repairToolCall: repairInvalidToolInput,
     stopWhen: [stepCountIs(DAILY_CHECK_MAX_STEPS), stallStopWhen()],
-    tools: await dailyCheckTools(userId, timeZone),
+    tools: await dailyCheckTools(
+      userId,
+      timeZone,
+      slot ? checkInNoticeKey(slot) : undefined
+    ),
   });
   const text = capHandoffNote({
     inspection: inspectLoop({
