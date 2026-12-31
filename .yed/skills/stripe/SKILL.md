@@ -72,8 +72,7 @@ Pair **Stripe** naturally with adjacent business systems: QuickBooks/Xero (sync 
 
 ## References
 
-Load these when the job needs more than the summary above. Read `actions.md` before the first write to this app in a task.
+Load the `composio-apps` skill for the discovery workflow: search, schema, then execute. Then read these when the job needs a worked example.
 
-- `references/actions.md`: the exact actions, what each is for, which are gated, and the traps.
-- `references/scenarios.md`: real cases worked end to end, from request to finished action.
-- `references/handoffs.md`: how this app connects to yed's own tools (reminders, tasks, notices, approvals).
+- `references/scenarios.md`: short examples the agent can copy, with steps by intent.
+- `references/handoffs.md`: when to use this app versus yed's tools, plus the approval pointer.

@@ -1,7 +1,7 @@
 ---
 name: google-calendar
 description: "Operate Google Calendar to execute calendar scheduling, availability checks, event creation, updates, and RSVP management. Use this skill whenever a task involves Google Calendar or asks YED to organize documents, pull info from workspace files, update trackers, or prepare meeting notes—even if the user only describes the business outcome rather than naming Google Calendar explicitly."
-tools: google-calendar
+tools: google-calendar, googlecalendar
 ---
 
 # Google Calendar — YED Operator Skill
@@ -71,8 +71,7 @@ Pair **Google Calendar** naturally with adjacent business systems: Gmail (coordi
 
 ## References
 
-Load these when the job needs more than the summary above. Read `actions.md` before the first write to this app in a task.
+Load the `composio-apps` skill for the discovery workflow: search, schema, then execute. Then read these when the job needs a worked example.
 
-- `references/actions.md`: the exact actions, what each is for, which are gated, and the traps.
-- `references/scenarios.md`: real cases worked end to end, from request to finished action.
-- `references/handoffs.md`: how this app connects to yed's own tools (reminders, tasks, notices, approvals).
+- `references/scenarios.md`: short examples the agent can copy, with steps by intent.
+- `references/handoffs.md`: when to use this app versus yed's tools, plus the approval pointer.

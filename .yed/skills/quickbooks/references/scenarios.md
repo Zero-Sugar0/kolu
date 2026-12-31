@@ -1,43 +1,36 @@
-# QuickBooks scenarios
+# QuickBooks examples
 
-QuickBooks is where the money is recorded. These cases show the reads that come first and the approval that comes before any entry.
+Find each QuickBooks action with the composio-apps discovery workflow. Search by job, such as "list overdue QuickBooks invoices" or "read a QuickBooks invoice". QuickBooks is the book of record.
 
-## 1. Who owes us money this week?
+## Owner asks: chase unpaid invoices over 30 days
 
-1. `QUICKBOOKS_GET_AGED_RECEIVABLES_REPORT` for today.
-2. Split by age: current, 30 days, 60 days, 90 plus.
-3. For the top three by amount, check the last payment with `QUICKBOOKS_QUERY_PAYMENTS`.
-4. Hand the list to the invoice-chase flow. Drafts go to Gmail for approval; nothing is sent from here without it.
+1. Search for "aged receivables report" or "list overdue QuickBooks invoices".
+2. Check the schema, then run the read. Split by age: current, 30, 60, 90 plus.
+3. For the largest balances, check the last payment so you do not chase a paid invoice.
+4. Draft reminder emails. Sends follow the approval mode.
+5. Set `timerSet` for the next chase, and `createTask` for the largest overdue invoice.
 
-## 2. Create an invoice for a finished job
+## Owner asks: invoice a finished job
 
-1. `QUICKBOOKS_QUERY_CUSTOMERS` for the customer. If none, `QUICKBOOKS_CREATE_CUSTOMER` after approval.
-2. `QUICKBOOKS_QUERY_ITEMS` for the service and the parts, so line items use the right items and prices.
-3. Show the owner the draft lines and the total. On approval, `QUICKBOOKS_CREATE_INVOICE`.
-4. `QUICKBOOKS_SEND_INVOICE` only if the owner asked for the invoice to go out now.
+1. Search the customer. Create the customer only after approval if none exists.
+2. Search items so lines use the right services and prices.
+3. Show the draft lines and total. Create the invoice after approval.
+4. Send the invoice only if the owner asked and the approval mode allows it.
 
-## 3. A customer paid by cheque
+## A customer paid by cheque
 
-1. `QUICKBOOKS_QUERY_INVOICES` for the customer's open invoices.
-2. Match the amount to the invoice. If two invoices could match, ask the owner which.
-3. On approval, `QUICKBOOKS_CREATE_PAYMENT` applied to that invoice. Read the balance afterwards.
+Find the customer's open invoices, match the amount, and ask if two invoices could match. Record the payment after approval, then re-read the balance.
 
-## 4. A supplier bill arrives
+## Customer disputes an invoice
 
-1. Query for the vendor's bills to check the invoice number is not already in.
-2. `QUICKBOOKS_CREATE_BILL` after the owner approves the amount and the account.
-3. Paying the bill is a separate decision and is handled by the payment flow, not here.
+Read the invoice and the job record. If it is wrong, void and recreate, or issue a credit memo, after approval. Tell the owner what changed before anything is sent.
 
-## 5. Customer disputes an invoice
+## Owner asks: why did profit fall?
 
-1. `QUICKBOOKS_READ_INVOICE` for the lines and the dates.
-2. Check the job record in the CRM or the calendar to see what was agreed.
-3. If the invoice is wrong: void it with `QUICKBOOKS_VOID_INVOICE` and create a corrected one, both after approval. If the customer owes less, use `QUICKBOOKS_CREATE_CREDIT_MEMO`.
-4. Tell the owner what changed in the books before anything is sent.
+Read this month's and last month's P&L, then the ledger detail for the lines that moved. Report the cause with the transactions.
 
-## 6. Explain why profit fell
+## Gotchas
 
-1. `QUICKBOOKS_GET_PROFIT_AND_LOSS_REPORT` for this month and last.
-2. Find the lines that moved the most.
-3. `QUICKBOOKS_GET_GENERAL_LEDGER_REPORT` for those accounts to see the transactions behind the change.
-4. Report the cause in plain words, with the transactions that show it.
+- Confirm cash versus accrual before quoting a report.
+- Query for the vendor and invoice number before entering a bill.
+- Writes after the accountant's close need the accountant's say-so.

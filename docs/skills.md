@@ -36,7 +36,7 @@ Parser rules ([`lib/skills/parse.ts`](../lib/skills/parse.ts), [`lib/skills/buil
 - Resource paths must stay inside the skill's own folders.
 - Skill names may start with a digit, so packs such as `1password` load.
 
-The catalog currently holds 412 skills, including the new `business-operations` skill with three playbook references, the loadable `composio-apps` guide for Composio app tools, and the three reference files (actions, scenarios, handoffs) added to the ten core app skills (Gmail, Google Calendar, Notion, Stripe, HubSpot, Slack, Outlook, Google Sheets, QuickBooks, Asana): the original 205 plus 200 from the batch-2 pack, plus the always-on `memory` skill and the loadable Workbook skills `tasks-and-plans`, `calendar-and-reminders`, `knowledge-base`, and `follow-ups`. There were no folder-name overlaps. `yed-core` and `memory` are always loaded. The Workbook skills stay loadable so every prompt does not carry them.
+The catalog currently holds 412 skills, including the new `business-operations` skill with three playbook references, the loadable `composio-apps` guide for discovering Composio actions at runtime, and the example and handoff references on the ten core app skills (Gmail, Google Calendar, Notion, Stripe, HubSpot, Slack, Outlook, Google Sheets, QuickBooks, Asana): the original 205 plus 200 from the batch-2 pack, plus the always-on `memory` skill and the loadable Workbook skills `tasks-and-plans`, `calendar-and-reminders`, `knowledge-base`, and `follow-ups`. There were no folder-name overlaps. `yed-core` and `memory` are always loaded. The Workbook skills stay loadable so every prompt does not carry them.
 
 When decisions are on, Jev may also pre-load one skill body into the instructions. See [decisions.md](decisions.md).
 
