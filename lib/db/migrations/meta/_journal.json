@@ -666,6 +666,13 @@
       "when": 1798747483975,
       "tag": "0094_vengeful_rogue",
       "breakpoints": true
+    },
+    {
+      "idx": 95,
+      "version": "7",
+      "when": 1798748200839,
+      "tag": "0095_clean_prodigy",
+      "breakpoints": true
     }
   ]
 }
