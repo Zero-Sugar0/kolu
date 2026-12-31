@@ -2486,3 +2486,38 @@ export const forgeCall = pgTable(
 );
 
 export type ForgeCall = InferSelectModel<typeof forgeCall>;
+
+// Durable claim for a Polar usage event. The unique source and idempotency key
+// are taken before usage is written or Polar is called, so a webhook or QStash
+// retry can finish a partial charge without sending a second Polar event.
+export const billingCharge = pgTable(
+  "BillingCharge",
+  {
+    createdAt: timestamp("createdAt", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    id: uuid("id").primaryKey().notNull().defaultRandom(),
+    idempotencyKey: varchar("idempotencyKey", { length: 200 }).notNull(),
+    kind: varchar("kind", { length: 40 }).notNull(),
+    payload: jsonb("payload").$type<Record<string, number> | null>(),
+    polarReported: boolean("polarReported").notNull().default(false),
+    sourceId: varchar("sourceId", { length: 80 }).notNull(),
+    updatedAt: timestamp("updatedAt", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    usageRecorded: boolean("usageRecorded").notNull().default(false),
+    userId: uuid("userId")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+  },
+  (table) => [
+    uniqueIndex("BillingCharge_idempotencyKey_idx").on(table.idempotencyKey),
+    uniqueIndex("BillingCharge_userId_kind_sourceId_idx").on(
+      table.userId,
+      table.kind,
+      table.sourceId
+    ),
+  ]
+);
+
+export type BillingCharge = InferSelectModel<typeof billingCharge>;
