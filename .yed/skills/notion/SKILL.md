@@ -69,3 +69,10 @@ Keep handoffs structured so downstream steps and busy leaders scan them in secon
 ## Cross-Tool Chaining
 
 Pair **Notion** naturally with adjacent business systems: Slack (share page summaries), Linear/Jira (escalate technical action items), Google Drive (link heavy PDFs/spreadsheets).
+
+## References
+
+Load the `composio-apps` skill for the discovery workflow: search, schema, then execute. Then read these when the job needs a worked example.
+
+- `references/scenarios.md`: short examples the agent can copy, with steps by intent.
+- `references/handoffs.md`: when to use this app versus yed's tools, plus the approval pointer.
