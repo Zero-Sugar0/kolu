@@ -506,6 +506,18 @@ export const SKILLS: GeneratedSkill[] = [
   },
   {
     "always": false,
+    "description": "How to run a small business end to end on yed: the daily operating loop, approval rules, follow-through after calls and meetings, and which playbook fits the business type (field service and trades, dental or healthcare practice, B2B agency). Load when asked to run, set up or plan operations for a business, or when unsure how a business day should flow.",
+    "name": "business-operations",
+    "resources": [
+      "references/playbook-agency.md",
+      "references/playbook-dental-practice.md",
+      "references/playbook-field-service.md",
+      "references/tool-map.md"
+    ],
+    "tools": []
+  },
+  {
+    "always": false,
     "description": "\"Operate Cal to execute open-source scheduling, event types, slots, bookings, and routing. Use this skill whenever a task involves Cal or asks YED to find open slots, manage bookings, process form submissions, or track e-signature contracts—even if the user only describes the business outcome rather than naming Cal explicitly.\"",
     "name": "cal",
     "resources": [
