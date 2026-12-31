@@ -12,6 +12,8 @@ import {
   loopIsComplete,
   matchExternalContact,
   nextBusinessInstant,
+  ownerReminderSentInWindow,
+  ownerReminderWindow,
   ownerTimeZone,
 } from "@/lib/followups/chase-rules";
 
@@ -144,6 +146,20 @@ describe("chase rules", () => {
   it("waits the second-chase cadence before escalation", () => {
     assert.equal(escalationDelayDays("standard"), 3);
     assert.equal(escalationDelayDays("relaxed"), 5);
+  });
+
+  it("treats owner reminders in the same UTC hour as already sent", () => {
+    const now = new Date("2026-12-31T10:15:00.000Z");
+    assert.equal(ownerReminderWindow(now), "2026-12-31T10");
+    assert.equal(ownerReminderSentInWindow(null, now), false);
+    assert.equal(
+      ownerReminderSentInWindow(new Date("2026-12-31T10:01:00.000Z"), now),
+      true
+    );
+    assert.equal(
+      ownerReminderSentInWindow(new Date("2026-12-31T09:59:00.000Z"), now),
+      false
+    );
   });
 
   it("closes the loop only when escalations are acknowledged", () => {
