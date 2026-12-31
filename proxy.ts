@@ -1,6 +1,7 @@
 import { type NextRequest, NextResponse } from "next/server";
 import { getToken } from "next-auth/jwt";
 import {
+  isPublicHoldMusic,
   isPublicWebhookRoute,
   shouldBootstrapGuest,
 } from "./lib/auth/public-webhook-routes";
@@ -26,6 +27,10 @@ export async function proxy(request: NextRequest) {
     ? pathname.slice(basePath.length) || "/"
     : pathname;
   if (isPublicWebhookRoute(routePath)) {
+    return NextResponse.next();
+  }
+  // Twilio Play fetches the queue hold track with no browser session.
+  if (isPublicHoldMusic(routePath)) {
     return NextResponse.next();
   }
   // The voice bridge calls these from Railway with no browser session. Each
