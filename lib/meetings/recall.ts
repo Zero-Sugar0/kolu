@@ -58,7 +58,7 @@ import {
 import { recordMeetingUsage } from "@/lib/usage/usage";
 import {
   callToolDefinitions,
-  unsafeParameterKeywords,
+  // unsafeParameterKeywords,
 } from "@/lib/voice/call-tool-schema";
 import { thinkProviderConfig } from "@/lib/voice/think-provider";
 
@@ -353,26 +353,28 @@ export async function createMeeting(
     method: "POST",
   });
   const vercelHost = process.env.VERCEL_PROJECT_PRODUCTION_URL?.trim() || null;
-  console.info("[meetings] created Recall bot", {
-    botId: bot.id,
-    functionCount: tools.functions.length,
-    meetingId: id,
-    model: tools.think.model,
-    promptChars: tools.prompt.length,
-    provider: tools.think.provider,
-    publicApiBaseUrl: publicUrl,
-    realtimeWebhookUrl: `${publicUrl}/api/webhooks/recall`,
-    speakVersion: "v2",
-    toolHost: publicUrl,
-    unsafeSchemaKeywords: [
-      ...new Set(
-        tools.functions.flatMap((fn) => unsafeParameterKeywords(fn.parameters))
-      ),
-    ],
-    vercelProductionHost: vercelHost,
-    voice: options.voiceModel,
-    workerBaseUrl: process.env.QSTASH_WORKER_BASE_URL?.trim() || null,
-  });
+  // Debug log kept for later. This dumped bot, host, and tool-schema details
+  // every time a Recall bot was created.
+  // console.info("[meetings] created Recall bot", {
+  //   botId: bot.id,
+  //   functionCount: tools.functions.length,
+  //   meetingId: id,
+  //   model: tools.think.model,
+  //   promptChars: tools.prompt.length,
+  //   provider: tools.think.provider,
+  //   publicApiBaseUrl: publicUrl,
+  //   realtimeWebhookUrl: `${publicUrl}/api/webhooks/recall`,
+  //   speakVersion: "v2",
+  //   toolHost: publicUrl,
+  //   unsafeSchemaKeywords: [
+  //     ...new Set(
+  //       tools.functions.flatMap((fn) => unsafeParameterKeywords(fn.parameters))
+  //     ),
+  //   ],
+  //   vercelProductionHost: vercelHost,
+  //   voice: options.voiceModel,
+  //   workerBaseUrl: process.env.QSTASH_WORKER_BASE_URL?.trim() || null,
+  // });
   if (
     vercelHost &&
     new URL(publicUrl).hostname !== vercelHost.replace(/^https?:\/\//, "")
@@ -605,9 +607,12 @@ async function recordVoiceAgentLog(event: RecallEvent): Promise<void> {
   };
   if (entry.level === "error" || entry.level === "warning") {
     console.error("[meetings] voice agent event", payload);
-  } else {
-    console.info("[meetings] voice agent event", payload);
   }
+  // Debug log kept for later. Info-level bot.log / bot.output_log lines
+  // can include Deepgram messages from the live meeting.
+  // else {
+  //   console.info("[meetings] voice agent event", payload);
+  // }
   if (
     !entry.botId ||
     (entry.event !== "bot.log" && entry.event !== "bot.output_log") ||
@@ -781,12 +786,14 @@ export async function processRecallEvent(
         updatedAt: now,
       })
       .where(eq(meeting.id, item.id));
-    console.info("[recall] stored transcript line", {
-      chars: text.length,
-      meetingId: item.id,
-      speaker: utterance.speaker,
-      webhookId,
-    });
+    // Debug log kept for later. This fired for every live transcript line and
+    // included the speaker name.
+    // console.info("[recall] stored transcript line", {
+    //   chars: text.length,
+    //   meetingId: item.id,
+    //   speaker: utterance.speaker,
+    //   webhookId,
+    // });
     return;
   }
   const statusMap: Record<string, string> = {
