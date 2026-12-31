@@ -7,7 +7,7 @@ NextAuth v5 lives in [`app/(auth)/auth.ts`](<../app/(auth)/auth.ts>). Routes: `/
 - `AUTH_SECRET` is required.
 - Email/password accounts must verify email before sign-in.
 - Addresses are stored and looked up in lowercase (`normalizeEmail`). Sign-in, registration, password reset, and confirmation all use that form, so `Ada@Example.com` and `ada@example.com` are the same account.
-- `User.email` is unique ignoring case (`User_email_lower_idx`, migration `0094`). Registration still checks for an existing row, and a concurrent second insert is rejected by that index. See [database.md](database.md) for the production pre-check.
+- `User.email` is unique ignoring case (`User_email_lower_idx`, migration `0096`). Registration still checks for an existing row, and a concurrent second insert is rejected by that index. See [database.md](database.md) for the production pre-check.
 - `deletionRequestedAt` blocks login. The daily purge does not delete the account until `ACCOUNT_PURGE_ENABLED=true`. See [payment/polar.md](payment/polar.md).
 - Confirmation, reset, invite, and public contact-form mail use Resend when `RESEND_API_KEY` is set. `EMAIL_FROM` must be on a verified domain. Outside production, missing Resend writes the message to the server log.
 - The `/contact` form delivers to `LEGAL_CONTACT_EMAIL`, or to `PLATFORM_OWNER_EMAIL` when that is unset. Reply-To is the sender. If neither inbox nor Resend is configured, the form returns an honest unavailable message.

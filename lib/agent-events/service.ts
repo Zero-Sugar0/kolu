@@ -4,6 +4,11 @@ import { Client } from "@upstash/qstash";
 import { and, eq, lt, or, sql } from "drizzle-orm";
 import { eventPassesFilters } from "@/lib/agent-events/filters";
 import type { ParsedTriggerEvent } from "@/lib/agent-events/parse";
+import {
+  MAX_EVENT_ATTEMPTS,
+  STALE_PROCESSING_MS,
+  SWEEP_AFTER_MS,
+} from "@/lib/agent-events/sweep-rules";
 import { getPublicWebhookUrl } from "@/lib/app-events";
 import { db } from "@/lib/db/queries";
 import { composioTriggerEvent } from "@/lib/db/schema";
@@ -14,14 +19,12 @@ import { recordBackgroundFailure } from "@/lib/recovery/failures";
 
 let qstash: Client | undefined;
 
-// A trigger event is tried this many times before it stays failed.
-export const MAX_EVENT_ATTEMPTS = 5;
-// A pending, queued or failed event that has not moved for this long is queued
-// again by the sweeper. Shorter than the claim window in the worker route so a
-// retry never overlaps a run that is still starting.
-export const SWEEP_AFTER_MS = 10 * 60 * 1000;
-// A processing row that has not moved for this long is treated as stuck.
-export const STALE_PROCESSING_MS = 20 * 60 * 1000;
+export {
+  MAX_EVENT_ATTEMPTS,
+  STALE_PROCESSING_MS,
+  SWEEP_AFTER_MS,
+} from "@/lib/agent-events/sweep-rules";
+
 const SWEEP_BATCH = 50;
 
 function getQStash() {
@@ -137,7 +140,10 @@ export async function requeueStaleTriggerEvents(now = new Date()) {
       and(
         or(
           eq(composioTriggerEvent.status, "failed"),
-          eq(composioTriggerEvent.status, "processing")
+          and(
+            eq(composioTriggerEvent.status, "processing"),
+            lt(composioTriggerEvent.updatedAt, processingBefore)
+          )
         ),
         sql`${composioTriggerEvent.attempts} >= ${MAX_EVENT_ATTEMPTS}`,
         sql`${composioTriggerEvent.deadLetteredAt} is null`

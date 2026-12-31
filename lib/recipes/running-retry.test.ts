@@ -9,7 +9,7 @@ describe("recipe retry", () => {
       join(process.cwd(), "lib/recipes/runner.ts"),
       "utf8"
     );
-    assert.match(source, /run\.status === "running"/);
+    assert.match(source, /claimRecipeRun/);
     assert.match(source, /retry: false/);
   });
 });

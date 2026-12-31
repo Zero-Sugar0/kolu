@@ -89,7 +89,7 @@ export async function POST(request: Request) {
       data: event.data,
       triggerSlug: event.triggerSlug,
       userId: event.userId,
-    }).catch(() => undefined);
+    });
     return Response.json({ duplicate, received: true }, { status: 202 });
   } catch (error) {
     console.error("[composio-webhook] could not queue event", {

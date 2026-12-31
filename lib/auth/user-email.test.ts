@@ -8,7 +8,7 @@ import { isUniqueViolation } from "@/lib/db/unique-violation";
 
 const hasDatabase = Boolean(process.env.POSTGRES_URL);
 const migrationSql = readFileSync(
-  new URL("../db/migrations/0094_user_email_unique.sql", import.meta.url),
+  new URL("../db/migrations/0096_broad_star_brand.sql", import.meta.url),
   "utf8"
 );
 

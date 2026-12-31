@@ -29,8 +29,21 @@ export function nextRecipeRunAt(kind: ScheduleOptionId, from: Date): Date {
     return next;
   }
   if (kind === "monthly") {
-    next.setUTCMonth(next.getUTCMonth() + 1);
-    return next;
+    const year = next.getUTCFullYear();
+    const month = next.getUTCMonth() + 1;
+    const lastDay = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
+    const day = Math.min(next.getUTCDate(), lastDay);
+    return new Date(
+      Date.UTC(
+        year,
+        month,
+        day,
+        next.getUTCHours(),
+        next.getUTCMinutes(),
+        next.getUTCSeconds(),
+        next.getUTCMilliseconds()
+      )
+    );
   }
   // weekdays: skip Saturday and Sunday
   do {

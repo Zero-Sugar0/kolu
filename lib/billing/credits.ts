@@ -11,7 +11,7 @@ import type { PlanId } from "@/lib/billing/plans";
 import { entitledPlan } from "@/lib/billing/subscription-events";
 import { getSubscription } from "@/lib/billing/subscriptions";
 import { db } from "@/lib/db/queries";
-import { chatCreditPeriod } from "@/lib/db/schema";
+import { chatCreditPeriod, chatCreditReservation } from "@/lib/db/schema";
 
 // Credits are kept in one counter row per user per billing cycle. A reservation adds to
 // the counter only while it stays within the plan's total, in one statement, so two
@@ -104,6 +104,7 @@ export type CreditReservation =
 // active plan and cycle there is nothing to spend from, so the reservation is refused.
 export async function reserveCredits(input: {
   credits: number;
+  reservationKey?: string;
   userId: string;
 }): Promise<CreditReservation> {
   if (!(Number.isInteger(input.credits) && input.credits > 0)) {
@@ -116,11 +117,38 @@ export async function reserveCredits(input: {
     return { code: "plan:chat", ok: false };
   }
   const total = PLAN_CREDITS[plan];
+  if (input.reservationKey) {
+    return await reserveCreditsForStep({
+      credits: input.credits,
+      periodStart: period.periodStart,
+      reservationKey: input.reservationKey,
+      total,
+      userId: input.userId,
+    });
+  }
+  const reserved = await spendCredits({
+    credits: input.credits,
+    periodStart: period.periodStart,
+    total,
+    userId: input.userId,
+  });
+  if (!reserved) {
+    return { code: "credits:chat", ok: false };
+  }
+  return { ok: true, periodStart: period.periodStart };
+}
+
+async function spendCredits(input: {
+  credits: number;
+  periodStart: Date;
+  total: number;
+  userId: string;
+}): Promise<boolean> {
   // A cycle row is created at zero. Creating it again is a no-op.
   await db
     .insert(chatCreditPeriod)
     .values({
-      periodStart: period.periodStart,
+      periodStart: input.periodStart,
       used: 0,
       userId: input.userId,
     })
@@ -133,15 +161,67 @@ export async function reserveCredits(input: {
     .where(
       and(
         eq(chatCreditPeriod.userId, input.userId),
-        eq(chatCreditPeriod.periodStart, period.periodStart),
-        sql`${chatCreditPeriod.used} + ${input.credits} <= ${total}`
+        eq(chatCreditPeriod.periodStart, input.periodStart),
+        sql`${chatCreditPeriod.used} + ${input.credits} <= ${input.total}`
       )
     )
     .returning({ used: chatCreditPeriod.used });
-  if (reserved.length === 0) {
-    return { code: "credits:chat", ok: false };
-  }
-  return { ok: true, periodStart: period.periodStart };
+  return reserved.length > 0;
+}
+
+// A durable step can be retried after the reservation was written. The step id
+// is the key, so the second try returns the first reservation.
+async function reserveCreditsForStep(input: {
+  credits: number;
+  periodStart: Date;
+  reservationKey: string;
+  total: number;
+  userId: string;
+}): Promise<CreditReservation> {
+  return await db.transaction(async (tx) => {
+    await tx.execute(
+      sql`select pg_advisory_xact_lock(hashtext(${`credit:${input.reservationKey}`}))`
+    );
+    const [existing] = await tx
+      .select({ periodStart: chatCreditReservation.periodStart })
+      .from(chatCreditReservation)
+      .where(eq(chatCreditReservation.stepId, input.reservationKey))
+      .limit(1);
+    if (existing) {
+      return { ok: true, periodStart: existing.periodStart };
+    }
+    await tx
+      .insert(chatCreditPeriod)
+      .values({
+        periodStart: input.periodStart,
+        used: 0,
+        userId: input.userId,
+      })
+      .onConflictDoNothing({
+        target: [chatCreditPeriod.userId, chatCreditPeriod.periodStart],
+      });
+    const reserved = await tx
+      .update(chatCreditPeriod)
+      .set({ used: sql`${chatCreditPeriod.used} + ${input.credits}` })
+      .where(
+        and(
+          eq(chatCreditPeriod.userId, input.userId),
+          eq(chatCreditPeriod.periodStart, input.periodStart),
+          sql`${chatCreditPeriod.used} + ${input.credits} <= ${input.total}`
+        )
+      )
+      .returning({ used: chatCreditPeriod.used });
+    if (reserved.length === 0) {
+      return { code: "credits:chat", ok: false };
+    }
+    await tx.insert(chatCreditReservation).values({
+      credits: input.credits,
+      periodStart: input.periodStart,
+      stepId: input.reservationKey,
+      userId: input.userId,
+    });
+    return { ok: true, periodStart: input.periodStart };
+  });
 }
 
 // Charges the part of a cycle that was not reserved up front. The model already ran, so

@@ -2,7 +2,10 @@ import { and, eq, lt, or, sql } from "drizzle-orm";
 import { start } from "workflow/api";
 import { HookConflictError } from "workflow/errors";
 import { z } from "zod";
-import { MAX_EVENT_ATTEMPTS } from "@/lib/agent-events/service";
+import {
+  EVENT_STALE_CLAIM_MS,
+  MAX_EVENT_ATTEMPTS,
+} from "@/lib/agent-events/sweep-rules";
 import { resolveProactiveChatId } from "@/lib/agent-events/target";
 import { AUTOMATIONS_PER_MONTH } from "@/lib/billing/allowances";
 import { entitledPlanFor } from "@/lib/billing/subscriptions";
@@ -28,7 +31,7 @@ const MAX_EVENT_CHARS = 8000;
 // durable run holds the event's hook token while it is alive, so a second start
 // for the same event is refused (see HookConflictError below). The claim only
 // decides who tries; the hook decides whether a run is already live.
-const STALE_CLAIM_MS = 2 * 60 * 60 * 1000;
+const STALE_CLAIM_MS = EVENT_STALE_CLAIM_MS;
 
 const bodySchema = z.object({ eventId: z.string().min(1) });
 
@@ -179,7 +182,16 @@ async function handler(request: Request) {
       await releaseMonthlyUnit(reservationId);
     }
     if (error instanceof HookConflictError) {
-      // A run for this event is still alive. It owns the row, so leave it.
+      // A run for this event is still alive. Undo the claim's attempt so a
+      // live turn cannot be dead-lettered by a duplicate delivery.
+      await db
+        .update(composioTriggerEvent)
+        .set({
+          attempts: sql`greatest(${composioTriggerEvent.attempts} - 1, 0)`,
+          status: "processing",
+          updatedAt: new Date(),
+        })
+        .where(eq(composioTriggerEvent.id, eventId));
       return Response.json({ skipped: "already running" });
     }
     const message =

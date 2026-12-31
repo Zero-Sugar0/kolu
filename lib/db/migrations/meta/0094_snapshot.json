@@ -1,5 +1,5 @@
 {
-  "id": "676b24b0-85d0-4e76-a31f-c84a26b68fa0",
+  "id": "a5560b82-2dd7-45c4-8273-33e617a38372",
   "prevId": "fe83facc-9620-4162-aa46-d7c05291d4f2",
   "version": "7",
   "dialect": "postgresql",
@@ -2021,6 +2021,76 @@
           "columns": ["userId", "periodStart"]
         }
       },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.ChatCreditReservation": {
+      "name": "ChatCreditReservation",
+      "schema": "",
+      "columns": {
+        "createdAt": {
+          "name": "createdAt",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "credits": {
+          "name": "credits",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "periodStart": {
+          "name": "periodStart",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "stepId": {
+          "name": "stepId",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "userId": {
+          "name": "userId",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "ChatCreditReservation_userId_idx": {
+          "name": "ChatCreditReservation_userId_idx",
+          "columns": [
+            {
+              "expression": "userId",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "ChatCreditReservation_userId_User_id_fk": {
+          "name": "ChatCreditReservation_userId_User_id_fk",
+          "tableFrom": "ChatCreditReservation",
+          "tableTo": "User",
+          "columnsFrom": ["userId"],
+          "columnsTo": ["id"],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
@@ -7469,21 +7539,6 @@
         }
       },
       "indexes": {
-        "User_email_lower_idx": {
-          "name": "User_email_lower_idx",
-          "columns": [
-            {
-              "expression": "lower(\"email\")",
-              "asc": true,
-              "isExpression": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
         "User_isAnonymous_idx": {
           "name": "User_isAnonymous_idx",
           "columns": [

@@ -1,4 +1,4 @@
-import { FatalError } from "workflow";
+import { FatalError, getStepMetadata } from "workflow";
 import {
   checkChatCredits,
   reserveCredits,
@@ -28,8 +28,10 @@ export async function creditCheckStep({
   if (userType === "guest") {
     return;
   }
+  const { stepId } = getStepMetadata();
   const reservation = await reserveCredits({
     credits: stepCreditsFor(modelId),
+    reservationKey: stepId,
     userId,
   });
   if (!reservation.ok) {

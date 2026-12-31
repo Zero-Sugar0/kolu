@@ -1,7 +1,8 @@
 import "server-only";
 
-import { and, desc, eq, inArray, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, lt, or, sql } from "drizzle-orm";
 import { listEventFilters } from "@/lib/agent-events/filters";
+import { EVENT_STALE_CLAIM_MS } from "@/lib/agent-events/sweep-rules";
 import { getToolkitLogos } from "@/lib/apps";
 import { loadAutopilotStatuses } from "@/lib/autopilot/store";
 import { db } from "@/lib/db/queries";
@@ -106,6 +107,7 @@ export async function loadOperationsConsole(userId: string) {
 }
 
 export async function retryTriggerEvent(userId: string, eventId: string) {
+  const staleBefore = new Date(Date.now() - EVENT_STALE_CLAIM_MS);
   const [row] = await db
     .update(composioTriggerEvent)
     .set({
@@ -118,7 +120,13 @@ export async function retryTriggerEvent(userId: string, eventId: string) {
       and(
         eq(composioTriggerEvent.id, eventId),
         eq(composioTriggerEvent.userId, userId),
-        inArray(composioTriggerEvent.status, ["failed", "processing", "halted"])
+        or(
+          inArray(composioTriggerEvent.status, ["failed", "halted"]),
+          and(
+            eq(composioTriggerEvent.status, "processing"),
+            lt(composioTriggerEvent.updatedAt, staleBefore)
+          )
+        )
       )
     )
     .returning();
