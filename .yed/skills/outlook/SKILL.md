@@ -69,3 +69,11 @@ Keep handoffs structured so downstream steps and busy leaders scan them in secon
 ## Cross-Tool Chaining
 
 Pair **Outlook** naturally with adjacent business systems: Notion/Docs (capture decisions), HubSpot/Salesforce (log customer commitments), Linear/Asana (create action-item tasks).
+
+## References
+
+Load these when the job needs more than the summary above. Read `actions.md` before the first write to this app in a task.
+
+- `references/actions.md`: the exact actions, what each is for, which are gated, and the traps.
+- `references/scenarios.md`: real cases worked end to end, from request to finished action.
+- `references/handoffs.md`: how this app connects to yed's own tools (reminders, tasks, notices, approvals).
