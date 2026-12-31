@@ -7,6 +7,7 @@ import { normalizeEmail } from "@/lib/auth/token-core";
 import { sendVerificationEmail } from "@/lib/auth/verification";
 import { createUser, getUser } from "@/lib/db/queries";
 import type { User } from "@/lib/db/schema";
+import { isUniqueViolation } from "@/lib/db/unique-violation";
 
 import { signIn } from "./auth";
 
@@ -32,7 +33,7 @@ async function unconfirmedAccountFor(
   email: string,
   password: string
 ): Promise<User | null> {
-  const [found] = await getUser(email);
+  const [found] = await getUser(normalizeEmail(email));
   if (!found || found.emailVerified || !found.password) {
     return null;
   }
@@ -49,14 +50,14 @@ export const login = async (
       password: formData.get("password"),
     });
 
-    if (
-      await unconfirmedAccountFor(validatedData.email, validatedData.password)
-    ) {
-      return { email: validatedData.email, status: "unverified" };
+    const email = normalizeEmail(validatedData.email);
+
+    if (await unconfirmedAccountFor(email, validatedData.password)) {
+      return { email, status: "unverified" };
     }
 
     await signIn("credentials", {
-      email: validatedData.email,
+      email,
       password: validatedData.password,
       redirect: false,
     });
@@ -111,11 +112,20 @@ export const register = async (
     if (existing) {
       return { status: "user_exists" } as RegisterActionState;
     }
-    await createUser(
-      email,
-      validatedData.password,
-      `${validatedData.firstName} ${validatedData.lastName}`
-    );
+    try {
+      await createUser(
+        email,
+        validatedData.password,
+        `${validatedData.firstName} ${validatedData.lastName}`
+      );
+    } catch (error) {
+      // Two concurrent sign-ups can both miss the check above. The unique
+      // index on lower(email) makes the second insert fail.
+      if (isUniqueViolation(error)) {
+        return { status: "user_exists" } as RegisterActionState;
+      }
+      throw error;
+    }
 
     const [created] = await getUser(email);
     let emailSent = false;

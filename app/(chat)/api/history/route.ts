@@ -1,5 +1,6 @@
 import type { NextRequest } from "next/server";
 import { auth } from "@/app/(auth)/auth";
+import { canDeleteWorkspaceChats } from "@/lib/auth/member-access";
 import { planDenial } from "@/lib/billing/plan-denial";
 import { deleteAllChatsByUserId, getChatsByUserId } from "@/lib/db/queries";
 import { YedError } from "@/lib/errors";
@@ -50,6 +51,10 @@ export async function DELETE() {
 
   if (!session?.user) {
     return new YedError("unauthorized:chat").toResponse();
+  }
+
+  if (!canDeleteWorkspaceChats(session)) {
+    return new YedError("forbidden:auth").toResponse();
   }
 
   const result = await deleteAllChatsByUserId({ userId: session.user.id });

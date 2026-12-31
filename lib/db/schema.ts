@@ -1,4 +1,4 @@
-import type { InferSelectModel } from "drizzle-orm";
+import { type InferSelectModel, sql } from "drizzle-orm";
 import {
   boolean,
   foreignKey,
@@ -116,6 +116,7 @@ export const user = pgTable(
     updatedAt: timestamp("updatedAt").notNull().defaultNow(),
   },
   (table) => [
+    uniqueIndex("User_email_lower_idx").on(sql`lower(${table.email})`),
     index("User_isAnonymous_idx").on(table.isAnonymous),
     index("User_isAnonymous_id_idx").on(table.isAnonymous, table.id),
   ]
