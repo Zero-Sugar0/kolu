@@ -17,7 +17,7 @@
     "db:check": "drizzle-kit check",
     "db:up": "drizzle-kit up",
     "test": "export PLAYWRIGHT=True && pnpm exec playwright test",
-    "test:business": "tsx --test lib/business/*.test.ts",
+    "test:business": "tsx --test lib/business/*.test.ts lib/calendar/*.test.ts",
     "test:memory": "tsx --conditions=react-server --test lib/memory/*.test.ts",
     "test:computer": "tsx --test lib/sandbox/*.test.ts",
     "test:meetings": "tsx --conditions=react-server --test lib/meetings/*.test.ts lib/agents/*.test.ts",

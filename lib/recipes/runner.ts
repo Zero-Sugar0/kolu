@@ -24,11 +24,13 @@ import { gateBackgroundTools } from "@/lib/policy/gate";
 import { RECIPES } from "@/lib/recipes/catalog";
 import {
   bumpInstalledRecipeAfterRun,
+  claimRecipeRun,
   createRecipeRun,
   getInstalledRecipe,
   getRecipeRun,
   MAX_RECIPE_RETRIES,
   markRecipeRun,
+  touchRecipeRun,
 } from "@/lib/recipes/engine-store";
 import { buildRecipePrompt } from "@/lib/recipes/rules";
 import { alertOwnerFailure } from "@/lib/recovery/alerts";
@@ -75,13 +77,12 @@ export async function executeRecipeRun(runId: string): Promise<{
   if (!run) {
     return { ok: false, retry: false };
   }
-  if (run.status === "succeeded" || run.status === "dead") {
+  if (
+    run.status === "succeeded" ||
+    run.status === "dead" ||
+    run.status === "waiting_approval"
+  ) {
     return { ok: run.status === "succeeded", retry: false };
-  }
-  // A retry must not re-enter a run that is already executing. That would
-  // repeat sends and other writes from the first attempt.
-  if (run.status === "running") {
-    return { ok: false, retry: false };
   }
   const installed = await getInstalledRecipe(run.userId, run.installedRecipeId);
   if (!installed || installed.status === "paused") {
@@ -111,10 +112,21 @@ export async function executeRecipeRun(runId: string): Promise<{
     return { ok: false, retry: false };
   }
 
-  await markRecipeRun(run.id, {
-    startedAt: new Date(),
-    status: "running",
-  });
+  // A retry must not re-enter a run whose lease is still live. That would
+  // repeat sends and other writes from the first attempt. A crashed run whose
+  // lease expired can be claimed again.
+  const claimed = await claimRecipeRun(run.id);
+  if (!claimed) {
+    return { ok: false, retry: false };
+  }
+  if (claimed.retryCount >= MAX_RECIPE_RETRIES) {
+    await markRecipeRun(run.id, {
+      error: "The recipe run stopped after too many attempts.",
+      finishedAt: new Date(),
+      status: "dead",
+    });
+    return { ok: false, retry: false };
+  }
   await ensureDefaultMemoryFiles(run.userId);
 
   try {
@@ -123,6 +135,7 @@ export async function executeRecipeRun(runId: string): Promise<{
       run.id,
       buildRecipePrompt(recipe)
     );
+    const prepareTools = poolPrepareStep(tools);
     const result = await generateText({
       instructions: await withRoutedSkill(
         `${RECIPE_INSTRUCTIONS}\n\n${skillInstructions()}\n\n${await loadAgentContext(run.userId, new Date())}`,
@@ -130,7 +143,10 @@ export async function executeRecipeRun(runId: string): Promise<{
         { userId: run.userId }
       ),
       model: getLanguageModel(unattendedModelId()),
-      prepareStep: poolPrepareStep(tools),
+      prepareStep: async (step) => {
+        await touchRecipeRun(run.id);
+        return prepareTools(step);
+      },
       prompt: [
         buildRecipePrompt(recipe),
         installed.kpiTargets && Object.keys(installed.kpiTargets).length > 0
@@ -169,7 +185,7 @@ export async function executeRecipeRun(runId: string): Promise<{
   } catch (error) {
     const message =
       error instanceof Error ? error.message : "The recipe run failed.";
-    const retryCount = run.retryCount + 1;
+    const retryCount = claimed.retryCount + 1;
     const exhausted = retryCount >= MAX_RECIPE_RETRIES;
     await markRecipeRun(run.id, {
       error: message.slice(0, 2000),

@@ -7,7 +7,7 @@ import {
   reserveCredits,
 } from "@/lib/billing/credits";
 import { db } from "@/lib/db/queries";
-import { chatCreditPeriod, user } from "@/lib/db/schema";
+import { chatCreditPeriod, chatCreditReservation, user } from "@/lib/db/schema";
 
 // Reservation checks against a real database (POSTGRES_URL). They skip without one.
 const hasDatabase = Boolean(process.env.POSTGRES_URL);
@@ -50,6 +50,9 @@ async function insertUser(run: () => Promise<{ id: string }[]>) {
 }
 
 async function removeUsers(userIds: string[]) {
+  await db
+    .delete(chatCreditReservation)
+    .where(inArray(chatCreditReservation.userId, userIds));
   await db
     .delete(chatCreditPeriod)
     .where(inArray(chatCreditPeriod.userId, userIds));
@@ -117,5 +120,24 @@ describe("chat credit reservations", { skip: !hasDatabase }, () => {
       userId,
     });
     assert.equal((await creditStatus(userId)).used, 0);
+  });
+
+  it("charges a workflow step once when the same reservation key is retried", async () => {
+    const userId = await makeUser("growth");
+    userIds.push(userId);
+
+    const first = await reserveCredits({
+      credits: 7,
+      reservationKey: `step-${userId}`,
+      userId,
+    });
+    const second = await reserveCredits({
+      credits: 7,
+      reservationKey: `step-${userId}`,
+      userId,
+    });
+    assert.equal(first.ok, true);
+    assert.equal(second.ok, true);
+    assert.equal((await creditStatus(userId)).used, 7);
   });
 });

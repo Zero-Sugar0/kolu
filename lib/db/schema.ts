@@ -1586,6 +1586,24 @@ export const chatCreditPeriod = pgTable(
   })
 );
 
+// One reservation per durable workflow step. A retried credit-check step reads
+// this row and does not spend the same credits again.
+export const chatCreditReservation = pgTable(
+  "ChatCreditReservation",
+  {
+    createdAt: timestamp("createdAt", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    credits: integer("credits").notNull(),
+    periodStart: timestamp("periodStart", { withTimezone: true }).notNull(),
+    stepId: text("stepId").primaryKey().notNull(),
+    userId: uuid("userId")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+  },
+  (table) => [index("ChatCreditReservation_userId_idx").on(table.userId)]
+);
+
 // One-time links sent by email: confirm an address, or reset a password. Only a
 // SHA-256 hash of the link's token is stored, so a leaked row cannot be used.
 export const authToken = pgTable(

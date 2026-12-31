@@ -6,7 +6,7 @@ When `QSTASH_WORKER_BASE_URL` is set, QStash HTTP callbacks and Upstash Workflow
 
 ## Recipes
 
-Reusable automations. Catalog: [`lib/recipes/catalog.ts`](../lib/recipes/catalog.ts). Runner: [`lib/recipes/runner.ts`](../lib/recipes/runner.ts). Durable entry: [`lib/workflows/recipe-turn.ts`](../lib/workflows/recipe-turn.ts). A retry does not re-enter a run whose status is already `running`, so a crashed attempt cannot send the same action twice.
+Reusable automations. Catalog: [`lib/recipes/catalog.ts`](../lib/recipes/catalog.ts). Runner: [`lib/recipes/runner.ts`](../lib/recipes/runner.ts). Durable entry: [`lib/workflows/recipe-turn.ts`](../lib/workflows/recipe-turn.ts). A retry does not re-enter a run whose lease is still live, so a crashed attempt cannot send the same action twice. A running row that has not been touched for 15 minutes can be claimed again. The hourly watchdog restarts those stale runs. Monthly schedules clamp to the last day of the next month, so 31 January becomes 28 February.
 
 - Step cap: 28
 - Scheduled tick: hourly (`0 * * * *`). When `QSTASH_WORKER_BASE_URL` is set, QStash calls the worker route `app/api/agent/recipes-tick`. That route lists due recipes and, only if any are due, publishes to the primary Vercel route `app/api/agent/recipes`. `start(durableRecipeRun)` stays on Vercel. When the split is off, QStash still calls `/api/agent/recipes` directly.
@@ -23,6 +23,7 @@ One-time and recurring timers. [`lib/timers/service.ts`](../lib/timers/service.t
 
 - Maximum delay: 7 days. Commitment chase checks use kind `followup` and chain longer waits the same way calendar reminders do.
 - Delivery: QStash → `POST /api/agent/callback`
+- An arm timer is claimed before it sets the real reminder. The reminder uses a stable idempotency key, so a retry cannot schedule two reminders.
 - Step cap: 16
 - A timer that cannot be scheduled is marked failed. The follow-up sweep reschedules missing commitment chase timers.
 - Without `QSTASH_TOKEN`, timers return an error and are not scheduled

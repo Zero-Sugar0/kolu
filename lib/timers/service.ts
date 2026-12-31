@@ -1,7 +1,7 @@
 import "server-only";
 
 import { Client } from "@upstash/qstash";
-import { and, asc, eq, inArray, ne, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, lt, ne, or, sql } from "drizzle-orm";
 import { db } from "@/lib/db/queries";
 import { type AgentTimer, agentTimer } from "@/lib/db/schema";
 import { qstashId } from "@/lib/qstash/ids";
@@ -357,6 +357,42 @@ export function listTimers({
     )
     .orderBy(asc(agentTimer.fireAt))
     .limit(100);
+}
+
+// An arm timer whose worker died stays "firing". After this long a retry may
+// take it again. The reminder itself is idempotent, so a late retry is safe.
+export const ARM_TIMER_LEASE_MS = 3 * 60_000;
+
+// Claims an arm timer. A live "firing" row is left alone; a stale one can be
+// taken again so a crashed delivery is not stuck forever.
+export async function claimArmTimer(
+  timerId: string,
+  now = new Date()
+): Promise<AgentTimer | null> {
+  const staleBefore = new Date(now.getTime() - ARM_TIMER_LEASE_MS);
+  const [claimed] = await db
+    .update(agentTimer)
+    .set({
+      attempts: sql`${agentTimer.attempts} + 1`,
+      firedAt: now,
+      status: "firing",
+      updatedAt: now,
+    })
+    .where(
+      and(
+        eq(agentTimer.id, timerId),
+        eq(agentTimer.kind, "arm"),
+        or(
+          eq(agentTimer.status, "scheduled"),
+          and(
+            eq(agentTimer.status, "firing"),
+            lt(agentTimer.updatedAt, staleBefore)
+          )
+        )
+      )
+    )
+    .returning();
+  return claimed ?? null;
 }
 
 // Atomically moves a one-time timer from scheduled to firing. Only the first
