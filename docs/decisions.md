@@ -195,6 +195,8 @@ The chat picker copy describes each mode for payments, deletions, calls, meeting
 - Auth: password, permission, oauth, authorize, revoke, role, acl, api key, credential, account change, mfa, 2fa
 - Legal: contract, legal, commit terms, sign agreement, nda, lien
 
+`mfa` and `2fa` match only as separate tokens. A UUID or other identifier that happens to contain `2fa` is not treated as an auth change.
+
 ### Chat input control
 
 `ApprovalModePicker` renders only when `GET /api/user/approval-mode` returns `decisionsEnabled: true`. Unauthenticated requests get 401, so the icon is hidden.

@@ -27,6 +27,9 @@ import { followupPlanSchema } from "@/lib/followups/plan";
 const hasDatabase = Boolean(process.env.POSTGRES_URL);
 const saved = snapshotEnv();
 const MODES: ApprovalMode[] = ["always_ask", "approve_for_me", "auto"];
+// Pin a UUID that contains "2fa". The critical blocklist used to treat that
+// substring as an auth change, which made approve_for_me deny a routine recap.
+const MEETING_ID = "a2fa1234-5678-4abc-8def-0123456789ab";
 
 function judge(options?: { injection?: number; pass?: boolean }) {
   const pass = options?.pass !== false;
@@ -57,6 +60,10 @@ describe("follow-up approval modes", { skip: !hasDatabase }, () => {
   let key = "";
 
   before(async () => {
+    await db
+      .delete(interactionFollowup)
+      .where(eq(interactionFollowup.key, `meeting:${MEETING_ID}`));
+    await db.delete(meeting).where(eq(meeting.id, MEETING_ID));
     const [created] = await db
       .insert(user)
       .values({
@@ -72,6 +79,7 @@ describe("follow-up approval modes", { skip: !hasDatabase }, () => {
       .values({
         botId: `bot-approval-${Date.now()}`,
         botName: "Yed",
+        id: MEETING_ID,
         meetingUrl: "https://meet.example/approval",
         status: "done",
         userId,
@@ -154,7 +162,11 @@ describe("follow-up approval modes", { skip: !hasDatabase }, () => {
         assert.equal(decision.allow, false);
         assert.equal(decision.disposition, "ask");
       } else {
-        assert.equal(decision.allow, true);
+        assert.equal(
+          decision.allow,
+          true,
+          `${mode} denied verified send: ${decision.reason} (${decision.disposition})`
+        );
         assert.equal(decision.approvedBy, "yed");
       }
     });
