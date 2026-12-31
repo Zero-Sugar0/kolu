@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, desc, eq, lte } from "drizzle-orm";
+import { and, desc, eq, lt, lte, or, sql } from "drizzle-orm";
 import { db } from "@/lib/db/queries";
 import {
   type InstalledRecipe,
@@ -8,6 +8,7 @@ import {
   type RecipeRun,
   recipeRun,
 } from "@/lib/db/schema";
+import { RECIPE_LEASE_MS } from "@/lib/recipes/lease";
 import { isScheduleKind, nextRecipeRunAt } from "@/lib/recipes/next-run";
 
 export const MAX_RECIPE_RETRIES = 3;
@@ -147,6 +148,57 @@ export async function createRecipeRun(input: {
     })
     .returning();
   return { created: true, run: row };
+}
+
+// Atomically takes a queued or failed run, or a running run whose lease expired.
+// A live run keeps its lease by touching updatedAt, so a retry cannot start a
+// second copy of the same work.
+export async function claimRecipeRun(
+  id: string,
+  now = new Date()
+): Promise<RecipeRun | null> {
+  const staleBefore = new Date(now.getTime() - RECIPE_LEASE_MS);
+  const [claimed] = await db
+    .update(recipeRun)
+    .set({
+      retryCount: sql`case when ${recipeRun.status} = 'running' then ${recipeRun.retryCount} + 1 else ${recipeRun.retryCount} end`,
+      startedAt: now,
+      status: "running",
+      updatedAt: now,
+    })
+    .where(
+      and(
+        eq(recipeRun.id, id),
+        or(
+          eq(recipeRun.status, "queued"),
+          eq(recipeRun.status, "failed"),
+          and(
+            eq(recipeRun.status, "running"),
+            lt(recipeRun.updatedAt, staleBefore)
+          )
+        )
+      )
+    )
+    .returning();
+  return claimed ?? null;
+}
+
+export async function touchRecipeRun(id: string, now = new Date()) {
+  await db
+    .update(recipeRun)
+    .set({ updatedAt: now })
+    .where(and(eq(recipeRun.id, id), eq(recipeRun.status, "running")));
+}
+
+export function listStaleRunningRecipeRuns(now = new Date()) {
+  const staleBefore = new Date(now.getTime() - RECIPE_LEASE_MS);
+  return db
+    .select({ id: recipeRun.id })
+    .from(recipeRun)
+    .where(
+      and(eq(recipeRun.status, "running"), lt(recipeRun.updatedAt, staleBefore))
+    )
+    .limit(50);
 }
 
 export async function markRecipeRun(
