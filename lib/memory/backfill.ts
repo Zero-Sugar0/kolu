@@ -8,11 +8,10 @@ import {
   knowledgeEntry,
   memoryFileChunk,
 } from "@/lib/db/schema";
-import {
-  indexBusinessMemory,
-  indexKnowledgeEntry,
-  indexMemoryFile,
-} from "@/lib/memory/index-write";
+import { embedTexts } from "@/lib/memory/embed";
+import { contentHash } from "@/lib/memory/hash";
+import { indexMemoryFile } from "@/lib/memory/index-write";
+import { memoryBackfillPending } from "@/lib/memory/pending";
 import { forEachSeq } from "@/lib/memory/seq";
 
 const BATCH = 12;
@@ -21,10 +20,15 @@ export async function backfillMemoryEmbeddings(): Promise<{
   remaining: number;
   wrote: number;
 }> {
+  if (!(await memoryBackfillPending())) {
+    return { remaining: 0, wrote: 0 };
+  }
+
   let wrote = 0;
   const memories = await db
     .select({
       content: businessMemory.content,
+      contentHash: businessMemory.contentHash,
       id: businessMemory.id,
       userId: businessMemory.userId,
     })
@@ -33,14 +37,40 @@ export async function backfillMemoryEmbeddings(): Promise<{
       or(isNull(businessMemory.embedding), isNull(businessMemory.contentHash))
     )
     .limit(BATCH);
-  await forEachSeq(memories, async (row) => {
-    await indexBusinessMemory(row);
+  const memoryPending = memories.filter(
+    (row) => row.contentHash !== contentHash(row.content)
+  );
+  const memoryVectors =
+    memoryPending.length > 0
+      ? await embedTexts(memoryPending.map((row) => row.content))
+      : [];
+  for (const [index, row] of memoryPending.entries()) {
+    const embedding = memoryVectors?.[index];
+    // biome-ignore lint/performance/noAwaitInLoops: each memory row is written after the batch embed
+    await db
+      .update(businessMemory)
+      .set({
+        contentHash: contentHash(row.content),
+        ...(embedding ? { embedding } : {}),
+      })
+      .where(
+        and(
+          eq(businessMemory.id, row.id),
+          eq(businessMemory.userId, row.userId)
+        )
+      );
     wrote += 1;
-  });
+  }
+  for (const row of memories) {
+    if (row.contentHash === contentHash(row.content)) {
+      wrote += 1;
+    }
+  }
 
   const knowledge = await db
     .select({
       content: knowledgeEntry.content,
+      contentHash: knowledgeEntry.contentHash,
       id: knowledgeEntry.id,
       title: knowledgeEntry.title,
       userId: knowledgeEntry.userId,
@@ -50,10 +80,34 @@ export async function backfillMemoryEmbeddings(): Promise<{
       or(isNull(knowledgeEntry.embedding), isNull(knowledgeEntry.contentHash))
     )
     .limit(BATCH);
-  await forEachSeq(knowledge, async (row) => {
-    await indexKnowledgeEntry(row);
-    wrote += 1;
+  const knowledgePending = knowledge.filter((row) => {
+    const text = `${row.title}\n${row.content}`;
+    return row.contentHash !== contentHash(text);
   });
+  const knowledgeVectors =
+    knowledgePending.length > 0
+      ? await embedTexts(
+          knowledgePending.map((row) => `${row.title}\n${row.content}`)
+        )
+      : [];
+  for (const [index, row] of knowledgePending.entries()) {
+    const embedding = knowledgeVectors?.[index];
+    const text = `${row.title}\n${row.content}`;
+    // biome-ignore lint/performance/noAwaitInLoops: each knowledge row is written after the batch embed
+    await db
+      .update(knowledgeEntry)
+      .set({
+        contentHash: contentHash(text),
+        ...(embedding ? { embedding } : {}),
+      })
+      .where(
+        and(
+          eq(knowledgeEntry.id, row.id),
+          eq(knowledgeEntry.userId, row.userId)
+        )
+      );
+    wrote += 1;
+  }
 
   const files = await db
     .select({
@@ -62,29 +116,24 @@ export async function backfillMemoryEmbeddings(): Promise<{
       userId: agentMemoryFile.userId,
     })
     .from(agentMemoryFile)
+    .where(
+      sql`length(trim(${agentMemoryFile.content})) > 0
+        AND NOT EXISTS (
+          SELECT 1 FROM ${memoryFileChunk}
+          WHERE ${memoryFileChunk.fileId} = ${agentMemoryFile.id}
+        )`
+    )
     .limit(40);
   await forEachSeq(files, async (file) => {
     if (wrote >= BATCH * 3) {
       return;
     }
-    const [chunk] = await db
-      .select({ id: memoryFileChunk.id })
-      .from(memoryFileChunk)
-      .where(
-        and(
-          eq(memoryFileChunk.fileId, file.id),
-          eq(memoryFileChunk.userId, file.userId)
-        )
-      )
-      .limit(1);
-    if (!chunk) {
-      await indexMemoryFile({
-        content: file.content,
-        fileId: file.id,
-        userId: file.userId,
-      });
-      wrote += 1;
-    }
+    await indexMemoryFile({
+      content: file.content,
+      fileId: file.id,
+      userId: file.userId,
+    });
+    wrote += 1;
   });
 
   const [{ missingMemory }] = await db

@@ -252,6 +252,12 @@ pnpm exec tsx --conditions=react-server scripts/schedule-daily-check.ts
 pnpm exec tsx --conditions=react-server scripts/schedule-mission-watchdog.ts
 ```
 
+4. Create the memory-maintain schedule once:
+
+```bash
+pnpm exec tsx --conditions=react-server scripts/schedule-memory-maintain.ts
+```
+
 Channel, voice, meeting, and Polar setup live in the operator docs linked from [docs/README.md](docs/README.md).
 
 ## Documentation

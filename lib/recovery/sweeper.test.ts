@@ -34,5 +34,6 @@ describe("startup schedules", () => {
     );
     assert.match(source, /ensureWatchdogFromEnv/);
     assert.match(source, /ensureRecipeTickFromEnv/);
+    assert.match(source, /ensureMemoryMaintainFromEnv/);
   });
 });

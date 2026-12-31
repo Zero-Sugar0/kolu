@@ -21,6 +21,7 @@ import { nextGuestEmail } from "../auth/guest-email";
 import { normalizeEmail } from "../auth/token-core";
 import { YedError } from "../errors";
 import { generateUUID } from "../utils";
+import { postgresClientOptions } from "./client-options";
 import {
   type Chat,
   chat,
@@ -39,10 +40,12 @@ import { generateHashedPassword } from "./utils";
 
 // Node's test runner waits for open sockets. postgres-js keeps idle
 // connections unless idle_timeout is set, which hung CI once POSTGRES_URL
-// was present for every suite.
-const client = postgres(process.env.POSTGRES_URL ?? "", {
-  idle_timeout: process.env.NODE_TEST_CONTEXT ? 1 : undefined,
-});
+// was present for every suite. Production also closes idle sockets so Neon
+// can suspend after the hourly jobs finish.
+const client = postgres(
+  process.env.POSTGRES_URL ?? "",
+  postgresClientOptions()
+);
 export const db = drizzle(client);
 
 export async function getUser(email: string): Promise<User[]> {

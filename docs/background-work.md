@@ -55,7 +55,7 @@ Owner notices from a check-in, the Monday week-in-review, follow-up digests, rep
 
 ## Memory maintain
 
-Hourly QStash route: `app/api/agent/memory-maintain`. It backfills missing embeddings in small batches and extracts durable facts from idle conversations when the owner has automatic memory on. Extraction skips keys the owner or the agent already wrote. Each tick pages owners who have waited longest since their last extract cursor. If embeddings remain, the route republishes itself after a short delay.
+Hourly QStash route: `app/api/agent/memory-maintain`. The tick runs at minute 0 with the other hourly jobs so Neon wakes once. Startup reconcile and `scripts/schedule-memory-maintain.ts` keep one schedule per path and replace the old `15 * * * *` tick. It backfills missing embeddings in small batches and extracts durable facts from idle conversations when the owner has automatic memory on. Extraction skips keys the owner or the agent already wrote. Each tick pages owners who have waited longest since their last extract cursor, and skips owners whose idle chats, meetings, and calls are already extracted. If embeddings remain, the route republishes itself after a short delay. Idle ticks return after cheap existence checks.
 
 ## Autopilot
 

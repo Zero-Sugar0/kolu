@@ -19,7 +19,7 @@ Named markdown files the agent keeps across chats. Defaults: instructions, profi
 
 The owner can list, read, create, update, and delete memory files from the Workbook Memory tab. The routes require a signed-in plan owner and only touch that owner's files. Creating a file whose normalized name already exists returns 409 and leaves the existing file unchanged. Default files cannot be deleted; their content can be cleared. An owner edit is marked owner-written, and an agent edit is marked agent-written, so onboarding fill does not overwrite either.
 
-Search is hybrid: keyword plus pgvector similarity, using `openai/text-embedding-3-small`. Unchanged content is skipped by hash. If embeddings are missing, search falls back to keyword matching. A resumable worker job at `/api/agent/memory-maintain` backfills embeddings and, when automatic memory is on, extracts durable facts from idle chats, meetings, and calls.
+Search is hybrid: keyword plus pgvector similarity, using `openai/text-embedding-3-small`. Unchanged content is skipped by hash. If embeddings are missing, search falls back to keyword matching. A resumable worker job at `/api/agent/memory-maintain` backfills embeddings and, when automatic memory is on, extracts durable facts from idle chats, meetings, and calls. The job shares the hourly `:00` QStash tick with the other background schedules.
 
 Automatic memory is on by default. The owner can turn it off in Settings → Proactive. Auto-saved rows show their source on the Memory tab and can be deleted there. The extractor receives the finished transcript framed as untrusted data, and the existing secret filter still drops unsafe facts.
 
