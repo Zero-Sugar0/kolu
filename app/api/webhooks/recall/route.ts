@@ -30,17 +30,18 @@ function recallEventName(
   return "unknown";
 }
 
-function recallBotId(event: Record<string, unknown>): string | null {
-  const { data } = event;
-  if (!data || typeof data !== "object" || Array.isArray(data)) {
-    return null;
-  }
-  const bot = "bot" in data ? data.bot : null;
-  if (!bot || typeof bot !== "object" || Array.isArray(bot) || !("id" in bot)) {
-    return null;
-  }
-  return typeof bot.id === "string" ? bot.id : null;
-}
+// Used only by the commented debug log below. Restore both together.
+// function recallBotId(event: Record<string, unknown>): string | null {
+//   const { data } = event;
+//   if (!data || typeof data !== "object" || Array.isArray(data)) {
+//     return null;
+//   }
+//   const bot = "bot" in data ? data.bot : null;
+//   if (!bot || typeof bot !== "object" || Array.isArray(bot) || !("id" in bot)) {
+//     return null;
+//   }
+//   return typeof bot.id === "string" ? bot.id : null;
+// }
 
 export async function POST(request: Request) {
   const raw = await request.text();
@@ -86,11 +87,13 @@ export async function POST(request: Request) {
   }
 
   const eventName = recallEventName(raw, event);
-  console.info("[recall] webhook received", {
-    botId: recallBotId(event),
-    event: eventName,
-    eventId,
-  });
+  // Debug log kept for later. This fired on every Recall webhook, including
+  // live transcript and chat events.
+  // console.info("[recall] webhook received", {
+  //   botId: recallBotId(event),
+  //   event: eventName,
+  //   eventId,
+  // });
   const agentLog = meetingAgentLog(event);
   if (
     agentLog &&
