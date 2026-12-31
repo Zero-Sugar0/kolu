@@ -36,10 +36,6 @@ export function weeklyNoticeKey(week: string): string {
   return noticeDedupeKey(`weekly:${week}`);
 }
 
-export function commitmentWindowNoticeKey(now: Date): string {
-  return noticeDedupeKey(`commitments:${now.toISOString().slice(0, 13)}`);
-}
-
 export function followupDigestNoticeKey(followupKey: string): string {
   return noticeDedupeKey(`followup-digest:${followupKey}`);
 }

@@ -1,5 +1,5 @@
 {
-  "id": "d545044f-19e4-4f51-9785-08071ddf0146",
+  "id": "a5560b82-2dd7-45c4-8273-33e617a38372",
   "prevId": "fe83facc-9620-4162-aa46-d7c05291d4f2",
   "version": "7",
   "dialect": "postgresql",
@@ -322,12 +322,6 @@
         },
         "firedAt": {
           "name": "firedAt",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "deliveredFiredAt": {
-          "name": "deliveredFiredAt",
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
@@ -2027,6 +2021,76 @@
           "columns": ["userId", "periodStart"]
         }
       },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.ChatCreditReservation": {
+      "name": "ChatCreditReservation",
+      "schema": "",
+      "columns": {
+        "createdAt": {
+          "name": "createdAt",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "credits": {
+          "name": "credits",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "periodStart": {
+          "name": "periodStart",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "stepId": {
+          "name": "stepId",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "userId": {
+          "name": "userId",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "ChatCreditReservation_userId_idx": {
+          "name": "ChatCreditReservation_userId_idx",
+          "columns": [
+            {
+              "expression": "userId",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "ChatCreditReservation_userId_User_id_fk": {
+          "name": "ChatCreditReservation_userId_User_id_fk",
+          "tableFrom": "ChatCreditReservation",
+          "tableTo": "User",
+          "columnsFrom": ["userId"],
+          "columnsTo": ["id"],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
@@ -5981,12 +6045,6 @@
           "primaryKey": false,
           "notNull": true
         },
-        "dedupeKey": {
-          "name": "dedupeKey",
-          "type": "varchar(200)",
-          "primaryKey": false,
-          "notNull": false
-        },
         "id": {
           "name": "id",
           "type": "uuid",
@@ -6025,27 +6083,6 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "OwnerNotice_userId_dedupeKey_idx": {
-          "name": "OwnerNotice_userId_dedupeKey_idx",
-          "columns": [
-            {
-              "expression": "userId",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "dedupeKey",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
           "concurrently": false,
           "method": "btree",
           "with": {}

@@ -47,4 +47,28 @@ describe("nextRecipeRunAt", () => {
       "2026-12-26T09:00:00.000Z"
     );
   });
+
+  it("clamps a monthly schedule to the last day of the next month", () => {
+    assert.equal(
+      nextRecipeRunAt(
+        "monthly",
+        new Date("2026-01-31T12:00:00Z")
+      ).toISOString(),
+      "2026-02-28T12:00:00.000Z"
+    );
+    assert.equal(
+      nextRecipeRunAt(
+        "monthly",
+        new Date("2026-03-31T12:00:00Z")
+      ).toISOString(),
+      "2026-04-30T12:00:00.000Z"
+    );
+    assert.equal(
+      nextRecipeRunAt(
+        "monthly",
+        new Date("2026-12-31T12:00:00Z")
+      ).toISOString(),
+      "2027-01-31T12:00:00.000Z"
+    );
+  });
 });

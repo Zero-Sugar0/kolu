@@ -2149,6 +2149,15 @@ textarea:focus-visible {
   color: var(--destructive);
 }
 
+.contact-honeypot {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  white-space: nowrap;
+  clip: rect(0 0 0 0);
+}
+
 .contact-status {
   min-height: 1.25rem;
   margin: 0;

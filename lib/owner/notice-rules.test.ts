@@ -3,7 +3,6 @@ import { describe, it } from "node:test";
 import {
   approvalReminderNoticeKey,
   checkInNoticeKey,
-  commitmentWindowNoticeKey,
   followupDigestNoticeKey,
   followupReplyNoticeKey,
   noticeDedupeKey,
@@ -36,14 +35,10 @@ describe("noticeText", () => {
 });
 
 describe("notice dedupe keys", () => {
-  it("builds one key per check-in slot, week, and commitment window", () => {
+  it("builds one key per check-in slot and week", () => {
     const slot = new Date("2026-12-16T12:30:00.000Z");
     assert.equal(checkInNoticeKey(slot), "check-in:2026-12-16T12:30:00.000Z");
     assert.equal(weeklyNoticeKey("2026-W51"), "weekly:2026-W51");
-    assert.equal(
-      commitmentWindowNoticeKey(new Date("2026-12-29T10:15:00.000Z")),
-      "commitments:2026-12-29T10"
-    );
   });
 
   it("builds one key per follow-up digest, reply, and approval reminder", () => {

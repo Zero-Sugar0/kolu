@@ -39,6 +39,7 @@ import { recordBackgroundFailure } from "@/lib/recovery/failures";
 import { skillInstructions } from "@/lib/skills/catalog";
 import { timerRetryDecision } from "@/lib/timers/retry-rules";
 import {
+  claimArmTimer,
   claimRecurringTimer,
   claimTimer,
   claimTimerDelivery,
@@ -193,6 +194,10 @@ async function handler(request: Request) {
     if (timer.status === "done" || timer.status === "cancelled") {
       return Response.json({ skipped: "already handled" });
     }
+    const claimed = await claimArmTimer(timer.id);
+    if (!claimed) {
+      return Response.json({ skipped: "already handled" });
+    }
     try {
       const outcome = await armCalendarReminder({
         armTimerId: timer.id,
@@ -212,6 +217,7 @@ async function handler(request: Request) {
         error,
         timerId: timer.id,
       });
+      await releaseTimerForRetry(timer.id, "arm failed");
       return Response.json({ error: "arm failed" }, { status: 500 });
     }
   }
