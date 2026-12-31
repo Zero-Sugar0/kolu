@@ -13,7 +13,7 @@ NextAuth v5 lives in [`app/(auth)/auth.ts`](<../app/(auth)/auth.ts>). Routes: `/
 - The `/contact` form delivers to `LEGAL_CONTACT_EMAIL`, or to `PLATFORM_OWNER_EMAIL` when that is unset. Reply-To is the sender. If neither inbox nor Resend is configured, the form returns an honest unavailable message.
 - Links use `APP_URL`, then `PUBLIC_API_BASE_URL`, then the Vercel URL. See [`lib/auth/app-url.ts`](../lib/auth/app-url.ts).
 
-Guests are created by the guest credential provider. `proxy.ts` bootstraps a guest on pages. Guest chat is limited. See [models.md](models.md). Member APIs reject `session.user.type === "guest"` even when the guest session is labelled role `owner`. That includes Apps, Apps events, transcription tokens, approval mode, missions, and voice previews. Guest chat, documents, files, and history stay available.
+Guests are created by the guest credential provider. `proxy.ts` bootstraps a guest on pages. Guest chat is limited. See [models.md](models.md). A new guest email is `guest-<uuid>`, which stays unique when two guests are created in the same millisecond. Older guests still use `guest-<digits>`. If a unique-email insert races, guest creation retries with a new address. `guestRegex` matches both forms, plus rewritten extras from migration `0096`. Member APIs reject `session.user.type === "guest"` even when the guest session is labelled role `owner`. That includes Apps, Apps events, transcription tokens, approval mode, missions, and voice previews. Guest chat, documents, files, and history stay available.
 
 ## Workspaces
 

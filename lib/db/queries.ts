@@ -1,6 +1,5 @@
 import "server-only";
 
-import { randomInt } from "node:crypto";
 import {
   and,
   asc,
@@ -18,6 +17,7 @@ import { drizzle } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
 import type { ArtifactKind } from "@/components/chat/artifact";
 import type { VisibilityType } from "@/components/chat/visibility-selector";
+import { nextGuestEmail } from "../auth/guest-email";
 import { normalizeEmail } from "../auth/token-core";
 import { YedError } from "../errors";
 import { generateUUID } from "../utils";
@@ -34,6 +34,7 @@ import {
   user,
   vote,
 } from "./schema";
+import { isUniqueViolation } from "./unique-violation";
 import { generateHashedPassword } from "./utils";
 
 // Node's test runner waits for open sockets. postgres-js keeps idle
@@ -108,23 +109,31 @@ export async function createUser(
   }
 }
 
-export async function createGuestUser() {
-  // guestRegex is /^guest-\d+$/, so the suffix stays numeric. Extra digits
-  // keep two guests created in the same millisecond from colliding now that
-  // email is unique.
-  const email = `guest-${Date.now()}${randomInt(0, 1_000_000)
-    .toString()
-    .padStart(6, "0")}`;
-  const password = generateHashedPassword(generateUUID());
+const GUEST_INSERT_ATTEMPTS = 3;
 
+async function insertGuestUser(
+  password: string,
+  attemptsLeft: number
+): Promise<{ email: string; id: string }[]> {
   try {
-    return await db.insert(user).values({ email, password }).returning({
-      email: user.email,
-      id: user.id,
-    });
+    return await db
+      .insert(user)
+      .values({ email: nextGuestEmail(), password })
+      .returning({
+        email: user.email,
+        id: user.id,
+      });
   } catch (error) {
+    if (isUniqueViolation(error) && attemptsLeft > 1) {
+      return insertGuestUser(password, attemptsLeft - 1);
+    }
     throw new YedError("bad_request:database", { cause: error });
   }
+}
+
+export function createGuestUser() {
+  const password = generateHashedPassword(generateUUID());
+  return insertGuestUser(password, GUEST_INSERT_ATTEMPTS);
 }
 
 export async function saveChat({

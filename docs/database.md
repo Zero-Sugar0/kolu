@@ -31,7 +31,7 @@ pnpm db:studio
 4. Run `pnpm db:check`.
 5. Apply locally with `pnpm db:migrate`.
 
-The latest migration on this tree is `0097` (`wet_silver_surfer`), which adds `BillingCharge`: one durable row per extra-number month, call, or meeting, with a unique Polar idempotency key. `0096` (`broad_star_brand`) adds a unique index on `lower("User"."email")`. It first refuses to run if two rows share an address ignoring case, and it never deletes accounts. Before a production deploy, run:
+The latest migration on this tree is `0097` (`wet_silver_surfer`), which adds `BillingCharge`: one durable row per extra-number month, call, or meeting, with a unique Polar idempotency key. `0096` (`broad_star_brand`) adds a unique index on `lower("User"."email")`. Duplicate guest rows (`guest-<digits>` from the old `Date.now()` generator) are rewritten first: the oldest row keeps its email, and each later guest row gets that email plus `-` plus its id. Remaining non-guest duplicates abort the migration. It never deletes accounts. `0096` was edited in place because production never recorded it: `lib/db/migrate.ts` uses the Drizzle postgres-js migrator, which stores applied migrations in `drizzle.__drizzle_migrations` (`hash`, `created_at` from the journal `when`) and decides what to run from the latest `created_at`. The failed production build ran `0096` inside the migrator transaction, raised, and rolled back, so production is still at `0095`. Before a production deploy, list remaining non-guest duplicates:
 
 ```sql
 SELECT lower(email) AS email, count(*) AS n,
@@ -42,7 +42,7 @@ GROUP BY lower(email)
 HAVING count(*) > 1;
 ```
 
-If that query returns any rows, merge or rename those accounts yourself, then deploy. Also list mixed-case addresses that the migration will lowercase:
+Guest-only groups in that result are rewritten by `0096`. If any non-guest duplicates remain, merge or rename those accounts yourself, then deploy. Also list mixed-case addresses that the migration will lowercase:
 
 ```sql
 SELECT id, email FROM "User" WHERE email <> lower(email);

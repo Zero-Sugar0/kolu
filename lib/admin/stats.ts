@@ -1,6 +1,7 @@
 import "server-only";
 
 import { sql } from "drizzle-orm";
+import { guestEmailSqlPattern } from "@/lib/constants";
 import { db } from "@/lib/db/queries";
 import { user } from "@/lib/db/schema";
 import {
@@ -16,10 +17,10 @@ import {
 
 // Every loader here runs only inside the owner shell, after requirePlatformOwner().
 // They read counts and recent rows, never message text or call transcripts.
-// Guest sessions create a User row with a guest-<digits> email. They are not
+// Guest sessions create a User row with a guest-* email. They are not
 // sign-ups, so every count below leaves them out. The guest count is kept apart.
 
-const GUEST = sql`${user.email} ~ '^guest-[0-9]+$'`;
+const GUEST = sql`${user.email} ~ ${guestEmailSqlPattern}`;
 const REAL = sql`not (${GUEST})`;
 
 function rowsOf<T>(result: unknown): T[] {
@@ -97,7 +98,7 @@ export async function loadFunnel(total: number): Promise<Funnel> {
       count(*) filter (where exists (select 1 from "VoiceCall" v where v."userId" = u.id))::int as called,
       count(*) filter (where u."subscriptionPlan" is not null)::int as subscribed
     from "User" u
-    where u."email" !~ '^guest-[0-9]+$'
+    where u."email" !~ ${guestEmailSqlPattern}
   `);
   const [row] = rowsOf<Record<string, number>>(result);
   return [
@@ -126,7 +127,7 @@ export async function loadCohorts(now: Date): Promise<CohortRow[]> {
       count(*) filter (where exists (select 1 from "Chat" c where c."userId" = u.id and c."createdAt" >= u."createdAt" + interval '21 days' and c."createdAt" < u."createdAt" + interval '28 days'))::int as w3
     from "User" u
     where u."createdAt" > now() - interval '8 weeks'
-      and u."email" !~ '^guest-[0-9]+$'
+      and u."email" !~ ${guestEmailSqlPattern}
     group by 1
     order by 1
   `);
@@ -172,7 +173,7 @@ export async function loadAlerts(
     select
       (select count(*)::int from "BackgroundFailure" f where f."createdAt" > now() - interval '24 hours') as failures24h,
       (select count(*)::int from "VoiceCall" v where v."status" = 'failed' and v."createdAt" > now() - interval '24 hours') as "failedCalls24h",
-      (select count(*)::int from "User" u where u."emailVerified" = false and u."email" !~ '^guest-[0-9]+$' and u."createdAt" < now() - interval '3 days') as "unverifiedOver3Days"
+      (select count(*)::int from "User" u where u."emailVerified" = false and u."email" !~ ${guestEmailSqlPattern} and u."createdAt" < now() - interval '3 days') as "unverifiedOver3Days"
   `);
   const [row] = rowsOf<Record<string, number>>(result);
   return buildAlerts({
@@ -191,7 +192,7 @@ export async function loadFeed(limit = 300): Promise<FeedItem[]> {
   const result = await db.execute(sql`
     (select 'signup' as kind, u."createdAt" as at, u.email as who, 'New account' as detail
        from "User" u
-       where u."createdAt" > now() - interval '30 days' and u.email !~ '^guest-[0-9]+$'
+       where u."createdAt" > now() - interval '30 days' and u.email !~ ${guestEmailSqlPattern}
        order by u."createdAt" desc limit 150)
     union all
     (select 'call' as kind, v."createdAt" as at, coalesce(u.email, '') as who,
