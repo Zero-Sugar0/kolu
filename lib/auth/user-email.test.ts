@@ -11,12 +11,57 @@ const migrationSql = readFileSync(
   new URL("../db/migrations/0096_broad_star_brand.sql", import.meta.url),
   "utf8"
 );
+const billingMigrationSql = readFileSync(
+  new URL("../db/migrations/0097_wet_silver_surfer.sql", import.meta.url),
+  "utf8"
+);
+
+function migrationStatements(source: string): string {
+  return source.replaceAll("--> statement-breakpoint", "");
+}
+
+async function withIsolatedDatabase(
+  run: (isolated: postgres.Sql) => Promise<void>
+) {
+  const url = process.env.POSTGRES_URL;
+  assert.ok(url);
+  const admin = postgres(url, { max: 1 });
+  const dbName = `yed_email_precheck_${Date.now()}_${Math.floor(Math.random() * 1_000_000)}`;
+  try {
+    await admin.unsafe(`CREATE DATABASE ${dbName}`);
+  } finally {
+    await admin.end({ timeout: 1 });
+  }
+
+  const isolatedUrl = url.replace(/\/[^/?]+(\?|$)/, `/${dbName}$1`);
+  const isolated = postgres(isolatedUrl, { max: 1 });
+  try {
+    await isolated.unsafe(`
+      CREATE TABLE "User" (
+        "id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
+        "email" varchar(64) NOT NULL,
+        "createdAt" timestamp DEFAULT now() NOT NULL
+      )
+    `);
+    await run(isolated);
+  } finally {
+    await isolated.end({ timeout: 1 });
+    const dropper = postgres(url, { max: 1 });
+    try {
+      await dropper.unsafe(`DROP DATABASE IF EXISTS ${dbName}`);
+    } finally {
+      await dropper.end({ timeout: 1 });
+    }
+  }
+}
 
 describe("user email uniqueness migration", () => {
-  it("refuses to continue when duplicate or case-variant emails exist, and never deletes rows", () => {
+  it("rewrites duplicate guest emails, still aborts on real duplicates, and never deletes rows", () => {
     assert.match(migrationSql, /duplicate or case-variant emails exist/);
     assert.match(migrationSql, /No accounts were deleted/);
     assert.match(migrationSql, /RAISE EXCEPTION/);
+    assert.match(migrationSql, /all_guests/);
+    assert.match(migrationSql, /target\.email \|\| '-' \|\| target\.id::text/);
     assert.doesNotMatch(migrationSql, /DELETE FROM "User"/i);
     assert.match(
       migrationSql,
@@ -90,46 +135,53 @@ describe("user email unique migration pre-check", {
   skip: !hasDatabase,
 }, () => {
   it("aborts on case-variant duplicates and leaves both rows in place", async () => {
-    const url = process.env.POSTGRES_URL;
-    assert.ok(url);
-    const admin = postgres(url, { max: 1 });
-    const dbName = `yed_email_precheck_${Date.now()}`;
-    try {
-      await admin.unsafe(`CREATE DATABASE ${dbName}`);
-    } finally {
-      await admin.end({ timeout: 1 });
-    }
-
-    const isolatedUrl = url.replace(/\/[^/?]+(\?|$)/, `/${dbName}$1`);
-    const isolated = postgres(isolatedUrl, { max: 1 });
-    try {
-      await isolated.unsafe(`
-        CREATE TABLE "User" (
-          "id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
-          "email" varchar(64) NOT NULL,
-          "createdAt" timestamp DEFAULT now() NOT NULL
-        )
-      `);
+    await withIsolatedDatabase(async (isolated) => {
       await isolated`
         INSERT INTO "User" (email) VALUES ('Dup@Example.test'), ('dup@example.test')
       `;
       await assert.rejects(
-        () =>
-          isolated.unsafe(
-            migrationSql.replaceAll("--> statement-breakpoint", "")
-          ),
+        () => isolated.unsafe(migrationStatements(migrationSql)),
         /duplicate or case-variant emails exist/
       );
       const remaining = await isolated`SELECT email FROM "User" ORDER BY email`;
       assert.equal(remaining.length, 2);
-    } finally {
-      await isolated.end({ timeout: 1 });
-      const dropper = postgres(url, { max: 1 });
-      try {
-        await dropper.unsafe(`DROP DATABASE IF EXISTS ${dbName}`);
-      } finally {
-        await dropper.end({ timeout: 1 });
-      }
-    }
+    });
+  });
+
+  it("rewrites later duplicate guest rows, keeps every account, then applies 0097", async () => {
+    await withIsolatedDatabase(async (isolated) => {
+      const older = "8a7eda7b-5b90-4f88-82fd-c8c5cdd78f4e";
+      const newer = "fc3cbc21-93f5-4c05-9c59-56cd1f79d9bd";
+      await isolated`
+        INSERT INTO "User" (id, email, "createdAt") VALUES
+          (${older}::uuid, 'guest-1798077538669', '2026-01-01 00:00:00'),
+          (${newer}::uuid, 'guest-1798077538669', '2026-01-01 00:00:01'),
+          (gen_random_uuid(), 'owner@example.test', '2026-01-02 00:00:00')
+      `;
+
+      await isolated.unsafe(migrationStatements(migrationSql));
+
+      const rows = await isolated<
+        { id: string; email: string }[]
+      >`SELECT id::text AS id, email FROM "User" ORDER BY "createdAt", id`;
+      assert.equal(rows.length, 3);
+      assert.equal(rows[0]?.id, older);
+      assert.equal(rows[0]?.email, "guest-1798077538669");
+      assert.equal(rows[1]?.id, newer);
+      assert.equal(rows[1]?.email, `guest-1798077538669-${newer}`);
+      assert.equal(rows[2]?.email, "owner@example.test");
+
+      const indexes = await isolated`
+        SELECT indexname FROM pg_indexes
+        WHERE tablename = 'User' AND indexname = 'User_email_lower_idx'
+      `;
+      assert.equal(indexes.length, 1);
+
+      await isolated.unsafe(migrationStatements(billingMigrationSql));
+      const billing = await isolated`
+        SELECT tablename FROM pg_tables WHERE tablename = 'BillingCharge'
+      `;
+      assert.equal(billing.length, 1);
+    });
   });
 });
