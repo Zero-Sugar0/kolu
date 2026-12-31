@@ -61,14 +61,23 @@ Minutes past a plan's included amount are sent to Polar as events:
 - `yed.catalog_overage_cents` for catalog spend past the included credit
 - `yed.extra_number_cents` for phone numbers past the one included number
 
-Only owners with an active plan are billed. A failed report is logged and does not fail the call, meeting or browser action.
+Each of those Polar events carries a stable `external_id`:
+
+- extra numbers: `yed.extra_number_cents:{userId}:{YYYY-MM}` for the UTC month
+- calls: `yed.call_minutes:{callId}`
+- meetings: `yed.meeting_minutes:{meetingId}`
+
+Only owners with an active plan are billed. Browser and catalog reports still log a Polar failure and leave the usage row in the app. Call minutes, meeting hours, and extra-number charges take a `BillingCharge` row first, send Polar `external_id` as the idempotency key, and throw if Polar or the usage write fails. The webhook or QStash job then retries the same key. Polar skips a duplicate `external_id`, so a retry cannot bill twice.
 
 ## Testing
 
 Sandbox (safe):
-1. Set the sandbox variables on Preview, and make sure the preview webhook is reachable.
+1. Set the sandbox variables on Preview, and make sure the preview webhook is reachable. Set `POLAR_ENVIRONMENT=sandbox`.
 2. Check out a plan with Polar's test card, any future expiry, any CVC.
 3. Confirm the billing tab shows the plan, and the webhook deliveries in the Polar sandbox show 202.
+4. Extra-number retry: give a sandbox owner two numbers, run `POST /api/voice/numbers/billing` (QStash-signed) twice for the same UTC month, and confirm Polar shows one `yed.extra_number_cents` event with `external_id` `yed.extra_number_cents:{userId}:{YYYY-MM}`. A second delivery must increment Polar's duplicate count, not the meter.
+5. Call retry: finish a call that is past the included minutes, force the first Polar ingest to fail, then retry the Twilio status or bridge end webhook. Polar should show one `yed.call_minutes` event for that call id.
+6. Meeting retry: end a meeting past the included hours, fail the first Polar ingest, then retry the Recall worker. Polar should show one `yed.meeting_minutes` event for that meeting id. A usage-split error must fail the worker instead of reporting 0 minutes.
 
 Production (real money):
 1. Polar account setup must be complete and checkout must be enabled. Check the organization status in Polar.

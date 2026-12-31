@@ -476,56 +476,66 @@ export async function leaveMeeting(userId: string, id: string) {
   if (!item) {
     return null;
   }
-  if (!["done", "fatal", "call_ended", "left"].includes(item.status)) {
-    try {
-      if (item.status === "scheduled") {
-        await recall(`/bot/${encodeURIComponent(item.botId)}/`, {
-          method: "DELETE",
-        });
-      } else {
-        await recall(`/bot/${encodeURIComponent(item.botId)}/leave_call/`, {
-          body: "{}",
-          method: "POST",
-        });
-      }
-    } catch (error) {
-      // Recall refuses the command when the bot is not in the call. If its own
-      // status says it has already ended, record that. Otherwise report the real
-      // status so the problem can be seen.
-      const current = await recallBotStatus(item.botId);
-      if (!current || !RECALL_ENDED_CODES.includes(current)) {
-        throw new Error(
-          `Yed could not leave: Recall reports the bot as "${current ?? "unknown"}".`,
-          { cause: error }
-        );
-      }
-    }
-    const leftAt = new Date();
-    if (await claimMeetingEnd(item.id, leftAt)) {
+  if (["done", "fatal", "call_ended", "left"].includes(item.status)) {
+    if (item.endedAt) {
       await recordMeetingUsage({
-        hours: meetingHours({ activity: item.activity, endedAt: leftAt }),
+        hours: meetingHours({
+          activity: item.activity,
+          endedAt: item.endedAt,
+        }),
+        meetingId: item.id,
         userId,
       });
     }
-    const [updated] = await db
-      .update(meeting)
-      .set({
-        activity: appendActivity(
-          item.activity,
-          "left",
-          item.status === "scheduled"
-            ? "The scheduled join was cancelled."
-            : "Yed left the meeting."
-        ),
-        endedAt: leftAt,
-        status: "left",
-        updatedAt: new Date(),
-      })
-      .where(and(eq(meeting.id, id), eq(meeting.userId, userId)))
-      .returning();
-    return updated;
+    return item;
   }
-  return item;
+  try {
+    if (item.status === "scheduled") {
+      await recall(`/bot/${encodeURIComponent(item.botId)}/`, {
+        method: "DELETE",
+      });
+    } else {
+      await recall(`/bot/${encodeURIComponent(item.botId)}/leave_call/`, {
+        body: "{}",
+        method: "POST",
+      });
+    }
+  } catch (error) {
+    // Recall refuses the command when the bot is not in the call. If its own
+    // status says it has already ended, record that. Otherwise report the real
+    // status so the problem can be seen.
+    const current = await recallBotStatus(item.botId);
+    if (!current || !RECALL_ENDED_CODES.includes(current)) {
+      throw new Error(
+        `Yed could not leave: Recall reports the bot as "${current ?? "unknown"}".`,
+        { cause: error }
+      );
+    }
+  }
+  const leftAt = item.endedAt ?? new Date();
+  await claimMeetingEnd(item.id, leftAt);
+  await recordMeetingUsage({
+    hours: meetingHours({ activity: item.activity, endedAt: leftAt }),
+    meetingId: item.id,
+    userId,
+  });
+  const [updated] = await db
+    .update(meeting)
+    .set({
+      activity: appendActivity(
+        item.activity,
+        "left",
+        item.status === "scheduled"
+          ? "The scheduled join was cancelled."
+          : "Yed left the meeting."
+      ),
+      endedAt: leftAt,
+      status: "left",
+      updatedAt: new Date(),
+    })
+    .where(and(eq(meeting.id, id), eq(meeting.userId, userId)))
+    .returning();
+  return updated;
 }
 
 type RecallEvent = {
@@ -829,12 +839,26 @@ export async function processRecallEvent(
         kind: "meeting",
       });
     }
+    if (
+      ["done", "fatal", "call_ended"].includes(status) &&
+      (item.endedAt || (await claimMeetingEnd(item.id, now)))
+    ) {
+      const endedAt = item.endedAt ?? now;
+      await recordMeetingUsage({
+        hours: meetingHours({ activity: item.activity, endedAt }),
+        meetingId: item.id,
+        userId: item.userId,
+      });
+    }
     return;
   }
   const terminal = ["done", "fatal", "call_ended"].includes(status);
-  if (terminal && (await claimMeetingEnd(item.id, now))) {
+  if (terminal) {
+    await claimMeetingEnd(item.id, now);
+    const endedAt = item.endedAt ?? now;
     await recordMeetingUsage({
-      hours: meetingHours({ activity: item.activity, endedAt: now }),
+      hours: meetingHours({ activity: item.activity, endedAt }),
+      meetingId: item.id,
       userId: item.userId,
     });
   }

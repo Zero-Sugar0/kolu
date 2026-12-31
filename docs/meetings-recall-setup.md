@@ -16,6 +16,8 @@ This page explains how a meeting bot's status, transcript, chat, and participant
 
 Recall's own guidance is to listen for status webhooks rather than poll the bot. We follow that. The Meetings page refreshes every 3 seconds while a meeting is active.
 
+When a meeting ends, hours past the plan are reported to Polar as `yed.meeting_minutes`. The meeting id is stored on `BillingCharge` and sent as Polar `external_id`, so a worker retry can finish a partial charge without billing twice. If the included-hours split cannot be read, the worker fails instead of reporting 0 overage.
+
 ## Dashboard setup (required)
 
 1. In the Recall.ai dashboard, open **Webhooks** and add an endpoint:

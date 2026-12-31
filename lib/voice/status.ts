@@ -105,9 +105,17 @@ export async function handleStatusCallback(input: {
     startedAt: call.startedAt,
     twilioSeconds: input.params.CallDuration,
   });
-  const claimed = seconds > 0 && (await claimCallDuration(call.id, seconds));
-  if (claimed) {
-    await recordCallMinutes(call.userId, voiceMinutes(seconds));
+  if (seconds > 0) {
+    await claimCallDuration(call.id, seconds);
+  }
+  const billed = (await getCallById(call.id)) ?? call;
+  const billedSeconds = billed.durationSeconds ?? 0;
+  if (billedSeconds > 0) {
+    await recordCallMinutes({
+      callId: call.id,
+      minutes: voiceMinutes(billedSeconds),
+      userId: call.userId,
+    });
   }
   const changed = await applyCallStatus(call.id, mapped);
   if (call.purpose === TEST_CALL_PURPOSE) {

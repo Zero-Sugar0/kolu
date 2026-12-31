@@ -31,7 +31,7 @@ pnpm db:studio
 4. Run `pnpm db:check`.
 5. Apply locally with `pnpm db:migrate`.
 
-The latest migration on this tree is `0096` (`broad_star_brand`), which adds a unique index on `lower("User"."email")`. It first refuses to run if two rows share an address ignoring case, and it never deletes accounts. Before a production deploy, run:
+The latest migration on this tree is `0097` (`wet_silver_surfer`), which adds `BillingCharge`: one durable row per extra-number month, call, or meeting, with a unique Polar idempotency key. `0096` (`broad_star_brand`) adds a unique index on `lower("User"."email")`. It first refuses to run if two rows share an address ignoring case, and it never deletes accounts. Before a production deploy, run:
 
 ```sql
 SELECT lower(email) AS email, count(*) AS n,

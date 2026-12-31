@@ -7,6 +7,8 @@ brain, greeting, rules, transfer number).
 
 After a completed call with conversation, the shared follow-up pipeline runs even if the voice bridge ends the call before Twilio's status callback. See [follow-through.md](follow-through.md).
 
+Call minutes are billed after the connected duration is claimed. The claim still happens once, and a `BillingCharge` row keyed by the call id lets a later Twilio or bridge retry finish usage and Polar if the first attempt failed. The Polar event uses `external_id` `yed.call_minutes:{callId}`.
+
 ## Parts
 
 - **Yed (this repo):** the Calls page, the `/api/voice/*` routes and the
@@ -42,6 +44,7 @@ After a completed call with conversation, the shared follow-up pipeline runs eve
   be read, $1.15 is used for a local number and $2.15 for a toll-free number.
   The bought number stores `country` as `US` or `CA`.
 - Each plan includes one number. Extra numbers are billed monthly at the number price plus `EXTRA_NUMBER_FEE_CENTS` (25) in `lib/voice/number-rules.ts`. See `lib/voice/number-billing.ts` and the Polar meter `yed.extra_number_cents`. The displayed buy price uses `VOICE_NUMBER_MARKUP_CENTS`.
+- The monthly job writes one `BillingCharge` row per owner and UTC month before it reports Polar. A QStash retry skips a month that is already reported and reuses the same Polar `external_id` if the first report did not finish.
 - If a number cannot be recorded after it is bought, Yed releases it.
 
 ## Agents

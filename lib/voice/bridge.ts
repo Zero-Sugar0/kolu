@@ -332,8 +332,13 @@ export async function endCall(input: {
     }
   }
   await finalizeInteraction(call.userId, { id: call.id, kind: "call" });
-  if (!claimed) {
-    return;
+  const billed = (await getCallById(call.id)) ?? call;
+  const billedSeconds = billed.durationSeconds ?? duration;
+  if (billedSeconds > 0) {
+    await recordCallMinutes({
+      callId: call.id,
+      minutes: voiceMinutes(billedSeconds),
+      userId: call.userId,
+    });
   }
-  await recordCallMinutes(call.userId, voiceMinutes(duration));
 }
