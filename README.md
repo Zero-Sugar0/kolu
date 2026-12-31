@@ -182,7 +182,8 @@ Copy [`.env.example`](.env.example). That file is the full list. Groups:
 | Computer | `COMPUTER_PROVIDER_API_KEY` or `DAYTONA_API_KEY` | Sandbox and desktop |
 | Browser | `CHUSKYBROWSER_API_KEY` | Browser and purchase tools |
 | Channels | Slack, Telegram, WhatsApp, Photon vars | Messaging channels |
-| Voice | Twilio, `VOICE_BRIDGE_*`, `VOICE_ENCRYPTION_KEY` | Calls |
+| Voice | Twilio, `VOICE_BRIDGE_*`, `VOICE_ENCRYPTION_KEY`, optional `VOICE_QUEUE` | Calls |
+| Email | `RESEND_API_KEY`, `EMAIL_FROM`, optional `LEGAL_CONTACT_EMAIL` | Auth mail and the public contact form |
 | Meetings | `RECALL_API_KEY`, Recall webhook secrets, optional Calendar V2 OAuth | Meeting bots, scheduled join, optional calendar auto-join |
 | Billing | Polar tokens and product IDs | Paid plans |
 | Owner | `PLATFORM_OWNER_EMAIL` | `/yed/admin` |

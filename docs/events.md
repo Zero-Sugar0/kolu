@@ -4,9 +4,9 @@ Composio triggers become durable agent runs. The owner connects an app, Yed subs
 
 ## Flow
 
-1. Composio posts to `app/api/webhooks/composio`.
+1. Composio posts to `app/api/webhooks/composio`. If matching a mail reply to a contact fails, the webhook returns 500 so Composio retries. The event insert stays idempotent.
 2. [`lib/agent-events/service.ts`](../lib/agent-events/service.ts) stores the event and publishes a QStash job.
-3. `POST /api/agent/event` claims the row.
+3. `POST /api/agent/event` claims the row. A live `processing` row is not requeued until the two-hour claim window has passed. If a duplicate delivery finds the durable run still alive, the claim attempt is undone.
 4. [`triageEvent`](../lib/decisions/event-triage.ts) may halt a high-confidence ignore, spam, FYI, or injection event. See [decisions.md](decisions.md).
 5. Otherwise the route reserves a monthly automation unit and starts `durableEventTurn`.
 6. The turn uses the unattended model, the tool pool, and `findTools`. It stops on the step cap or a stall. Unfinished work can hand off to a mission.
@@ -18,7 +18,7 @@ Composio triggers become durable agent runs. The owner connects an app, Yed subs
 | --- | --- | --- |
 | `MAX_EVENT_ATTEMPTS` | 5 | `lib/agent-events/service.ts` |
 | `SWEEP_AFTER_MS` | 10 minutes | same |
-| `STALE_PROCESSING_MS` | 20 minutes | same |
+| `STALE_PROCESSING_MS` | 2 hours | same |
 | Event route stale claim | 2 hours | `app/api/agent/event/route.ts` |
 | Event payload cap | 8,000 characters | same |
 | `EVENT_MAX_STEPS` | 40 | `lib/ai/budgets.ts` |
@@ -42,3 +42,5 @@ pnpm test:workflows
 pnpm test:decisions
 pnpm test:composio
 ```
+
+Operations retry accepts `failed` and `halted` events, and a `processing` event only after the two-hour claim window. A live run is left alone.

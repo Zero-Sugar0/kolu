@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
+  isPublicHoldMusic,
   isPublicWebhookRoute,
   PUBLIC_WEBHOOK_ROUTES,
   shouldBootstrapGuest,
@@ -16,10 +17,25 @@ describe("public webhook routes", () => {
     assert.equal(isPublicWebhookRoute("/api/agent/memory-maintain"), true);
   });
 
+  it("lets Twilio reach the voice hold webhook", () => {
+    assert.equal(isPublicWebhookRoute("/api/voice/hold"), true);
+    assert.equal(isPublicWebhookRoute("/api/voice/status"), true);
+    assert.equal(isPublicWebhookRoute("/api/voice/amd"), true);
+  });
+
   it("still requires a session for ordinary app APIs", () => {
     assert.equal(isPublicWebhookRoute("/api/recipes"), false);
     assert.equal(isPublicWebhookRoute("/api/voice/business"), false);
+    assert.equal(isPublicWebhookRoute("/api/voice/hold/extra"), false);
+    assert.equal(isPublicWebhookRoute("/api/voice"), false);
     assert.equal(isPublicWebhookRoute("/api/apps"), false);
+  });
+
+  it("serves only the bundled hold track without a session", () => {
+    assert.equal(isPublicHoldMusic("/hold-music.wav"), true);
+    assert.equal(isPublicHoldMusic("/hold-music-soft.wav"), false);
+    assert.equal(isPublicHoldMusic("/yed-logo.png"), false);
+    assert.equal(isPublicHoldMusic("/hold-music.wav/"), false);
   });
 
   it("lists each public route once", () => {

@@ -2,14 +2,16 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
 import {
+  EVENT_STALE_CLAIM_MS,
   MAX_EVENT_ATTEMPTS,
   STALE_PROCESSING_MS,
   SWEEP_AFTER_MS,
-} from "@/lib/agent-events/service";
+} from "@/lib/agent-events/sweep-rules";
 
 describe("event sweeper constants", () => {
-  it("detects processing events before the two-hour claim window", () => {
-    assert.ok(STALE_PROCESSING_MS < 2 * 60 * 60 * 1000);
+  it("does not requeue a processing event before the claim window", () => {
+    assert.equal(STALE_PROCESSING_MS, EVENT_STALE_CLAIM_MS);
+    assert.equal(STALE_PROCESSING_MS, 2 * 60 * 60 * 1000);
     assert.ok(STALE_PROCESSING_MS >= SWEEP_AFTER_MS);
     assert.equal(MAX_EVENT_ATTEMPTS, 5);
   });

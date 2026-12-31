@@ -9,6 +9,7 @@ import {
   updateUserTrigger,
 } from "@/lib/app-events";
 import { AppsServiceError, getConnectedToolkitSlugs } from "@/lib/apps";
+import { memberUserId } from "@/lib/auth/member-access";
 import { planDenial } from "@/lib/billing/plan-denial";
 
 function errorResponse(error: unknown) {
@@ -30,13 +31,14 @@ export async function GET() {
   if (denial) {
     return denial;
   }
-  if (!session?.user?.id) {
+  const userId = memberUserId(session);
+  if (!userId) {
     return Response.json({ error: "Sign in to view Events." }, { status: 401 });
   }
   try {
-    const connected = await getConnectedToolkitSlugs(session.user.id);
+    const connected = await getConnectedToolkitSlugs(userId);
     const [data, webhookStatus] = await Promise.all([
-      getUserEvents(session.user.id, [...connected]),
+      getUserEvents(userId, [...connected]),
       getComposioWebhookStatus(),
     ]);
     return Response.json(
@@ -74,7 +76,8 @@ export async function POST(request: Request) {
   if (denial) {
     return denial;
   }
-  if (!session?.user?.id) {
+  const userId = memberUserId(session);
+  if (!userId) {
     return Response.json(
       { error: "Sign in to create Events." },
       { status: 401 }
@@ -90,8 +93,8 @@ export async function POST(request: Request) {
     );
   }
   try {
-    const connected = await getConnectedToolkitSlugs(session.user.id);
-    const data = await getUserEvents(session.user.id, [...connected]);
+    const connected = await getConnectedToolkitSlugs(userId);
+    const data = await getUserEvents(userId, [...connected]);
     const triggerType = data.triggerTypes.find(
       (item) => item.slug === body.slug
     );
@@ -121,7 +124,7 @@ export async function POST(request: Request) {
     const result = await createUserTrigger({
       config: body.config,
       slug: body.slug,
-      userId: session.user.id,
+      userId,
       ...(body.type ? { type: body.type } : {}),
       ...(body.pollingInterval
         ? { pollingInterval: body.pollingInterval }
@@ -139,7 +142,8 @@ export async function PATCH(request: Request) {
   if (denial) {
     return denial;
   }
-  if (!session?.user?.id) {
+  const userId = memberUserId(session);
+  if (!userId) {
     return Response.json(
       { error: "Sign in to manage Events." },
       { status: 401 }
@@ -156,10 +160,10 @@ export async function PATCH(request: Request) {
   }
   try {
     if (body.operation === "delete") {
-      await deleteUserTrigger(session.user.id, body.triggerId);
+      await deleteUserTrigger(userId, body.triggerId);
     } else {
       await updateUserTrigger(
-        session.user.id,
+        userId,
         body.triggerId,
         body.operation === "enable"
       );

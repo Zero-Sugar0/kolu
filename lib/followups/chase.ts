@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, eq, inArray, sql } from "drizzle-orm";
+import { and, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import { createTask, getUserTimeZone, updateTask } from "@/lib/business/store";
 import { db } from "@/lib/db/queries";
 import {
@@ -30,7 +30,9 @@ import {
   MAX_OUTSIDE_CHASES,
   matchExternalContact,
   nextBusinessInstant,
+  ownerReminderSentInWindow,
   ownerReminderText,
+  ownerReminderWindow,
   ownerTimeZone,
   PRE_DUE_LEAD_MS,
   UNDATED_CHECKIN_BUSINESS_DAYS,
@@ -263,30 +265,55 @@ async function batchOwnerReminders(userId: string, now: Date): Promise<string> {
   if (due.length === 0) {
     return "Nothing open for the owner.";
   }
-  const already = due.every(
-    (row) =>
-      row.lastChasedAt &&
-      row.lastChasedAt.toISOString().slice(0, 13) ===
-        now.toISOString().slice(0, 13)
-  );
-  if (already) {
+  if (due.every((row) => ownerReminderSentInWindow(row.lastChasedAt, now))) {
     return "Owner reminder already sent for this window.";
   }
-  const delivery = await notifyOwnerNow({
-    text: ownerReminderText(
-      due.map((row) => ({ description: row.description, dueAt: row.dueAt }))
-    ),
-    userId,
-  });
-  if (delivery.limited || delivery.delivered === "none") {
-    throw new Error("Owner reminder was deferred by the notice limit.");
+  // Claim the hour before sending. Each open commitment has its own timer, and
+  // those timers can fire together. A check-then-send let two callbacks both
+  // notify the owner.
+  const window = ownerReminderWindow(now);
+  const claimed = await db
+    .update(interactionCommitment)
+    .set({ lastChasedAt: now, updatedAt: now })
+    .where(
+      and(
+        inArray(
+          interactionCommitment.id,
+          due.map((row) => row.id)
+        ),
+        or(
+          isNull(interactionCommitment.lastChasedAt),
+          sql`to_char(${interactionCommitment.lastChasedAt} AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24') <> ${window}`
+        )
+      )
+    )
+    .returning({ id: interactionCommitment.id });
+  if (claimed.length === 0) {
+    return "Owner reminder already sent for this window.";
   }
-  for (const row of due) {
-    // biome-ignore lint/performance/noAwaitInLoops: each reminded commitment records the window
-    await db
-      .update(interactionCommitment)
-      .set({ lastChasedAt: now, updatedAt: now })
-      .where(eq(interactionCommitment.id, row.id));
+  try {
+    const delivery = await notifyOwnerNow({
+      text: ownerReminderText(
+        due.map((row) => ({ description: row.description, dueAt: row.dueAt }))
+      ),
+      userId,
+    });
+    if (delivery.limited || delivery.delivered === "none") {
+      throw new Error("Owner reminder was deferred by the notice limit.");
+    }
+  } catch (error) {
+    const claimedIds = new Set(claimed.map((row) => row.id));
+    for (const row of due) {
+      if (!claimedIds.has(row.id)) {
+        continue;
+      }
+      // biome-ignore lint/performance/noAwaitInLoops: a failed notice restores each claimed window
+      await db
+        .update(interactionCommitment)
+        .set({ lastChasedAt: row.lastChasedAt, updatedAt: now })
+        .where(eq(interactionCommitment.id, row.id));
+    }
+    throw error;
   }
   return `Reminded the owner about ${due.length} open commitment(s).`;
 }

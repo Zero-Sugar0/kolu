@@ -328,6 +328,21 @@ export function chaserDraft(input: {
   };
 }
 
+// UTC hour key used to keep owner commitment reminders to one notice per window.
+export function ownerReminderWindow(now: Date): string {
+  return now.toISOString().slice(0, 13);
+}
+
+export function ownerReminderSentInWindow(
+  lastChasedAt: Date | null,
+  now: Date
+): boolean {
+  return Boolean(
+    lastChasedAt &&
+      ownerReminderWindow(lastChasedAt) === ownerReminderWindow(now)
+  );
+}
+
 export function ownerReminderText(
   items: { description: string; dueAt: Date | null }[]
 ): string {

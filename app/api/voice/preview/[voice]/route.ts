@@ -1,4 +1,5 @@
 import { auth } from "@/app/(auth)/auth";
+import { memberUserId } from "@/lib/auth/member-access";
 import { planDenial } from "@/lib/billing/plan-denial";
 import { VOICE_OPTIONS } from "@/lib/voice/options";
 import { getVoicePreview } from "@/lib/voice/previews";
@@ -14,7 +15,7 @@ export async function GET(
   if (denial) {
     return denial;
   }
-  if (!session?.user) {
+  if (!memberUserId(session)) {
     return new Response("Unauthorized", { status: 401 });
   }
 

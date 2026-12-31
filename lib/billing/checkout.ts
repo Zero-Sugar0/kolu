@@ -1,3 +1,4 @@
+import { checkoutSuccessUrl } from "@/lib/billing/checkout-url";
 import { createAppPolar } from "@/lib/billing/polar-client";
 import { findPlan, type PlanId } from "./plans";
 
@@ -5,7 +6,6 @@ import { findPlan, type PlanId } from "./plans";
 // The customer is linked to the Yed user by ID, so payments map back to them.
 export function createPlanCheckout(input: {
   email: string;
-  origin: string;
   plan: PlanId;
   userId: string;
 }): Promise<string> {
@@ -26,7 +26,6 @@ export function testPlanEnabled(): boolean {
 
 export function createTestCheckout(input: {
   email: string;
-  origin: string;
   userId: string;
 }): Promise<string> {
   return createProductCheckout({
@@ -37,7 +36,6 @@ export function createTestCheckout(input: {
 
 async function createProductCheckout(input: {
   email: string;
-  origin: string;
   productId: string | undefined;
   userId: string;
 }): Promise<string> {
@@ -52,7 +50,7 @@ async function createProductCheckout(input: {
     customer_email: input.email,
     external_customer_id: input.userId,
     products: [productId],
-    success_url: `${input.origin}/usage?tab=billing&checkout=success`,
+    success_url: checkoutSuccessUrl(),
   });
   if (!checkout.url) {
     throw new Error("Polar did not return a checkout URL");

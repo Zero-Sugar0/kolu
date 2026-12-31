@@ -199,7 +199,7 @@ The chat picker copy describes each mode for payments, deletions, calls, meeting
 
 `ApprovalModePicker` renders only when `GET /api/user/approval-mode` returns `decisionsEnabled: true`. Unauthenticated requests get 401, so the icon is hidden.
 
-The API requires a session. `GET` and `PATCH` return `{ approvalMode, decisionsEnabled, shadowMode }`. The picker reads `shadowMode` and does not display it.
+The API requires a signed-in member. Guests are rejected. `GET` is open to any workspace member. `PATCH` is limited to the owner and admins (`canManageTeam`). Both return `{ approvalMode, decisionsEnabled, shadowMode }`. The picker reads `shadowMode` and does not display it. Chat approval cards (`POST /api/missions/approvals/[id]`) use the same owner/admin rule as `/api/operations/approvals/[id]`.
 
 ### Where the mode is enforced
 

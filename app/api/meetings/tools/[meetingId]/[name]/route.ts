@@ -51,7 +51,7 @@ export async function POST(
     meetingId,
     (agent?.apps ?? []).map((app) => app.slug)
   );
-  const started = Date.now();
+  // const started = Date.now();
   const text = await runTool(tools, meetingId, name, await request.text());
   const [after] = await db
     .select({
@@ -69,16 +69,17 @@ export async function POST(
     lastSpeaker: after?.transcript.at(-1)?.speaker,
     participants: after?.participants ?? [],
   });
+  // Debug log kept for later. This fired on every in-meeting tool call.
   // One line per call, so a meeting's tool use can be followed from the logs.
-  console.info("[meetings] tool call", {
-    meetingId,
-    ms: Date.now() - started,
-    name,
-    outcome: text.startsWith("That is taking too long")
-      ? "timed_out"
-      : "answered",
-    resultChars: text.length,
-  });
+  // console.info("[meetings] tool call", {
+  //   meetingId,
+  //   ms: Date.now() - started,
+  //   name,
+  //   outcome: text.startsWith("That is taking too long")
+  //     ? "timed_out"
+  //     : "answered",
+  //   resultChars: text.length,
+  // });
   return new Response([text, log, live].filter(Boolean).join("\n\n"), {
     headers: { "content-type": "text/plain; charset=utf-8" },
   });

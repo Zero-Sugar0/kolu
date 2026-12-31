@@ -1,6 +1,7 @@
-import { saveMessages } from "@/lib/db/queries";
+import { upsertMessage } from "@/lib/db/queries";
 import { settleForgeCall } from "@/lib/forge/ledger";
 import { decidePoll, type PollMessage, type TaskView } from "@/lib/forge/poll";
+import { forgePollMessageId } from "@/lib/forge/poll-message";
 import { pollMessageSchema, scheduleForgePoll } from "@/lib/forge/queue";
 import { forgeEnabled, task } from "@/lib/forge/sdk";
 import { verifyQStashAppRouter } from "@/lib/qstash/verify";
@@ -14,17 +15,15 @@ async function postToChat(message: PollMessage, text: string) {
   if (!message.chatId) {
     return;
   }
-  await saveMessages({
-    messages: [
-      {
-        attachments: [],
-        chatId: message.chatId,
-        createdAt: new Date(),
-        id: crypto.randomUUID(),
-        parts: [{ text: `**${message.label}**\n\n${text}`, type: "text" }],
-        role: "assistant",
-      },
-    ],
+  await upsertMessage({
+    message: {
+      attachments: [],
+      chatId: message.chatId,
+      createdAt: new Date(),
+      id: forgePollMessageId(message.callId),
+      parts: [{ text: `**${message.label}**\n\n${text}`, type: "text" }],
+      role: "assistant",
+    },
   });
 }
 

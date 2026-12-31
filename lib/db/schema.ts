@@ -1,4 +1,4 @@
-import type { InferSelectModel } from "drizzle-orm";
+import { type InferSelectModel, sql } from "drizzle-orm";
 import {
   boolean,
   foreignKey,
@@ -116,6 +116,7 @@ export const user = pgTable(
     updatedAt: timestamp("updatedAt").notNull().defaultNow(),
   },
   (table) => [
+    uniqueIndex("User_email_lower_idx").on(sql`lower(${table.email})`),
     index("User_isAnonymous_idx").on(table.isAnonymous),
     index("User_isAnonymous_id_idx").on(table.isAnonymous, table.id),
   ]
@@ -494,6 +495,9 @@ export const agentTimer = pgTable(
     createdAt: timestamp("createdAt").notNull().defaultNow(),
     cron: text("cron"),
     deadLetteredAt: timestamp("deadLetteredAt", { withTimezone: true }),
+    // The fire instant whose result was already posted. A retry of the same
+    // recurring claim must not send that update again.
+    deliveredFiredAt: timestamp("deliveredFiredAt", { withTimezone: true }),
     error: text("error"),
     fireAt: timestamp("fireAt", { withTimezone: true }),
     firedAt: timestamp("firedAt", { withTimezone: true }),
@@ -1550,6 +1554,9 @@ export const ownerNotice = pgTable(
     createdAt: timestamp("createdAt", { withTimezone: true })
       .notNull()
       .defaultNow(),
+    // Set for background notices that must go out once per item or run.
+    // Postgres unique indexes treat NULL as distinct, so chat notices stay unconstrained.
+    dedupeKey: varchar("dedupeKey", { length: 200 }),
     delivered: varchar("delivered", {
       enum: ["channel", "chat", "none"],
       length: 16,
@@ -1562,6 +1569,10 @@ export const ownerNotice = pgTable(
   },
   (table) => [
     index("OwnerNotice_userId_createdAt_idx").on(table.userId, table.createdAt),
+    uniqueIndex("OwnerNotice_userId_dedupeKey_idx").on(
+      table.userId,
+      table.dedupeKey
+    ),
   ]
 );
 
@@ -1584,6 +1595,24 @@ export const chatCreditPeriod = pgTable(
   (table) => ({
     pk: primaryKey({ columns: [table.userId, table.periodStart] }),
   })
+);
+
+// One reservation per durable workflow step. A retried credit-check step reads
+// this row and does not spend the same credits again.
+export const chatCreditReservation = pgTable(
+  "ChatCreditReservation",
+  {
+    createdAt: timestamp("createdAt", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    credits: integer("credits").notNull(),
+    periodStart: timestamp("periodStart", { withTimezone: true }).notNull(),
+    stepId: text("stepId").primaryKey().notNull(),
+    userId: uuid("userId")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+  },
+  (table) => [index("ChatCreditReservation_userId_idx").on(table.userId)]
 );
 
 // One-time links sent by email: confirm an address, or reset a password. Only a

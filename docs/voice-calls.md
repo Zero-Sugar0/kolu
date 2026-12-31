@@ -92,6 +92,12 @@ Call minutes are billed after the connected duration is claimed. The claim still
 - Each outbound call opens with a fixed disclosure that says it is automated.
 - Twilio's status callback (`/api/voice/status`) ends the call. The owner gets
   one message per ended call.
+- When `VOICE_QUEUE=1`, a caller who finds no free slot waits in a Twilio queue.
+  Twilio posts to `/api/voice/hold` for the wait TwiML. That route checks the
+  subaccount `X-Twilio-Signature` the same way `/api/voice/status` does, and it
+  is on the proxy webhook allowlist. The bundled track is `GET /hold-music.wav`,
+  which is served with no session. `HOLD_MUSIC_URL` can replace the bundled
+  track with another https URL.
 - Do-not-call numbers: `/api/voice/do-not-call`. The bridge does not yet end a
   call when a callee says "stop calling"; the agent notes it and ends the call.
 

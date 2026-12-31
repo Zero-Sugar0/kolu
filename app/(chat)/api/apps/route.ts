@@ -6,6 +6,7 @@ import {
   createAppConnection,
   getAppsCatalogPage,
 } from "@/lib/apps";
+import { memberUserId } from "@/lib/auth/member-access";
 import { planDenial } from "@/lib/billing/plan-denial";
 
 function serviceErrorResponse(error: unknown) {
@@ -25,7 +26,8 @@ export async function GET(request: Request) {
   if (denial) {
     return denial;
   }
-  if (!session?.user?.id) {
+  const userId = memberUserId(session);
+  if (!userId) {
     return Response.json({ error: "Sign in to browse Apps." }, { status: 401 });
   }
 
@@ -45,7 +47,7 @@ export async function GET(request: Request) {
       page,
       search,
       sort,
-      userId: session.user.id,
+      userId,
     });
     return Response.json(result, {
       headers: { "Cache-Control": "private, no-store, max-age=0" },
@@ -77,7 +79,8 @@ export async function POST(request: Request) {
   if (denial) {
     return denial;
   }
-  if (!session?.user?.id) {
+  const userId = memberUserId(session);
+  if (!userId) {
     return Response.json(
       { error: "Sign in to connect an app." },
       { status: 401 }
@@ -104,7 +107,7 @@ export async function POST(request: Request) {
       alias: body.alias,
       callbackUrl: callbackUrl.toString(),
       slug: body.slug,
-      userId: session.user.id,
+      userId,
     });
     return Response.json(result, {
       headers: { "Cache-Control": "private, no-store, max-age=0" },
