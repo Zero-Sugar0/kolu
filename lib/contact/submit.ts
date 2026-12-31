@@ -1,6 +1,7 @@
 import "server-only";
 
 import { z } from "zod";
+import { requestIsBot } from "@/lib/botid";
 import { contactInboxEmail } from "@/lib/contact/inbox";
 import { allowContactSubmission } from "@/lib/contact/rate-limit";
 import { EmailNotConfiguredError, sendEmail } from "@/lib/email/send";
@@ -66,6 +67,7 @@ function formString(formData: FormData, key: string): string | undefined {
 export type ContactSubmitDeps = {
   allowSubmission?: (ip: string | undefined) => Promise<boolean>;
   inboxEmail?: () => string | undefined;
+  isBot?: () => Promise<boolean>;
   send?: (message: Parameters<typeof sendEmail>[0]) => Promise<void>;
 };
 
@@ -101,6 +103,10 @@ export async function submitContact(
   // Hidden field bots fill in. Pretend the message was sent so the trap stays quiet.
   if (parsed.data.website?.trim()) {
     return { message: SENT_MESSAGE, status: "sent" };
+  }
+
+  if (await (deps.isBot ?? requestIsBot)()) {
+    return { message: UNAVAILABLE_MESSAGE, status: "unavailable" };
   }
 
   const allowSubmission = deps.allowSubmission ?? allowContactSubmission;

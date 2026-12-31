@@ -27,6 +27,7 @@ When a feature changes, update the matching page in the same pull request. See [
 | [Database](database.md) | Schema, migrations, Drizzle commands |
 | [Auth and workspaces](auth-and-workspaces.md) | Sessions, teams, owner admin |
 | [Security](security.md) | Headers, rate limits, webhook verification, secrets |
+| [Bot protection](bot-protection.md) | Lazy guests, BotID, rate limits, stale-guest cleanup |
 | [Deployment](deployment.md) | Build, env groups, one-time QStash schedules |
 
 ## Operator runbooks

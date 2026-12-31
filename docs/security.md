@@ -10,7 +10,7 @@ Cache Components prerenders pages, so a per-request CSP nonce cannot be written 
 
 | Header | Value |
 | --- | --- |
-| Content-Security-Policy | Allows this origin, Pyodide on `cdn.jsdelivr.net`, Deepgram, Vercel Analytics, and `https:` frames for the computer live view. |
+| Content-Security-Policy | Allows this origin, Pyodide on `cdn.jsdelivr.net`, Deepgram, Vercel Analytics, BotID (`'self'` rewrite and `https://api.vercel.com`), and `https:` frames for the computer live view. |
 | Strict-Transport-Security | `max-age=63072000; includeSubDomains` |
 | X-Frame-Options | `DENY` (CSP also sets `frame-ancestors 'none'`) |
 | X-Content-Type-Options | `nosniff` |
@@ -26,7 +26,8 @@ Unauthenticated endpoints that use it:
 - Sign-in and registration server actions
 - Password reset, reset confirmation, and confirmation-email resend
 - `POST /api/auth/*` (NextAuth)
-- Guest bootstrap
+- Guest creation (`POST /api/auth/guest`)
+- Guest chat (`POST /api/chat`)
 - The public contact form
 
 A later bot-protection change can call the same `rateLimit({ prefix, identifier, limit, window })` helper with its own prefix.

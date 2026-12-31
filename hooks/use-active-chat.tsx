@@ -26,6 +26,7 @@ import { useAutoResume } from "@/hooks/use-auto-resume";
 import { useViewerType } from "@/hooks/use-viewer-type";
 import { shouldSendChatAutomatically } from "@/lib/ai/chat-auto-continue";
 import { chatModels, DEFAULT_CHAT_MODEL } from "@/lib/ai/models";
+import { ensureGuestSession } from "@/lib/auth/ensure-guest-session";
 import { viewerCanUseModel } from "@/lib/billing/access-rules";
 import { billingRefusalFrom } from "@/lib/billing/chat-refusal";
 import type { Vote } from "@/lib/db/schema";
@@ -224,7 +225,10 @@ export function ActiveChatProvider({ children }: { children: ReactNode }) {
       }),
     transport: new DefaultChatTransport({
       api: `${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/api/chat`,
-      fetch: createResumingFetch(fetchWithErrorHandlers),
+      fetch: createResumingFetch(async (request, init) => {
+        await ensureGuestSession();
+        return fetchWithErrorHandlers(request, init);
+      }),
       prepareSendMessagesRequest(request) {
         const lastMessage = request.messages.at(-1);
         const isToolApprovalContinuation =

@@ -26,6 +26,7 @@ describe("submitContact", () => {
       {
         allowSubmission: () => Promise.resolve(true),
         inboxEmail: () => "inbox@example.com",
+        isBot: () => Promise.resolve(false),
         send: () => Promise.resolve(),
       }
     );
@@ -46,6 +47,7 @@ describe("submitContact", () => {
     const result = await submitContact(form(valid), "203.0.113.10", {
       allowSubmission: () => Promise.resolve(true),
       inboxEmail: () => "inbox@example.com",
+      isBot: () => Promise.resolve(false),
       send: (message) => {
         sent.push({
           replyTo: message.replyTo,
@@ -71,6 +73,7 @@ describe("submitContact", () => {
       {
         allowSubmission: () => Promise.resolve(true),
         inboxEmail: () => "inbox@example.com",
+        isBot: () => Promise.resolve(false),
         send: () => {
           sends += 1;
           return Promise.resolve();
@@ -85,6 +88,7 @@ describe("submitContact", () => {
     const result = await submitContact(form(valid), "203.0.113.10", {
       allowSubmission: () => Promise.resolve(true),
       inboxEmail: () => "inbox@example.com",
+      isBot: () => Promise.resolve(false),
       send: () => Promise.reject(new EmailNotConfiguredError()),
     });
     assert.equal(result.status, "unavailable");
@@ -98,8 +102,24 @@ describe("submitContact", () => {
     const result = await submitContact(form(valid), "203.0.113.10", {
       allowSubmission: () => Promise.resolve(true),
       inboxEmail: () => undefined,
+      isBot: () => Promise.resolve(false),
       send: () => Promise.resolve(),
     });
     assert.equal(result.status, "unavailable");
+  });
+
+  it("refuses a bot without sending", async () => {
+    let sends = 0;
+    const result = await submitContact(form(valid), "203.0.113.10", {
+      allowSubmission: () => Promise.resolve(true),
+      inboxEmail: () => "inbox@example.com",
+      isBot: () => Promise.resolve(true),
+      send: () => {
+        sends += 1;
+        return Promise.resolve();
+      },
+    });
+    assert.equal(result.status, "unavailable");
+    assert.equal(sends, 0);
   });
 });

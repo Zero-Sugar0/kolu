@@ -9,7 +9,7 @@ pnpm build
 
 `pnpm build` applies migrations, then runs `next build`. CI uses Node 22 and pnpm 12.17.0. Production and Vercel builds fail if `POSTGRES_URL` is missing, so migrations cannot be skipped silently.
 
-`vercel.json` sets the framework to Next.js. `next.config.ts` wraps the app with BotID and Vercel Workflow.
+`vercel.json` sets the framework to Next.js. `next.config.ts` wraps the app with BotID and Vercel Workflow. Enable BotID Deep Analysis in the Vercel Firewall rules if the plan includes it. See [bot-protection.md](bot-protection.md).
 
 ## Required production env
 

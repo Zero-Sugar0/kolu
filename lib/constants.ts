@@ -17,6 +17,13 @@ export const guestRegex =
 
 export const DUMMY_PASSWORD = generateDummyPassword();
 
+// Bot protection. Change these constants to raise or lower the caps.
+export const GUEST_CREATE_PER_IP_PER_HOUR = 3;
+export const GUEST_CHAT_MESSAGES_PER_IP_PER_DAY = 20;
+export const STALE_GUEST_IDLE_DAYS = 7;
+export const STALE_GUEST_CLEANUP_BATCH = 50;
+export const STALE_GUEST_CLEANUP_MAX_BATCHES = 40;
+
 // Starting points that show what the agent can do with the owner's connected apps.
 export const suggestions = [
   "Go through my unread emails, check tomorrow's calendar for clashes, and summarize my Notion priorities for this week. Tell me what needs my attention.",

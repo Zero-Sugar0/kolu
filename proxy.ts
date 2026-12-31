@@ -1,9 +1,14 @@
 import { type NextRequest, NextResponse } from "next/server";
 import { getToken } from "next-auth/jwt";
 import {
+  isLinkPreviewFetcher,
+  isObviousBotUserAgent,
+} from "./lib/auth/bot-user-agent";
+import { isPublicPage } from "./lib/auth/public-pages";
+import {
   isPublicHoldMusic,
+  isPublicReadApi,
   isPublicWebhookRoute,
-  shouldBootstrapGuest,
 } from "./lib/auth/public-webhook-routes";
 import { getAuthSecret } from "./lib/auth/secret";
 import { guestRegex, isDevelopmentEnvironment } from "./lib/constants";
@@ -59,6 +64,18 @@ export async function proxy(request: NextRequest) {
     return finish(NextResponse.next());
   }
 
+  const userAgent = request.headers.get("user-agent");
+  const publicPage = isPublicPage(routePath);
+  // Public pages stay reachable for crawlers and link-preview fetchers. Other
+  // pages drop obvious bots before any session or database work.
+  if (
+    isObviousBotUserAgent(userAgent) &&
+    !publicPage &&
+    !isLinkPreviewFetcher(userAgent)
+  ) {
+    return finish(new NextResponse("Forbidden", { status: 403 }));
+  }
+
   const token = await getToken({
     req: request,
     secret: getAuthSecret(),
@@ -68,36 +85,25 @@ export async function proxy(request: NextRequest) {
   const base = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
 
   if (!token) {
-    // API calls get a 401, not a redirect. A redirect keeps the POST method, so the
-    // guest route (GET only) answered with 405.
+    if (isPublicReadApi(routePath, request.method)) {
+      return finish(NextResponse.next());
+    }
+
+    // API calls get a 401, not a redirect. Guest creation happens on POST
+    // /api/auth/guest when the visitor takes a real action.
     if (routePath.startsWith("/api/")) {
       return finish(
         NextResponse.json({ error: "unauthorized" }, { status: 401 })
       );
     }
 
-    // HEAD and OPTIONS probes of a public page should not start a guest session.
-    // A normal GET still goes through /api/auth/guest, then lands on the page.
-    if (
-      !shouldBootstrapGuest({
-        hasToken: false,
-        method: request.method,
-        routePath,
-      })
-    ) {
-      return finish(NextResponse.next());
+    if (isMemberOnlyPage(routePath)) {
+      return finish(
+        NextResponse.redirect(new URL(`${base}/login`, request.url))
+      );
     }
 
-    const redirectUrl = encodeURIComponent(new URL(request.url).pathname);
-
-    return finish(
-      NextResponse.redirect(
-        new URL(
-          `${base}/api/auth/guest?redirectUrl=${redirectUrl}`,
-          request.url
-        )
-      )
-    );
+    return finish(NextResponse.next());
   }
 
   const isGuest = guestRegex.test(token?.email ?? "");

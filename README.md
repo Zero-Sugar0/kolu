@@ -173,7 +173,7 @@ Copy [`.env.example`](.env.example). That file is the full list. Groups:
 | --- | --- | --- |
 | Core | `AUTH_SECRET`, `POSTGRES_URL`, `AI_GATEWAY_API_KEY` | Any local run |
 | Public URL | `PUBLIC_API_BASE_URL`, `APP_URL` | Webhooks, email links, QStash |
-| Redis | `REDIS_URL` | Channels |
+| Redis | `REDIS_URL`, optional Upstash REST vars | Channels, guest rate limits |
 | Decisions | `DECISIONS_ENABLED`, `DECISIONS_SHADOW_MODE`, `DECISION_MODEL`, `DECISION_TIMEOUT_MS` | Skill routing, triage, approval modes |
 | Durable chat | `DURABLE_CHAT`, `DURABLE_CHAT_MAX_STEPS`, `UNATTENDED_CHAT_MODEL` | Chat and background loops |
 | QStash | `QSTASH_TOKEN`, signing keys, optional `QSTASH_WORKER_BASE_URL`, optional `ACCOUNT_PURGE_ENABLED` | Timers, missions, events, daily check, closed-account purge |
@@ -270,6 +270,7 @@ When you add or change a feature, update the matching doc in the same change. Se
 
 - Keep secrets in environment variables.
 - Apply per-user authorization to every business-data operation.
+- Guest sessions are created only on a real action. BotID, per-IP caps, and stale-guest cleanup are in [docs/bot-protection.md](docs/bot-protection.md).
 - Verify signed QStash, Composio, Recall, Polar, and channel webhooks.
 - Make retryable operations idempotent.
 - Do not send provider credentials to the model or the browser.

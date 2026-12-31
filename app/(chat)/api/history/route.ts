@@ -29,7 +29,7 @@ export async function GET(request: NextRequest) {
   }
 
   if (!session?.user) {
-    return new YedError("unauthorized:chat").toResponse();
+    return Response.json({ chats: [], hasMore: false });
   }
 
   const chats = await getChatsByUserId({

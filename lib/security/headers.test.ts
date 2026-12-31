@@ -23,6 +23,7 @@ describe("contentSecurityPolicy", () => {
     assert.match(csp, /wss:\/\/api\.deepgram\.com/);
     assert.match(csp, /va\.vercel-scripts\.com/);
     assert.match(csp, /vitals\.vercel-insights\.com/);
+    assert.match(csp, /api\.vercel\.com/);
   });
 });
 
