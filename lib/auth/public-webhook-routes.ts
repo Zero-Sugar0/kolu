@@ -26,12 +26,18 @@ export const PUBLIC_WEBHOOK_ROUTES = [
   "/api/workflows/missions",
   "/api/voice/status",
   "/api/voice/amd",
+  "/api/voice/hold",
 ] as const;
 
 const PUBLIC_WEBHOOK_ROUTE_SET = new Set<string>(PUBLIC_WEBHOOK_ROUTES);
 
 export function isPublicWebhookRoute(routePath: string): boolean {
   return PUBLIC_WEBHOOK_ROUTE_SET.has(routePath);
+}
+
+// Twilio Play fetches the bundled hold track with no browser session.
+export function isPublicHoldMusic(routePath: string): boolean {
+  return routePath === "/hold-music.wav";
 }
 
 // Unauthenticated page visits start a guest session. HEAD and OPTIONS probes

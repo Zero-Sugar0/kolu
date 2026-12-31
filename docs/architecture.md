@@ -4,7 +4,7 @@ Yed is a Next.js 16 App Router application. The UI talks to route handlers. Thos
 
 ## Request gate
 
-[`proxy.ts`](../proxy.ts) is the request gate. Pages without a session can bootstrap a guest. API routes without a session return 401. Public exceptions include signed webhooks, the voice bridge, file share links, and meeting tool callbacks. The allowlist is [`lib/auth/public-webhook-routes.ts`](../lib/auth/public-webhook-routes.ts). The matcher excludes `/.well-known/workflow/` so Vercel Workflow can read its own request body.
+[`proxy.ts`](../proxy.ts) is the request gate. Pages without a session can bootstrap a guest. API routes without a session return 401. Public exceptions include signed webhooks, the voice bridge, file share links, meeting tool callbacks, and `/hold-music.wav` so Twilio can fetch queue hold audio. The webhook allowlist is [`lib/auth/public-webhook-routes.ts`](../lib/auth/public-webhook-routes.ts) and includes `/api/voice/hold`. The matcher excludes `/.well-known/workflow/` so Vercel Workflow can read its own request body.
 
 `GET /ping` returns `pong`.
 
@@ -68,5 +68,5 @@ Workspace identity: `session.user.id` is the workspace owner used for data scope
 | Recall.ai | Meeting bots, Calendar V2, recordings | `RECALL_API_KEY`, optional calendar OAuth |
 | Twilio + Railway bridge | Voice | `TWILIO_*`, `VOICE_BRIDGE_*` |
 | Polar | Subscriptions | Polar tokens and product IDs |
-| Resend | Auth email | `RESEND_API_KEY`, `EMAIL_FROM` |
+| Resend | Auth and contact-form email | `RESEND_API_KEY`, `EMAIL_FROM`, `LEGAL_CONTACT_EMAIL` |
 | Vercel Blob | Uploads, channel files, voice audio | Blob integration / `BLOB_READ_WRITE_TOKEN` |

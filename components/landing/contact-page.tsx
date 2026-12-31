@@ -159,8 +159,21 @@ export function ContactPage() {
             )}
           </div>
 
+          <div className="contact-honeypot">
+            <label htmlFor="contact-website">Website</label>
+            <input
+              autoComplete="off"
+              id="contact-website"
+              name="website"
+              tabIndex={-1}
+              type="text"
+            />
+          </div>
+
           <p aria-live="polite" className="contact-status" role="status">
-            {state.status === "error" || state.status === "unavailable"
+            {state.status === "error" ||
+            state.status === "unavailable" ||
+            state.status === "sent"
               ? state.message
               : null}
           </p>
