@@ -36,7 +36,7 @@ Parser rules ([`lib/skills/parse.ts`](../lib/skills/parse.ts), [`lib/skills/buil
 - Resource paths must stay inside the skill's own folders.
 - Skill names may start with a digit, so packs such as `1password` load.
 
-The catalog currently holds 410 skills: the original 205 plus 200 from the batch-2 pack, plus the always-on `memory` skill and the loadable Workbook skills `tasks-and-plans`, `calendar-and-reminders`, `knowledge-base`, and `follow-ups`. There were no folder-name overlaps. `yed-core` and `memory` are always loaded. The Workbook skills stay loadable so every prompt does not carry them.
+The catalog currently holds 411 skills, including the new `business-operations` skill with three playbook references: the original 205 plus 200 from the batch-2 pack, plus the always-on `memory` skill and the loadable Workbook skills `tasks-and-plans`, `calendar-and-reminders`, `knowledge-base`, and `follow-ups`. There were no folder-name overlaps. `yed-core` and `memory` are always loaded. The Workbook skills stay loadable so every prompt does not carry them.
 
 When decisions are on, Jev may also pre-load one skill body into the instructions. See [decisions.md](decisions.md).
 
