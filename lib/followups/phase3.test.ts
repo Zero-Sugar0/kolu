@@ -331,6 +331,62 @@ describe("follow-through phase 3", { skip: !hasDatabase }, () => {
     assert.match(batch[0]?.text ?? "", /Send the invoice/);
   });
 
+  it("sends one owner reminder when two commitment checks overlap", async () => {
+    const overlapNow = new Date("2026-12-29T11:00:00.000Z");
+    const first = await seedFollowup({ key: crypto.randomUUID() });
+    const second = await seedFollowup({ key: crypto.randomUUID() });
+    const timers = await db
+      .insert(agentTimer)
+      .values([
+        {
+          fireAt: new Date(),
+          idempotencyKey: `${first.commitment.key}:overlap-a`,
+          kind: "followup",
+          label: "check",
+          payload: JSON.stringify({
+            commitmentKey: first.commitment.key,
+            followupKey: first.followupKey,
+            stage: "on_due",
+            targetAt: overlapNow.toISOString(),
+          }),
+          status: "scheduled",
+          userId,
+        },
+        {
+          fireAt: new Date(),
+          idempotencyKey: `${second.commitment.key}:overlap-b`,
+          kind: "followup",
+          label: "check",
+          payload: JSON.stringify({
+            commitmentKey: second.commitment.key,
+            followupKey: second.followupKey,
+            stage: "on_due",
+            targetAt: overlapNow.toISOString(),
+          }),
+          status: "scheduled",
+          userId,
+        },
+      ])
+      .returning();
+    const noticesBefore = await db
+      .select()
+      .from(ownerNotice)
+      .where(eq(ownerNotice.userId, userId));
+    await Promise.all(
+      timers.map((timer) => runFollowupTimer(timer, overlapNow))
+    );
+    const noticesAfter = await db
+      .select()
+      .from(ownerNotice)
+      .where(eq(ownerNotice.userId, userId));
+    const added = noticesAfter.filter(
+      (row) =>
+        !noticesBefore.some((prior) => prior.id === row.id) &&
+        row.text.includes("commitments are still open")
+    );
+    assert.equal(added.length, 1);
+  });
+
   it("asks before an outside chaser when approval mode is always_ask", async () => {
     const meetingId = crypto.randomUUID();
     const seeded = await seedFollowup({

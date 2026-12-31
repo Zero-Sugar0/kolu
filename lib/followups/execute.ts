@@ -23,6 +23,7 @@ import {
 } from "@/lib/followups/send";
 import { startMission } from "@/lib/missions/service";
 import { createApproval, decideApproval } from "@/lib/missions/store";
+import { followupDigestNoticeKey } from "@/lib/owner/notice-rules";
 import { notifyOwnerNow } from "@/lib/owner/notify";
 
 const INTERACTION_MISSION_RULES = {
@@ -294,6 +295,14 @@ export function ownerSummaryText(input: {
   return `After your recent conversation: ${input.summary}${added}${check}`;
 }
 
-export function notifyFollowupSummary(userId: string, text: string) {
-  return notifyOwnerNow({ text, userId });
+export function notifyFollowupSummary(
+  userId: string,
+  text: string,
+  followupKey?: string
+) {
+  return notifyOwnerNow({
+    dedupeKey: followupKey ? followupDigestNoticeKey(followupKey) : undefined,
+    text,
+    userId,
+  });
 }

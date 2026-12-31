@@ -494,6 +494,9 @@ export const agentTimer = pgTable(
     createdAt: timestamp("createdAt").notNull().defaultNow(),
     cron: text("cron"),
     deadLetteredAt: timestamp("deadLetteredAt", { withTimezone: true }),
+    // The fire instant whose result was already posted. A retry of the same
+    // recurring claim must not send that update again.
+    deliveredFiredAt: timestamp("deliveredFiredAt", { withTimezone: true }),
     error: text("error"),
     fireAt: timestamp("fireAt", { withTimezone: true }),
     firedAt: timestamp("firedAt", { withTimezone: true }),
@@ -1550,6 +1553,9 @@ export const ownerNotice = pgTable(
     createdAt: timestamp("createdAt", { withTimezone: true })
       .notNull()
       .defaultNow(),
+    // Set for background notices that must go out once per item or run.
+    // Postgres unique indexes treat NULL as distinct, so chat notices stay unconstrained.
+    dedupeKey: varchar("dedupeKey", { length: 200 }),
     delivered: varchar("delivered", {
       enum: ["channel", "chat", "none"],
       length: 16,
@@ -1562,6 +1568,10 @@ export const ownerNotice = pgTable(
   },
   (table) => [
     index("OwnerNotice_userId_createdAt_idx").on(table.userId, table.createdAt),
+    uniqueIndex("OwnerNotice_userId_dedupeKey_idx").on(
+      table.userId,
+      table.dedupeKey
+    ),
   ]
 );
 

@@ -1,4 +1,5 @@
 import type { Client, Schedule } from "@upstash/qstash";
+import { qstashId } from "@/lib/qstash/ids";
 import { destinationPath } from "@/lib/qstash/origin";
 
 export function schedulesForPath(
@@ -9,6 +10,13 @@ export function schedulesForPath(
   return schedules.filter(
     (entry) => destinationPath(entry.destination) === normalized
   );
+}
+
+// Stable QStash schedule id for one callback path. Concurrent deploys then
+// update the same schedule instead of creating a second copy of the tick.
+export function scheduleIdForPath(path: string): string {
+  const normalized = path.replace(/\/$/, "") || "/";
+  return qstashId(`yed${normalized.replaceAll("/", "-")}`);
 }
 
 // Finds the schedule for this path, not only the exact destination URL. A
@@ -41,9 +49,13 @@ export async function reconcilePathSchedule({
   if (!path) {
     throw new Error("QStash destination is not a valid URL");
   }
+  const wantedId = scheduleIdForPath(path);
   const existing = await client.schedules.list();
   const matches = schedulesForPath(existing, path);
   const found = matches.find((entry) => {
+    if (entry.scheduleId !== wantedId) {
+      return false;
+    }
     if (entry.destination !== destination) {
       return false;
     }
@@ -63,6 +75,7 @@ export async function reconcilePathSchedule({
   const { scheduleId } = await client.schedules.create({
     cron,
     destination,
+    scheduleId: wantedId,
   });
   return { created: true, scheduleId };
 }

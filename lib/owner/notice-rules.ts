@@ -15,3 +15,39 @@ export function noticeText(raw: string): string {
   }
   return text.slice(0, OWNER_NOTICE_MAX_CHARS);
 }
+
+export const NOTICE_DEDUPE_KEY_MAX_CHARS = 200;
+
+// Stable key for one owner notice. Empty keys are refused so a missing
+// item id cannot collapse unrelated notices onto the same row.
+export function noticeDedupeKey(raw: string): string {
+  const key = raw.trim();
+  if (!key) {
+    throw new Error("A notice dedupe key needs some text.");
+  }
+  return key.slice(0, NOTICE_DEDUPE_KEY_MAX_CHARS);
+}
+
+export function checkInNoticeKey(slot: Date): string {
+  return noticeDedupeKey(`check-in:${slot.toISOString()}`);
+}
+
+export function weeklyNoticeKey(week: string): string {
+  return noticeDedupeKey(`weekly:${week}`);
+}
+
+export function followupDigestNoticeKey(followupKey: string): string {
+  return noticeDedupeKey(`followup-digest:${followupKey}`);
+}
+
+export function followupReplyNoticeKey(input: {
+  contactId: string;
+  followupKeys: string[];
+}): string {
+  const keys = [...input.followupKeys].sort().join(",");
+  return noticeDedupeKey(`followup-reply:${input.contactId}:${keys}`);
+}
+
+export function approvalReminderNoticeKey(approvalId: string): string {
+  return noticeDedupeKey(`approval-remind:${approvalId}`);
+}

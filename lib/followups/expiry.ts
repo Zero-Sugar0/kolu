@@ -6,6 +6,7 @@ import { db } from "@/lib/db/queries";
 import { interactionFollowup, missionApproval } from "@/lib/db/schema";
 import { APPROVAL_TTL_MS } from "@/lib/missions/rules";
 import { expireApproval, finishApprovalSend } from "@/lib/missions/store";
+import { approvalReminderNoticeKey } from "@/lib/owner/notice-rules";
 import { notifyOwnerNow } from "@/lib/owner/notify";
 
 export const RECAP_REMINDER_BEFORE_MS = 2 * 60 * 60 * 1000;
@@ -75,9 +76,22 @@ export async function sweepFollowupApprovals(now = new Date()): Promise<{
       continue;
     }
     const delivery = await notifyOwnerNow({
+      dedupeKey: approvalReminderNoticeKey(row.id),
       text: "A follow-up message is still waiting for your approval and expires soon. Open Follow-ups to review it.",
       userId: row.userId,
     });
+    if (delivery.duplicate) {
+      await db
+        .update(missionApproval)
+        .set({ remindedAt: now })
+        .where(
+          and(
+            eq(missionApproval.id, row.id),
+            eq(missionApproval.status, "pending")
+          )
+        );
+      continue;
+    }
     if (delivery.limited || delivery.delivered === "none") {
       continue;
     }
