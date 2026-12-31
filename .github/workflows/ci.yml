@@ -62,7 +62,7 @@ jobs:
       - run: pnpm test:files
       - run: pnpm test:decisions
       - run: pnpm test:skills
-      - run: pnpm exec tsx --test lib/db/migrate-rules.test.ts
+      - run: pnpm exec tsx --test lib/db/migrate-rules.test.ts lib/db/client-options.test.ts
       - run: pnpm test:tools
       - run: pnpm test:golden
       - run: pnpm test:agent-context

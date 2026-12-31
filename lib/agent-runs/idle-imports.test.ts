@@ -134,7 +134,7 @@ describe("idle QStash tick imports", () => {
     }
   });
 
-  it("registers hourly crons for the three background ticks", () => {
+  it("registers hourly crons for the background ticks", () => {
     const daily = readFileSync(
       join(ROOT, "lib/agent-runs/schedule.ts"),
       "utf8"
@@ -147,8 +147,15 @@ describe("idle QStash tick imports", () => {
       join(ROOT, "lib/missions/watchdog-schedule.ts"),
       "utf8"
     );
+    const autopilot = readFileSync(
+      join(ROOT, "lib/autopilot/schedule.ts"),
+      "utf8"
+    );
+    const memory = readFileSync(join(ROOT, "lib/memory/schedule.ts"), "utf8");
     assert.match(daily, /DAILY_CHECK_CRON = "0 \* \* \* \*"/);
     assert.match(recipes, /RECIPE_TICK_CRON = "0 \* \* \* \*"/);
     assert.match(watchdog, /WATCHDOG_CRON = "0 \* \* \* \*"/);
+    assert.match(autopilot, /AUTOPILOT_CRON = "0 \* \* \* \*"/);
+    assert.match(memory, /MEMORY_MAINTAIN_CRON = "0 \* \* \* \*"/);
   });
 });

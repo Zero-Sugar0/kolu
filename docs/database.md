@@ -54,4 +54,4 @@ Mission docs that say "do not run migrations locally" are outdated. Local setup 
 
 ## Tests
 
-Many unit tests skip database cases when `POSTGRES_URL` is unset. CI starts an isolated Postgres service, applies migrations, and runs the database tests. Under the Node test runner, idle database connections close after one second so a suite can exit. Never point those tests at production.
+Many unit tests skip database cases when `POSTGRES_URL` is unset. CI starts an isolated Postgres service, applies migrations, and runs the database tests. Under the Node test runner, idle database connections close after one second so a suite can exit. In production, postgres-js closes idle connections after 20 seconds and recycles a connection after 30 minutes, so Neon can scale to zero after the hourly jobs finish. Never point those tests at production.

@@ -20,6 +20,7 @@ import {
   canReplaceWithExtractedFact,
   chatExtractCursor,
 } from "@/lib/memory/extract-policy";
+import { ownerNeedsMemoryExtract } from "@/lib/memory/pending";
 import { isSafeMemoryFact, normalizeMemoryKey } from "@/lib/memory/secrets";
 import { forEachSeq } from "@/lib/memory/seq";
 import { frameUntrusted } from "@/lib/missions/prompt-frame";
@@ -248,6 +249,9 @@ export async function extractIdleMemory(userId: string): Promise<number> {
   if (!owner?.autoMemoryEnabled) {
     return 0;
   }
+  if (!(await ownerNeedsMemoryExtract(userId))) {
+    return 0;
+  }
   const idleBefore = new Date(Date.now() - IDLE_MS);
   let wrote = 0;
   const chats = await idleChatsForExtract(userId, idleBefore);
@@ -359,4 +363,18 @@ export async function ownersForMemoryExtract(limit = 20): Promise<string[]> {
     .orderBy(sql`${lastExtract} asc nulls first`, asc(user.id))
     .limit(limit);
   return rows.map((row) => row.id);
+}
+
+export async function ownersNeedingMemoryExtract(
+  now = new Date()
+): Promise<string[]> {
+  const owners = await ownersForMemoryExtract();
+  const pending: string[] = [];
+  for (const userId of owners) {
+    // biome-ignore lint/performance/noAwaitInLoops: each owner is checked in page order
+    if (await ownerNeedsMemoryExtract(userId, now)) {
+      pending.push(userId);
+    }
+  }
+  return pending;
 }

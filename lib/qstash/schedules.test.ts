@@ -120,6 +120,27 @@ describe("reconcilePathSchedule", () => {
     assert.equal(created.at(0)?.scheduleId, "yed-api-agent-daily-check");
   });
 
+  it("replaces a stable schedule whose cron no longer matches", async () => {
+    const { client, created, deleted } = fakeClient([
+      schedule({
+        cron: "15 * * * *",
+        destination: "https://worker.example.com/api/agent/memory-maintain",
+        scheduleId: "yed-api-agent-memory-maintain",
+      }),
+    ]);
+    const result = await reconcilePathSchedule({
+      client,
+      cron: "0 * * * *",
+      destination: "https://worker.example.com/api/agent/memory-maintain",
+      requireCronMatch: true,
+    });
+    assert.equal(result.created, true);
+    assert.equal(result.scheduleId, "yed-api-agent-memory-maintain");
+    assert.deepEqual(deleted, ["yed-api-agent-memory-maintain"]);
+    assert.equal(created.at(0)?.cron, "0 * * * *");
+    assert.equal(created.at(0)?.scheduleId, "yed-api-agent-memory-maintain");
+  });
+
   it("still matches schedules by path", () => {
     const matches = schedulesForPath(
       [
