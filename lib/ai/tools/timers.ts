@@ -1,6 +1,7 @@
 import { tool } from "ai";
 import { z } from "zod";
 import type { AgentTimer } from "@/lib/db/schema";
+import { ownerCron } from "@/lib/timers/cron-zone";
 import {
   cancelTimer,
   listTimers,
@@ -28,7 +29,11 @@ function summarize(timer: AgentTimer) {
 
 // Timers are scoped to the signed-in user and to the chat they were set in,
 // so a check reports back in the conversation that asked for it.
-export function createTimerTools(userId: string, chatId?: string) {
+export function createTimerTools(
+  userId: string,
+  chatId?: string,
+  timeZone?: string
+) {
   return {
     timerCancel: tool({
       description:
@@ -61,12 +66,16 @@ export function createTimerTools(userId: string, chatId?: string) {
 
     timerRecurring: tool({
       description:
-        "Set a recurring check on a cron schedule in UTC, for example '0 9 * * 1-5' for weekdays at 09:00 UTC. Convert the owner's local time to UTC before you set the cron. Each run checks the payload and posts the result to this chat. Use only when the user asks for something repeated.",
+        "Set a recurring check on a cron schedule in the owner's own time zone, for example '0 9 * * 1-5' for weekdays at 09:00 local time. Write the cron in local time; do not convert it to UTC. Each run checks the payload and posts the result to this chat. Use only when the user asks for something repeated. Returns an error if the owner's time zone is not set.",
       execute: async (input) => {
+        const zoned = ownerCron(input.cron, timeZone);
+        if (!zoned.cron) {
+          return { error: zoned.error };
+        }
         try {
           const timer = await scheduleRecurring({
             chatId,
-            cron: input.cron,
+            cron: zoned.cron,
             label: input.label,
             payload: input.payload,
             userId,

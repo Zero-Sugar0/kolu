@@ -128,7 +128,7 @@ export function buildChatTools({
     ...(supportsTools && context.includeChusky && CHUSKY_ENABLED()
       ? createChuskyTools(userId)
       : {}),
-    ...createTimerTools(userId, chatId),
+    ...createTimerTools(userId, chatId, timeZone),
     ...createCalendarTools(userId, { chatId, timeZone }),
     ...(supportsTools ? createMissionTools(userId, { chatId, modelId }) : {}),
     ...(forgeEnabled()
