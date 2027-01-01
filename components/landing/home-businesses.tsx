@@ -112,15 +112,15 @@ export function HomeBusinesses() {
       <div className="mt-10 grid gap-3 md:grid-cols-3">
         {[
           {
-            alt: "A clipboard, keys, and a mug on an oak desk.",
+            alt: "An HVAC van, tools, and an outdoor unit beside a house.",
             src: "/landing/hvac-desk.jpg",
           },
           {
-            alt: "Appointment cards and a ceramic cup on a wooden desk.",
+            alt: "A dental reception desk with a schedule screen and a treatment room beyond.",
             src: "/landing/dental-desk.jpg",
           },
           {
-            alt: "An open notebook and blank cards on an oak table.",
+            alt: "An agency team standing at a whiteboard of blank campaign boards.",
             src: "/landing/agency-desk.jpg",
           },
         ].map((photo) => (

@@ -167,18 +167,36 @@ export function HomeScenarios() {
         </p>
       </div>
 
-      <figure
-        className="relative mt-8 aspect-[21/9] overflow-hidden rounded-2xl border"
-        style={line}
-      >
-        <Image
-          alt="A quiet desk with a notebook, mug, and laptop in warm window light."
-          className="object-cover"
-          fill
-          sizes="(max-width: 1152px) 100vw, 1152px"
-          src="/landing/hero-desk.png"
-        />
-      </figure>
+      <div className="mt-8 grid gap-3 md:grid-cols-3">
+        {[
+          {
+            alt: "A service van outside a house with the porch light on after hours.",
+            src: "/landing/scenario-after-hours.jpg",
+          },
+          {
+            alt: "An empty meeting room with blank notepads after a client call.",
+            src: "/landing/scenario-meeting.jpg",
+          },
+          {
+            alt: "A quiet office at the end of the day, with a closed laptop and a coat on a chair.",
+            src: "/landing/scenario-evening.jpg",
+          },
+        ].map((photo) => (
+          <figure
+            className="relative aspect-[16/9] overflow-hidden rounded-2xl border"
+            key={photo.src}
+            style={line}
+          >
+            <Image
+              alt={photo.alt}
+              className="object-cover"
+              fill
+              sizes="(max-width: 768px) 100vw, 360px"
+              src={photo.src}
+            />
+          </figure>
+        ))}
+      </div>
 
       <ul className="mt-8 grid gap-x-6 gap-y-10 md:grid-cols-2">
         <ScenarioCard
