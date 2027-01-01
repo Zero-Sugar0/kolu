@@ -55,6 +55,14 @@ Twilio callbacks are verified against `PUBLIC_API_BASE_URL` (the URL Twilio was 
 
 Only `NEXT_PUBLIC_BASE_PATH` is public. Server modules that read API keys use `import "server-only"` unless the proxy must import them (`lib/auth/secret.ts`).
 
+## Client errors
+
+API routes and server actions use [`lib/security/client-error.ts`](../lib/security/client-error.ts). Typed validation errors (`PublicError`, Zod, and the existing domain errors such as `CalendarError`) keep their message. Any other failure is logged with a short reference id, and the client sees a generic message plus that id.
+
+## Outbound URL fetches
+
+TinyFish page reads resolve each hostname with `dns.lookup` and refuse the URL when any answer is loopback, private, link-local, metadata, CGNAT, or an IPv4-mapped form of those ranges. Document image loads use [`fetchPublicUrl`](../lib/security/ssrf.ts), which pins the checked address with an undici `Agent` `connect.lookup` and repeats the check on every redirect.
+
 ## Dependency audit
 
-CI runs `pnpm audit --audit-level=high` as a report. Direct Next.js, Auth.js, Zod, PapaParse, and ProseMirror issues were upgraded. Remaining high findings are transitive packages without a safe bump (Daytona `tar`, workflow CLI tooling). See the pull request for the leftover list.
+CI runs `pnpm audit --audit-level=high` as a report. Compatible patched versions are forced with `pnpm.overrides` in [`pnpm-workspace.yaml`](../pnpm-workspace.yaml): `kysely`, `brace-expansion@5`, `markdown-it@14`, `linkify-it@5`, nested Zod 4.1, `source-map-js`, `lodash-es`, `dompurify`, `parse5@7`, and `unzipper`. Remaining high findings are Daytona’s `tar@7`. `tar@8` is a breaking API (`tar.create()` no longer returns a Node stream), so it is not overridden.

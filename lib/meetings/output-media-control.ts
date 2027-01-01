@@ -8,6 +8,7 @@ import {
   webpageOutput,
 } from "@/lib/meetings/output-media";
 import { recall } from "@/lib/meetings/recall-http";
+import { PublicError } from "@/lib/public-error";
 
 const ENDED = ["done", "fatal", "call_ended", "left", "scheduled"];
 
@@ -18,10 +19,10 @@ async function ownedActiveMeeting(userId: string, meetingId: string) {
     .where(and(eq(meeting.id, meetingId), eq(meeting.userId, userId)))
     .limit(1);
   if (!item) {
-    throw new Error("Meeting not found.");
+    throw new PublicError("Meeting not found.");
   }
   if (ENDED.includes(item.status)) {
-    throw new Error("Meeting has ended.");
+    throw new PublicError("Meeting has ended.");
   }
   return item;
 }

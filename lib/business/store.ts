@@ -15,6 +15,7 @@ import {
   task,
   user,
 } from "@/lib/db/schema";
+import { PublicError } from "@/lib/public-error";
 
 // Every function takes the owning userId and filters on it, so a caller can
 // never read or change another user's rows by guessing an id.
@@ -43,7 +44,7 @@ export async function createTask({
   idempotencyKey: string;
 }): Promise<{ task: Task; created: boolean }> {
   if (!idempotencyKey?.trim()) {
-    throw new Error("An idempotency key is required to create a task.");
+    throw new PublicError("An idempotency key is required to create a task.");
   }
   if (planId) {
     await assertPlanOwned(userId, planId);
@@ -87,7 +88,7 @@ export async function createTask({
     existing.planId === (planId ?? null) &&
     (existing.dueAt?.getTime() ?? null) === (dueAt?.getTime() ?? null);
   if (!sameRequest) {
-    throw new Error(
+    throw new PublicError(
       "This idempotency key was already used for a different task."
     );
   }
@@ -268,7 +269,7 @@ export function createPlan({
   steps: string[];
 }): Promise<{ plan: Plan; steps: PlanStep[] }> {
   if (steps.length === 0) {
-    throw new Error("A plan must contain at least one step.");
+    throw new PublicError("A plan must contain at least one step.");
   }
   return db.transaction(async (tx) => {
     const [created] = await tx
@@ -414,7 +415,7 @@ export async function replanSteps({
   steps: string[];
 }): Promise<{ steps: PlanStep[] } | null> {
   if (steps.length === 0) {
-    throw new Error("A plan must contain at least one step.");
+    throw new PublicError("A plan must contain at least one step.");
   }
   await assertPlanOwned(userId, planId);
 
@@ -477,7 +478,7 @@ export async function saveMemory({
   sourceId?: string;
 }): Promise<BusinessMemory> {
   if (key.startsWith(DECISION_MEMORY_KEY_PREFIX)) {
-    throw new Error(
+    throw new PublicError(
       "Approval decisions stay on the approval record, not in business memory."
     );
   }
@@ -559,7 +560,7 @@ export async function updateMemoryById({
 }): Promise<BusinessMemory | null> {
   const trimmed = content.trim();
   if (!trimmed) {
-    throw new Error("A memory needs content.");
+    throw new PublicError("A memory needs content.");
   }
   const [saved] = await db
     .update(businessMemory)
@@ -646,7 +647,7 @@ async function assertPlanOwned(userId: string, planId: string) {
     .where(and(eq(plan.id, planId), eq(plan.userId, userId)))
     .limit(1);
   if (!found) {
-    throw new Error("Plan not found");
+    throw new PublicError("Plan not found");
   }
 }
 
@@ -664,7 +665,7 @@ export async function setUserTimeZone(
   timeZone: string
 ): Promise<void> {
   if (!isValidTimeZone(timeZone)) {
-    throw new Error("Invalid IANA time zone.");
+    throw new PublicError("Invalid IANA time zone.");
   }
   await db
     .update(user)

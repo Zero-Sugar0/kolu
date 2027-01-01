@@ -1,11 +1,7 @@
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, describe, it } from "node:test";
-import {
-  fetchPages,
-  isPublicHttpUrl,
-  searchWeb,
-  TinyFishError,
-} from "@/lib/tinyfish/client";
+import { isPublicHttpUrl } from "@/lib/security/public-url";
+import { fetchPages, searchWeb, TinyFishError } from "@/lib/tinyfish/client";
 
 const KEY = "test-key-not-real";
 
@@ -155,7 +151,10 @@ describe("TinyFish client", () => {
 
     const { errors, pages } = await fetchPages(
       { urls: ["https://example.com", "https://example.com/missing"] },
-      { fetch: fakeFetch }
+      {
+        fetch: fakeFetch,
+        lookupAll: async () => [{ address: "8.8.8.8", family: 4 }],
+      }
     );
 
     assert.deepEqual(body?.urls, [
@@ -180,6 +179,26 @@ describe("TinyFish client", () => {
       (_, i) => `https://example.com/${i}`
     );
     await assert.rejects(fetchPages({ urls }, { fetch: fakeFetch }));
+    assert.equal(called, false);
+  });
+
+  it("refuses a public hostname that resolves to a private address", async () => {
+    let called = false;
+    const fakeFetch = (() => {
+      called = true;
+      return Promise.resolve(jsonResponse({}));
+    }) as typeof fetch;
+    await assert.rejects(
+      fetchPages(
+        { urls: ["https://rebinder.example/"] },
+        {
+          fetch: fakeFetch,
+          lookupAll: async () => [{ address: "127.0.0.1", family: 4 }],
+        }
+      ),
+      (error: unknown) =>
+        error instanceof Error && error.name === "BlockedAddressError"
+    );
     assert.equal(called, false);
   });
 

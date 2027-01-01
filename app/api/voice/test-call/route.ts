@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { clientSafeErrorResponse } from "@/lib/security/client-error";
 import { badInput, currentPlanOwner, unauthorized } from "@/lib/voice/api-auth";
 import {
   appStatus,
@@ -55,11 +56,11 @@ export async function POST(request: Request) {
           });
     return Response.json(result, { status: 201 });
   } catch (error) {
-    return Response.json(
-      {
-        error: error instanceof Error ? error.message : "The test call failed.",
-      },
-      { status: 422 }
+    return clientSafeErrorResponse(
+      error,
+      "The test call failed.",
+      "voice-test-call",
+      422
     );
   }
 }

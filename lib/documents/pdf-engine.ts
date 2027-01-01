@@ -144,7 +144,8 @@ export async function loadImage(
   } else {
     let response: Response;
     try {
-      response = await fetch(src, {
+      const { fetchPublicUrl } = await import("@/lib/security/ssrf");
+      response = await fetchPublicUrl(src, {
         signal: AbortSignal.timeout(IMAGE_LIMITS.timeoutMs),
       });
     } catch (error) {

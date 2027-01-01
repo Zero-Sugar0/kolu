@@ -2,6 +2,7 @@ import { z } from "zod";
 import { auth } from "@/app/(auth)/auth";
 import { planDenial } from "@/lib/billing/plan-denial";
 import { deleteKnowledge, updateKnowledge } from "@/lib/knowledge/store";
+import { clientSafeErrorResponse } from "@/lib/security/client-error";
 
 const updateSchema = z.object({
   content: z.string().min(1).max(8000),
@@ -38,9 +39,10 @@ export async function PATCH(
     }
     return Response.json({ entry });
   } catch (error) {
-    return Response.json(
-      { error: error instanceof Error ? error.message : "could not save" },
-      { status: 400 }
+    return clientSafeErrorResponse(
+      error,
+      "The knowledge entry could not be saved.",
+      "knowledge"
     );
   }
 }
