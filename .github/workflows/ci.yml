@@ -27,9 +27,19 @@ jobs:
           --health-interval 10s
           --health-timeout 5s
           --health-retries 5
+      redis:
+        image: redis:7
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
     env:
       AUTH_SECRET: ci-auth-secret-for-playwright-chat
       POSTGRES_URL: postgres://postgres@localhost:5432/yed
+      REDIS_URL: redis://localhost:6379
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -58,11 +68,11 @@ jobs:
       - run: pnpm test:recipes
       - run: pnpm test:policy
       - run: pnpm test:composio
-      - run: pnpm test:auth
       - run: pnpm test:security
       - run: pnpm test:qstash
       - run: pnpm test:forge
       - run: pnpm exec tsx --conditions=react-server --test lib/ai/loop-guard.test.ts lib/ai/prompts-cache.test.ts lib/ai/cross-channel.test.ts lib/ai/models-default.test.ts lib/ai/history.test.ts lib/skills/instructions.test.ts
+      - run: pnpm test:auth
       - run: pnpm test:onboarding
       - run: pnpm test:documents
       - run: pnpm test:files
@@ -76,7 +86,7 @@ jobs:
       - run: pnpm test:billing
       - run: pnpm test:artifacts
       - name: Database tests
-        run: pnpm exec tsx --conditions=react-server --test lib/missions/durability.test.ts lib/missions/reliability.test.ts lib/missions/store.test.ts lib/billing/credits.test.ts lib/billing/charge.test.ts lib/usage/meeting-usage.test.ts lib/voice/charge.test.ts lib/voice/number-billing.test.ts lib/autopilot/cycle.e2e.test.ts lib/autopilot/store.test.ts lib/autopilot/owner-routes.test.ts lib/workbook/store.test.ts lib/workbook/queries.test.ts lib/account/purge.test.ts lib/account/export.test.ts
+        run: pnpm exec tsx --conditions=react-server --test lib/missions/durability.test.ts lib/missions/reliability.test.ts lib/missions/store.test.ts lib/billing/credits.test.ts lib/billing/charge.test.ts lib/usage/meeting-usage.test.ts lib/voice/charge.test.ts lib/voice/number-billing.test.ts lib/autopilot/cycle.e2e.test.ts lib/autopilot/store.test.ts lib/autopilot/owner-routes.test.ts lib/workbook/store.test.ts lib/workbook/queries.test.ts lib/account/purge.test.ts lib/account/export.test.ts lib/account/stale-guests.test.ts
       - run: pnpm test:voice
       - run: pnpm test:apps
       - run: pnpm test:followups

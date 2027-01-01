@@ -50,6 +50,15 @@ function getRedis() {
   return client;
 }
 
+export async function closeWebhookReplayClient(): Promise<void> {
+  const redis = client;
+  client = null;
+  if (!redis?.isOpen) {
+    return;
+  }
+  await redis.quit();
+}
+
 const memory = createMemoryReplayStore();
 
 const defaultStore: ReplayStore = {

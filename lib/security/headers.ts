@@ -31,6 +31,9 @@ export function contentSecurityPolicy(
       "'wasm-unsafe-eval'",
       "https://cdn.jsdelivr.net",
       "https://va.vercel-scripts.com",
+      // BotID serves its challenge from this origin through the app rewrite,
+      // and may fall back to the Vercel bot-protection host.
+      "https://api.vercel.com",
       isDev ? "'unsafe-eval'" : "",
     ]
       .filter(Boolean)
@@ -46,6 +49,7 @@ export function contentSecurityPolicy(
       "wss://api.deepgram.com",
       "https://va.vercel-scripts.com",
       "https://vitals.vercel-insights.com",
+      "https://api.vercel.com",
     ].join(" "),
     "media-src 'self' blob: data:",
     "worker-src 'self' blob:",

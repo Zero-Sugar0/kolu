@@ -37,7 +37,7 @@ async function SidebarShell({ children }: { children: React.ReactNode }) {
           plan: await entitledPlanFor(session.user.id),
           type: "regular" as const,
         }
-    : null;
+    : { plan: null, type: "guest" as const };
   // Setup saves through the plan-gated onboarding route, so it is shown only to
   // owners with an active plan. Until then the owner subscribes first; setup
   // resumes on the next page load, because it is saved per user.

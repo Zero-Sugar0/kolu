@@ -4,7 +4,7 @@ Yed is a Next.js 16 App Router application. The UI talks to route handlers. Thos
 
 ## Request gate
 
-[`proxy.ts`](../proxy.ts) is the request gate. Pages without a session can bootstrap a guest. API routes without a session return 401. A guest session is not enough for member APIs: those handlers reject `session.user.type === "guest"`. Public exceptions include signed webhooks, the voice bridge, file share links, meeting tool callbacks, and `/hold-music.wav` so Twilio can fetch queue hold audio. The webhook allowlist is [`lib/auth/public-webhook-routes.ts`](../lib/auth/public-webhook-routes.ts) and includes `/api/voice/hold`. The matcher excludes `/.well-known/workflow/` so Vercel Workflow can read its own request body. The proxy also repeats the browser security headers. See [security.md](security.md).
+[`proxy.ts`](../proxy.ts) is the request gate. Pages without a session render without creating a guest. API routes without a session return 401, except read-only chat setup routes and `POST /api/auth/guest`. See [bot-protection.md](bot-protection.md). A guest session is not enough for member APIs: those handlers reject `session.user.type === "guest"`. Public exceptions include signed webhooks, the voice bridge, file share links, meeting tool callbacks, and `/hold-music.wav` so Twilio can fetch queue hold audio. The webhook allowlist is [`lib/auth/public-webhook-routes.ts`](../lib/auth/public-webhook-routes.ts) and includes `/api/voice/hold`. The matcher excludes `/.well-known/workflow/` so Vercel Workflow can read its own request body. The proxy also repeats the browser security headers. See [security.md](security.md).
 
 `GET /ping` returns `pong`.
 

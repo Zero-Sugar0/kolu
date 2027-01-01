@@ -67,6 +67,13 @@ export function resetMemoryRateLimit(): void {
   memoryBuckets.clear();
 }
 
+export async function closeRateLimitClients(): Promise<void> {
+  if (nodeClient?.isOpen) {
+    await nodeClient.quit();
+  }
+  nodeClient = null;
+}
+
 function memoryLimit(input: RateLimitInput): RateLimitResult {
   const now = Date.now();
   const key = `${input.prefix}:${input.identifier}`;
@@ -235,5 +242,52 @@ export async function checkIpRateLimit(
   });
   if (!result.success) {
     throw new YedError("rate_limit:chat");
+  }
+}
+
+const CLEANUP_STAMP_KEY = "yed:guest-cleanup:day";
+
+export function rateLimitRedisConfigured(): boolean {
+  return Boolean(
+    process.env.UPSTASH_REDIS_REST_URL ||
+      process.env.KV_REST_API_URL ||
+      process.env.REDIS_URL
+  );
+}
+
+export async function readCleanupDayStamp(): Promise<string | null> {
+  try {
+    const rest = restRedis();
+    if (rest) {
+      const value = await rest.get<string>(CLEANUP_STAMP_KEY);
+      return value ?? null;
+    }
+    const node = getNodeRedis();
+    if (!node) {
+      return null;
+    }
+    if (!node.isReady) {
+      return null;
+    }
+    return await node.get(CLEANUP_STAMP_KEY);
+  } catch {
+    return null;
+  }
+}
+
+export async function writeCleanupDayStamp(day: string): Promise<void> {
+  try {
+    const rest = restRedis();
+    if (rest) {
+      await rest.set(CLEANUP_STAMP_KEY, day, { ex: 60 * 60 * 48 });
+      return;
+    }
+    const node = getNodeRedis();
+    if (!node?.isReady) {
+      return;
+    }
+    await node.set(CLEANUP_STAMP_KEY, day, { EX: 60 * 60 * 48 });
+  } catch {
+    // The hourly tick still has the UTC-hour gate.
   }
 }

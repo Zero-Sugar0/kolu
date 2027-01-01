@@ -1,6 +1,11 @@
 import assert from "node:assert/strict";
 import { afterEach, describe, it } from "node:test";
-import { rateLimit, resetMemoryRateLimit, windowToMs } from "./ratelimit";
+import {
+  closeRateLimitClients,
+  rateLimit,
+  resetMemoryRateLimit,
+  windowToMs,
+} from "./ratelimit";
 
 describe("windowToMs", () => {
   it("converts the window strings the helper accepts", () => {
@@ -10,8 +15,9 @@ describe("windowToMs", () => {
 });
 
 describe("rateLimit", () => {
-  afterEach(() => {
+  afterEach(async () => {
     resetMemoryRateLimit();
+    await closeRateLimitClients();
     delete process.env.REDIS_URL;
     delete process.env.UPSTASH_REDIS_REST_URL;
     delete process.env.UPSTASH_REDIS_REST_TOKEN;
@@ -60,5 +66,18 @@ describe("rateLimit", () => {
       (await rateLimit({ ...shared, prefix: "login" })).success,
       false
     );
+  });
+
+  it("caps guest creation at the configured hourly limit", async () => {
+    const input = {
+      identifier: "203.0.113.20",
+      limit: 3,
+      prefix: "guest-create",
+      window: "1 h" as const,
+    };
+    assert.equal((await rateLimit(input)).success, true);
+    assert.equal((await rateLimit(input)).success, true);
+    assert.equal((await rateLimit(input)).success, true);
+    assert.equal((await rateLimit(input)).success, false);
   });
 });

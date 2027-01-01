@@ -45,6 +45,7 @@ import {
   DEFAULT_CHAT_MODEL,
   type ModelCapabilities,
 } from "@/lib/ai/models";
+import { ensureGuestSession } from "@/lib/auth/ensure-guest-session";
 import { viewerCanUseModel } from "@/lib/billing/access-rules";
 import { creditMultiplierLabel } from "@/lib/billing/credit-rules";
 import { drainLeftoverSteers } from "@/lib/chat/steer-client";
@@ -412,6 +413,7 @@ function PureMultimodalInput({
     formData.append("file", file);
 
     try {
+      await ensureGuestSession();
       const response = await fetch(
         `${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/api/files/upload`,
         {

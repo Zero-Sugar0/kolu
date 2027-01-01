@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
   isPublicHoldMusic,
+  isPublicReadApi,
   isPublicWebhookRoute,
   PUBLIC_WEBHOOK_ROUTES,
   shouldBootstrapGuest,
@@ -47,14 +48,22 @@ describe("public webhook routes", () => {
 });
 
 describe("guest bootstrap", () => {
-  it("starts a guest session for an unauthenticated page GET", () => {
+  it("never starts a guest session from a page GET", () => {
     assert.equal(
       shouldBootstrapGuest({
         hasToken: false,
         method: "GET",
         routePath: "/",
       }),
-      true
+      false
+    );
+    assert.equal(
+      shouldBootstrapGuest({
+        hasToken: false,
+        method: "GET",
+        routePath: "/chat",
+      }),
+      false
     );
   });
 
@@ -86,5 +95,12 @@ describe("guest bootstrap", () => {
       }),
       false
     );
+  });
+
+  it("lets the empty chat load models and top-up packs without a session", () => {
+    assert.equal(isPublicReadApi("/api/models", "GET"), true);
+    assert.equal(isPublicReadApi("/api/billing/topup", "GET"), true);
+    assert.equal(isPublicReadApi("/api/billing/topup", "POST"), false);
+    assert.equal(isPublicReadApi("/api/chat", "GET"), false);
   });
 });
