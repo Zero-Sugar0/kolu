@@ -2,7 +2,15 @@ import { repairInvalidToolInput } from "@/lib/ai/tool-repair";
 import "server-only";
 
 import { generateText, stepCountIs, type ToolSet } from "ai";
-import { and, eq, isNull } from "drizzle-orm";
+import { and, eq, isNull, lt, or } from "drizzle-orm";
+import {
+  formatCheckInLines,
+  freshSuggestionSubjects,
+  mergeCheckInItems,
+  suggestionSubject,
+} from "@/lib/agent-runs/app-sweep-rules";
+import { runConnectedAppSweeps } from "@/lib/agent-runs/app-sweeps";
+import { latestDueSlot } from "@/lib/agent-runs/check-in-slots";
 import {
   DAILY_CHECK_TOOL_NAMES,
   isDailyCheckTool,
@@ -42,8 +50,13 @@ import {
   listPendingApprovals,
   listRecentDecidedApprovals,
 } from "@/lib/missions/store";
+import { checkInNoticeKey, weeklyNoticeKey } from "@/lib/owner/notice-rules";
 import { notifyOwnerNow } from "@/lib/owner/notify";
-import { loadSurfacedAt, markSurfaced } from "@/lib/owner/surfaced";
+import {
+  loadRecentSuggestionSubjects,
+  loadSurfacedAt,
+  markSurfaced,
+} from "@/lib/owner/surfaced";
 import {
   approvalSubject,
   freshSubjects,
@@ -55,34 +68,35 @@ import { withSkillGate } from "@/lib/skills/gate";
 
 const DUE_SOON_MS = 24 * 3_600_000;
 
-const CHECK_INSTRUCTIONS = `You are Yed, the business teammate, reviewing things for the owner. Find what needs the owner's attention, and take the safe steps yourself.
+export const CHECK_INSTRUCTIONS = `You are Yed, the business teammate, reviewing things for the owner. Find what needs the owner's attention, offer to handle it, and take the safe steps yourself.
 
 What you can do:
 - Read open tasks, business memory, memory files, and the knowledge base. Update a task, or save a short durable fact or note.
 ${MEMORY_POLICY}
-- Read the owner's connected apps with the app tools. Reads only: never send, change, pay or book anything. Find the right read action first.
-- Ask the owner for approval (approvalRequest) for anything else, including calls, meetings, the browser, paid lookups and any change in an app. Then stop.
-- Message the owner (notifyOwner) once, and only when something needs their attention now.
+- The connected-app sweep already ran. Trust the ranked list. You may run ONE extra read-only app check only for a connected app the list says was not swept.
+- Reads and drafts-as-proposals are fine. Never send, change, pay or book anything in an app.
+- For each actionable item, say what you would do. When you can prepare the work safely, draft it, then raise ONE approvalRequest per action. Sends, payments, and changes stay gated by the owner's approval mode.
+- Message the owner (notifyOwner) once.
 
 Be specific: name the item, say what changed or why it matters, and give one next step. Never send a general summary such as 'you have some tasks'. Start from the 'Needs attention' list, which is already ranked.
 
 How to work:
-- Decide for yourself what is worth checking, based on the connected apps and the open work. Examples: a summary of recent messages, or the next few hours of the calendar. Pick a few checks that would help the owner most today, and do not check everything.
 - A task is done only when the record or the owner shows it is. Otherwise leave it open and say so.
 - Keep the message short. Lead with the most important item, give at most three items, and end with one suggested next step. Do not show internal IDs.
-- If nothing needs the owner, send nothing.`;
+- Never stay silent and never send filler. If nothing needs attention, send one short all-clear line plus ONE concrete suggestion grounded in the business goals, memory files, open work, and recent activity. Offer to do that suggestion. Do not repeat a suggestion listed as recently used.`;
 
 // The review tools, and nothing else. A name outside the allowlist is refused.
 export async function dailyCheckTools(
   userId: string,
-  timeZone: string
+  timeZone: string,
+  noticeKey?: string
 ): Promise<ToolSet> {
   const business = createBusinessTools(userId, timeZone);
   const calendar = createCalendarTools(userId, { timeZone });
   const memory = createMemoryFileTools(userId);
   const knowledge = createKnowledgeTools(userId);
   const approvals = createApprovalTools(userId);
-  const notify = createOwnerNotifyTools(userId);
+  const notify = createOwnerNotifyTools(userId, { dedupeKey: noticeKey });
   const tools = {
     approvalRequest: approvals.approvalRequest,
     calendarList: calendar.calendarList,
@@ -141,20 +155,35 @@ async function claimPass(
 ): Promise<{ ok: false } | { ok: true; previous: Date | null }> {
   const { column, set } = PASSES[pass];
   const [existing] = await db
-    .select({ at: column })
+    .select({
+      at: column,
+      checkInDays: user.checkInDays,
+      checkInTimes: user.checkInTimes,
+      timeZone: user.timeZone,
+    })
     .from(user)
     .where(eq(user.id, userId))
     .limit(1);
   if (!existing) {
     return { ok: false };
   }
+  // Compare against the value we just read, and when a slot is due also
+  // require lastCheckInAt to still sit before that slot. A second overlapping
+  // tick that re-reads the timestamp written by the first claim then loses.
+  const slot = latestDueSlot({
+    days: existing.checkInDays,
+    now,
+    times: existing.checkInTimes,
+    timeZone: existing.timeZone || "UTC",
+  });
   const claimed = await db
     .update(user)
     .set(set(now))
     .where(
       and(
         eq(user.id, userId),
-        existing.at ? eq(column, existing.at) : isNull(column)
+        existing.at ? eq(column, existing.at) : isNull(column),
+        slot ? or(isNull(column), lt(column, slot)) : undefined
       )
     )
     .returning({ id: user.id });
@@ -247,6 +276,7 @@ async function weeklySummary(userId: string, now: Date, timeZone: string) {
         ? `up from ${previous} the week before`
         : `down from ${previous} the week before`;
   await notifyOwnerNow({
+    dedupeKey: weeklyNoticeKey(weekKey(now)),
     text: `Week in review: ${current} calls, ${trend}. ${open} open tasks. ${pending.length} approvals waiting for you.`,
     userId,
   });
@@ -270,6 +300,22 @@ async function reviewOwner(userId: string, now: Date, label: string) {
     userId,
   });
   const connected = [...(await getConnectedToolkitSlugs(userId))];
+  const [zoneRow] = await db
+    .select({
+      checkInDays: user.checkInDays,
+      checkInTimes: user.checkInTimes,
+      timeZone: user.timeZone,
+    })
+    .from(user)
+    .where(eq(user.id, userId))
+    .limit(1);
+  const timeZone = zoneRow?.timeZone || "UTC";
+  const sweeps = await runConnectedAppSweeps({
+    connected,
+    now,
+    timeZone,
+    userId,
+  });
 
   // Each item has a subject. Anything the owner was shown in the last day is not shown again,
   // so a check-in only brings up what is new or still open after a day.
@@ -278,6 +324,7 @@ async function reviewOwner(userId: string, now: Date, label: string) {
     ...dueSoon.map((task) => taskSubject(task.id, "due-soon")),
     ...approvals.map((approval) => approvalSubject(approval.id)),
     ...attention.map((item) => item.subject),
+    ...sweeps.findings.map((item) => item.subject),
   ];
   const fresh = freshSubjects(keys, await loadSurfacedAt(userId, keys), now);
   const freshOverdue = overdue.filter((task) =>
@@ -290,42 +337,46 @@ async function reviewOwner(userId: string, now: Date, label: string) {
     fresh.has(approvalSubject(approval.id))
   );
   const freshAttention = attention.filter((item) => fresh.has(item.subject));
+  const freshFindings = sweeps.findings.filter((item) =>
+    fresh.has(item.subject)
+  );
+  const ranked = mergeCheckInItems({
+    attention: freshAttention,
+    findings: freshFindings,
+  });
 
   const hasWork =
     freshOverdue.length > 0 ||
     freshDue.length > 0 ||
     freshApprovals.length > 0 ||
-    freshAttention.length > 0;
-  // Nothing new and no connected apps: there is nothing to review.
-  if (!(hasWork || connected.length > 0)) {
-    return false;
-  }
+    ranked.length > 0;
 
-  const [row] = await db
-    .select({ timeZone: user.timeZone })
-    .from(user)
-    .where(eq(user.id, userId))
-    .limit(1);
-  const timeZone = row?.timeZone || "UTC";
+  const slot = latestDueSlot({
+    days: zoneRow?.checkInDays ?? [],
+    now,
+    times: zoneRow?.checkInTimes ?? [],
+    timeZone,
+  });
   await ensureDefaultMemoryFiles(userId);
   const recentDecisions = describeRecentApprovalDecisions(
     await listRecentDecidedApprovals(userId)
   );
   const review = overdueForReview(freshOverdue);
   const shownApprovals = freshApprovals.slice(0, 10);
+  const unswept = connected.filter((slug) => !sweeps.swept.includes(slug));
+  const recentSuggestions = await loadRecentSuggestionSubjects(userId);
+  const suggestionTimes = await loadSurfacedAt(userId, recentSuggestions);
+  const reusableSuggestions = [
+    ...freshSuggestionSubjects(recentSuggestions, suggestionTimes, now),
+  ];
+  const blockedSuggestions = recentSuggestions.filter(
+    (subject) => !reusableSuggestions.includes(subject)
+  );
   const lines = [
     ...(connected.length > 0
       ? [`Connected apps: ${connected.sort().join(", ")}.`]
       : []),
-    ...(freshAttention.length > 0
-      ? [
-          "Needs attention, most urgent first:",
-          ...freshAttention.map(
-            (item, index) =>
-              `${index + 1}. ${item.label}: ${item.detail}${item.href ? ` (open: ${item.href})` : ""}`
-          ),
-        ]
-      : []),
+    ...formatCheckInLines(ranked),
     ...review.listed.map(
       (task) =>
         `Overdue task: ${task.title} (was due ${task.dueAt?.toISOString().slice(0, 10)})`
@@ -339,11 +390,26 @@ async function reviewOwner(userId: string, now: Date, label: string) {
     ...shownApprovals.map(
       (approval) => `Waiting for the owner's approval: ${approval.summary}`
     ),
+    ...(sweeps.failed.length > 0
+      ? [
+          `These connected apps could not be swept this time: ${sweeps.failed.join(", ")}.`,
+        ]
+      : []),
+    ...(unswept.length > 0
+      ? [
+          `You may run ONE read-only check for a connected app that was not fully swept: ${unswept.join(", ")}.`,
+        ]
+      : []),
+    ...(blockedSuggestions.length > 0
+      ? [
+          `Do not repeat these recent suggestions: ${blockedSuggestions.join(", ")}.`,
+        ]
+      : []),
     ...(recentDecisions ? [recentDecisions] : []),
   ];
   // Only what was listed is marked as shown, so anything cut from the list comes up next time.
   const shownKeys = [
-    ...freshAttention.map((item) => item.subject),
+    ...ranked.map((item) => item.subject),
     ...review.listed.map((task) => taskSubject(task.id, "overdue")),
     ...freshDue.map((task) => taskSubject(task.id, "due-soon")),
     ...shownApprovals.map((approval) => approvalSubject(approval.id)),
@@ -356,10 +422,14 @@ async function reviewOwner(userId: string, now: Date, label: string) {
       { userId }
     ),
     model: getLanguageModel(unattendedModelId()),
-    prompt: `${label}. ${hasWork ? "Items to review" : "Nothing new to review. Check the connected apps for anything the owner should know about"}:\n${lines.join("\n")}`,
+    prompt: `${label}. ${hasWork ? "Items to review" : "Nothing needs attention. Send one short all-clear line plus one concrete suggestion"}:\n${lines.join("\n")}`,
     repairToolCall: repairInvalidToolInput,
     stopWhen: [stepCountIs(DAILY_CHECK_MAX_STEPS), stallStopWhen()],
-    tools: await dailyCheckTools(userId, timeZone),
+    tools: await dailyCheckTools(
+      userId,
+      timeZone,
+      slot ? checkInNoticeKey(slot) : undefined
+    ),
   });
   const text = capHandoffNote({
     inspection: inspectLoop({
@@ -369,6 +439,9 @@ async function reviewOwner(userId: string, now: Date, label: string) {
     surface: "daily-check",
     text: result.text,
   });
+  if (!hasWork && text) {
+    shownKeys.push(suggestionSubject(text));
+  }
   await markSurfaced(userId, shownKeys, now);
   console.info("[proactive] review finished", {
     apps: connected.length,

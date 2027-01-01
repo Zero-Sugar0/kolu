@@ -11,13 +11,17 @@ import {
   inArray,
   lt,
   type SQL,
+  sql,
 } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
 import type { ArtifactKind } from "@/components/chat/artifact";
 import type { VisibilityType } from "@/components/chat/visibility-selector";
+import { nextGuestEmail } from "../auth/guest-email";
+import { normalizeEmail } from "../auth/token-core";
 import { YedError } from "../errors";
 import { generateUUID } from "../utils";
+import { postgresClientOptions } from "./client-options";
 import {
   type Chat,
   chat,
@@ -31,19 +35,26 @@ import {
   user,
   vote,
 } from "./schema";
+import { isUniqueViolation } from "./unique-violation";
 import { generateHashedPassword } from "./utils";
 
 // Node's test runner waits for open sockets. postgres-js keeps idle
 // connections unless idle_timeout is set, which hung CI once POSTGRES_URL
-// was present for every suite.
-const client = postgres(process.env.POSTGRES_URL ?? "", {
-  idle_timeout: process.env.NODE_TEST_CONTEXT ? 1 : undefined,
-});
+// was present for every suite. Production also closes idle sockets so Neon
+// can suspend after the hourly jobs finish.
+const client = postgres(
+  process.env.POSTGRES_URL ?? "",
+  postgresClientOptions()
+);
 export const db = drizzle(client);
 
 export async function getUser(email: string): Promise<User[]> {
   try {
-    return await db.select().from(user).where(eq(user.email, email));
+    const normalized = normalizeEmail(email);
+    return await db
+      .select()
+      .from(user)
+      .where(sql`lower(${user.email}) = ${normalized}`);
   } catch (error) {
     throw new YedError("bad_request:database", { cause: error });
   }
@@ -86,11 +97,14 @@ export async function createUser(
   name?: string
 ) {
   const hashedPassword = generateHashedPassword(password);
+  const normalized = normalizeEmail(email);
 
   try {
-    return await db
-      .insert(user)
-      .values({ email, name: name ?? null, password: hashedPassword });
+    return await db.insert(user).values({
+      email: normalized,
+      name: name ?? null,
+      password: hashedPassword,
+    });
   } catch (error) {
     throw new YedError("bad_request:database", {
       cause: error,
@@ -98,18 +112,31 @@ export async function createUser(
   }
 }
 
-export async function createGuestUser() {
-  const email = `guest-${Date.now()}`;
-  const password = generateHashedPassword(generateUUID());
+const GUEST_INSERT_ATTEMPTS = 3;
 
+async function insertGuestUser(
+  password: string,
+  attemptsLeft: number
+): Promise<{ email: string; id: string }[]> {
   try {
-    return await db.insert(user).values({ email, password }).returning({
-      email: user.email,
-      id: user.id,
-    });
+    return await db
+      .insert(user)
+      .values({ email: nextGuestEmail(), password })
+      .returning({
+        email: user.email,
+        id: user.id,
+      });
   } catch (error) {
+    if (isUniqueViolation(error) && attemptsLeft > 1) {
+      return insertGuestUser(password, attemptsLeft - 1);
+    }
     throw new YedError("bad_request:database", { cause: error });
   }
+}
+
+export function createGuestUser() {
+  const password = generateHashedPassword(generateUUID());
+  return insertGuestUser(password, GUEST_INSERT_ATTEMPTS);
 }
 
 export async function saveChat({

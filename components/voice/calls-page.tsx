@@ -4,6 +4,9 @@
 import { PhoneCall } from "lucide-react";
 import { useState } from "react";
 import useSWR from "swr";
+import { AccentPill } from "@/components/app/accent-pill";
+import { AppPageShell } from "@/components/app/app-page-shell";
+import { InlineListSkeleton } from "@/components/app/app-page-skeleton";
 import { Button } from "@/components/ui/button";
 import {
   Drawer,
@@ -25,7 +28,7 @@ import {
   formatDuration,
   formatWhen,
   STATUS_LABEL,
-  STATUS_TONE,
+  STATUS_PILL_TONE,
 } from "@/components/voice/voice-format";
 import {
   ActivityGlyph,
@@ -85,12 +88,12 @@ export function CallsPage() {
   const [callOpen, setCallOpen] = useState(false);
 
   return (
-    <div className="mx-auto flex w-full max-w-6xl flex-col gap-4 px-3 py-3 sm:gap-5 sm:px-5 sm:py-5 lg:px-8">
+    <AppPageShell>
       <header className="flex min-w-0 flex-col gap-3 border-border border-b pb-4">
         <div className="flex min-w-0 items-start gap-3">
           <SidebarTrigger className="mt-0.5 size-8 shrink-0 rounded-lg border border-border text-muted-foreground hover:bg-accent hover:text-foreground" />
           <div className="min-w-0 flex-1">
-            <h1 className="font-semibold text-2xl tracking-tight sm:text-[28px]">
+            <h1 className="font-semibold text-2xl tracking-[-0.025em]">
               Calls
             </h1>
             <p className="mt-1 text-muted-foreground text-xs leading-5 sm:text-sm">
@@ -146,7 +149,7 @@ export function CallsPage() {
       ) : null}
       {tab === "numbers" ? <NumbersPanel /> : null}
       {tab === "agents" ? <AgentsPanel /> : null}
-    </div>
+    </AppPageShell>
   );
 }
 
@@ -162,9 +165,7 @@ function ActivityPanel({ onOpenNumbers }: { onOpenNumbers: () => void }) {
 
   return (
     <section aria-label="Call activity" className="flex flex-col gap-3">
-      {isLoading ? (
-        <p className="text-muted-foreground text-sm">Loading calls…</p>
-      ) : null}
+      {isLoading ? <InlineListSkeleton /> : null}
       {!isLoading && calls.length === 0 ? (
         <div className="flex flex-col items-start gap-3 rounded-xl border border-border border-dashed p-6">
           <p className="font-medium">No calls yet</p>
@@ -219,14 +220,7 @@ function ActivityPanel({ onOpenNumbers }: { onOpenNumbers: () => void }) {
                   ) : null}
                 </span>
                 <span className="flex shrink-0 flex-col items-end gap-1">
-                  <span
-                    className={cn(
-                      "rounded-full px-2 py-0.5 text-xs",
-                      STATUS_TONE[call.status]
-                    )}
-                  >
-                    {STATUS_LABEL[call.status] ?? call.status}
-                  </span>
+                  <CallStatusPill status={call.status} />
                   <span className="text-muted-foreground text-xs">
                     {formatDuration(call.durationSeconds)}
                   </span>
@@ -280,17 +274,13 @@ function CallSheet({
                   formatWhen(data.startedAt),
                   formatDuration(data.call.durationSeconds),
                 ].join(" · ")
-              : "Loading…"}
+              : "Loading call details"}
           </DrawerDescription>
           {data ? (
-            <span
-              className={cn(
-                "mx-auto mt-1 w-fit rounded-full px-2.5 py-1 text-xs",
-                STATUS_TONE[data.call.status]
-              )}
-            >
-              {STATUS_LABEL[data.call.status] ?? data.call.status}
-            </span>
+            <CallStatusPill
+              className="mx-auto mt-1 w-fit"
+              status={data.call.status}
+            />
           ) : null}
         </DrawerHeader>
 
@@ -387,7 +377,9 @@ function CallSheet({
             </div>
           </>
         ) : (
-          <p className="p-5 text-muted-foreground text-sm">Loading…</p>
+          <div className="p-5">
+            <InlineListSkeleton rows={4} />
+          </div>
         )}
         <DrawerFooter>
           <DrawerClose asChild>
@@ -398,5 +390,33 @@ function CallSheet({
         </DrawerFooter>
       </DrawerContent>
     </Drawer>
+  );
+}
+
+function CallStatusPill({
+  className,
+  status,
+}: {
+  className?: string;
+  status: string;
+}) {
+  const tone = STATUS_PILL_TONE[status];
+  const label = STATUS_LABEL[status] ?? status;
+  if (!tone) {
+    return (
+      <span
+        className={cn(
+          "rounded-full border border-border bg-muted px-2 py-0.5 text-muted-foreground text-xs",
+          className
+        )}
+      >
+        {label}
+      </span>
+    );
+  }
+  return (
+    <AccentPill className={className} tone={tone}>
+      {label}
+    </AccentPill>
   );
 }

@@ -92,8 +92,19 @@ export async function resolveToolManifestStep(
   });
 }
 
+export const DEFERRED_DELEGATE = { deferredDelegate: true } as const;
+
+export function isDeferredDelegate(output: unknown): boolean {
+  return (
+    Boolean(output) &&
+    typeof output === "object" &&
+    (output as { deferredDelegate?: unknown }).deferredDelegate === true
+  );
+}
+
 export async function runChatToolStep(args: {
   context: ChatToolContext;
+  deferDelegate?: boolean;
   toolName: string;
   toolCallId: string;
   input: unknown;
@@ -135,6 +146,21 @@ export async function runChatToolStep(args: {
       };
     }
     const input = checked?.success ? checked.value : args.input;
+
+    // Durable chat validates the delegate call here, then runs the department
+    // across later steps. A turn that already finished delegate before this
+    // change still returns the recorded tool result on replay.
+    if (args.deferDelegate && args.toolName === "delegate") {
+      pendingWrites.push(
+        writer.write({
+          output: { status: "Department work started." },
+          preliminary: true,
+          toolCallId: args.toolCallId,
+          type: "tool-output-available",
+        } as UIMessageChunk)
+      );
+      return { modelOutput: null, output: DEFERRED_DELEGATE };
+    }
 
     // A tool that throws is reported to the model as its result. If the error
     // escaped the step, the workflow would retry the whole step, and a tool

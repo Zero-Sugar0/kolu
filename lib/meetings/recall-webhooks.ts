@@ -224,7 +224,9 @@ export async function acceptRecallWebhook(
   if (live) {
     try {
       await processRecallEventInline(eventId, payload);
-      console.info("[recall] accepted live event", { event, eventId });
+      // Debug log kept for later. This fired on every live transcript, chat,
+      // and participant event after it was stored.
+      // console.info("[recall] accepted live event", { event, eventId });
       return { live: true, queued: false };
     } catch (error) {
       console.error("[recall] live event store failed; queueing fallback", {

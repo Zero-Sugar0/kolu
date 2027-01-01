@@ -36,6 +36,7 @@ import {
   recallV2,
   recallV2Url,
 } from "@/lib/meetings/recall-http";
+import { PublicError } from "@/lib/public-error";
 import { thinkProviderConfig } from "@/lib/voice/think-provider";
 
 type RecallCalendar = {
@@ -83,7 +84,9 @@ export async function connectMeetingCalendar(input: {
   userId: string;
 }) {
   if (!calendarPlatformConfigured(input.platform)) {
-    throw new Error("Calendar OAuth is not configured for this platform.");
+    throw new PublicError(
+      "Calendar OAuth is not configured for this platform."
+    );
   }
   const oauth = await exchangeCalendarOAuthCode({
     code: input.code,

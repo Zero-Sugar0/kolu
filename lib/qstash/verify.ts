@@ -1,4 +1,11 @@
+import "server-only";
+
 import { Receiver } from "@upstash/qstash";
+import {
+  qstashJwtId,
+  rememberWebhookDelivery,
+  webhookAlreadyProcessed,
+} from "@/lib/webhooks/replay";
 import { resolveQStashVerifyUrl } from "./verify-url";
 
 type QStashAppRouteHandler = (
@@ -50,6 +57,37 @@ export function verifyQStashAppRouter(handler: QStashAppRouteHandler) {
       return new Response("invalid signature", { status: 403 });
     }
 
-    return handler(request, context);
+    const replayId = qstashJwtId(signature);
+    if (replayId && (await webhookAlreadyProcessed("qstash", replayId))) {
+      return new Response(null, { status: 200 });
+    }
+
+    const response = await handler(request, context);
+    if (replayId && response.ok) {
+      await rememberWebhookDelivery("qstash", replayId, 10 * 60 * 1000);
+    }
+    return response;
   };
+}
+
+export function qstashRequestId(request: Request): string | null {
+  return qstashJwtId(request.headers.get("upstash-signature") ?? "");
+}
+
+// Manual QStash routes verify the signature themselves. This wrapper skips a
+// delivery that already succeeded and records the JWT id after a 2xx, so a
+// provider retry of a failed attempt still runs.
+export async function withQStashReplay(
+  request: Request,
+  handler: () => Promise<Response>
+): Promise<Response> {
+  const replayId = qstashRequestId(request);
+  if (replayId && (await webhookAlreadyProcessed("qstash", replayId))) {
+    return Response.json({ duplicate: true, received: true });
+  }
+  const response = await handler();
+  if (replayId && response.ok) {
+    await rememberWebhookDelivery("qstash", replayId, 10 * 60 * 1000);
+  }
+  return response;
 }

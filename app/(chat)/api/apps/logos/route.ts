@@ -1,10 +1,10 @@
 import { auth } from "@/app/(auth)/auth";
 import { getToolkitLogos } from "@/lib/apps";
 
-// The logos of up to 40 apps, by their slugs, for the recipe cards. Owner only.
+// The logos of up to 40 apps, by their slugs, for recipe cards and chat suggestions.
 export async function GET(request: Request) {
   const session = await auth();
-  if (!session?.user?.id || session.user.type === "guest") {
+  if (!session?.user?.id) {
     return Response.json({ error: "unauthorized" }, { status: 401 });
   }
   const { searchParams } = new URL(request.url);

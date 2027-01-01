@@ -284,6 +284,18 @@ export async function placeCall(
       to: input.to,
     });
   }
+  const { callOverageCapBlock } = await import("@/lib/billing/overage-gate");
+  const capBlock = await callOverageCapBlock(userId);
+  if (capBlock) {
+    return refuse(userId, {
+      agentId: agent.id,
+      brief: input.brief,
+      fromNumber: number.e164,
+      numberId: number.id,
+      reason: capBlock,
+      to: input.to,
+    });
+  }
 
   const call = await insertCall({
     agentId: agent.id,

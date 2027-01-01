@@ -1,9 +1,15 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
+  approvalReminderNoticeKey,
+  checkInNoticeKey,
+  followupDigestNoticeKey,
+  followupReplyNoticeKey,
+  noticeDedupeKey,
   noticeText,
   OWNER_NOTICE_MAX_CHARS,
   OWNER_NOTICES_PER_HOUR,
+  weeklyNoticeKey,
   withinNoticeLimit,
 } from "@/lib/owner/notice-rules";
 
@@ -25,5 +31,32 @@ describe("noticeText", () => {
 
   it("refuses an empty notice", () => {
     assert.throws(() => noticeText("   "));
+  });
+});
+
+describe("notice dedupe keys", () => {
+  it("builds one key per check-in slot and week", () => {
+    const slot = new Date("2026-12-16T12:30:00.000Z");
+    assert.equal(checkInNoticeKey(slot), "check-in:2026-12-16T12:30:00.000Z");
+    assert.equal(weeklyNoticeKey("2026-W51"), "weekly:2026-W51");
+  });
+
+  it("builds one key per follow-up digest, reply, and approval reminder", () => {
+    assert.equal(
+      followupDigestNoticeKey("meeting:abc"),
+      "followup-digest:meeting:abc"
+    );
+    assert.equal(
+      followupReplyNoticeKey({
+        contactId: "c1",
+        followupKeys: ["meeting:b", "meeting:a"],
+      }),
+      "followup-reply:c1:meeting:a,meeting:b"
+    );
+    assert.equal(approvalReminderNoticeKey("appr-1"), "approval-remind:appr-1");
+  });
+
+  it("refuses an empty dedupe key", () => {
+    assert.throws(() => noticeDedupeKey("   "));
   });
 });

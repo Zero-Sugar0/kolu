@@ -219,6 +219,21 @@ describe("outbound sends follow each approval mode", () => {
     assert.equal(result.allow, false);
   });
 
+  it("asks before memory deletion even in auto mode", async () => {
+    setApprovalModeForTests("auto");
+    mockDecisionTransport(() => ({
+      answers: [{ name: "injection", probability: 0.01, type: "predicate" }],
+    }));
+    const result = await unifiedApprovalDecision({
+      action: "delete",
+      name: "forgetMemory",
+      payload: { key: "hours" },
+      userId: "user-1",
+      userRequest: "forget the hours",
+    });
+    assert.equal(result.allow, false);
+  });
+
   it("keeps the follow-up recap path ahead of the ordinary send gate", () => {
     const source = readFileSync(
       join(process.cwd(), "lib/decisions/unified.ts"),

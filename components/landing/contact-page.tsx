@@ -2,11 +2,18 @@
 
 import { ArrowLeftIcon, ArrowUpRightIcon } from "lucide-react";
 import Link from "next/link";
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 import {
   type ContactState,
   submitContactRequest,
 } from "@/app/(site)/contact/actions";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 
 const initialState: ContactState = { status: "idle" };
 
@@ -30,6 +37,7 @@ export function ContactPage() {
     submitContactRequest,
     initialState
   );
+  const [topic, setTopic] = useState("sales");
   const fieldErrors = state.status === "error" ? state.fieldErrors : {};
 
   return (
@@ -65,13 +73,15 @@ export function ContactPage() {
           aria-labelledby="contact-topics-title"
           className="contact-details"
         >
-          <h2 id="contact-topics-title">Pick the conversation.</h2>
+          <h2 className="yed-display" id="contact-topics-title">
+            Pick the conversation.
+          </h2>
           <p>Share the context up front so the right person can help faster.</p>
           <ul className="contact-topics">
-            {conversationTopics.map((topic) => (
-              <li key={topic.title}>
-                <strong>{topic.title}</strong>
-                <span>{topic.description}</span>
+            {conversationTopics.map((item) => (
+              <li key={item.title}>
+                <strong>{item.title}</strong>
+                <span>{item.description}</span>
               </li>
             ))}
           </ul>
@@ -131,12 +141,18 @@ export function ContactPage() {
             </div>
             <div className="contact-field">
               <label htmlFor="contact-topic">Topic</label>
-              <select defaultValue="sales" id="contact-topic" name="topic">
-                <option value="sales">Sales</option>
-                <option value="support">Support</option>
-                <option value="partnership">Partnerships</option>
-                <option value="other">Something else</option>
-              </select>
+              <input name="topic" type="hidden" value={topic} />
+              <Select onValueChange={setTopic} value={topic}>
+                <SelectTrigger className="w-full" id="contact-topic">
+                  <SelectValue placeholder="Pick a topic" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="sales">Sales</SelectItem>
+                  <SelectItem value="support">Support</SelectItem>
+                  <SelectItem value="partnership">Partnerships</SelectItem>
+                  <SelectItem value="other">Something else</SelectItem>
+                </SelectContent>
+              </Select>
             </div>
           </div>
 
@@ -159,8 +175,21 @@ export function ContactPage() {
             )}
           </div>
 
+          <div className="contact-honeypot">
+            <label htmlFor="contact-website">Website</label>
+            <input
+              autoComplete="off"
+              id="contact-website"
+              name="website"
+              tabIndex={-1}
+              type="text"
+            />
+          </div>
+
           <p aria-live="polite" className="contact-status" role="status">
-            {state.status === "error" || state.status === "unavailable"
+            {state.status === "error" ||
+            state.status === "unavailable" ||
+            state.status === "sent"
               ? state.message
               : null}
           </p>

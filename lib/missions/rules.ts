@@ -1,4 +1,9 @@
+import { cachedToolHints } from "@/lib/composio/tool-hints";
 import { qstashId } from "@/lib/qstash/ids";
+
+function cachedHintsForClassify(name: string) {
+  return cachedToolHints(name);
+}
 
 // Pure mission rules: status changes, what a mission may do alone, and quotas.
 // No server-only imports here, so the tests run under tsx.
@@ -408,6 +413,19 @@ function hasCreateEvent(tokens: string[]): boolean {
 }
 
 export function classifyToolName(name: string): MissionAction {
+  const hints = cachedHintsForClassify(name);
+  if (hints) {
+    if (hints.destructiveHint) {
+      return "delete";
+    }
+    if (
+      hints.readOnlyHint ||
+      hints.httpMethod === "GET" ||
+      hints.httpMethod === "HEAD"
+    ) {
+      return "research";
+    }
+  }
   const tokens = toolNameTokens(name);
   const upper = name.toUpperCase();
   if (

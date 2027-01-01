@@ -2,6 +2,7 @@ import { z } from "zod";
 import { auth } from "@/app/(auth)/auth";
 import { planDenial } from "@/lib/billing/plan-denial";
 import { createKnowledge, listKnowledge } from "@/lib/knowledge/store";
+import { clientSafeErrorResponse } from "@/lib/security/client-error";
 
 const createSchema = z.object({
   content: z.string().min(1).max(8000),
@@ -38,9 +39,10 @@ export async function POST(request: Request) {
     const entry = await createKnowledge(session.user.id, parsed.data, "owner");
     return Response.json({ entry }, { status: 201 });
   } catch (error) {
-    return Response.json(
-      { error: error instanceof Error ? error.message : "could not save" },
-      { status: 400 }
+    return clientSafeErrorResponse(
+      error,
+      "The knowledge entry could not be saved.",
+      "knowledge"
     );
   }
 }

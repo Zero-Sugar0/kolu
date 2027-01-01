@@ -127,7 +127,41 @@ export function approvalReason(input: {
 }
 
 export function approvalSummary(name: string, payload: unknown): string {
-  return `${name}: ${JSON.stringify(payload ?? {}).slice(0, 400)}`;
+  const files = fileNamesFromUnknown(payload);
+  const base = `${name}: ${JSON.stringify(payload ?? {}).slice(0, 400)}`;
+  return files.length > 0 ? `${base} Files: ${files.join(", ")}.` : base;
+}
+
+function fileNamesFromUnknown(payload: unknown): string[] {
+  const names = new Set<string>();
+  const visit = (value: unknown) => {
+    if (
+      typeof value === "string" &&
+      /(?:^file:|stored-file:|\/api\/files\/)/.test(value)
+    ) {
+      const base = value.split("/").pop() ?? value;
+      names.add(
+        base.replace(
+          /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}-/i,
+          ""
+        )
+      );
+      return;
+    }
+    if (Array.isArray(value)) {
+      for (const item of value) {
+        visit(item);
+      }
+      return;
+    }
+    if (value && typeof value === "object") {
+      for (const nested of Object.values(value)) {
+        visit(nested);
+      }
+    }
+  };
+  visit(payload);
+  return [...names];
 }
 
 export function asMissionRules(

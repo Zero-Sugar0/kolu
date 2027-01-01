@@ -73,7 +73,7 @@ export function AuthForm({
           defaultValue={defaultEmail}
           id="email"
           name="email"
-          placeholder="you@someo.ne"
+          placeholder="you@company.com"
           required
           type="email"
         />

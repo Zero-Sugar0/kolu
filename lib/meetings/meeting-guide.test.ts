@@ -46,6 +46,8 @@ describe("buildMeetingBrief", () => {
     assert.match(brief, /Say nothing else and call no tools/);
     assert.match(brief, /including after a tool returns/);
     assert.match(brief, /contradicts a figure or statement from earlier/);
+    assert.match(brief, /where each participant wants those materials sent/);
+    assert.match(brief, /read it back and wait for them to confirm/);
     assert.equal(brief.includes(greeting), true);
   });
 

@@ -12,6 +12,7 @@ import {
   disabledCalendarResponse,
 } from "@/lib/meetings/calendar-config";
 import { toIsoString } from "@/lib/meetings/serialize";
+import { clientSafeErrorResponse } from "@/lib/security/client-error";
 
 function serializeCalendar(
   row: Awaited<ReturnType<typeof listMeetingCalendars>>[number]
@@ -130,12 +131,10 @@ export async function POST(request: Request) {
       { status: 400 }
     );
   } catch (error) {
-    return Response.json(
-      {
-        error:
-          error instanceof Error ? error.message : "Calendar request failed.",
-      },
-      { status: 400 }
+    return clientSafeErrorResponse(
+      error,
+      "Calendar request failed.",
+      "meetings-calendar"
     );
   }
 }

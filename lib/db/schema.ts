@@ -1,4 +1,4 @@
-import type { InferSelectModel } from "drizzle-orm";
+import { type InferSelectModel, sql } from "drizzle-orm";
 import {
   boolean,
   foreignKey,
@@ -74,6 +74,8 @@ export const user = pgTable(
     name: text("name"),
     // Set when the owner finishes or skips onboarding; the setup dialog shows until then.
     onboardedAt: timestamp("onboardedAt", { withTimezone: true }),
+    // Optional cap on overage charges this billing cycle, in cents. Null means no cap.
+    overageSpendCapCents: integer("overageSpendCapCents"),
     password: varchar("password", { length: 64 }),
     // Polar's subscription for this owner, kept in step by the Polar webhook.
     polarSubscriptionId: varchar("polarSubscriptionId", { length: 64 }),
@@ -116,6 +118,7 @@ export const user = pgTable(
     updatedAt: timestamp("updatedAt").notNull().defaultNow(),
   },
   (table) => [
+    uniqueIndex("User_email_lower_idx").on(sql`lower(${table.email})`),
     index("User_isAnonymous_idx").on(table.isAnonymous),
     index("User_isAnonymous_id_idx").on(table.isAnonymous, table.id),
   ]
@@ -494,6 +497,9 @@ export const agentTimer = pgTable(
     createdAt: timestamp("createdAt").notNull().defaultNow(),
     cron: text("cron"),
     deadLetteredAt: timestamp("deadLetteredAt", { withTimezone: true }),
+    // The fire instant whose result was already posted. A retry of the same
+    // recurring claim must not send that update again.
+    deliveredFiredAt: timestamp("deliveredFiredAt", { withTimezone: true }),
     error: text("error"),
     fireAt: timestamp("fireAt", { withTimezone: true }),
     firedAt: timestamp("firedAt", { withTimezone: true }),
@@ -720,8 +726,12 @@ export type MeetingAgent = InferSelectModel<typeof meetingAgent>;
 // Who is in the meeting, from Recall's participant events. The bot itself is
 // never listed.
 export type MeetingParticipant = {
+  email?: string | null;
+  emailDeclined?: boolean;
   id: number;
   name: string;
+  pendingSpokenEmail?: string | null;
+  preferredEmail?: string | null;
   present: boolean;
   screenshareOn?: boolean;
   speaking?: boolean;
@@ -970,6 +980,46 @@ export const workflowToolCall = pgTable("WorkflowToolCall", {
   toolName: text("toolName").notNull(),
   updatedAt: timestamp("updatedAt").notNull().defaultNow(),
 });
+
+// Checkpoint for one delegated department run. Each workflow step advances
+// the run by a small number of model/tool steps and stores the messages so a
+// later step can resume without repeating finished external actions.
+export const departmentRun = pgTable(
+  "DepartmentRun",
+  {
+    agent: varchar("agent", { length: 80 }).notNull(),
+    chatId: uuid("chatId"),
+    createdAt: timestamp("createdAt", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    id: uuid("id").primaryKey().notNull().defaultRandom(),
+    messages: jsonb("messages").$type<unknown[]>().notNull().default([]),
+    status: varchar("status", {
+      enum: ["running", "done", "failed"],
+      length: 16,
+    })
+      .notNull()
+      .default("running"),
+    stepsDone: integer("stepsDone").notNull().default(0),
+    summary: text("summary"),
+    task: text("task").notNull(),
+    toolCallId: text("toolCallId").notNull(),
+    updatedAt: timestamp("updatedAt", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    userId: uuid("userId")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+  },
+  (table) => [
+    uniqueIndex("DepartmentRun_userId_toolCallId_idx").on(
+      table.userId,
+      table.toolCallId
+    ),
+    index("DepartmentRun_chatId_idx").on(table.chatId),
+  ]
+);
+export type DepartmentRun = InferSelectModel<typeof departmentRun>;
 
 export const channelConnection = pgTable(
   "ChannelConnection",
@@ -1469,6 +1519,19 @@ export const voiceCall = pgTable(
     })
       .notNull()
       .default("queued"),
+    // Transcript index of the caller turn that caused the confirmation question.
+    stopCallingAskedTurn: integer("stopCallingAskedTurn"),
+    // Set when Jev rejects a clear stop, so a later failed Jev call cannot allow it.
+    stopCallingJevRejected: boolean("stopCallingJevRejected")
+      .notNull()
+      .default(false),
+    // none, asked, confirmed, or declined. Only confirmed lets the call be marked.
+    stopCallingState: varchar("stopCallingState", {
+      enum: ["none", "asked", "confirmed", "declined"],
+      length: 16,
+    })
+      .notNull()
+      .default("none"),
     toNumber: varchar("toNumber", { length: 20 }).notNull(),
     transcript: json("transcript").$type<VoiceTurn[]>().notNull().default([]),
     twilioSid: varchar("twilioSid", { length: 64 }).unique(),
@@ -1551,6 +1614,9 @@ export const ownerNotice = pgTable(
     createdAt: timestamp("createdAt", { withTimezone: true })
       .notNull()
       .defaultNow(),
+    // Set for background notices that must go out once per item or run.
+    // Postgres unique indexes treat NULL as distinct, so chat notices stay unconstrained.
+    dedupeKey: varchar("dedupeKey", { length: 200 }),
     delivered: varchar("delivered", {
       enum: ["channel", "chat", "none"],
       length: 16,
@@ -1563,6 +1629,10 @@ export const ownerNotice = pgTable(
   },
   (table) => [
     index("OwnerNotice_userId_createdAt_idx").on(table.userId, table.createdAt),
+    uniqueIndex("OwnerNotice_userId_dedupeKey_idx").on(
+      table.userId,
+      table.dedupeKey
+    ),
   ]
 );
 
@@ -1585,6 +1655,76 @@ export const chatCreditPeriod = pgTable(
   (table) => ({
     pk: primaryKey({ columns: [table.userId, table.periodStart] }),
   })
+);
+
+// One reservation per durable workflow step. A retried credit-check step reads
+// this row and does not spend the same credits again.
+export const chatCreditReservation = pgTable(
+  "ChatCreditReservation",
+  {
+    createdAt: timestamp("createdAt", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    credits: integer("credits").notNull(),
+    periodStart: timestamp("periodStart", { withTimezone: true }).notNull(),
+    // Credits taken from the plan pool. The rest of `credits` came from top-ups.
+    planCredits: integer("planCredits").notNull().default(0),
+    releasedAt: timestamp("releasedAt", { withTimezone: true }),
+    stepId: text("stepId").primaryKey().notNull(),
+    topUpCredits: integer("topUpCredits").notNull().default(0),
+    userId: uuid("userId")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+  },
+  (table) => [index("ChatCreditReservation_userId_idx").on(table.userId)]
+);
+
+// Prepaid chat-credit packs bought through Polar. Spent only after the plan pool.
+export const creditTopUp = pgTable(
+  "CreditTopUp",
+  {
+    credits: integer("credits").notNull(),
+    expiresAt: timestamp("expiresAt", { withTimezone: true }),
+    id: uuid("id").primaryKey().notNull().defaultRandom(),
+    polarOrderId: varchar("polarOrderId", { length: 80 }).notNull(),
+    productId: varchar("productId", { length: 80 }).notNull(),
+    purchasedAt: timestamp("purchasedAt", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    refundedAt: timestamp("refundedAt", { withTimezone: true }),
+    remainingCredits: integer("remainingCredits").notNull(),
+    userId: uuid("userId")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+  },
+  (table) => [
+    uniqueIndex("CreditTopUp_polarOrderId_idx").on(table.polarOrderId),
+    index("CreditTopUp_userId_purchasedAt_idx").on(
+      table.userId,
+      table.purchasedAt
+    ),
+  ]
+);
+
+export type CreditTopUp = InferSelectModel<typeof creditTopUp>;
+
+// Which top-up rows a reservation drew from, so a release can put those credits back.
+export const creditTopUpDebit = pgTable(
+  "CreditTopUpDebit",
+  {
+    credits: integer("credits").notNull(),
+    id: uuid("id").primaryKey().notNull().defaultRandom(),
+    reservationStepId: text("reservationStepId").notNull(),
+    topUpId: uuid("topUpId")
+      .notNull()
+      .references(() => creditTopUp.id, { onDelete: "cascade" }),
+    userId: uuid("userId")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+  },
+  (table) => [
+    index("CreditTopUpDebit_reservationStepId_idx").on(table.reservationStepId),
+  ]
 );
 
 // One-time links sent by email: confirm an address, or reset a password. Only a
@@ -1926,6 +2066,9 @@ export const CONTACT_SOURCES = [
   "calendar_attendee",
   "owner_confirmed",
   "existing_lead",
+  "recall_email",
+  "name_mapping",
+  "participant_stated",
 ] as const;
 export type ContactSource = (typeof CONTACT_SOURCES)[number];
 
@@ -1938,6 +2081,9 @@ export const contact = pgTable(
     createdAt: timestamp("createdAt", { withTimezone: true })
       .notNull()
       .defaultNow(),
+    // Set when the person asks not to be contacted. Follow-ups, chasers,
+    // and outreach skip a contact with this flag.
+    doNotContact: boolean("doNotContact").notNull().default(false),
     id: uuid("id").primaryKey().notNull().defaultRandom(),
     leadId: uuid("leadId").references(() => autopilotLead.id, {
       onDelete: "set null",
@@ -1949,6 +2095,9 @@ export const contact = pgTable(
         "calendar_attendee",
         "owner_confirmed",
         "existing_lead",
+        "recall_email",
+        "name_mapping",
+        "participant_stated",
       ],
       length: 32,
     }).notNull(),
@@ -1958,7 +2107,9 @@ export const contact = pgTable(
     userId: uuid("userId")
       .notNull()
       .references(() => user.id, { onDelete: "cascade" }),
-    verified: boolean("verified").notNull().default(true),
+    // New contacts start unverified. Trusted sources set this when the
+    // address is saved. Existing rows keep the value they already have.
+    verified: boolean("verified").notNull().default(false),
     verifiedAt: timestamp("verifiedAt", { withTimezone: true }),
   },
   (table) => [
@@ -2035,6 +2186,36 @@ export const contactInteraction = pgTable(
     ),
   ]
 );
+
+// Owner-confirmed meeting display name to email. Reused on later meetings.
+export const participantNameMap = pgTable(
+  "ParticipantNameMap",
+  {
+    createdAt: timestamp("createdAt", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    declined: boolean("declined").notNull().default(false),
+    email: varchar("email", { length: 320 }),
+    id: uuid("id").primaryKey().notNull().defaultRandom(),
+    nameKey: varchar("nameKey", { length: 200 }).notNull(),
+    source: varchar("source", { length: 32 })
+      .notNull()
+      .default("owner_confirmed"),
+    updatedAt: timestamp("updatedAt", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    userId: uuid("userId")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+  },
+  (table) => [
+    uniqueIndex("ParticipantNameMap_user_name_idx").on(
+      table.userId,
+      table.nameKey
+    ),
+  ]
+);
+export type ParticipantNameMap = InferSelectModel<typeof participantNameMap>;
 
 // One row per item the agent has reviewed for the owner, keyed by what the item was
 // and its state (for example "task:<id>:overdue"). A check-in skips anything
@@ -2487,3 +2668,57 @@ export const forgeCall = pgTable(
 );
 
 export type ForgeCall = InferSelectModel<typeof forgeCall>;
+
+// Durable claim for a Polar usage event. The unique source and idempotency key
+// are taken before usage is written or Polar is called, so a webhook or QStash
+// retry can finish a partial charge without sending a second Polar event.
+export const billingCharge = pgTable(
+  "BillingCharge",
+  {
+    createdAt: timestamp("createdAt", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    id: uuid("id").primaryKey().notNull().defaultRandom(),
+    idempotencyKey: varchar("idempotencyKey", { length: 200 }).notNull(),
+    kind: varchar("kind", { length: 40 }).notNull(),
+    payload: jsonb("payload").$type<Record<string, number> | null>(),
+    polarReported: boolean("polarReported").notNull().default(false),
+    sourceId: varchar("sourceId", { length: 80 }).notNull(),
+    updatedAt: timestamp("updatedAt", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    usageRecorded: boolean("usageRecorded").notNull().default(false),
+    userId: uuid("userId")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+  },
+  (table) => [
+    uniqueIndex("BillingCharge_idempotencyKey_idx").on(table.idempotencyKey),
+    uniqueIndex("BillingCharge_userId_kind_sourceId_idx").on(
+      table.userId,
+      table.kind,
+      table.sourceId
+    ),
+  ]
+);
+
+export type BillingCharge = InferSelectModel<typeof billingCharge>;
+
+// Cached read-only sweep plans for connected-app check-ins. One row per
+// Composio toolkit, shared across owners. Refresh weekly or when the tool
+// list hash changes. Repeated execution failures block the plan until later.
+export const appSweepPlan = pgTable("AppSweepPlan", {
+  blockedUntil: timestamp("blockedUntil", { withTimezone: true }),
+  category: varchar("category", { length: 40 }).notNull(),
+  failCount: integer("failCount").notNull().default(0),
+  generatedAt: timestamp("generatedAt", { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+  lastError: text("lastError"),
+  lastFailedAt: timestamp("lastFailedAt", { withTimezone: true }),
+  plan: jsonb("plan").$type<Record<string, unknown>>().notNull(),
+  toolkitSlug: varchar("toolkitSlug", { length: 80 }).primaryKey().notNull(),
+  toolListHash: text("toolListHash").notNull(),
+});
+
+export type AppSweepPlan = InferSelectModel<typeof appSweepPlan>;

@@ -31,6 +31,7 @@ import {
   validateDocument,
 } from "@/lib/documents/model";
 import { looksLikeSvg, rasterizeSvg } from "@/lib/documents/rasterize";
+import { plainFromRich } from "@/lib/documents/rich-text";
 import { fontSafeDocument } from "@/lib/documents/text-safety";
 
 // Draws a document straight into a PDF, with no browser. Text is wrapped with the embedded font's
@@ -144,7 +145,8 @@ export async function loadImage(
   } else {
     let response: Response;
     try {
-      response = await fetch(src, {
+      const { fetchPublicUrl } = await import("@/lib/security/ssrf");
+      response = await fetchPublicUrl(src, {
         signal: AbortSignal.timeout(IMAGE_LIMITS.timeoutMs),
       });
     } catch (error) {
@@ -694,7 +696,7 @@ async function drawBody(
         if (block.level === 2) {
           headings.set(index, layout.currentIndex);
         }
-        layout.text(block.text, {
+        layout.text(plainFromRich(block.text), {
           colour: INK,
           font,
           lineGap: size * 1.35,
@@ -709,30 +711,60 @@ async function drawBody(
         break;
       }
       case "paragraph":
-        layout.text(block.text, { font: fonts.sans, lineGap: 15, size: 10 });
+        layout.text(plainFromRich(block.text), {
+          font: fonts.sans,
+          lineGap: 15,
+          size: 10,
+        });
         layout.skip(8);
         break;
       case "bullets":
-        for (const item of block.items) {
+        for (const [itemIndex, item] of block.items.entries()) {
+          const indent = item.match(/^ */)?.[0].length ?? 0;
+          const label = block.ordered ? `${itemIndex + 1}.` : "";
           layout.ensure(15);
-          layout.draw((page) =>
-            page.drawCircle({
-              color: accent,
-              size: 2,
-              x: MARGIN_X + 4,
-              y: layout.cursor - 6,
-            })
-          );
-          layout.text(item, {
+          if (block.ordered) {
+            layout.draw((page) =>
+              page.drawText(label, {
+                color: accent,
+                font: fonts.sans,
+                size: 10,
+                x: MARGIN_X + indent * 4,
+                y: layout.cursor - 10,
+              })
+            );
+          } else {
+            layout.draw((page) =>
+              page.drawCircle({
+                color: accent,
+                size: 2,
+                x: MARGIN_X + 4 + indent * 4,
+                y: layout.cursor - 6,
+              })
+            );
+          }
+          layout.text(plainFromRich(item.trim()), {
             font: fonts.sans,
             lineGap: 15,
             size: 10,
-            width: CONTENT_W - 16,
-            x: MARGIN_X + 16,
+            width: CONTENT_W - 16 - indent * 4,
+            x: MARGIN_X + 16 + indent * 4,
           });
           layout.skip(2);
         }
         layout.skip(6);
+        break;
+      case "code":
+        layout.text(block.text, {
+          font: fonts.sans,
+          lineGap: 13,
+          size: 9,
+        });
+        layout.skip(8);
+        break;
+      case "divider":
+        layout.rule(RULE, 0.8);
+        layout.skip(10);
         break;
       case "table":
         drawTable(layout, block);
@@ -778,14 +810,19 @@ async function drawBody(
             : block.tone === "success"
               ? hexToRgb("#3f6b2f")
               : accent;
-        const lines = wrapText(block.text, fonts.sans, 10.5, CONTENT_W - 30);
+        const lines = wrapText(
+          plainFromRich(block.text),
+          fonts.sans,
+          10.5,
+          CONTENT_W - 30
+        );
         const h = lines.length * 15.5 + 16;
         layout.ensure(h + 12);
         const top = layout.cursor;
         layout.rect(MARGIN_X, top - h, CONTENT_W, h, PANEL);
         layout.rect(MARGIN_X, top - h, 3, h, tone);
         layout.skip(10);
-        layout.text(block.text, {
+        layout.text(plainFromRich(block.text), {
           font: fonts.sans,
           lineGap: 15.5,
           size: 10.5,

@@ -4,7 +4,7 @@ Yed is a Next.js 16 App Router application. The UI talks to route handlers. Thos
 
 ## Request gate
 
-[`proxy.ts`](../proxy.ts) is the request gate. Pages without a session can bootstrap a guest. API routes without a session return 401. Public exceptions include signed webhooks, the voice bridge, file share links, and meeting tool callbacks. The allowlist is [`lib/auth/public-webhook-routes.ts`](../lib/auth/public-webhook-routes.ts). The matcher excludes `/.well-known/workflow/` so Vercel Workflow can read its own request body.
+[`proxy.ts`](../proxy.ts) is the request gate. Pages without a session render without creating a guest. API routes without a session return 401, except read-only chat setup routes and `POST /api/auth/guest`. See [bot-protection.md](bot-protection.md). A guest session is not enough for member APIs: those handlers reject `session.user.type === "guest"`. Public exceptions include signed webhooks, the voice bridge, file share links, meeting tool callbacks, and `/hold-music.wav` so Twilio can fetch queue hold audio. The webhook allowlist is [`lib/auth/public-webhook-routes.ts`](../lib/auth/public-webhook-routes.ts) and includes `/api/voice/hold`. The matcher excludes `/.well-known/workflow/` so Vercel Workflow can read its own request body, and it excludes `/brand/`, `/landing/`, and `/product/` so static assets still load for crawlers and headless clients. The proxy also repeats the browser security headers. See [security.md](security.md).
 
 `GET /ping` returns `pong`.
 
@@ -51,7 +51,7 @@ Unattended model: `unattendedModelId()` in [`lib/ai/models.ts`](../lib/ai/models
 
 ## Data
 
-Schema: [`lib/db/schema.ts`](../lib/db/schema.ts). Migrations: [`lib/db/migrations/`](../lib/db/migrations/). Latest on this tree: `0093_workbook_scale_indexes`. See [database.md](database.md).
+Schema: [`lib/db/schema.ts`](../lib/db/schema.ts). Migrations: [`lib/db/migrations/`](../lib/db/migrations/). Latest on this tree: `0100` (`closed_nekra`). See [database.md](database.md).
 
 Workspace identity: `session.user.id` is the workspace owner used for data scope. `session.user.actorId` is the signed-in account. See [auth-and-workspaces.md](auth-and-workspaces.md).
 
@@ -68,5 +68,5 @@ Workspace identity: `session.user.id` is the workspace owner used for data scope
 | Recall.ai | Meeting bots, Calendar V2, recordings | `RECALL_API_KEY`, optional calendar OAuth |
 | Twilio + Railway bridge | Voice | `TWILIO_*`, `VOICE_BRIDGE_*` |
 | Polar | Subscriptions | Polar tokens and product IDs |
-| Resend | Auth email | `RESEND_API_KEY`, `EMAIL_FROM` |
+| Resend | Auth and contact-form email | `RESEND_API_KEY`, `EMAIL_FROM`, `LEGAL_CONTACT_EMAIL` |
 | Vercel Blob | Uploads, channel files, voice audio | Blob integration / `BLOB_READ_WRITE_TOKEN` |

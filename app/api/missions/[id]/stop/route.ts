@@ -1,4 +1,5 @@
 import { auth } from "@/app/(auth)/auth";
+import { memberUserId } from "@/lib/auth/member-access";
 import { planDenial } from "@/lib/billing/plan-denial";
 import { stopMission } from "@/lib/missions/service";
 import { getMission } from "@/lib/missions/store";
@@ -12,12 +13,13 @@ export async function POST(
   if (denial) {
     return denial;
   }
-  if (!session?.user?.id) {
+  const userId = memberUserId(session);
+  if (!userId) {
     return Response.json({ error: "unauthorized" }, { status: 401 });
   }
   const { id } = await params;
   const mission = await getMission(id);
-  if (!mission || mission.userId !== session.user.id) {
+  if (!mission || mission.userId !== userId) {
     return Response.json({ error: "not found" }, { status: 404 });
   }
   const result = await stopMission(id);

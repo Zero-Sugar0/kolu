@@ -1,7 +1,7 @@
 import { ArrowLeftIcon, ArrowUpRightIcon, CheckIcon } from "lucide-react";
-import Image from "next/image";
 import Link from "next/link";
 import type { CSSProperties } from "react";
+import { BrandMark } from "@/components/brand/brand-mark";
 import { PlanCta } from "@/components/landing/plan-cta";
 import {
   PLAN_OVERAGE_COPY,
@@ -145,13 +145,7 @@ export function PricingPage() {
 
         <aside className="pricing-credit-note yed-reveal">
           <span aria-hidden="true" className="pricing-note-mark">
-            <Image
-              alt=""
-              className="yed-logo-mono"
-              height={22}
-              src="/brand/yed-mono.svg"
-              width={22}
-            />
+            <BrandMark size={22} />
           </span>
           <p>
             Calls after the included minutes are $0.14 a minute, browser time

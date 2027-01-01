@@ -1,7 +1,7 @@
 ---
 name: google-sheets
 description: "Operate Google Sheets to execute spreadsheet creation, reading, writing, formulas, batch updates, and tabular workflows. Use this skill whenever a task involves Google Sheets or asks YED to organize documents, pull info from workspace files, update trackers, or prepare meeting notes—even if the user only describes the business outcome rather than naming Google Sheets explicitly."
-tools: google-sheets
+tools: google-sheets, sheets, spreadsheet
 ---
 
 # Google Sheets — YED Operator Skill
@@ -69,3 +69,10 @@ Keep handoffs structured so downstream steps and busy leaders scan them in secon
 ## Cross-Tool Chaining
 
 Pair **Google Sheets** naturally with adjacent business systems: Slack (broadcast updates), Linear/Jira (turn notes into tracked tasks), Gmail/Outlook (share summaries).
+
+## References
+
+Load the `composio-apps` skill for the discovery workflow: search, schema, then execute. Then read these when the job needs a worked example.
+
+- `references/scenarios.md`: short examples the agent can copy, with steps by intent.
+- `references/handoffs.md`: when to use this app versus yed's tools, plus the approval pointer.

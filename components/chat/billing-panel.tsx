@@ -4,6 +4,8 @@ import { findPlan } from "@/lib/billing/plans";
 import { customerPortalUrl } from "@/lib/billing/portal";
 import { entitledPlan } from "@/lib/billing/subscription-events";
 import { getSubscription } from "@/lib/billing/subscriptions";
+import { getUserTimeZone } from "@/lib/business/store";
+import { formatUsageDate, invoiceStatusLabel } from "@/lib/usage/format-date";
 
 const STATUS_LABEL: Record<string, string> = {
   active: "Active",
@@ -13,15 +15,6 @@ const STATUS_LABEL: Record<string, string> = {
   paused: "Paused",
   revoked: "Ended",
 };
-
-function formatDate(date: Date) {
-  return date.toLocaleDateString("en-US", {
-    day: "numeric",
-    month: "short",
-    timeZone: "UTC",
-    year: "numeric",
-  });
-}
 
 // The billing tab: the current subscription, its dates, and the invoices.
 export async function BillingPanel({
@@ -33,6 +26,7 @@ export async function BillingPanel({
 }) {
   const subscription = await getSubscription(userId);
   const payments = await paymentHistory(userId);
+  const timeZone = await getUserTimeZone(userId);
   const manageUrl = subscription.plan ? await customerPortalUrl(userId) : null;
 
   const activePlan = findPlan(
@@ -64,9 +58,9 @@ export async function BillingPanel({
               {subscription.status === "past_due"
                 ? "Your last payment did not go through. Update your payment details to keep the plan."
                 : subscription.cancelAtPeriodEnd && subscription.periodEndsAt
-                  ? `Ends ${formatDate(subscription.periodEndsAt)}. It will not renew.`
+                  ? `Ends ${formatUsageDate(subscription.periodEndsAt, timeZone)}. It will not renew.`
                   : subscription.periodEndsAt && activePlan
-                    ? `Renews ${formatDate(subscription.periodEndsAt)}.`
+                    ? `Renews ${formatUsageDate(subscription.periodEndsAt, timeZone)}.`
                     : ""}
             </p>
             <div className="flex flex-wrap gap-4">
@@ -102,12 +96,18 @@ export async function BillingPanel({
         )}
       </section>
 
-      <PaymentsSection history={payments} />
+      <PaymentsSection history={payments} timeZone={timeZone} />
     </div>
   );
 }
 
-function PaymentsSection({ history }: { history: PaymentHistory }) {
+function PaymentsSection({
+  history,
+  timeZone,
+}: {
+  history: PaymentHistory;
+  timeZone: string | null;
+}) {
   return (
     <section className="flex flex-col gap-3">
       <h2 className="font-medium text-sm">Invoices</h2>
@@ -137,7 +137,8 @@ function PaymentsSection({ history }: { history: PaymentHistory }) {
               <div className="flex min-w-0 flex-col">
                 <span className="truncate font-medium">{payment.product}</span>
                 <span className="text-muted-foreground text-xs">
-                  {formatDate(payment.createdAt)} · {payment.status}
+                  {formatUsageDate(payment.createdAt, timeZone)} ·{" "}
+                  {invoiceStatusLabel(payment.status)}
                 </span>
               </div>
               <span className="shrink-0 font-semibold tabular-nums">

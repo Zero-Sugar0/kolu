@@ -18,7 +18,7 @@
 
 Yed is a business teammate. One chat remembers the company, and department agents do the work: research on the business's own records, lead finding and enrichment through catalog credits, coding on the agent's computer, and live calls and meetings.
 
-The repository is named `kolu`. The product, package name, and UI are **Yed**.
+The repository is `zester4/yed`. The product, package name, and UI are **Yed**.
 
 Start with this README, then the [documentation index](docs/README.md). The decisions system that routes skills, triages events, and applies approval modes is documented in [docs/decisions.md](docs/decisions.md).
 
@@ -47,7 +47,7 @@ Connected apps stay with the main agent. Composio searches the catalog and runs 
 | Missions | `lib/missions`, `/missions` | Available; needs QStash |
 | Events and recipes | `lib/agent-events`, `lib/recipes` | Available; needs Composio and QStash |
 | Timers, daily check, autopilot | `lib/timers`, `lib/agent-runs`, `lib/autopilot` | Available; needs QStash |
-| Connected apps | `lib/composio`, `lib/ai/tools/apps.ts` | Available when `COMPOSIO_API_KEY` is set |
+| Connected apps | `lib/composio`, `lib/ai/tools/apps.ts` | Available when `COMPOSIO_API_KEY` is set. File handles and attachment staging: [docs/composio-files.md](docs/composio-files.md) |
 | Computer | `lib/sandbox` | Available when a computer provider key is set |
 | Calls and meetings | `lib/voice`, `lib/meetings` | Available when Twilio/Recall env is set |
 | Follow-ups after meetings and calls | `lib/followups`, `/workbook?tab=followups` | Available; see [docs/follow-through.md](docs/follow-through.md) |
@@ -126,10 +126,10 @@ Read [docs/architecture.md](docs/architecture.md) and [docs/agent-execution.md](
 - Chat turns run as workflow runs by default. Set `DURABLE_CHAT=0` to use the inline path.
 - Each model call and each tool call is a step with its own retries. The browser reconnects after the 300-second route limit.
 - Stop cancels the run on the server.
-- When decisions are on, payments, deletions, phone calls, meeting joins, and outbound sends wait or run according to the owner's approval mode. Other ordinary writes run. When decisions are off, purchases and `callPlace` still wait. See [docs/decisions.md](docs/decisions.md).
+- When decisions are on, payments, deletions, phone calls, meeting joins, and outbound sends wait or run according to the owner's approval mode. Other ordinary writes run. When decisions are off, purchases, `callPlace`, and memory deletion still wait. See [docs/decisions.md](docs/decisions.md).
 - Agents can load a matching skill before acting. Skill tools stay available, and a missing skill never blocks a tool. See [docs/skills.md](docs/skills.md).
 - `DURABLE_CHAT_MAX_STEPS` sets how many steps one turn may take (default 48).
-- Sub-agent work runs inside one parent step, so a long department task can hit the step time limit.
+- Durable chat checkpoints department (`delegate`) work across steps, so a long department task can resume after a step time limit.
 
 ### Computer
 
@@ -161,7 +161,7 @@ Set `COMPUTER_PROVIDER_API_KEY` (or `DAYTONA_API_KEY`) and optionally `COMPUTER_
 | `lib/voice` | Twilio calls and the Railway voice bridge |
 | `lib/meetings` | Recall.ai meeting bots |
 | `lib/db` | Schema, queries, migrations |
-| `docs/` | Developer and operator documentation |
+| `docs/` | Developer and operator documentation, including [docs/design-system.md](docs/design-system.md) |
 | `scripts/` | Skill build and QStash schedule setup |
 | `tests/` | Playwright end-to-end tests |
 
@@ -173,7 +173,7 @@ Copy [`.env.example`](.env.example). That file is the full list. Groups:
 | --- | --- | --- |
 | Core | `AUTH_SECRET`, `POSTGRES_URL`, `AI_GATEWAY_API_KEY` | Any local run |
 | Public URL | `PUBLIC_API_BASE_URL`, `APP_URL` | Webhooks, email links, QStash |
-| Redis | `REDIS_URL` | Channels |
+| Redis | `REDIS_URL`, optional Upstash REST vars | Channels, guest rate limits |
 | Decisions | `DECISIONS_ENABLED`, `DECISIONS_SHADOW_MODE`, `DECISION_MODEL`, `DECISION_TIMEOUT_MS` | Skill routing, triage, approval modes |
 | Durable chat | `DURABLE_CHAT`, `DURABLE_CHAT_MAX_STEPS`, `UNATTENDED_CHAT_MODEL` | Chat and background loops |
 | QStash | `QSTASH_TOKEN`, signing keys, optional `QSTASH_WORKER_BASE_URL`, optional `ACCOUNT_PURGE_ENABLED` | Timers, missions, events, daily check, closed-account purge |
@@ -182,7 +182,8 @@ Copy [`.env.example`](.env.example). That file is the full list. Groups:
 | Computer | `COMPUTER_PROVIDER_API_KEY` or `DAYTONA_API_KEY` | Sandbox and desktop |
 | Browser | `CHUSKYBROWSER_API_KEY` | Browser and purchase tools |
 | Channels | Slack, Telegram, WhatsApp, Photon vars | Messaging channels |
-| Voice | Twilio, `VOICE_BRIDGE_*`, `VOICE_ENCRYPTION_KEY` | Calls |
+| Voice | Twilio, `VOICE_BRIDGE_*`, `VOICE_ENCRYPTION_KEY`, optional `VOICE_QUEUE` | Calls |
+| Email | `RESEND_API_KEY`, `EMAIL_FROM`, optional `LEGAL_CONTACT_EMAIL` | Auth mail and the public contact form |
 | Meetings | `RECALL_API_KEY`, Recall webhook secrets, optional Calendar V2 OAuth | Meeting bots, scheduled join, optional calendar auto-join |
 | Billing | Polar tokens and product IDs | Paid plans |
 | Owner | `PLATFORM_OWNER_EMAIL` | `/yed/admin` |
@@ -251,6 +252,12 @@ pnpm exec tsx --conditions=react-server scripts/schedule-daily-check.ts
 pnpm exec tsx --conditions=react-server scripts/schedule-mission-watchdog.ts
 ```
 
+4. Create the memory-maintain schedule once:
+
+```bash
+pnpm exec tsx --conditions=react-server scripts/schedule-memory-maintain.ts
+```
+
 Channel, voice, meeting, and Polar setup live in the operator docs linked from [docs/README.md](docs/README.md).
 
 ## Documentation
@@ -263,6 +270,8 @@ When you add or change a feature, update the matching doc in the same change. Se
 
 - Keep secrets in environment variables.
 - Apply per-user authorization to every business-data operation.
+- Guest sessions are created only on a real action. BotID, per-IP caps, and stale-guest cleanup are in [docs/bot-protection.md](docs/bot-protection.md).
 - Verify signed QStash, Composio, Recall, Polar, and channel webhooks.
 - Make retryable operations idempotent.
 - Do not send provider credentials to the model or the browser.
+- Browser headers, rate limits, and webhook replay checks are in [docs/security.md](docs/security.md).

@@ -714,10 +714,17 @@ async function deliverDigest(input: {
   row: { attempts: number; userId: string };
   text: string;
 }): Promise<boolean> {
-  const delivery = await notifyFollowupSummary(input.row.userId, input.text);
+  const delivery = await notifyFollowupSummary(
+    input.row.userId,
+    input.text,
+    input.key
+  );
   if (delivery.limited) {
     await deferDigest(input.key, input.row);
     return true;
+  }
+  if (delivery.duplicate) {
+    return false;
   }
   if (delivery.delivered === "none") {
     throw new Error("The owner summary was not delivered yet.");

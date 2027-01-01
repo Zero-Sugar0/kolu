@@ -10,6 +10,7 @@ import {
   searchTerms,
   validateKnowledge,
 } from "@/lib/knowledge/rules";
+import { PublicError } from "@/lib/public-error";
 
 export function listKnowledge(userId: string, limit = 100) {
   return db
@@ -82,7 +83,7 @@ export async function createKnowledge(
     .from(knowledgeEntry)
     .where(eq(knowledgeEntry.userId, userId));
   if ((count[0]?.count ?? 0) >= KNOWLEDGE_LIMIT_PER_OWNER) {
-    throw new Error(
+    throw new PublicError(
       `The knowledge base holds at most ${KNOWLEDGE_LIMIT_PER_OWNER} entries.`
     );
   }
@@ -116,7 +117,7 @@ export async function createKnowledgeBatch(
     .from(knowledgeEntry)
     .where(eq(knowledgeEntry.userId, userId));
   if ((count[0]?.count ?? 0) + inputs.length > KNOWLEDGE_LIMIT_PER_OWNER) {
-    throw new Error(
+    throw new PublicError(
       `The knowledge base holds at most ${KNOWLEDGE_LIMIT_PER_OWNER} entries.`
     );
   }

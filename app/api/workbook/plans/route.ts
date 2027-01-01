@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { createPlan } from "@/lib/business/store";
+import { clientSafeErrorResponse } from "@/lib/security/client-error";
 import { badInput, currentPlanOwner, unauthorized } from "@/lib/voice/api-auth";
 
 const bodySchema = z.object({
@@ -24,8 +25,10 @@ export async function POST(request: Request) {
     });
     return Response.json(created, { status: 201 });
   } catch (error) {
-    return badInput(
-      error instanceof Error ? error.message : "The plan could not be saved."
+    return clientSafeErrorResponse(
+      error,
+      "The plan could not be saved.",
+      "workbook-plans"
     );
   }
 }

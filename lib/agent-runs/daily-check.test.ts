@@ -32,4 +32,38 @@ describe("daily check", { skip: !hasDatabase }, () => {
       .where(eq(user.id, userId));
     assert.ok(row.at, "the check time is recorded even on a quiet day");
   });
+
+  it("lets only one overlapping check-in claim the same due slot", async () => {
+    await db
+      .update(user)
+      .set({
+        checkInDays: [1, 2, 3, 4, 5, 6, 7],
+        checkInTimes: ["08:00"],
+        lastCheckInAt: null,
+        timeZone: "UTC",
+      })
+      .where(eq(user.id, userId));
+    const now = new Date("2026-12-07T08:05:00Z");
+    const [first, second] = await Promise.all([
+      runCheckIn(userId, now),
+      runCheckIn(userId, now),
+    ]);
+    assert.equal(
+      [first, second].filter(Boolean).length,
+      0,
+      "an owner with no plan does no review work"
+    );
+    const [row] = await db
+      .select({ at: user.lastCheckInAt })
+      .from(user)
+      .where(eq(user.id, userId));
+    assert.equal(row.at?.toISOString(), now.toISOString());
+    const again = await runCheckIn(userId, now);
+    assert.equal(again, false);
+    const [claimed] = await db
+      .select({ at: user.lastCheckInAt })
+      .from(user)
+      .where(eq(user.id, userId));
+    assert.equal(claimed.at?.toISOString(), now.toISOString());
+  });
 });

@@ -22,12 +22,24 @@ import type { Attachment, ChatMessage } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { Artifact } from "./artifact";
 import { ChatHeader } from "./chat-header";
+import { CreditActions } from "./credit-actions";
 import { DataStreamHandler } from "./data-stream-handler";
 import { submitEditedMessage } from "./message-editor";
 import { Messages } from "./messages";
 import { MultimodalInput } from "./multimodal-input";
 
 export function ChatShell() {
+  const [creditPacks, setCreditPacks] = useState<
+    { credits: number; id: string }[]
+  >([]);
+  useEffect(() => {
+    fetch("/api/billing/topup")
+      .then((response) => response.json())
+      .then((body: { packs?: { credits: number; id: string }[] }) => {
+        setCreditPacks(body.packs ?? []);
+      })
+      .catch(() => undefined);
+  }, []);
   const {
     chatId,
     messages,
@@ -178,6 +190,11 @@ export function ChatShell() {
                 <p className="rounded-lg border border-destructive/25 bg-destructive/5 px-3 py-2 text-sm text-destructive">
                   {responseErrorMessage}
                 </p>
+                {responseErrorMessage.includes("chat credits") ? (
+                  <div className="mt-2">
+                    <CreditActions packs={creditPacks} />
+                  </div>
+                ) : null}
               </div>
             )}
 

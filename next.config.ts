@@ -1,6 +1,7 @@
 import { withBotId } from "botid/next/config";
 import type { NextConfig } from "next";
 import { withWorkflow } from "workflow/next";
+import { securityHeaders } from "./lib/security/headers";
 
 const basePath = process.env.IS_DEMO === "1" ? "/demo" : "";
 
@@ -25,7 +26,6 @@ const nextConfig: NextConfig = {
     NEXT_PUBLIC_BASE_PATH: basePath,
   },
   experimental: {
-    appNewScrollHandler: true,
     cachedNavigations: true,
     inlineCss: true,
     prefetchInlining: true,
@@ -33,14 +33,7 @@ const nextConfig: NextConfig = {
   },
   headers: async () => [
     {
-      headers: [
-        { key: "X-Content-Type-Options", value: "nosniff" },
-        { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
-        {
-          key: "Strict-Transport-Security",
-          value: "max-age=63072000",
-        },
-      ],
+      headers: securityHeaders(),
       source: "/:path*",
     },
   ],
@@ -51,6 +44,10 @@ const nextConfig: NextConfig = {
       },
       {
         hostname: "*.public.blob.vercel-storage.com",
+        protocol: "https",
+      },
+      {
+        hostname: "logos.composio.dev",
         protocol: "https",
       },
     ],

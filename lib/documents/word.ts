@@ -18,6 +18,7 @@ import {
 import { imageSize } from "@/lib/documents/image-size";
 import type { Block, DocumentModel, TextAlign } from "@/lib/documents/model";
 import { type LoadedImage, loadImage } from "@/lib/documents/pdf-engine";
+import { parseRichText } from "@/lib/documents/rich-text";
 
 // Writes a document as a Word file, from the same description the PDF uses. Charts are written as
 // their data in a table, because Word charts are not built here yet.
@@ -48,6 +49,18 @@ const NO_BORDER = {
   top: { color: "FFFFFF", size: 0, style: BorderStyle.NONE },
 };
 
+function richRuns(text: string, size = 22) {
+  return parseRichText(text).map(
+    (run) =>
+      new TextRun({
+        bold: run.bold,
+        italics: run.italic,
+        size,
+        text: run.text,
+      })
+  );
+}
+
 function cell(
   text: string,
   options: { align?: TextAlign; bold?: boolean; fill?: string } = {}
@@ -56,7 +69,9 @@ function cell(
     children: [
       new Paragraph({
         alignment: options.align ? ALIGN[options.align] : AlignmentType.LEFT,
-        children: [new TextRun({ bold: options.bold, size: 19, text })],
+        children: options.bold
+          ? [new TextRun({ bold: true, size: 19, text })]
+          : richRuns(text, 19),
       }),
     ],
     margins: { bottom: 80, left: 100, right: 100, top: 80 },
@@ -204,20 +219,44 @@ export async function renderDocx(doc: DocumentModel): Promise<Buffer> {
       case "paragraph":
         children.push(
           new Paragraph({
-            children: [new TextRun({ size: 22, text: block.text })],
+            children: richRuns(block.text),
             spacing: { after: 160 },
           })
         );
         break;
       case "bullets":
-        for (const item of block.items) {
+        for (const [itemIndex, item] of block.items.entries()) {
           children.push(
             new Paragraph({
-              bullet: { level: 0 },
-              children: [new TextRun({ size: 22, text: item })],
+              ...(block.ordered
+                ? {}
+                : { bullet: { level: item.startsWith("  ") ? 1 : 0 } }),
+              children: richRuns(
+                block.ordered ? `${itemIndex + 1}. ${item.trim()}` : item.trim()
+              ),
             })
           );
         }
+        break;
+      case "code":
+        children.push(
+          new Paragraph({
+            children: [
+              new TextRun({ font: "Courier New", size: 18, text: block.text }),
+            ],
+            spacing: { after: 160 },
+          })
+        );
+        break;
+      case "divider":
+        children.push(
+          new Paragraph({
+            border: {
+              bottom: { color: "E5E7EB", size: 6, style: BorderStyle.SINGLE },
+            },
+            spacing: { after: 160, before: 80 },
+          })
+        );
         break;
       case "table":
         if (block.caption) {

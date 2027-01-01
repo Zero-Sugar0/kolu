@@ -27,6 +27,7 @@ import {
   connectedMailToolkit,
   resolveMailSendAccount,
 } from "@/lib/followups/send";
+import { followupReplyNoticeKey } from "@/lib/owner/notice-rules";
 import { notifyOwnerNow } from "@/lib/owner/notify";
 
 export const MAIL_REPLY_TRIGGERS = [
@@ -334,6 +335,7 @@ export async function recordContactReply(input: {
     await refreshFollowupLoop(input.userId, key);
   }
   await notifyOwnerNow({
+    dedupeKey: followupReplyNoticeKey({ contactId, followupKeys: keys }),
     text: `A contact replied, so chasing stopped. ${input.summary.slice(0, 240)} Open Follow-ups for the thread.`,
     userId: input.userId,
   }).catch(() => undefined);

@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { auth } from "@/app/(auth)/auth";
+import { memberUserId } from "@/lib/auth/member-access";
 import { planDenial } from "@/lib/billing/plan-denial";
 import { editMissionRules } from "@/lib/missions/service";
 import { getMission } from "@/lib/missions/store";
@@ -27,12 +28,13 @@ export async function PATCH(
   if (denial) {
     return denial;
   }
-  if (!session?.user?.id) {
+  const userId = memberUserId(session);
+  if (!userId) {
     return Response.json({ error: "unauthorized" }, { status: 401 });
   }
   const { id } = await params;
   const mission = await getMission(id);
-  if (!mission || mission.userId !== session.user.id) {
+  if (!mission || mission.userId !== userId) {
     return Response.json({ error: "not found" }, { status: 404 });
   }
   const parsed = patchSchema.safeParse(await request.json().catch(() => null));

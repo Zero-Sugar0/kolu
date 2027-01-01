@@ -185,7 +185,9 @@ export const SKILLS: GeneratedSkill[] = [
     "description": "\"Operate Asana to execute project tracking, tasks, subtasks, portfolios, goals, and team workflows. Use this skill whenever a task involves Asana or asks YED to check sprint/project status, create or triage tasks, track blockers, or assign work—even if the user only describes the business outcome rather than naming Asana explicitly.\"",
     "name": "asana",
     "resources": [
-      "references/playbooks.md"
+      "references/handoffs.md",
+      "references/playbooks.md",
+      "references/scenarios.md"
     ],
     "tools": [
       "asana"
@@ -506,6 +508,18 @@ export const SKILLS: GeneratedSkill[] = [
   },
   {
     "always": false,
+    "description": "How to run a small business end to end on yed: the daily operating loop, approval rules, follow-through after calls and meetings, and which playbook fits the business type (field service and trades, dental or healthcare practice, B2B agency). Load when asked to run, set up or plan operations for a business, or when unsure how a business day should flow.",
+    "name": "business-operations",
+    "resources": [
+      "references/playbook-agency.md",
+      "references/playbook-dental-practice.md",
+      "references/playbook-field-service.md",
+      "references/tool-map.md"
+    ],
+    "tools": []
+  },
+  {
+    "always": false,
     "description": "\"Operate Cal to execute open-source scheduling, event types, slots, bookings, and routing. Use this skill whenever a task involves Cal or asks YED to find open slots, manage bookings, process form submissions, or track e-signature contracts—even if the user only describes the business outcome rather than naming Cal explicitly.\"",
     "name": "cal",
     "resources": [
@@ -818,6 +832,15 @@ export const SKILLS: GeneratedSkill[] = [
   },
   {
     "always": false,
+    "description": "Discover and run connected-app actions through Composio. Use for Gmail, Google Sheets, Google Calendar, Slack, Outlook, Stripe, HubSpot, Notion, QuickBooks, Asana, or another connected app. Search for the action, read the schema, then execute. Load the matching app skill for worked examples. Native yed tools still come first for tasks, timers, memory, knowledge, and the yed calendar.",
+    "name": "composio-apps",
+    "resources": [],
+    "tools": [
+      "composio"
+    ]
+  },
+  {
+    "always": false,
     "description": "\"Operate ConfigCat to execute cross-platform feature flags, targeting rules, segments, and audit logs. Use this skill whenever a task involves ConfigCat or asks YED to handle related business operations—even if the user only describes the outcome rather than naming ConfigCat explicitly.\"",
     "name": "configcat",
     "resources": [
@@ -1080,6 +1103,18 @@ export const SKILLS: GeneratedSkill[] = [
       "references/playbooks.md"
     ],
     "tools": []
+  },
+  {
+    "always": false,
+    "description": "Create PDF, Word and spreadsheet documents. Use when the person asks for a report, invoice, quote, proposal, receipt, letter, contract, meeting minutes, or an Excel file of numbers.",
+    "name": "documents",
+    "resources": [],
+    "tools": [
+      "createPdfDocument",
+      "createWordDocument",
+      "createSpreadsheet",
+      "sendFile"
+    ]
   },
   {
     "always": false,
@@ -1540,7 +1575,9 @@ export const SKILLS: GeneratedSkill[] = [
     "description": "\"Operate Gmail to execute email messaging, inbox triage, thread search, drafting, sending, and label automation. Use this skill whenever a task involves Gmail or asks YED to organize documents, pull info from workspace files, update trackers, or prepare meeting notes—even if the user only describes the business outcome rather than naming Gmail explicitly.\"",
     "name": "gmail",
     "resources": [
-      "references/playbooks.md"
+      "references/handoffs.md",
+      "references/playbooks.md",
+      "references/scenarios.md"
     ],
     "tools": [
       "gmail"
@@ -1604,10 +1641,13 @@ export const SKILLS: GeneratedSkill[] = [
     "description": "\"Operate Google Calendar to execute calendar scheduling, availability checks, event creation, updates, and RSVP management. Use this skill whenever a task involves Google Calendar or asks YED to organize documents, pull info from workspace files, update trackers, or prepare meeting notes—even if the user only describes the business outcome rather than naming Google Calendar explicitly.\"",
     "name": "google-calendar",
     "resources": [
-      "references/playbooks.md"
+      "references/handoffs.md",
+      "references/playbooks.md",
+      "references/scenarios.md"
     ],
     "tools": [
-      "google-calendar"
+      "google-calendar",
+      "googlecalendar"
     ]
   },
   {
@@ -1699,10 +1739,14 @@ export const SKILLS: GeneratedSkill[] = [
     "description": "\"Operate Google Sheets to execute spreadsheet creation, reading, writing, formulas, batch updates, and tabular workflows. Use this skill whenever a task involves Google Sheets or asks YED to organize documents, pull info from workspace files, update trackers, or prepare meeting notes—even if the user only describes the business outcome rather than naming Google Sheets explicitly.\"",
     "name": "google-sheets",
     "resources": [
-      "references/playbooks.md"
+      "references/handoffs.md",
+      "references/playbooks.md",
+      "references/scenarios.md"
     ],
     "tools": [
-      "google-sheets"
+      "google-sheets",
+      "sheets",
+      "spreadsheet"
     ]
   },
   {
@@ -1950,7 +1994,9 @@ export const SKILLS: GeneratedSkill[] = [
     "description": "\"Operate HubSpot to execute inbound CRM contacts, companies, deals, tickets, sequences, and marketing. Use this skill whenever a task involves HubSpot or asks YED to audit pipeline health, enrich or deduplicate leads, prep for customer calls, or log deal activity—even if the user only describes the business outcome rather than naming HubSpot explicitly.\"",
     "name": "hubspot",
     "resources": [
-      "references/playbooks.md"
+      "references/handoffs.md",
+      "references/playbooks.md",
+      "references/scenarios.md"
     ],
     "tools": [
       "hubspot"
@@ -2680,7 +2726,9 @@ export const SKILLS: GeneratedSkill[] = [
     "description": "\"Operate Notion to execute connected workspaces, pages, wikis, databases, and knowledge management. Use this skill whenever a task involves Notion or asks YED to organize documents, pull info from workspace files, update trackers, or prepare meeting notes—even if the user only describes the business outcome rather than naming Notion explicitly.\"",
     "name": "notion",
     "resources": [
-      "references/playbooks.md"
+      "references/handoffs.md",
+      "references/playbooks.md",
+      "references/scenarios.md"
     ],
     "tools": [
       "notion"
@@ -2749,7 +2797,10 @@ export const SKILLS: GeneratedSkill[] = [
     "description": "\"Operate Outlook to execute Microsoft email, inbox search, drafting, sending, folders, and mail rules. Use this skill whenever a task involves Outlook or asks YED to catch up on threads, draft or send updates, triage messages, or coordinate follow-ups—even if the user only describes the business outcome rather than naming Outlook explicitly.\"",
     "name": "outlook",
     "resources": [
-      "references/playbooks.md"
+      "references/actions.md",
+      "references/handoffs.md",
+      "references/playbooks.md",
+      "references/scenarios.md"
     ],
     "tools": [
       "outlook"
@@ -3056,7 +3107,9 @@ export const SKILLS: GeneratedSkill[] = [
     "description": "\"Operate QuickBooks to execute SMB accounting, invoices, bills, expenses, customers, and P&L reports. Use this skill whenever a task involves QuickBooks or asks YED to verify orders or invoices, investigate failed payments/refunds, reconcile accounts, or summarize cashflow—even if the user only describes the business outcome rather than naming QuickBooks explicitly.\"",
     "name": "quickbooks",
     "resources": [
-      "references/playbooks.md"
+      "references/handoffs.md",
+      "references/playbooks.md",
+      "references/scenarios.md"
     ],
     "tools": [
       "quickbooks"
@@ -3596,7 +3649,10 @@ export const SKILLS: GeneratedSkill[] = [
     "description": "\"Operate Slack to execute workspace channels, direct messages, threads, reactions, files, and workflows. Use this skill whenever a task involves Slack or asks YED to catch up on threads, draft or send updates, triage messages, or coordinate follow-ups—even if the user only describes the business outcome rather than naming Slack explicitly.\"",
     "name": "slack",
     "resources": [
-      "references/playbooks.md"
+      "references/actions.md",
+      "references/handoffs.md",
+      "references/playbooks.md",
+      "references/scenarios.md"
     ],
     "tools": [
       "slack"
@@ -3734,7 +3790,10 @@ export const SKILLS: GeneratedSkill[] = [
     "description": "\"Operate Stripe to execute payments, customers, subscriptions, invoices, refunds, and 40 webhook triggers. Use this skill whenever a task involves Stripe or asks YED to verify orders or invoices, investigate failed payments/refunds, reconcile accounts, or summarize cashflow—even if the user only describes the business outcome rather than naming Stripe explicitly.\"",
     "name": "stripe",
     "resources": [
-      "references/playbooks.md"
+      "references/actions.md",
+      "references/handoffs.md",
+      "references/playbooks.md",
+      "references/scenarios.md"
     ],
     "tools": [
       "stripe"

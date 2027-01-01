@@ -7,6 +7,7 @@ import {
   type SettingsActionState,
   updateProfileName,
 } from "@/app/(chat)/settings/actions";
+import { AppPageShell } from "@/components/app/app-page-shell";
 import { AccountDataSection } from "@/components/chat/account-data-section";
 import { AuditSettings } from "@/components/chat/audit-settings";
 import { BusinessSettings } from "@/components/chat/business-settings";
@@ -101,11 +102,11 @@ export function SettingsForm({
   );
 
   return (
-    <div className="mx-auto flex w-full max-w-2xl flex-col gap-6 px-4 py-8 sm:px-6">
+    <AppPageShell width="form">
       <header className="flex items-start gap-3">
         <SidebarToggle className="mt-0.5 shrink-0" />
         <div className="min-w-0">
-          <h1 className="text-2xl font-semibold tracking-[-0.03em]">
+          <h1 className="font-semibold text-2xl tracking-[-0.025em]">
             Settings
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">
@@ -254,6 +255,6 @@ export function SettingsForm({
           <AccountDataSection email={email} />
         </>
       )}
-    </div>
+    </AppPageShell>
   );
 }

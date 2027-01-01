@@ -10,14 +10,15 @@ import {
   TrashIcon,
   WorkflowIcon,
 } from "lucide-react";
-import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import type { User } from "next-auth";
+import { useSession } from "next-auth/react";
 import { useCallback, useState } from "react";
 import { toast } from "sonner";
 import { useSWRConfig } from "swr";
 import { unstable_serialize } from "swr/infinite";
+import { BrandMark } from "@/components/brand/brand-mark";
 import {
   getChatHistoryPaginationKey,
   SidebarHistory,
@@ -53,10 +54,12 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip";
 export function AppSidebar({ user }: { user: User | undefined }) {
   const router = useRouter();
   const pathname = usePathname();
+  const { data: clientSession } = useSession();
   const { setOpen, setOpenMobile, toggleSidebar } = useSidebar();
   const { mutate } = useSWRConfig();
+  const sessionUser = user ?? clientSession?.user;
   // Guests have a session, but only new chat, history and delete are for them.
-  const member = Boolean(user) && user?.type !== "guest";
+  const member = Boolean(sessionUser) && sessionUser?.type !== "guest";
   const onWorkbookPage = pathname.replace(/\/$/, "").startsWith("/workbook");
   const [showDeleteAllDialog, setShowDeleteAllDialog] = useState(false);
 
@@ -107,11 +110,11 @@ export function AppSidebar({ user }: { user: User | undefined }) {
                 >
                   <Link
                     aria-label="Yed home"
-                    className="rounded-full bg-white"
+                    className="rounded-full text-sidebar-foreground"
                     href="/chat"
                     onClick={closeMobile}
                   >
-                    <Image alt="" height={22} src="/yed-logo.png" width={22} />
+                    <BrandMark size={22} />
                   </Link>
                 </SidebarMenuButton>
                 <Tooltip>
@@ -244,7 +247,7 @@ export function AppSidebar({ user }: { user: User | undefined }) {
                     </SidebarMenuButton>
                   </SidebarMenuItem>
                 ) : null}
-                {user ? (
+                {sessionUser ? (
                   <SidebarMenuItem>
                     <SidebarMenuButton
                       className="rounded-lg text-sidebar-foreground/40 transition-colors duration-150 hover:bg-destructive/10 hover:text-destructive"
@@ -259,10 +262,10 @@ export function AppSidebar({ user }: { user: User | undefined }) {
               </SidebarMenu>
             </SidebarGroupContent>
           </SidebarGroup>
-          <SidebarHistory user={user} />
+          <SidebarHistory user={sessionUser} />
         </SidebarContent>
         <SidebarFooter className="border-t border-sidebar-border pt-2 pb-3">
-          {user ? <SidebarUserNav user={user} /> : null}
+          {sessionUser ? <SidebarUserNav user={sessionUser} /> : null}
         </SidebarFooter>
         <SidebarRail />
       </Sidebar>

@@ -2,7 +2,7 @@ import { Client } from "@upstash/qstash";
 import { backfillMemoryEmbeddings } from "@/lib/memory/backfill";
 import {
   extractIdleMemory,
-  ownersForMemoryExtract,
+  ownersNeedingMemoryExtract,
 } from "@/lib/memory/extract";
 import { forEachSeq } from "@/lib/memory/seq";
 import { qstashCallbackOrigin } from "@/lib/qstash/origin";
@@ -12,7 +12,7 @@ export const maxDuration = 300;
 
 async function handler() {
   const backfill = await backfillMemoryEmbeddings();
-  const owners = await ownersForMemoryExtract();
+  const owners = await ownersNeedingMemoryExtract();
   let extracted = 0;
   await forEachSeq(owners, async (userId) => {
     extracted += await extractIdleMemory(userId);

@@ -31,6 +31,7 @@ import { postToOwnerChannel } from "@/lib/channels/owner-notify";
 import { saveMessages } from "@/lib/db/queries";
 import type { AgentTimer } from "@/lib/db/schema";
 import { withRoutedSkill } from "@/lib/decisions/skill-router";
+import { createDocumentFileTools } from "@/lib/files/document-tools";
 import { runFollowupTimer } from "@/lib/followups/chase";
 import { gateBackgroundTools } from "@/lib/policy/gate";
 import { verifyQStashAppRouter } from "@/lib/qstash/verify";
@@ -39,7 +40,10 @@ import { recordBackgroundFailure } from "@/lib/recovery/failures";
 import { skillInstructions } from "@/lib/skills/catalog";
 import { timerRetryDecision } from "@/lib/timers/retry-rules";
 import {
+  claimArmTimer,
+  claimRecurringTimer,
   claimTimer,
+  claimTimerDelivery,
   finishTimer,
   getTimerById,
   recordRecurringRun,
@@ -66,6 +70,7 @@ async function runCheck(timer: AgentTimer): Promise<string> {
     ...createMemoryFileTools(timer.userId),
     ...createKnowledgeTools(timer.userId),
     ...externalAgentTools(timer.userId),
+    ...createDocumentFileTools({ userId: timer.userId }),
     ...(await getAppsAgentTools(timer.userId)),
   });
   const tools = await gateBackgroundTools(raw, {
@@ -152,11 +157,7 @@ async function failTimer(
   const attempts = Math.max(timer.attempts, 1);
   const decision = timerRetryDecision(attempts);
   if (decision.retry) {
-    if (isRecurring) {
-      await recordRecurringRun(timer.id, { error: message });
-    } else {
-      await releaseTimerForRetry(timer.id, message);
-    }
+    await releaseTimerForRetry(timer.id, message);
     return Response.json({ error: "retry" }, { status: 500 });
   }
   if (isRecurring) {
@@ -195,6 +196,10 @@ async function handler(request: Request) {
     if (timer.status === "done" || timer.status === "cancelled") {
       return Response.json({ skipped: "already handled" });
     }
+    const claimed = await claimArmTimer(timer.id);
+    if (!claimed) {
+      return Response.json({ skipped: "already handled" });
+    }
     try {
       const outcome = await armCalendarReminder({
         armTimerId: timer.id,
@@ -214,6 +219,7 @@ async function handler(request: Request) {
         error,
         timerId: timer.id,
       });
+      await releaseTimerForRetry(timer.id, "arm failed");
       return Response.json({ error: "arm failed" }, { status: 500 });
     }
   }
@@ -228,9 +234,11 @@ async function handler(request: Request) {
       await finishTimer(timer.id, { result, status: "done" });
       return Response.json({ ok: true, result });
     } catch (error) {
-      const message =
-        error instanceof Error ? error.message : "The follow-up check failed.";
-      return failTimer(claimed, message, false);
+      console.error("[agent-callback] follow-up failed", {
+        error,
+        timerId: claimed.id,
+      });
+      return failTimer(claimed, "The follow-up check failed.", false);
     }
   }
 
@@ -254,52 +262,68 @@ async function handler(request: Request) {
       }
       return Response.json({ outcome });
     } catch (error) {
-      const message =
-        error instanceof Error ? error.message : "The call failed.";
       console.error("[agent-callback] scheduled call failed", {
         error,
         timerId: timer.id,
       });
-      return failTimer(claimed, message, false);
+      return failTimer(claimed, "The call failed.", false);
     }
   }
 
   const isRecurring = Boolean(timer.cron);
-  if (!isRecurring) {
-    const claimed = await claimTimer(timer.id);
-    if (!claimed) {
-      return Response.json({ skipped: "already handled" });
-    }
-  } else if (timer.status === "cancelled") {
+  if (isRecurring && timer.status === "cancelled") {
     return Response.json({ skipped: "cancelled" });
+  }
+  const claimed = isRecurring
+    ? await claimRecurringTimer(timer.id)
+    : await claimTimer(timer.id);
+  if (!claimed) {
+    return Response.json({ skipped: "already handled" });
   }
 
   try {
+    const alreadyDelivered =
+      claimed.firedAt &&
+      claimed.deliveredFiredAt &&
+      claimed.deliveredFiredAt.getTime() === claimed.firedAt.getTime();
+    if (alreadyDelivered) {
+      const result = claimed.result ?? "Already delivered.";
+      if (isRecurring) {
+        await recordRecurringRun(claimed.id, { result });
+      } else {
+        await finishTimer(claimed.id, { result, status: "done" });
+      }
+      return Response.json({ skipped: "already delivered" });
+    }
     const result =
-      timer.kind === "reminder" ? timer.payload : await runCheck(timer);
-    const reached = await postToChat(timer, result);
+      claimed.kind === "reminder" ? claimed.payload : await runCheck(claimed);
+    const reached = await postToChat(claimed, result);
     if (!(reached.channel || reached.chat)) {
       if (isRecurring) {
-        await recordRecurringRun(timer.id, { error: NOT_DELIVERED });
+        await recordRecurringRun(claimed.id, { error: NOT_DELIVERED });
       } else {
-        await finishTimer(timer.id, { error: NOT_DELIVERED, status: "failed" });
+        await finishTimer(claimed.id, {
+          error: NOT_DELIVERED,
+          status: "failed",
+        });
       }
       return Response.json({ delivered: false });
     }
+    if (claimed.firedAt) {
+      await claimTimerDelivery(claimed.id, claimed.firedAt);
+    }
     if (isRecurring) {
-      await recordRecurringRun(timer.id, { result });
+      await recordRecurringRun(claimed.id, { result });
     } else {
-      await finishTimer(timer.id, { result, status: "done" });
+      await finishTimer(claimed.id, { result, status: "done" });
     }
     return Response.json({ ok: true });
   } catch (error) {
-    const message =
-      error instanceof Error ? error.message : "The check failed unexpectedly.";
     console.error("[agent-callback] timer failed", {
       error,
-      timerId: timer.id,
+      timerId: claimed.id,
     });
-    return failTimer(timer, message, isRecurring);
+    return failTimer(claimed, "The check failed unexpectedly.", isRecurring);
   }
 }
 

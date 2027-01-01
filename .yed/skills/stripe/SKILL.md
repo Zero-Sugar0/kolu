@@ -69,3 +69,11 @@ Keep handoffs structured so downstream steps and busy leaders scan them in secon
 ## Cross-Tool Chaining
 
 Pair **Stripe** naturally with adjacent business systems: QuickBooks/Xero (sync payouts & invoices), Zendesk/Intercom (ground billing support replies), HubSpot/Salesforce (update account health & churn risk).
+
+## References
+
+Load the `composio-apps` skill for the discovery workflow: search, schema, then execute. Then read these when the job needs a worked example.
+
+- `references/scenarios.md`: short examples the agent can copy, with steps by intent.
+- `references/handoffs.md`: when to use this app versus yed's tools, plus the approval pointer.
+- `references/actions.md`: confirmed Stripe action slugs, with ask-first markers on money, sends, and deletes.

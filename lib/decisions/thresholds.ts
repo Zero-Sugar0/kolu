@@ -17,5 +17,21 @@ export const SKILL_ROUTE_MIN = 0.7;
 // Skip an expensive event LLM run only when ignore/spam/FYI is at least this.
 export const EVENT_IGNORE_MIN = 0.9;
 
+// Urgency is a 0–2 score (low / medium / high). At or above this, never skip.
+export const EVENT_URGENT_MIN = 1.5;
+
+// At or below this, a non-act event can be skipped as low-value.
+export const EVENT_LOW_VALUE_MIN = 0.4;
+
+// Mark a mission done only when Jev is this sure the goal was delivered.
+export const MISSION_COMPLETE_MIN = 0.75;
+
+// After this many unconfident completion checks, allow missionDone so the
+// mission cannot loop forever.
+export const MISSION_COMPLETE_MAX_REJECTS = 3;
+
+// Match a meeting participant to a calendar attendee only at this confidence.
+export const CONTACT_MATCH_MIN = 0.8;
+
 // Choice questions accept at most this many options (gateway limit).
 export const MAX_CHOICE_OPTIONS = 255;

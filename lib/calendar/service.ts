@@ -3,6 +3,7 @@ import "server-only";
 import { and, asc, eq, gte, lt, lte } from "drizzle-orm";
 import { getUserTimeZone } from "@/lib/business/store";
 import { findConflicts } from "@/lib/calendar/conflicts";
+import { calendarReminderIdempotencyKey } from "@/lib/calendar/reminder-keys";
 import { db } from "@/lib/db/queries";
 import { type CalendarEvent, calendarEvent } from "@/lib/db/schema";
 import {
@@ -17,7 +18,12 @@ import {
 const MAX_TITLE = 200;
 const MAX_NOTES = 2000;
 
-export class CalendarError extends Error {}
+export class CalendarError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "CalendarError";
+  }
+}
 
 // Raised when a new or moved event would overlap events already on the calendar. It names them, so the
 // agent can choose another time, or repeat the call with allowConflict if the owner has agreed.
@@ -95,11 +101,13 @@ function formatWhen(date: Date, timeZone: string) {
 
 // A reminder is a one-time timer that posts the event title when it fires.
 async function scheduleReminder({
+  armTimerId,
   chatId,
   event,
   timeZone,
   userId,
 }: {
+  armTimerId?: string;
   chatId?: string;
   event: CalendarEvent;
   timeZone: string;
@@ -122,6 +130,12 @@ async function scheduleReminder({
         MAX_DELAY_SECONDS - 60,
         delaySeconds - MAX_DELAY_SECONDS + 60
       ),
+      idempotencyKey: calendarReminderIdempotencyKey({
+        armTimerId,
+        eventId: event.id,
+        kind: "arm",
+        remindAt: event.remindAt,
+      }),
       kind: "arm",
       label: `Set reminder: ${event.title}`,
       payload: event.id,
@@ -132,6 +146,11 @@ async function scheduleReminder({
   const { timer } = await scheduleTimer({
     chatId,
     delaySeconds,
+    idempotencyKey: calendarReminderIdempotencyKey({
+      eventId: event.id,
+      kind: "reminder",
+      remindAt: event.remindAt,
+    }),
     kind: "reminder",
     label: event.title,
     payload: `Reminder: ${event.title}, starts ${formatWhen(event.startsAt, timeZone)}.`,
@@ -271,6 +290,7 @@ export async function armCalendarReminder({
     return "skipped";
   }
   const timerId = await scheduleReminder({
+    armTimerId,
     event,
     timeZone: (await getUserTimeZone(userId)) ?? "UTC",
     userId,

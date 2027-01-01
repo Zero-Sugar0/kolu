@@ -50,6 +50,7 @@ export class YedError extends Error {
     const options = typeof cause === "string" ? undefined : cause;
 
     super(message, options);
+    this.name = "YedError";
 
     const [type, surface] = errorCode.split(":");
 

@@ -17,6 +17,9 @@ import {
   MEMORY_FILE_TOOL_NAMES,
 } from "@/lib/ai/tools/memory-files";
 import { createMissionTools } from "@/lib/ai/tools/missions";
+import { createActivityTools } from "@/lib/ai/tools/owner-activity";
+import { createContactTools } from "@/lib/ai/tools/owner-contacts";
+import { createLibraryTools } from "@/lib/ai/tools/owner-library";
 import { createReachTools } from "@/lib/ai/tools/reach";
 import { createSandboxTools, SANDBOX_TOOL_NAMES } from "@/lib/ai/tools/sandbox";
 import { createTimerTools, TIMER_TOOL_NAMES } from "@/lib/ai/tools/timers";
@@ -28,10 +31,13 @@ const CHAT = "chat-test";
 // Each factory builds the tools for one area. They must not touch the database
 // or the network while being built, only when a tool runs.
 const factories: Record<string, () => ToolSet> = {
+  activity: () => createActivityTools(USER, "UTC"),
   business: () => createBusinessTools(USER, "UTC"),
   calendar: () => createCalendarTools(USER, { chatId: CHAT, timeZone: "UTC" }),
+  contacts: () => createContactTools(USER, "UTC"),
   forge: () => createForgeTools({ chatId: CHAT, userId: USER }),
   knowledge: () => createKnowledgeTools(USER),
+  library: () => createLibraryTools(USER),
   meetings: () => createMeetingTools(USER),
   memoryFiles: () => createMemoryFileTools(USER),
   missions: () =>

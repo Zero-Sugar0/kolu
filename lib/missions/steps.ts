@@ -84,6 +84,12 @@ export async function recordEventStep(
   summary: string,
   data?: Record<string, unknown>
 ) {
+  if (kind === "completed") {
+    const { events } = await listMissionEvents(missionId, { limit: 100 });
+    if (events.some((event) => event.kind === "completed")) {
+      return;
+    }
+  }
   await recordMissionEvent({ data, kind, missionId, summary });
 }
 
@@ -201,6 +207,27 @@ export async function runCycleStep(
       done: true,
       modelSteps: 0,
       summary: "Mission not found.",
+    };
+  }
+  // A late or duplicate delivery after completion must not plan, write, or notify.
+  if (isTerminal(mission.status as MissionStatus)) {
+    const savedEvent = await findMissionEventByKind(missionId, "cycle", cycle);
+    const saved = cycleResultFromEvent(savedEvent?.data ?? null);
+    if (saved) {
+      return {
+        ...saved,
+        approvalIds: await recoverApprovalIds(
+          missionId,
+          cycle,
+          saved.approvalIds
+        ),
+      };
+    }
+    return {
+      approvalIds: [],
+      done: mission.status === "completed",
+      modelSteps: 0,
+      summary: "",
     };
   }
 
@@ -359,7 +386,9 @@ export async function runCycleStep(
       missionId,
       summary: `Cycle ${cycle}: ${result.summary || "No update this cycle."}`,
     });
-    if (result.summary) {
+    // The finish step sends the one completion notice. A cycle summary here
+    // would ping the owner twice for the same ending.
+    if (result.summary && !result.done) {
       await notifyOwner({
         missionId,
         text: `Cycle ${cycle} of ${mission.title}: ${result.summary}`,
@@ -424,6 +453,18 @@ export async function notifyStep(missionId: string, text: string) {
   const mission = await getMission(missionId);
   if (!mission) {
     return;
+  }
+  if (text.startsWith("Mission finished.")) {
+    const { events } = await listMissionEvents(missionId, { limit: 100 });
+    if (
+      events.some(
+        (event) =>
+          event.kind === "notify" &&
+          event.summary.startsWith("Mission finished.")
+      )
+    ) {
+      return;
+    }
   }
   await notifyOwner({ missionId, text, userId: mission.userId });
 }

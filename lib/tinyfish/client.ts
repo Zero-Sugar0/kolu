@@ -1,5 +1,9 @@
 import "server-only";
 
+import { assertPublicResolvedUrl, type LookupAll } from "@/lib/security/ssrf";
+
+export { isPublicHttpUrl } from "@/lib/security/public-url";
+
 // TinyFish: web search (TinySearch) and page reading (TinyFetch), called directly over
 // their documented HTTP APIs with the X-API-Key header. The key is read from the
 // TINYFISH_API_KEY environment variable and never leaves the server.
@@ -16,8 +20,9 @@ export class TinyFishError extends Error {
   readonly status: number;
   readonly code: string;
 
-  constructor(status: number, code: string) {
-    super(`TinyFish ${status}: ${code}`);
+  constructor(status: number, code: string, options?: ErrorOptions) {
+    super(`TinyFish ${status}: ${code}`, options);
+    this.name = "TinyFishError";
     this.status = status;
     this.code = code;
   }
@@ -33,55 +38,6 @@ function apiKey(): string {
     throw new TinyFishError(401, "not_configured");
   }
   return key;
-}
-
-// True for a public http or https address. Rejects credentials in the URL, localhost,
-// and private or link-local IP addresses, so the agent is only sent to public pages.
-export function isPublicHttpUrl(raw: string): boolean {
-  let url: URL;
-  try {
-    url = new URL(raw);
-  } catch {
-    return false;
-  }
-  if (url.protocol !== "http:" && url.protocol !== "https:") {
-    return false;
-  }
-  if (url.username || url.password) {
-    return false;
-  }
-  const host = url.hostname.toLowerCase().replace(/^\[|\]$/g, "");
-  if (
-    host === "localhost" ||
-    host.endsWith(".localhost") ||
-    host.endsWith(".local") ||
-    host === "0.0.0.0" ||
-    host === "::1"
-  ) {
-    return false;
-  }
-  const ipv4 = host.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
-  if (ipv4) {
-    const [a, b] = [Number(ipv4[1]), Number(ipv4[2])];
-    if (
-      a === 10 ||
-      a === 127 ||
-      a === 0 ||
-      (a === 169 && b === 254) ||
-      (a === 172 && b >= 16 && b <= 31) ||
-      (a === 192 && b === 168)
-    ) {
-      return false;
-    }
-  }
-  if (
-    host.startsWith("fc") ||
-    host.startsWith("fd") ||
-    host.startsWith("fe80")
-  ) {
-    return false;
-  }
-  return true;
 }
 
 export type SearchParams = {
@@ -179,13 +135,21 @@ export type FetchFailure = {
   url: string;
 };
 
+async function assertFetchUrlsArePublic(
+  urls: string[],
+  lookupAll?: LookupAll
+): Promise<void> {
+  await Promise.all(urls.map((raw) => assertPublicResolvedUrl(raw, lookupAll)));
+}
+
 export async function fetchPages(
   params: { purpose?: string; urls: string[] },
-  options: { fetch?: FetchLike } = {}
+  options: { fetch?: FetchLike; lookupAll?: LookupAll } = {}
 ): Promise<{ errors: FetchFailure[]; pages: FetchedPage[] }> {
   if (params.urls.length === 0 || params.urls.length > MAX_FETCH_URLS) {
     throw new TinyFishError(400, "invalid_url_count");
   }
+  await assertFetchUrlsArePublic(params.urls, options.lookupAll);
   const response = await (options.fetch ?? fetch)(FETCH_URL, {
     body: JSON.stringify({
       format: "markdown",

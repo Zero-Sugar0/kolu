@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+import { after, describe, it } from "node:test";
 import { signBridgeRequest } from "@/lib/voice/bridge-auth";
+import { closeBridgeReplayClient } from "@/lib/voice/bridge-replay";
 import { readBridgeBody } from "@/lib/voice/bridge-request";
 
 const SECRET = "test-bridge-secret-that-is-long-enough";
@@ -65,5 +66,9 @@ describe("readBridgeBody", () => {
       method: "POST",
     });
     assert.equal(statusOf(await readBridgeBody(forged)), 403);
+  });
+
+  after(async () => {
+    await closeBridgeReplayClient();
   });
 });

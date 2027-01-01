@@ -7,6 +7,7 @@ export type OutgoingEmail = {
   subject: string;
   html: string;
   text: string;
+  replyTo?: string;
 };
 
 export class EmailNotConfiguredError extends Error {
@@ -36,6 +37,7 @@ export async function sendEmail(message: OutgoingEmail): Promise<void> {
   const { error } = await resend.emails.send({
     from,
     html: message.html,
+    ...(message.replyTo ? { replyTo: message.replyTo } : {}),
     subject: message.subject,
     text: message.text,
     to: message.to,

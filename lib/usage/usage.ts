@@ -2,18 +2,20 @@ import "server-only";
 
 import { and, eq, gte, lt, sql } from "drizzle-orm";
 import { includedMeetingHours, splitIncluded } from "@/lib/billing/allowances";
+import { settleBillingCharge } from "@/lib/billing/charge";
+import { meetingMinutesIdempotencyKey } from "@/lib/billing/charge-keys";
 import { reportOverageMinutes } from "@/lib/billing/overage";
+import { planCode, planFromCode } from "@/lib/billing/plan-code";
 import type { PlanId } from "@/lib/billing/plans";
-import { entitledPlan } from "@/lib/billing/subscription-events";
-import { entitledPlanFor, getSubscription } from "@/lib/billing/subscriptions";
+import { entitledPlanFor } from "@/lib/billing/subscriptions";
 import { db } from "@/lib/db/queries";
 import { usageEvent } from "@/lib/db/schema";
+import { usageCycleFor } from "@/lib/usage/cycle";
 import {
   estimatedCostUsd,
   USAGE_KINDS,
   type UsageKind,
 } from "@/lib/usage/rates";
-import { usageWindowStart } from "@/lib/usage/window";
 
 // Records usage without ever failing the action that caused it. A lost row only
 // understates usage, so it is logged rather than thrown.
@@ -38,29 +40,41 @@ export async function recordUsage(input: {
   }
 }
 
+// Same insert as recordUsage, but a failure is thrown so a billing retry can
+// finish the charge. Call, meeting, and extra-number settlement use this.
+export async function recordUsageOrThrow(
+  input: {
+    costUsd?: number;
+    kind: UsageKind;
+    quantity: number;
+    userId: string;
+  },
+  writer: Pick<typeof db, "insert"> = db
+) {
+  if (!(Number.isFinite(input.quantity) && input.quantity > 0)) {
+    return;
+  }
+  await writer.insert(usageEvent).values({
+    costUsd: input.costUsd ?? estimatedCostUsd(input.kind, input.quantity),
+    kind: input.kind,
+    quantity: input.quantity,
+    userId: input.userId,
+  });
+}
+
 export type UsageSummaryRow = {
   estimatedCostUsd: number;
   kind: UsageKind;
   quantity: number;
 };
 
-// Usage since the start of the current month (UTC), or since the current
-// subscription began if that is later, one row per kind. Included amounts and
-// the estimate use this window, so usage from before a subscription does not
-// count against the plan.
+// Usage in the current billing cycle, one row per kind. An active subscription
+// uses Polar's current period. With no subscription the window is the UTC month.
 export async function monthlyUsage(
   userId: string,
   now: Date = new Date()
 ): Promise<UsageSummaryRow[]> {
-  const monthStart = new Date(
-    Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1)
-  );
-  const subscription = await getSubscription(userId);
-  const since = usageWindowStart({
-    monthStart,
-    periodStartsAt: subscription.periodStartsAt ?? null,
-    plan: entitledPlan(subscription.plan, subscription.status),
-  });
+  const cycle = await usageCycleFor(userId, now);
   const rows = await db
     .select({
       cost: sql<number>`coalesce(sum(${usageEvent.costUsd}), 0)::float`,
@@ -68,7 +82,9 @@ export async function monthlyUsage(
       quantity: sql<number>`coalesce(sum(${usageEvent.quantity}), 0)::float`,
     })
     .from(usageEvent)
-    .where(and(eq(usageEvent.userId, userId), gte(usageEvent.createdAt, since)))
+    .where(
+      and(eq(usageEvent.userId, userId), gte(usageEvent.createdAt, cycle.start))
+    )
     .groupBy(usageEvent.kind);
   return summaryRows(rows);
 }
@@ -125,41 +141,86 @@ export async function usageByMonth(userId: string): Promise<MonthlyBill[]> {
   });
 }
 
-// Records hours Yed spent in a meeting. The caller has already turned the
-// joined-to-ended time into hours, rounded up to the next minute. Hours past
-// the plan's included meeting hours are also sent to Polar as minutes.
-export async function recordMeetingUsage(input: {
+// Hours past the plan's included meeting hours. A split failure is thrown so
+// the caller cannot report 0 overage and skip Polar.
+export async function splitMeetingOverage(input: {
   hours: number;
   userId: string;
-}) {
-  let plan: PlanId | null = null;
-  let overageHours = 0;
-  try {
-    plan = await entitledPlanFor(input.userId);
-    const usedHours =
-      (await monthlyUsage(input.userId)).find(
-        (row) => row.kind === "meeting_hour"
-      )?.quantity ?? 0;
-    overageHours = splitIncluded(
+}): Promise<{ overageHours: number; plan: PlanId | null }> {
+  const plan = await entitledPlanFor(input.userId);
+  const usedHours =
+    (await monthlyUsage(input.userId)).find(
+      (row) => row.kind === "meeting_hour"
+    )?.quantity ?? 0;
+  return {
+    overageHours: splitIncluded(
       usedHours,
       input.hours,
       includedMeetingHours(plan)
-    ).overage;
-  } catch (error) {
-    console.warn("[usage] could not split meeting hours", error);
-  }
-
-  await recordUsage({
-    kind: "meeting_hour",
-    quantity: input.hours,
-    userId: input.userId,
-  });
-
-  await reportOverageMinutes({
-    meter: "meeting",
-    minutes: Math.round(overageHours * 60),
+    ).overage,
     plan,
+  };
+}
+
+// Records hours Yed spent in a meeting. The caller has already turned the
+// joined-to-ended time into hours, rounded up to the next minute. Hours past
+// the plan's included meeting hours are also sent to Polar as minutes.
+// The meeting id is the Polar external_id, so a webhook retry cannot bill twice.
+export async function recordMeetingUsage(input: {
+  hours: number;
+  meetingId: string;
+  userId: string;
+}) {
+  if (!(Number.isFinite(input.hours) && input.hours > 0)) {
+    return;
+  }
+  const idempotencyKey = meetingMinutesIdempotencyKey(input.meetingId);
+  await settleBillingCharge({
+    idempotencyKey,
+    kind: "meeting",
+    prepare: async () => {
+      const split = await splitMeetingOverage({
+        hours: input.hours,
+        userId: input.userId,
+      });
+      const { overageCapReached } = await import("@/lib/billing/cap");
+      const skipPolar =
+        split.overageHours > 0 && (await overageCapReached(input.userId))
+          ? 1
+          : 0;
+      return {
+        hours: input.hours,
+        overageMinutes: Math.round(split.overageHours * 60),
+        planCode: split.plan ? planCode(split.plan) : 0,
+        skipPolar,
+      };
+    },
+    reportPolar: async (payload) => {
+      if ((payload.skipPolar ?? 0) > 0) {
+        return;
+      }
+      const plan = planFromCode(payload.planCode ?? 0);
+      await reportOverageMinutes({
+        externalId: idempotencyKey,
+        meter: "meeting",
+        minutes: payload.overageMinutes ?? 0,
+        plan,
+        required: true,
+        userId: input.userId,
+      });
+    },
+    sourceId: input.meetingId,
     userId: input.userId,
+    writeUsage: async (payload, tx) => {
+      await recordUsageOrThrow(
+        {
+          kind: "meeting_hour",
+          quantity: payload.hours ?? input.hours,
+          userId: input.userId,
+        },
+        tx
+      );
+    },
   });
 }
 

@@ -1,6 +1,7 @@
 import "server-only";
 
 import { sql } from "drizzle-orm";
+import { guestEmailSqlPattern } from "@/lib/constants";
 import { db } from "@/lib/db/queries";
 
 // Owner queries for Accounts, one account, and Calls. Each runs only inside the
@@ -39,7 +40,7 @@ export async function loadAccounts(opts: {
   const [countRow] = rowsOf<{ n: number }>(
     await db.execute(sql`
       select count(*)::int as n from "User" u
-      where u.email !~ '^guest-[0-9]+$' ${filter}
+      where u.email !~ ${guestEmailSqlPattern} ${filter}
     `)
   );
 
@@ -56,7 +57,7 @@ export async function loadAccounts(opts: {
       (select count(*)::int from "VoiceCall" v where v."userId" = u.id) as calls,
       (select count(*)::int from "Mission" m where m."userId" = u.id) as missions
     from "User" u
-    where u.email !~ '^guest-[0-9]+$' ${filter}
+    where u.email !~ ${guestEmailSqlPattern} ${filter}
     order by u."createdAt" desc
     limit ${opts.pageSize} offset ${offset}
   `);
@@ -96,7 +97,7 @@ export async function loadAccount(id: string): Promise<AccountRow | null> {
       (select count(*)::int from "VoiceCall" v where v."userId" = u.id) as calls,
       (select count(*)::int from "Mission" m where m."userId" = u.id) as missions
     from "User" u
-    where u.id = ${id}::uuid and u.email !~ '^guest-[0-9]+$'
+    where u.id = ${id}::uuid and u.email !~ ${guestEmailSqlPattern}
     limit 1
   `);
   const [row] = rowsOf<Record<string, unknown>>(result);

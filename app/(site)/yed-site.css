@@ -244,16 +244,21 @@
   border-top: 1px solid var(--yed-line);
 }
 
-/* Logo: the monochrome mark, inverted on dark surfaces */
-.yed-site .yed-logo-mono {
+/* Logo: currentColor mark so light, dark, and inverted panels stay readable */
+.yed-site .yed-logo-mono,
+.yed-auth .yed-logo-mono {
   display: block;
+  color: var(--foreground);
 }
-.dark .yed-site .yed-logo-mono {
-  filter: invert(1);
+.dark .yed-site .yed-logo-mono,
+.dark .yed-auth .yed-logo-mono {
+  color: var(--foreground);
+  filter: none;
 }
 .yed-site .yed-invert .yed-logo-mono,
 .dark .yed-site .yed-invert .yed-logo-mono {
-  filter: invert(1);
+  color: var(--yed-alabaster);
+  filter: none;
 }
 
 /* Motion: hero entrance */
@@ -314,6 +319,10 @@
 .yed-site .yed-enter {
   animation: yed-rise 0.9s var(--yed-ease) both;
   animation-delay: var(--yed-delay, 0ms);
+}
+.yed-site .yed-enter-wait {
+  opacity: 0;
+  transform: translateY(18px);
 }
 .yed-site .yed-settle {
   animation: yed-settle 1.8s var(--yed-ease) both;
@@ -380,6 +389,10 @@
     animation: none !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
+  }
+  .yed-site .yed-enter-wait {
+    opacity: 1;
+    transform: none;
   }
   .yed-site .yed-card:hover,
   .yed-site .yed-btn:hover svg {
@@ -705,7 +718,10 @@
 }
 .dark .yed-site .pricing-plan-featured {
   background: #0f0f11;
-  border-color: var(--yed-graphite);
+  border-color: rgb(99 102 241 / 0.35);
+  box-shadow:
+    0 0 0 1px rgb(99 102 241 / 0.35),
+    0 24px 48px -28px rgb(0 0 0 / 0.7);
 }
 .yed-site .pricing-plan-topline {
   display: flex;
@@ -894,7 +910,7 @@
 .yed-site .pricing-plan-featured .pricing-overage {
   color: var(--yed-aluminum);
 }
-@media (max-width: 960px) {
+@media (max-width: 767px) {
   .yed-site .pricing-plans {
     grid-template-columns: minmax(0, 1fr);
     gap: 1rem;
@@ -903,6 +919,11 @@
   }
   .yed-site .pricing-plan-description {
     min-height: 0;
+  }
+}
+@media (min-width: 768px) and (max-width: 1023px) {
+  .yed-site .pricing-plans {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 

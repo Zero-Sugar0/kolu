@@ -5,7 +5,7 @@ import { isDecisionsEnabled } from "@/lib/decisions/config";
 import { shouldHoldForSafety } from "@/lib/decisions/enforce";
 import { resolveUserRequest } from "@/lib/decisions/request-context";
 import type { MissionAction } from "@/lib/missions/rules";
-import { classifyBackgroundTool } from "@/lib/policy/classify";
+import { classifyBackgroundToolAsync } from "@/lib/policy/classify";
 
 export { actionNeedsApprovalMode } from "@/lib/decisions/approval-policy";
 
@@ -23,9 +23,17 @@ export async function unifiedApprovalDecision(input: {
   userId: string;
   userRequest?: string | null;
 }): Promise<{ allow: boolean; reason: string }> {
-  const action =
-    (input.action as MissionAction | undefined) ??
-    classifyBackgroundTool(input.name, input.payload);
+  if (input.name === "forgetMemory" || input.name === "deleteMemoryFile") {
+    return { allow: false, reason: "Memory deletion always asks the owner." };
+  }
+
+  const hinted = await classifyBackgroundToolAsync(input.name, input.payload);
+  const composioName =
+    /^[A-Z0-9_]+$/.test(input.name) ||
+    /MULTI_EXECUTE|EXECUTE_TOOL|BATCH/i.test(input.name);
+  const action = composioName
+    ? hinted
+    : ((input.action as MissionAction | undefined) ?? hinted);
   const userRequest = await resolveUserRequest({
     chatId: input.chatId,
     userRequest: input.userRequest,

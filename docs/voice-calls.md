@@ -5,7 +5,9 @@ place outbound calls. The Calls page has three tabs: Activity (call history
 and transcripts), Numbers (buy, assign, release) and Agents (name, voice,
 brain, greeting, rules, transfer number).
 
-After a completed call with conversation, the shared follow-up pipeline runs even if the voice bridge ends the call before Twilio's status callback. See [follow-through.md](follow-through.md).
+After a completed call with conversation, the shared follow-up pipeline writes the call summary and runs even if the voice bridge ends the call before Twilio's status callback. See [follow-through.md](follow-through.md). Outbound calls and meeting joins follow the owner's approval mode.
+
+Call minutes are billed after the connected duration is claimed. The claim still happens once, and a `BillingCharge` row keyed by the call id lets a later Twilio or bridge retry finish usage and Polar if the first attempt failed. The Polar event uses `external_id` `yed.call_minutes:{callId}`.
 
 ## Parts
 
@@ -42,6 +44,7 @@ After a completed call with conversation, the shared follow-up pipeline runs eve
   be read, $1.15 is used for a local number and $2.15 for a toll-free number.
   The bought number stores `country` as `US` or `CA`.
 - Each plan includes one number. Extra numbers are billed monthly at the number price plus `EXTRA_NUMBER_FEE_CENTS` (25) in `lib/voice/number-rules.ts`. See `lib/voice/number-billing.ts` and the Polar meter `yed.extra_number_cents`. The displayed buy price uses `VOICE_NUMBER_MARKUP_CENTS`.
+- The monthly job writes one `BillingCharge` row per owner and UTC month before it reports Polar. A QStash retry skips a month that is already reported and reuses the same Polar `external_id` if the first report did not finish.
 - If a number cannot be recorded after it is bought, Yed releases it.
 
 ## Agents
@@ -89,8 +92,31 @@ After a completed call with conversation, the shared follow-up pipeline runs eve
 - Each outbound call opens with a fixed disclosure that says it is automated.
 - Twilio's status callback (`/api/voice/status`) ends the call. The owner gets
   one message per ended call.
-- Do-not-call numbers: `/api/voice/do-not-call`. The bridge does not yet end a
-  call when a callee says "stop calling"; the agent notes it and ends the call.
+- When `VOICE_QUEUE=1`, a caller who finds no free slot waits in a Twilio queue.
+  Twilio posts to `/api/voice/hold` for the wait TwiML. That route checks the
+  subaccount `X-Twilio-Signature` the same way `/api/voice/status` does, and it
+  is on the proxy webhook allowlist. The bundled track is `GET /hold-music.wav`,
+  which is served with no session. `HOLD_MUSIC_URL` can replace the bundled
+  track with another https URL.
+- Do-not-call numbers: `/api/voice/do-not-call`. When a live transcript turn
+  from the caller is a clear request to stop calling, or the agent calls
+  `mark_do_not_call` after the caller confirms, Yed adds the number to the
+  do-not-call list, marks the contact do-not-contact, hangs up through the
+  Twilio API, stops future calls, chasers, and outreach, and notifies the
+  owner. Without Jev, only an exact allowlisted utterance such as "stop
+  calling me" or "never call me again" can hang up on its own. Any other
+  phrase, including "Stop calling me now", asks first. The turns response
+  then includes `confirmStopCalling: true` and
+  `ask: "Just to check, would you like us to stop calling you?"`. Yed hangs
+  up only after that allowlisted utterance, a Jev-confirmed request, or a
+  short yes after the assistant asks that question. If Jev is off, fails, or
+  times out, a non-allowlisted phrase stays a question.
+  `mark_do_not_call` follows the same rule and otherwise returns the
+  confirmation question. The bridge is not in
+  this repo. It must keep posting turns to `/api/voice/bridge/turns`, and when
+  the response has `confirmStopCalling: true` it must put the `ask` line into
+  the live agent context before the next reply. It must also treat a Twilio
+  `completed` hangup as the end of the media session.
 
 ## Billing and usage
 

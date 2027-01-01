@@ -1,17 +1,17 @@
 import {
   AUTOMATIONS_PER_MONTH,
-  BROWSER_CREDIT_USD,
   CALL_MINUTES,
   COMPOSIO_TOOL_CALLS_PER_MONTH,
   MEETING_HOURS,
 } from "@/lib/billing/allowances";
 import { PLAN_CREDITS } from "@/lib/billing/credit-rules";
+import { BROWSER_HOURS } from "@/lib/browser/allowance";
 import { CATALOG_CREDIT_USD } from "@/lib/usage/rates";
 
 export const plans = [
   {
     automations: AUTOMATIONS_PER_MONTH.starter,
-    browserCredit: BROWSER_CREDIT_USD.starter,
+    browserHours: BROWSER_HOURS.starter,
     calls: CALL_MINUTES.starter,
     catalogCredit: CATALOG_CREDIT_USD.starter,
     chatCredits: PLAN_CREDITS.starter,
@@ -25,7 +25,7 @@ export const plans = [
   },
   {
     automations: AUTOMATIONS_PER_MONTH.growth,
-    browserCredit: BROWSER_CREDIT_USD.growth,
+    browserHours: BROWSER_HOURS.growth,
     calls: CALL_MINUTES.growth,
     catalogCredit: CATALOG_CREDIT_USD.growth,
     chatCredits: PLAN_CREDITS.growth,
@@ -39,7 +39,7 @@ export const plans = [
   },
   {
     automations: AUTOMATIONS_PER_MONTH.business,
-    browserCredit: BROWSER_CREDIT_USD.business,
+    browserHours: BROWSER_HOURS.business,
     calls: CALL_MINUTES.business,
     catalogCredit: CATALOG_CREDIT_USD.business,
     chatCredits: PLAN_CREDITS.business,
@@ -73,7 +73,7 @@ export function planAllowanceRows(plan: Plan) {
       label: "automations",
       value: plan.automations.toLocaleString("en-US"),
     },
-    { label: "browser credit", value: `$${plan.browserCredit}` },
+    { label: "browser hours", value: String(plan.browserHours) },
     { label: "call minutes", value: String(plan.calls) },
     { label: "meeting hours", value: String(plan.meetings) },
     { label: "free phone number", value: "1" },

@@ -1,6 +1,7 @@
 import { cookies } from "next/headers";
 import { Suspense } from "react";
 import { Toaster } from "sonner";
+import { AppShellFallback } from "@/components/app/app-page-skeleton";
 import { AppSidebar } from "@/components/chat/app-sidebar";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 import { auth } from "../(auth)/auth";
@@ -13,7 +14,7 @@ export default function OperationsLayout({
   children: React.ReactNode;
 }) {
   return (
-    <Suspense fallback={<div className="flex h-dvh bg-sidebar" />}>
+    <Suspense fallback={<AppShellFallback />}>
       <OperationsShell>{children}</OperationsShell>
     </Suspense>
   );

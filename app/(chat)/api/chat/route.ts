@@ -9,7 +9,6 @@ import {
   streamText,
   toUIMessageStream,
 } from "ai";
-import { checkBotId } from "botid/server";
 import { after } from "next/server";
 import { createResumableStreamContext } from "resumable-stream";
 import { start } from "workflow/api";
@@ -74,13 +73,17 @@ import {
   stepCreditsFor,
 } from "@/lib/billing/credits";
 import { entitledPlanFor } from "@/lib/billing/subscriptions";
+import { requestIsBot } from "@/lib/botid";
 import {
   ensureDefaultMemoryFiles,
   listMemoryFiles,
 } from "@/lib/business/memory-files";
 import { getUserTimeZone, setUserTimeZone } from "@/lib/business/store";
 import { claimChatTurn, releaseChatTurn } from "@/lib/chat/turn-lock";
-import { isProductionEnvironment } from "@/lib/constants";
+import {
+  GUEST_CHAT_MESSAGES_PER_IP_PER_DAY,
+  isProductionEnvironment,
+} from "@/lib/constants";
 import {
   createStreamId,
   deleteChatById,
@@ -105,7 +108,7 @@ import { withRoutedSkill } from "@/lib/decisions/skill-router";
 import { YedError } from "@/lib/errors";
 import { withLatestScreenshot } from "@/lib/files/screenshots";
 import { inlineUploadedFiles } from "@/lib/files/uploads";
-import { checkIpRateLimit } from "@/lib/ratelimit";
+import { checkIpRateLimit, rateLimit } from "@/lib/ratelimit";
 import type { ChatMessage, WaitingStatusData } from "@/lib/types";
 import { recordUsage } from "@/lib/usage/usage";
 import { convertToUIMessages, generateUUID } from "@/lib/utils";
@@ -162,12 +165,9 @@ export async function POST(request: Request) {
       requestBody;
     chatIdForLock = id;
 
-    const [botIdResult, session] = await Promise.all([
-      checkBotId().catch(() => null),
-      auth(),
-    ]);
+    const [blockedBot, session] = await Promise.all([requestIsBot(), auth()]);
 
-    if (botIdResult?.isBot) {
+    if (blockedBot) {
       return new YedError("forbidden:api").toResponse();
     }
 
@@ -192,6 +192,18 @@ export async function POST(request: Request) {
     const hourlyLimit = maxMessagesPerHour(userType, plan);
 
     await checkIpRateLimit(ipAddress(request), hourlyLimit);
+
+    if (userType === "guest") {
+      const daily = await rateLimit({
+        identifier: ipAddress(request) ?? "unknown",
+        limit: GUEST_CHAT_MESSAGES_PER_IP_PER_DAY,
+        prefix: "guest-chat-day",
+        window: "1 d",
+      });
+      if (!daily.success) {
+        return new YedError("rate_limit:guest").toResponse();
+      }
+    }
 
     const messageCount = await getMessageCountByUserId({
       differenceInHours: 1,

@@ -5,6 +5,7 @@ import {
   isDecisionsEnabled,
   isDecisionsShadowMode,
 } from "@/lib/decisions/config";
+import { prepareDecisionState } from "@/lib/decisions/context";
 import { INJECTION_BLOCK_MIN } from "@/lib/decisions/thresholds";
 import type { DecisionContext } from "@/lib/decisions/types";
 
@@ -39,7 +40,9 @@ export async function checkSafety(
     return OPEN;
   }
 
+  const prepared = prepareDecisionState(trimmed, 8000);
   const result = await decide({
+    longContext: prepared.longContext,
     questions: [
       {
         instructions:
@@ -48,7 +51,7 @@ export async function checkSafety(
         type: "predicate",
       },
     ],
-    state: trimmed.slice(0, 8000),
+    state: prepared.state,
   });
 
   const probability = predicateProbability(result, "injection");

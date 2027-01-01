@@ -3,6 +3,7 @@ import "server-only";
 import type { UIMessageStreamWriter } from "ai";
 import { workspacePath } from "@/lib/ai/tools/sandbox";
 import { parseAgentBlocks } from "@/lib/documents/block-schema";
+import { markdownToBlocks } from "@/lib/documents/markdown-blocks";
 import type { DocumentModel } from "@/lib/documents/model";
 import { validateDocument } from "@/lib/documents/model";
 import { loadImage } from "@/lib/documents/pdf-engine";
@@ -17,12 +18,17 @@ import type { ChatMessage } from "@/lib/types";
 
 type DocumentInput = {
   accent: string;
-  blocks: unknown;
+  blocks?: unknown;
+  companyAddress?: string;
+  companyContact?: string;
+  companyName?: string;
   contents?: boolean;
   cover?: boolean;
   footer?: string;
+  header?: string;
   kind: DocumentModel["kind"];
   logo?: string;
+  markdown?: string;
   subtitle?: string;
   title: string;
 };
@@ -31,11 +37,13 @@ export async function prepareDocument(
   input: DocumentInput,
   userId: string
 ): Promise<DocumentModel> {
-  const parsed = parseAgentBlocks(input.blocks, input.footer);
+  const blockSource =
+    input.markdown?.trim() && !input.blocks
+      ? markdownToBlocks(input.markdown)
+      : input.blocks;
+  const parsed = parseAgentBlocks(blockSource, input.footer);
   if (parsed.errors.length > 0) {
-    throw new Error(
-      `Fix these blocks and try again: ${parsed.errors.join(" ")}`
-    );
+    throw new Error(parsed.errors.join(" "));
   }
   // Tables with a source file read their rows from the sandbox, with the same owner check and
   // size limit as sending a file.
@@ -56,7 +64,16 @@ export async function prepareDocument(
     contents: input.contents,
     cover: input.cover,
     footer: parsed.footer,
+    header: input.header,
     kind: input.kind,
+    letterhead:
+      input.companyName || input.companyAddress || input.companyContact
+        ? {
+            address: input.companyAddress,
+            contact: input.companyContact,
+            name: input.companyName,
+          }
+        : undefined,
     logo: input.logo,
     subtitle: input.subtitle,
     title: input.title,

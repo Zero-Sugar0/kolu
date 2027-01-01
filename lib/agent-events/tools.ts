@@ -35,11 +35,12 @@ export async function buildEventTools({
   chatId: string;
   userRequest?: string | null;
 }): Promise<ToolSet> {
-  const timeZone = (await getUserTimeZone(userId)) ?? "UTC";
+  const savedZone = (await getUserTimeZone(userId)) ?? undefined;
+  const timeZone = savedZone ?? "UTC";
   const tools: ToolSet = {
     ...nativeMissionTools(userId, timeZone),
-    ...createTimerTools(userId, chatId),
-    ...createCalendarTools(userId, { chatId, timeZone }),
+    ...createTimerTools(userId, chatId, savedZone),
+    ...createCalendarTools(userId, { chatId, timeZone: savedZone }),
     ...createMissionTools(userId, { chatId, modelId: unattendedModelId() }),
     ...(await getAppsAgentTools(userId)),
   };

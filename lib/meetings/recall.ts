@@ -12,7 +12,9 @@ import {
   type MeetingParticipant,
   type MeetingUtterance,
   meeting,
+  meetingCalendarEvent,
 } from "@/lib/db/schema";
+import { withRoutedSkill } from "@/lib/decisions/skill-router";
 import { loadMeetingFollowupContext } from "@/lib/followups/contact-context";
 import { meetingAgentLog } from "@/lib/meetings/agent-log";
 import { getMeetingAgent } from "@/lib/meetings/agents";
@@ -22,6 +24,7 @@ import {
   type MeetingTools,
   videoWebsocketUrl,
 } from "@/lib/meetings/bot-payload";
+import { existingCalendarBot } from "@/lib/meetings/calendar-reuse";
 import {
   appendChatMessage,
   chatMessageFromRecallEvent,
@@ -29,6 +32,10 @@ import {
 import { meetingHours } from "@/lib/meetings/duration";
 import { meetingGreeting } from "@/lib/meetings/greeting";
 import { resolveJoinAt } from "@/lib/meetings/join-at";
+import {
+  findSyncedCalendarEvent,
+  sendBotThroughCalendarEvent,
+} from "@/lib/meetings/join-via-calendar";
 import {
   backfillMeetingTranscript,
   persistMeetingMedia,
@@ -44,9 +51,14 @@ import {
   normalizeMeetingPurposeInstructions,
 } from "@/lib/meetings/purpose";
 import { recallWords } from "@/lib/meetings/recall-webhook-claim";
-import { applyParticipantEvent } from "@/lib/meetings/roster";
+import {
+  applyParticipantEmail,
+  applyParticipantEvent,
+} from "@/lib/meetings/roster";
 import { storeScreenshareFrame } from "@/lib/meetings/screenshare-store";
 import { serializeMeetings } from "@/lib/meetings/serialize";
+import { applyStatedEmail } from "@/lib/meetings/stated-email";
+import { persistStatedEmail } from "@/lib/meetings/stated-email-store";
 import { meetingThinkToken } from "@/lib/meetings/think-auth";
 import { withServerEndpoints } from "@/lib/meetings/think-function-config";
 import { meetingThinkTools } from "@/lib/meetings/think-tools";
@@ -55,10 +67,11 @@ import {
   resolveTranscriptSpeaker,
   storedTranscriptLines,
 } from "@/lib/meetings/transcript-format";
+import { PublicError } from "@/lib/public-error";
 import { recordMeetingUsage } from "@/lib/usage/usage";
 import {
   callToolDefinitions,
-  unsafeParameterKeywords,
+  // unsafeParameterKeywords,
 } from "@/lib/voice/call-tool-schema";
 import { thinkProviderConfig } from "@/lib/voice/think-provider";
 
@@ -246,21 +259,27 @@ export async function buildMeetingTools(
   const meetingContext = [options.meetingContext, framedPrior]
     .filter((value) => value?.trim())
     .join("\n\n");
+  const brief = buildMeetingBrief({
+    agent: agent ?? null,
+    businessName: variables.businessName,
+    greeting,
+    meetingContext,
+    ownerName: variables.ownerName,
+    purpose: options.purpose,
+    purposeInstructions: options.purposeInstructions,
+    toolNames: definitions.map((definition) => definition.name),
+  });
+  const task = [options.purpose, options.purposeInstructions, meetingContext]
+    .filter((value) => value?.trim())
+    .join("\n");
   return {
     functions: withServerEndpoints(definitions, {
       meetingId,
       publicUrl,
       token: meetingThinkToken(meetingId),
     }),
-    prompt: buildMeetingBrief({
-      agent: agent ?? null,
-      businessName: variables.businessName,
-      greeting,
-      meetingContext,
-      ownerName: variables.ownerName,
-      purpose: options.purpose,
-      purposeInstructions: options.purposeInstructions,
-      toolNames: definitions.map((definition) => definition.name),
+    prompt: await withRoutedSkill(brief, task || brief.slice(0, 500), {
+      userId,
     }),
     think,
   };
@@ -293,13 +312,18 @@ export async function createMeeting(
   options: CreateMeetingOptions
 ) {
   if (!validMeetingUrl(options.meetingUrl)) {
-    throw new Error(
+    throw new PublicError(
       "Enter a supported HTTPS Zoom, Google Meet, Teams, Webex, or GoTo Meeting link."
     );
   }
   // A model saved before the list changed falls back to the current default, not an error.
   if (!isMeetingVoice(options.voiceModel)) {
-    throw new Error("Choose a supported Deepgram voice.");
+    throw new PublicError("Choose a supported Deepgram voice.");
+  }
+  const { meetingOverageCapBlock } = await import("@/lib/billing/overage-gate");
+  const capBlock = await meetingOverageCapBlock(userId);
+  if (capBlock) {
+    throw new PublicError(capBlock);
   }
   const join = resolveJoinAt(options.joinAt);
   const purpose = normalizeMeetingPurpose(options.purpose);
@@ -335,44 +359,164 @@ export async function createMeeting(
     agent,
     publicUrl
   );
-  const bot = await recall<{ id: string }>("/bot/", {
-    body: JSON.stringify({
-      ...meetingBotPayload(
-        {
-          ...meetingOptions,
-          greeting: spokenGreeting,
-        },
-        publicUrl,
-        {
-          ...tools,
-          prompt: resolveAgentTemplateVariables(tools.prompt, variables),
-        }
-      ),
-      metadata: { yed_meeting_id: id, yed_user_id: userId },
-    }),
-    method: "POST",
+  const botPayload = {
+    ...meetingBotPayload(
+      {
+        ...meetingOptions,
+        greeting: spokenGreeting,
+      },
+      publicUrl,
+      {
+        ...tools,
+        prompt: resolveAgentTemplateVariables(tools.prompt, variables),
+      }
+    ),
+    metadata: { yed_meeting_id: id, yed_user_id: userId },
+  };
+  const calendarEvent = await findSyncedCalendarEvent({
+    joinAt: new Date(join.iso),
+    meetingUrl: options.meetingUrl,
+    userId,
+  }).catch(() => null);
+  const existingBot = existingCalendarBot({
+    botId: calendarEvent?.botId,
+    meetingId: calendarEvent?.meetingId,
   });
+  if (existingBot) {
+    const [existingMeeting] = existingBot.meetingId
+      ? await db
+          .select()
+          .from(meeting)
+          .where(
+            and(
+              eq(meeting.id, existingBot.meetingId),
+              eq(meeting.userId, userId)
+            )
+          )
+          .limit(1)
+      : await db
+          .select()
+          .from(meeting)
+          .where(
+            and(
+              eq(meeting.botId, existingBot.botId),
+              eq(meeting.userId, userId)
+            )
+          )
+          .limit(1);
+    if (existingMeeting) {
+      const [updated] = await db
+        .update(meeting)
+        .set({
+          agentId: options.agentId ?? existingMeeting.agentId,
+          aiModel: options.aiModel,
+          botName,
+          calendarEventId: calendarEvent?.id ?? existingMeeting.calendarEventId,
+          inspectScreen: Boolean(options.inspectScreen),
+          purpose,
+          purposeInstructions,
+          updatedAt: new Date(),
+          voiceModel: options.voiceModel,
+        })
+        .where(eq(meeting.id, existingMeeting.id))
+        .returning();
+      if (calendarEvent) {
+        await db
+          .update(meetingCalendarEvent)
+          .set({
+            botId: existingBot.botId,
+            meetingId: existingMeeting.id,
+            updatedAt: new Date(),
+          })
+          .where(
+            and(
+              eq(meetingCalendarEvent.id, calendarEvent.id),
+              eq(meetingCalendarEvent.userId, userId)
+            )
+          );
+      }
+      if (existingMeeting.botId !== existingBot.botId) {
+        const [relinked] = await db
+          .update(meeting)
+          .set({ botId: existingBot.botId, updatedAt: new Date() })
+          .where(eq(meeting.id, existingMeeting.id))
+          .returning();
+        return relinked ?? updated ?? existingMeeting;
+      }
+      return updated ?? existingMeeting;
+    }
+  }
+  let botId: string | null = existingBot?.botId ?? null;
+  let calendarEventId: string | null = existingBot
+    ? (calendarEvent?.id ?? null)
+    : null;
+  if (!botId && calendarEvent) {
+    try {
+      botId = await sendBotThroughCalendarEvent({
+        botConfig: botPayload,
+        eventId: calendarEvent.id,
+        meetingUrl: options.meetingUrl,
+        startTime: calendarEvent.startTime?.toISOString() ?? join.iso,
+        userId,
+      });
+      calendarEventId = botId ? calendarEvent.id : null;
+    } catch {
+      botId = null;
+    }
+  }
+  if (!botId) {
+    const bot = await recall<{ id: string }>("/bot/", {
+      body: JSON.stringify(botPayload),
+      method: "POST",
+    });
+    botId = bot.id;
+  }
+  const [already] = await db
+    .select()
+    .from(meeting)
+    .where(and(eq(meeting.botId, botId), eq(meeting.userId, userId)))
+    .limit(1);
+  if (already) {
+    if (calendarEventId) {
+      await db
+        .update(meetingCalendarEvent)
+        .set({
+          botId,
+          meetingId: already.id,
+          updatedAt: new Date(),
+        })
+        .where(
+          and(
+            eq(meetingCalendarEvent.id, calendarEventId),
+            eq(meetingCalendarEvent.userId, userId)
+          )
+        );
+    }
+    return already;
+  }
   const vercelHost = process.env.VERCEL_PROJECT_PRODUCTION_URL?.trim() || null;
-  console.info("[meetings] created Recall bot", {
-    botId: bot.id,
-    functionCount: tools.functions.length,
-    meetingId: id,
-    model: tools.think.model,
-    promptChars: tools.prompt.length,
-    provider: tools.think.provider,
-    publicApiBaseUrl: publicUrl,
-    realtimeWebhookUrl: `${publicUrl}/api/webhooks/recall`,
-    speakVersion: "v2",
-    toolHost: publicUrl,
-    unsafeSchemaKeywords: [
-      ...new Set(
-        tools.functions.flatMap((fn) => unsafeParameterKeywords(fn.parameters))
-      ),
-    ],
-    vercelProductionHost: vercelHost,
-    voice: options.voiceModel,
-    workerBaseUrl: process.env.QSTASH_WORKER_BASE_URL?.trim() || null,
-  });
+  // Debug log kept for later. This dumped bot, host, and tool-schema details
+  // every time a Recall bot was created.
+  // console.info("[meetings] created Recall bot", {
+  //   botId: bot.id,
+  //   functionCount: tools.functions.length,
+  //   meetingId: id,
+  //   model: tools.think.model,
+  //   promptChars: tools.prompt.length,
+  //   provider: tools.think.provider,
+  //   publicApiBaseUrl: publicUrl,
+  //   realtimeWebhookUrl: `${publicUrl}/api/webhooks/recall`,
+  //   speakVersion: "v2",
+  //   toolHost: publicUrl,
+  //   unsafeSchemaKeywords: [
+  //     ...new Set(
+  //       tools.functions.flatMap((fn) => unsafeParameterKeywords(fn.parameters))
+  //     ),
+  //   ],
+  //   vercelProductionHost: vercelHost,
+  //   voice: options.voiceModel,
+  //   workerBaseUrl: process.env.QSTASH_WORKER_BASE_URL?.trim() || null,
+  // });
   if (
     vercelHost &&
     new URL(publicUrl).hostname !== vercelHost.replace(/^https?:\/\//, "")
@@ -400,8 +544,9 @@ export async function createMeeting(
       ],
       agentId: options.agentId ?? null,
       aiModel: options.aiModel,
-      botId: bot.id,
+      botId,
       botName,
+      calendarEventId,
       id,
       inspectScreen: Boolean(options.inspectScreen),
       joinAt: new Date(join.iso),
@@ -414,6 +559,21 @@ export async function createMeeting(
       voiceModel: options.voiceModel,
     })
     .returning();
+  if (saved && calendarEventId) {
+    await db
+      .update(meetingCalendarEvent)
+      .set({
+        botId: saved.botId,
+        meetingId: saved.id,
+        updatedAt: new Date(),
+      })
+      .where(
+        and(
+          eq(meetingCalendarEvent.id, calendarEventId),
+          eq(meetingCalendarEvent.userId, userId)
+        )
+      );
+  }
   return saved;
 }
 
@@ -474,56 +634,66 @@ export async function leaveMeeting(userId: string, id: string) {
   if (!item) {
     return null;
   }
-  if (!["done", "fatal", "call_ended", "left"].includes(item.status)) {
-    try {
-      if (item.status === "scheduled") {
-        await recall(`/bot/${encodeURIComponent(item.botId)}/`, {
-          method: "DELETE",
-        });
-      } else {
-        await recall(`/bot/${encodeURIComponent(item.botId)}/leave_call/`, {
-          body: "{}",
-          method: "POST",
-        });
-      }
-    } catch (error) {
-      // Recall refuses the command when the bot is not in the call. If its own
-      // status says it has already ended, record that. Otherwise report the real
-      // status so the problem can be seen.
-      const current = await recallBotStatus(item.botId);
-      if (!current || !RECALL_ENDED_CODES.includes(current)) {
-        throw new Error(
-          `Yed could not leave: Recall reports the bot as "${current ?? "unknown"}".`,
-          { cause: error }
-        );
-      }
-    }
-    const leftAt = new Date();
-    if (await claimMeetingEnd(item.id, leftAt)) {
+  if (["done", "fatal", "call_ended", "left"].includes(item.status)) {
+    if (item.endedAt) {
       await recordMeetingUsage({
-        hours: meetingHours({ activity: item.activity, endedAt: leftAt }),
+        hours: meetingHours({
+          activity: item.activity,
+          endedAt: item.endedAt,
+        }),
+        meetingId: item.id,
         userId,
       });
     }
-    const [updated] = await db
-      .update(meeting)
-      .set({
-        activity: appendActivity(
-          item.activity,
-          "left",
-          item.status === "scheduled"
-            ? "The scheduled join was cancelled."
-            : "Yed left the meeting."
-        ),
-        endedAt: leftAt,
-        status: "left",
-        updatedAt: new Date(),
-      })
-      .where(and(eq(meeting.id, id), eq(meeting.userId, userId)))
-      .returning();
-    return updated;
+    return item;
   }
-  return item;
+  try {
+    if (item.status === "scheduled") {
+      await recall(`/bot/${encodeURIComponent(item.botId)}/`, {
+        method: "DELETE",
+      });
+    } else {
+      await recall(`/bot/${encodeURIComponent(item.botId)}/leave_call/`, {
+        body: "{}",
+        method: "POST",
+      });
+    }
+  } catch (error) {
+    // Recall refuses the command when the bot is not in the call. If its own
+    // status says it has already ended, record that. Otherwise report the real
+    // status so the problem can be seen.
+    const current = await recallBotStatus(item.botId);
+    if (!current || !RECALL_ENDED_CODES.includes(current)) {
+      throw new PublicError(
+        `Yed could not leave: Recall reports the bot as "${current ?? "unknown"}".`,
+        { cause: error }
+      );
+    }
+  }
+  const leftAt = item.endedAt ?? new Date();
+  await claimMeetingEnd(item.id, leftAt);
+  await recordMeetingUsage({
+    hours: meetingHours({ activity: item.activity, endedAt: leftAt }),
+    meetingId: item.id,
+    userId,
+  });
+  const [updated] = await db
+    .update(meeting)
+    .set({
+      activity: appendActivity(
+        item.activity,
+        "left",
+        item.status === "scheduled"
+          ? "The scheduled join was cancelled."
+          : "Yed left the meeting."
+      ),
+      endedAt: leftAt,
+      status: "left",
+      updatedAt: new Date(),
+    })
+    .where(and(eq(meeting.id, id), eq(meeting.userId, userId)))
+    .returning();
+  return updated;
 }
 
 type RecallEvent = {
@@ -536,7 +706,11 @@ type RecallEvent = {
         start_timestamp?: { relative?: number };
         end_timestamp?: { relative?: number };
       }>;
-      participant?: { id?: number | string; name?: string | null };
+      participant?: {
+        email?: string | null;
+        id?: number | string;
+        name?: string | null;
+      };
       sub_code?: string;
       timestamp?: { absolute?: string; relative?: number };
       data?: { text?: string | null; to?: string | null } | null;
@@ -605,9 +779,12 @@ async function recordVoiceAgentLog(event: RecallEvent): Promise<void> {
   };
   if (entry.level === "error" || entry.level === "warning") {
     console.error("[meetings] voice agent event", payload);
-  } else {
-    console.info("[meetings] voice agent event", payload);
   }
+  // Debug log kept for later. Info-level bot.log / bot.output_log lines
+  // can include Deepgram messages from the live meeting.
+  // else {
+  //   console.info("[meetings] voice agent event", payload);
+  // }
   if (
     !entry.botId ||
     (entry.event !== "bot.log" && entry.event !== "bot.output_log") ||
@@ -689,13 +866,30 @@ export async function processRecallEvent(
     if (chat === (item.chat ?? [])) {
       return;
     }
+    const captured = applyStatedEmail({
+      botName: item.botName,
+      channel: "chat",
+      participantId: message.participantId,
+      roster: item.participants,
+      speaker: message.speaker,
+      text: message.text,
+    });
     await db
       .update(meeting)
       .set({
         chat: chat as MeetingChatMessage[],
+        participants: captured.roster as MeetingParticipant[],
         updatedAt: now,
       })
       .where(eq(meeting.id, item.id));
+    await persistStatedEmail({
+      declined: captured.roster.find(
+        (person) => person.name === message.speaker
+      )?.emailDeclined,
+      saved: captured.saved,
+      speaker: message.speaker,
+      userId: item.userId,
+    });
     return;
   }
   if (event.event?.startsWith("participant_events.")) {
@@ -703,6 +897,7 @@ export async function processRecallEvent(
     const roster = applyParticipantEvent(
       item.participants,
       {
+        email: participant?.email,
         id: participant?.id,
         name: participant?.name,
         type: event.event,
@@ -746,6 +941,27 @@ export async function processRecallEvent(
       startSeconds: words.at(0)?.start_timestamp?.relative ?? null,
       text,
     };
+    const rosterWithEmail = applyParticipantEmail(item.participants, {
+      email: data?.participant?.email,
+      id: data?.participant?.id,
+      name: data?.participant?.name,
+    });
+    const captured = applyStatedEmail({
+      botName: item.botName,
+      channel: "speech",
+      participantId: utterance.participantId,
+      roster: rosterWithEmail,
+      speaker: utterance.speaker,
+      text,
+    });
+    await persistStatedEmail({
+      declined: captured.roster.find(
+        (person) => person.id === utterance.participantId
+      )?.emailDeclined,
+      saved: captured.saved,
+      speaker: utterance.speaker,
+      userId: item.userId,
+    });
     const isPreLive = PRE_LIVE_STATUSES.includes(item.status);
     await db
       .update(meeting)
@@ -757,6 +973,10 @@ export async function processRecallEvent(
               "Live transcription started. Yed is in the meeting."
             )
           : item.activity,
+        participants:
+          captured.roster === item.participants
+            ? item.participants
+            : (captured.roster as MeetingParticipant[]),
         status: isPreLive ? "live" : item.status,
         // json has no || operator in Postgres, so join as jsonb and cast back.
         // Concurrent transcript.data webhooks must append instead of overwrite.
@@ -781,12 +1001,14 @@ export async function processRecallEvent(
         updatedAt: now,
       })
       .where(eq(meeting.id, item.id));
-    console.info("[recall] stored transcript line", {
-      chars: text.length,
-      meetingId: item.id,
-      speaker: utterance.speaker,
-      webhookId,
-    });
+    // Debug log kept for later. This fired for every live transcript line and
+    // included the speaker name.
+    // console.info("[recall] stored transcript line", {
+    //   chars: text.length,
+    //   meetingId: item.id,
+    //   speaker: utterance.speaker,
+    //   webhookId,
+    // });
     return;
   }
   const statusMap: Record<string, string> = {
@@ -822,12 +1044,26 @@ export async function processRecallEvent(
         kind: "meeting",
       });
     }
+    if (
+      ["done", "fatal", "call_ended"].includes(status) &&
+      (item.endedAt || (await claimMeetingEnd(item.id, now)))
+    ) {
+      const endedAt = item.endedAt ?? now;
+      await recordMeetingUsage({
+        hours: meetingHours({ activity: item.activity, endedAt }),
+        meetingId: item.id,
+        userId: item.userId,
+      });
+    }
     return;
   }
   const terminal = ["done", "fatal", "call_ended"].includes(status);
-  if (terminal && (await claimMeetingEnd(item.id, now))) {
+  if (terminal) {
+    await claimMeetingEnd(item.id, now);
+    const endedAt = item.endedAt ?? now;
     await recordMeetingUsage({
-      hours: meetingHours({ activity: item.activity, endedAt: now }),
+      hours: meetingHours({ activity: item.activity, endedAt }),
+      meetingId: item.id,
       userId: item.userId,
     });
   }
@@ -887,12 +1123,12 @@ export async function sendMeetingMessage(
     .where(and(eq(meeting.id, id), eq(meeting.userId, userId)))
     .limit(1);
   if (!item) {
-    throw new Error("Meeting not found.");
+    throw new PublicError("Meeting not found.");
   }
   if (
     ["done", "fatal", "call_ended", "left", "scheduled"].includes(item.status)
   ) {
-    throw new Error("Meeting has ended.");
+    throw new PublicError("Meeting has ended.");
   }
   await recall(`/bot/${encodeURIComponent(item.botId)}/send_chat_message/`, {
     body: JSON.stringify({
