@@ -115,12 +115,19 @@ function nativeTools(call: VoiceCall, zone: string): ToolSet {
         if (!counterparty) {
           return { reason: "There is no number on this call.", saved: false };
         }
+        const { getCallById } = await import("@/lib/voice/store");
+        const current = await getCallById(call.id);
+        const {
+          callAllowsDoNotCall,
+          handleStopCalling,
+          requestStopCallingConfirmation,
+        } = await import("@/lib/voice/stop-calling-handle");
+        if (!current || !callAllowsDoNotCall(current)) {
+          return await requestStopCallingConfirmation(call.id);
+        }
         if (!(await isDoNotCall(userId, counterparty))) {
           await addDoNotCall(userId, counterparty);
         }
-        const { handleStopCalling } = await import(
-          "@/lib/voice/stop-calling-handle"
-        );
         await handleStopCalling({ callId: call.id });
         return { saved: true };
       },

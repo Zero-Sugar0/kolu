@@ -8627,10 +8627,10 @@
         },
         "stopCallingConfirmPending": {
           "name": "stopCallingConfirmPending",
-          "type": "boolean",
+          "type": "integer",
           "primaryKey": false,
           "notNull": true,
-          "default": false
+          "default": 0
         },
         "toNumber": {
           "name": "toNumber",

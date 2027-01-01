@@ -105,12 +105,13 @@ Call minutes are billed after the connected duration is claimed. The claim still
   Twilio API, stops future calls, chasers, and outreach, and notifies the
   owner. "Stop calling me names" is not a stop. An unclear phrase does not
   hang up. The turns response then includes `confirmStopCalling: true` and
-  `ask: "Just to check, would you like us to stop calling you?"`. The bridge
-  must have the agent ask that question, and Yed hangs up only if the next
-  caller turn is yes. The separately deployed bridge must keep posting turns
-  to `/api/voice/bridge/turns` and must treat a Twilio `completed` hangup as
-  the end of the media session. If the bridge already ends the call when the
-  agent calls `end_call`, no extra hangup API is required.
+  `ask: "Just to check, would you like us to stop calling you?"`. Yed hangs
+  up only after a clear stop or a yes. `mark_do_not_call` follows the same
+  rule and otherwise returns the confirmation question. The bridge is not in
+  this repo. It must keep posting turns to `/api/voice/bridge/turns`, and when
+  the response has `confirmStopCalling: true` it must put the `ask` line into
+  the live agent context before the next reply. It must also treat a Twilio
+  `completed` hangup as the end of the media session.
 
 ## Billing and usage
 

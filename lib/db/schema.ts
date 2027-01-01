@@ -1518,10 +1518,11 @@ export const voiceCall = pgTable(
     })
       .notNull()
       .default("queued"),
-    // Set when an unclear stop-calling phrase needs a yes on the next turn.
-    stopCallingConfirmPending: boolean("stopCallingConfirmPending")
+    // Remaining caller turns allowed to answer an unclear stop-calling phrase.
+    // 0 means no confirmation is pending. 2 allows the next turn and one more.
+    stopCallingConfirmPending: integer("stopCallingConfirmPending")
       .notNull()
-      .default(false),
+      .default(0),
     toNumber: varchar("toNumber", { length: 20 }).notNull(),
     transcript: json("transcript").$type<VoiceTurn[]>().notNull().default([]),
     twilioSid: varchar("twilioSid", { length: 64 }).unique(),

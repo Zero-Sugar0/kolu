@@ -17,11 +17,14 @@ import {
 import { decryptSecret } from "@/lib/voice/crypto";
 import { notifyOwner } from "@/lib/voice/notify";
 import {
-  latestUserText,
   pendingStopCallingAnswer,
   STOP_CALLING_CONFIRM_QUESTION,
+  STOP_CALLING_PENDING_NOTE,
   type StopCallingIntent,
+  stopCallingIntent,
+  stopCallingUtterance,
   turnsStopCallingIntent,
+  userTurns,
 } from "@/lib/voice/stop-calling";
 import {
   addDoNotCall,
@@ -159,11 +162,40 @@ export type StopCallingHandleResult = {
   stopped: boolean;
 };
 
-async function setConfirmPending(callId: string, pending: boolean) {
+async function setConfirmPending(callId: string, pending: number) {
   await db
     .update(voiceCall)
     .set({ stopCallingConfirmPending: pending })
     .where(eq(voiceCall.id, callId));
+}
+
+export function callAllowsDoNotCall(call: {
+  stopCallingConfirmPending: number;
+  transcript: { role?: unknown; text?: unknown }[];
+}): boolean {
+  if (turnsStopCallingIntent(call.transcript) === "stop") {
+    return true;
+  }
+  let asked = call.stopCallingConfirmPending > 0;
+  for (const text of userTurns(call.transcript)) {
+    if (stopCallingIntent(text) === "confirm") {
+      asked = true;
+      continue;
+    }
+    if (asked && pendingStopCallingAnswer(text) === "stop") {
+      return true;
+    }
+  }
+  return false;
+}
+
+export async function requestStopCallingConfirmation(callId: string) {
+  await setConfirmPending(callId, 2);
+  return {
+    ask: STOP_CALLING_CONFIRM_QUESTION,
+    instruction: STOP_CALLING_PENDING_NOTE,
+    saved: false,
+  };
 }
 
 export async function handleStopCalling(input: {
@@ -175,27 +207,50 @@ export async function handleStopCalling(input: {
     return { ask: null, stopped: false };
   }
   if (input.turns) {
-    const spoken = latestUserText(input.turns);
-    if (call.stopCallingConfirmPending) {
-      if (!spoken) {
-        return { ask: STOP_CALLING_CONFIRM_QUESTION, stopped: false };
+    const spokenTurns = userTurns(input.turns);
+    if (call.stopCallingConfirmPending > 0) {
+      // Assistant-only batches do not repeat the question.
+      if (spokenTurns.length === 0) {
+        return { ask: null, stopped: false };
       }
-      const answer = pendingStopCallingAnswer(spoken);
-      await setConfirmPending(call.id, false);
-      if (answer !== "stop") {
+      let pending = call.stopCallingConfirmPending;
+      let stopped = false;
+      for (const spoken of spokenTurns) {
+        const answer = pendingStopCallingAnswer(spoken);
+        if (answer === "stop") {
+          stopped = true;
+          break;
+        }
+        if (answer === "no") {
+          pending = 0;
+          break;
+        }
+        pending -= 1;
+        if (pending <= 0) {
+          break;
+        }
+      }
+      await setConfirmPending(call.id, stopped ? 0 : Math.max(pending, 0));
+      if (!stopped) {
         return { ask: null, stopped: false };
       }
     } else {
       const phrase = turnsStopCallingIntent(input.turns);
-      const intent = await confirmStopCallingIntent(spoken, phrase);
+      const intent = await confirmStopCallingIntent(
+        stopCallingUtterance(input.turns),
+        phrase
+      );
       if (intent === "confirm") {
-        await setConfirmPending(call.id, true);
+        await setConfirmPending(call.id, 2);
         return { ask: STOP_CALLING_CONFIRM_QUESTION, stopped: false };
       }
       if (intent !== "stop") {
         return { ask: null, stopped: false };
       }
     }
+  } else if (!callAllowsDoNotCall(call)) {
+    await setConfirmPending(call.id, 2);
+    return { ask: STOP_CALLING_CONFIRM_QUESTION, stopped: false };
   }
   const phone = call.direction === "inbound" ? call.fromNumber : call.toNumber;
   const already = phone ? await isDoNotCall(call.userId, phone) : false;

@@ -18,6 +18,10 @@ import type { CallConfig } from "@/lib/voice/prompt";
 import { buildCallConfig, TOOLS_GUIDE } from "@/lib/voice/prompt";
 import { hasFreeSlot, queueingOn } from "@/lib/voice/queue";
 import {
+  STOP_CALLING_PENDING_NOTE,
+  STOP_CALLING_RULE,
+} from "@/lib/voice/stop-calling";
+import {
   appendMessage,
   appendTurns,
   claimCallDuration,
@@ -72,9 +76,14 @@ async function withTools(
     call,
     typeof provider === "string" ? provider : ""
   );
-  const prompt = functions.length
-    ? `${config.think.prompt}\n\n${TOOLS_GUIDE}`
-    : config.think.prompt;
+  const stopCallingNote = call.stopCallingConfirmPending
+    ? `\n\n${STOP_CALLING_PENDING_NOTE}`
+    : "";
+  const prompt = `${
+    functions.length
+      ? `${config.think.prompt}\n\n${TOOLS_GUIDE}`
+      : config.think.prompt
+  }\n\n${STOP_CALLING_RULE}${stopCallingNote}`;
   return {
     ...config,
     functions,
