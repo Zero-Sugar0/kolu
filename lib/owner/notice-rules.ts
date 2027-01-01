@@ -13,7 +13,19 @@ export function noticeText(raw: string): string {
   if (!text) {
     throw new Error("A notice needs some text.");
   }
-  return text.slice(0, OWNER_NOTICE_MAX_CHARS);
+  if (text.length <= OWNER_NOTICE_MAX_CHARS) {
+    return text;
+  }
+  const sliced = text.slice(0, OWNER_NOTICE_MAX_CHARS);
+  const breakAt = Math.max(
+    sliced.lastIndexOf("\n\n"),
+    sliced.lastIndexOf("\n"),
+    sliced.lastIndexOf(" ")
+  );
+  const safe = (
+    breakAt > OWNER_NOTICE_MAX_CHARS * 0.6 ? sliced.slice(0, breakAt) : sliced
+  ).trim();
+  return safe || sliced;
 }
 
 export const NOTICE_DEDUPE_KEY_MAX_CHARS = 200;

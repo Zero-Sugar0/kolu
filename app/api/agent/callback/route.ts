@@ -31,6 +31,7 @@ import { postToOwnerChannel } from "@/lib/channels/owner-notify";
 import { saveMessages } from "@/lib/db/queries";
 import type { AgentTimer } from "@/lib/db/schema";
 import { withRoutedSkill } from "@/lib/decisions/skill-router";
+import { createDocumentFileTools } from "@/lib/files/document-tools";
 import { runFollowupTimer } from "@/lib/followups/chase";
 import { gateBackgroundTools } from "@/lib/policy/gate";
 import { verifyQStashAppRouter } from "@/lib/qstash/verify";
@@ -69,6 +70,7 @@ async function runCheck(timer: AgentTimer): Promise<string> {
     ...createMemoryFileTools(timer.userId),
     ...createKnowledgeTools(timer.userId),
     ...externalAgentTools(timer.userId),
+    ...createDocumentFileTools({ userId: timer.userId }),
     ...(await getAppsAgentTools(timer.userId)),
   });
   const tools = await gateBackgroundTools(raw, {

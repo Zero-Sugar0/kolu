@@ -79,7 +79,7 @@ export function withStoredFileRefs<T extends ToolSet>(
     const { execute } = definition as {
       execute?: (input: unknown, options: unknown) => unknown;
     };
-    if (!execute) {
+    if (!execute || isComposioToolName(name)) {
       return [name, definition];
     }
     return [
@@ -92,4 +92,10 @@ export function withStoredFileRefs<T extends ToolSet>(
     ];
   });
   return Object.fromEntries(wrapped) as T;
+}
+
+// Composio file fields keep handles and stored-file refs. The staging bridge
+// uploads those bytes; converting them to base64 here would break the attach.
+export function isComposioToolName(name: string): boolean {
+  return name.startsWith("COMPOSIO_") || /^[A-Z0-9]+_[A-Z0-9_]+$/.test(name);
 }

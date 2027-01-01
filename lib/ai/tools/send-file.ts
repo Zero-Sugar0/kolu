@@ -7,6 +7,7 @@ import {
   MAX_AGENT_FILE_BYTES,
 } from "@/lib/files/agent-file-rules";
 import { type StoredAgentFile, storeAgentFile } from "@/lib/files/agent-files";
+import { storedFileResult } from "@/lib/files/file-result";
 import { getOwnedSandbox } from "@/lib/sandbox/workspaces";
 import type { ChatMessage } from "@/lib/types";
 
@@ -28,7 +29,7 @@ export function createSendFileTool({
 }) {
   return tool({
     description:
-      "Create a file and send it to the person. Use text/plain, text/markdown, text/csv or application/json for text, application/pdf for a PDF, and image/png, image/jpeg, image/webp or image/gif for an image. Binary files (PDF and images) need encoding base64. For a file you wrote in your sandbox, pass sandboxId and sandboxPath instead of content; the file is read from the sandbox and not sent through you. The file is attached to the reply and delivered to the person's connected channels as well. The result includes the file's url. Any tool can use the file by passing the string 'stored-file:' followed by that url where a value expects the file's content, or 'stored-url:' followed by that url where a tool needs a public link that lasts one hour.",
+      "Create a file and send it to the person. Use text/plain, text/markdown, text/csv or application/json for text, application/pdf for a PDF, and image/png, image/jpeg, image/webp or image/gif for an image. Binary files (PDF and images) need encoding base64. For a file you wrote in your sandbox, pass sandboxId and sandboxPath instead of content; the file is read from the sandbox and not sent through you. The file is attached to the reply and delivered to the person's connected channels as well. The result includes the file's handle and url. To attach a file you made, pass its file handle in the connected-app tool's attachment field; the system uploads it. For other tools, pass the string 'stored-file:' followed by that url where a value expects the file's content, or 'stored-url:' followed by that url where a tool needs a public link that lasts one hour.",
     execute: async ({
       content,
       encoding,
@@ -76,7 +77,7 @@ export function createSendFileTool({
         url: file.url,
       });
       onFile?.(file);
-      return { name: file.name, ok: true, size: file.size, url: file.url };
+      return storedFileResult(file);
     },
     inputSchema: z.object({
       content: z

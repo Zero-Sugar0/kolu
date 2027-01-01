@@ -47,7 +47,7 @@ Connected apps stay with the main agent. Composio searches the catalog and runs 
 | Missions | `lib/missions`, `/missions` | Available; needs QStash |
 | Events and recipes | `lib/agent-events`, `lib/recipes` | Available; needs Composio and QStash |
 | Timers, daily check, autopilot | `lib/timers`, `lib/agent-runs`, `lib/autopilot` | Available; needs QStash |
-| Connected apps | `lib/composio`, `lib/ai/tools/apps.ts` | Available when `COMPOSIO_API_KEY` is set |
+| Connected apps | `lib/composio`, `lib/ai/tools/apps.ts` | Available when `COMPOSIO_API_KEY` is set. File handles and attachment staging: [docs/composio-files.md](docs/composio-files.md) |
 | Computer | `lib/sandbox` | Available when a computer provider key is set |
 | Calls and meetings | `lib/voice`, `lib/meetings` | Available when Twilio/Recall env is set |
 | Follow-ups after meetings and calls | `lib/followups`, `/workbook?tab=followups` | Available; see [docs/follow-through.md](docs/follow-through.md) |

@@ -14,6 +14,8 @@ When a feature changes, update the matching page in the same pull request. See [
 | [Decisions](decisions.md) | Jev, skill routing, event triage, safety, approval modes |
 | [Models](models.md) | Gateway catalogue, tiers, guests, unattended default |
 | [Tools and Composio](tools-and-composio.md) | Tool pool, connected apps, Forge, Reach, browser |
+| [Files and Composio attachments](composio-files.md) | File handles, staging before Composio execution, and attachment limits |
+| [Telegram formatting](telegram-formatting.md) | Markdown to Telegram HTML for every outbound send |
 | [Skills](skills.md) | `.yed/skills` source, catalog build, runtime tools |
 | [Missions](missions-phase-0.md) | How missions run (filename is historical) |
 | [Mission reliability](missions-reliability.md) | Where to start after the mission audit, what was fixed, and how it works |

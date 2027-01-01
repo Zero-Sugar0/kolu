@@ -24,6 +24,8 @@ Follow-ups after meetings and calls send recaps only to people who attended, and
 | Missions | `lib/missions/` |
 | Events and recipes | `lib/agent-events/`, `lib/recipes/` |
 | Meetings and Recall | `lib/meetings/`, [meetings-recall-setup.md](meetings-recall-setup.md) |
+| File handles and Composio attachments | `lib/files/handles.ts`, `lib/composio/stage-files.ts`, [composio-files.md](composio-files.md) |
+| Telegram HTML sends | `lib/channels/telegram-html.ts`, `lib/channels/telegram-send.ts`, [telegram-formatting.md](telegram-formatting.md) |
 | Follow-ups | `lib/followups/`, [follow-through.md](follow-through.md) |
 | Schema and migrations | `lib/db/schema.ts`, `lib/db/migrations/` |
 | CI | `.github/workflows/ci.yml` |

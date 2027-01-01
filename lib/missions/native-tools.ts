@@ -21,6 +21,8 @@ import { createReachTools } from "@/lib/ai/tools/reach";
 import { createReportTools } from "@/lib/ai/tools/report";
 import { createSandboxTools } from "@/lib/ai/tools/sandbox";
 import { createVoiceCallTools } from "@/lib/ai/tools/voice-calls";
+import { withStoredFileRefs } from "@/lib/files/body-files";
+import { createDocumentFileTools } from "@/lib/files/document-tools";
 import { forgeEnabled } from "@/lib/forge/sdk";
 import { reachEnabled } from "@/lib/reach/sdk";
 
@@ -35,24 +37,28 @@ export function nativeMissionTools(
   timeZone: string,
   missionId?: string | null
 ): ToolSet {
-  return {
-    ...createBusinessTools(userId, timeZone),
-    ...createCalendarTools(userId, { timeZone }),
-    ...createComputerTools(userId),
-    ...createMemoryFileTools(userId),
-    ...createFollowupTools(userId),
-    ...createMeetingTools(userId),
-    ...createReportTools(userId),
-    ...createSandboxTools(userId),
-    ...createVoiceCallTools(userId),
-    ...createKnowledgeTools(userId),
-    ...createConversationTools(userId),
-    ...createApprovalTools(userId, missionId),
-    ...createOwnerNotifyTools(userId),
-    ...(CHUSKY_ENABLED() ? createChuskyTools(userId) : {}),
-    ...(forgeEnabled()
-      ? { ...createForgeTools({ userId }), ...createRoutedForgeTools(userId) }
-      : {}),
-    ...(reachEnabled() ? createReachTools(userId) : {}),
-  } as ToolSet;
+  return withStoredFileRefs(
+    {
+      ...createDocumentFileTools({ userId }),
+      ...createBusinessTools(userId, timeZone),
+      ...createCalendarTools(userId, { timeZone }),
+      ...createComputerTools(userId),
+      ...createMemoryFileTools(userId),
+      ...createFollowupTools(userId),
+      ...createMeetingTools(userId),
+      ...createReportTools(userId),
+      ...createSandboxTools(userId),
+      ...createVoiceCallTools(userId),
+      ...createKnowledgeTools(userId),
+      ...createConversationTools(userId),
+      ...createApprovalTools(userId, missionId),
+      ...createOwnerNotifyTools(userId),
+      ...(CHUSKY_ENABLED() ? createChuskyTools(userId) : {}),
+      ...(forgeEnabled()
+        ? { ...createForgeTools({ userId }), ...createRoutedForgeTools(userId) }
+        : {}),
+      ...(reachEnabled() ? createReachTools(userId) : {}),
+    } as ToolSet,
+    userId
+  );
 }
