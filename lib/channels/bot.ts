@@ -80,6 +80,10 @@ import {
   shouldHandleChannelInbound,
 } from "@/lib/channels/slash-inbound";
 import {
+  editTelegramPostable,
+  sendTelegramPostable,
+} from "@/lib/channels/telegram-send";
+import {
   channelPostBody,
   markdownForChannel,
 } from "@/lib/channels/text-emphasis";
@@ -111,6 +115,38 @@ export const channelBot = new Chat({
   state: createRedisState({ keyPrefix: "yed:channels" }),
   userName: process.env.CHANNEL_BOT_NAME ?? "Yed",
 }).registerSingleton();
+
+installTelegramHtmlOutbound();
+
+// Chat SDK still receives Telegram webhooks. Outbound Telegram sends and edits
+// go through the HTML Bot API path so bold, lists and links render.
+function installTelegramHtmlOutbound() {
+  const adapter = channelBot.getAdapter("telegram");
+  if (!adapter) {
+    return;
+  }
+  const postMessage = adapter.postMessage.bind(adapter);
+  adapter.postMessage = async (threadId, postable) =>
+    (await sendTelegramPostable(threadId, postable)) as Awaited<
+      ReturnType<typeof postMessage>
+    >;
+  const editMessage = adapter.editMessage.bind(adapter);
+  adapter.editMessage = async (threadId, messageId, postable) =>
+    (await editTelegramPostable(threadId, messageId, postable)) as Awaited<
+      ReturnType<typeof editMessage>
+    >;
+  const telegram = adapter as typeof adapter & {
+    reply?: (
+      threadId: string,
+      messageId: string,
+      postable: Parameters<typeof sendTelegramPostable>[1]
+    ) => ReturnType<typeof postMessage>;
+  };
+  telegram.reply = async (threadId, messageId, postable) =>
+    (await sendTelegramPostable(threadId, postable, messageId)) as Awaited<
+      ReturnType<typeof postMessage>
+    >;
+}
 
 function getProvider(threadId: string): ChannelProvider | null {
   return providerForThreadId(threadId);

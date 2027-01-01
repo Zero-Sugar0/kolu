@@ -6,7 +6,7 @@ export function singleAsteriskEmphasis(markdown: string): string {
   return markdown.replace(/\*\*(?=\S)([^*\n]*?\S)\*\*/g, "*$1*");
 }
 
-// Telegram's adapter renders markdown itself (bold, italic, links, lists, code), so it gets
+// Telegram outbound is converted to HTML by the shared formatter, so it keeps
 // the markdown as written. Only iMessage needs the single-asterisk rewrite.
 export function markdownForChannel(
   provider: string | undefined,

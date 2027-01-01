@@ -10,6 +10,7 @@ import { matchConnectedToolkitSlugs } from "@/lib/apps-slug";
 import { COMPOSIO_TOOL_CALLS_PER_MONTH } from "@/lib/billing/allowances";
 import { entitledPlanFor } from "@/lib/billing/subscriptions";
 import { APPS_SESSION_FAILURE, appErrorResult } from "@/lib/composio/errors";
+import { stageComposioFiles } from "@/lib/composio/stage-files";
 import {
   attachWriteVerification,
   batchWriteNames,
@@ -47,15 +48,25 @@ async function meterAppCalls(userId: string, tools: ToolSet): Promise<ToolSet> {
           return { error: reserved.error };
         }
         try {
-          const result = await run(input, options);
-          if (name === "COMPOSIO_MULTI_EXECUTE_TOOL") {
-            const writes = batchWriteNames(input);
-            const writeName = writes.find((item) => item.length > 0);
-            return writeName
-              ? attachWriteVerification(writeName, result)
-              : result;
-          }
-          return attachWriteVerification(name, result);
+          const staged = await stageComposioFiles({
+            payload: input,
+            toolName: name,
+            userId,
+          });
+          const result = await run(staged.input as never, options);
+          const verified =
+            name === "COMPOSIO_MULTI_EXECUTE_TOOL"
+              ? (() => {
+                  const writes = batchWriteNames(staged.input);
+                  const writeName = writes.find((item) => item.length > 0);
+                  return writeName
+                    ? attachWriteVerification(writeName, result)
+                    : result;
+                })()
+              : attachWriteVerification(name, result);
+          return staged.fallbackNote
+            ? attachFallbackNote(verified, staged.fallbackNote)
+            : verified;
         } catch (error) {
           await releaseMonthlyUnit(reserved.id);
           return appErrorResult(error);
@@ -147,9 +158,15 @@ export async function executeAppTool(
     return { error: reserved.error };
   }
   try {
+    const staged = await stageComposioFiles({
+      payload: input,
+      toolName,
+      userId,
+    });
+    const stagedInput = staged.input;
     const result = appSessionExecuteForTests
-      ? await appSessionExecuteForTests(toolName, input, options)
-      : await executeLiveAppTool(userId, toolName, input, options);
+      ? await appSessionExecuteForTests(toolName, stagedInput, options)
+      : await executeLiveAppTool(userId, toolName, stagedInput, options);
     if (result.resultType === "failed") {
       return {
         error:
@@ -157,11 +174,21 @@ export async function executeAppTool(
           "The connected app reported that the action failed.",
       };
     }
-    return attachWriteVerification(toolName, result);
+    const verified = attachWriteVerification(toolName, result);
+    return staged.fallbackNote
+      ? attachFallbackNote(verified, staged.fallbackNote)
+      : verified;
   } catch (error) {
     await releaseMonthlyUnit(reserved.id);
     throw error;
   }
+}
+
+function attachFallbackNote(result: unknown, note: string): unknown {
+  if (result && typeof result === "object" && !Array.isArray(result)) {
+    return { ...(result as Record<string, unknown>), fileNote: note };
+  }
+  return { fileNote: note, result };
 }
 
 async function executeLiveAppTool(

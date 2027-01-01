@@ -26,22 +26,16 @@ import { createKnowledgeTools } from "@/lib/ai/tools/knowledge";
 import { createMeetingTools } from "@/lib/ai/tools/meetings";
 import { createMemoryFileTools } from "@/lib/ai/tools/memory-files";
 import { createMissionTools } from "@/lib/ai/tools/missions";
-import {
-  createSpreadsheetTool,
-  createWordDocumentTool,
-} from "@/lib/ai/tools/office-document";
 import { createActivityTools } from "@/lib/ai/tools/owner-activity";
 import { createContactTools } from "@/lib/ai/tools/owner-contacts";
 import { createLibraryTools } from "@/lib/ai/tools/owner-library";
 import { createOwnerNotifyTools } from "@/lib/ai/tools/owner-notify";
 import { createPageTools } from "@/lib/ai/tools/page";
-import { createPdfDocumentTool } from "@/lib/ai/tools/pdf-document";
 import { askQuestionnaireTool } from "@/lib/ai/tools/questionnaire";
 import { createReachTools } from "@/lib/ai/tools/reach";
 import { createReportTools } from "@/lib/ai/tools/report";
 import { requestSuggestions } from "@/lib/ai/tools/request-suggestions";
 import { createSandboxTools } from "@/lib/ai/tools/sandbox";
-import { createSendFileTool } from "@/lib/ai/tools/send-file";
 import { sheetSetCells } from "@/lib/ai/tools/sheet-cells";
 import {
   findSkillTool,
@@ -56,6 +50,7 @@ import { renderChart, renderDiagram } from "@/lib/ai/tools/visualizations";
 import { createVoiceCallTools } from "@/lib/ai/tools/voice-calls";
 import { createWebTools } from "@/lib/ai/tools/web";
 import { withStoredFileRefs } from "@/lib/files/body-files";
+import { createDocumentFileTools } from "@/lib/files/document-tools";
 import { forgeEnabled } from "@/lib/forge/sdk";
 import { createProactiveTools } from "@/lib/proactive/tools";
 import { reachEnabled } from "@/lib/reach/sdk";
@@ -100,11 +95,8 @@ export function buildChatTools({
 
   const tools: ToolSet = {
     createDocument: createDocument({ dataStream, modelId, session }),
-    createPdfDocument: createPdfDocumentTool({ dataStream, userId }),
-    createSpreadsheet: createSpreadsheetTool({ dataStream, userId }),
-    createWordDocument: createWordDocumentTool({ dataStream, userId }),
+    ...createDocumentFileTools({ dataStream, userId }),
     editDocument: editDocument({ dataStream, session }),
-    sendFile: createSendFileTool({ dataStream, userId }),
     sheetSetCells: sheetSetCells({ dataStream, session }),
     ...createKnowledgeTools(userId),
     ...createConversationTools(userId),

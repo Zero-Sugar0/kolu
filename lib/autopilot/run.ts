@@ -48,6 +48,7 @@ import { db } from "@/lib/db/queries";
 import { autopilot } from "@/lib/db/schema";
 import { checkSafety } from "@/lib/decisions/safety-guard";
 import { withRoutedSkill } from "@/lib/decisions/skill-router";
+import { createDocumentFileTools } from "@/lib/files/document-tools";
 import {
   describeRecentApprovalDecisions,
   listRecentDecidedApprovals,
@@ -148,6 +149,7 @@ export async function cycleTools(
     ...createReachTools(userId),
     ...createForgeTools({ userId }),
     ...externalAgentTools(userId),
+    ...createDocumentFileTools({ userId }),
     ...createAutopilotCycleTools(userId, autopilotId),
     ...skillTools,
   } as ToolSet;

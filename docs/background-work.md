@@ -2,7 +2,7 @@
 
 Work that runs when the owner is not in the chat. Most of it needs QStash.
 
-When `QSTASH_WORKER_BASE_URL` is set, QStash HTTP callbacks and Upstash Workflow missions go to that origin. Recipe ticks and event turns stay on the primary Vercel origin because they start Vercel Workflow. Incoming QStash signatures are checked against that public URL, not the localhost URL Next.js sees behind Railway's reverse proxy. See [deployment.md](deployment.md).
+When `QSTASH_WORKER_BASE_URL` is set, QStash HTTP callbacks and Upstash Workflow missions go to that origin. Redeploy that worker with the same commit as Vercel so mission Telegram notices use the HTML formatter. Recipe ticks and event turns stay on the primary Vercel origin because they start Vercel Workflow. Incoming QStash signatures are checked against that public URL, not the localhost URL Next.js sees behind Railway's reverse proxy. See [deployment.md](deployment.md).
 
 ## Recipes
 

@@ -29,6 +29,8 @@ https://YOUR_DOMAIN/api/webhooks/telegram
 
 The webhook is configured with `allowed_updates: ["message"]` and the secret token. Refresh channel status; it should show the webhook URL matching the expected URL and no recent delivery error.
 
+Outbound Telegram messages are formatted as HTML by [`lib/channels/telegram-html.ts`](../lib/channels/telegram-html.ts) and sent with the Bot API. Chat SDK still receives the webhook. See [telegram-formatting.md](telegram-formatting.md). If missions run on the Railway worker, redeploy that worker with the same commit.
+
 Then open a private chat with the bot, press **Start**, and send the generated command exactly as shown, for example `/link A1B2C3D4E5F6`. Telegram delivers `/start` and `/link` as bot commands, including the deep-link form `/start CODE`. Yed answers those commands in a private chat with the same pairing or linking reply as a plain `Hi`. In a group, slash commands from people who are not already linked stay ignored.
 
 ## Slack

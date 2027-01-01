@@ -146,6 +146,9 @@ const DRAFT = new Set([
   "writeMemoryFile",
   // Attaches a file to the owner's own chat reply. It is not a send to a third party.
   "sendFile",
+  "createPdfDocument",
+  "createWordDocument",
+  "createSpreadsheet",
 ]);
 
 // Removing the owner's own records always waits for the owner.
