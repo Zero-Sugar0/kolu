@@ -63,12 +63,11 @@ async function handler(): Promise<Response> {
         ran += 1;
       }
     } catch (error) {
-      const message = error instanceof Error ? error.message : "unknown error";
-      console.error("[autopilot] cycle failed", item.id, message);
+      console.error("[autopilot] cycle failed", item.id, error);
       await alertOwnerFailure({
         critical: true,
         source: "autopilot",
-        text: `Autopilot cycle failed: ${message.slice(0, 240)}`,
+        text: "Autopilot cycle failed.",
         userId: item.userId,
       }).catch(() => undefined);
     }

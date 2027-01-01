@@ -50,8 +50,8 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      # Report-only: remaining high/critical findings are transitive (Daytona
-      # tar, workflow CLI tooling) and do not have a safe drop-in upgrade.
+      # Report-only: Daytona still depends on tar 7. tar 8 is a breaking API,
+      # so the remaining high findings cannot take a safe drop-in override.
       - run: pnpm audit --audit-level=high
         continue-on-error: true
       - run: pnpm exec tsx lib/db/migrate.ts

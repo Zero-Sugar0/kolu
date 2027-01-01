@@ -5,6 +5,7 @@ import { DEFAULT_MEMORY_FILES } from "@/lib/business/memory-defaults";
 import { applyMemoryFileEdit } from "@/lib/business/memory-edit";
 import { db } from "@/lib/db/queries";
 import { type AgentMemoryFile, agentMemoryFile } from "@/lib/db/schema";
+import { PublicError } from "@/lib/public-error";
 
 // Named memory files the agent keeps across chats (instructions, profile,
 // project notes). Every function filters on userId, like the rest of the
@@ -19,7 +20,7 @@ const NAME_PATTERN = /^[a-z0-9][a-z0-9_-]{0,63}$/;
 export function normalizeFileName(raw: string): string {
   const name = raw.trim().toLowerCase().replace(/\.md$/, "");
   if (!NAME_PATTERN.test(name)) {
-    throw new Error(
+    throw new PublicError(
       "File names use lowercase letters, numbers, dashes and underscores, up to 64 characters (for example: instructions, profile, acme-project)."
     );
   }
@@ -94,7 +95,7 @@ export async function writeMemoryFile({
       .from(agentMemoryFile)
       .where(eq(agentMemoryFile.userId, userId));
     if ((count[0]?.value ?? 0) >= MAX_FILES_PER_USER) {
-      throw new Error(
+      throw new PublicError(
         `You can keep at most ${MAX_FILES_PER_USER} memory files. Delete one first.`
       );
     }
@@ -105,7 +106,7 @@ export async function writeMemoryFile({
       ? `${existing.content}\n${content}`.trim()
       : content;
   if (nextContent.length > MAX_FILE_CHARS) {
-    throw new Error(
+    throw new PublicError(
       `This file would be ${nextContent.length} characters. The limit is ${MAX_FILE_CHARS}. Shorten it or split it into another file.`
     );
   }
@@ -156,7 +157,7 @@ export async function createMemoryFile({
 }): Promise<AgentMemoryFile> {
   const name = normalizeFileName(rawName);
   if (content.length > MAX_FILE_CHARS) {
-    throw new Error(
+    throw new PublicError(
       `This file would be ${content.length} characters. The limit is ${MAX_FILE_CHARS}. Shorten it or split it into another file.`
     );
   }
@@ -168,7 +169,7 @@ export async function createMemoryFile({
     .from(agentMemoryFile)
     .where(eq(agentMemoryFile.userId, userId));
   if ((count[0]?.value ?? 0) >= MAX_FILES_PER_USER) {
-    throw new Error(
+    throw new PublicError(
       `You can keep at most ${MAX_FILES_PER_USER} memory files. Delete one first.`
     );
   }
@@ -210,7 +211,9 @@ export async function editMemoryFile({
 }): Promise<AgentMemoryFile> {
   const existing = await getMemoryFile(userId, rawName);
   if (!existing) {
-    throw new Error(`No memory file named "${normalizeFileName(rawName)}".`);
+    throw new PublicError(
+      `No memory file named "${normalizeFileName(rawName)}".`
+    );
   }
   const nextContent = applyMemoryFileEdit({
     content: existing.content,
@@ -239,7 +242,7 @@ export async function deleteMemoryFile(
 ) {
   const name = normalizeFileName(rawName);
   if (options?.protectDefaults && isDefaultMemoryFile(name)) {
-    throw new Error(
+    throw new PublicError(
       `The ${name} file is a default memory file. Clear its content instead of deleting it.`
     );
   }

@@ -1,3 +1,5 @@
+import { PublicError } from "@/lib/public-error";
+
 // Parse and validate an optional Recall join_at timestamp. Pure, so bot
 // creation and the Meetings UI can share the same rules.
 
@@ -35,10 +37,10 @@ export function resolveJoinAt(
   }
   const parsed = parseJoinAt(value);
   if (!parsed) {
-    throw new Error("joinAt must be an ISO-8601 timestamp.");
+    throw new PublicError("joinAt must be an ISO-8601 timestamp.");
   }
   if (parsed.getTime() < now.getTime() - 60_000) {
-    throw new Error("joinAt cannot be in the past.");
+    throw new PublicError("joinAt cannot be in the past.");
   }
   const scheduled = parsed.getTime() - now.getTime() > 60_000;
   return {

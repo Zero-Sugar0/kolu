@@ -17,7 +17,12 @@ import {
 const MAX_TITLE = 200;
 const MAX_NOTES = 2000;
 
-export class CalendarError extends Error {}
+export class CalendarError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "CalendarError";
+  }
+}
 
 function formatWhen(date: Date, timeZone: string) {
   return new Intl.DateTimeFormat("en-GB", {

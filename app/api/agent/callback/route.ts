@@ -232,9 +232,11 @@ async function handler(request: Request) {
       await finishTimer(timer.id, { result, status: "done" });
       return Response.json({ ok: true, result });
     } catch (error) {
-      const message =
-        error instanceof Error ? error.message : "The follow-up check failed.";
-      return failTimer(claimed, message, false);
+      console.error("[agent-callback] follow-up failed", {
+        error,
+        timerId: claimed.id,
+      });
+      return failTimer(claimed, "The follow-up check failed.", false);
     }
   }
 
@@ -258,13 +260,11 @@ async function handler(request: Request) {
       }
       return Response.json({ outcome });
     } catch (error) {
-      const message =
-        error instanceof Error ? error.message : "The call failed.";
       console.error("[agent-callback] scheduled call failed", {
         error,
         timerId: timer.id,
       });
-      return failTimer(claimed, message, false);
+      return failTimer(claimed, "The call failed.", false);
     }
   }
 
@@ -317,13 +317,11 @@ async function handler(request: Request) {
     }
     return Response.json({ ok: true });
   } catch (error) {
-    const message =
-      error instanceof Error ? error.message : "The check failed unexpectedly.";
     console.error("[agent-callback] timer failed", {
       error,
       timerId: claimed.id,
     });
-    return failTimer(claimed, message, isRecurring);
+    return failTimer(claimed, "The check failed unexpectedly.", isRecurring);
   }
 }
 

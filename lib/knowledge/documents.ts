@@ -8,7 +8,12 @@ const EXTRACT_TIMEOUT_MS = 20_000;
 
 export type UploadKind = "txt" | "md" | "pdf";
 
-export class UploadError extends Error {}
+export class UploadError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "UploadError";
+  }
+}
 
 export function uploadKindFor(fileName: string): UploadKind | null {
   const dot = fileName.lastIndexOf(".");

@@ -25,13 +25,13 @@ export async function GET(request: Request) {
     return Response.json({ numbers, quote });
   } catch (error) {
     console.error("[voice] number search failed", describeVoiceError(error));
-    // Twilio rejects a request with a 400 and a readable reason. Show the reason;
-    // keep everything else generic. A 404 usually means that country or number
-    // type is not available on this Twilio account.
+    // Twilio 400s are request problems. Keep the reply generic so provider
+    // internals stay in the server log. A 404 usually means that country or
+    // number type is not available on this Twilio account.
     if (error instanceof TwilioError && error.status === 400) {
       return Response.json(
         {
-          error: `Twilio could not search those numbers: ${error.message}.`,
+          error: "Twilio could not search those numbers.",
         },
         { status: 400 }
       );

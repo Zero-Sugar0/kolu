@@ -8,6 +8,7 @@ import {
   type RecipeRun,
   recipeRun,
 } from "@/lib/db/schema";
+import { PublicError } from "@/lib/public-error";
 import { RECIPE_LEASE_MS } from "@/lib/recipes/lease";
 import { isScheduleKind, nextRecipeRunAt } from "@/lib/recipes/next-run";
 
@@ -26,7 +27,7 @@ export async function installRecipe(input: {
   const { RECIPES } = await import("@/lib/recipes/catalog");
   const recipe = RECIPES.find((item) => item.id === input.recipeId);
   if (!recipe) {
-    throw new Error("No recipe has that id.");
+    throw new PublicError("No recipe has that id.");
   }
   const scheduleKind =
     input.scheduleKind && isScheduleKind(input.scheduleKind)

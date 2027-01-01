@@ -1,3 +1,5 @@
+import { PublicError } from "@/lib/public-error";
+
 // Rules for knowledge entries. Pure, so they can be tested without a database.
 
 export const KNOWLEDGE_TITLE_MAX = 160;
@@ -24,18 +26,18 @@ export function validateKnowledge(input: KnowledgeInput) {
   const title = input.title.trim();
   const content = input.content.trim();
   if (!title) {
-    throw new Error("A knowledge entry needs a title.");
+    throw new PublicError("A knowledge entry needs a title.");
   }
   if (title.length > KNOWLEDGE_TITLE_MAX) {
-    throw new Error(
+    throw new PublicError(
       `The title is longer than ${KNOWLEDGE_TITLE_MAX} characters.`
     );
   }
   if (!content) {
-    throw new Error("A knowledge entry needs content.");
+    throw new PublicError("A knowledge entry needs content.");
   }
   if (content.length > KNOWLEDGE_CONTENT_MAX) {
-    throw new Error(
+    throw new PublicError(
       `The content is longer than ${KNOWLEDGE_CONTENT_MAX} characters.`
     );
   }

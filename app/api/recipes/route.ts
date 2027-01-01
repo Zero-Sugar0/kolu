@@ -8,6 +8,7 @@ import {
   installRecipe,
   listInstalledRecipes,
 } from "@/lib/recipes/engine-store";
+import { clientSafeErrorResponse } from "@/lib/security/client-error";
 
 const installSchema = z.object({
   approvalPolicy: z
@@ -63,9 +64,10 @@ export async function POST(request: Request) {
     });
     return Response.json({ installed }, { status: 201 });
   } catch (error) {
-    return Response.json(
-      { error: error instanceof Error ? error.message : "install failed" },
-      { status: 400 }
+    return clientSafeErrorResponse(
+      error,
+      "The recipe could not be installed.",
+      "recipes"
     );
   }
 }

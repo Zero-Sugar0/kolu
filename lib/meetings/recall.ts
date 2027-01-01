@@ -55,6 +55,7 @@ import {
   resolveTranscriptSpeaker,
   storedTranscriptLines,
 } from "@/lib/meetings/transcript-format";
+import { PublicError } from "@/lib/public-error";
 import { recordMeetingUsage } from "@/lib/usage/usage";
 import {
   callToolDefinitions,
@@ -293,18 +294,18 @@ export async function createMeeting(
   options: CreateMeetingOptions
 ) {
   if (!validMeetingUrl(options.meetingUrl)) {
-    throw new Error(
+    throw new PublicError(
       "Enter a supported HTTPS Zoom, Google Meet, Teams, Webex, or GoTo Meeting link."
     );
   }
   // A model saved before the list changed falls back to the current default, not an error.
   if (!isMeetingVoice(options.voiceModel)) {
-    throw new Error("Choose a supported Deepgram voice.");
+    throw new PublicError("Choose a supported Deepgram voice.");
   }
   const { meetingOverageCapBlock } = await import("@/lib/billing/overage-gate");
   const capBlock = await meetingOverageCapBlock(userId);
   if (capBlock) {
-    throw new Error(capBlock);
+    throw new PublicError(capBlock);
   }
   const join = resolveJoinAt(options.joinAt);
   const purpose = normalizeMeetingPurpose(options.purpose);
@@ -511,7 +512,7 @@ export async function leaveMeeting(userId: string, id: string) {
     // status so the problem can be seen.
     const current = await recallBotStatus(item.botId);
     if (!current || !RECALL_ENDED_CODES.includes(current)) {
-      throw new Error(
+      throw new PublicError(
         `Yed could not leave: Recall reports the bot as "${current ?? "unknown"}".`,
         { cause: error }
       );
@@ -923,12 +924,12 @@ export async function sendMeetingMessage(
     .where(and(eq(meeting.id, id), eq(meeting.userId, userId)))
     .limit(1);
   if (!item) {
-    throw new Error("Meeting not found.");
+    throw new PublicError("Meeting not found.");
   }
   if (
     ["done", "fatal", "call_ended", "left", "scheduled"].includes(item.status)
   ) {
-    throw new Error("Meeting has ended.");
+    throw new PublicError("Meeting has ended.");
   }
   await recall(`/bot/${encodeURIComponent(item.botId)}/send_chat_message/`, {
     body: JSON.stringify({

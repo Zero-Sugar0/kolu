@@ -41,10 +41,10 @@ async function readView(callId: string, userId: string): Promise<TaskView> {
       },
       state: "error",
     };
-  } catch (error) {
+  } catch {
     return {
       error: {
-        message: error instanceof Error ? error.message : "poll failed",
+        message: "poll failed",
         retryable: true,
       },
       state: "error",

@@ -71,5 +71,6 @@ async function createProductCheckout(input: {
 export class BillingNotConfiguredError extends Error {
   constructor() {
     super("Billing is not configured yet.");
+    this.name = "BillingNotConfiguredError";
   }
 }
