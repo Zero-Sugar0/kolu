@@ -110,7 +110,7 @@ function nativeTools(call: VoiceCall, zone: string): ToolSet {
 
     mark_do_not_call: tool({
       description:
-        "Record that this number must never be called again. Use it as soon as the caller asks you to stop calling.",
+        "Record that this number must never be called again. Use it only after the caller clearly asks you to stop calling, or after they say yes when you ask whether they want you to stop calling.",
       execute: async () => {
         if (!counterparty) {
           return { reason: "There is no number on this call.", saved: false };

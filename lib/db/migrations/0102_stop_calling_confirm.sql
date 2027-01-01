@@ -1,0 +1,1 @@
+ALTER TABLE "VoiceCall" ADD COLUMN "stopCallingConfirmPending" boolean DEFAULT false NOT NULL;

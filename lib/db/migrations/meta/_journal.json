@@ -715,6 +715,13 @@
       "when": 1798778594344,
       "tag": "0101_contact_verified_department_run",
       "breakpoints": true
+    },
+    {
+      "idx": 102,
+      "version": "7",
+      "when": 1798779369433,
+      "tag": "0102_stop_calling_confirm",
+      "breakpoints": true
     }
   ]
 }

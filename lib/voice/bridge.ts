@@ -271,9 +271,9 @@ export async function runAgentTool(input: {
 export async function saveTurns(
   callId: string,
   turns: unknown
-): Promise<number> {
+): Promise<{ ask: string | null; saved: number }> {
   if (!Array.isArray(turns)) {
-    return 0;
+    return { ask: null, saved: 0 };
   }
   const clean = turns.slice(0, MAX_TURNS_PER_BATCH).flatMap((turn) => {
     const record = (turn ?? {}) as Record<string, unknown>;
@@ -296,9 +296,10 @@ export async function saveTurns(
     const { handleStopCalling } = await import(
       "@/lib/voice/stop-calling-handle"
     );
-    await handleStopCalling({ callId, turns: clean });
+    const result = await handleStopCalling({ callId, turns: clean });
+    return { ask: result.ask, saved: clean.length };
   }
-  return clean.length;
+  return { ask: null, saved: clean.length };
 }
 
 export async function endCall(input: {

@@ -99,14 +99,18 @@ Call minutes are billed after the connected duration is claimed. The claim still
   which is served with no session. `HOLD_MUSIC_URL` can replace the bundled
   track with another https URL.
 - Do-not-call numbers: `/api/voice/do-not-call`. When a live transcript turn
-  from the caller is a clear request to stop calling, Jev confirms that intent,
-  or the agent calls `mark_do_not_call`, Yed adds the number to the do-not-call
-  list, marks the contact do-not-contact, hangs up through the Twilio API,
-  stops future calls, chasers, and outreach, and notifies the owner. An unclear
-  phrase does not hang up. The separately deployed bridge must keep posting
-  turns to `/api/voice/bridge/turns` and must treat a Twilio `completed` hangup
-  as the end of the media session. If the bridge already ends the call when the
-  agent calls `end_call`, no extra bridge hangup API is required.
+  from the caller is a clear request to stop calling, or the agent calls
+  `mark_do_not_call` after the caller confirms, Yed adds the number to the
+  do-not-call list, marks the contact do-not-contact, hangs up through the
+  Twilio API, stops future calls, chasers, and outreach, and notifies the
+  owner. "Stop calling me names" is not a stop. An unclear phrase does not
+  hang up. The turns response then includes `confirmStopCalling: true` and
+  `ask: "Just to check, would you like us to stop calling you?"`. The bridge
+  must have the agent ask that question, and Yed hangs up only if the next
+  caller turn is yes. The separately deployed bridge must keep posting turns
+  to `/api/voice/bridge/turns` and must treat a Twilio `completed` hangup as
+  the end of the media session. If the bridge already ends the call when the
+  agent calls `end_call`, no extra hangup API is required.
 
 ## Billing and usage
 

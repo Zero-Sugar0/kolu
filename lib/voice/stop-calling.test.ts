@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
   isStopCallingRequest,
+  pendingStopCallingAnswer,
+  STOP_CALLING_CONFIRM_QUESTION,
   stopCallingIntent,
   turnsAskToStopCalling,
 } from "./stop-calling";
@@ -11,6 +13,10 @@ describe("stop-calling detection", () => {
     assert.equal(isStopCallingRequest("Please stop calling me."), true);
     assert.equal(isStopCallingRequest("Do not contact me again."), true);
     assert.equal(isStopCallingRequest("Take me off your list."), true);
+    assert.equal(isStopCallingRequest("Don't ever call me again."), true);
+    assert.equal(isStopCallingRequest("Quit calling me."), true);
+    assert.equal(isStopCallingRequest("Never call me again."), true);
+    assert.equal(isStopCallingRequest("Stop phoning me."), true);
   });
 
   it("ignores ordinary call talk and the reported false positives", () => {
@@ -18,6 +24,8 @@ describe("stop-calling detection", () => {
     assert.equal(isStopCallingRequest("Thanks, goodbye."), false);
     assert.equal(stopCallingIntent("Don't call me until Friday."), "none");
     assert.equal(stopCallingIntent("Don't call it a problem."), "none");
+    assert.equal(stopCallingIntent("Stop calling me names."), "none");
+    assert.equal(stopCallingIntent("Don't call me names."), "none");
     assert.equal(
       stopCallingIntent("Please remove me from the Tuesday meeting."),
       "none"
@@ -37,6 +45,13 @@ describe("stop-calling detection", () => {
   it("asks for confirmation when the phrase is unclear", () => {
     assert.equal(stopCallingIntent("Please remove me."), "confirm");
     assert.equal(isStopCallingRequest("Please remove me."), false);
+    assert.match(STOP_CALLING_CONFIRM_QUESTION, /stop calling you/);
+  });
+
+  it("acts on a yes only after the confirmation question", () => {
+    assert.equal(pendingStopCallingAnswer("Yes."), "stop");
+    assert.equal(pendingStopCallingAnswer("No."), "no");
+    assert.equal(pendingStopCallingAnswer("Can you call tomorrow?"), "wait");
   });
 
   it("only treats the caller's own words as the request", () => {

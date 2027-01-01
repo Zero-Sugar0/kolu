@@ -1518,6 +1518,10 @@ export const voiceCall = pgTable(
     })
       .notNull()
       .default("queued"),
+    // Set when an unclear stop-calling phrase needs a yes on the next turn.
+    stopCallingConfirmPending: boolean("stopCallingConfirmPending")
+      .notNull()
+      .default(false),
     toNumber: varchar("toNumber", { length: 20 }).notNull(),
     transcript: json("transcript").$type<VoiceTurn[]>().notNull().default([]),
     twilioSid: varchar("twilioSid", { length: 64 }).unique(),

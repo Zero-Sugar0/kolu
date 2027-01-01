@@ -2,7 +2,12 @@ import "server-only";
 
 import { and, eq } from "drizzle-orm";
 import { db } from "@/lib/db/queries";
-import { autopilotLead, contact, contactIdentifier } from "@/lib/db/schema";
+import {
+  autopilotLead,
+  contact,
+  contactIdentifier,
+  voiceCall,
+} from "@/lib/db/schema";
 import { decide, predicateProbability } from "@/lib/decisions/client";
 import { isDecisionsEnabled } from "@/lib/decisions/config";
 import {
@@ -12,6 +17,9 @@ import {
 import { decryptSecret } from "@/lib/voice/crypto";
 import { notifyOwner } from "@/lib/voice/notify";
 import {
+  latestUserText,
+  pendingStopCallingAnswer,
+  STOP_CALLING_CONFIRM_QUESTION,
   type StopCallingIntent,
   turnsStopCallingIntent,
 } from "@/lib/voice/stop-calling";
@@ -30,6 +38,9 @@ export async function confirmStopCallingIntent(
   text: string,
   intent: StopCallingIntent
 ): Promise<StopCallingIntent> {
+  // A clear none stays none. Jev may confirm an unclear phrase, and it may
+  // reject a phrase the detector called a stop, but it cannot create a stop
+  // from a phrase the detector already rejected.
   if (intent === "none") {
     return "none";
   }
@@ -143,25 +154,48 @@ export async function hangUpCall(callId: string): Promise<void> {
   }
 }
 
+export type StopCallingHandleResult = {
+  ask: string | null;
+  stopped: boolean;
+};
+
+async function setConfirmPending(callId: string, pending: boolean) {
+  await db
+    .update(voiceCall)
+    .set({ stopCallingConfirmPending: pending })
+    .where(eq(voiceCall.id, callId));
+}
+
 export async function handleStopCalling(input: {
   callId: string;
   turns?: { role?: unknown; text?: unknown }[];
-}): Promise<boolean> {
-  if (input.turns) {
-    const phrase = turnsStopCallingIntent(input.turns);
-    const spoken = input.turns
-      .flatMap((turn) =>
-        turn.role === "user" && typeof turn.text === "string" ? [turn.text] : []
-      )
-      .join("\n");
-    const intent = await confirmStopCallingIntent(spoken, phrase);
-    if (intent !== "stop") {
-      return false;
-    }
-  }
+}): Promise<StopCallingHandleResult> {
   const call = await getCallById(input.callId);
   if (!call) {
-    return false;
+    return { ask: null, stopped: false };
+  }
+  if (input.turns) {
+    const spoken = latestUserText(input.turns);
+    if (call.stopCallingConfirmPending) {
+      if (!spoken) {
+        return { ask: STOP_CALLING_CONFIRM_QUESTION, stopped: false };
+      }
+      const answer = pendingStopCallingAnswer(spoken);
+      await setConfirmPending(call.id, false);
+      if (answer !== "stop") {
+        return { ask: null, stopped: false };
+      }
+    } else {
+      const phrase = turnsStopCallingIntent(input.turns);
+      const intent = await confirmStopCallingIntent(spoken, phrase);
+      if (intent === "confirm") {
+        await setConfirmPending(call.id, true);
+        return { ask: STOP_CALLING_CONFIRM_QUESTION, stopped: false };
+      }
+      if (intent !== "stop") {
+        return { ask: null, stopped: false };
+      }
+    }
   }
   const phone = call.direction === "inbound" ? call.fromNumber : call.toNumber;
   const already = phone ? await isDoNotCall(call.userId, phone) : false;
@@ -178,5 +212,5 @@ export async function handleStopCalling(input: {
         : "A caller asked us to stop contacting them. The call was ended."
     );
   }
-  return true;
+  return { ask: null, stopped: true };
 }

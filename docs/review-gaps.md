@@ -39,9 +39,11 @@ Durable chat still validates `delegate` in `runChatToolStep`, then checkpoints t
 
 ### Stop-calling
 
-When a live transcript turn is a clear stop-calling request, Jev confirms the intent, or the agent calls `mark_do_not_call`, Yed adds the number to the do-not-call list, marks the matching contact `doNotContact`, marks a lead whose profile stores that exact E.164 phone, hangs up through the Twilio API, and notifies the owner once. An unclear phrase does not hang up; the agent asks the caller to confirm. Future calls, follow-ups, chasers, and recap sends skip a contact with `doNotContact`.
+A clear stop-calling request is about contacting the person: stop calling, quit calling, stop phoning, never call me again, or do not contact me. A phrase with another object, such as "Stop calling me names" or "Don't call me names", is not a stop. Jev may confirm an unclear phrase, and it may reject a phrase the detector called a stop. Jev never turns a clear none into a stop.
 
-The voice bridge is a separate deploy. It should keep posting transcript turns to `/api/voice/bridge/turns` and should end the media session after Yed hangs up through Twilio. If the bridge already ends the call when the agent calls `end_call`, no extra hangup API is required. The bridge must not ignore a hangup that Twilio reports as completed.
+When the phrase is unclear, Yed does not hang up. It sets `VoiceCall.stopCallingConfirmPending` and the turns response includes `confirmStopCalling: true` and `ask: "Just to check, would you like us to stop calling you?"`. The bridge must have the agent ask that question. Only a yes on the next caller turn hangs up, adds the number to the do-not-call list, marks the matching contact `doNotContact`, marks a lead whose profile stores that exact E.164 phone, and notifies the owner once. `mark_do_not_call` still ends the call after the caller has confirmed. Future calls, follow-ups, chasers, and recap sends skip a contact with `doNotContact`.
+
+The voice bridge is a separate deploy. It should keep posting transcript turns to `/api/voice/bridge/turns`, speak the `ask` line when `confirmStopCalling` is true, and end the media session after Yed hangs up through Twilio. If the bridge already ends the call when the agent calls `end_call`, no extra hangup API is required. The bridge must not ignore a hangup that Twilio reports as completed. If the bridge ignores `ask`, the call prompt still tells the agent to ask that question, and Yed still waits for a yes before hanging up.
 
 ## How it works
 
@@ -69,6 +71,6 @@ Reads still run automatically. Sends and bookings still follow `User.approvalMod
 
 ## Deploy
 
-1. Apply migration `0101` after `0100`.
+1. Apply migrations `0101` and `0102` after `0100`.
 2. Redeploy the app. No new environment variables.
 3. Redeploy the voice bridge only if it does not already post turns and honor a completed Twilio call. See [voice-calls.md](voice-calls.md).
