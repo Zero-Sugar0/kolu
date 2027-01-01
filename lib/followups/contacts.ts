@@ -226,8 +226,10 @@ async function attachVerifiedEmail(input: {
       name: input.name ?? current.name,
       source: input.source,
       updatedAt: new Date(),
-      verified: isTrustedContactSource(input.source),
-      verifiedAt: isTrustedContactSource(input.source) ? new Date() : null,
+      verified: isTrustedContactSource(input.source) ? true : current.verified,
+      verifiedAt: isTrustedContactSource(input.source)
+        ? new Date()
+        : current.verifiedAt,
     })
     .where(eq(contact.id, targetId))
     .returning();
@@ -540,7 +542,7 @@ export async function resolveInteractionContacts(
         source: "call_number",
         userId,
       });
-      let person = await attachLeadEmailIfKnown({
+      const person = await attachLeadEmailIfKnown({
         contact: saved,
         followupKey: key,
         phone,
@@ -715,7 +717,9 @@ export function resolveVerifiedRecipient(
 ): ResolvedContact | null {
   const verified = contacts.filter(
     (item) =>
-      item.verified && (item.emails.length > 0 || item.phones.length > 0)
+      item.verified &&
+      !item.doNotContact &&
+      (item.emails.length > 0 || item.phones.length > 0)
   );
   if (!contactValue?.trim()) {
     return verified.length === 1 ? (verified[0] ?? null) : null;

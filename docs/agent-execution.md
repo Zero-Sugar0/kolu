@@ -36,7 +36,7 @@ Durable chat is on unless `DURABLE_CHAT=0`.
 - CI runs the golden conversation checks, channel tests, agent-context tests, and a thin Playwright chat path. The chat path waits until the composer has hydrated and focused before it types. Stacked `cursor/**` pull requests run the same CI job.
 - One chat runs one turn at a time. A second POST while a turn is in flight gets HTTP 409. The claim clears when the reply is saved, or after ten minutes if a run dies.
 
-Durable chat runs department (`delegate`) work as a checkpointed `DepartmentRun`. Each workflow step advances one department model step and saves the messages, so a long task can resume without repeating a finished external action. Title and some status updates are not resent on reconnect.
+Durable chat validates `delegate` in the normal tool step, then runs department work as a checkpointed `DepartmentRun`. Each workflow step advances at most three department model steps and saves the earlier messages plus the new response messages, so a long task can resume without repeating a finished external action. Title and some status updates are not resent on reconnect.
 
 ### Inline chat
 

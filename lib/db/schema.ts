@@ -732,9 +732,6 @@ export type MeetingParticipant = {
   pendingSpokenEmail?: string | null;
   preferredEmail?: string | null;
   present: boolean;
-  // Present when Recall or the participant supplies an address. A name alone
-  // is never turned into an email.
-  email?: string;
   screenshareOn?: boolean;
   speaking?: boolean;
   webcamOn?: boolean;

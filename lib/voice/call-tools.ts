@@ -15,7 +15,7 @@ import type { VoiceCall } from "@/lib/db/schema";
 import { isDecisionsEnabled } from "@/lib/decisions/config";
 import { unifiedApprovalDecision } from "@/lib/decisions/unified";
 import { createApproval } from "@/lib/missions/store";
-import { classifyBackgroundTool } from "@/lib/policy/classify";
+import { classifyBackgroundToolAsync } from "@/lib/policy/classify";
 import { actionIdempotencyKey } from "@/lib/policy/hash";
 import { withSkillGate } from "@/lib/skills/gate";
 import { scheduleTimer } from "@/lib/timers/service";
@@ -261,7 +261,7 @@ async function callTools(call: VoiceCall): Promise<ToolSet> {
       ...original,
       execute: async (input: unknown, options: unknown) => {
         if (isDecisionsEnabled()) {
-          const action = classifyBackgroundTool(name, input);
+          const action = await classifyBackgroundToolAsync(name, input);
           const decision = await unifiedApprovalDecision({
             action,
             name,

@@ -248,17 +248,24 @@ function wrapDepartmentLedger(
       ...original,
       execute: async (input: unknown, options: unknown) => {
         const { runToolOnce } = await import("@/lib/workflows/tool-ledger");
-        const toolCallId =
-          options &&
-          typeof options === "object" &&
-          "toolCallId" in options &&
-          typeof (options as { toolCallId?: unknown }).toolCallId === "string"
-            ? (options as { toolCallId: string }).toolCallId
-            : `${step}:${name}`;
+        const { departmentLedgerKey } = await import(
+          "@/lib/workflows/department-ledger-key"
+        );
+        const { classifyBackgroundToolAsync } = await import(
+          "@/lib/policy/classify"
+        );
+        const action = await classifyBackgroundToolAsync(name, input);
+        const ledgerId = departmentLedgerKey({
+          chunk: step,
+          runId: prefix,
+          toolInput: input,
+          toolName: name,
+        });
         return runToolOnce(
           name,
           async () => original.execute?.(input, options),
-          `${prefix}:${step}:${toolCallId}`
+          ledgerId,
+          { record: action !== "research" }
         );
       },
     } as ToolSet[string];
@@ -364,5 +371,10 @@ export async function createAgent(
   if (spec.manager) {
     return await createManagerAgent(deps, spec, maxSteps ?? spec.maxSteps);
   }
-  return await createSpecialistAgent(spec, deps, maxSteps ?? spec.maxSteps);
+  return await createSpecialistAgent(
+    spec,
+    deps,
+    spec.instructions,
+    maxSteps ?? spec.maxSteps
+  );
 }

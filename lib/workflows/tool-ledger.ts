@@ -19,9 +19,11 @@ const UNKNOWN_OUTCOME =
 export async function runToolOnce(
   toolName: string,
   execute: () => Promise<unknown>,
-  ledgerId?: string
+  ledgerId?: string,
+  options?: { record?: boolean }
 ): Promise<unknown> {
-  if (isReadOnlyTool(toolName)) {
+  const record = options?.record ?? !isReadOnlyTool(toolName);
+  if (!record) {
     return await execute();
   }
 

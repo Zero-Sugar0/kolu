@@ -72,23 +72,38 @@ function nameLooksReadOnly(slug: string) {
 // missing and the name is a conservative read. A mutating action with a
 // misleading name is refused once hints are loaded. Unknown actions stay
 // refused when hints are present and do not say read-only.
-export function isReadOnlyAppTool(slug: string) {
-  const hints = cachedToolHints(slug);
-  if (hints) {
-    return hintsSayReadOnly(hints);
+function readOnlyFromHints(
+  slug: string,
+  hints: ReturnType<typeof cachedToolHints>
+) {
+  if (!hints) {
+    return nameLooksReadOnly(slug);
+  }
+  if (hints.destructiveHint) {
+    return false;
+  }
+  if (hintsSayReadOnly(hints)) {
+    return true;
+  }
+  // Metadata can omit readOnlyHint. A write method still refuses the action.
+  // Otherwise a clear read name is enough, so ordinary reads stay approval-free.
+  if (
+    hints.httpMethod &&
+    hints.httpMethod !== "GET" &&
+    hints.httpMethod !== "HEAD"
+  ) {
+    return false;
   }
   return nameLooksReadOnly(slug);
 }
 
+export function isReadOnlyAppTool(slug: string) {
+  return readOnlyFromHints(slug, cachedToolHints(slug));
+}
+
 export async function isReadOnlyAppToolAsync(slug: string) {
   await prefetchToolHints([slug]);
-  const hints = cachedToolHints(slug);
-  if (hints) {
-    return hintsSayReadOnly(hints);
-  }
-  // Metadata could not be loaded. Keep the name fallback so a known read still
-  // runs, and refuse anything the name does not clearly mark as a read.
-  return nameLooksReadOnly(slug);
+  return readOnlyFromHints(slug, cachedToolHints(slug));
 }
 
 // The app tool slugs in a multi-execute call, or null if the input does not

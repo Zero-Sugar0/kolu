@@ -3,13 +3,19 @@
 
 import type { ContactSource } from "@/lib/db/schema";
 
+// A Recall email and a Jev or fuzzy name match stay suggestions. An owner-
+// confirmed name mapping is trusted because the owner already checked it.
 export const TRUSTED_CONTACT_SOURCES = [
   "call_number",
   "calendar_attendee",
   "existing_lead",
   "owner_confirmed",
-  "recall_participant",
   "participant_stated",
+  "name_mapping",
+] as const satisfies readonly ContactSource[];
+
+export const UNTRUSTED_CONTACT_SOURCES = [
+  "recall_email",
 ] as const satisfies readonly ContactSource[];
 
 const TRUSTED = new Set<string>(TRUSTED_CONTACT_SOURCES);

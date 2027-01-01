@@ -293,4 +293,4 @@ Ranked by how much each one limits running a whole business.
 7. **One approval mode for everything**. An owner cannot set Always ask for payments and Approve for me for routine replies at the same time.
 8. **No weekly stale task and plan sweep**. Offered earlier, not built. Old open tasks rely on the daily check noticing them.
 9. **Industry recipe coverage**. There is no HVAC or home-services category; construction, cleaning and service recipes have to be adapted.
-10. **Read-only app classifier**. Research now prefers Composio tool hints such as `readOnlyHint` and `destructiveHint`, and treats an unknown action as a write when metadata is present. See [tools-and-composio.md](tools-and-composio.md).
+10. **Read-only app classifier**. Research prefers Composio tool hints such as `readOnlyHint` and `destructiveHint`. A missing `readOnlyHint` does not refuse a clear read. `destructiveHint` maps to a deletion. See [tools-and-composio.md](tools-and-composio.md).

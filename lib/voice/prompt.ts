@@ -53,6 +53,7 @@ export const TOOLS_GUIDE = [
   "Never say that an app is not connected or not set up. Say you do not have access to it here.",
   "If someone is busy and asks you to call back at a time, schedule the call yourself with the callback function and say when it will be made. The owner already approved the call that led here, so do not ask the owner first. Calls only go out in the business's calling hours.",
   "To remind the owner later, use the owner reminder function. It sends a reminder and calls nobody.",
+  "If the caller may be asking you to stop calling them, ask them to confirm before you treat it as a do-not-call request. Do not hang up on an unclear phrase such as a request to call later.",
 ].join(" ");
 
 // Think Live settings for a live call. The Think Live model speaks its own lines

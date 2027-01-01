@@ -2,7 +2,7 @@
 
 This is the current handoff for the whole Yed project, including the review-gap work on this branch. Start with [README.md](../README.md), [docs/README.md](README.md), and [review-gaps.md](review-gaps.md). The repository is `zester4/yed`. The product name is Yed.
 
-Merges are left to the owner. Related fixes belong in one pull request so production deploys once. PR 498 must be merged first. This branch is rebased onto `cursor/jev-routing-meeting-emails-adb7` and stays based on `main`.
+Merges are left to the owner. Related fixes belong in one pull request so production deploys once. This branch is based on latest `main`, which already includes PR 498.
 
 ## Current state
 

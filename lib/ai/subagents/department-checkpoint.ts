@@ -2,7 +2,16 @@ import "server-only";
 
 import type { ModelMessage, ToolSet } from "ai";
 import { and, eq } from "drizzle-orm";
-import { createAgent } from "@/lib/ai/subagents/agents";
+import {
+  createAgent,
+  type SubagentProviderOptions,
+} from "@/lib/ai/subagents/agents";
+import {
+  departmentChunkBudget,
+  messagesAfterChunk,
+  seedDepartmentMessages,
+  stepsTakenInChunk,
+} from "@/lib/ai/subagents/department-messages";
 import { AGENTS } from "@/lib/ai/subagents/departments";
 import { db } from "@/lib/db/queries";
 import { departmentRun } from "@/lib/db/schema";
@@ -82,6 +91,7 @@ export async function runDepartmentChunk(input: {
   apps?: ToolSet;
   chatId?: string;
   modelId: string;
+  providerOptions?: SubagentProviderOptions;
   runId: string;
   userId: string;
 }): Promise<DepartmentChunkResult> {
@@ -121,32 +131,39 @@ export async function runDepartmentChunk(input: {
     return { done: true, runId: run.id, summary };
   }
 
-  const nextSteps = run.stepsDone + 1;
+  const budget = departmentChunkBudget(run.stepsDone, spec.maxSteps);
   const agent = await createAgent(
     run.agent,
     {
       apps: input.apps,
       chatId: input.chatId,
       ledgerPrefix: run.id,
-      ledgerStep: nextSteps,
+      ledgerStep: run.stepsDone,
       modelId: input.modelId,
+      providerOptions: input.providerOptions,
       userId: input.userId,
     },
-    nextSteps
+    budget
   );
-  const prior = (run.messages ?? []) as ModelMessage[];
-  const result = await agent.generate(
-    prior.length > 0 ? { messages: prior } : { prompt: run.task }
+  const prior = seedDepartmentMessages(
+    (run.messages ?? []) as ModelMessage[],
+    run.task
   );
-  const messages = (result.response?.messages ?? prior) as ModelMessage[];
+  const result = await agent.generate({ messages: prior });
+  const messages = messagesAfterChunk(
+    prior,
+    result.responseMessages as ModelMessage[]
+  );
+  const taken = stepsTakenInChunk(result.steps?.length, budget);
+  const stepsDone = run.stepsDone + taken;
   const summary = result.text?.trim() || summaryFromMessages(messages);
-  const finished = nextSteps >= spec.maxSteps || result.finishReason === "stop";
+  const finished = stepsDone >= spec.maxSteps || result.finishReason === "stop";
   await db
     .update(departmentRun)
     .set({
       messages,
       status: finished ? "done" : "running",
-      stepsDone: nextSteps,
+      stepsDone,
       summary: finished ? summary : run.summary,
       updatedAt: new Date(),
     })

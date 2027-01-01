@@ -49,4 +49,15 @@ describe("Composio tool hints", () => {
     assert.equal(isReadOnlyAppTool("GMAIL_FETCH_EMAILS"), true);
     assert.equal(isReadOnlyAppTool("GMAIL_SEND_EMAIL"), false);
   });
+
+  it("keeps a clear read when metadata omits readOnlyHint", () => {
+    clearToolHintsForTests();
+    rememberToolHints("GMAIL_FETCH_EMAILS", hintsFromMetadata({ tags: [] }));
+    assert.equal(isReadOnlyAppTool("GMAIL_FETCH_EMAILS"), true);
+    rememberToolHints(
+      "GMAIL_FETCH_EMAILS",
+      hintsFromMetadata({ httpMethod: "POST", tags: [] })
+    );
+    assert.equal(isReadOnlyAppTool("GMAIL_FETCH_EMAILS"), false);
+  });
 });
