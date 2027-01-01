@@ -30,6 +30,9 @@ import {
   createSpreadsheetTool,
   createWordDocumentTool,
 } from "@/lib/ai/tools/office-document";
+import { createActivityTools } from "@/lib/ai/tools/owner-activity";
+import { createContactTools } from "@/lib/ai/tools/owner-contacts";
+import { createLibraryTools } from "@/lib/ai/tools/owner-library";
 import { createOwnerNotifyTools } from "@/lib/ai/tools/owner-notify";
 import { createPageTools } from "@/lib/ai/tools/page";
 import { createPdfDocumentTool } from "@/lib/ai/tools/pdf-document";
@@ -118,6 +121,9 @@ export function buildChatTools({
     ...createFollowupTools(userId),
     ...createOwnerNotifyTools(userId),
     ...createBusinessTools(userId, timeZone),
+    ...createActivityTools(userId, timeZone),
+    ...createContactTools(userId, timeZone),
+    ...createLibraryTools(userId),
     ...createProactiveTools(userId),
     ...createMemoryFileTools(userId),
     ...createReportTools(userId),

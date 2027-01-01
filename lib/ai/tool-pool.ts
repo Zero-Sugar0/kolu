@@ -58,6 +58,9 @@ export const ALWAYS_ON_TOOLS = [
   "load_skill",
   "read_skill_resource",
   "calculate",
+  // Checked before a promise that needs an optional ability, and for dates the owner gave.
+  "resolveDateTime",
+  "availableCapabilities",
 ] as const;
 
 // Composio's meta-tools (search, connections, execution) back the Apps flow,

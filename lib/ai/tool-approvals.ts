@@ -30,6 +30,9 @@ export const toolApprovalRules: Record<
 > = {
   ...chuskyApprovalRules,
   callPlace: () => "user-approval",
+  // Making a contact verified lets yed send to them, so the owner decides.
+  contactSet: (input) =>
+    input.verified === true ? "user-approval" : "approved",
   deleteMemoryFile: () => "user-approval",
   forgetMemory: () => "user-approval",
 };
