@@ -106,8 +106,9 @@ Call minutes are billed after the connected duration is claimed. The claim still
   owner. "Stop calling me names" is not a stop. An unclear phrase does not
   hang up. The turns response then includes `confirmStopCalling: true` and
   `ask: "Just to check, would you like us to stop calling you?"`. Yed hangs
-  up only after a clear stop or a yes. `mark_do_not_call` follows the same
-  rule and otherwise returns the confirmation question. The bridge is not in
+  up only after a clear permanent stop or a short yes to that question.
+  `mark_do_not_call` follows the same rule and otherwise returns the
+  confirmation question. The bridge is not in
   this repo. It must keep posting turns to `/api/voice/bridge/turns`, and when
   the response has `confirmStopCalling: true` it must put the `ask` line into
   the live agent context before the next reply. It must also treat a Twilio

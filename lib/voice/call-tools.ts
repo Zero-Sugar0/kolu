@@ -122,8 +122,11 @@ function nativeTools(call: VoiceCall, zone: string): ToolSet {
           handleStopCalling,
           requestStopCallingConfirmation,
         } = await import("@/lib/voice/stop-calling-handle");
-        if (!current || !callAllowsDoNotCall(current)) {
-          return await requestStopCallingConfirmation(call.id);
+        if (!current || !(await callAllowsDoNotCall(current))) {
+          return await requestStopCallingConfirmation(
+            call.id,
+            Math.max(0, (current?.transcript.length ?? 1) - 1)
+          );
         }
         if (!(await isDoNotCall(userId, counterparty))) {
           await addDoNotCall(userId, counterparty);

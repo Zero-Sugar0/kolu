@@ -8625,12 +8625,18 @@
           "notNull": true,
           "default": "'queued'"
         },
-        "stopCallingConfirmPending": {
-          "name": "stopCallingConfirmPending",
+        "stopCallingAskedTurn": {
+          "name": "stopCallingAskedTurn",
           "type": "integer",
           "primaryKey": false,
+          "notNull": false
+        },
+        "stopCallingState": {
+          "name": "stopCallingState",
+          "type": "varchar(16)",
+          "primaryKey": false,
           "notNull": true,
-          "default": 0
+          "default": "'none'"
         },
         "toNumber": {
           "name": "toNumber",

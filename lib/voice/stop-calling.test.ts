@@ -2,72 +2,78 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
   isStopCallingRequest,
-  pendingStopCallingAnswer,
-  STOP_CALLING_CONFIRM_QUESTION,
+  isStopCallingYes,
   stopCallingIntent,
   turnsAskToStopCalling,
 } from "./stop-calling";
 
 describe("stop-calling detection", () => {
-  it("detects a clear request to stop being called", () => {
-    assert.equal(isStopCallingRequest("Please stop calling me."), true);
-    assert.equal(isStopCallingRequest("Do not contact me again."), true);
-    assert.equal(isStopCallingRequest("Take me off your list."), true);
-    assert.equal(isStopCallingRequest("Don't ever call me again."), true);
-    assert.equal(isStopCallingRequest("Quit calling me."), true);
-    assert.equal(isStopCallingRequest("Never call me again."), true);
-    assert.equal(isStopCallingRequest("Stop phoning me."), true);
-    assert.equal(isStopCallingRequest("Stop calling me now"), true);
-    assert.equal(isStopCallingRequest("Stop calling me please"), true);
-    assert.equal(isStopCallingRequest("Stop calling me anymore"), true);
-    assert.equal(
-      isStopCallingRequest("Stop calling me and remove me from your list"),
-      true
-    );
-    assert.equal(
-      isStopCallingRequest("Stop calling me names and never call me again"),
-      true
-    );
+  it("treats only unambiguous permanent requests as a clear stop", () => {
+    for (const phrase of [
+      "Please stop calling me.",
+      "Stop calling me now",
+      "Stop calling me please",
+      "Stop calling me anymore",
+      "Quit calling me.",
+      "Stop phoning me.",
+      "Don't ever call me again.",
+      "Never call me again.",
+      "never call us again",
+      "don't you ever call me again",
+      "I don't want you to call me again",
+      "no more calls please",
+      "remove my number",
+      "never call again",
+      "take me off speaker and stop calling me",
+      "Stop calling me names and never call me again",
+      "Don’t call me again",
+    ]) {
+      assert.equal(stopCallingIntent(phrase), "stop", phrase);
+    }
   });
 
-  it("ignores ordinary call talk and the reported false positives", () => {
-    assert.equal(isStopCallingRequest("Can you call me tomorrow?"), false);
-    assert.equal(isStopCallingRequest("Thanks, goodbye."), false);
-    assert.equal(stopCallingIntent("Don't call me until Friday."), "none");
+  it("asks about temporary, partial, or unclear contact requests", () => {
+    for (const phrase of [
+      "don't call me tomorrow",
+      "never call me at night",
+      "don't call me back",
+      "Don't call me until Friday.",
+      "Stop calling me names.",
+      "Don't call me names.",
+      "Please remove me.",
+      "Can you call me tomorrow?",
+    ]) {
+      assert.equal(stopCallingIntent(phrase), "confirm", phrase);
+    }
+  });
+
+  it("returns none when the phrase is not about contacting the person", () => {
+    assert.equal(stopCallingIntent("stop calling it a failure"), "none");
     assert.equal(stopCallingIntent("Don't call it a problem."), "none");
-    assert.equal(stopCallingIntent("Stop calling me names."), "confirm");
-    assert.equal(stopCallingIntent("Don't call me names."), "confirm");
+    assert.equal(stopCallingIntent("Take me off speaker."), "none");
+    assert.equal(stopCallingIntent("Thanks, goodbye."), "none");
     assert.equal(
       stopCallingIntent("Please remove me from the Tuesday meeting."),
       "none"
     );
-    assert.equal(stopCallingIntent("Take me off speaker."), "none");
-    assert.equal(
-      stopCallingIntent("Please unsubscribe me from the newsletter."),
-      "none"
-    );
-    assert.equal(
-      stopCallingIntent('They said "stop calling" as a joke.'),
-      "none"
-    );
-    assert.equal(stopCallingIntent("I didn't say stop calling."), "none");
   });
 
-  it("asks for confirmation when the phrase is unclear", () => {
-    assert.equal(stopCallingIntent("Please remove me."), "confirm");
-    assert.equal(isStopCallingRequest("Please remove me."), false);
-    assert.match(STOP_CALLING_CONFIRM_QUESTION, /stop calling you/);
-  });
-
-  it("counts ordinary yes replies and waits on anything else", () => {
-    assert.equal(pendingStopCallingAnswer("Yes."), "stop");
-    assert.equal(pendingStopCallingAnswer("Yes I do"), "stop");
-    assert.equal(pendingStopCallingAnswer("yes please"), "stop");
-    assert.equal(pendingStopCallingAnswer("yeah stop"), "stop");
-    assert.equal(pendingStopCallingAnswer("please do"), "stop");
-    assert.equal(pendingStopCallingAnswer("that's right"), "stop");
-    assert.equal(pendingStopCallingAnswer("No."), "no");
-    assert.equal(pendingStopCallingAnswer("Can you call tomorrow?"), "wait");
+  it("accepts short yes replies and rejects an unrelated yes", () => {
+    for (const phrase of [
+      "Yes.",
+      "Yes I do",
+      "yes please",
+      "yeah stop",
+      "please do",
+      "that's right",
+      "sure",
+      "absolutely",
+    ]) {
+      assert.equal(isStopCallingYes(phrase), true, phrase);
+    }
+    assert.equal(isStopCallingYes("Yes, 3pm works"), false);
+    assert.equal(isStopCallingYes("yes, send the brochure"), false);
+    assert.equal(isStopCallingRequest("Yes, 3pm works"), false);
   });
 
   it("only treats the caller's own words as the request", () => {

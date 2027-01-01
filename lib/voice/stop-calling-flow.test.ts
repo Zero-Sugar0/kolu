@@ -43,95 +43,99 @@ async function makeCall() {
   return call;
 }
 
+async function speak(
+  callId: string,
+  turns: { role: "assistant" | "user"; text: string }[]
+) {
+  await appendTurns(
+    callId,
+    turns.map((turn) => ({ ...turn, at: new Date().toISOString() }))
+  );
+  return await handleStopCalling({ callId, turns });
+}
+
 describe("stop-calling confirmation flow", { skip: !hasDatabase }, () => {
-  it("asks once, keeps one extra turn, and hangs up only after a yes", async () => {
+  it("does not treat an unrelated yes as confirmation", async () => {
     const call = await makeCall();
-    await appendTurns(call.id, [
-      {
-        at: new Date().toISOString(),
-        role: "user",
-        text: "Please remove me.",
-      },
+    const asked = await speak(call.id, [
+      { role: "user", text: "Please remove me." },
     ]);
-    const asked = await handleStopCalling({
-      callId: call.id,
-      turns: [{ role: "user", text: "Please remove me." }],
-    });
     assert.equal(
       asked.ask,
       "Just to check, would you like us to stop calling you?"
     );
     const pending = await getCallById(call.id);
-    assert.equal(pending?.stopCallingConfirmPending, 2);
-    assert.equal(pending ? callAllowsDoNotCall(pending) : true, false);
+    assert.equal(pending?.stopCallingState, "asked");
+    assert.equal(pending ? await callAllowsDoNotCall(pending) : true, false);
 
-    const assistantOnly = await handleStopCalling({
-      callId: call.id,
-      turns: [{ role: "assistant", text: "One moment." }],
-    });
-    assert.equal(assistantOnly.ask, null);
-    assert.equal(assistantOnly.stopped, false);
-
-    const unclear = await handleStopCalling({
-      callId: call.id,
-      turns: [{ role: "user", text: "Can you call tomorrow?" }],
-    });
-    assert.equal(unclear.ask, null);
-    const stillPending = await getCallById(call.id);
-    assert.equal(stillPending?.stopCallingConfirmPending, 1);
-
-    await appendTurns(call.id, [
-      {
-        at: new Date().toISOString(),
-        role: "user",
-        text: "Yes I do",
-      },
+    const unrelated = await speak(call.id, [
+      { role: "user", text: "Yes, 3pm works" },
     ]);
-    const confirmed = await handleStopCalling({
-      callId: call.id,
-      turns: [
-        {
-          role: "assistant",
-          text: "Just to check, would you like us to stop calling you?",
-        },
-        { role: "user", text: "Yes I do" },
-      ],
-    });
-    assert.equal(confirmed.ask, null);
-    assert.equal(confirmed.stopped, true);
-    const done = await getCallById(call.id);
-    assert.equal(done?.stopCallingConfirmPending, 0);
-    assert.equal(done ? callAllowsDoNotCall(done) : false, true);
+    assert.equal(unrelated.stopped, false);
+    const again = await speak(call.id, [
+      { role: "user", text: "Please remove me" },
+    ]);
+    assert.equal(
+      again.ask,
+      "Just to check, would you like us to stop calling you?"
+    );
+    const askedAgain = await getCallById(call.id);
+    assert.equal(askedAgain?.stopCallingState, "asked");
+    assert.equal(
+      askedAgain ? await callAllowsDoNotCall(askedAgain) : true,
+      false
+    );
 
     await db.delete(voiceCall).where(eq(voiceCall.id, call.id));
     await db.delete(user).where(eq(user.id, call.userId));
   });
 
-  it("does not lose a clear stop that arrives in the same batch", async () => {
+  it("does not mark a later brochure yes after the caller declined", async () => {
     const call = await makeCall();
-    await handleStopCalling({
-      callId: call.id,
-      turns: [{ role: "user", text: "Please remove me." }],
-    });
-    await appendTurns(call.id, [
-      {
-        at: new Date().toISOString(),
-        role: "user",
-        text: "Stop calling me now",
-      },
+    await speak(call.id, [{ role: "user", text: "Please remove me." }]);
+    await speak(call.id, [{ role: "user", text: "No" }]);
+    const declined = await getCallById(call.id);
+    assert.equal(declined?.stopCallingState, "declined");
+    const later = await speak(call.id, [
+      { role: "user", text: "yes, send the brochure" },
     ]);
-    const result = await handleStopCalling({
-      callId: call.id,
-      turns: [
-        { role: "user", text: "Can you call tomorrow?" },
-        { role: "user", text: "Stop calling me now" },
-      ],
-    });
-    assert.equal(result.ask, null);
+    assert.equal(later.stopped, false);
+    const done = await getCallById(call.id);
+    assert.equal(done ? await callAllowsDoNotCall(done) : true, false);
+
+    await db.delete(voiceCall).where(eq(voiceCall.id, call.id));
+    await db.delete(user).where(eq(user.id, call.userId));
+  });
+
+  it("walks every caller turn so a later clear stop is not lost", async () => {
+    const call = await makeCall();
+    await speak(call.id, [{ role: "user", text: "Please remove me." }]);
+    const result = await speak(call.id, [
+      { role: "user", text: "No" },
+      { role: "user", text: "Stop calling me now" },
+    ]);
     assert.equal(result.stopped, true);
     const done = await getCallById(call.id);
-    assert.equal(done?.stopCallingConfirmPending, 0);
-    assert.equal(done ? callAllowsDoNotCall(done) : false, true);
+    assert.equal(done?.stopCallingState, "confirmed");
+    assert.equal(done ? await callAllowsDoNotCall(done) : false, true);
+
+    await db.delete(voiceCall).where(eq(voiceCall.id, call.id));
+    await db.delete(user).where(eq(user.id, call.userId));
+  });
+
+  it("lets the tool guard mark only a confirmed call", async () => {
+    const call = await makeCall();
+    await speak(call.id, [{ role: "user", text: "Please remove me." }]);
+    const pending = await getCallById(call.id);
+    assert.equal(pending ? await callAllowsDoNotCall(pending) : true, false);
+    await speak(call.id, [{ role: "user", text: "sure" }]);
+    const confirmed = await getCallById(call.id);
+    assert.equal(confirmed?.stopCallingState, "confirmed");
+    assert.equal(
+      confirmed ? await callAllowsDoNotCall(confirmed) : false,
+      true
+    );
+
     await db.delete(voiceCall).where(eq(voiceCall.id, call.id));
     await db.delete(user).where(eq(user.id, call.userId));
   });

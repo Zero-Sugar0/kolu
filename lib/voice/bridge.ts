@@ -76,9 +76,8 @@ async function withTools(
     call,
     typeof provider === "string" ? provider : ""
   );
-  const stopCallingNote = call.stopCallingConfirmPending
-    ? `\n\n${STOP_CALLING_PENDING_NOTE}`
-    : "";
+  const stopCallingNote =
+    call.stopCallingState === "asked" ? `\n\n${STOP_CALLING_PENDING_NOTE}` : "";
   const prompt = `${
     functions.length
       ? `${config.think.prompt}\n\n${TOOLS_GUIDE}`
