@@ -7,7 +7,7 @@ import { getAuthSecret } from "@/lib/auth/secret";
 import { requestIsBot } from "@/lib/botid";
 import { clientIpFromHeaders } from "@/lib/client-ip";
 import {
-  GUEST_CREATE_PER_IP_PER_HOUR,
+  GUEST_CREATE_PER_IP_PER_DAY,
   isDevelopmentEnvironment,
 } from "@/lib/constants";
 import { rateLimit } from "@/lib/ratelimit";
@@ -49,9 +49,9 @@ export async function POST(request: Request) {
   const ip = clientIpFromHeaders(request.headers) ?? "unknown";
   const allowed = await rateLimit({
     identifier: ip,
-    limit: GUEST_CREATE_PER_IP_PER_HOUR,
+    limit: GUEST_CREATE_PER_IP_PER_DAY,
     prefix: "guest-create",
-    window: "1 h",
+    window: "24 h",
   });
   if (!allowed.success) {
     return NextResponse.json(

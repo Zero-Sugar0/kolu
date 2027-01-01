@@ -45,7 +45,7 @@ Per-IP caps live in [`lib/constants.ts`](../lib/constants.ts):
 
 | Constant | Default | What it limits |
 | --- | --- | --- |
-| `GUEST_CREATE_PER_IP_PER_HOUR` | 3 | `POST /api/auth/guest` |
+| `GUEST_CREATE_PER_IP_PER_DAY` | 3 per 24 hours | `POST /api/auth/guest` |
 | `GUEST_CHAT_MESSAGES_PER_IP_PER_DAY` | 20 | Guest `POST /api/chat` |
 
 The existing guest account cap of 5 messages per hour is unchanged. A refused request returns **429**.
