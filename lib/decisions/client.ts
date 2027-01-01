@@ -4,12 +4,14 @@
 
 import { z } from "zod";
 import {
+  DECISION_RETRY_LIMIT,
   DECISIONS_GATEWAY_URL,
   decisionGatewayApiKey,
   decisionModelId,
   decisionTimeoutMs,
   isDecisionsEnabled,
 } from "@/lib/decisions/config";
+import { DEFAULT_CONTEXT_CHARS } from "@/lib/decisions/context";
 import { MAX_CHOICE_OPTIONS } from "@/lib/decisions/thresholds";
 import type {
   ChoiceAnswer,
@@ -170,7 +172,75 @@ function validateQuestions(questions: DecisionQuestion[]): string | null {
   return null;
 }
 
+function isTransientStatus(status: number): boolean {
+  return status === 429 || status >= 500;
+}
+
+function isTransientError(error: unknown): boolean {
+  if (!(error instanceof Error)) {
+    return true;
+  }
+  const message = error.message.toLowerCase();
+  return (
+    error.name === "TimeoutError" ||
+    error.name === "AbortError" ||
+    message.includes("timeout") ||
+    message.includes("aborted") ||
+    message.includes("network") ||
+    message.includes("fetch failed") ||
+    message.includes("econnreset") ||
+    message.includes("503") ||
+    message.includes("429")
+  );
+}
+
+async function postDecision(input: {
+  apiKey: string;
+  longContext: boolean;
+  modelId: string;
+  questions: DecisionQuestion[];
+  state: string;
+  timeoutMs: number;
+}): Promise<
+  | { json: unknown; ok: true }
+  | { error: string; ok: false; retry: boolean; status?: number }
+> {
+  try {
+    const response = await transport(DECISIONS_GATEWAY_URL, {
+      body: JSON.stringify({
+        input: input.state,
+        model: input.modelId,
+        providerOptions: {
+          gateway: { zeroDataRetention: true },
+          ...(input.longContext ? { typesafe: { longContext: true } } : {}),
+        },
+        questions: input.questions,
+      }),
+      headers: {
+        Authorization: `Bearer ${input.apiKey}`,
+        "Content-Type": "application/json",
+      },
+      method: "POST",
+      signal: AbortSignal.timeout(input.timeoutMs),
+    });
+    if (!response.ok) {
+      return {
+        error: `Decisions API returned ${response.status}.`,
+        ok: false,
+        retry: isTransientStatus(response.status),
+        status: response.status,
+      };
+    }
+    return { json: await response.json(), ok: true };
+  } catch (error) {
+    const message =
+      error instanceof Error ? error.message : "Decision request failed.";
+    return { error: message, ok: false, retry: isTransientError(error) };
+  }
+}
+
 export async function decide(input: {
+  longContext?: boolean;
   questions: DecisionQuestion[];
   state: string;
 }): Promise<DecideResult> {
@@ -191,30 +261,30 @@ export async function decide(input: {
   const modelId = decisionModelId();
   const timeoutMs = decisionTimeoutMs();
   const started = Date.now();
+  const longContext =
+    Boolean(input.longContext) || input.state.length > DEFAULT_CONTEXT_CHARS;
+  let lastError = "Decision request failed.";
 
-  try {
-    const response = await transport(DECISIONS_GATEWAY_URL, {
-      body: JSON.stringify({
-        input: input.state,
-        model: modelId,
-        providerOptions: { gateway: { zeroDataRetention: true } },
-        questions: input.questions,
-      }),
-      headers: {
-        Authorization: `Bearer ${apiKey}`,
-        "Content-Type": "application/json",
-      },
-      method: "POST",
-      signal: AbortSignal.timeout(timeoutMs),
+  for (let attempt = 0; attempt <= DECISION_RETRY_LIMIT; attempt += 1) {
+    // biome-ignore lint/performance/noAwaitInLoops: a retry waits for the previous attempt
+    const posted = await postDecision({
+      apiKey,
+      longContext,
+      modelId,
+      questions: input.questions,
+      state: input.state,
+      timeoutMs,
     });
-
-    const latencyMs = Date.now() - started;
-    if (!response.ok) {
-      return failed(`Decisions API returned ${response.status}.`, latencyMs);
+    if (!posted.ok) {
+      lastError = posted.error;
+      if (!(posted.retry && attempt < DECISION_RETRY_LIMIT)) {
+        return failed(posted.error, Date.now() - started);
+      }
+      continue;
     }
 
-    const json: unknown = await response.json();
-    const parsed = responseSchema.safeParse(json);
+    const latencyMs = Date.now() - started;
+    const parsed = responseSchema.safeParse(posted.json);
     if (!parsed.success) {
       return failed("Decisions API returned an unexpected body.", latencyMs);
     }
@@ -235,12 +305,9 @@ export async function decide(input: {
       modelId: parsed.data.model ?? modelId,
       ok: true,
     };
-  } catch (error) {
-    const latencyMs = Date.now() - started;
-    const message =
-      error instanceof Error ? error.message : "Decision request failed.";
-    return failed(message, latencyMs);
   }
+
+  return failed(lastError, Date.now() - started);
 }
 
 export function predicateProbability(

@@ -256,13 +256,14 @@ describe("a call to a tool that is not active", () => {
 });
 
 describe("per-tool input normalisers", () => {
-  it("repairs a PDF's plain-string blocks before the tool checks them", () => {
+  it("repairs a PDF's block that names its kind as a type key, and leaves a plain string for the validator to report", () => {
     const fixed = normalizeToolInput("createPdfDocument", {
-      blocks: ["Summary", { items: ["One"], kind: "bullets" }],
+      blocks: [{ text: "Summary", type: "paragraph" }, "Loose string"],
       title: "Report",
     }) as { blocks: unknown[] };
-    assert.deepEqual(fixed.blocks[0], { kind: "paragraph", text: "Summary" });
-    assert.deepEqual(fixed.blocks[1], { items: ["One"], kind: "bullets" });
+    assert.equal((fixed.blocks[0] as { kind: string }).kind, "paragraph");
+    assert.equal((fixed.blocks[0] as { text: string }).text, "Summary");
+    assert.equal(fixed.blocks[1], "Loose string");
   });
 
   it("leaves a tool with no normaliser exactly as it is", () => {

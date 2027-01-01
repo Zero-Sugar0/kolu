@@ -55,7 +55,13 @@ async function executeCalendarTool(
   const session = await composio.create(userId, {
     multiAccount: MULTI_ACCOUNT_SESSION,
   });
-  const result = await session.execute(slug, args);
+  const { stageComposioFiles } = await import("@/lib/composio/stage-files");
+  const staged = await stageComposioFiles({
+    payload: args,
+    toolName: slug,
+    userId,
+  });
+  const result = await session.execute(slug, staged.input);
   if (result.resultType !== "completed") {
     return null;
   }

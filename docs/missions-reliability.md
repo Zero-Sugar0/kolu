@@ -16,6 +16,8 @@ Start here if you are changing how missions plan, wait, approve, or finish. The 
 
 Default model stays `openai/gpt-6-luna`. The daily check stays read-only.
 
+Read tools are not replayed from `MissionActionLog`, so a `readMemoryFile` after a write in the same cycle returns the new content. After `missionDone`, the cycle stops and a completed mission ignores a duplicate delivery. Details: [memory-view-missions-site.md](memory-view-missions-site.md).
+
 ## What this change built
 
 The mission audit on `main` found launch blockers in approval execution, completion, timeouts, retries, and stall detection. This page describes the fixed behavior.
@@ -50,7 +52,7 @@ The credit-block wait is computed inside `runCycleStep` (`blockedWaitMinutes`) s
 
 ### Approvals that do not block each other
 
-Approvals still wait one at a time, using the original workflow step names, so a mission that was already waiting when this change deploys keeps its place and does not send an action twice.
+A later approval can finish before an earlier one. The original workflow step names stay in place, so a mission that was already waiting when this change deploys keeps its place and does not send an action twice.
 
 ### Approval mode
 

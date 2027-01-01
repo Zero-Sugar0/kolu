@@ -4,6 +4,7 @@ import {
   MailIcon,
   PhoneIncomingIcon,
 } from "lucide-react";
+import Image from "next/image";
 import type { CSSProperties, ReactNode } from "react";
 
 const line: CSSProperties = { borderColor: "var(--yed-line)" };
@@ -146,7 +147,11 @@ function ScenarioCard({
 
 export function HomeScenarios() {
   return (
-    <section aria-labelledby="scenarios-title" className="mt-24 md:mt-32">
+    <section
+      aria-labelledby="scenarios-title"
+      className="mt-24 md:mt-32"
+      data-enter=""
+    >
       <div className="yed-reveal max-w-[780px]">
         <p className="yed-eyebrow">Yed at work</p>
         <h2
@@ -160,6 +165,37 @@ export function HomeScenarios() {
           Four moments from an ordinary week. Where something needs your
           decision, Yed prepares it and waits for your approval.
         </p>
+      </div>
+
+      <div className="mt-8 grid gap-3 md:grid-cols-3">
+        {[
+          {
+            alt: "A service van outside a house with the porch light on after hours.",
+            src: "/landing/scenario-after-hours.jpg",
+          },
+          {
+            alt: "An empty meeting room with blank notepads after a client call.",
+            src: "/landing/scenario-meeting.jpg",
+          },
+          {
+            alt: "A quiet office at the end of the day, with a closed laptop and a coat on a chair.",
+            src: "/landing/scenario-evening.jpg",
+          },
+        ].map((photo) => (
+          <figure
+            className="relative aspect-[16/9] overflow-hidden rounded-2xl border"
+            key={photo.src}
+            style={line}
+          >
+            <Image
+              alt={photo.alt}
+              className="object-cover"
+              fill
+              sizes="(max-width: 768px) 100vw, 360px"
+              src={photo.src}
+            />
+          </figure>
+        ))}
       </div>
 
       <ul className="mt-8 grid gap-x-6 gap-y-10 md:grid-cols-2">

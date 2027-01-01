@@ -18,7 +18,7 @@ export const BROWSER_HOURS = {
 export type BrowserPlan = keyof typeof BROWSER_HOURS;
 
 export function browserMinutesFor(plan: BrowserPlan | null) {
-  return BROWSER_HOURS[plan ?? "starter"] * 60;
+  return plan ? BROWSER_HOURS[plan] * 60 : 0;
 }
 
 // A new minute can be debited only while the credited minutes are not used up.

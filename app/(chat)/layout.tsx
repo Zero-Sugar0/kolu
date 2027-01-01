@@ -2,6 +2,7 @@ import { cookies } from "next/headers";
 import Script from "next/script";
 import { Suspense } from "react";
 import { Toaster } from "sonner";
+import { AppShellFallback } from "@/components/app/app-page-skeleton";
 import { AppSidebar } from "@/components/chat/app-sidebar";
 import { DataStreamProvider } from "@/components/chat/data-stream-provider";
 import { OnboardingDialog } from "@/components/chat/onboarding-dialog";
@@ -19,7 +20,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
         strategy="lazyOnload"
       />
       <DataStreamProvider>
-        <Suspense fallback={<div className="flex h-dvh bg-sidebar" />}>
+        <Suspense fallback={<AppShellFallback />}>
           <SidebarShell>{children}</SidebarShell>
         </Suspense>
       </DataStreamProvider>
@@ -37,7 +38,7 @@ async function SidebarShell({ children }: { children: React.ReactNode }) {
           plan: await entitledPlanFor(session.user.id),
           type: "regular" as const,
         }
-    : null;
+    : { plan: null, type: "guest" as const };
   // Setup saves through the plan-gated onboarding route, so it is shown only to
   // owners with an active plan. Until then the owner subscribes first; setup
   // resumes on the next page load, because it is saved per user.
@@ -62,7 +63,7 @@ async function SidebarShell({ children }: { children: React.ReactNode }) {
               "!bg-card !text-foreground !border-border/50 !shadow-[var(--shadow-float)]",
           }}
         />
-        <Suspense fallback={<div className="flex h-dvh" />}>
+        <Suspense fallback={<AppShellFallback />}>
           <ChatRouteContent viewer={viewer}>{children}</ChatRouteContent>
         </Suspense>
         {onboarding ? <OnboardingDialog initial={onboarding} /> : null}

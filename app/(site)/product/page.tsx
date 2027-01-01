@@ -3,7 +3,7 @@ import { ProductPage } from "@/components/landing/product-page";
 
 export const metadata: Metadata = {
   description:
-    "Explore how Yed researches the web, acts across business tools, joins meetings, handles calls and runs persistent missions.",
+    "How Yed captures calls, email, and meetings, turns them into work, follows the owner's approval mode, and reports what still needs a decision.",
   title: "Product | Yed",
 };
 

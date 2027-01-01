@@ -41,6 +41,11 @@ export function toolkitForToolSlug(
   return null;
 }
 
+// GMAIL_NEW_GMAIL_MESSAGE -> gmail. SLACK_RECEIVE_MESSAGE -> slack.
+export function toolkitSlugFromTrigger(triggerSlug: string): string | null {
+  return toolkitForToolSlug(triggerSlug)?.slug ?? null;
+}
+
 // BATCH_MODIFY_MESSAGES -> "Batch modify messages".
 export function actionLabel(action: string): string {
   const words = action.toLowerCase().split("_").filter(Boolean).join(" ");

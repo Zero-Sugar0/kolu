@@ -1,11 +1,17 @@
 import "server-only";
 
 import { and, asc, eq, isNotNull, sql } from "drizzle-orm";
+import { settleBillingCharge } from "@/lib/billing/charge";
+import {
+  extraNumberIdempotencyKey,
+  utcBillingPeriod,
+} from "@/lib/billing/charge-keys";
 import { reportOverageCents } from "@/lib/billing/overage";
+import { planCode, planFromCode } from "@/lib/billing/plan-code";
 import { entitledPlanFor } from "@/lib/billing/subscriptions";
 import { db } from "@/lib/db/queries";
 import { voicePhoneNumber } from "@/lib/db/schema";
-import { recordUsage } from "@/lib/usage/usage";
+import { recordUsageOrThrow } from "@/lib/usage/usage";
 import {
   extraNumberCents,
   extraNumbers,
@@ -78,6 +84,7 @@ export async function billExtraNumbers(
   let billed = 0;
   let paused = 0;
   let released = 0;
+  let billingError: unknown;
   for (const owner of owners) {
     // biome-ignore lint/performance/noAwaitInLoops: owners are handled in turn
     const numbers = await db
@@ -103,19 +110,55 @@ export async function billExtraNumbers(
           )
         );
       const cents = extraNumberCents(numbers);
-      await recordUsage({
-        costUsd: cents / 100,
-        kind: "extra_number",
-        quantity: extraNumbers(numbers).length,
-        userId: owner.userId,
-      });
-      await reportOverageCents({
-        cents,
-        meter: "extra_number",
-        plan,
-        userId: owner.userId,
-      });
-      billed += 1;
+      const billingPeriod = utcBillingPeriod(now);
+      const idempotencyKey = extraNumberIdempotencyKey(
+        owner.userId,
+        billingPeriod
+      );
+      try {
+        await settleBillingCharge({
+          idempotencyKey,
+          kind: "extra_number",
+          prepare: () =>
+            Promise.resolve({
+              cents,
+              planCode: planCode(plan),
+              quantity: extraNumbers(numbers).length,
+            }),
+          reportPolar: async (payload) => {
+            await reportOverageCents({
+              cents: payload.cents ?? 0,
+              externalId: idempotencyKey,
+              meter: "extra_number",
+              plan: planFromCode(payload.planCode ?? 0) ?? plan,
+              required: true,
+              userId: owner.userId,
+            });
+          },
+          sourceId: billingPeriod,
+          userId: owner.userId,
+          writeUsage: async (payload, tx) => {
+            await recordUsageOrThrow(
+              {
+                costUsd: (payload.cents ?? 0) / 100,
+                kind: "extra_number",
+                quantity: payload.quantity ?? extraNumbers(numbers).length,
+                userId: owner.userId,
+              },
+              tx
+            );
+          },
+        });
+        billed += 1;
+      } catch (error) {
+        // Keep going so one Polar failure does not skip the rest of the owners.
+        // The job still fails at the end so QStash retries the pending rows.
+        billingError = error;
+        console.error(
+          "[voice] could not bill extra numbers",
+          error instanceof Error ? error.name : "UnknownError"
+        );
+      }
       continue;
     }
 
@@ -153,6 +196,9 @@ export async function billExtraNumbers(
       );
       released += 1;
     }
+  }
+  if (billingError) {
+    throw billingError;
   }
   return { billed, owners: owners.length, paused, released };
 }

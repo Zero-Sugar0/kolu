@@ -69,3 +69,10 @@ Keep handoffs structured so downstream steps and busy leaders scan them in secon
 ## Cross-Tool Chaining
 
 Pair **HubSpot** naturally with adjacent business systems: Apollo/Clay (enrich firmographics), Gmail/Outlook (draft contextual outreach), Slack (alert reps on stalled deals), Stripe/QuickBooks (verify closed-won billing).
+
+## References
+
+Load the `composio-apps` skill for the discovery workflow: search, schema, then execute. Then read these when the job needs a worked example.
+
+- `references/scenarios.md`: short examples the agent can copy, with steps by intent.
+- `references/handoffs.md`: when to use this app versus yed's tools, plus the approval pointer.

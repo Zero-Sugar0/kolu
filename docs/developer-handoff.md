@@ -1,73 +1,74 @@
 # Developer handoff
 
-This page is the current handoff for the mission reliability work on pull request 421. Start with [README.md](../README.md), [docs/README.md](README.md), and [missions-reliability.md](missions-reliability.md).
+This is the current handoff for the whole Yed project, including the review-gap work on this branch. Start with [README.md](../README.md), [docs/README.md](README.md), and [review-gaps.md](review-gaps.md). The repository is `zester4/yed`. The product name is Yed.
+
+Merges are left to the owner. Related fixes belong in one pull request so production deploys once. This branch is based on latest `main`, which already includes PR 498.
 
 ## Current state
 
-PR 421 is open against `main` and must not be merged until a person reviews it. It contains:
+`main` is the source of truth. Production has already applied every migration through `0098`. This tree's latest migration is listed in [database.md](database.md).
 
-- The original mission audit fixes: approved native tools, live `missionDone` plan checks, cycle timeout, retry, stall progress, approval-mode copy, deterministic credit waits, skill exemption for `missionWaitFor`, untrusted prompt framing, and chat notices.
-- Review follow-ups: stall retries plan again, original approval workflow step names stay in place, cycle billing is claimed before credits move, CI runs database tests on an isolated Postgres service with trust auth and no stored password, idle test connections close so those suites can exit, and untrusted frames strip their own delimiters.
-- After merging `main`, chat mission cards appear only when a mission has finished, and `/api/messages/count` polling stays at 3 minutes.
-- Production follow-ups: read-only Composio batches and `notifyOwner` no longer ask for approval, approval cards use plain language, leftover harmless pending approvals are released when the mission reads them, QStash notify uses the `wfr_` workflow run id, and a broken chat stream still saves the reply text.
+The default chat model is `openai/gpt-6-luna`. Decisions use TypeSafe Jev `typesafe-ai/jev-1.16.0` through the Vercel AI Gateway. `DECISIONS_ENABLED` is the global off switch. New Jev checks run live; they are not held in shadow mode. Every decision is still written to `DecisionLog`.
 
-Default model remains `openai/gpt-6-luna`. The daily check stays read-only. Skills are still required before actions.
+Skill loading is optional. When Jev is confident, Yed pre-loads that one skill body before acting. Jev sees only skill names, short descriptions, and category names. If routing fails or no skill applies, Yed uses professional judgment and tools still run.
+
+Follow-ups after meetings and calls send recaps only to people who attended, and only when a verified email is known. A name is never turned into an address.
 
 ## Where to start
 
 | Area | Code |
 | --- | --- |
-| Mission loop | `lib/missions/workflow.ts` |
-| Cycle billing and stall replay | `lib/missions/steps.ts`, `lib/missions/cycle-replay.ts` |
-| Approval classification | `lib/missions/rules.ts`, `lib/policy/classify.ts`, `lib/missions/native-tool-rules.ts` |
-| Approval cards | `lib/missions/approval-copy.ts` |
-| QStash signals | `lib/missions/signals.ts`, `lib/missions/run-id.ts` |
-| Chat stream | `lib/workflows/chat-chunks.ts`, `lib/workflows/tool-steps.ts` |
-| CI database | `.github/workflows/ci.yml` |
+| Chat and durable turns | `app/(chat)/api/chat/route.ts`, `lib/workflows/` |
+| Decisions, skill routing, approvals | `lib/decisions/`, [decisions.md](decisions.md) |
+| Skills | `.yed/skills/`, `lib/skills/` |
+| Missions | `lib/missions/` |
+| Events and recipes | `lib/agent-events/`, `lib/recipes/` |
+| Meetings and Recall | `lib/meetings/`, [meetings-recall-setup.md](meetings-recall-setup.md) |
+| File handles and Composio attachments | `lib/files/handles.ts`, `lib/composio/stage-files.ts`, [composio-files.md](composio-files.md) |
+| Telegram HTML sends | `lib/channels/telegram-html.ts`, `lib/channels/telegram-send.ts`, [telegram-formatting.md](telegram-formatting.md) |
+| Follow-ups | `lib/followups/`, [follow-through.md](follow-through.md) |
+| Schema and migrations | `lib/db/schema.ts`, `lib/db/migrations/` |
+| CI | `.github/workflows/ci.yml` |
 
-## Architecture and decisions
+## Architecture
 
-Missions run on Upstash Workflow. Chat runs on Vercel Workflow. Approval mode is the single source of truth when decisions are on. Payments, deletions, phone calls, meeting joins, and outbound sends follow that mode, including `always_ask`. Other ordinary writes run. Prompt-injection checks still apply.
+Yed is a Next.js App Router app. Chat, event, and recipe turns use Vercel Workflow. Missions use Upstash Workflow on QStash. PostgreSQL is the source of truth.
 
-A Composio batch is classified by its inner tool slugs. A batch of reads runs. A batch of sends follows the owner's approval mode. A batch that includes a payment or deletion still asks.
+When decisions are on, `User.approvalMode` is the single source of truth: `always_ask`, `approve_for_me`, or `auto`. Payments, deletions, phone calls, meeting joins, and outbound sends follow that mode. Memory deletion (`forgetMemory`, `deleteMemoryFile`) always asks, including in `auto` and when decisions are off. Other ordinary writes run.
 
-QStash workflow run ids are stored bare on the mission and signaled as `wfr_<id>`. Notify without that prefix returns HTTP 400, so an approval decision was saved but the waiting run was not woken until its reminder timeout.
+Jev skill routing groups the catalog by business category, picks a category, then a skill. The chosen skill body is loaded only after that pick.
 
-Durable chat saves the reply from the run stream. If a tool output arrives before its call chunk, the UI stream used to throw `No tool invocation found` and the pipe failed. The transform now supplies the missing call, and reply save falls back to collected text.
+A pasted meeting link is matched to the owner's synced calendar event with the same URL around that time. When a match exists, the bot is sent through Recall Calendar V2 so participant emails can be provided. If that event already has a bot, Yed reuses the existing meeting and bot. Otherwise Yed uses Create Bot.
+
+## Key decisions
+
+- Keep the three approval modes and their thresholds.
+- Keep `DECISIONS_ENABLED` as the kill switch. Do not add a second shadow rollout for the new checks.
+- Do not send full `SKILL.md` bodies or reference files to Jev.
+- Do not invent an email from a display name.
+- Do not change browser tools, onboarding, or the design system as part of unrelated work.
+- Guest chat keeps the skill tools `find_skill`, `list_skills`, `load_skill`, and `read_skill_resource`.
 
 ## How to continue
 
-1. Read this page and `docs/missions-reliability.md`.
-2. Make the change on a branch from latest `main`, or continue on `cursor/fix-mission-reliability-a21a` if you are finishing PR 421.
+1. Read this page and the guide for the area you are changing.
+2. Branch from latest `main`.
 3. Update docs in the same change.
-4. Run `pnpm check`, `pnpm exec tsc --noEmit`, and the unit suites for the area you touched.
-5. Push the branch and open or update one pull request. Do not merge unless the owner asks.
+4. After editing `.yed/skills`, run `pnpm exec tsx scripts/build-skills.ts` and commit the generated files.
+5. Run `pnpm check`, `pnpm exec tsc --noEmit`, and the unit suites for the area you touched.
+6. Push the branch and open or update one pull request against `main`.
+7. Leave the merge to the owner.
 
 ## Remaining testing
 
-- Manual QA in `docs/reach/mission-audit/` is still Not Run.
-- After deploy, confirm a read-only research mission does not queue `notifyOwner` or read-only Composio batches.
-- Confirm approving a mission action wakes the run immediately.
-- Confirm a stalled mission plans again after its retry wait.
-- Confirm `POSTGRES_URL` is set for Vercel builds. Migration `0072` adds `MissionCycleBilling`.
+- Manual mission QA in `docs/reach/mission-audit/` is still Not Run until a person runs it.
+- Confirm Jev skill routing pre-loads a matching skill and does not block tools when nothing matches.
+- Confirm an urgent event is not skipped as FYI, and a low-value event can be skipped before credits are reserved.
+- Confirm `missionDone` keeps working when Jev is not confident the goal was delivered, and that a mission can still finish after repeated unconfident checks.
+- Confirm a pasted meeting link that matches a synced calendar event creates a calendar bot.
+- Ask Recall support to enable participant emails. Then join a calendar-linked meeting and check that `participant_events.update` stores emails on the roster.
+- Confirm Follow-ups can confirm an unresolved participant in one step, and that later meetings reuse the saved name-to-email mapping.
 
 ## Pull request workflow
 
-Keep related mission fixes in one pull request so production deploys once. Push the branch, open the PR against `main`, wait for CI, and leave merge to the owner.
-
-## Follow-through Phase 3 (PR 455) status
-
-As of Dec 29, 2026, the eight round-1 review defects are fixed in commit `9522f7b`, and a later review-fix pass closed the sent-approval close, past-calendar close, rejected/expired chaser, channel-reply hook, chase-schedule recovery, retry columns, and stage labels. Leave the merge to the owner. Before merging:
-
-1. Apply migrations through `0087` on a scratch Postgres database and run `pnpm check`, `pnpm exec tsc --noEmit`, and the followups, missions, meetings, voice, decisions, channels and composio unit suites with `POSTGRES_URL` set.
-2. Probe the database for the defects that were fixed:
-   - Chained, weekend and deferred chase timers all keep their own rows.
-   - The only contact is never chased for someone else's commitment.
-   - A reply marks only its matching commitment.
-   - Completing the escalation task closes the commitment.
-   - Escalation waits its window after chase 2.
-   - A chase advances only after a real send. Pending approvals recheck, failed sends do not count, and do-not-contact or unverified items make one owner task and stop.
-3. Check that the Gmail reply check uses epoch seconds, that Outlook reads `data.value`, and that both pass `{ account }`.
-4. Run live tests: one meeting and one call with an outside participant. Check the recap draft, a send through Gmail or Outlook under the owner's approval mode, the sent status in Follow-ups, the chase and escalation timing, and the digest.
-
-The full defect list is in the PR 455 conversation. Leave the merge to the owner.
+Keep related work in one pull request. Push the branch, open the PR against `main`, wait for CI, and leave merge to the owner. Do not merge unless the owner asks.

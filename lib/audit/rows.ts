@@ -47,19 +47,22 @@ function clip(value: string): string {
 export function auditRows({
   actions,
   approvals,
+  clipDetail = true,
   notes,
 }: {
   actions: ActionSource[];
   approvals: ApprovalSource[];
+  clipDetail?: boolean;
   notes: NoteSource[];
 }): AuditRow[] {
+  const detailOf = (value: string) => (clipDetail ? clip(value) : value);
   const rows: AuditRow[] = [];
   for (const row of actions) {
     rows.push({
       action: row.toolName,
       actor: "Yed",
       at: row.createdAt,
-      detail: clip(
+      detail: detailOf(
         row.error ? `Error: ${row.error}` : JSON.stringify(row.output ?? "")
       ),
       outcome: row.status,
@@ -73,7 +76,7 @@ export function auditRows({
       action: row.action,
       actor: decided ? "Owner" : "Yed (waiting for owner)",
       at: row.decidedAt ?? row.createdAt,
-      detail: clip(
+      detail: detailOf(
         row.decisionNote
           ? `${row.summary} | Note: ${row.decisionNote}`
           : row.summary
@@ -88,7 +91,7 @@ export function auditRows({
       action: row.kind,
       actor: "Yed",
       at: row.createdAt,
-      detail: clip(row.summary),
+      detail: detailOf(row.summary),
       outcome: "recorded",
       resource: row.missionTitle,
       source: "note",

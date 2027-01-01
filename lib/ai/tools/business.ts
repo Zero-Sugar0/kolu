@@ -1,6 +1,9 @@
 import { tool } from "ai";
 import { z } from "zod";
+import { describeInZone, resolveOwnerTime } from "@/lib/business/owner-time";
 import {
+  archivePlan as archivePlanRecord,
+  archiveTask as archiveTaskRecord,
   createPlan,
   createTask,
   forgetMemory,
@@ -84,8 +87,46 @@ const dueAtText = z
     message: "dueAt must be a date and time, such as 2026-12-10T09:00:00Z",
   });
 
+// A due time read the way the owner means it: with their zone, or with its own offset.
+// With no saved zone and no offset, the tool returns an error instead of using UTC.
+function ownerDueAt(value: string, userTimeZone: string | undefined) {
+  const resolved = resolveOwnerTime(value, userTimeZone);
+  return resolved.date ? { date: resolved.date } : { error: resolved.error };
+}
+
 export function createBusinessTools(userId: string, userTimeZone?: string) {
   return {
+    archivePlan: tool({
+      description:
+        "Archive a plan so it no longer shows as active. Its steps and history are kept. Use it when the owner no longer wants the plan, instead of deleting anything.",
+      execute: async ({ planId }) => {
+        try {
+          const plan = await archivePlanRecord({ planId, userId });
+          return plan
+            ? { planId: plan.id, status: plan.status }
+            : { error: "Plan not found." };
+        } catch (error) {
+          return { error: errorMessage(error) };
+        }
+      },
+      inputSchema: z.object({ planId: z.uuid() }),
+    }),
+
+    archiveTask: tool({
+      description:
+        "Archive a task by cancelling it, so it leaves the open list and its history is kept. Use it when the owner no longer needs the task, instead of deleting anything.",
+      execute: async ({ taskId }) => {
+        try {
+          const task = await archiveTaskRecord({ taskId, userId });
+          return task
+            ? { task: summarizeTask(task) }
+            : { error: "Task not found." };
+        } catch (error) {
+          return { error: errorMessage(error) };
+        }
+      },
+      inputSchema: z.object({ taskId: z.uuid() }),
+    }),
     convertTimeZone,
 
     createPlan: tool({
@@ -113,10 +154,18 @@ export function createBusinessTools(userId: string, userTimeZone?: string) {
         "Create a task. Pass an idempotencyKey when retrying so the same task is not created twice.",
       execute: async (input) => {
         try {
+          let dueAt: Date | undefined;
+          if (input.dueAt) {
+            const due = ownerDueAt(input.dueAt, userTimeZone);
+            if (!due.date) {
+              return { error: due.error };
+            }
+            dueAt = due.date;
+          }
           const { task, created } = await createTask({
             assignee: input.assignee,
             description: input.description,
-            dueAt: input.dueAt ? new Date(input.dueAt) : undefined,
+            dueAt,
             idempotencyKey: input.idempotencyKey,
             planId: input.planId,
             priority: input.priority,
@@ -319,6 +368,30 @@ export function createBusinessTools(userId: string, userTimeZone?: string) {
       }),
     }),
 
+    resolveDateTime: tool({
+      description:
+        "Read a date and time the owner gave, such as 2027-01-05 09:00 or 2027-01-05T09:00:00+02:00, as an exact instant. Returns the ISO time and a readable line in the owner's time zone. Call it before saving a time you are unsure about. With no saved time zone and no UTC offset, it returns an error instead of assuming UTC.",
+      execute: ({ value, timeZone }) => {
+        const zone = timeZone ?? userTimeZone;
+        if (zone && !isValidTimeZone(zone)) {
+          return { error: `Unknown time zone "${zone}".` };
+        }
+        const resolved = resolveOwnerTime(value, zone);
+        if (!resolved.date) {
+          return { error: resolved.error };
+        }
+        return {
+          iso: resolved.date.toISOString(),
+          readable: describeInZone(resolved.date, zone ?? "UTC"),
+          timeZone: zone ?? "UTC",
+        };
+      },
+      inputSchema: z.object({
+        timeZone: z.string().min(1).max(100).optional(),
+        value: z.string().min(1).max(60),
+      }),
+    }),
+
     saveMemory: tool({
       description:
         "Save a company fact, preference or project context so it can be recalled later. Reusing a key updates the saved value.",
@@ -370,15 +443,20 @@ export function createBusinessTools(userId: string, userTimeZone?: string) {
       description:
         "Update a task's title, status, priority, due date or assignee. Set status to done to complete it.",
       execute: async ({ taskId, ...patch }) => {
+        let dueAt: Date | null | undefined;
+        if (patch.dueAt === null) {
+          dueAt = null;
+        } else if (patch.dueAt !== undefined) {
+          const due = ownerDueAt(patch.dueAt, userTimeZone);
+          if (!due.date) {
+            return { error: due.error };
+          }
+          dueAt = due.date;
+        }
         const updated = await updateTask({
           patch: {
             ...patch,
-            dueAt:
-              patch.dueAt === undefined
-                ? undefined
-                : patch.dueAt === null
-                  ? null
-                  : new Date(patch.dueAt),
+            dueAt,
           },
           taskId,
           userId,
@@ -403,6 +481,9 @@ export function createBusinessTools(userId: string, userTimeZone?: string) {
 const BUSINESS_TOOL_NAMES = [
   "getTime",
   "convertTimeZone",
+  "resolveDateTime",
+  "archiveTask",
+  "archivePlan",
   "dateMath",
   "createTask",
   "updateTask",

@@ -2,6 +2,7 @@ import { compare } from "bcrypt-ts";
 import NextAuth, { type DefaultSession } from "next-auth";
 import type { DefaultJWT } from "next-auth/jwt";
 import Credentials from "next-auth/providers/credentials";
+import { normalizeEmail } from "@/lib/auth/token-core";
 import { DUMMY_PASSWORD } from "@/lib/constants";
 import { createGuestUser, getUser } from "@/lib/db/queries";
 import { resolveWorkspace } from "@/lib/workspace/queries";
@@ -75,7 +76,7 @@ export const {
   providers: [
     Credentials({
       async authorize(credentials) {
-        const email = String(credentials.email ?? "");
+        const email = normalizeEmail(String(credentials.email ?? ""));
         const password = String(credentials.password ?? "");
         const users = await getUser(email);
 

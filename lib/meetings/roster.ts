@@ -1,6 +1,8 @@
 import type { MeetingParticipant } from "@/lib/db/schema";
+import { participantEmailFromRecall } from "@/lib/meetings/participant-email";
 
 type ParticipantEvent = {
+  email?: string | null;
   id?: number | string;
   name?: string | null;
   type?: string;
@@ -28,14 +30,30 @@ function sameParticipant(
   return (
     left.name === right.name &&
     left.present === right.present &&
+    (left.email ?? null) === (right.email ?? null) &&
+    (left.preferredEmail ?? null) === (right.preferredEmail ?? null) &&
+    (left.pendingSpokenEmail ?? null) === (right.pendingSpokenEmail ?? null) &&
+    Boolean(left.emailDeclined) === Boolean(right.emailDeclined) &&
     Boolean(left.speaking) === Boolean(right.speaking) &&
     Boolean(left.webcamOn) === Boolean(right.webcamOn) &&
     Boolean(left.screenshareOn) === Boolean(right.screenshareOn)
   );
 }
 
+function nextEmail(
+  event: ParticipantEvent,
+  existing: MeetingParticipant | undefined
+): string | null {
+  return (
+    participantEmailFromRecall({ email: event.email }) ??
+    existing?.email ??
+    null
+  );
+}
+
 // Applies one Recall participant event to the list of people in the meeting.
-// The bot itself is left out.
+// The bot itself is left out. Join events usually have no email; update events
+// can add one after Recall matches the calendar invite.
 export function applyParticipantEvent(
   roster: MeetingParticipant[],
   event: ParticipantEvent,
@@ -75,9 +93,18 @@ export function applyParticipantEvent(
   } else if (event.type === "participant_events.screenshare_off") {
     flags.screenshareOn = false;
   }
+  const email = nextEmail(event, existing);
   const next: MeetingParticipant = {
+    ...(email ? { email } : {}),
+    ...(existing?.emailDeclined ? { emailDeclined: true } : {}),
     id,
     name: name || existing?.name || UNKNOWN_NAME,
+    ...(existing?.pendingSpokenEmail
+      ? { pendingSpokenEmail: existing.pendingSpokenEmail }
+      : {}),
+    ...(existing?.preferredEmail
+      ? { preferredEmail: existing.preferredEmail }
+      : {}),
     present,
     screenshareOn: flags.screenshareOn,
     speaking: flags.speaking,
@@ -87,6 +114,38 @@ export function applyParticipantEvent(
     return roster;
   }
   return [...roster.filter((person) => person.id !== id), next];
+}
+
+export function applyParticipantEmail(
+  roster: MeetingParticipant[],
+  input: {
+    email?: string | null;
+    id?: number | string | null;
+    name?: string | null;
+  }
+): MeetingParticipant[] {
+  const email = participantEmailFromRecall({ email: input.email });
+  if (!email) {
+    return roster;
+  }
+  const id = Number(input.id);
+  const name = (input.name ?? "").trim().toLowerCase();
+  const hasId = Number.isFinite(id);
+  const nameMatches = name
+    ? roster.filter((person) => person.name.trim().toLowerCase() === name)
+    : [];
+  let changed = false;
+  const next = roster.map((person) => {
+    const idMatch = hasId && person.id === id;
+    const uniqueNameMatch =
+      !hasId && nameMatches.length === 1 && nameMatches[0]?.id === person.id;
+    if (!(idMatch || uniqueNameMatch) || person.email === email) {
+      return person;
+    }
+    changed = true;
+    return { ...person, email };
+  });
+  return changed ? next : roster;
 }
 
 function namedPresent(roster: MeetingParticipant[]): MeetingParticipant[] {

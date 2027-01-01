@@ -79,7 +79,14 @@ import {
   inboundFromSlashCommand,
   shouldHandleChannelInbound,
 } from "@/lib/channels/slash-inbound";
-import { singleAsteriskEmphasis } from "@/lib/channels/text-emphasis";
+import {
+  editTelegramPostable,
+  sendTelegramPostable,
+} from "@/lib/channels/telegram-send";
+import {
+  channelPostBody,
+  markdownForChannel,
+} from "@/lib/channels/text-emphasis";
 import { claimChatTurn, releaseChatTurn } from "@/lib/chat/turn-lock";
 import { db, saveMessages, setLastChatId } from "@/lib/db/queries";
 import { channelConnection, message } from "@/lib/db/schema";
@@ -108,6 +115,38 @@ export const channelBot = new Chat({
   state: createRedisState({ keyPrefix: "yed:channels" }),
   userName: process.env.CHANNEL_BOT_NAME ?? "Yed",
 }).registerSingleton();
+
+installTelegramHtmlOutbound();
+
+// Chat SDK still receives Telegram webhooks. Outbound Telegram sends and edits
+// go through the HTML Bot API path so bold, lists and links render.
+function installTelegramHtmlOutbound() {
+  const adapter = channelBot.getAdapter("telegram");
+  if (!adapter) {
+    return;
+  }
+  const postMessage = adapter.postMessage.bind(adapter);
+  adapter.postMessage = async (threadId, postable) =>
+    (await sendTelegramPostable(threadId, postable)) as Awaited<
+      ReturnType<typeof postMessage>
+    >;
+  const editMessage = adapter.editMessage.bind(adapter);
+  adapter.editMessage = async (threadId, messageId, postable) =>
+    (await editTelegramPostable(threadId, messageId, postable)) as Awaited<
+      ReturnType<typeof editMessage>
+    >;
+  const telegram = adapter as typeof adapter & {
+    reply?: (
+      threadId: string,
+      messageId: string,
+      postable: Parameters<typeof sendTelegramPostable>[1]
+    ) => ReturnType<typeof postMessage>;
+  };
+  telegram.reply = async (threadId, messageId, postable) =>
+    (await sendTelegramPostable(threadId, postable, messageId)) as Awaited<
+      ReturnType<typeof postMessage>
+    >;
+}
 
 function getProvider(threadId: string): ChannelProvider | null {
   return providerForThreadId(threadId);
@@ -365,9 +404,8 @@ async function handleChannelMessage(
     // Markdown, so each platform renders bold, lists and links. Slack gets its
     // own mrkdwn and Telegram its own formatting from the adapter.
     // iMessage and Telegram show **bold** as raw asterisks; see text-emphasis.
-    const textChannel = provider === "imessage" || provider === "telegram";
     const sent = await thread.post({
-      markdown: textChannel ? singleAsteriskEmphasis(reply) : reply,
+      markdown: markdownForChannel(provider ?? undefined, reply),
     });
     await deliverFiles(thread, turn.files);
     if (provider) {
@@ -768,7 +806,9 @@ export async function postChannelUpdate({
   text: string;
 }) {
   try {
-    await channelBot.thread(threadId).post(text);
+    await channelBot
+      .thread(threadId)
+      .post(channelPostBody(providerForThreadId(threadId) ?? undefined, text));
   } catch (error) {
     // WhatsApp accepts free-form messages only within 24 hours of the person's last
     // message. Outside that window an approved template is the only way to reach them.

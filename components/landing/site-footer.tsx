@@ -1,12 +1,13 @@
 import { ArrowUpIcon, ArrowUpRightIcon } from "lucide-react";
-import Image from "next/image";
 import Link from "next/link";
+import { BrandMark } from "@/components/brand/brand-mark";
 
 const footerColumns = [
   {
     links: [
       { href: "/#capabilities", label: "Capabilities" },
       { href: "/product", label: "How Yed works" },
+      { href: "/use-cases", label: "Use cases" },
       { href: "/pricing", label: "Pricing" },
       { href: "/#faq", label: "FAQ" },
     ],
@@ -38,13 +39,7 @@ export function SiteFooter() {
           <div className="yed-footer-top">
             <div className="yed-footer-brand">
               <Link aria-label="Yed home" className="yed-footer-logo" href="/">
-                <Image
-                  alt=""
-                  className="yed-logo-mono"
-                  height={30}
-                  src="/brand/yed-mono.svg"
-                  width={30}
-                />
+                <BrandMark size={30} />
                 <span className="yed-wordmark">Yed</span>
               </Link>
               <p className="yed-footer-tagline">

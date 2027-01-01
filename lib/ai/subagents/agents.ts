@@ -38,6 +38,7 @@ import { skillTools } from "@/lib/ai/tools/skill-tools";
 import { createTimerTools } from "@/lib/ai/tools/timers";
 import { createVoiceCallTools } from "@/lib/ai/tools/voice-calls";
 import { createWebTools } from "@/lib/ai/tools/web";
+import { withRoutedSkill } from "@/lib/decisions/skill-router";
 import { withStoredFileRefs } from "@/lib/files/body-files";
 import { skillInstructions } from "@/lib/skills/catalog";
 import { withSkillGate } from "@/lib/skills/gate";
@@ -60,6 +61,10 @@ export type AgentDeps = {
   chatId?: string;
   // Shared business facts and memory/knowledge rules. Loaded once per delegate.
   kernel?: string;
+  // When set, mutating department tools record their outcome under this prefix
+  // so a resumed checkpoint does not repeat an external action.
+  ledgerPrefix?: string;
+  ledgerStep?: number;
 };
 
 async function departmentKernel(deps: AgentDeps): Promise<string> {
@@ -73,8 +78,17 @@ async function departmentKernel(deps: AgentDeps): Promise<string> {
   }
 }
 
-function withKernel(kernel: string, instructions: string): string {
-  return [kernel, instructions, skillInstructions()]
+async function withKernel(
+  kernel: string,
+  instructions: string,
+  task: string,
+  deps: AgentDeps
+): Promise<string> {
+  const skills = await withRoutedSkill(skillInstructions(), task, {
+    chatId: deps.chatId,
+    userId: deps.userId,
+  });
+  return [kernel, instructions, skills]
     .filter((part) => part.length > 0)
     .join("\n\n");
 }
@@ -211,10 +225,57 @@ function toolsFor(spec: AgentSpec, deps: AgentDeps): ToolSet {
         : gateEventTool(deps.userId, deps.chatId ?? null, name, definition),
     ])
   );
-  return withSkillGate(approved, {
+  const gated = withSkillGate(approved, {
     scope: deps.chatId ?? deps.userId,
     userId: deps.userId,
   });
+  if (!deps.ledgerPrefix) {
+    return gated;
+  }
+  return wrapDepartmentLedger(gated, deps.ledgerPrefix, deps.ledgerStep ?? 0);
+}
+
+function wrapDepartmentLedger(
+  tools: ToolSet,
+  prefix: string,
+  step: number
+): ToolSet {
+  const wrapped: ToolSet = {};
+  for (const [name, definition] of Object.entries(tools)) {
+    const original = definition as ToolSet[string] & {
+      execute?: (input: unknown, options: unknown) => unknown;
+    };
+    if (!original.execute) {
+      wrapped[name] = definition;
+      continue;
+    }
+    wrapped[name] = {
+      ...original,
+      execute: async (input: unknown, options: unknown) => {
+        const { runToolOnce } = await import("@/lib/workflows/tool-ledger");
+        const { departmentLedgerKey } = await import(
+          "@/lib/workflows/department-ledger-key"
+        );
+        const { classifyBackgroundToolAsync } = await import(
+          "@/lib/policy/classify"
+        );
+        const action = await classifyBackgroundToolAsync(name, input);
+        const ledgerId = departmentLedgerKey({
+          chunk: step,
+          runId: prefix,
+          toolInput: input,
+          toolName: name,
+        });
+        return runToolOnce(
+          name,
+          async () => original.execute?.(input, options),
+          ledgerId,
+          { record: action !== "research" }
+        );
+      },
+    } as ToolSet[string];
+  }
+  return wrapped;
 }
 
 function baseToolsFor(spec: AgentSpec, deps: AgentDeps): ToolSet {
@@ -228,14 +289,24 @@ function baseToolsFor(spec: AgentSpec, deps: AgentDeps): ToolSet {
   return tools;
 }
 
-export async function createSpecialistAgent(spec: AgentSpec, deps: AgentDeps) {
+export async function createSpecialistAgent(
+  spec: AgentSpec,
+  deps: AgentDeps,
+  task = spec.instructions,
+  maxSteps = spec.maxSteps
+) {
   return new ToolLoopAgent({
     id: spec.name,
-    instructions: withKernel(await departmentKernel(deps), spec.instructions),
+    instructions: await withKernel(
+      await departmentKernel(deps),
+      spec.instructions,
+      task,
+      deps
+    ),
     model: modelFor(deps),
     providerOptions: deps.providerOptions,
     repairToolCall: repairInvalidToolInput,
-    stopWhen: isStepCount(spec.maxSteps),
+    stopWhen: isStepCount(maxSteps),
     tools: toolsFor(spec, deps),
   });
 }
@@ -255,7 +326,7 @@ export function createAskSpecialistTool(
       if (!spec) {
         return "Unknown specialist.";
       }
-      const agent = await createSpecialistAgent(spec, deps);
+      const agent = await createSpecialistAgent(spec, deps, brief);
       const result = await agent.generate({ abortSignal, prompt: brief });
       return result.text.trim() || "The specialist returned no findings.";
     },
@@ -272,15 +343,21 @@ export function createAskSpecialistTool(
 
 export async function createManagerAgent(
   deps: AgentDeps,
-  spec: AgentSpec = MANAGER
+  spec: AgentSpec = MANAGER,
+  maxSteps = spec.maxSteps
 ) {
   return new ToolLoopAgent({
     id: spec.name,
-    instructions: withKernel(await departmentKernel(deps), spec.instructions),
+    instructions: await withKernel(
+      await departmentKernel(deps),
+      spec.instructions,
+      spec.instructions,
+      deps
+    ),
     model: modelFor(deps),
     providerOptions: deps.providerOptions,
     repairToolCall: repairInvalidToolInput,
-    stopWhen: isStepCount(spec.maxSteps),
+    stopWhen: isStepCount(maxSteps),
     tools: {
       ...toolsFor(spec, deps),
       askSpecialist: createAskSpecialistTool(deps, spec.department),
@@ -289,13 +366,22 @@ export async function createManagerAgent(
 }
 
 // Builds the agent with the given name, or throws if no agent has that name.
-export async function createAgent(name: string, deps: AgentDeps) {
+export async function createAgent(
+  name: string,
+  deps: AgentDeps,
+  maxSteps?: number
+) {
   const spec = AGENTS.find((item) => item.name === name);
   if (!spec) {
     throw new Error(`Unknown agent: ${name}`);
   }
   if (spec.manager) {
-    return await createManagerAgent(deps, spec);
+    return await createManagerAgent(deps, spec, maxSteps ?? spec.maxSteps);
   }
-  return await createSpecialistAgent(spec, deps);
+  return await createSpecialistAgent(
+    spec,
+    deps,
+    spec.instructions,
+    maxSteps ?? spec.maxSteps
+  );
 }

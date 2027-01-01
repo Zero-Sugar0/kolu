@@ -21,6 +21,8 @@ import {
   useState,
 } from "react";
 import useSWR from "swr";
+import { AccentPill } from "@/components/app/accent-pill";
+import { AppPageShell } from "@/components/app/app-page-shell";
 import { EventsPanel } from "@/components/chat/events-panel";
 import { RecipesPanel } from "@/components/chat/recipes-panel";
 import { toast } from "@/components/chat/toast";
@@ -318,13 +320,10 @@ function AppCard({
               {app.name}
             </h2>
             {connected ? (
-              <Badge
-                className="shrink-0 gap-1 px-1.5 py-0 text-[10px]"
-                variant="secondary"
-              >
-                <CheckIcon aria-hidden="true" data-icon="inline-start" />
+              <AccentPill className="shrink-0 text-[10px]" tone="emerald">
+                <CheckIcon aria-hidden="true" className="size-3" />
                 Connected
-              </Badge>
+              </AccentPill>
             ) : noAccountRequired ? (
               <Badge
                 className="shrink-0 px-1.5 py-0 text-[10px]"
@@ -664,7 +663,7 @@ export function AppsPage() {
 
   return (
     <main className="h-dvh min-h-0 min-w-0 overflow-y-auto bg-background">
-      <div className="mx-auto flex w-full max-w-5xl flex-col gap-5 px-3 py-3 sm:gap-6 sm:px-5 sm:py-5 lg:px-8">
+      <AppPageShell>
         <header className="flex min-w-0 items-start gap-3 border-b border-border pb-4 sm:items-end sm:justify-between">
           <div className="flex min-w-0 items-start gap-3">
             <SidebarTrigger
@@ -672,7 +671,7 @@ export function AppsPage() {
               className="mt-0.5 size-8 shrink-0 rounded-lg border border-border/60 text-muted-foreground hover:bg-accent hover:text-foreground"
             />
             <div className="min-w-0">
-              <h1 className="text-2xl font-semibold tracking-[-0.04em] sm:text-3xl">
+              <h1 className="font-semibold text-2xl tracking-[-0.025em]">
                 Apps
               </h1>
               <p className="mt-1 max-w-xl text-xs leading-5 text-muted-foreground sm:text-sm sm:leading-6">
@@ -935,7 +934,7 @@ export function AppsPage() {
             ) : null}
           </section>
         )}
-      </div>
+      </AppPageShell>
     </main>
   );
 }

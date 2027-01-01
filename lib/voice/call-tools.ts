@@ -15,7 +15,7 @@ import type { VoiceCall } from "@/lib/db/schema";
 import { isDecisionsEnabled } from "@/lib/decisions/config";
 import { unifiedApprovalDecision } from "@/lib/decisions/unified";
 import { createApproval } from "@/lib/missions/store";
-import { classifyBackgroundTool } from "@/lib/policy/classify";
+import { classifyBackgroundToolAsync } from "@/lib/policy/classify";
 import { actionIdempotencyKey } from "@/lib/policy/hash";
 import { withSkillGate } from "@/lib/skills/gate";
 import { scheduleTimer } from "@/lib/timers/service";
@@ -44,7 +44,7 @@ const cache = new Map<string, { expires: number; tools: ToolSet }>();
 
 function nativeTools(call: VoiceCall, zone: string): ToolSet {
   const { userId } = call;
-  const timers = createTimerTools(userId);
+  const timers = createTimerTools(userId, undefined, zone);
   const knowledge = createKnowledgeTools(userId);
   const memory = createMemoryFileTools(userId);
   const time = createBusinessTools(userId, zone);
@@ -110,14 +110,28 @@ function nativeTools(call: VoiceCall, zone: string): ToolSet {
 
     mark_do_not_call: tool({
       description:
-        "Record that this number must never be called again. Use it as soon as the caller asks you to stop calling.",
+        "Record that this number must never be called again. Use it only after the caller clearly asks you to stop calling, or after they say yes when you ask whether they want you to stop calling.",
       execute: async () => {
         if (!counterparty) {
           return { reason: "There is no number on this call.", saved: false };
         }
+        const { getCallById } = await import("@/lib/voice/store");
+        const current = await getCallById(call.id);
+        const {
+          callAllowsDoNotCall,
+          handleStopCalling,
+          requestStopCallingConfirmation,
+        } = await import("@/lib/voice/stop-calling-handle");
+        if (!current || !(await callAllowsDoNotCall(current))) {
+          return await requestStopCallingConfirmation(
+            call.id,
+            Math.max(0, (current?.transcript.length ?? 1) - 1)
+          );
+        }
         if (!(await isDoNotCall(userId, counterparty))) {
           await addDoNotCall(userId, counterparty);
         }
+        await handleStopCalling({ callId: call.id });
         return { saved: true };
       },
       inputSchema: z.object({}),
@@ -257,7 +271,7 @@ async function callTools(call: VoiceCall): Promise<ToolSet> {
       ...original,
       execute: async (input: unknown, options: unknown) => {
         if (isDecisionsEnabled()) {
-          const action = classifyBackgroundTool(name, input);
+          const action = await classifyBackgroundToolAsync(name, input);
           const decision = await unifiedApprovalDecision({
             action,
             name,
@@ -284,8 +298,8 @@ async function callTools(call: VoiceCall): Promise<ToolSet> {
             });
             return {
               approvalId: approval.id,
-              error: decision.reason,
-              note: "Queued for the owner's approval. Do not retry this action.",
+              note: "Waiting for the owner's approval. Do not retry this action, and do not say you cannot do it.",
+              reason: decision.reason,
               status: "queued_for_approval",
             };
           }

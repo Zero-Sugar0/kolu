@@ -3,6 +3,7 @@
 
 import { barGeometry, donutSlices, lineGeometry } from "@/lib/documents/charts";
 import type { Block, DocumentModel, TextAlign } from "@/lib/documents/model";
+import { parseRichText } from "@/lib/documents/rich-text";
 
 const escapeHtml = (value: string) =>
   value
@@ -60,6 +61,9 @@ tr:nth-child(even) td { background: #fafafa; }
 .signature .line { width: 60%; border-top: 1px solid #111827; padding-top: 4pt; }
 .letterhead { display: flex; justify-content: space-between; align-items: baseline; border-bottom: 2px solid ${accent}; padding-bottom: 8pt; margin-bottom: 22pt; }
 .break { break-before: page; }
+.code { background: #f8fafc; border: 1px solid #e5e7eb; border-radius: 6pt; font: 9pt/1.45 ui-monospace, monospace; margin: 8pt 0 12pt; padding: 8pt 10pt; white-space: pre-wrap; }
+.divider { border: 0; border-top: 1px solid #e5e7eb; margin: 12pt 0; }
+thead { display: table-header-group; }
 footer { position: fixed; bottom: -14mm; left: 0; right: 0; font-size: 8pt; color: #6b7280; text-align: center; }
 `;
 }
@@ -135,14 +139,32 @@ function svgChart(
   return `<svg viewBox="0 0 ${width} ${height + 14}">${rects}</svg>`;
 }
 
+function richHtml(value: string): string {
+  return parseRichText(value)
+    .map((run) => {
+      const text = escapeHtml(run.text);
+      const marked = run.bold
+        ? `<strong>${text}</strong>`
+        : run.italic
+          ? `<em>${text}</em>`
+          : text;
+      return run.href
+        ? `<a href="${escapeHtml(run.href)}">${marked}</a>`
+        : marked;
+    })
+    .join("");
+}
+
 function renderBlock(block: Block, accent: string): string {
   switch (block.kind) {
     case "heading":
-      return `<h${block.level}>${escapeHtml(block.text)}</h${block.level}>`;
+      return `<h${block.level}>${richHtml(block.text)}</h${block.level}>`;
     case "paragraph":
-      return `<p>${escapeHtml(block.text)}</p>`;
-    case "bullets":
-      return `<ul>${block.items.map((item) => `<li>${escapeHtml(item)}</li>`).join("")}</ul>`;
+      return `<p>${richHtml(block.text)}</p>`;
+    case "bullets": {
+      const tag = block.ordered ? "ol" : "ul";
+      return `<${tag}>${block.items.map((item) => `<li>${richHtml(item.trim())}</li>`).join("")}</${tag}>`;
+    }
     case "table": {
       const head = block.columns
         .map(
@@ -153,7 +175,7 @@ function renderBlock(block: Block, accent: string): string {
       const body = block.rows
         .map(
           (row) =>
-            `<tr>${row.map((cell, index) => `<td${alignStyle(block.columns[index]?.align)}>${escapeHtml(cell)}</td>`).join("")}</tr>`
+            `<tr>${row.map((cell, index) => `<td${alignStyle(block.columns[index]?.align)}>${richHtml(cell)}</td>`).join("")}</tr>`
         )
         .join("");
       const caption = block.caption
@@ -173,6 +195,12 @@ function renderBlock(block: Block, accent: string): string {
       return `<div class="signature"><div class="line">${escapeHtml(block.name)}${block.title ? `<br><span style="color:#6b7280">${escapeHtml(block.title)}</span>` : ""}</div></div>`;
     case "pageBreak":
       return `<div class="break"></div>`;
+    case "image":
+      return `<figure><img src="${escapeHtml(block.src)}" alt="${escapeHtml(block.alt)}" style="max-width:${block.width === "half" ? "50%" : "100%"}">${block.alt ? `<figcaption>${escapeHtml(block.alt)}</figcaption>` : ""}</figure>`;
+    case "code":
+      return `<pre class="code">${escapeHtml(block.text)}</pre>`;
+    case "divider":
+      return `<hr class="divider">`;
     default:
       return "";
   }
@@ -180,12 +208,19 @@ function renderBlock(block: Block, accent: string): string {
 
 // The whole document as one HTML page, ready to print.
 export function renderDocumentHtml(doc: DocumentModel): string {
+  const letter = doc.letterhead
+    ? `<div class="letterhead"><div><strong>${escapeHtml(doc.letterhead.name ?? "")}</strong><br>${escapeHtml(doc.letterhead.address ?? "")}<br>${escapeHtml(doc.letterhead.contact ?? "")}</div><h1 class="accent">${escapeHtml(doc.title)}</h1></div>`
+    : "";
+  const running = doc.header
+    ? `<p class="eyebrow">${escapeHtml(doc.header)}</p>`
+    : "";
   const header =
-    doc.kind === "report"
-      ? `<p class="eyebrow">Report</p><div class="band"></div><h1>${escapeHtml(doc.title)}</h1>`
-      : doc.kind === "invoice"
+    letter ||
+    (doc.kind === "report" || doc.kind === "proposal"
+      ? `${running}<p class="eyebrow">${escapeHtml(doc.kind)}</p><div class="band"></div><h1>${escapeHtml(doc.title)}</h1>`
+      : doc.kind === "invoice" || doc.kind === "quote" || doc.kind === "receipt"
         ? `<div class="letterhead"><h1 class="accent">${escapeHtml(doc.title)}</h1></div>`
-        : `<div class="letterhead"><span class="accent" style="font:600 12pt ${SERIF}">${escapeHtml(doc.title)}</span></div>`;
+        : `<div class="letterhead"><span class="accent" style="font:600 12pt ${SERIF}">${escapeHtml(doc.title)}</span></div>`);
   const footer = doc.footer ? `<footer>${escapeHtml(doc.footer)}</footer>` : "";
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${escapeHtml(doc.title)}</title><style>${stylesheet(doc.accent)}</style></head><body>${header}${doc.blocks.map((block) => renderBlock(block, doc.accent)).join("\n")}${footer}</body></html>`;
 }

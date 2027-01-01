@@ -18,6 +18,7 @@ import {
   whatsappConfigured,
 } from "@/lib/channels/providers";
 import { registerTelegramWebhook } from "@/lib/channels/telegram-webhook";
+import { clientSafeActionError } from "@/lib/security/client-error";
 
 const idSchema = z.string().uuid();
 
@@ -66,12 +67,11 @@ export async function createChannelLinkCode(provider: ChannelProvider) {
       telegramBot: provider === "telegram" ? await telegramBotUsername() : null,
     };
   } catch (error) {
-    return {
-      error:
-        error instanceof Error
-          ? error.message
-          : "Could not generate a channel code.",
-    };
+    return clientSafeActionError(
+      error,
+      "Could not generate a channel code.",
+      "channels"
+    );
   }
 }
 

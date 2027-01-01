@@ -7,6 +7,7 @@ import { stallStopWhen } from "@/lib/ai/loop-guard";
 import { formatModelError } from "@/lib/ai/model-errors";
 import { poolPrepareStep } from "@/lib/ai/tool-pool";
 import { creditCheckStep } from "@/lib/workflows/credit-steps";
+import { runDurableDelegate } from "@/lib/workflows/department-steps";
 import { durableToolApprovalRules } from "@/lib/workflows/durable-tool-approval";
 import { repairDurableToolCall } from "@/lib/workflows/repair-step";
 import {
@@ -62,7 +63,13 @@ export async function durableChatTurn(input: DurableChatInput) {
   const { workflowRunId } = getWorkflowMetadata();
   const tools = withToolFinderFor(
     bridgeToolManifest(input.manifest, (args) =>
-      runChatToolStep({ context: input.context, ...args })
+      args.toolName === "delegate"
+        ? runDurableDelegate({
+            context: input.context,
+            input: args.input,
+            toolCallId: args.toolCallId,
+          })
+        : runChatToolStep({ context: input.context, ...args })
     ),
     input.context.userType
   );

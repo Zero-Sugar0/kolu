@@ -48,7 +48,7 @@ function recapFromPlan(plan: FollowupPlan): FollowupRecap | null {
 }
 
 function emailContacts(contacts: ResolvedContact[]) {
-  return contacts.filter((item) => item.emails.length > 0);
+  return contacts.filter((item) => item.verified && item.emails.length > 0);
 }
 
 export function recapHasNewOwnerCommitments(plan: FollowupPlan): boolean {

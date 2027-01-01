@@ -1,6 +1,12 @@
 import { z } from "zod";
 import { auth } from "@/app/(auth)/auth";
 import {
+  forbiddenManager,
+  memberUserId,
+  unauthorizedMember,
+  workspaceManagerId,
+} from "@/lib/auth/member-access";
+import {
   loadApprovalMode,
   saveApprovalMode,
 } from "@/lib/decisions/approval-mode";
@@ -14,15 +20,11 @@ const patchSchema = z.object({
   approvalMode: z.enum(APPROVAL_MODES),
 });
 
-async function currentUserId(): Promise<string | null> {
-  const session = await auth();
-  return session?.user?.id ?? null;
-}
-
 export async function GET() {
-  const userId = await currentUserId();
+  const session = await auth();
+  const userId = memberUserId(session);
   if (!userId) {
-    return Response.json({ error: "unauthorized" }, { status: 401 });
+    return unauthorizedMember();
   }
   return Response.json({
     approvalMode: await loadApprovalMode(userId),
@@ -32,9 +34,13 @@ export async function GET() {
 }
 
 export async function PATCH(request: Request) {
-  const userId = await currentUserId();
+  const session = await auth();
+  if (!memberUserId(session)) {
+    return unauthorizedMember();
+  }
+  const userId = workspaceManagerId(session);
   if (!userId) {
-    return Response.json({ error: "unauthorized" }, { status: 401 });
+    return forbiddenManager();
   }
   const parsed = patchSchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) {

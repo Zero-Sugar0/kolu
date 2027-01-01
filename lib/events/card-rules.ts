@@ -26,6 +26,18 @@ export function appLabelFromTrigger(slug: string): string {
   return first.charAt(0).toUpperCase() + first.slice(1);
 }
 
+// "GMAIL_NEW_GMAIL_MESSAGE" becomes "Gmail · New message".
+export function triggerDisplayLabel(slug: string): string {
+  const app = appLabelFromTrigger(slug);
+  const words = slug.toLowerCase().split("_").filter(Boolean);
+  const rest = words.slice(1).filter((word) => word !== words[0]);
+  const action = rest.join(" ");
+  if (!action) {
+    return app;
+  }
+  return `${app} · ${action.charAt(0).toUpperCase()}${action.slice(1)}`;
+}
+
 // The toolkit slugs a trigger may belong to, longest first. Composio slugs are lowercase and may hold
 // underscores (granola_mcp, one_drive, google_maps), so each prefix is tried both ways:
 // "GRANOLA_MCP_NEW_NOTE" tries "granola_mcp", then "granolamcp", then "granola".

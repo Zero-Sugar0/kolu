@@ -6,6 +6,7 @@ import {
   streamMeetingMediaFile,
 } from "@/lib/meetings/media";
 import { isMeetingMediaKind } from "@/lib/meetings/media-shortcuts";
+import { clientSafeErrorResponse } from "@/lib/security/client-error";
 
 function attachmentName(meetingId: string, suffix: string): string {
   return `meeting-${meetingId}-${suffix}`;
@@ -89,14 +90,10 @@ export async function GET(
     }
     return Response.redirect(downloadUrl);
   } catch (error) {
-    return Response.json(
-      {
-        error:
-          error instanceof Error
-            ? error.message
-            : "Could not fetch meeting media.",
-      },
-      { status: 400 }
+    return clientSafeErrorResponse(
+      error,
+      "Could not fetch meeting media.",
+      "meeting-media"
     );
   }
 }

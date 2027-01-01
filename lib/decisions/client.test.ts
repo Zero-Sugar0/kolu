@@ -87,4 +87,50 @@ describe("decision client", () => {
     });
     assert.equal(result.ok, false);
   });
+
+  it("retries once after a timeout and then succeeds", async () => {
+    let attempts = 0;
+    const { calls } = mockDecisionTransport(() => {
+      attempts += 1;
+      if (attempts === 1) {
+        throw new Error("The operation was aborted");
+      }
+      return {
+        answers: [{ name: "safe", probability: 0.97, type: "predicate" }],
+      };
+    });
+    const result = await decide({
+      questions: [
+        {
+          instructions: "Is this safe?",
+          name: "safe",
+          type: "predicate",
+        },
+      ],
+      state: "hello",
+    });
+    assert.equal(result.ok, true);
+    assert.equal(calls.length, 2);
+  });
+
+  it("turns on long context only when asked", async () => {
+    const { calls } = mockDecisionTransport(() => ({
+      answers: [{ name: "safe", probability: 0.9, type: "predicate" }],
+    }));
+    await decide({
+      longContext: true,
+      questions: [
+        {
+          instructions: "Is this safe?",
+          name: "safe",
+          type: "predicate",
+        },
+      ],
+      state: "long history",
+    });
+    const body = calls[0]?.body as {
+      providerOptions: { typesafe?: { longContext?: boolean } };
+    };
+    assert.equal(body.providerOptions.typesafe?.longContext, true);
+  });
 });

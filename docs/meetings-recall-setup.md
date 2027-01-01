@@ -2,6 +2,8 @@
 
 This page explains how a meeting bot's status, transcript, chat, and participant events reach the Meetings page, and what must be configured in the Recall.ai dashboard for both to work.
 
+Participant emails require Recall's participant-email feature flag. Ask Recall support (`support@recall.ai`) to enable it. Emails appear only for bots scheduled through Calendar V1/V2, including a bot sent to a matching calendar event when the owner pastes a meeting link. Ad-hoc Create Bot bots never receive emails. The `email` field is usually absent on `participant_events.join` and appears on `participant_events.update` after Recall matches the invite. Meeting joins and outbound sends from a meeting follow the owner's approval mode. When a recap or follow-up is likely, Yed asks once, at a natural pause, where each participant wants the materials sent. A spoken address is read back and saved only after the participant confirms it. A written address in the meeting chat is saved only when the message shows it is the speaker's own address. A declined request stays on that meeting and is left for the owner to confirm later. If a matching calendar event already has a bot, the pasted-link join reuses that meeting and bot.
+
 ## How data flows
 
 | What | How it arrives | Where we handle it |
@@ -15,6 +17,10 @@ This page explains how a meeting bot's status, transcript, chat, and participant
 | Live feed failure | Dashboard webhook `realtime_endpoint.failed` | same route → worker → the meeting records that the live transcript stopped |
 
 Recall's own guidance is to listen for status webhooks rather than poll the bot. We follow that. The Meetings page refreshes every 3 seconds while a meeting is active.
+
+A meeting agent can use every app the owner assigned on the edit agent page. The live tools are Composio search, schema, and multi-execute, limited to those apps. Reads run automatically. Sends and bookings follow the owner's approval mode. A queued action is waiting for the owner's approval. A meeting with no agent gets no app tools. See [review-gaps.md](review-gaps.md).
+
+When a meeting ends, hours past the plan are reported to Polar as `yed.meeting_minutes`. The meeting id is stored on `BillingCharge` and sent as Polar `external_id`, so a worker retry can finish a partial charge without billing twice. If the included-hours split cannot be read, the worker fails instead of reporting 0 overage.
 
 ## Dashboard setup (required)
 
@@ -44,9 +50,9 @@ Recall's own guidance is to listen for status webhooks rather than poll the bot.
 
 If step 2 is missing, the Meetings page stays on "Joining" after the bot is in the call. Transcript words still arrive, and in that case the app now marks the meeting "Live" as soon as the first transcript words arrive, so the page does not stay stuck.
 
-Rejected Recall webhooks (HTTP 401) and handoff failures (HTTP 503) log the event name, including `transcript.data`, so Vercel logs show whether those events arrived. A successful live transcript write logs `[recall] stored transcript line`. Creating a bot logs `[meetings] created Recall bot` with `PUBLIC_API_BASE_URL`, the realtime webhook URL, the tool host, `speakVersion`, and any `unsafeSchemaKeywords` still on a function. A duplicate delivery of an event that is already stored or being processed returns 200. The Meetings page poll only reads stored meetings. It does not download Recall's completed transcript. That backfill runs on `bot.done`, and again if someone downloads a transcript that is still empty.
+Rejected Recall webhooks (HTTP 401) and handoff failures (HTTP 503) log the event name, including `transcript.data`, so Vercel logs show whether those events arrived. Success traces such as `[recall] webhook received`, `[recall] stored transcript line`, `[recall] accepted live event`, `[recall] worker processed event`, `[meetings] created Recall bot`, and `[meetings] tool call` are commented out in the source so they can be restored later. There is no meeting debug environment flag. A duplicate delivery of an event that is already stored or being processed returns 200. The Meetings page poll only reads stored meetings. It does not download Recall's completed transcript. That backfill runs on `bot.done`, and again if someone downloads a transcript that is still empty.
 
-Voice-agent failures can arrive before Yed has spoken. The meeting bot omits Deepgram `agent.greeting`, so Yed stays quiet until someone speaks, then the first model turn introduces Yed. `[recall] voice agent event` and `[meetings] voice agent event` log `bot.fatal`, `bot.log`, `bot.output_log`, and `realtime_endpoint.failed`, including the Deepgram message when Recall puts it on the log. An error or warning is also saved on the meeting. Subscribe the dashboard webhook to `bot.fatal` and `realtime_endpoint.failed`. `bot.log` and `bot.output_log` are delivered on that same endpoint when the workspace emits them.
+Voice-agent failures can arrive before Yed has spoken. The meeting bot omits Deepgram `agent.greeting`, so Yed stays quiet until someone speaks, then the first model turn introduces Yed. `[recall] voice agent event` and `[meetings] voice agent event` still log `bot.fatal`, `bot.log`, `bot.output_log`, and `realtime_endpoint.failed` when the level is error or warning, including the Deepgram message when Recall puts it on the log. Info-level voice-agent lines are commented out. An error or warning is also saved on the meeting. Subscribe the dashboard webhook to `bot.fatal` and `realtime_endpoint.failed`. `bot.log` and `bot.output_log` are delivered on that same endpoint when the workspace emits them.
 
 The live conversation does not run on Vercel or Railway. Recall connects the bot to Deepgram's Voice Agent. Deepgram runs listen, think, and speak from the settings in `lib/meetings/bot-payload.ts`. Think uses Deepgram's managed model from `lib/voice/think-provider.ts`. That helper omits `think.provider.temperature` for `claude-haiku-5-5`, `claude-sonnet-5`, `claude-sonnet-5-5`, and `gpt-5.5`, and sets `reasoning_mode: "none"` for `gpt-6-luna`, `gpt-6.1-terra`, `gpt-5.6-luna`, and `gpt-5.6-terra`. Google function schemas omit `additionalProperties`. Other models keep the previous provider block and closed object schemas. Deepgram calls Yed only when the model uses a tool, at `${PUBLIC_API_BASE_URL}/api/meetings/tools/[meetingId]/[name]`. Railway receives QStash worker jobs, including `/api/webhooks/recall/worker`, when `QSTASH_WORKER_BASE_URL` is set. Post-meeting follow-up planning can log AI SDK warnings on Railway. Those warnings are not the live meeting reply.
 
@@ -131,7 +137,7 @@ Join from chat, the Meetings page, or a scheduled bot can carry a short public `
 
 1. Start a meeting with a Google Meet link.
 2. The card should go Joining → Live within a few seconds of the bot entering the call.
-3. Speak a sentence. Yed should introduce itself once after that first turn, including when it joins a quiet room and waits. The transcript line should appear with normal spacing. On Vercel, `/api/webhooks/recall` should log `[recall] webhook received` and `[recall] stored transcript line` for `transcript.data`. After the agent speaks, its lines should appear live and after backfill with the meeting bot name. Confirm the Deepgram agent does not echo or interrupt itself.
+3. Speak a sentence. Yed should introduce itself once after that first turn, including when it joins a quiet room and waits. The transcript line should appear with normal spacing. On Vercel, `/api/webhooks/recall` still logs a rejected signature or a persist/enqueue failure. The success lines `[recall] webhook received` and `[recall] stored transcript line` are commented out. After the agent speaks, its lines should appear live and after backfill with the meeting bot name. Confirm the Deepgram agent does not echo or interrupt itself.
 4. Type a chat message. It should appear on the Chat tab.
 5. Join with a second participant. The roster should list who is in the call.
 6. Remove the bot from the call. The card should move to Processing, then Completed.

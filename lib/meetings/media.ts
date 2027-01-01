@@ -4,6 +4,7 @@ import { and, eq } from "drizzle-orm";
 import { db } from "@/lib/db/queries";
 import {
   type MeetingMedia,
+  type MeetingParticipant,
   type MeetingUtterance,
   meeting,
 } from "@/lib/db/schema";
@@ -15,6 +16,8 @@ import {
   type RecallBotDetails,
 } from "@/lib/meetings/media-shortcuts";
 import { recall } from "@/lib/meetings/recall-http";
+import { applyParticipantEmail } from "@/lib/meetings/roster";
+import { emailsFromRecallTranscript } from "@/lib/meetings/transcript-emails";
 import {
   formatMeetingTranscriptText,
   formatSpeakerTimelineText,
@@ -81,7 +84,11 @@ export async function backfillMeetingTranscript(
 ): Promise<MeetingUtterance[] | null> {
   try {
     const [item] = await db
-      .select({ botName: meeting.botName, transcript: meeting.transcript })
+      .select({
+        botName: meeting.botName,
+        participants: meeting.participants,
+        transcript: meeting.transcript,
+      })
       .from(meeting)
       .where(eq(meeting.id, meetingId))
       .limit(1);
@@ -103,10 +110,23 @@ export async function backfillMeetingTranscript(
       rememberBackfillAttempt(meetingId);
       return stored;
     }
-    const incoming = utterancesFromRecallTranscript(
-      await downloadRecallJson(downloadUrl),
-      { botName: item.botName }
-    );
+    const transcriptJson = await downloadRecallJson(downloadUrl);
+    const incoming = utterancesFromRecallTranscript(transcriptJson, {
+      botName: item.botName,
+    });
+    let roster = item.participants ?? [];
+    for (const person of emailsFromRecallTranscript(transcriptJson)) {
+      roster = applyParticipantEmail(roster, person);
+    }
+    if (roster !== item.participants) {
+      await db
+        .update(meeting)
+        .set({
+          participants: roster as MeetingParticipant[],
+          updatedAt: new Date(),
+        })
+        .where(eq(meeting.id, meetingId));
+    }
     rememberBackfillAttempt(meetingId);
     if (!shouldReplaceStoredTranscript(stored, incoming)) {
       return stored;

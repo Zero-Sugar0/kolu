@@ -1,11 +1,7 @@
 import { tool } from "ai";
 import { z } from "zod";
-import {
-  fetchPages,
-  isPublicHttpUrl,
-  searchWeb,
-  TinyFishError,
-} from "@/lib/tinyfish/client";
+import { isPublicHttpUrl } from "@/lib/security/public-url";
+import { fetchPages, searchWeb, TinyFishError } from "@/lib/tinyfish/client";
 
 // Web search and page reading, through TinyFish. Only added to the chat when the
 // TINYFISH_API_KEY environment variable is set. Page text is outside content: the

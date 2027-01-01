@@ -1,3 +1,5 @@
+import { PublicError } from "@/lib/public-error";
+
 // Helpers for Recall automatic_video_output and output_media camera/screenshare.
 // Pure so create-bot payloads and in-meeting tools share the same validation.
 
@@ -26,7 +28,7 @@ export function validHttpsUrl(value: string): boolean {
 export function webpageOutput(url: string): WebpageOutput {
   const trimmed = url.trim();
   if (!validHttpsUrl(trimmed)) {
-    throw new Error("Share a public HTTPS webpage URL.");
+    throw new PublicError("Share a public HTTPS webpage URL.");
   }
   return { config: { url: trimmed }, kind: "webpage" };
 }
@@ -34,10 +36,12 @@ export function webpageOutput(url: string): WebpageOutput {
 export function jpegVideoOutput(b64Data: string): JpegVideoOutput {
   const trimmed = b64Data.trim().replace(/\s+/g, "");
   if (!trimmed.startsWith(JPEG_PREFIX)) {
-    throw new Error("Camera image must be a JPEG encoded as Base64.");
+    throw new PublicError("Camera image must be a JPEG encoded as Base64.");
   }
   if (trimmed.length > JPEG_MAX_B64) {
-    throw new Error("Camera image is larger than Recall's 1.3MB JPEG limit.");
+    throw new PublicError(
+      "Camera image is larger than Recall's 1.3MB JPEG limit."
+    );
   }
   return { b64_data: trimmed, kind: "jpeg" };
 }

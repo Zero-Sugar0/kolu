@@ -1,3 +1,4 @@
+import { cleanupStaleGuests } from "@/lib/account/stale-guests";
 import {
   clearOwnerFailures,
   recordOwnerFailure,
@@ -56,6 +57,17 @@ async function anyDueAfter(
 async function handler(): Promise<Response> {
   const started = Date.now();
   const now = new Date();
+  try {
+    const guests = await cleanupStaleGuests(now);
+    if (guests.ran) {
+      console.info("[guest-cleanup] finished", guests);
+    }
+  } catch (error) {
+    console.error(
+      "[guest-cleanup] failed",
+      error instanceof Error ? error.message : error
+    );
+  }
   let afterId: string | undefined;
   let checked = 0;
   let ran = 0;

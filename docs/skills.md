@@ -31,12 +31,13 @@ Parser rules ([`lib/skills/parse.ts`](../lib/skills/parse.ts), [`lib/skills/buil
 - A missing or unreadable body returns an error from `load_skill` and does not throw. Jev pre-load skips a skill whose body cannot be read.
 - Loading a skill is optional. The doctrine, yed-core, and the skill catalog all say the same thing. [`withSkillGate`](../lib/skills/gate.ts) still remembers a successful `load_skill`, and it never refuses another tool because a skill is missing.
 - If no skill matches, the agent may use professional judgment.
-- Jev can pick the skill when decisions are on. If Jev is off, times out, or is uncertain, keyword search is the fallback.
-- Optional skill pre-routing stays available when `DECISIONS_ENABLED` is off; tools still run.
+- Jev can pick a business category and then a skill when decisions are on. Jev sees only the skill name and short description, plus category names. The full skill body is loaded only after that pick.
+- If Jev is on and times out or is uncertain, keyword search is the fallback. If `DECISIONS_ENABLED` is off, routing does not run and tools still run.
+- Guests keep `find_skill`, `list_skills`, `load_skill`, and `read_skill_resource`.
 - Resource paths must stay inside the skill's own folders.
 - Skill names may start with a digit, so packs such as `1password` load.
 
-The catalog currently holds 410 skills: the original 205 plus 200 from the batch-2 pack, plus the always-on `memory` skill and the loadable Workbook skills `tasks-and-plans`, `calendar-and-reminders`, `knowledge-base`, and `follow-ups`. There were no folder-name overlaps. `yed-core` and `memory` are always loaded. The Workbook skills stay loadable so every prompt does not carry them.
+The catalog currently holds 413 skills, including the `documents` skill for PDF, Word and spreadsheet creation, the `business-operations` skill with three playbook references, the loadable `composio-apps` guide for discovering Composio actions at runtime, and the example and handoff references on the ten core app skills (Gmail, Google Calendar, Notion, Stripe, HubSpot, Slack, Outlook, Google Sheets, QuickBooks, Asana). Stripe, Slack, and Outlook also have `references/actions.md` tables of confirmed Composio slugs, with ask-first markers on destructive or outward-facing actions: the original 205 plus 200 from the batch-2 pack, plus the always-on `memory` skill and the loadable Workbook skills `tasks-and-plans`, `calendar-and-reminders`, `knowledge-base`, and `follow-ups`. There were no folder-name overlaps. `yed-core` and `memory` are always loaded. The Workbook skills stay loadable so every prompt does not carry them.
 
 When decisions are on, Jev may also pre-load one skill body into the instructions. See [decisions.md](decisions.md).
 

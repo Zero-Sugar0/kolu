@@ -45,7 +45,6 @@ export async function POST(request: Request) {
   try {
     const input = {
       email: session.user.email,
-      origin: new URL(request.url).origin,
       userId: session.user.id,
     };
     const url = isTest

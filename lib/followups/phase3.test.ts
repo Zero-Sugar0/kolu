@@ -234,11 +234,10 @@ describe("follow-through phase 3", { skip: !hasDatabase }, () => {
       .where(eq(agentTimer.userId, userId));
     const keys = timers.map((row) => row.idempotencyKey);
     assert.equal(
-      keys.some(
-        (key) =>
-          key?.includes(
-            chaseTimerKey(seeded.followupKey, seeded.commitment.key, "pre_due")
-          ) && key.includes(":hop:")
+      keys.some((key) =>
+        key?.includes(
+          chaseTimerKey(seeded.followupKey, seeded.commitment.key, "pre_due")
+        )
       ),
       true
     );
@@ -329,6 +328,62 @@ describe("follow-through phase 3", { skip: !hasDatabase }, () => {
     const batch = notices.filter((row) => row.text.includes("Send the quote"));
     assert.equal(batch.length, 1);
     assert.match(batch[0]?.text ?? "", /Send the invoice/);
+  });
+
+  it("sends one owner reminder when two commitment checks overlap", async () => {
+    const overlapNow = new Date("2026-12-29T11:00:00.000Z");
+    const first = await seedFollowup({ key: crypto.randomUUID() });
+    const second = await seedFollowup({ key: crypto.randomUUID() });
+    const timers = await db
+      .insert(agentTimer)
+      .values([
+        {
+          fireAt: new Date(),
+          idempotencyKey: `${first.commitment.key}:overlap-a`,
+          kind: "followup",
+          label: "check",
+          payload: JSON.stringify({
+            commitmentKey: first.commitment.key,
+            followupKey: first.followupKey,
+            stage: "on_due",
+            targetAt: overlapNow.toISOString(),
+          }),
+          status: "scheduled",
+          userId,
+        },
+        {
+          fireAt: new Date(),
+          idempotencyKey: `${second.commitment.key}:overlap-b`,
+          kind: "followup",
+          label: "check",
+          payload: JSON.stringify({
+            commitmentKey: second.commitment.key,
+            followupKey: second.followupKey,
+            stage: "on_due",
+            targetAt: overlapNow.toISOString(),
+          }),
+          status: "scheduled",
+          userId,
+        },
+      ])
+      .returning();
+    const noticesBefore = await db
+      .select()
+      .from(ownerNotice)
+      .where(eq(ownerNotice.userId, userId));
+    await Promise.all(
+      timers.map((timer) => runFollowupTimer(timer, overlapNow))
+    );
+    const noticesAfter = await db
+      .select()
+      .from(ownerNotice)
+      .where(eq(ownerNotice.userId, userId));
+    const added = noticesAfter.filter(
+      (row) =>
+        !noticesBefore.some((prior) => prior.id === row.id) &&
+        row.text.includes("commitments are still open")
+    );
+    assert.equal(added.length, 1);
   });
 
   it("asks before an outside chaser when approval mode is always_ask", async () => {
@@ -714,7 +769,7 @@ describe("follow-through phase 3", { skip: !hasDatabase }, () => {
     );
   });
 
-  it("keeps multi-hop, weekend, and deferred timer keys distinct", async () => {
+  it("reuses one timer row across hops, weekends, and deferrals", async () => {
     const meetingId = crypto.randomUUID();
     const dueAt = new Date("2027-01-20T10:00:00.000Z");
     const seeded = await seedFollowup({ dueAt, key: meetingId });
@@ -727,10 +782,10 @@ describe("follow-through phase 3", { skip: !hasDatabase }, () => {
       .select()
       .from(agentTimer)
       .where(eq(agentTimer.userId, userId));
-    const hop0 = firstHop.find((row) =>
-      row.idempotencyKey?.includes(
-        `${chaseTimerKey(seeded.followupKey, seeded.commitment.key, "on_due")}:hop:0:`
-      )
+    const hop0 = firstHop.find(
+      (row) =>
+        row.idempotencyKey ===
+        chaseTimerKey(seeded.followupKey, seeded.commitment.key, "on_due")
     );
     assert.ok(hop0);
     const chained = await runFollowupTimer(
@@ -742,14 +797,9 @@ describe("follow-through phase 3", { skip: !hasDatabase }, () => {
       .select()
       .from(agentTimer)
       .where(eq(agentTimer.userId, userId));
-    assert.equal(
-      afterChain.some((row) =>
-        row.idempotencyKey?.includes(
-          `${chaseTimerKey(seeded.followupKey, seeded.commitment.key, "on_due")}:hop:1:`
-        )
-      ),
-      true
-    );
+    const chainedRow = afterChain.find((row) => row.id === hop0.id);
+    assert.equal(chainedRow?.idempotencyKey, hop0.idempotencyKey);
+    assert.match(chainedRow?.payload ?? "", /"hop":1/);
 
     const weekendId = crypto.randomUUID();
     const weekend = await seedFollowup({
@@ -808,13 +858,15 @@ describe("follow-through phase 3", { skip: !hasDatabase }, () => {
       })
       .returning();
     const deferred = await runFollowupTimer(nightTimer, nightNow);
-    assert.match(deferred, /business hours/);
+    assert.match(deferred, /daytime hours/);
     const deferredTimers = await db
       .select()
       .from(agentTimer)
       .where(eq(agentTimer.userId, userId));
+    const reused = deferredTimers.find((row) => row.id === nightTimer.id);
+    assert.equal(reused?.status, "scheduled");
     assert.equal(
-      deferredTimers.some((row) => row.idempotencyKey?.includes(":deferred:")),
+      reused?.fireAt ? reused.fireAt.getTime() > nightNow.getTime() : false,
       true
     );
   });

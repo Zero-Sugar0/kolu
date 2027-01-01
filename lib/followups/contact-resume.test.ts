@@ -18,6 +18,7 @@ import {
   message,
   missionApproval,
   ownerNotice,
+  participantNameMap,
   task,
   user,
   voiceCall,
@@ -179,6 +180,9 @@ describe("follow-through contact email resume", { skip: !hasDatabase }, () => {
 
   async function insertPastedMeeting(name: string) {
     await clearNotices();
+    await db
+      .delete(participantNameMap)
+      .where(eq(participantNameMap.userId, userId));
     setCalendarAttendeesForTests(async () => []);
     const [row] = await db
       .insert(meeting)

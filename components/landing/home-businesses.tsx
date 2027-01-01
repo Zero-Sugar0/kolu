@@ -9,6 +9,7 @@ import {
   TrendingUpIcon,
   UtensilsIcon,
 } from "lucide-react";
+import Image from "next/image";
 import type { CSSProperties } from "react";
 import { EyebrowSymbol } from "./home-visuals";
 
@@ -82,7 +83,11 @@ const improvements = [
 
 export function HomeBusinesses() {
   return (
-    <section aria-labelledby="businesses-title" className="mt-24 md:mt-32">
+    <section
+      aria-labelledby="businesses-title"
+      className="mt-24 md:mt-32"
+      data-enter=""
+    >
       <div className="yed-reveal grid gap-6 md:grid-cols-2 md:items-end">
         <div>
           <p className="yed-eyebrow">
@@ -102,6 +107,37 @@ export function HomeBusinesses() {
           enquiry left unread, the meeting nobody wrote up. Yed closes those
           gaps in the way each kind of business works.
         </p>
+      </div>
+
+      <div className="mt-10 grid gap-3 md:grid-cols-3">
+        {[
+          {
+            alt: "An HVAC van, tools, and an outdoor unit beside a house.",
+            src: "/landing/hvac-desk.jpg",
+          },
+          {
+            alt: "A dental reception desk with a schedule screen and a treatment room beyond.",
+            src: "/landing/dental-desk.jpg",
+          },
+          {
+            alt: "An agency team standing at a whiteboard of blank campaign boards.",
+            src: "/landing/agency-desk.jpg",
+          },
+        ].map((photo) => (
+          <figure
+            className="relative aspect-[4/3] overflow-hidden rounded-2xl border"
+            key={photo.src}
+            style={card}
+          >
+            <Image
+              alt={photo.alt}
+              className="object-cover"
+              fill
+              sizes="(max-width: 768px) 100vw, 360px"
+              src={photo.src}
+            />
+          </figure>
+        ))}
       </div>
 
       <ul className="mt-10 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">

@@ -2,6 +2,7 @@ import "server-only";
 
 import { getConnectedToolkitSlugs } from "@/lib/apps";
 import { getUserTimeZone } from "@/lib/business/store";
+import { PublicError } from "@/lib/public-error";
 import { parseBrief } from "@/lib/voice/brief";
 import { encryptSecret } from "@/lib/voice/crypto";
 import { appBaseUrl } from "@/lib/voice/env";
@@ -68,17 +69,19 @@ export async function placeTestCall(
   input: { agentId?: string; appSlugs?: string[]; from: string; to: string }
 ): Promise<{ callId: string }> {
   if (!testCallEnabled()) {
-    throw new Error("Test calls are not enabled.");
+    throw new PublicError("Test calls are not enabled.");
   }
   if (!(E164.test(input.from) && E164.test(input.to))) {
-    throw new Error("Both numbers must start with + and the country code.");
+    throw new PublicError(
+      "Both numbers must start with + and the country code."
+    );
   }
   const zone = await getUserTimeZone(userId);
   if (!zone) {
-    throw new Error("Set your time zone on the Calls page first.");
+    throw new PublicError("Set your time zone on the Calls page first.");
   }
   if (!isWithinCallingHours(new Date(), zone)) {
-    throw new Error(
+    throw new PublicError(
       "Test calls only go out between 08:00 and 21:00 in your time zone."
     );
   }
@@ -88,7 +91,7 @@ export async function placeTestCall(
   // so the main account is stored for the owner while the test runs.
   const existing = await getVoiceAccount(userId);
   if (existing && existing.twilioAccountSid !== master.accountSid) {
-    throw new Error(
+    throw new PublicError(
       "This owner already has a Yed account, so the test cannot run for them."
     );
   }
@@ -106,12 +109,12 @@ export async function placeTestCall(
     ? await getAgent(userId, input.agentId)
     : (await listAgents(userId)).find((item) => item.name === TEST_AGENT_NAME);
   if (input.agentId && !agent) {
-    throw new Error("That agent does not exist on this account.");
+    throw new PublicError("That agent does not exist on this account.");
   }
   const agentSlugs = new Set((agent?.apps ?? []).map((app) => app.slug));
   const chosenApps = input.appSlugs ?? [];
   if (chosenApps.some((slug) => !agentSlugs.has(slug))) {
-    throw new Error("A chosen app is not one of that agent's apps.");
+    throw new PublicError("A chosen app is not one of that agent's apps.");
   }
   if (!agent) {
     const template = templateById("customer-support");
@@ -173,17 +176,21 @@ export async function placeInboundTestCall(
   input: { from: string; to: string }
 ): Promise<{ callSid: string }> {
   if (!testCallEnabled()) {
-    throw new Error("Test calls are not enabled.");
+    throw new PublicError("Test calls are not enabled.");
   }
   if (!(E164.test(input.from) && E164.test(input.to))) {
-    throw new Error("Both numbers must start with + and the country code.");
+    throw new PublicError(
+      "Both numbers must start with + and the country code."
+    );
   }
   const number = await findNumberByE164(input.to);
   if (!number || number.userId !== userId) {
-    throw new Error("Pick one of your Yed numbers.");
+    throw new PublicError("Pick one of your Yed numbers.");
   }
   if (!number.agentId) {
-    throw new Error("Give this number an agent first, on the Numbers tab.");
+    throw new PublicError(
+      "Give this number an agent first, on the Numbers tab."
+    );
   }
   const master = masterCredentials();
   const callSid = await placeTwilioCall(master, {

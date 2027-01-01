@@ -175,7 +175,7 @@ export async function inlineUploadedFiles(
       if (part.type !== "file" || !isOwnedFileUrl(part.url)) {
         return [part];
       }
-      const reference = `[Attachment: ${part.filename ?? "file"} (${part.mediaType}). Pass "stored-file:${part.url}" where a tool needs its content, or "stored-url:${part.url}" where a tool needs a public link.]`;
+      const reference = `[Attachment: ${part.filename ?? "file"} (${part.mediaType}). Handle: file:${ownedPathnameFromUrl(part.url, userId) ?? ""}. Pass "stored-file:${part.url}" where a tool needs its content, or "stored-url:${part.url}" where a tool needs a public link. To attach it in a connected app, pass the handle in the attachment field.]`;
       const data = inlined.get(part.url);
       if (data === null) {
         return [{ text: UNREADABLE_TEXT, type: "text" as const }];
@@ -184,7 +184,7 @@ export async function inlineUploadedFiles(
         const text =
           index === latest
             ? OMITTED_TEXT
-            : `[Earlier attachment: ${part.filename ?? "file"} (${part.mediaType}). Not included in this turn. Pass "stored-file:${part.url}" where a tool needs its content, or "stored-url:${part.url}" where a tool needs a public link.]`;
+            : `[Earlier attachment: ${part.filename ?? "file"} (${part.mediaType}). Handle: file:${ownedPathnameFromUrl(part.url, userId) ?? ""}. Not included in this turn. Pass "stored-file:${part.url}" where a tool needs its content, or "stored-url:${part.url}" where a tool needs a public link. To attach it in a connected app, pass the handle in the attachment field.]`;
         return [{ text, type: "text" as const }];
       }
       // The bytes go to the model, and the reference stays so tools can use the file too.

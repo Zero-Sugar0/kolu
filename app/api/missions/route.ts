@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { auth } from "@/app/(auth)/auth";
+import { memberUserId } from "@/lib/auth/member-access";
 import { entitledPlanFor } from "@/lib/billing/subscriptions";
 import { YedError } from "@/lib/errors";
 import { startMission } from "@/lib/missions/service";
@@ -15,18 +16,20 @@ const createSchema = z.object({
 
 export async function GET() {
   const session = await auth();
-  if (!session?.user?.id) {
+  const userId = memberUserId(session);
+  if (!userId) {
     return Response.json({ error: "unauthorized" }, { status: 401 });
   }
-  return Response.json({ missions: await listMissions(session.user.id) });
+  return Response.json({ missions: await listMissions(userId) });
 }
 
 export async function POST(request: Request) {
   const session = await auth();
-  if (!session?.user?.id) {
+  const userId = memberUserId(session);
+  if (!userId) {
     return Response.json({ error: "unauthorized" }, { status: 401 });
   }
-  if (!(await entitledPlanFor(session.user.id))) {
+  if (!(await entitledPlanFor(userId))) {
     return new YedError("plan:chat").toResponse();
   }
   const parsed = createSchema.safeParse(await request.json().catch(() => null));
@@ -35,7 +38,7 @@ export async function POST(request: Request) {
   }
   const mission = await startMission({
     ...parsed.data,
-    userId: session.user.id,
+    userId,
   });
   return Response.json({ mission }, { status: 201 });
 }

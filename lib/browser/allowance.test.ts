@@ -16,7 +16,7 @@ describe("browser allowance", () => {
     assert.ok(BROWSER_HOURS.starter < 100);
     assert.ok(BROWSER_HOURS.business < 500);
     assert.equal(browserMinutesFor("starter"), 600);
-    assert.equal(browserMinutesFor(null), 600);
+    assert.equal(browserMinutesFor(null), 0);
   });
 
   it("debits a new minute only while credit remains", () => {

@@ -10,8 +10,11 @@ import {
   ensureDefaultMemoryFiles,
   listMemoryFiles,
 } from "@/lib/business/memory-files";
+import { getUserTimeZone } from "@/lib/business/store";
+import { ownerTimeZone } from "@/lib/followups/chase-rules";
 import { loadFollowupsTab } from "@/lib/followups/query";
 import { listPendingApprovals } from "@/lib/missions/store";
+import { presentWorkbookReminders } from "@/lib/workbook/present-reminders";
 import { getWorkbookData, WORKBOOK_PAGE_SIZE } from "@/lib/workbook/queries";
 
 // Every tab, checked against the WorkbookTab type: a tab missing here is a compile error, so a tab
@@ -91,6 +94,14 @@ export default async function Page({
   }
   const memoryFiles =
     activeTab === "memory" ? await listMemoryFiles(session.user.id) : [];
+  const reminders =
+    activeTab === "calendar"
+      ? await presentWorkbookReminders(session.user.id, data.timers)
+      : [];
+  const timeZone =
+    activeTab === "calendar"
+      ? ownerTimeZone(await getUserTimeZone(session.user.id))
+      : null;
 
   const total =
     activeTab === "tasks"
@@ -168,17 +179,7 @@ export default async function Page({
       }))}
       proposals={proposals}
       query={q ?? ""}
-      reminders={data.timers.map((timer) => ({
-        cron: timer.cron,
-        error: timer.error,
-        fireAt: timer.fireAt?.toISOString() ?? null,
-        firedAt: timer.firedAt?.toISOString() ?? null,
-        id: timer.id,
-        kind: timer.kind,
-        label: timer.label,
-        result: timer.result,
-        status: timer.status,
-      }))}
+      reminders={reminders}
       tasks={data.tasks.map((item) => ({
         assignee: item.assignee,
         description: item.description,
@@ -192,6 +193,7 @@ export default async function Page({
         title: item.title,
         updatedAt: item.updatedAt.toISOString(),
       }))}
+      timeZone={timeZone}
     />
   );
 }

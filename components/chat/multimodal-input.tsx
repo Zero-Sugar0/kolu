@@ -45,6 +45,7 @@ import {
   DEFAULT_CHAT_MODEL,
   type ModelCapabilities,
 } from "@/lib/ai/models";
+import { ensureGuestSession } from "@/lib/auth/ensure-guest-session";
 import { viewerCanUseModel } from "@/lib/billing/access-rules";
 import { creditMultiplierLabel } from "@/lib/billing/credit-rules";
 import { drainLeftoverSteers } from "@/lib/chat/steer-client";
@@ -132,7 +133,9 @@ function PureMultimodalInput({
   useEffect(() => {
     if (!hasAutoFocused.current && width) {
       const timer = setTimeout(() => {
-        textareaRef.current?.focus();
+        // Keep the caret ready, but do not paint the keyboard ring until the
+        // user actually focuses the composer.
+        textareaRef.current?.focus({ focusVisible: false });
         hasAutoFocused.current = true;
       }, 100);
       return () => clearTimeout(timer);
@@ -412,6 +415,7 @@ function PureMultimodalInput({
     formData.append("file", file);
 
     try {
+      await ensureGuestSession();
       const response = await fetch(
         `${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/api/files/upload`,
         {
@@ -666,7 +670,7 @@ function PureMultimodalInput({
       </div>
 
       <PromptInput
-        className="[&>div]:rounded-2xl [&>div]:border [&>div]:border-border/30 [&>div]:bg-card/70 [&>div]:shadow-[var(--shadow-composer)] [&>div]:transition-shadow [&>div]:duration-300 [&>div]:focus-within:shadow-[var(--shadow-composer-focus)]"
+        className="[&>div]:rounded-2xl [&>div]:border [&>div]:border-border/40 [&>div]:bg-card/70 [&>div]:shadow-[var(--shadow-composer)] [&>div]:transition-[border-color,box-shadow] [&>div]:duration-150 [&>div]:has-[[data-slot=input-group-control]:focus-visible]:border-foreground/30 [&>div]:has-[[data-slot=input-group-control]:focus-visible]:ring-0 [&>div]:has-[[data-slot=input-group-control]:focus-visible]:shadow-[0_0_0_2px_var(--background),0_0_0_4px_color-mix(in_oklab,var(--ring)_40%,transparent)]"
         onSubmit={handlePromptSubmit}
       >
         <MessageQueue

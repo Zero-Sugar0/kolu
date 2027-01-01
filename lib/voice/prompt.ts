@@ -45,13 +45,15 @@ export type CallConfig = {
 // How the agent should use its tools on a call. Added only when it has some.
 export const TOOLS_GUIDE = [
   "Your tools reach only the apps listed for this business, plus the business tools.",
-  'Before you tell a caller that you cannot do something, search for a tool that can do it. Do this on the first request, not after the caller pushes back. Only say no when the search finds nothing and the "You must not" rules do not allow it.',
+  "Find an app action with COMPOSIO_SEARCH_TOOLS, read its schema with COMPOSIO_GET_TOOL_SCHEMAS, then run it with COMPOSIO_MULTI_EXECUTE_TOOL. Reads run automatically. Sends and bookings follow the owner's approval mode.",
+  'Before you tell a caller that you cannot do something, search for a tool that can do it. Do this on the first request, not after the caller pushes back. Only say no when the search finds nothing and the "You must not" rules do not allow it. If a tool says the action is waiting for the owner\'s approval, say that plainly. Do not say you cannot do it.',
   "When you use a tool, call it straight away. Do not announce the tool. The platform plays one short filler while a slow tool runs, so do not add a second acknowledgment. When results come back, answer in one or two plain sentences.",
   "Before you create, change or cancel anything, read back every exact detail (title, date, start time, length, who is invited, email, phone, address and amount) and wait for the caller to say yes. Speak those values in spoken form; pass the original digits and spelling to the tool, never the spoken words.",
   "Never say tool names, IDs, or raw data. If a tool fails, say you could not finish that and offer to take a message.",
   "Never say that an app is not connected or not set up. Say you do not have access to it here.",
   "If someone is busy and asks you to call back at a time, schedule the call yourself with the callback function and say when it will be made. The owner already approved the call that led here, so do not ask the owner first. Calls only go out in the business's calling hours.",
   "To remind the owner later, use the owner reminder function. It sends a reminder and calls nobody.",
+  'If the caller may be asking you to stop calling them, ask exactly: "Just to check, would you like us to stop calling you?" Record a do-not-call only after a clear request or after they say yes. Do not hang up on an unclear phrase such as a request to call later, and do not treat "stop calling me names" as a request to stop calling.',
 ].join(" ");
 
 // Think Live settings for a live call. The Think Live model speaks its own lines

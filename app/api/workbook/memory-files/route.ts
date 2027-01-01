@@ -6,6 +6,7 @@ import {
   MAX_FILE_CHARS,
   MemoryFileExistsError,
 } from "@/lib/business/memory-files";
+import { clientSafeErrorResponse } from "@/lib/security/client-error";
 import { badInput, currentPlanOwner, unauthorized } from "@/lib/voice/api-auth";
 
 const createSchema = z.object({
@@ -62,8 +63,10 @@ export async function POST(request: Request) {
     if (error instanceof MemoryFileExistsError) {
       return Response.json({ error: error.message }, { status: 409 });
     }
-    return badInput(
-      error instanceof Error ? error.message : "That file could not be saved."
+    return clientSafeErrorResponse(
+      error,
+      "That file could not be saved.",
+      "memory-files"
     );
   }
 }

@@ -2,7 +2,8 @@
 // and the chat-input control off together, so the rest of the app runs as before.
 
 export const DEFAULT_DECISION_MODEL = "typesafe-ai/jev-1.16.0";
-export const DEFAULT_DECISION_TIMEOUT_MS = 600;
+export const DEFAULT_DECISION_TIMEOUT_MS = 1500;
+export const DECISION_RETRY_LIMIT = 1;
 export const DECISIONS_GATEWAY_URL =
   "https://ai-gateway.vercel.sh/v1/decisions";
 

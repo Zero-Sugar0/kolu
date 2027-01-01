@@ -1,6 +1,7 @@
 import "server-only";
 import { getUserTimeZone } from "@/lib/business/store";
 import type { VoiceCall } from "@/lib/db/schema";
+import { withRoutedSkill } from "@/lib/decisions/skill-router";
 import { loadCallFollowupContext } from "@/lib/followups/contact-context";
 import { finalizeInteraction } from "@/lib/followups/finalize";
 import {
@@ -16,6 +17,10 @@ import { notifyOwner } from "@/lib/voice/notify";
 import type { CallConfig } from "@/lib/voice/prompt";
 import { buildCallConfig, TOOLS_GUIDE } from "@/lib/voice/prompt";
 import { hasFreeSlot, queueingOn } from "@/lib/voice/queue";
+import {
+  STOP_CALLING_PENDING_NOTE,
+  STOP_CALLING_RULE,
+} from "@/lib/voice/stop-calling";
 import {
   appendMessage,
   appendTurns,
@@ -71,14 +76,21 @@ async function withTools(
     call,
     typeof provider === "string" ? provider : ""
   );
+  const stopCallingNote =
+    call.stopCallingState === "asked" ? `\n\n${STOP_CALLING_PENDING_NOTE}` : "";
+  const prompt = `${
+    functions.length
+      ? `${config.think.prompt}\n\n${TOOLS_GUIDE}`
+      : config.think.prompt
+  }\n\n${STOP_CALLING_RULE}${stopCallingNote}`;
   return {
     ...config,
     functions,
     think: {
       ...config.think,
-      prompt: functions.length
-        ? `${config.think.prompt}\n\n${TOOLS_GUIDE}`
-        : config.think.prompt,
+      prompt: await withRoutedSkill(prompt, prompt.slice(0, 1500), {
+        userId: call.userId,
+      }),
     },
   };
 }
@@ -267,9 +279,9 @@ export async function runAgentTool(input: {
 export async function saveTurns(
   callId: string,
   turns: unknown
-): Promise<number> {
+): Promise<{ ask: string | null; saved: number }> {
   if (!Array.isArray(turns)) {
-    return 0;
+    return { ask: null, saved: 0 };
   }
   const clean = turns.slice(0, MAX_TURNS_PER_BATCH).flatMap((turn) => {
     const record = (turn ?? {}) as Record<string, unknown>;
@@ -289,8 +301,13 @@ export async function saveTurns(
   });
   if (clean.length) {
     await appendTurns(callId, clean);
+    const { handleStopCalling } = await import(
+      "@/lib/voice/stop-calling-handle"
+    );
+    const result = await handleStopCalling({ callId, turns: clean });
+    return { ask: result.ask, saved: clean.length };
   }
-  return clean.length;
+  return { ask: null, saved: clean.length };
 }
 
 export async function endCall(input: {
@@ -332,8 +349,13 @@ export async function endCall(input: {
     }
   }
   await finalizeInteraction(call.userId, { id: call.id, kind: "call" });
-  if (!claimed) {
-    return;
+  const billed = (await getCallById(call.id)) ?? call;
+  const billedSeconds = billed.durationSeconds ?? duration;
+  if (billedSeconds > 0) {
+    await recordCallMinutes({
+      callId: call.id,
+      minutes: voiceMinutes(billedSeconds),
+      userId: call.userId,
+    });
   }
-  await recordCallMinutes(call.userId, voiceMinutes(duration));
 }

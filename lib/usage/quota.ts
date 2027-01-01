@@ -1,13 +1,11 @@
 import "server-only";
 
 import { and, eq, gte, sql } from "drizzle-orm";
-import { entitledPlan } from "@/lib/billing/subscription-events";
-import { getSubscription } from "@/lib/billing/subscriptions";
 import { db } from "@/lib/db/queries";
 import { usageEvent } from "@/lib/db/schema";
+import { usageCycleFor } from "@/lib/usage/cycle";
 import { unitFits } from "@/lib/usage/quota-rules";
 import type { UsageKind } from "@/lib/usage/rates";
-import { usageWindowStart } from "@/lib/usage/window";
 
 // Reserves one unit of a monthly allowance before the action runs. A lock per user and kind
 // means two actions at the same moment cannot both take the last unit. The caller releases the
@@ -18,15 +16,8 @@ export type UnitReservation =
   | { error: string; ok: false };
 
 async function windowStart(userId: string, now: Date): Promise<Date> {
-  const monthStart = new Date(
-    Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1)
-  );
-  const subscription = await getSubscription(userId);
-  return usageWindowStart({
-    monthStart,
-    periodStartsAt: subscription.periodStartsAt ?? null,
-    plan: entitledPlan(subscription.plan, subscription.status),
-  });
+  const cycle = await usageCycleFor(userId, now);
+  return cycle.start;
 }
 
 export async function reserveMonthlyUnit(input: {

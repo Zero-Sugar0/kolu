@@ -47,7 +47,7 @@ export async function POST(request: Request) {
     if (error instanceof TwilioError && error.status === 400) {
       return Response.json(
         {
-          error: `Twilio could not sell that number: ${error.message}.`,
+          error: "Twilio could not sell that number.",
         },
         { status: 400 }
       );

@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
   isCheckInDue,
+  latestDueSlot,
   MAX_CHECK_IN_TIMES,
   normaliseCheckInDays,
   normaliseCheckInTimes,
@@ -149,5 +150,17 @@ describe("isCheckInDue", () => {
       }),
       false
     );
+  });
+});
+
+describe("latestDueSlot", () => {
+  it("returns the slot a concurrent claim must still sit before", () => {
+    const slot = latestDueSlot({
+      days: [1, 2, 3, 4, 5],
+      now: at("2026-12-16T12:32:00Z"),
+      times: ["07:30"],
+      timeZone: NY,
+    });
+    assert.equal(slot?.toISOString(), "2026-12-16T12:30:00.000Z");
   });
 });

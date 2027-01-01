@@ -11,6 +11,7 @@ import {
   task,
   voiceCall,
 } from "@/lib/db/schema";
+import { loadMeetingCalendarAttendees } from "@/lib/followups/calendar-attendees";
 import { listCommitments, saveCommitments } from "@/lib/followups/commitments";
 import { contactNeedsVerifiedEmail } from "@/lib/followups/contact-rules";
 import { listInteractionContacts } from "@/lib/followups/contacts";
@@ -70,6 +71,7 @@ export type FollowupDetailView = FollowupRowView & {
   skipReason: string | null;
   summary: string | null;
   needsVerifiedEmail: boolean;
+  suggestedEmails?: { email: string; name: string | null }[];
   unresolvedParticipants: string[];
 };
 
@@ -395,6 +397,14 @@ export async function loadFollowupsTab(input: {
       );
       const commitments = await listCommitments(input.userId, row.key);
       const contacts = await listInteractionContacts(input.userId, row.key);
+      const subject = subjectOf(row.key);
+      const suggestedEmails =
+        subject?.kind === "meeting"
+          ? await loadMeetingCalendarAttendees({
+              meetingId: subject.id,
+              userId: input.userId,
+            })
+          : [];
       selected = {
         ...base,
         checkNote: checkNote(row.error, base.state),
@@ -424,6 +434,7 @@ export async function loadFollowupsTab(input: {
         recapApprovedBy: row.recapApprovedBy,
         recapStatus: row.recapStatus,
         skipReason: skipReason(row.error, base.state),
+        suggestedEmails,
         summary: keyed?.summary ?? null,
         unresolvedParticipants: row.unresolvedParticipants ?? [],
       };

@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { createTask } from "@/lib/business/store";
+import { clientSafeErrorResponse } from "@/lib/security/client-error";
 import { generateUUID } from "@/lib/utils";
 import { badInput, currentPlanOwner, unauthorized } from "@/lib/voice/api-auth";
 
@@ -34,8 +35,10 @@ export async function POST(request: Request) {
     });
     return Response.json({ task: created.task }, { status: 201 });
   } catch (error) {
-    return badInput(
-      error instanceof Error ? error.message : "The task could not be saved."
+    return clientSafeErrorResponse(
+      error,
+      "The task could not be saved.",
+      "workbook-tasks"
     );
   }
 }

@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { deleteMemoryById, updateMemoryById } from "@/lib/business/store";
+import { clientSafeErrorResponse } from "@/lib/security/client-error";
 import { badInput, currentPlanOwner, unauthorized } from "@/lib/voice/api-auth";
 
 const patchSchema = z.object({
@@ -36,8 +37,10 @@ export async function PATCH(
     }
     return Response.json({ memory: saved });
   } catch (error) {
-    return badInput(
-      error instanceof Error ? error.message : "The memory could not be saved."
+    return clientSafeErrorResponse(
+      error,
+      "The memory could not be saved.",
+      "workbook-memory"
     );
   }
 }

@@ -24,6 +24,7 @@ function asHold(row: typeof reachRunCharge.$inferSelect): CatalogHold | null {
     askedProviderUsd: row.askedProviderUsd,
     overage: row.overage,
     reservationId: row.reservationId,
+    sourceId: row.runId,
     userId: row.userId,
   };
 }

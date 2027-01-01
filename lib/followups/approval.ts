@@ -136,7 +136,8 @@ async function userHasVerifiedAddress(
       and(
         eq(contactIdentifier.userId, userId),
         eq(contactIdentifier.value, address.trim().toLowerCase()),
-        eq(contact.verified, true)
+        eq(contact.verified, true),
+        eq(contact.doNotContact, false)
       )
     )
     .limit(1);

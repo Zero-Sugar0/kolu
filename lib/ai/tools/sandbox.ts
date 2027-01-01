@@ -3,6 +3,8 @@ import { posix } from "node:path";
 import { tool } from "ai";
 import { z } from "zod";
 import { createComputerTools } from "@/lib/ai/tools/computer";
+import { MAX_AGENT_FILE_BYTES } from "@/lib/files/agent-file-rules";
+import { storeAgentBytes } from "@/lib/files/agent-files";
 import { withDaytonaCapacityRetry } from "@/lib/sandbox/daytona-retry";
 import {
   createOwnedSandbox,
@@ -43,6 +45,44 @@ export function workspacePath(path: string) {
 
 function errorMessage(error: unknown) {
   return error instanceof Error ? error.message : "Something went wrong.";
+}
+
+function mimeFromSandboxName(name: string): string {
+  const lower = name.toLowerCase();
+  if (lower.endsWith(".pdf")) {
+    return "application/pdf";
+  }
+  if (lower.endsWith(".png")) {
+    return "image/png";
+  }
+  if (lower.endsWith(".jpg") || lower.endsWith(".jpeg")) {
+    return "image/jpeg";
+  }
+  if (lower.endsWith(".gif")) {
+    return "image/gif";
+  }
+  if (lower.endsWith(".webp")) {
+    return "image/webp";
+  }
+  if (lower.endsWith(".csv")) {
+    return "text/csv";
+  }
+  if (lower.endsWith(".json")) {
+    return "application/json";
+  }
+  if (lower.endsWith(".md")) {
+    return "text/markdown";
+  }
+  if (lower.endsWith(".txt")) {
+    return "text/plain";
+  }
+  if (lower.endsWith(".docx")) {
+    return "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+  }
+  if (lower.endsWith(".xlsx")) {
+    return "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+  }
+  return "application/octet-stream";
 }
 
 const sandboxIdField = z.uuid().describe("The id returned by sandboxCreate.");
@@ -177,13 +217,30 @@ export function createSandboxTools(userId: string) {
 
     sandboxFileLink: tool({
       description:
-        "Create a shareable download link for a file in a sandbox, such as a generated PDF.",
+        "Copy a sandbox file into the owner's stored files and return its handle and link. Use the handle to attach the file in a connected app. Works for a generated PDF, chart image, or other file under /workspace.",
       execute: async ({ sandboxId, path }) => {
         try {
           const { sandbox } = await getOwnedSandbox(userId, sandboxId);
           const resolvedPath = workspacePath(path);
-          const url = await sandbox.fs.presignedDownloadUrl(resolvedPath);
-          return { path: resolvedPath, url };
+          const bytes = Buffer.from(
+            await sandbox.fs.readBytes(resolvedPath, {
+              maxResponseBytes: MAX_AGENT_FILE_BYTES,
+            })
+          );
+          const name = resolvedPath.split("/").pop() || "file";
+          const file = await storeAgentBytes({
+            data: bytes,
+            mediaType: mimeFromSandboxName(name),
+            name,
+            userId,
+          });
+          return {
+            handle: file.handle,
+            name: file.name,
+            path: resolvedPath,
+            size: file.size,
+            url: file.url,
+          };
         } catch (error) {
           return { error: errorMessage(error) };
         }

@@ -5,6 +5,7 @@ import {
   MAX_FILE_CHARS,
   writeMemoryFile,
 } from "@/lib/business/memory-files";
+import { clientSafeErrorResponse } from "@/lib/security/client-error";
 import { badInput, currentPlanOwner, unauthorized } from "@/lib/voice/api-auth";
 
 const updateSchema = z.object({
@@ -38,8 +39,10 @@ export async function GET(
       },
     });
   } catch (error) {
-    return badInput(
-      error instanceof Error ? error.message : "That file could not be read."
+    return clientSafeErrorResponse(
+      error,
+      "That file could not be read.",
+      "memory-files"
     );
   }
 }
@@ -82,8 +85,10 @@ export async function PATCH(
       },
     });
   } catch (error) {
-    return badInput(
-      error instanceof Error ? error.message : "That file could not be saved."
+    return clientSafeErrorResponse(
+      error,
+      "That file could not be saved.",
+      "memory-files"
     );
   }
 }
@@ -109,8 +114,10 @@ export async function DELETE(
     }
     return Response.json({ ok: true });
   } catch (error) {
-    return badInput(
-      error instanceof Error ? error.message : "That file could not be deleted."
+    return clientSafeErrorResponse(
+      error,
+      "That file could not be deleted.",
+      "memory-files"
     );
   }
 }

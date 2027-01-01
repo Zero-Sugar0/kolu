@@ -4,10 +4,12 @@
 import { useRouter } from "next/navigation";
 import { useCallback, useState } from "react";
 import { toast } from "sonner";
+import { AccentPill } from "@/components/app/accent-pill";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import type { PillTone } from "@/lib/ui/accents";
 import { cn } from "@/lib/utils";
 
 export type TaskView = {
@@ -29,6 +31,13 @@ const TASK_COLUMNS: { id: TaskView["status"]; label: string }[] = [
   { id: "done", label: "Done" },
   { id: "cancelled", label: "Cancelled" },
 ];
+
+const COLUMN_TONE: Record<TaskView["status"], PillTone> = {
+  cancelled: "slate",
+  done: "emerald",
+  in_progress: "violet",
+  open: "sky",
+};
 
 const PRIORITY_STYLE: Record<TaskView["priority"], string> = {
   high: "border-primary/40 text-primary",
@@ -231,9 +240,12 @@ export function TasksBoard({
                 key={column.id}
               >
                 <div className="flex items-center justify-between px-1">
-                  <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                  <AccentPill
+                    className="text-[11px] uppercase tracking-wide"
+                    tone={COLUMN_TONE[column.id]}
+                  >
                     {column.label}
-                  </h3>
+                  </AccentPill>
                   <span className="text-xs text-muted-foreground">
                     {items.length}
                   </span>
@@ -286,7 +298,7 @@ function TaskCard({
   const [status, setStatus] = useState(item.status);
 
   return (
-    <div className="min-w-0 rounded-lg border border-border/70 bg-card p-2.5 shadow-[var(--shadow-card)]">
+    <div className="min-w-0 rounded-xl border border-border/70 bg-card p-2.5 shadow-[var(--shadow-card)] transition-[background-color,border-color] duration-150 hover:border-foreground/15">
       {editing ? (
         <form
           className="flex flex-col gap-2"

@@ -1,3 +1,5 @@
+import { PublicError } from "@/lib/public-error";
+
 // Public meeting topic and private owner instructions. Pure, so join inputs
 // and calendar titles can share the same limits.
 
@@ -13,14 +15,14 @@ export function normalizeMeetingPurpose(value: unknown): string | null {
     return null;
   }
   if (typeof value !== "string") {
-    throw new Error("Meeting topic must be text.");
+    throw new PublicError("Meeting topic must be text.");
   }
   const trimmed = value.trim();
   if (!trimmed) {
     return null;
   }
   if (trimmed.length > MEETING_PURPOSE_MAX) {
-    throw new Error(
+    throw new PublicError(
       `Meeting topic must be ${MEETING_PURPOSE_MAX} characters or fewer.`
     );
   }
@@ -34,14 +36,14 @@ export function normalizeMeetingPurposeInstructions(
     return null;
   }
   if (typeof value !== "string") {
-    throw new Error("Instructions for Yed must be text.");
+    throw new PublicError("Instructions for Yed must be text.");
   }
   const trimmed = value.trim();
   if (!trimmed) {
     return null;
   }
   if (trimmed.length > MEETING_PURPOSE_INSTRUCTIONS_MAX) {
-    throw new Error(
+    throw new PublicError(
       `Instructions for Yed must be ${MEETING_PURPOSE_INSTRUCTIONS_MAX} characters or fewer.`
     );
   }

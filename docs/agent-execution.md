@@ -14,6 +14,8 @@ Entry: [`app/(chat)/api/chat/route.ts`](<../app/(chat)/api/chat/route.ts>). `max
 
 Durable chat is on unless `DURABLE_CHAT=0`.
 
+Each turn also receives the compact State of Yed block from `loadAgentContextParts`: approval mode, connected app names, open-work counts, and credits left. A failed part is omitted. See [memory-view-missions-site.md](memory-view-missions-site.md).
+
 ### Durable chat
 
 [`lib/workflows/chat-turn.ts`](../lib/workflows/chat-turn.ts) is a `"use workflow"` function. Each model call and each tool call is a step.
@@ -22,7 +24,7 @@ Durable chat is on unless `DURABLE_CHAT=0`.
 - The inline path uses the same budget so opting out does not shorten the loop.
 - Credits are checked before a model step and charged after it succeeds (`lib/workflows/credit-steps.ts`).
 - The turn stops on the step cap, `askQuestionnaire`, or a stall (`stallStopWhen`).
-- When decisions are on, `durableToolApprovalRules` applies the owner's approval mode to payments, deletions, phone calls, meeting joins, and outbound sends, and passes the latest user text into that check. Other ordinary writes never wait. When decisions are off, only purchases and `callPlace` wait. Web chat also runs the inbound injection check on each new user message.
+- When decisions are on, `durableToolApprovalRules` applies the owner's approval mode to payments, deletions, phone calls, meeting joins, and outbound sends, and passes the latest user text into that check. Other ordinary writes never wait. Memory deletion always asks, including in `auto`. When decisions are off, purchases, `callPlace`, and memory deletion wait. Web chat also runs the inbound injection check on each new user message.
 - [`createChatChunkTransform`](../lib/workflows/chat-chunks.ts) synthesizes `tool-input-available` when an approval continuation emits a tool result, error, denial, or approval request without the matching input chunk. Empty assistant bubbles that contain only `data-streamStatus` are not saved.
 - After the owner approves a tool, the browser continues the turn once. [`shouldSendChatAutomatically`](../lib/ai/chat-auto-continue.ts) looks only at the last step and records the approval id, so a leftover `approval-responded` part from an earlier step cannot start another reply. Denials stay on the card and do not auto-continue.
 - [`continuationAlreadyPersisted`](../lib/ai/approval-continuation.ts) drops a repeat approval or questionnaire continuation after that call already has a stored result or a later assistant reply. The duplicate request gets a finished stream and does not start another model run.
@@ -36,7 +38,7 @@ Durable chat is on unless `DURABLE_CHAT=0`.
 - CI runs the golden conversation checks, channel tests, agent-context tests, and a thin Playwright chat path. The chat path waits until the composer has hydrated and focused before it types. Stacked `cursor/**` pull requests run the same CI job.
 - One chat runs one turn at a time. A second POST while a turn is in flight gets HTTP 409. The claim clears when the reply is saved, or after ten minutes if a run dies.
 
-Known limit: department (`delegate`) work runs inside one parent step, so a long sub-agent task can hit that step's time limit. Title and some status updates are not resent on reconnect.
+Durable chat validates `delegate` in the normal tool step, then runs department work as a checkpointed `DepartmentRun`. Each workflow step advances at most three department model steps and saves the earlier messages plus the new response messages, so a long task can resume without repeating a finished external action. Title and some status updates are not resent on reconnect.
 
 ### Inline chat
 
@@ -70,7 +72,7 @@ The gateway refuses more than 128 tools. The active list stays at `GATEWAY_TOOL_
 - Loaded names are recovered from earlier `findTools` results in the history.
 - `findTools` is also used on events, missions, and recipes.
 
-Guests do not get `findTools`. See [`lib/ai/guest-tools.ts`](../lib/ai/guest-tools.ts).
+Guests do not get `findTools`. They do get `find_skill`, `list_skills`, `load_skill`, and `read_skill_resource`. See [`lib/ai/guest-tools.ts`](../lib/ai/guest-tools.ts).
 
 ## Sub-agents
 

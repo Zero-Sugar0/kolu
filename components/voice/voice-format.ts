@@ -1,3 +1,5 @@
+import type { PillTone } from "@/lib/ui/accents";
+
 export function formatWhen(value: string): string {
   return new Date(value).toLocaleString(undefined, {
     dateStyle: "medium",
@@ -21,9 +23,8 @@ export const STATUS_LABEL: Record<string, string> = {
   queued: "Starting",
 };
 
-export const STATUS_TONE: Record<string, string> = {
-  completed: "bg-muted text-muted-foreground",
-  failed: "bg-destructive/10 text-destructive",
-  in_progress: "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400",
-  queued: "bg-amber-500/15 text-amber-700 dark:text-amber-400",
+export const STATUS_PILL_TONE: Record<string, PillTone> = {
+  failed: "rose",
+  in_progress: "emerald",
+  queued: "amber",
 };

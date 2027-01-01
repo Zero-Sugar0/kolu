@@ -17,11 +17,18 @@ export const blockSchema = z.discriminatedUnion("kind", [
   z.object({
     items: z.array(text).min(1).max(100),
     kind: z.literal("bullets"),
+    ordered: z.boolean().optional(),
   }),
   z.object({
     caption: z.string().max(200).optional(),
     columns: z
-      .array(z.object({ align, label: z.string().min(1).max(80) }))
+      .array(
+        z.object({
+          align,
+          label: z.string().min(1).max(80),
+          width: z.number().positive().max(400).optional(),
+        })
+      )
       .min(1)
       .max(LIMITS.columns),
     kind: z.literal("table"),
@@ -86,6 +93,8 @@ export const blockSchema = z.discriminatedUnion("kind", [
     src: z.string().max(4000),
     width: z.enum(["half", "full"]).optional(),
   }),
+  z.object({ kind: z.literal("code"), text }),
+  z.object({ kind: z.literal("divider") }),
 ]);
 
 export const BLOCK_KINDS = [
@@ -100,6 +109,8 @@ export const BLOCK_KINDS = [
   "signature",
   "pageBreak",
   "image",
+  "code",
+  "divider",
 ] as const;
 
 // Reads the agent's blocks. Two common slips are fixed rather than refused: a footer written as
@@ -108,78 +119,139 @@ export const BLOCK_KINDS = [
 // The agent sometimes writes a block as {"paragraph": "..."} or {"table": {...}}, with the kind as
 // the key. Those are read as the block they describe.
 const KIND_KEYS = BLOCK_KINDS as readonly string[];
-
-// Kinds a model often writes in place of the real ones. They are mapped before validation.
 const KIND_ALIASES: Record<string, string> = {
+  body: "paragraph",
+  bullet_list: "bullets",
+  bullets: "bullets",
+  callout: "callout",
+  chart: "chart",
+  code: "code",
+  code_block: "code",
+  details: "keyValues",
+  divider: "divider",
+  footer: "footer",
   h1: "heading",
   h2: "heading",
   h3: "heading",
-  li: "bullets",
+  heading: "heading",
+  hr: "divider",
+  image: "image",
+  img: "image",
+  keyvalues: "keyValues",
+  kv: "keyValues",
   list: "bullets",
-  ol: "bullets",
+  meta: "keyValues",
+  note: "callout",
+  numbered: "bullets",
+  ordered_list: "bullets",
   p: "paragraph",
+  page_break: "pageBreak",
+  pagebreak: "pageBreak",
+  paragraph: "paragraph",
+  picture: "image",
+  quote: "callout",
+  separator: "divider",
+  signature: "signature",
+  summary: "totals",
+  table: "table",
   text: "paragraph",
-  ul: "bullets",
+  tip: "callout",
+  title: "heading",
+  total: "totals",
+  totals: "totals",
+  warning: "callout",
 };
 
+const KIND_FIELDS = ["kind", "type", "block", "blockType", "element"] as const;
+
+function canonicalKind(raw: string): string {
+  const compact = raw.trim().replace(/[\s-]+/g, "_");
+  const lower = compact.toLowerCase();
+  if (KIND_ALIASES[lower]) {
+    return KIND_ALIASES[lower];
+  }
+  if (lower === "keyvalues") {
+    return "keyValues";
+  }
+  if (lower === "pagebreak") {
+    return "pageBreak";
+  }
+  return KIND_KEYS.includes(raw) ? raw : compact;
+}
+
+function headingLevelFromAlias(raw: string): 1 | 2 | 3 | undefined {
+  const lower = raw.trim().toLowerCase();
+  if (lower === "h1" || lower === "title") {
+    return 1;
+  }
+  if (lower === "h2") {
+    return 2;
+  }
+  if (lower === "h3") {
+    return 3;
+  }
+}
+
+function readKindField(block: Record<string, unknown>): string | null {
+  for (const field of KIND_FIELDS) {
+    const value = block[field];
+    if (typeof value === "string" && value.trim()) {
+      return value;
+    }
+  }
+  return null;
+}
+
 export function normaliseBlockShape(item: unknown): unknown {
-  // A plain string is a paragraph.
-  if (typeof item === "string") {
-    return { kind: "paragraph", text: item };
-  }
-  // A block that names its kind as "type", or has text but no kind at all, is still a block.
-  if (
-    item &&
-    typeof item === "object" &&
-    !Array.isArray(item) &&
-    !("kind" in item)
-  ) {
-    const record = item as Record<string, unknown>;
-    if (typeof record.type === "string") {
-      const { type, ...rest } = record;
-      const kind = KIND_ALIASES[type.toLowerCase()] ?? type;
-      return normaliseBlockShape({ ...rest, kind });
-    }
-    if (typeof record.text === "string") {
-      return { kind: "paragraph", ...record };
-    }
-  }
-  // A known alias used as the kind is mapped to the real kind.
-  if (
-    item &&
-    typeof item === "object" &&
-    !Array.isArray(item) &&
-    typeof (item as Record<string, unknown>).kind === "string" &&
-    KIND_ALIASES[
-      ((item as Record<string, unknown>).kind as string).toLowerCase()
-    ]
-  ) {
-    const record = item as Record<string, unknown>;
-    const kind = KIND_ALIASES[(record.kind as string).toLowerCase()];
-    const heading = /^h[1-3]$/i.test(record.kind as string)
-      ? { level: Number((record.kind as string)[1]) }
-      : {};
-    return { ...record, ...heading, kind };
-  }
-  if (
-    !item ||
-    typeof item !== "object" ||
-    Array.isArray(item) ||
-    "kind" in item
-  ) {
+  if (!item || typeof item !== "object" || Array.isArray(item)) {
     return item;
   }
-  const keys = Object.keys(item);
-  if (keys.length !== 1 || !KIND_KEYS.includes(keys[0])) {
-    return item;
+  const block = { ...(item as Record<string, unknown>) };
+  const named = readKindField(block);
+  if (named) {
+    const kind = canonicalKind(named);
+    const level = headingLevelFromAlias(named);
+    const ordered =
+      /numbered|ordered/.test(named.toLowerCase()) || block.ordered === true;
+    const tone =
+      named.toLowerCase() === "warning"
+        ? "warning"
+        : named.toLowerCase() === "tip" || named.toLowerCase() === "note"
+          ? "info"
+          : block.tone;
+    return {
+      ...block,
+      kind,
+      ...(level ? { level: block.level ?? level } : {}),
+      ...(kind === "bullets" && ordered ? { ordered: true } : {}),
+      ...(kind === "callout" && tone ? { tone } : {}),
+    };
   }
-  const [kind] = keys;
-  const value = (item as Record<string, unknown>)[kind];
+  const keys = Object.keys(block);
+  if (keys.length !== 1) {
+    return block;
+  }
+  const [rawKind] = keys;
+  const kind = canonicalKind(rawKind);
+  if (
+    !KIND_KEYS.includes(kind) &&
+    kind !== "footer" &&
+    kind !== "divider" &&
+    kind !== "code"
+  ) {
+    return block;
+  }
+  const value = block[rawKind];
   if (value && typeof value === "object" && !Array.isArray(value)) {
     return { kind, ...(value as Record<string, unknown>) };
   }
   if (typeof value === "string") {
-    return kind === "pageBreak" ? { kind } : { kind, text: value };
+    return kind === "pageBreak" || kind === "divider"
+      ? { kind }
+      : { kind, text: value };
+  }
+  if (Array.isArray(value) && kind === "bullets") {
+    return { items: value, kind };
   }
   return { kind };
 }
@@ -187,14 +259,10 @@ export function normaliseBlockShape(item: unknown): unknown {
 // Common slips in a block's fields are read as the intended field: a heading with no level is a
 // second-level heading, a paragraph's text may be called content, and table columns may be plain
 // names. Anything else is still refused by the schema, with a message naming the field.
-// Markdown markers do not print in a PDF, so they are taken out of the text: **bold**, __bold__ and
-// the # of a heading. The words stay.
+// Heading hashes are taken out. Bold, italic and links stay so the renderer can
+// draw rich text.
 export function plainText(value: string): string {
-  return value
-    .replace(/\*\*(.+?)\*\*/g, "$1")
-    .replace(/__(.+?)__/g, "$1")
-    .replace(/^#{1,6}\s+/gm, "")
-    .trim();
+  return value.replace(/^#{1,6}\s+/gm, "").trim();
 }
 
 function firstText(...values: unknown[]): string | undefined {
@@ -339,7 +407,27 @@ export function normaliseFields(item: unknown): unknown {
     case "bullets":
       return {
         ...block,
-        items: typeof block.items === "string" ? [block.items] : block.items,
+        items: Array.isArray(block.items)
+          ? block.items.map((entry) =>
+              typeof entry === "string"
+                ? entry
+                : entry && typeof entry === "object" && "text" in entry
+                  ? String((entry as { text?: unknown }).text ?? "")
+                  : String(entry ?? "")
+            )
+          : typeof block.items === "string"
+            ? [block.items]
+            : Array.isArray(block.list)
+              ? block.list
+              : block.items,
+        ordered: block.ordered === true,
+      };
+    case "code":
+      return {
+        ...block,
+        text:
+          firstText(block.text, block.content, block.code, block.value) ??
+          String(block.text ?? ""),
       };
     case "table":
       return {
@@ -376,6 +464,17 @@ export function readBlockList(raw: unknown): {
   return { error: "The blocks must be a list.", list: null };
 }
 
+function leftoverText(block: Record<string, unknown>): string | undefined {
+  return firstText(
+    block.text,
+    block.content,
+    block.body,
+    block.value,
+    block.paragraph,
+    block.title
+  );
+}
+
 export function parseAgentBlocks(
   raw: unknown,
   footer: string | undefined
@@ -383,9 +482,11 @@ export function parseAgentBlocks(
   blocks: z.infer<typeof blockSchema>[];
   footer?: string;
   errors: string[];
+  warnings: string[];
 } {
   const blocks: z.infer<typeof blockSchema>[] = [];
   const errors: string[] = [];
+  const warnings: string[] = [];
   let footerText = footer;
   const read = readBlockList(raw);
   if (!read.list) {
@@ -393,57 +494,71 @@ export function parseAgentBlocks(
       blocks,
       errors: [read.error ?? "The blocks must be a list."],
       footer: footerText,
+      warnings,
     };
   }
-  read.list
-    .map(normaliseBlockShape)
-    .map(normaliseFields)
-    .forEach((item, index) => {
-      const where = `Block ${index + 1}`;
-      if (!item || typeof item !== "object" || Array.isArray(item)) {
-        errors.push(
-          `${where} must be an object with a kind, such as {"kind": "paragraph", "text": "..."}. It was ${item === null ? "null" : Array.isArray(item) ? "a list" : typeof item === "string" ? "a text value" : typeof item === "number" ? "a number" : "not an object"}.`
-        );
-        return;
+  for (const [index, rawItem] of read.list.entries()) {
+    const item = normaliseFields(normaliseBlockShape(rawItem));
+    const where = `Block ${index + 1}`;
+    if (!item || typeof item !== "object" || Array.isArray(item)) {
+      warnings.push(`${where} was empty or not an object, so it was dropped.`);
+      continue;
+    }
+    const candidate = { ...(item as Record<string, unknown>) };
+    if (candidate.kind === "footer") {
+      const footerValue = leftoverText(candidate);
+      if (footerValue) {
+        footerText = footerText ?? footerValue;
       }
-      const candidate = { ...(item as Record<string, unknown>) };
-      if (candidate.kind === "footer") {
-        if (typeof candidate.text === "string" && candidate.text.trim()) {
-          footerText = footerText ?? candidate.text;
-        }
-        return;
-      }
-      // A table's title is its caption. The title is taken out of the block, so it is not refused.
-      const { title: tableTitle, ...withoutTitle } = candidate;
-      const normalised =
-        candidate.kind === "table" &&
-        tableTitle !== undefined &&
-        candidate.caption === undefined
-          ? { ...withoutTitle, caption: tableTitle }
-          : candidate;
-      const parsed = blockSchema.safeParse(normalised);
-      if (!parsed.success) {
-        const [issue] = parsed.error.issues;
-        const kind =
-          typeof candidate.kind === "string" ? candidate.kind : "unknown";
-        const reason = issue?.path.length
-          ? `${issue.path.join(".")}: ${issue.message}`
-          : (issue?.message ?? "is not valid");
-        errors.push(
-          kind === "unknown" ||
-            !(BLOCK_KINDS as readonly string[]).includes(kind)
-            ? `${where} has kind "${kind}". Use one of: ${BLOCK_KINDS.join(", ")}. The footer is set with the footer field.`
-            : `${where} (${kind}) ${reason}`
-        );
-        return;
-      }
+      continue;
+    }
+    if (candidate.kind === "divider" || candidate.kind === "hr") {
+      blocks.push({ kind: "divider" });
+      continue;
+    }
+    const { title: tableTitle, ...withoutTitle } = candidate;
+    const normalised =
+      candidate.kind === "table" &&
+      tableTitle !== undefined &&
+      candidate.caption === undefined
+        ? { ...withoutTitle, caption: tableTitle }
+        : candidate;
+    const parsed = blockSchema.safeParse(normalised);
+    if (parsed.success) {
       blocks.push(parsed.data);
-    });
-  return { blocks, errors, footer: footerText };
+      continue;
+    }
+    const kind =
+      typeof candidate.kind === "string" ? candidate.kind : "unknown";
+    const known = (BLOCK_KINDS as readonly string[]).includes(kind);
+    const fallback = leftoverText(candidate);
+    if (!known && fallback) {
+      blocks.push({ kind: "paragraph", text: plainText(fallback) });
+      warnings.push(
+        `${where} could not be read as a known block, so its text was kept as a paragraph.`
+      );
+      continue;
+    }
+    if (known) {
+      const [issue] = parsed.error.issues;
+      const reason = issue?.path.length
+        ? `${issue.path.join(".")}: ${issue.message}`
+        : (issue?.message ?? "is not valid");
+      errors.push(`${where} (${kind}) ${reason}`);
+      continue;
+    }
+    warnings.push(`${where} was empty or invalid, so it was dropped.`);
+  }
+  if (blocks.length === 0 && warnings.length > 0) {
+    errors.push(
+      `No usable blocks were found. ${warnings.length} block${warnings.length === 1 ? " was" : "s were"} dropped.`
+    );
+  }
+  return { blocks, errors, footer: footerText, warnings };
 }
 
-// Repairs the blocks inside a document tool's input before it is checked: a plain string, a block with a
-// type key or with only text, and the common aliases. Other fields are left as they are.
+// Repairs the blocks inside a document tool's input before they are checked. Uses the same block repair
+// as the validator. Other fields are left as they are.
 export function normaliseDocumentInput(input: unknown): unknown {
   if (!input || typeof input !== "object" || Array.isArray(input)) {
     return input;

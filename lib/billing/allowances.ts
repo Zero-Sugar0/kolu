@@ -7,12 +7,6 @@
 
 export type PlanId = "starter" | "growth" | "business";
 
-export const BROWSER_CREDIT_USD: Record<PlanId, number> = {
-  business: 150,
-  growth: 50,
-  starter: 15,
-};
-
 export const CALL_MINUTES: Record<PlanId, number> = {
   business: 2000,
   growth: 1000,
@@ -56,20 +50,20 @@ export const MEETING_HOURS: Record<PlanId, number> = {
 };
 
 export function includedCallMinutes(plan: PlanId | null) {
-  return CALL_MINUTES[plan ?? "starter"];
+  return plan ? CALL_MINUTES[plan] : 0;
 }
 
 // Monthly app tool calls and automation runs; each is reserved before it runs.
 export function includedAppCalls(plan: PlanId | null) {
-  return COMPOSIO_TOOL_CALLS_PER_MONTH[plan ?? "starter"];
+  return plan ? COMPOSIO_TOOL_CALLS_PER_MONTH[plan] : 0;
 }
 
 export function includedAutomations(plan: PlanId | null) {
-  return AUTOMATIONS_PER_MONTH[plan ?? "starter"];
+  return plan ? AUTOMATIONS_PER_MONTH[plan] : 0;
 }
 
 export function includedMeetingHours(plan: PlanId | null) {
-  return MEETING_HOURS[plan ?? "starter"];
+  return plan ? MEETING_HOURS[plan] : 0;
 }
 
 // Splits this usage into the part inside the included amount and the part past it.

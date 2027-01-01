@@ -11,6 +11,7 @@ import {
   leaveMeeting,
   listMeetings,
 } from "@/lib/meetings/recall";
+import { clientSafeErrorResponse } from "@/lib/security/client-error";
 
 export async function GET() {
   const session = await auth();
@@ -100,14 +101,11 @@ export async function POST(request: Request) {
         body.purposeInstructions
       );
     } catch (error) {
-      return Response.json(
-        {
-          error:
-            error instanceof Error
-              ? error.message
-              : "Meeting topic or instructions are not valid.",
-        },
-        { status: 400 }
+      return clientSafeErrorResponse(
+        error,
+        "Meeting topic or instructions are not valid.",
+        "meetings",
+        400
       );
     }
     const item = await createMeeting(session.user.id, {
@@ -131,12 +129,10 @@ export async function POST(request: Request) {
     });
     return Response.json({ meeting: item }, { status: 201 });
   } catch (error) {
-    return Response.json(
-      {
-        error:
-          error instanceof Error ? error.message : "Meeting request failed.",
-      },
-      { status: 400 }
+    return clientSafeErrorResponse(
+      error,
+      "Meeting request failed.",
+      "meetings"
     );
   }
 }

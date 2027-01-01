@@ -9,6 +9,7 @@ import {
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { AccentPill } from "@/components/app/accent-pill";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ListPager } from "@/components/ui/list-pager";
@@ -19,6 +20,7 @@ import type {
   FollowupsTabData,
 } from "@/lib/followups/query";
 import { type FollowupState, needsLiveRefresh } from "@/lib/followups/view";
+import type { PillTone } from "@/lib/ui/accents";
 
 const REFRESH_MS = 5000;
 
@@ -38,22 +40,30 @@ function tabHref(page: number, item?: string) {
 }
 
 // The colour carries the state, but the words always say it too.
-const STATE_STYLE: Record<FollowupState, string> = {
-  check: "border-amber-500/40 text-amber-700 dark:text-amber-400",
-  done: "border-primary/30 text-primary",
-  failed: "border-destructive/40 text-destructive",
-  waiting: "border-border text-muted-foreground",
-  working: "border-primary/40 text-primary",
+const STATE_TONE: Record<FollowupState, PillTone | null> = {
+  check: "amber",
+  done: "emerald",
+  failed: "rose",
+  waiting: null,
+  working: "violet",
 };
 
 function StateBadge({ state, label }: { state: FollowupState; label: string }) {
+  const tone = STATE_TONE[state];
+  if (!tone) {
+    return (
+      <Badge
+        className="shrink-0 px-2 py-0.5 font-medium text-[11px]"
+        variant="outline"
+      >
+        {label}
+      </Badge>
+    );
+  }
   return (
-    <Badge
-      className={`shrink-0 px-2 py-0.5 text-[11px] font-medium ${STATE_STYLE[state]}`}
-      variant="outline"
-    >
+    <AccentPill className="shrink-0 text-[11px]" tone={tone}>
       {label}
-    </Badge>
+    </AccentPill>
   );
 }
 
@@ -201,6 +211,7 @@ function FollowupDetail({
           followupKey={detail.key}
           names={detail.unresolvedParticipants}
           needsVerifiedEmail={detail.needsVerifiedEmail}
+          suggestedEmails={detail.suggestedEmails ?? []}
         />
       ) : null}
 
@@ -306,14 +317,55 @@ function FollowupDetail({
   );
 }
 
+function participantForSuggestion(
+  attendee: { email: string; name: string | null },
+  names: string[],
+  selectedName: string
+): string {
+  const needle = attendee.name?.trim().toLowerCase() ?? "";
+  if (needle) {
+    const match = names.find((name) => name.trim().toLowerCase() === needle);
+    if (match) {
+      return match;
+    }
+  }
+  return selectedName;
+}
+
+function SuggestedEmailButton({
+  attendee,
+  names,
+  onConfirm,
+  selectedName,
+}: {
+  attendee: { email: string; name: string | null };
+  names: string[];
+  onConfirm: (value: string, name: string) => Promise<void>;
+  selectedName: string;
+}) {
+  const onClick = useCallback(() => {
+    onConfirm(
+      attendee.email,
+      participantForSuggestion(attendee, names, selectedName)
+    ).catch(() => undefined);
+  }, [attendee, names, onConfirm, selectedName]);
+  return (
+    <Button onClick={onClick} type="button" variant="outline">
+      {attendee.name ? `${attendee.name} · ${attendee.email}` : attendee.email}
+    </Button>
+  );
+}
+
 function ConfirmContact({
   followupKey,
   names,
   needsVerifiedEmail,
+  suggestedEmails,
 }: {
   followupKey: string;
   names: string[];
   needsVerifiedEmail: boolean;
+  suggestedEmails: { email: string; name: string | null }[];
 }) {
   const router = useRouter();
   const [address, setAddress] = useState("");
@@ -332,34 +384,40 @@ function ConfirmContact({
     },
     []
   );
-  const confirm = useCallback(async () => {
-    setPending(true);
-    setError(null);
-    try {
-      const response = await fetch("/api/followups/confirm-contact", {
-        body: JSON.stringify({
-          address,
-          key: followupKey,
-          name: selectedName || undefined,
-        }),
-        headers: { "Content-Type": "application/json" },
-        method: "POST",
-      });
-      if (!response.ok) {
-        const body = (await response.json().catch(() => null)) as {
-          error?: string;
-        } | null;
-        setError(body?.error ?? "Could not save that contact.");
-        return;
+  const confirmAddress = useCallback(
+    async (value: string, name = selectedName) => {
+      setPending(true);
+      setError(null);
+      try {
+        const response = await fetch("/api/followups/confirm-contact", {
+          body: JSON.stringify({
+            address: value,
+            key: followupKey,
+            name: name || undefined,
+          }),
+          headers: { "Content-Type": "application/json" },
+          method: "POST",
+        });
+        if (!response.ok) {
+          const body = (await response.json().catch(() => null)) as {
+            error?: string;
+          } | null;
+          setError(body?.error ?? "Could not save that contact.");
+          return;
+        }
+        setAddress("");
+        router.refresh();
+      } catch {
+        setError("Could not save that contact.");
+      } finally {
+        setPending(false);
       }
-      setAddress("");
-      router.refresh();
-    } catch {
-      setError("Could not save that contact.");
-    } finally {
-      setPending(false);
-    }
-  }, [address, followupKey, router, selectedName]);
+    },
+    [followupKey, router, selectedName]
+  );
+  const confirm = useCallback(async () => {
+    await confirmAddress(address);
+  }, [address, confirmAddress]);
   return (
     <section className="flex flex-col gap-2">
       <h3 className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
@@ -391,6 +449,24 @@ function ConfirmContact({
             ))}
           </select>
         </label>
+      ) : null}
+      {suggestedEmails.length > 0 ? (
+        <div className="flex flex-col gap-1.5">
+          <p className="text-sm text-muted-foreground">
+            Calendar attendees you can confirm in one step:
+          </p>
+          <div className="flex flex-wrap gap-2">
+            {suggestedEmails.map((attendee) => (
+              <SuggestedEmailButton
+                attendee={attendee}
+                key={attendee.email}
+                names={names}
+                onConfirm={confirmAddress}
+                selectedName={selectedName}
+              />
+            ))}
+          </div>
+        </div>
       ) : null}
       <label className="flex flex-col gap-1 text-sm" htmlFor="confirm-contact">
         Confirm an address

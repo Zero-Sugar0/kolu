@@ -119,6 +119,73 @@ describe("event triage", () => {
     assert.equal(result.skip, false);
   });
 
+  it("never skips an urgent FYI event", async () => {
+    mockDecisionTransport((body) => {
+      const { questions } = body as { questions: { name: string }[] };
+      if (questions.some((question) => question.name === "injection")) {
+        return {
+          answers: [
+            { name: "injection", probability: 0.01, type: "predicate" },
+          ],
+        };
+      }
+      return {
+        answers: [
+          { name: "actionable", probability: 0.05, type: "predicate" },
+          {
+            choice: "fyi",
+            confidence: 0.97,
+            name: "triage",
+            probabilities: [{ probability: 0.97, value: "fyi" }],
+            type: "choice",
+          },
+          { confidence: 0.9, name: "urgency", score: 1.8, type: "score" },
+        ],
+      };
+    });
+    const result = await triageEvent({
+      payload: { text: "customer is waiting" },
+      source: "gmail",
+      triggerSlug: "GMAIL_NEW_EMAIL",
+      userId: "user-1",
+    });
+    assert.equal(result.skip, false);
+    assert.equal(result.urgent, true);
+  });
+
+  it("skips a low-value FYI before a run starts", async () => {
+    mockDecisionTransport((body) => {
+      const { questions } = body as { questions: { name: string }[] };
+      if (questions.some((question) => question.name === "injection")) {
+        return {
+          answers: [
+            { name: "injection", probability: 0.01, type: "predicate" },
+          ],
+        };
+      }
+      return {
+        answers: [
+          { name: "actionable", probability: 0.04, type: "predicate" },
+          {
+            choice: "fyi",
+            confidence: 0.96,
+            name: "triage",
+            probabilities: [{ probability: 0.96, value: "fyi" }],
+            type: "choice",
+          },
+          { confidence: 0.8, name: "urgency", score: 0.2, type: "score" },
+        ],
+      };
+    });
+    const result = await triageEvent({
+      payload: { text: "newsletter" },
+      source: "gmail",
+      triggerSlug: "GMAIL_NEW_EMAIL",
+      userId: "user-1",
+    });
+    assert.equal(result.skip, true);
+  });
+
   it("does not skip in shadow mode", async () => {
     process.env.DECISIONS_SHADOW_MODE = "true";
     mockDecisionTransport((body) => {
