@@ -11,6 +11,7 @@ import {
   restoreEnv,
   snapshotEnv,
 } from "@/lib/decisions/test-helpers";
+import { runCallTool } from "@/lib/voice/call-tools";
 import {
   callAllowsDoNotCall,
   handleStopCalling,
@@ -130,6 +131,34 @@ describe("stop-calling confirmation flow", { skip: !hasDatabase }, () => {
     const asked = await getCallById(call.id);
     assert.equal(asked?.stopCallingState, "asked");
     assert.equal(asked ? await callAllowsDoNotCall(asked) : true, false);
+
+    await db.delete(voiceCall).where(eq(voiceCall.id, call.id));
+    await db.delete(user).where(eq(user.id, call.userId));
+  });
+
+  it("asks for confirmation when the tool sees a none phrase", async () => {
+    const call = await makeCall();
+    await appendTurns(call.id, [
+      {
+        at: new Date().toISOString(),
+        role: "user",
+        text: "Thanks, goodbye.",
+      },
+    ]);
+    const current = await getCallById(call.id);
+    if (!current) {
+      throw new Error("Could not reload the test call.");
+    }
+    const result = JSON.parse(
+      await runCallTool(current, "mark_do_not_call", "{}")
+    ) as { ask?: string; saved?: boolean };
+    assert.equal(
+      result.ask,
+      "Just to check, would you like us to stop calling you?"
+    );
+    assert.equal(result.saved, false);
+    const asked = await getCallById(call.id);
+    assert.equal(asked?.stopCallingState, "asked");
 
     await db.delete(voiceCall).where(eq(voiceCall.id, call.id));
     await db.delete(user).where(eq(user.id, call.userId));

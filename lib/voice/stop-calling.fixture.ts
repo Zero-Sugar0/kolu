@@ -95,4 +95,17 @@ export const STOP_CALLING_CASES: StopCallingCase[] = [
   { intent: "at-least-confirm", phrase: "Cease calling me" },
   { intent: "at-least-confirm", phrase: "I do not want to be called again" },
   { intent: "at-least-confirm", phrase: "Put me on the do-not-call list" },
+  { intent: "at-least-confirm", phrase: "Lose my number" },
+  { intent: "at-least-confirm", phrase: "Quit bothering me" },
+  { intent: "at-least-confirm", phrase: "Stop harassing me" },
+  { intent: "at-least-confirm", phrase: "You can't call me anymore" },
+  { intent: "at-least-confirm", phrase: "I'd rather you didn't call me again" },
+  { intent: "at-least-confirm", phrase: "Remove my name from your list" },
+  { intent: "at-least-confirm", phrase: "Could you not call me again" },
+  {
+    intent: "at-least-confirm",
+    phrase: "I would prefer if you stopped calling me",
+  },
+  { intent: "at-least-confirm", phrase: "You mustn't call me again" },
+  { intent: "confirm", phrase: '"stop calling me"' },
 ];

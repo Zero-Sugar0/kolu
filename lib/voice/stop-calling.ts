@@ -31,6 +31,19 @@ const OPT_OUT_CUES = [
   "opt out",
   "opt-out",
   "cease",
+  "didn't",
+  "did not",
+  "stopped",
+  "stopping",
+  "can't",
+  "cannot",
+  "cant",
+  "mustn't",
+  "mustnt",
+  "must not",
+  "rather",
+  "prefer",
+  "not",
 ] as const;
 
 // Whole-utterance forms that may mark without Jev. Nothing else may be present.
@@ -44,7 +57,7 @@ export const STOP_CALLING_ALLOWLIST = [
 ] as const;
 
 const CONFIRM_CUES =
-  /\b(?:unsubscribe|opt(?: me)? out|opt-out|take me off|remove me|delete my number|cease|do not call list|do-not-call|don't want to be called|do not want to be called|no more calls)\b/i;
+  /\b(?:unsubscribe|opt(?: me)? out|opt-out|take me off|remove me|remove my name|delete my number|lose my number|cease|harass(?:ing)?|bother(?:ing)?|do not call list|do-not-call|don't want to be called|do not want to be called|no more calls)\b/i;
 
 const CONTACT_WORDS = [
   "call",
@@ -91,7 +104,15 @@ export function normalizeAllowlistText(text: string): string {
     .trim();
 }
 
+function whollyQuoted(text: string): boolean {
+  return /^"[^"]*"$/.test(normalizeSpeech(text).replace(/[.!?]+$/g, ""));
+}
+
 export function isAllowlistedStop(text: string): boolean {
+  // A wholly quoted utterance is never an allowlist stop.
+  if (whollyQuoted(text)) {
+    return false;
+  }
   const value = normalizeAllowlistText(text);
   return STOP_CALLING_ALLOWLIST.some(
     (phrase) => normalizeAllowlistText(phrase) === value
@@ -160,6 +181,12 @@ function classifyClause(text: string): StopCallingIntent {
 }
 
 export function stopCallingIntent(text: string): StopCallingIntent {
+  if (whollyQuoted(text)) {
+    const inner = normalizeSpeech(text)
+      .replace(/[.!?]+$/g, "")
+      .slice(1, -1);
+    return stopCallingIntent(inner) === "none" ? "none" : "confirm";
+  }
   if (isAllowlistedStop(text)) {
     return "stop";
   }
