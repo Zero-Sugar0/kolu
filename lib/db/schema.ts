@@ -2702,3 +2702,22 @@ export const billingCharge = pgTable(
 );
 
 export type BillingCharge = InferSelectModel<typeof billingCharge>;
+
+// Cached read-only sweep plans for connected-app check-ins. One row per
+// Composio toolkit, shared across owners. Refresh weekly or when the tool
+// list hash changes. Repeated execution failures block the plan until later.
+export const appSweepPlan = pgTable("AppSweepPlan", {
+  blockedUntil: timestamp("blockedUntil", { withTimezone: true }),
+  category: varchar("category", { length: 40 }).notNull(),
+  failCount: integer("failCount").notNull().default(0),
+  generatedAt: timestamp("generatedAt", { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+  lastError: text("lastError"),
+  lastFailedAt: timestamp("lastFailedAt", { withTimezone: true }),
+  plan: jsonb("plan").$type<Record<string, unknown>>().notNull(),
+  toolkitSlug: varchar("toolkitSlug", { length: 80 }).primaryKey().notNull(),
+  toolListHash: text("toolListHash").notNull(),
+});
+
+export type AppSweepPlan = InferSelectModel<typeof appSweepPlan>;

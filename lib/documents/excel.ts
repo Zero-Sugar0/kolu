@@ -145,10 +145,19 @@ export async function renderXlsx(doc: DocumentModel): Promise<Buffer> {
         size: block.level === 1 ? 14 : 12,
       };
       row += 1;
-    } else if (block.kind === "paragraph" || block.kind === "callout") {
+    } else if (
+      block.kind === "paragraph" ||
+      block.kind === "callout" ||
+      block.kind === "code"
+    ) {
       summary.getCell(`A${row}`).value = block.text;
       summary.getCell(`A${row}`).alignment = { wrapText: true };
       row += 1;
+    } else if (block.kind === "bullets") {
+      for (const item of block.items) {
+        summary.getCell(`A${row}`).value = item.trim();
+        row += 1;
+      }
     } else if (block.kind === "keyValues") {
       for (const item of block.items) {
         summary.getCell(`A${row}`).value = item.label;

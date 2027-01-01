@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq, inArray, like } from "drizzle-orm";
 import { db } from "@/lib/db/queries";
 import { ownerSurfaced } from "@/lib/db/schema";
 
@@ -29,6 +29,22 @@ export async function loadSurfacedAt(
     found.set(row.subject, row.surfacedAt);
   }
   return found;
+}
+
+// Recent all-clear suggestions, so the next quiet check-in can pick a new one.
+export async function loadRecentSuggestionSubjects(
+  userId: string
+): Promise<string[]> {
+  const rows = await db
+    .select({ subject: ownerSurfaced.subject })
+    .from(ownerSurfaced)
+    .where(
+      and(
+        eq(ownerSurfaced.userId, userId),
+        like(ownerSurfaced.subject, "suggestion:%")
+      )
+    );
+  return rows.map((row) => row.subject);
 }
 
 // Records that these subjects were shown to the owner, now.

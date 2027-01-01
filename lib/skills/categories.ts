@@ -157,6 +157,7 @@ const EXPLICIT: Record<string, string> = {
   "calendar-and-reminders": "calendar",
   chuskybrowser: "research",
   "composio-apps": "operations",
+  documents: "documents",
   "follow-ups": "operations",
   "google-calendar": "calendar",
   "google-docs": "documents",

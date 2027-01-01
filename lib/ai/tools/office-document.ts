@@ -16,7 +16,7 @@ import { storedFileResult } from "@/lib/files/file-result";
 import type { ChatMessage } from "@/lib/types";
 
 const DESCRIPTION_SHARED =
-  "To attach the file in a connected app, pass the returned handle in that tool's attachment field; the system uploads it. The document is a list of blocks, drawn in order, and takes the same blocks as the PDF tool: heading (level and text); paragraph (text); bullets (items); table (columns, rows and an optional caption, or a source file in the sandbox with optional from and to); chart (chart, points, title and optional unit); callout (text and tone); keyValues (items); totals (items); signature (name and title); image (src, a PNG, JPEG or SVG address or data URL, and alt); pageBreak. Put the footer in the footer field. The logo is the company's own: give it as logo, a PNG, JPEG or SVG; leave it out when there is none, and never use a logo that is not the company's. Write amounts as text, formatted as you want them shown. Only tell the person a file exists when the tool returns a url; if it returns an error, correct the blocks it names and call the tool again.";
+  "Prefer markdown, the same path as the PDF tool. blocks is the structured alternative and uses the same shapes. To attach the file, pass the returned handle. Only say a file exists when the tool returns a url.";
 
 export function createWordDocumentTool({
   dataStream,

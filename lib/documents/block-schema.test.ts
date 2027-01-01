@@ -55,14 +55,14 @@ describe("parseAgentBlocks", () => {
     );
   });
 
-  it("names the block and the allowed kinds when a kind is unknown", () => {
+  it("keeps an unknown block with text as a paragraph instead of failing", () => {
     const result = parseAgentBlocks(
       [{ kind: "sidebar", text: "x" }],
       undefined
     );
-    assert.equal(result.errors.length, 1);
-    assert.match(result.errors[0], /Block 1 has kind "sidebar"/);
-    assert.match(result.errors[0], /heading, paragraph/);
+    assert.deepEqual(result.errors, []);
+    assert.equal(result.blocks[0]?.kind, "paragraph");
+    assert.equal(result.warnings.length, 1);
   });
 
   it("names the field that is wrong in a known block", () => {
@@ -297,8 +297,9 @@ describe("the key-value shapes the agent sends", () => {
     );
   });
 
-  it("says what a block that is not an object was", () => {
+  it("drops a block that is not an object and reports it once", () => {
     const result = parseAgentBlocks(["keyValues"], undefined);
-    assert.match(result.errors[0], /It was a text value/);
+    assert.match(result.errors[0] ?? "", /No usable blocks/);
+    assert.equal(result.warnings.length, 1);
   });
 });
