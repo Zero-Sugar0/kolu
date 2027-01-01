@@ -6,11 +6,11 @@ export type TextAlign = "left" | "center" | "right";
 export type Block =
   | { kind: "heading"; level: 1 | 2 | 3; text: string }
   | { kind: "paragraph"; text: string }
-  | { kind: "bullets"; items: string[] }
+  | { kind: "bullets"; items: string[]; ordered?: boolean }
   | {
       kind: "table";
       caption?: string;
-      columns: { label: string; align?: TextAlign }[];
+      columns: { label: string; align?: TextAlign; width?: number }[];
       rows: string[][];
     }
   | {
@@ -28,9 +28,19 @@ export type Block =
     }
   | { kind: "signature"; name: string; title?: string }
   | { kind: "pageBreak" }
-  | { kind: "image"; src: string; alt: string; width?: "half" | "full" };
+  | { kind: "image"; src: string; alt: string; width?: "half" | "full" }
+  | { kind: "code"; text: string }
+  | { kind: "divider" };
 
-export type DocumentKind = "report" | "invoice" | "letter";
+export type DocumentKind =
+  | "report"
+  | "invoice"
+  | "letter"
+  | "quote"
+  | "proposal"
+  | "receipt"
+  | "contract"
+  | "minutes";
 
 export type DocumentModel = {
   blocks: Block[];
@@ -46,6 +56,12 @@ export type DocumentModel = {
   // A logo (https or data URL). Shown on the cover, and at the top of letters and invoices.
   logo?: string;
   footer?: string;
+  header?: string;
+  letterhead?: {
+    address?: string;
+    contact?: string;
+    name?: string;
+  };
   title: string;
 };
 
@@ -81,8 +97,12 @@ export function validateDocument(doc: DocumentModel): string[] {
   if (doc.logo && !isAllowedImageSource(doc.logo)) {
     errors.push("The logo must be an https address or a PNG or JPEG data URL.");
   }
-  if ((doc.cover || doc.contents) && doc.kind !== "report") {
-    errors.push("A cover and contents page are for reports only.");
+  if (
+    (doc.cover || doc.contents) &&
+    doc.kind !== "report" &&
+    doc.kind !== "proposal"
+  ) {
+    errors.push("A cover and contents page are for reports and proposals.");
   }
   if (doc.blocks.length === 0) {
     errors.push("The document has no content.");
@@ -96,6 +116,7 @@ export function validateDocument(doc: DocumentModel): string[] {
       case "heading":
       case "paragraph":
       case "callout":
+      case "code":
         if (block.text.length > LIMITS.textChars) {
           errors.push(
             `${where}: the text is longer than ${LIMITS.textChars} characters.`

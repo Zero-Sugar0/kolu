@@ -85,14 +85,14 @@ describe("the request shapes from the failed calls", () => {
     });
   }
 
-  it("removes the Markdown bold markers from the text", () => {
+  it("keeps Markdown bold markers so the renderer can draw rich text", () => {
     const parsed = parseAgentBlocks(
       shapes["blocks as a JSON string"].blocks,
       undefined
     );
     const paragraph = parsed.blocks.find(
-      (block) => block.kind === "paragraph" && block.text === "Records"
+      (block) => block.kind === "paragraph" && block.text === "**Records**"
     );
-    assert.ok(paragraph, "the bold heading word reads as plain text");
+    assert.ok(paragraph, "the bold markers stay on the paragraph");
   });
 });

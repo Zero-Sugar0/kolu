@@ -5,6 +5,7 @@ import { unified } from "unified";
 export type MarkdownNode = {
   alt?: string;
   children?: MarkdownNode[];
+  depth?: number;
   ordered?: boolean;
   start?: number;
   type: string;

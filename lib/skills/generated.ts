@@ -1106,6 +1106,18 @@ export const SKILLS: GeneratedSkill[] = [
   },
   {
     "always": false,
+    "description": "Create PDF, Word and spreadsheet documents. Use when the person asks for a report, invoice, quote, proposal, receipt, letter, contract, meeting minutes, or an Excel file of numbers.",
+    "name": "documents",
+    "resources": [],
+    "tools": [
+      "createPdfDocument",
+      "createWordDocument",
+      "createSpreadsheet",
+      "sendFile"
+    ]
+  },
+  {
+    "always": false,
     "description": "\"Operate DocuSeal to execute fast self-hosted/cloud document signing, templates, submissions, and PDFs. Use this skill whenever a task involves DocuSeal or asks YED to handle related business operations—even if the user only describes the outcome rather than naming DocuSeal explicitly.\"",
     "name": "docuseal",
     "resources": [
