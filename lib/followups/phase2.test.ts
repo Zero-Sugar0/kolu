@@ -456,16 +456,32 @@ describe("follow-through phase 2", { skip: !hasDatabase }, () => {
         expiresAt: new Date(Date.now() + 60 * 60 * 1000),
       })
       .where(eq(missionApproval.id, approval.id));
-    const first = await sweepFollowupApprovals(new Date());
-    const second = await sweepFollowupApprovals(new Date());
-    assert.equal(first.reminded, 1);
-    assert.equal(second.reminded, 0);
+    // Other follow-up files sweep every pending approval in parallel, so this
+    // test checks this approval rather than the global reminded/expired counts.
+    await db.delete(ownerNotice).where(eq(ownerNotice.userId, userId));
+    await sweepFollowupApprovals(new Date());
+    const [reminded] = await db
+      .select()
+      .from(missionApproval)
+      .where(eq(missionApproval.id, approval.id));
+    assert.ok(reminded?.remindedAt);
+    const { remindedAt } = reminded;
+    await sweepFollowupApprovals(new Date());
+    const [remindedAgain] = await db
+      .select()
+      .from(missionApproval)
+      .where(eq(missionApproval.id, approval.id));
+    assert.equal(remindedAgain?.remindedAt?.getTime(), remindedAt.getTime());
     await db
       .update(missionApproval)
       .set({ expiresAt: new Date(Date.now() - 1000) })
       .where(eq(missionApproval.id, approval.id));
-    const expired = await sweepFollowupApprovals(new Date());
-    assert.equal(expired.expired, 1);
+    await sweepFollowupApprovals(new Date());
+    const [expired] = await db
+      .select()
+      .from(missionApproval)
+      .where(eq(missionApproval.id, approval.id));
+    assert.equal(expired?.status, "expired");
     const [ownerTask] = await db
       .select()
       .from(task)
