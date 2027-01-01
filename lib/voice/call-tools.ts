@@ -44,7 +44,7 @@ const cache = new Map<string, { expires: number; tools: ToolSet }>();
 
 function nativeTools(call: VoiceCall, zone: string): ToolSet {
   const { userId } = call;
-  const timers = createTimerTools(userId);
+  const timers = createTimerTools(userId, undefined, zone);
   const knowledge = createKnowledgeTools(userId);
   const memory = createMemoryFileTools(userId);
   const time = createBusinessTools(userId, zone);

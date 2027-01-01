@@ -246,8 +246,8 @@ Scenario: a 15-person agency with account managers, designers and freelancers, s
 | Follow-up sweep | The hourly mission watchdog also recovers ended interactions with no follow-up, failed enqueues, stale jobs, missing transcripts and missing chase timers. |
 | Mission watchdog | Finds stalled or orphaned mission runs, restarts or notifies, and re-notifies at most once a day. |
 | Daily check | Reviews overdue tasks and approvals at the owner's chosen times and messages only when something needs them; also sends a weekly review of calls, open tasks and pending approvals. |
-| Timers | One-time and recurring checks (`timerSet`, `timerRecurring`) wake the agent later; results go to the owner's linked channel or latest chat. |
-| Calendar reminders | `calendarAdd` can set a reminder before or at the start time. |
+| Timers | One-time and recurring checks (`timerSet`, `timerRecurring`) wake the agent later; results go to the owner's linked channel or latest chat. Recurring checks run on the owner's saved time zone, and are refused until one is saved. |
+| Calendar reminders | `calendarAdd` can set a reminder before or at the start time. Times with no UTC offset use the owner's saved time zone; with none saved, the call is refused rather than read as UTC. |
 | Event retries | App events are retried up to 5 times; a recipe retry never re-enters a run already running, so nothing is sent twice. |
 | Call retries | Optional outbound retries; after the limit, an owner callback task is created. |
 

@@ -36,7 +36,7 @@ export function createMeetingNativeTools(
   userId: string,
   userTimeZone?: string
 ): ToolSet {
-  const timers = createTimerTools(userId);
+  const timers = createTimerTools(userId, undefined, userTimeZone);
   const business = createBusinessTools(userId, userTimeZone);
   const memory = createMemoryFileTools(userId);
   const notify = createOwnerNotifyTools(userId);

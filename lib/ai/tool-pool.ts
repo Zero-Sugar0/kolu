@@ -122,11 +122,57 @@ export function loadedToolNames(messages: ModelMessage[]): string[] {
 // so a tool the model has just loaded is always available for its next step.
 export const GATEWAY_TOOL_LIMIT = 120;
 
+// Loads and calls, in the order they happened, most recent first. A tool the model
+// called recently stays active, even if it was loaded before a newer load. Before this,
+// the cap kept only the newest loads, so a tool used a few steps earlier was dropped and
+// the next call to it failed.
+export function recentToolNames(messages: ModelMessage[]): string[] {
+  const events: string[] = [];
+  for (const message of messages) {
+    if (!Array.isArray(message.content)) {
+      continue;
+    }
+    if (message.role === "assistant") {
+      for (const part of message.content) {
+        if (part.type === "tool-call") {
+          events.push(part.toolName);
+        }
+      }
+    } else if (message.role === "tool") {
+      for (const part of message.content) {
+        if (part.type !== "tool-result" || part.toolName !== "findTools") {
+          continue;
+        }
+        const output = part.output as { value?: unknown } | undefined;
+        const value = (output?.value ?? output) as
+          | { loaded?: unknown }
+          | undefined;
+        if (Array.isArray(value?.loaded)) {
+          for (const name of value.loaded) {
+            if (typeof name === "string") {
+              events.push(name);
+            }
+          }
+        }
+      }
+    }
+  }
+  const seen = new Set<string>();
+  const ordered: string[] = [];
+  for (const name of events.reverse()) {
+    if (!seen.has(name)) {
+      seen.add(name);
+      ordered.push(name);
+    }
+  }
+  return ordered;
+}
+
 export function activeToolNames(tools: ToolSet, messages: ModelMessage[]) {
   const always = Object.keys(tools).filter((name) => isAlwaysOn(name));
   const budget = Math.max(0, GATEWAY_TOOL_LIMIT - always.length);
   const loaded: string[] = [];
-  for (const name of loadedToolNames(messages).reverse()) {
+  for (const name of recentToolNames(messages)) {
     if (name in tools && !isAlwaysOn(name) && !loaded.includes(name)) {
       loaded.push(name);
     }

@@ -1,6 +1,6 @@
 import { tool } from "ai";
 import { z } from "zod";
-import { parseOwnerDateTime } from "@/lib/business/parse-when";
+import { resolveOwnerTime } from "@/lib/business/owner-time";
 import {
   CalendarError,
   cancelEvent,
@@ -18,20 +18,33 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 function parseDate(
   value: string | undefined,
   fallback: Date,
-  timeZone: string
+  timeZone: string | undefined
 ) {
   if (!value) {
-    return { date: fallback, note: null };
+    return { date: fallback, error: null, note: null };
   }
-  const trimmed = value.trim();
-  const parsed = parseOwnerDateTime(trimmed, timeZone);
-  if (parsed) {
-    return { date: parsed, note: null };
+  const resolved = resolveOwnerTime(value, timeZone);
+  if (resolved.date) {
+    return { date: resolved.date, error: null, note: null };
+  }
+  if (resolved.code === "no_zone") {
+    return { date: fallback, error: resolved.error, note: null };
   }
   return {
     date: fallback,
+    error: null,
     note: `Could not read "${value}" as a date, so the default range was used.`,
   };
+}
+
+// Reads an optional time for a write. Returns the error text when the time
+// cannot be read, so the tool reports it instead of saving a wrong time.
+function writeTime(
+  value: string,
+  timeZone: string | undefined
+): { date?: Date; error?: string } {
+  const resolved = resolveOwnerTime(value, timeZone);
+  return resolved.date ? { date: resolved.date } : { error: resolved.error };
 }
 
 function errorMessage(error: unknown) {
@@ -60,7 +73,7 @@ export function createCalendarTools(
   {
     chatId,
     source = "agent",
-    timeZone = "UTC",
+    timeZone,
   }: {
     chatId?: string;
     source?: "agent" | "owner";
@@ -73,13 +86,19 @@ export function createCalendarTools(
         "Add an event to your calendar, for a planned activity such as a call, a delivery, a deadline or a meeting. Give startsAt as an ISO 8601 date-time with its UTC offset. To set a reminder, pass remindBeforeMinutes (0 means at the start time) or remindAt. Reminders can be set for any future time. Use calendarList first to avoid duplicates.",
       execute: async (input) => {
         try {
-          const startsAt = parseOwnerDateTime(input.startsAt, timeZone);
-          if (!startsAt) {
-            return { error: `"${input.startsAt}" is not a valid date-time.` };
+          const start = writeTime(input.startsAt, timeZone);
+          if (!start.date) {
+            return { error: start.error };
           }
-          let remindAt: Date | null = input.remindAt
-            ? parseOwnerDateTime(input.remindAt, timeZone)
-            : null;
+          const startsAt = start.date;
+          let remindAt: Date | null = null;
+          if (input.remindAt) {
+            const reminder = writeTime(input.remindAt, timeZone);
+            if (!reminder.date) {
+              return { error: reminder.error };
+            }
+            remindAt = reminder.date;
+          }
           if (!remindAt && input.remindBeforeMinutes !== undefined) {
             remindAt = new Date(
               startsAt.getTime() - input.remindBeforeMinutes * 60_000
@@ -131,11 +150,17 @@ export function createCalendarTools(
       execute: async ({ from, to }) => {
         const now = new Date();
         const start = parseDate(from, now, timeZone);
+        if (start.error) {
+          return { error: start.error };
+        }
         const end = parseDate(
           to,
           new Date(start.date.getTime() + 14 * DAY_MS),
           timeZone
         );
+        if (end.error) {
+          return { error: end.error };
+        }
         const events = await listEvents({
           from: start.date,
           to: end.date,
@@ -144,7 +169,7 @@ export function createCalendarTools(
         const notes = [start.note, end.note].filter(Boolean);
         return {
           events: events.map(summarize),
-          timeZone,
+          timeZone: timeZone ?? null,
           ...(notes.length ? { note: notes.join(" ") } : {}),
         };
       },
@@ -159,6 +184,17 @@ export function createCalendarTools(
         "Change a calendar event: its title, notes, start time or reminder. Pass remindAt as null to remove the reminder.",
       execute: async ({ eventId, notes, remindAt, startsAt, title }) => {
         try {
+          const newStart = startsAt ? writeTime(startsAt, timeZone) : null;
+          if (newStart && !newStart.date) {
+            return { error: newStart.error };
+          }
+          const newReminder =
+            remindAt === undefined || remindAt === null
+              ? null
+              : writeTime(remindAt, timeZone);
+          if (newReminder && !newReminder.date) {
+            return { error: newReminder.error };
+          }
           const event = await updateEvent({
             chatId,
             eventId,
@@ -169,10 +205,8 @@ export function createCalendarTools(
                   ? undefined
                   : remindAt === null
                     ? null
-                    : parseOwnerDateTime(remindAt, timeZone),
-              startsAt: startsAt
-                ? (parseOwnerDateTime(startsAt, timeZone) ?? undefined)
-                : undefined,
+                    : newReminder?.date,
+              startsAt: newStart?.date,
               title,
             },
             timeZone,

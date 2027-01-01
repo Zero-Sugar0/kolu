@@ -1,5 +1,6 @@
 import { tool } from "ai";
 import { z } from "zod";
+import { resolveOwnerTime } from "@/lib/business/owner-time";
 import {
   createPlan,
   createTask,
@@ -84,6 +85,13 @@ const dueAtText = z
     message: "dueAt must be a date and time, such as 2026-12-10T09:00:00Z",
   });
 
+// A due time read the way the owner means it: with their zone, or with its own offset.
+// With no saved zone and no offset, the tool returns an error instead of using UTC.
+function ownerDueAt(value: string, userTimeZone: string | undefined) {
+  const resolved = resolveOwnerTime(value, userTimeZone);
+  return resolved.date ? { date: resolved.date } : { error: resolved.error };
+}
+
 export function createBusinessTools(userId: string, userTimeZone?: string) {
   return {
     convertTimeZone,
@@ -113,10 +121,18 @@ export function createBusinessTools(userId: string, userTimeZone?: string) {
         "Create a task. Pass an idempotencyKey when retrying so the same task is not created twice.",
       execute: async (input) => {
         try {
+          let dueAt: Date | undefined;
+          if (input.dueAt) {
+            const due = ownerDueAt(input.dueAt, userTimeZone);
+            if (!due.date) {
+              return { error: due.error };
+            }
+            dueAt = due.date;
+          }
           const { task, created } = await createTask({
             assignee: input.assignee,
             description: input.description,
-            dueAt: input.dueAt ? new Date(input.dueAt) : undefined,
+            dueAt,
             idempotencyKey: input.idempotencyKey,
             planId: input.planId,
             priority: input.priority,
@@ -370,15 +386,20 @@ export function createBusinessTools(userId: string, userTimeZone?: string) {
       description:
         "Update a task's title, status, priority, due date or assignee. Set status to done to complete it.",
       execute: async ({ taskId, ...patch }) => {
+        let dueAt: Date | null | undefined;
+        if (patch.dueAt === null) {
+          dueAt = null;
+        } else if (patch.dueAt !== undefined) {
+          const due = ownerDueAt(patch.dueAt, userTimeZone);
+          if (!due.date) {
+            return { error: due.error };
+          }
+          dueAt = due.date;
+        }
         const updated = await updateTask({
           patch: {
             ...patch,
-            dueAt:
-              patch.dueAt === undefined
-                ? undefined
-                : patch.dueAt === null
-                  ? null
-                  : new Date(patch.dueAt),
+            dueAt,
           },
           taskId,
           userId,
