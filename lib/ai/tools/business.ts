@@ -1,7 +1,9 @@
 import { tool } from "ai";
 import { z } from "zod";
-import { resolveOwnerTime } from "@/lib/business/owner-time";
+import { describeInZone, resolveOwnerTime } from "@/lib/business/owner-time";
 import {
+  archivePlan as archivePlanRecord,
+  archiveTask as archiveTaskRecord,
   createPlan,
   createTask,
   forgetMemory,
@@ -94,6 +96,37 @@ function ownerDueAt(value: string, userTimeZone: string | undefined) {
 
 export function createBusinessTools(userId: string, userTimeZone?: string) {
   return {
+    archivePlan: tool({
+      description:
+        "Archive a plan so it no longer shows as active. Its steps and history are kept. Use it when the owner no longer wants the plan, instead of deleting anything.",
+      execute: async ({ planId }) => {
+        try {
+          const plan = await archivePlanRecord({ planId, userId });
+          return plan
+            ? { planId: plan.id, status: plan.status }
+            : { error: "Plan not found." };
+        } catch (error) {
+          return { error: errorMessage(error) };
+        }
+      },
+      inputSchema: z.object({ planId: z.uuid() }),
+    }),
+
+    archiveTask: tool({
+      description:
+        "Archive a task by cancelling it, so it leaves the open list and its history is kept. Use it when the owner no longer needs the task, instead of deleting anything.",
+      execute: async ({ taskId }) => {
+        try {
+          const task = await archiveTaskRecord({ taskId, userId });
+          return task
+            ? { task: summarizeTask(task) }
+            : { error: "Task not found." };
+        } catch (error) {
+          return { error: errorMessage(error) };
+        }
+      },
+      inputSchema: z.object({ taskId: z.uuid() }),
+    }),
     convertTimeZone,
 
     createPlan: tool({
@@ -335,6 +368,30 @@ export function createBusinessTools(userId: string, userTimeZone?: string) {
       }),
     }),
 
+    resolveDateTime: tool({
+      description:
+        "Read a date and time the owner gave, such as 2027-01-05 09:00 or 2027-01-05T09:00:00+02:00, as an exact instant. Returns the ISO time and a readable line in the owner's time zone. Call it before saving a time you are unsure about. With no saved time zone and no UTC offset, it returns an error instead of assuming UTC.",
+      execute: ({ value, timeZone }) => {
+        const zone = timeZone ?? userTimeZone;
+        if (zone && !isValidTimeZone(zone)) {
+          return { error: `Unknown time zone "${zone}".` };
+        }
+        const resolved = resolveOwnerTime(value, zone);
+        if (!resolved.date) {
+          return { error: resolved.error };
+        }
+        return {
+          iso: resolved.date.toISOString(),
+          readable: describeInZone(resolved.date, zone ?? "UTC"),
+          timeZone: zone ?? "UTC",
+        };
+      },
+      inputSchema: z.object({
+        timeZone: z.string().min(1).max(100).optional(),
+        value: z.string().min(1).max(60),
+      }),
+    }),
+
     saveMemory: tool({
       description:
         "Save a company fact, preference or project context so it can be recalled later. Reusing a key updates the saved value.",
@@ -424,6 +481,9 @@ export function createBusinessTools(userId: string, userTimeZone?: string) {
 const BUSINESS_TOOL_NAMES = [
   "getTime",
   "convertTimeZone",
+  "resolveDateTime",
+  "archiveTask",
+  "archivePlan",
   "dateMath",
   "createTask",
   "updateTask",

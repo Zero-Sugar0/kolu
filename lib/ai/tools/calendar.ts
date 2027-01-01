@@ -1,6 +1,11 @@
 import { tool } from "ai";
 import { z } from "zod";
-import { resolveOwnerTime } from "@/lib/business/owner-time";
+import {
+  describeInZone,
+  NO_TIME_ZONE_MESSAGE,
+  resolveOwnerTime,
+} from "@/lib/business/owner-time";
+import { findFreeSlots } from "@/lib/calendar/free-slots";
 import {
   CalendarError,
   cancelEvent,
@@ -144,6 +149,77 @@ export function createCalendarTools(
       inputSchema: z.object({ eventId: z.uuid() }),
     }),
 
+    calendarFindFreeSlots: tool({
+      description:
+        "Find open times in the owner's calendar for a meeting of a given length, inside working hours in their time zone (9:00 to 17:00 by default). Calendar events have no end time, so each event counts as busy for 30 minutes. Use it before proposing times, then book the one the owner picks with calendarAdd. Returns an error if the owner's time zone is not set.",
+      execute: async ({
+        durationMinutes,
+        endHour,
+        from,
+        limit,
+        startHour,
+        to,
+      }) => {
+        if (!timeZone) {
+          return { error: NO_TIME_ZONE_MESSAGE };
+        }
+        const start = resolveOwnerTime(from, timeZone);
+        const end = resolveOwnerTime(to, timeZone);
+        if (!(start.date && end.date)) {
+          return { error: start.error ?? end.error };
+        }
+        if (end.date <= start.date) {
+          return { error: "`to` must be after `from`." };
+        }
+        if (end.date.getTime() - start.date.getTime() > 14 * DAY_MS) {
+          return { error: "Search at most 14 days at a time." };
+        }
+        const windowStart = start.date;
+        const windowEnd = end.date;
+        const startH = startHour ?? 9;
+        const endH = endHour ?? 17;
+        if (endH <= startH) {
+          return { error: "endHour must be later than startHour." };
+        }
+        try {
+          const events = await listEvents({
+            from: windowStart,
+            to: windowEnd,
+            userId,
+          });
+          const slots = findFreeSlots({
+            busyStarts: events.map((event) => event.startsAt),
+            durationMinutes,
+            endHour: endH,
+            eventMinutes: 30,
+            from: windowStart,
+            limit: limit ?? 5,
+            startHour: startH,
+            timeZone,
+            to: windowEnd,
+          });
+          return {
+            slots: slots.map((slot) => ({
+              end: slot.end.toISOString(),
+              readable: describeInZone(slot.start, timeZone),
+              start: slot.start.toISOString(),
+            })),
+            timeZone,
+          };
+        } catch (error) {
+          return { error: errorMessage(error) };
+        }
+      },
+      inputSchema: z.object({
+        durationMinutes: z.number().int().min(15).max(480),
+        endHour: z.number().int().min(1).max(24).optional(),
+        from: z.string().min(1).max(60),
+        limit: z.number().int().min(1).max(10).optional(),
+        startHour: z.number().int().min(0).max(23).optional(),
+        to: z.string().min(1).max(60),
+      }),
+    }),
+
     calendarList: tool({
       description:
         "List calendar events between two dates. Defaults to the next 14 days. Dates are ISO 8601 with an offset.",
@@ -231,6 +307,7 @@ export function createCalendarTools(
 }
 
 export const CALENDAR_TOOL_NAMES = [
+  "calendarFindFreeSlots",
   "calendarList",
   "calendarAdd",
   "calendarUpdate",

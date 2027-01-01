@@ -34,3 +34,18 @@ export function resolveOwnerTime(
   }
   return { date };
 }
+
+// A readable date and time in the owner's zone, for replies and digests.
+export function describeInZone(date: Date, timeZone: string): string {
+  return new Intl.DateTimeFormat("en-GB", {
+    day: "numeric",
+    hour: "2-digit",
+    hourCycle: "h23",
+    minute: "2-digit",
+    month: "long",
+    timeZone,
+    timeZoneName: "short",
+    weekday: "long",
+    year: "numeric",
+  }).format(date);
+}

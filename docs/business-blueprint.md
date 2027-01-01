@@ -248,6 +248,11 @@ Scenario: a 15-person agency with account managers, designers and freelancers, s
 | Daily check | Reviews overdue tasks and approvals at the owner's chosen times and messages only when something needs them; also sends a weekly review of calls, open tasks and pending approvals. |
 | Timers | One-time and recurring checks (`timerSet`, `timerRecurring`) wake the agent later; results go to the owner's linked channel or latest chat. Recurring checks run on the owner's saved time zone, and are refused until one is saved. |
 | Calendar reminders | `calendarAdd` can set a reminder before or at the start time. Times with no UTC offset use the owner's saved time zone; with none saved, the call is refused rather than read as UTC. |
+| Dates and free time | `resolveDateTime` reads a date the owner gave and shows it in their zone. `calendarFindFreeSlots` offers open times inside working hours (9:00 to 17:00 by default). |
+| Tasks and plans | `archiveTask` and `archivePlan` close an item and keep its history. Nothing is deleted. |
+| Contacts and follow-ups | `contactSet` changes a contact's name, company or do-not-contact flag. Marking a contact verified needs the owner's approval. `followupAdd` adds an action for the owner to an existing follow-up; yed does not chase it. |
+| Memory and documents | `recallMemory` searches saved facts and memory files together. `listDocuments` finds the owner's documents by title or kind. |
+| Digest and history | `ownerDigest` lists what needs the owner in the next 24 hours. `activityLog` shows recent actions and their outcomes. `availableCapabilities` reports which optional abilities are on. |
 | Event retries | App events are retried up to 5 times; a recipe retry never re-enters a run already running, so nothing is sent twice. |
 | Call retries | Optional outbound retries; after the limit, an owner callback task is created. |
 
