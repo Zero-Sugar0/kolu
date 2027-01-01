@@ -59,6 +59,10 @@ export type AgentDeps = {
   chatId?: string;
   // Shared business facts and memory/knowledge rules. Loaded once per delegate.
   kernel?: string;
+  // When set, mutating department tools record their outcome under this prefix
+  // so a resumed checkpoint does not repeat an external action.
+  ledgerPrefix?: string;
+  ledgerStep?: number;
 };
 
 async function departmentKernel(deps: AgentDeps): Promise<string> {
@@ -216,10 +220,50 @@ function toolsFor(spec: AgentSpec, deps: AgentDeps): ToolSet {
         : gateEventTool(deps.userId, deps.chatId ?? null, name, definition),
     ])
   );
-  return withSkillGate(approved, {
+  const gated = withSkillGate(approved, {
     scope: deps.chatId ?? deps.userId,
     userId: deps.userId,
   });
+  if (!deps.ledgerPrefix) {
+    return gated;
+  }
+  return wrapDepartmentLedger(gated, deps.ledgerPrefix, deps.ledgerStep ?? 0);
+}
+
+function wrapDepartmentLedger(
+  tools: ToolSet,
+  prefix: string,
+  step: number
+): ToolSet {
+  const wrapped: ToolSet = {};
+  for (const [name, definition] of Object.entries(tools)) {
+    const original = definition as ToolSet[string] & {
+      execute?: (input: unknown, options: unknown) => unknown;
+    };
+    if (!original.execute) {
+      wrapped[name] = definition;
+      continue;
+    }
+    wrapped[name] = {
+      ...original,
+      execute: async (input: unknown, options: unknown) => {
+        const { runToolOnce } = await import("@/lib/workflows/tool-ledger");
+        const toolCallId =
+          options &&
+          typeof options === "object" &&
+          "toolCallId" in options &&
+          typeof (options as { toolCallId?: unknown }).toolCallId === "string"
+            ? (options as { toolCallId: string }).toolCallId
+            : `${step}:${name}`;
+        return runToolOnce(
+          name,
+          async () => original.execute?.(input, options),
+          `${prefix}:${step}:${toolCallId}`
+        );
+      },
+    } as ToolSet[string];
+  }
+  return wrapped;
 }
 
 function baseToolsFor(spec: AgentSpec, deps: AgentDeps): ToolSet {
@@ -236,7 +280,8 @@ function baseToolsFor(spec: AgentSpec, deps: AgentDeps): ToolSet {
 export async function createSpecialistAgent(
   spec: AgentSpec,
   deps: AgentDeps,
-  task = spec.instructions
+  task = spec.instructions,
+  maxSteps = spec.maxSteps
 ) {
   return new ToolLoopAgent({
     id: spec.name,
@@ -248,7 +293,7 @@ export async function createSpecialistAgent(
     ),
     model: modelFor(deps),
     providerOptions: deps.providerOptions,
-    stopWhen: isStepCount(spec.maxSteps),
+    stopWhen: isStepCount(maxSteps),
     tools: toolsFor(spec, deps),
   });
 }
@@ -285,7 +330,8 @@ export function createAskSpecialistTool(
 
 export async function createManagerAgent(
   deps: AgentDeps,
-  spec: AgentSpec = MANAGER
+  spec: AgentSpec = MANAGER,
+  maxSteps = spec.maxSteps
 ) {
   return new ToolLoopAgent({
     id: spec.name,
@@ -297,7 +343,7 @@ export async function createManagerAgent(
     ),
     model: modelFor(deps),
     providerOptions: deps.providerOptions,
-    stopWhen: isStepCount(spec.maxSteps),
+    stopWhen: isStepCount(maxSteps),
     tools: {
       ...toolsFor(spec, deps),
       askSpecialist: createAskSpecialistTool(deps, spec.department),
@@ -306,13 +352,17 @@ export async function createManagerAgent(
 }
 
 // Builds the agent with the given name, or throws if no agent has that name.
-export async function createAgent(name: string, deps: AgentDeps) {
+export async function createAgent(
+  name: string,
+  deps: AgentDeps,
+  maxSteps?: number
+) {
   const spec = AGENTS.find((item) => item.name === name);
   if (!spec) {
     throw new Error(`Unknown agent: ${name}`);
   }
   if (spec.manager) {
-    return await createManagerAgent(deps, spec);
+    return await createManagerAgent(deps, spec, maxSteps ?? spec.maxSteps);
   }
-  return await createSpecialistAgent(spec, deps);
+  return await createSpecialistAgent(spec, deps, maxSteps ?? spec.maxSteps);
 }

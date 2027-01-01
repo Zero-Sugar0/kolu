@@ -176,6 +176,7 @@ overrides:
   zod@4.1: 4.6.7
   parse5@7: 8.1.1
   unzipper: 0.12.5
+  tar: '>=8.0.2'
 
 importers:
 
@@ -224,8 +225,8 @@ importers:
         specifier: 0.14.2
         version: 0.14.2(@composio/core@0.36.0(@aws-sdk/credential-provider-node@3.972.100)(@smithy/signature-v4@5.7.5)(ws@8.23.4(bufferutil@4.0.9))(zod@4.6.7))(ai@7.0.188(zod@4.6.7))(zod@4.6.7)
       '@daytona/sdk':
-        specifier: ^2.4.1
-        version: 2.4.1(@opentelemetry/api@1.9.1)(bufferutil@4.0.9)(debug@4.4.3(supports-color@8.1.1))(supports-color@8.1.1)
+        specifier: 2.24.0
+        version: 2.24.0(@opentelemetry/api@1.9.1)(bufferutil@4.0.9)(debug@4.4.3(supports-color@8.1.1))(supports-color@8.1.1)
       '@opentelemetry/api':
         specifier: ^1.9.1
         version: 1.9.1
@@ -914,23 +915,23 @@ packages:
       '@composio/core': ^0.36.0
       ai: ^6.0.0 || ^7.0.0
 
-  '@daytona/analytics-api-client@0.234.1':
-    resolution: {integrity: sha512-/TDpcKZMJ/+95QsTLCjrG2mFo42sxUnQ8M4C4626ew4AOksP414vVF2o2rYAnlcwRIcrMcW2vcw2TF7PIWH8GQ==}
+  '@daytona/analytics-api-client@0.245.0':
+    resolution: {integrity: sha512-MTfMM640Rljzj96ftljfk3q02QaTjt5APlOETJEuQtMeTUYeikKR+o/xT8HNWaAcPgEkIteb3xPn9RRYLgCQ2A==}
 
-  '@daytona/api-client@0.234.1':
-    resolution: {integrity: sha512-WL5Prmz4GSrHfthRuGlVcnpVV3Ri5cycyL5GE5WUIP5MgQlZbLwBpbydohSa03CZ2KRQXH6v728nXwzEe9Alag==}
+  '@daytona/api-client@0.245.0':
+    resolution: {integrity: sha512-SfFpmjjkv164dfjovrBztVa1HctvbHQkpS2vhBuNfOL2EsiY8GcPTH1K5Poc/uA3jvR0DtnTX99hUC0BO6JmfQ==}
 
-  '@daytona/sdk@2.4.1':
-    resolution: {integrity: sha512-gKcQSAp45KyPdpTwbLLM6vwLmMDqVzSTIcSHdk1E7XAYvDoUyfP3fAlZC14kb05Dvaoho4ipPyGzA9T0SlO0xg==}
+  '@daytona/sdk@2.24.0':
+    resolution: {integrity: sha512-wJ+VUWcT7e/NNk7dclxyxqeMgRfqp8evjvZ8RBiNtsfjbuAhHjxpvPoltySuWaH0kp3GsXtXLVfktV/G9M/lMg==}
     engines: {node: '>=22.15.0'}
     peerDependencies:
-      '@opentelemetry/api': ^1.9.0
+      '@opentelemetry/api': ^1.10.0
     peerDependenciesMeta:
       '@opentelemetry/api':
         optional: true
 
-  '@daytona/toolbox-api-client@0.234.1':
-    resolution: {integrity: sha512-sO+Kcc9AcGNATam1lxFC01L8bn+Rd1yFnQ6MPD+lTFPvHsEmXYvA91wmiIqMTN3hzOdwIGTLYQfXPrTuaFKsmQ==}
+  '@daytona/toolbox-api-client@0.245.0':
+    resolution: {integrity: sha512-t5piO3t3Lxqf6ZQ/yYZYr30txAkVArGikbzUDHlYkDP78mQ43UHW+4dKqWIzkO+gQZKOEgv4SE6omOPHiQHBfg==}
 
   '@drizzle-team/brocli@0.10.2':
     resolution: {integrity: sha512-z33Il7l5dKjUgGULTqBsQBQwckHh5AbIuxhdsIxDDiZAzBOrZO6q9ogcWC65kU382AfynTfgNumVcNIjuIua6w==}
@@ -1811,10 +1812,6 @@ packages:
     engines: {node: '>=20.9.0'}
     cpu: [x64]
     os: [win32]
-
-  '@isaacs/fs-minipass@4.0.1':
-    resolution: {integrity: sha512-wgm9Ehl2jpeqP3zw/7mo3kRHFp5MEDhqAdwy1fTGkHAwnkGOVsgpvQhL8B5n1qlb01jV3n/bI0ZfZp5lWA1k4w==}
-    engines: {node: '>=18.0.0'}
 
   '@jridgewell/gen-mapping@0.3.8':
     resolution: {integrity: sha512-imAbBGkb+ebQyxKgzv5Hu2nmROxoDOXHh80evxdoXNOrvAnVx7zimzc1Oo5h9RlfV4vPXaE2iM5pOFbvOCClWA==}
@@ -4373,10 +4370,6 @@ packages:
   chevrotain@11.1.1:
     resolution: {integrity: sha512-f0yv5CPKaFxfsPTBzX7vGuim4oIC1/gcS7LUGdBSwl2dU6+FON6LVUksdOo1qJjoUvXNn45urgh8C+0a24pACQ==}
 
-  chownr@3.0.0:
-    resolution: {integrity: sha512-+IxzY9BZOQd/XuYPRmrvEVjF/nqj5kgT4kEq7VofrDoM1MxoRjEWkrCC3EtLi59TVawxTAn+orJwFQcrqEN1+g==}
-    engines: {node: '>=18'}
-
   citty@0.2.2:
     resolution: {integrity: sha512-+6vJA3L98yv+IdfKGZHBNiGW5KHn22e/JwID0Strsz8h4S/csAu/OuICwxrg44k5MRiZHWIo8XXuJgQTriRP4w==}
 
@@ -6051,10 +6044,6 @@ packages:
     resolution: {integrity: sha512-tEBHqDnIoM/1rXME1zgka9g6Q2lcoCkxHLuc7ODJ5BxbP5d4c2Z5cGgtXAku59200Cx7diuHTOYfSBD8n6mm8A==}
     engines: {node: '>=16 || 14 >=14.17'}
 
-  minizlib@3.1.0:
-    resolution: {integrity: sha512-KZxYo1BUkWD2TVFLr0MQoM8vUUigWD3LlD83a/75BqC+4qE0Hb1Vo5v1FgcfaNXvfXzr+5EhQ6ing/CaBijTlw==}
-    engines: {node: '>= 18'}
-
   mixpart@0.0.6:
     resolution: {integrity: sha512-CRdXtgfQH2jARmtNmPR0Q7jL20fiESbaYk1b0KvLD0jCdUuemepREtsbd8nbiY6BHV9OGGddAZITNXklupUPUQ==}
     engines: {node: '>=20.0.0'}
@@ -7028,9 +7017,9 @@ packages:
     resolution: {integrity: sha512-ujeqbceABgwMZxEJnk2HDY2DlnUZ+9oEcb1KzTVfYHio0UE6dG71n60d8D2I4qNvleWrrXpmjpt7vZeF1LnMZQ==}
     engines: {node: '>=6'}
 
-  tar@7.5.24:
-    resolution: {integrity: sha512-to/OxuCk5DeVONcjjODT7aeoRq5NIPPlfPc0tNML+wLlnf6u5BcJz97Uukv3pT3jzorkFhUevylkAiBr+ZmV2w==}
-    engines: {node: '>=18'}
+  tar@8.2.3:
+    resolution: {integrity: sha512-we+Kl9CewW7UKfWyucbG0RaTM19pAroyV7nb1+/nW39rv04rj3Re08IAdsSACxGDbQLWbwTDuToWT0nWVJHBeQ==}
+    engines: {node: '>=22'}
 
   terminal-link@5.0.0:
     resolution: {integrity: sha512-qFAy10MTMwjzjU8U16YS4YoZD+NQLHzLssFMNqgravjbvIPNiqkGFR4yjhJfmY9R5OFU7+yHxc6y+uGHkKwLRA==}
@@ -7441,10 +7430,6 @@ packages:
   y18n@5.0.8:
     resolution: {integrity: sha512-0pfFzegeDWJHJIAmTLRP2DwHjdF5s7jo9tuztdQxAhINCdvS+3nGINqPd00AphqJR/0LhANUS6/+7SCb98YOfA==}
     engines: {node: '>=10'}
-
-  yallist@5.0.0:
-    resolution: {integrity: sha512-YgvUTfwqyc7UXVMrB+SImsVYSmTS8X/tSrtdNZMImM+n7+QTriRXyXim0mBrTXNeqzVF0KWGgHPeiyViFFrNDw==}
-    engines: {node: '>=18'}
 
   yaml@1.10.3:
     resolution: {integrity: sha512-vIYeF1u3CjlhAFekPPAk2h/Kv4T3mAkMox5OymRiJQB0spDP10LHvt+K7G9Ny6NuuMAb25/6n1qyUjAcGNf/AA==}
@@ -8001,27 +7986,27 @@ snapshots:
     transitivePeerDependencies:
       - zod
 
-  '@daytona/analytics-api-client@0.234.1(debug@4.4.3(supports-color@8.1.1))(supports-color@8.1.1)':
+  '@daytona/analytics-api-client@0.245.0(debug@4.4.3(supports-color@8.1.1))(supports-color@8.1.1)':
     dependencies:
       axios: 1.21.1(debug@4.4.3(supports-color@8.1.1))(supports-color@8.1.1)
     transitivePeerDependencies:
       - debug
       - supports-color
 
-  '@daytona/api-client@0.234.1(debug@4.4.3(supports-color@8.1.1))(supports-color@8.1.1)':
+  '@daytona/api-client@0.245.0(debug@4.4.3(supports-color@8.1.1))(supports-color@8.1.1)':
     dependencies:
       axios: 1.21.1(debug@4.4.3(supports-color@8.1.1))(supports-color@8.1.1)
     transitivePeerDependencies:
       - debug
       - supports-color
 
-  '@daytona/sdk@2.4.1(@opentelemetry/api@1.9.1)(bufferutil@4.0.9)(debug@4.4.3(supports-color@8.1.1))(supports-color@8.1.1)':
+  '@daytona/sdk@2.24.0(@opentelemetry/api@1.9.1)(bufferutil@4.0.9)(debug@4.4.3(supports-color@8.1.1))(supports-color@8.1.1)':
     dependencies:
       '@aws-sdk/client-s3': 3.1182.0
       '@aws-sdk/lib-storage': 3.1182.0(@aws-sdk/client-s3@3.1182.0)
-      '@daytona/analytics-api-client': 0.234.1(debug@4.4.3(supports-color@8.1.1))(supports-color@8.1.1)
-      '@daytona/api-client': 0.234.1(debug@4.4.3(supports-color@8.1.1))(supports-color@8.1.1)
-      '@daytona/toolbox-api-client': 0.234.1(debug@4.4.3(supports-color@8.1.1))(supports-color@8.1.1)
+      '@daytona/analytics-api-client': 0.245.0(debug@4.4.3(supports-color@8.1.1))(supports-color@8.1.1)
+      '@daytona/api-client': 0.245.0(debug@4.4.3(supports-color@8.1.1))(supports-color@8.1.1)
+      '@daytona/toolbox-api-client': 0.245.0(debug@4.4.3(supports-color@8.1.1))(supports-color@8.1.1)
       '@iarna/toml': 2.2.5
       '@opentelemetry/exporter-trace-otlp-http': 0.301.2(@opentelemetry/api@1.9.1)
       '@opentelemetry/instrumentation-http': 0.301.2(@opentelemetry/api@1.9.1)(supports-color@8.1.1)
@@ -8039,7 +8024,7 @@ snapshots:
       pathe: 2.0.3
       shell-quote: 1.12.0
       socket.io-client: 4.8.4(bufferutil@4.0.9)(supports-color@8.1.1)
-      tar: 7.5.24
+      tar: 8.2.3
       tinyglobby: 0.2.17
       tslib: 2.9.1
       ws: 8.23.4(bufferutil@4.0.9)
@@ -8051,7 +8036,7 @@ snapshots:
       - supports-color
       - utf-8-validate
 
-  '@daytona/toolbox-api-client@0.234.1(debug@4.4.3(supports-color@8.1.1))(supports-color@8.1.1)':
+  '@daytona/toolbox-api-client@0.245.0(debug@4.4.3(supports-color@8.1.1))(supports-color@8.1.1)':
     dependencies:
       axios: 1.21.1(debug@4.4.3(supports-color@8.1.1))(supports-color@8.1.1)
     transitivePeerDependencies:
@@ -8591,10 +8576,6 @@ snapshots:
 
   '@img/sharp-win32-x64@0.35.6':
     optional: true
-
-  '@isaacs/fs-minipass@4.0.1':
-    dependencies:
-      minipass: 7.1.3
 
   '@jridgewell/gen-mapping@0.3.8':
     dependencies:
@@ -11340,8 +11321,6 @@ snapshots:
       '@chevrotain/utils': 11.1.1
       lodash-es: 4.18.1
 
-  chownr@3.0.0: {}
-
   citty@0.2.2: {}
 
   cjs-module-lexer@1.4.3: {}
@@ -13297,10 +13276,6 @@ snapshots:
 
   minipass@7.1.3: {}
 
-  minizlib@3.1.0:
-    dependencies:
-      minipass: 7.1.3
-
   mixpart@0.0.6: {}
 
   mlly@1.8.0:
@@ -14427,13 +14402,7 @@ snapshots:
       inherits: 2.0.4
       readable-stream: 3.6.2
 
-  tar@7.5.24:
-    dependencies:
-      '@isaacs/fs-minipass': 4.0.1
-      chownr: 3.0.0
-      minipass: 7.1.3
-      minizlib: 3.1.0
-      yallist: 5.0.0
+  tar@8.2.3: {}
 
   terminal-link@5.0.0:
     dependencies:
@@ -14827,8 +14796,6 @@ snapshots:
   xmlhttprequest-ssl@2.1.2: {}
 
   y18n@5.0.8: {}
-
-  yallist@5.0.0: {}
 
   yaml@1.10.3:
     optional: true

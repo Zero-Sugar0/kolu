@@ -2785,6 +2785,7 @@ export const SKILLS: GeneratedSkill[] = [
     "description": "\"Operate Outlook to execute Microsoft email, inbox search, drafting, sending, folders, and mail rules. Use this skill whenever a task involves Outlook or asks YED to catch up on threads, draft or send updates, triage messages, or coordinate follow-ups—even if the user only describes the business outcome rather than naming Outlook explicitly.\"",
     "name": "outlook",
     "resources": [
+      "references/actions.md",
       "references/handoffs.md",
       "references/playbooks.md",
       "references/scenarios.md"
@@ -3636,6 +3637,7 @@ export const SKILLS: GeneratedSkill[] = [
     "description": "\"Operate Slack to execute workspace channels, direct messages, threads, reactions, files, and workflows. Use this skill whenever a task involves Slack or asks YED to catch up on threads, draft or send updates, triage messages, or coordinate follow-ups—even if the user only describes the business outcome rather than naming Slack explicitly.\"",
     "name": "slack",
     "resources": [
+      "references/actions.md",
       "references/handoffs.md",
       "references/playbooks.md",
       "references/scenarios.md"
@@ -3776,6 +3778,7 @@ export const SKILLS: GeneratedSkill[] = [
     "description": "\"Operate Stripe to execute payments, customers, subscriptions, invoices, refunds, and 40 webhook triggers. Use this skill whenever a task involves Stripe or asks YED to verify orders or invoices, investigate failed payments/refunds, reconcile accounts, or summarize cashflow—even if the user only describes the business outcome rather than naming Stripe explicitly.\"",
     "name": "stripe",
     "resources": [
+      "references/actions.md",
       "references/handoffs.md",
       "references/playbooks.md",
       "references/scenarios.md"

@@ -18,19 +18,21 @@ const UNKNOWN_OUTCOME =
 
 export async function runToolOnce(
   toolName: string,
-  execute: () => Promise<unknown>
+  execute: () => Promise<unknown>,
+  ledgerId?: string
 ): Promise<unknown> {
   if (isReadOnlyTool(toolName)) {
     return await execute();
   }
 
   const { stepId } = getStepMetadata();
+  const id = ledgerId ?? stepId;
   const now = new Date();
   const claimed = await db
     .insert(workflowToolCall)
     .values({
       createdAt: now,
-      id: stepId,
+      id,
       status: "started",
       toolName,
       updatedAt: now,
@@ -42,11 +44,11 @@ export async function runToolOnce(
     const [existing] = await db
       .select()
       .from(workflowToolCall)
-      .where(eq(workflowToolCall.id, stepId))
+      .where(eq(workflowToolCall.id, id))
       .limit(1);
     logStepEvent("info", "workflow.tool.replayed", {
       status: existing?.status,
-      stepId,
+      stepId: id,
       toolName,
     });
     if (existing?.status === "done") {
@@ -60,11 +62,11 @@ export async function runToolOnce(
 
   try {
     const output = await execute();
-    await recordOutcome(stepId, "done", output ?? null);
+    await recordOutcome(id, "done", output ?? null);
     return output;
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
-    await recordOutcome(stepId, "failed", {
+    await recordOutcome(id, "failed", {
       error: `${toolName} failed: ${message}`,
     });
     throw error;

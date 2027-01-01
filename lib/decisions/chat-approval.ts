@@ -3,7 +3,7 @@ import "server-only";
 import { chuskyApprovalRules } from "@/lib/ai/tools/chuskybrowser/approval-rules";
 import { isDecisionsEnabled } from "@/lib/decisions/config";
 import { unifiedApprovalDecision } from "@/lib/decisions/unified";
-import { classifyBackgroundTool } from "@/lib/policy/classify";
+import { classifyBackgroundToolAsync } from "@/lib/policy/classify";
 
 type ApprovalDecision = "user-approval" | "approved";
 
@@ -36,7 +36,10 @@ export async function decideChatToolApproval(input: {
     return base ? base(input.payload) : "approved";
   }
 
-  const action = classifyBackgroundTool(input.toolName, input.payload);
+  const action = await classifyBackgroundToolAsync(
+    input.toolName,
+    input.payload
+  );
   const decision = await unifiedApprovalDecision({
     action,
     chatId: input.chatId,

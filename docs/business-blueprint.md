@@ -284,7 +284,7 @@ These are setup steps for any business joining yed. None is marked done here, be
 
 Ranked by how much each one limits running a whole business.
 
-1. **New follow-up contacts default to verified.** The `verified` column on the follow-up `contact` table defaults to true, so a new contact passes the verified-contact checks before anyone has confirmed the address. Changing the default, or setting it per contact when the contact is created, is not built.
+1. **New follow-up contacts default to verified.** This gap is closed: new contacts start unverified and are marked verified only from a trusted source. See [follow-through.md](follow-through.md).
 2. **Channels are the owner's link, not a customer inbox**. Slack, Telegram, WhatsApp and iMessage connect the owner to yed. Customer messages on those apps are not received as customer enquiries, and yed has no SMS sender.
 3. **Approvals from channel chats need the web**. When a request started in a linked channel waits for approval, the owner is told to open the same chat on the web and use the Allow card. Approve / Decline cards in the channel cover stored approvals from missions, events, follow-ups, meetings and calls.
 4. **Voice agent cannot act during a call**. Calls only take messages, transfer, create tasks, log outcomes and schedule callbacks. No booking, email or app actions on the call; no call recording; transcripts are stored but not summarised on their own (the follow-up pipeline summarises afterwards).
@@ -293,4 +293,4 @@ Ranked by how much each one limits running a whole business.
 7. **One approval mode for everything**. An owner cannot set Always ask for payments and Approve for me for routine replies at the same time.
 8. **No weekly stale task and plan sweep**. Offered earlier, not built. Old open tasks rely on the daily check noticing them.
 9. **Industry recipe coverage**. There is no HVAC or home-services category; construction, cleaning and service recipes have to be adapted.
-10. **Read-only app classifier**. Research agents judge an app action read-only from its name, so a read-named action that mutates could pass.
+10. **Read-only app classifier**. Research now prefers Composio tool hints such as `readOnlyHint` and `destructiveHint`, and treats an unknown action as a write when metadata is present. See [tools-and-composio.md](tools-and-composio.md).

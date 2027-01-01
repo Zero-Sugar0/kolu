@@ -98,8 +98,14 @@ Call minutes are billed after the connected duration is claimed. The claim still
   is on the proxy webhook allowlist. The bundled track is `GET /hold-music.wav`,
   which is served with no session. `HOLD_MUSIC_URL` can replace the bundled
   track with another https URL.
-- Do-not-call numbers: `/api/voice/do-not-call`. The bridge does not yet end a
-  call when a callee says "stop calling"; the agent notes it and ends the call.
+- Do-not-call numbers: `/api/voice/do-not-call`. When a live transcript turn
+  from the caller asks to stop calling, or the agent calls `mark_do_not_call`,
+  Yed adds the number to the do-not-call list, marks the contact do-not-contact,
+  hangs up through the Twilio API, stops future calls, chasers, and outreach,
+  and notifies the owner. The separately deployed bridge must keep posting
+  turns to `/api/voice/bridge/turns` and must treat a Twilio `completed` hangup
+  as the end of the media session. If the bridge already ends the call when the
+  agent calls `end_call`, no extra bridge hangup API is required.
 
 ## Billing and usage
 

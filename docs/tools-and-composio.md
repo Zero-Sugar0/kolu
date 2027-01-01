@@ -34,6 +34,8 @@ Yed uses Composio Platform (`@composio/core`, `@composio/vercel`) so each busine
 
 Set `COMPOSIO_API_KEY`. Leave it empty to turn apps tools off.
 
+Research and approval classification load Composio tool tags such as `readOnlyHint` and `destructiveHint`, plus HTTP method when the tool metadata includes it. A read-named action that metadata marks as a write is not treated as read-only. Hints are cached so a research batch stays fast after the first lookup. Read-only research does not ask for approval. Payments, deletions, and outbound sends still follow `User.approvalMode`.
+
 The agent searches for an action instead of using a hand-written tool per app. Guests do not get apps tools. `session.tools()` returns the session meta-tools (`COMPOSIO_SEARCH_TOOLS`, `COMPOSIO_MULTI_EXECUTE_TOOL`, and the rest), not `GMAIL_SEND_EMAIL`. Follow-up sends call `session.execute` through [`executeAppTool`](../lib/ai/tools/apps.ts), which still meters `app_call` and attaches write verification.
 
 Error kinds: `oauth`, `rate-limit`, `transient`, `permission`, `malformed`, `quota`, `unknown`. Each result includes guidance and whether a retry is reasonable.

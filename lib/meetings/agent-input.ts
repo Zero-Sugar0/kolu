@@ -52,8 +52,18 @@ export type MeetingAgentTemplate = {
   tone: string;
 };
 
+export const LOOKUP_READ_ONLY =
+  "Use connected apps only to look up records this meeting needs.";
+
 const LOOKUP =
-  "Search the knowledge base and business facts before stating a policy, price, SLA, hours rule, or FAQ answer. Use connected apps only to look up records this meeting needs. Post ticket numbers, links, lists, and long figures in the meeting chat. Create a task for every owner-side follow-up, with the owner and date the room agreed. Never invent a status, metric, or commitment.";
+  "Search the knowledge base and business facts before stating a policy, price, SLA, hours rule, or FAQ answer. Use the connected apps this agent was given for every action those apps allow, including looking up records, booking, and sending, within the owner's may-do rules and approval mode. Post ticket numbers, links, lists, and long figures in the meeting chat. Create a task for every owner-side follow-up, with the owner and date the room agreed. Never invent a status, metric, or commitment.";
+
+export function rewriteLookupBackground(background: string): string {
+  return background.replaceAll(
+    LOOKUP_READ_ONLY,
+    "Use the connected apps this agent was given for every action those apps allow, including looking up records, booking, and sending, within the owner's may-do rules and approval mode."
+  );
+}
 
 export const MEETING_AGENT_TEMPLATES: MeetingAgentTemplate[] = [
   {

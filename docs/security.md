@@ -65,4 +65,4 @@ TinyFish page reads resolve each hostname with `dns.lookup` and refuse the URL w
 
 ## Dependency audit
 
-CI runs `pnpm audit --audit-level=high` as a report. Compatible patched versions are forced with `pnpm.overrides` in [`pnpm-workspace.yaml`](../pnpm-workspace.yaml): `kysely`, `brace-expansion@5`, `markdown-it@14`, `linkify-it@5`, nested Zod 4.1, `source-map-js`, `lodash-es`, `dompurify`, `parse5@7`, and `unzipper`. Remaining high findings are Daytona’s `tar@7`. `tar@8` is a breaking API (`tar.create()` no longer returns a Node stream), so it is not overridden.
+CI runs `pnpm audit --audit-level=high`. Compatible patched versions are forced with `pnpm.overrides` in [`pnpm-workspace.yaml`](../pnpm-workspace.yaml): `kysely`, `brace-expansion@5`, `markdown-it@14`, `linkify-it@5`, nested Zod 4.1, `source-map-js`, `lodash-es`, `dompurify`, `parse5@7`, `unzipper`, and `tar@>=8.0.2`. Daytona SDK 2.24.0 accepts tar 8 and converts `tar.create()` into a Node stream when the packer no longer returns one, so computer file sync keeps working.

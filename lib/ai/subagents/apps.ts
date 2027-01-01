@@ -1,4 +1,9 @@
 import type { ToolSet } from "ai";
+import {
+  cachedToolHints,
+  hintsSayReadOnly,
+  prefetchToolHints,
+} from "@/lib/composio/tool-hints";
 
 // Composio's meta-tools that sub-agents may use. Search and schema lookups are
 // reads. Connection links only open Composio's sign-in page for the user.
@@ -50,15 +55,40 @@ const WRITE_VERBS = new Set([
   "UPDATE",
   "UPLOAD",
   "WRITE",
+  "PURGE",
+  "ARCHIVE",
+  "TRASH",
 ]);
 
-// True only for an app action whose name says it reads and does not change.
-export function isReadOnlyAppTool(slug: string) {
+function nameLooksReadOnly(slug: string) {
   const words = slug.toUpperCase().split("_");
   return (
     words.some((word) => READ_VERBS.has(word)) &&
     !words.some((word) => WRITE_VERBS.has(word))
   );
+}
+
+// True only when Composio metadata says the action reads, or when metadata is
+// missing and the name is a conservative read. A mutating action with a
+// misleading name is refused once hints are loaded. Unknown actions stay
+// refused when hints are present and do not say read-only.
+export function isReadOnlyAppTool(slug: string) {
+  const hints = cachedToolHints(slug);
+  if (hints) {
+    return hintsSayReadOnly(hints);
+  }
+  return nameLooksReadOnly(slug);
+}
+
+export async function isReadOnlyAppToolAsync(slug: string) {
+  await prefetchToolHints([slug]);
+  const hints = cachedToolHints(slug);
+  if (hints) {
+    return hintsSayReadOnly(hints);
+  }
+  // Metadata could not be loaded. Keep the name fallback so a known read still
+  // runs, and refuse anything the name does not clearly mark as a read.
+  return nameLooksReadOnly(slug);
 }
 
 // The app tool slugs in a multi-execute call, or null if the input does not
@@ -106,9 +136,16 @@ export function readOnlyAppsTools(appsTools: ToolSet): ToolSet {
     }
     result[name] = {
       ...definition,
-      execute: (input: unknown, options: unknown) => {
+      execute: async (input: unknown, options: unknown) => {
         const slugs = slugsOf(input);
-        if (!slugs || slugs.some((slug) => !isReadOnlyAppTool(slug))) {
+        if (!slugs) {
+          return REFUSAL;
+        }
+        await prefetchToolHints(slugs);
+        const allowed = await Promise.all(
+          slugs.map((slug) => isReadOnlyAppToolAsync(slug))
+        );
+        if (allowed.some((ok) => !ok)) {
           return REFUSAL;
         }
         return original.execute?.(input, options);

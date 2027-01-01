@@ -293,6 +293,10 @@ export async function saveTurns(
   });
   if (clean.length) {
     await appendTurns(callId, clean);
+    const { handleStopCalling } = await import(
+      "@/lib/voice/stop-calling-handle"
+    );
+    await handleStopCalling({ callId, turns: clean });
   }
   return clean.length;
 }

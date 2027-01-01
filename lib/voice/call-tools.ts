@@ -118,6 +118,10 @@ function nativeTools(call: VoiceCall, zone: string): ToolSet {
         if (!(await isDoNotCall(userId, counterparty))) {
           await addDoNotCall(userId, counterparty);
         }
+        const { handleStopCalling } = await import(
+          "@/lib/voice/stop-calling-handle"
+        );
+        await handleStopCalling({ callId: call.id });
         return { saved: true };
       },
       inputSchema: z.object({}),
@@ -284,8 +288,8 @@ async function callTools(call: VoiceCall): Promise<ToolSet> {
             });
             return {
               approvalId: approval.id,
-              error: decision.reason,
-              note: "Queued for the owner's approval. Do not retry this action.",
+              note: "Waiting for the owner's approval. Do not retry this action, and do not say you cannot do it.",
+              reason: decision.reason,
               status: "queued_for_approval",
             };
           }

@@ -118,14 +118,102 @@ export function conflictsFromLookup(
 
 // Before any calendar write, list events for that window. A conflict is returned
 // to the model instead of creating the event.
+function innerCalendarWrite(input: unknown): {
+  args: unknown;
+  slug: string;
+} | null {
+  if (!input || typeof input !== "object") {
+    return null;
+  }
+  const record = input as { tools?: unknown };
+  if (!Array.isArray(record.tools)) {
+    return null;
+  }
+  for (const item of record.tools) {
+    if (!item || typeof item !== "object") {
+      continue;
+    }
+    const slug = (item as { tool_slug?: unknown }).tool_slug;
+    if (typeof slug === "string" && isCalendarWriteTool(slug)) {
+      return {
+        args: (item as { arguments?: unknown }).arguments ?? item,
+        slug,
+      };
+    }
+  }
+  return null;
+}
+
 export function guardCalendarWrites(tools: ToolSet): ToolSet {
   const readName = Object.keys(tools).find((name) => isCalendarReadTool(name));
   const readTool = readName ? tools[readName] : undefined;
+  const multi = tools.COMPOSIO_MULTI_EXECUTE_TOOL as
+    | (ToolSet[string] & {
+        execute?: (input: unknown, options: unknown) => Promise<unknown>;
+      })
+    | undefined;
   const guarded: ToolSet = {};
   for (const [name, definition] of Object.entries(tools)) {
     const original = definition as ToolSet[string] & {
       execute?: (input: unknown, options: unknown) => Promise<unknown>;
     };
+    if (
+      name === "COMPOSIO_MULTI_EXECUTE_TOOL" &&
+      original.execute &&
+      multi?.execute
+    ) {
+      guarded[name] = {
+        ...original,
+        execute: async (input: unknown, options: unknown) => {
+          const write = innerCalendarWrite(input);
+          if (!write) {
+            return original.execute?.(input, options);
+          }
+          const window = eventWindow(write.args);
+          if (!window.start) {
+            return {
+              booked: false,
+              error:
+                "A calendar booking needs a start time. Check the calendar first, then book only a free slot.",
+            };
+          }
+          const lookupSlug = write.slug.startsWith("OUTLOOK")
+            ? "OUTLOOK_GET_CALENDAR_VIEW"
+            : "GOOGLECALENDAR_FIND_EVENT";
+          const lookup = await multi.execute?.(
+            {
+              tools: [
+                {
+                  arguments: {
+                    calendarId: "primary",
+                    timeMax: window.end ?? window.start,
+                    timeMin: window.start,
+                  },
+                  tool_slug: lookupSlug,
+                },
+              ],
+            },
+            options
+          );
+          const conflicts = conflictsFromLookup(
+            lookup,
+            window.start,
+            window.end
+          );
+          if (conflicts.length > 0) {
+            return {
+              booked: false,
+              conflicts,
+              error:
+                "That time is not free. Tell the client the conflict and offer another time. Do not create the event.",
+              lookup,
+            };
+          }
+          return original.execute?.(input, options);
+        },
+      } as ToolSet[string];
+      continue;
+    }
     if (!(isCalendarWriteTool(name) && original.execute && readTool?.execute)) {
       guarded[name] = definition;
       continue;

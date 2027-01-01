@@ -519,6 +519,15 @@ async function chaseOutsideParty(input: {
     description: input.commitment.description,
     dueAt: input.commitment.dueAt,
   });
+  if (person?.doNotContact) {
+    return blockChase({
+      commitment: input.commitment,
+      now: input.now,
+      reason: "The contact asked not to be contacted.",
+      taskId: null,
+      userId: input.userId,
+    });
+  }
   if (!(email && toolkit && person?.verified)) {
     const created = await createTask({
       description: draft.body,

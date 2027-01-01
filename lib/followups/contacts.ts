@@ -22,6 +22,7 @@ import {
   normalizeEmail,
   phonesFromLeadProfile,
 } from "@/lib/followups/contact-rules";
+import { isTrustedContactSource } from "@/lib/followups/contact-trust";
 import { lookupNameRecord, saveNameEmail } from "@/lib/followups/name-map";
 import type { FollowupSource } from "@/lib/followups/rules";
 import { followupKey } from "@/lib/followups/rules";
@@ -225,8 +226,8 @@ async function attachVerifiedEmail(input: {
       name: input.name ?? current.name,
       source: input.source,
       updatedAt: new Date(),
-      verified: true,
-      verifiedAt: new Date(),
+      verified: isTrustedContactSource(input.source),
+      verifiedAt: isTrustedContactSource(input.source) ? new Date() : null,
     })
     .where(eq(contact.id, targetId))
     .returning();
@@ -335,8 +336,12 @@ async function upsertContact(input: {
           name: input.name ?? existing.contact.name,
           source: input.source,
           updatedAt: new Date(),
-          verified: true,
-          verifiedAt: new Date(),
+          verified: isTrustedContactSource(input.source)
+            ? true
+            : existing.contact.verified,
+          verifiedAt: isTrustedContactSource(input.source)
+            ? new Date()
+            : existing.contact.verifiedAt,
         })
         .where(eq(contact.id, existing.contact.id))
         .returning();
@@ -351,8 +356,8 @@ async function upsertContact(input: {
         name: input.name,
         source: input.source,
         userId: input.userId,
-        verified: true,
-        verifiedAt: new Date(),
+        verified: isTrustedContactSource(input.source),
+        verifiedAt: isTrustedContactSource(input.source) ? new Date() : null,
       })
       .returning();
     if (!created) {
@@ -514,6 +519,7 @@ export async function resolveInteractionContacts(
         direction: voiceCall.direction,
         fromNumber: voiceCall.fromNumber,
         toNumber: voiceCall.toNumber,
+        transcript: voiceCall.transcript,
       })
       .from(voiceCall)
       .where(and(eq(voiceCall.id, source.id), eq(voiceCall.userId, userId)))
@@ -534,14 +540,13 @@ export async function resolveInteractionContacts(
         source: "call_number",
         userId,
       });
-      contacts.push(
-        await attachLeadEmailIfKnown({
-          contact: saved,
-          followupKey: key,
-          phone,
-          userId,
-        })
-      );
+      let person = await attachLeadEmailIfKnown({
+        contact: saved,
+        followupKey: key,
+        phone,
+        userId,
+      });
+      contacts.push(person);
     }
     return { contacts, unresolved };
   }
@@ -549,6 +554,7 @@ export async function resolveInteractionContacts(
   const [row] = await db
     .select({
       participants: meeting.participants,
+      transcript: meeting.transcript,
     })
     .from(meeting)
     .where(and(eq(meeting.id, source.id), eq(meeting.userId, userId)))
