@@ -95,7 +95,7 @@ Hover and focus on cards use `duration-150`. Dialog, AlertDialog, Sheet, and Dra
 
 ### Focus
 
-Interactive controls keep a visible keyboard ring: `ring-2` equivalent using `--ring` at 40% with a background offset. The chat composer uses a single border and the same focus-within ring, without a second inner border.
+Interactive controls keep a visible keyboard ring: `ring-2` equivalent using `--ring` at 40% with a background offset. The chat composer keeps a single soft border at rest. First paint focuses the textarea without a visible ring; the same ring appears only when the composer matches `:focus-visible`, without a second inner border.
 
 ### Brand mark
 
