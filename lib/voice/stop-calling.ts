@@ -30,7 +30,21 @@ const OPT_OUT_CUES = [
   "unsubscribe",
   "opt out",
   "opt-out",
+  "cease",
 ] as const;
+
+// Whole-utterance forms that may mark without Jev. Nothing else may be present.
+export const STOP_CALLING_ALLOWLIST = [
+  "stop calling me",
+  "don't call me again",
+  "never call me again",
+  "take me off your list",
+  "put me on your do not call list",
+  "remove me from your list",
+] as const;
+
+const CONFIRM_CUES =
+  /\b(?:unsubscribe|opt(?: me)? out|opt-out|take me off|remove me|delete my number|cease|do not call list|do-not-call|don't want to be called|do not want to be called|no more calls)\b/i;
 
 const CONTACT_WORDS = [
   "call",
@@ -49,13 +63,6 @@ const CONTACT_WORDS = [
   "number",
 ] as const;
 
-const CALLER = /\b(?:me|us|my|this number)\b/i;
-const TIME =
-  /\b(?:tomorrow|today|tonight|later|back|until|before|after|at night|this week|next week|monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b/i;
-const EXCLUSION =
-  /\b(?:call(?:ing)? it|call(?:ing)? that|call me (?:a |an )?(?:names|liar|stupid|idiot|problem)|calling me (?:names|a liar|stupid))\b/i;
-const NEGATED =
-  /\b(?:didn't|did not|never|don't|do not)\s+(?:say|said|ask|asked|mean|meant)\b/i;
 const QUOTED = /"[^"]*"/;
 const YES =
   /^(?:yes(?: i do)?|yes please|yeah(?: stop)?|yep|please do|that's right|that is right|correct|sure|absolutely)$/i;
@@ -75,10 +82,39 @@ export function assistantAskedStopCalling(text: string): boolean {
     .includes(STOP_CALLING_CONFIRM_QUESTION.toLowerCase());
 }
 
-function clauses(text: string): string[] {
+export function normalizeAllowlistText(text: string): string {
   return normalizeSpeech(text)
+    .toLowerCase()
+    .replaceAll("'", "")
+    .replaceAll(/[^a-z0-9\s]/g, " ")
+    .replaceAll(/\s+/g, " ")
+    .trim();
+}
+
+export function isAllowlistedStop(text: string): boolean {
+  const value = normalizeAllowlistText(text);
+  return STOP_CALLING_ALLOWLIST.some(
+    (phrase) => normalizeAllowlistText(phrase) === value
+  );
+}
+
+function clauses(text: string): string[] {
+  const quotes: string[] = [];
+  const masked = normalizeSpeech(text).replaceAll(/"[^"]*"/g, (span) => {
+    quotes.push(span);
+    return ` QUOTE${quotes.length - 1} `;
+  });
+  return masked
     .split(/(?<=[.!?])\s+|;\s+|,\s*but\s+|\s+but\s+|\s+and\s+/i)
-    .map((part) => part.replace(/[.!?]+$/g, "").trim())
+    .map((part) =>
+      part
+        .replace(/[.!?]+$/g, "")
+        .replaceAll(
+          /QUOTE(\d+)/g,
+          (_match, index: string) => quotes[Number(index)] ?? ""
+        )
+        .trim()
+    )
     .filter(Boolean);
 }
 
@@ -112,54 +148,21 @@ function cueNearContact(text: string): boolean {
   );
 }
 
-function downgraded(text: string): boolean {
-  return (
-    TIME.test(text) ||
-    EXCLUSION.test(text) ||
-    NEGATED.test(text) ||
-    QUOTED.test(text)
-  );
-}
-
-function unambiguousPermanentStop(text: string): boolean {
-  if (!CALLER.test(text) && !/\b(?:calls|calling|number|again)\b/i.test(text)) {
-    return false;
-  }
-  return (
-    /\b(?:stop|quit)\s+(?:calling|phoning|contacting|ringing|texting)\b/i.test(
-      text
-    ) ||
-    /\b(?:don't|dont|do not|never)(?:\s+you)?(?:\s+ever)?\s+(?:call|phone|ring|contact|text|reach)\b/i.test(
-      text
-    ) ||
-    /\bdon't want you to call\b/i.test(text) ||
-    /\bno more calls\b/i.test(text) ||
-    /\bremove my number\b/i.test(text) ||
-    /\b(?:unsubscribe|opt(?: me)? out|opt-out|remove me from)\b.{0,24}\b(?:calls|list|number)\b/i.test(
-      text
-    )
-  );
-}
-
 function classifyClause(text: string): StopCallingIntent {
-  const near = cueNearContact(text);
-  if (!near) {
-    if (
-      /\bremove me\b/i.test(text) &&
-      !/\bmeeting|invite|speaker\b/i.test(text)
-    ) {
-      return "confirm";
-    }
-    return "none";
+  if (QUOTED.test(text)) {
+    return CONFIRM_CUES.test(text) || cueNearContact(text) ? "confirm" : "none";
   }
-  // A cue near a contact word is never none. Downgrades can only reach confirm.
-  if (downgraded(text) || !unambiguousPermanentStop(text)) {
+  if (CONFIRM_CUES.test(text) || cueNearContact(text)) {
+    // A cue is never none. Only an exact allowlisted utterance is a regex stop.
     return "confirm";
   }
-  return "stop";
+  return "none";
 }
 
 export function stopCallingIntent(text: string): StopCallingIntent {
+  if (isAllowlistedStop(text)) {
+    return "stop";
+  }
   const parts = clauses(text);
   if (parts.length === 0) {
     return "none";
@@ -167,9 +170,6 @@ export function stopCallingIntent(text: string): StopCallingIntent {
   let intent: StopCallingIntent = "none";
   for (const part of parts) {
     const next = classifyClause(part);
-    if (next === "stop") {
-      return "stop";
-    }
     if (next === "confirm") {
       intent = "confirm";
     }

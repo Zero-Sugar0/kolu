@@ -103,11 +103,14 @@ Call minutes are billed after the connected duration is claimed. The claim still
   `mark_do_not_call` after the caller confirms, Yed adds the number to the
   do-not-call list, marks the contact do-not-contact, hangs up through the
   Twilio API, stops future calls, chasers, and outreach, and notifies the
-  owner. "Stop calling me names" is not a stop. An unclear phrase does not
-  hang up. The turns response then includes `confirmStopCalling: true` and
+  owner. Without Jev, only an exact allowlisted utterance such as "stop
+  calling me" or "never call me again" can hang up on its own. Any other
+  phrase, including "Stop calling me now", asks first. The turns response
+  then includes `confirmStopCalling: true` and
   `ask: "Just to check, would you like us to stop calling you?"`. Yed hangs
-  up only after a clear permanent stop or a short yes after the assistant
-  asks that question.
+  up only after that allowlisted utterance, a Jev-confirmed request, or a
+  short yes after the assistant asks that question. If Jev is off, fails, or
+  times out, a non-allowlisted phrase stays a question.
   `mark_do_not_call` follows the same rule and otherwise returns the
   confirmation question. The bridge is not in
   this repo. It must keep posting turns to `/api/voice/bridge/turns`, and when

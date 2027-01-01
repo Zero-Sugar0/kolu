@@ -122,10 +122,14 @@ describe("stop-calling confirmation flow", { skip: !hasDatabase }, () => {
       { role: "user", text: "No" },
       { role: "user", text: "Stop calling me now" },
     ]);
-    assert.equal(result.stopped, true);
-    const done = await getCallById(call.id);
-    assert.equal(done?.stopCallingState, "confirmed");
-    assert.equal(done ? await callAllowsDoNotCall(done) : false, true);
+    assert.equal(result.stopped, false);
+    assert.equal(
+      result.ask,
+      "Just to check, would you like us to stop calling you?"
+    );
+    const asked = await getCallById(call.id);
+    assert.equal(asked?.stopCallingState, "asked");
+    assert.equal(asked ? await callAllowsDoNotCall(asked) : true, false);
 
     await db.delete(voiceCall).where(eq(voiceCall.id, call.id));
     await db.delete(user).where(eq(user.id, call.userId));
@@ -165,7 +169,7 @@ describe("stop-calling confirmation flow", { skip: !hasDatabase }, () => {
   it("keeps a confirmed stop when a later turn in the same batch is unclear", async () => {
     const call = await makeCall();
     const result = await speak(call.id, [
-      { role: "user", text: "Stop calling me now" },
+      { role: "user", text: "Stop calling me." },
       { role: "user", text: "Can you call me tomorrow?" },
     ]);
     assert.equal(result.stopped, true);

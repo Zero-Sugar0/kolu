@@ -56,7 +56,7 @@ describe("stop-calling detection", () => {
     assert.equal(
       turnsAskToStopCalling([
         { role: "assistant", text: "I will stop calling." },
-        { role: "user", text: "Please stop calling." },
+        { role: "user", text: "Stop calling me." },
       ]),
       true
     );

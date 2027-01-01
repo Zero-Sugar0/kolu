@@ -18,6 +18,7 @@ import { decryptSecret } from "@/lib/voice/crypto";
 import { notifyOwner } from "@/lib/voice/notify";
 import {
   assistantAskedStopCalling,
+  isAllowlistedStop,
   isStopCallingNo,
   isStopCallingYes,
   latestUserText,
@@ -48,8 +49,10 @@ export async function confirmStopCallingIntent(
   if (intent === "none") {
     return "none";
   }
+  // Without a Jev answer, only an exact allowlisted utterance may mark.
+  // Every other regex stop becomes a question.
   if (!isDecisionsEnabled()) {
-    return intent === "stop" ? "stop" : "confirm";
+    return isAllowlistedStop(text) ? "stop" : "confirm";
   }
   const result = await decide({
     questions: [
@@ -64,7 +67,7 @@ export async function confirmStopCallingIntent(
   });
   const probability = predicateProbability(result, "stop_calling");
   if (probability === null) {
-    return intent === "stop" ? "stop" : "confirm";
+    return isAllowlistedStop(text) ? "stop" : "confirm";
   }
   if (probability >= STOP_CONFIRM_MIN) {
     return "stop";
@@ -209,10 +212,11 @@ export async function callAllowsDoNotCall(call: {
     return false;
   }
   const latest = latestUserText(call.transcript);
-  if (stopCallingIntent(latest) !== "stop") {
+  const phrase = stopCallingIntent(latest);
+  if (phrase === "none") {
     return false;
   }
-  const intent = await confirmStopCallingIntent(latest, "stop");
+  const intent = await confirmStopCallingIntent(latest, phrase);
   if (intent === "none" && call.id) {
     await saveStopCallingState(call.id, "none", null, true);
   }
@@ -288,7 +292,7 @@ export async function handleStopCalling(input: {
       const phrase = stopCallingIntent(turn.text);
       // biome-ignore lint/performance/noAwaitInLoops: each caller turn updates the stop-calling state in order
       const intent = await confirmStopCallingIntent(turn.text, phrase);
-      if (phrase === "stop" && intent === "none") {
+      if (phrase !== "none" && intent === "none") {
         jevRejected = true;
       }
       if (intent === "stop") {
