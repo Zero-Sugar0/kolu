@@ -22,7 +22,7 @@ Durable chat is on unless `DURABLE_CHAT=0`.
 - The inline path uses the same budget so opting out does not shorten the loop.
 - Credits are checked before a model step and charged after it succeeds (`lib/workflows/credit-steps.ts`).
 - The turn stops on the step cap, `askQuestionnaire`, or a stall (`stallStopWhen`).
-- When decisions are on, `durableToolApprovalRules` applies the owner's approval mode to payments, deletions, phone calls, meeting joins, and outbound sends, and passes the latest user text into that check. Other ordinary writes never wait. When decisions are off, only purchases and `callPlace` wait. Web chat also runs the inbound injection check on each new user message.
+- When decisions are on, `durableToolApprovalRules` applies the owner's approval mode to payments, deletions, phone calls, meeting joins, and outbound sends, and passes the latest user text into that check. Other ordinary writes never wait. Memory deletion always asks, including in `auto`. When decisions are off, purchases, `callPlace`, and memory deletion wait. Web chat also runs the inbound injection check on each new user message.
 - [`createChatChunkTransform`](../lib/workflows/chat-chunks.ts) synthesizes `tool-input-available` when an approval continuation emits a tool result, error, denial, or approval request without the matching input chunk. Empty assistant bubbles that contain only `data-streamStatus` are not saved.
 - After the owner approves a tool, the browser continues the turn once. [`shouldSendChatAutomatically`](../lib/ai/chat-auto-continue.ts) looks only at the last step and records the approval id, so a leftover `approval-responded` part from an earlier step cannot start another reply. Denials stay on the card and do not auto-continue.
 - [`continuationAlreadyPersisted`](../lib/ai/approval-continuation.ts) drops a repeat approval or questionnaire continuation after that call already has a stored result or a later assistant reply. The duplicate request gets a finished stream and does not start another model run.
@@ -70,7 +70,7 @@ The gateway refuses more than 128 tools. The active list stays at `GATEWAY_TOOL_
 - Loaded names are recovered from earlier `findTools` results in the history.
 - `findTools` is also used on events, missions, and recipes.
 
-Guests do not get `findTools`. See [`lib/ai/guest-tools.ts`](../lib/ai/guest-tools.ts).
+Guests do not get `findTools`. They do get `find_skill`, `list_skills`, `load_skill`, and `read_skill_resource`. See [`lib/ai/guest-tools.ts`](../lib/ai/guest-tools.ts).
 
 ## Sub-agents
 

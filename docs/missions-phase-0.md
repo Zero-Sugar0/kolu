@@ -73,7 +73,7 @@ Every call goes through a gate:
 | read (GET, LIST, FIND, SEARCH, …) | research | Runs now |
 | deletion (DELETE, REMOVE, DESTROY, TRASH, …) | delete | Follows the owner's approval mode when decisions are on. When decisions are off, always asks |
 | payment-like (PAY, CHARGE, TRANSFER, PURCHASE, REFUND, …) | pay | Follows the owner's approval mode when decisions are on. When decisions are off, always asks |
-| outbound (SEND, REPLY, EMAIL, INVITE, BOOK, …) | send_outreach | Follows the owner's approval mode when decisions are on. When decisions are off, outbound sends still wait for the owner |
+| outbound (SEND, REPLY, EMAIL, INVITE, BOOK, …) | send_outreach | Follows the owner's approval mode when decisions are on. When decisions are off, runs unless the injection guard holds it |
 | any other write (including batch tools) | draft | Runs unless an inner tool is a payment, deletion, call, or meeting join |
 
 Batch tools (names containing MULTI_EXECUTE, EXECUTE_TOOL or BATCH) are judged by the
@@ -139,7 +139,7 @@ Quiet hours are checked in the owner's time zone. A window can cross midnight
 |---|---|---|
 | auto | research, draft, book_meeting, commit_terms, knowledge_update | Done and logged, unless the injection guard holds them |
 | approval mode | send_outreach, send_followup, pay, delete, place_call, join_meeting | Follow the owner's mode when decisions are on |
-| confirm | pay, delete, place_call, join_meeting, send_outreach | When decisions are on, follows the owner's approval mode (`approve_for_me` still asks for critical actions). When decisions are off, always waits |
+| confirm | pay, delete, place_call, join_meeting | When decisions are on, follows the owner's approval mode (`approve_for_me` still asks for critical actions). When decisions are off, always waits. Memory deletion always asks, including in `auto`. |
 
 ## Migrations
 
