@@ -79,7 +79,10 @@ import {
   inboundFromSlashCommand,
   shouldHandleChannelInbound,
 } from "@/lib/channels/slash-inbound";
-import { singleAsteriskEmphasis } from "@/lib/channels/text-emphasis";
+import {
+  channelPostBody,
+  markdownForChannel,
+} from "@/lib/channels/text-emphasis";
 import { claimChatTurn, releaseChatTurn } from "@/lib/chat/turn-lock";
 import { db, saveMessages, setLastChatId } from "@/lib/db/queries";
 import { channelConnection, message } from "@/lib/db/schema";
@@ -365,9 +368,8 @@ async function handleChannelMessage(
     // Markdown, so each platform renders bold, lists and links. Slack gets its
     // own mrkdwn and Telegram its own formatting from the adapter.
     // iMessage and Telegram show **bold** as raw asterisks; see text-emphasis.
-    const textChannel = provider === "imessage" || provider === "telegram";
     const sent = await thread.post({
-      markdown: textChannel ? singleAsteriskEmphasis(reply) : reply,
+      markdown: markdownForChannel(provider ?? undefined, reply),
     });
     await deliverFiles(thread, turn.files);
     if (provider) {
@@ -768,7 +770,9 @@ export async function postChannelUpdate({
   text: string;
 }) {
   try {
-    await channelBot.thread(threadId).post(text);
+    await channelBot
+      .thread(threadId)
+      .post(channelPostBody(providerForThreadId(threadId) ?? undefined, text));
   } catch (error) {
     // WhatsApp accepts free-form messages only within 24 hours of the person's last
     // message. Outside that window an approved template is the only way to reach them.
