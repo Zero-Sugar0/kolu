@@ -508,6 +508,71 @@ export async function deadLetterTimer(timerId: string, error: string) {
     .where(eq(agentTimer.id, timerId));
 }
 
+// Reuses one follow-up timer row. A later nudge updates fire time and status
+// instead of inserting another calendar reminder.
+export async function rescheduleFollowupTimer(input: {
+  delaySeconds: number;
+  idempotencyKey: string;
+  label: string;
+  payload: string;
+  userId: string;
+}): Promise<{ timer: AgentTimer; created: boolean }> {
+  const existing = await findTimerByKey(input.userId, input.idempotencyKey);
+  if (
+    existing &&
+    (existing.status === "scheduled" || existing.status === "scheduling") &&
+    existing.payload === input.payload
+  ) {
+    return { created: false, timer: existing };
+  }
+  if (!existing) {
+    return scheduleTimer({
+      delaySeconds: input.delaySeconds,
+      idempotencyKey: input.idempotencyKey,
+      kind: "followup",
+      label: input.label,
+      payload: input.payload,
+      userId: input.userId,
+    });
+  }
+  const fireAt = new Date(Date.now() + input.delaySeconds * 1000);
+  await db
+    .update(agentTimer)
+    .set({
+      error: null,
+      fireAt,
+      label: input.label,
+      payload: input.payload,
+      result: existing.result,
+      status: "scheduling",
+      updatedAt: new Date(),
+    })
+    .where(eq(agentTimer.id, existing.id));
+  try {
+    const response = await publishTimer(existing.id, input.delaySeconds);
+    const [updated] = await db
+      .update(agentTimer)
+      .set({
+        qstashMessageId: response.messageId,
+        status: "scheduled",
+        updatedAt: new Date(),
+      })
+      .where(eq(agentTimer.id, existing.id))
+      .returning();
+    return { created: false, timer: updated };
+  } catch (error) {
+    await db
+      .update(agentTimer)
+      .set({
+        error: error instanceof Error ? error.message : "Scheduling failed",
+        status: "failed",
+        updatedAt: new Date(),
+      })
+      .where(eq(agentTimer.id, existing.id));
+    throw error;
+  }
+}
+
 export async function finishTimer(
   timerId: string,
   outcome:
@@ -523,7 +588,7 @@ export async function finishTimer(
       status: outcome.status,
       updatedAt: new Date(),
     })
-    .where(eq(agentTimer.id, timerId));
+    .where(and(eq(agentTimer.id, timerId), eq(agentTimer.status, "firing")));
 }
 
 // Recurring schedules return to scheduled after each run so the next cron

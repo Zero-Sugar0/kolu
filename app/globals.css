@@ -213,8 +213,36 @@ button:focus-visible,
 select:focus-visible,
 [role="button"]:focus-visible,
 input:focus-visible,
-textarea:focus-visible {
+textarea:focus-visible,
+a:focus-visible {
   outline: none;
+  box-shadow:
+    0 0 0 2px var(--background),
+    0 0 0 4px color-mix(in oklab, var(--ring) 40%, transparent);
+}
+
+.yed-brand-mark {
+  display: block;
+  color: currentColor;
+}
+
+[data-slot="input-group"] [data-slot="input-group-control"]:focus-visible {
+  box-shadow: none;
+}
+
+.yed-invert .yed-brand-mark {
+  color: #f4f3ef;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+  }
 }
 
 @utility text-balance {
@@ -2046,10 +2074,11 @@ textarea:focus-visible {
 
 .contact-details h2 {
   margin: 0.8rem 0 0;
+  font-family: var(--font-yed-display, var(--font-display));
   font-size: clamp(1.8rem, 3.6vw, 2.6rem);
-  font-weight: 570;
+  font-weight: 400;
   line-height: 1.05;
-  letter-spacing: -0.06em;
+  letter-spacing: -0.03em;
 }
 
 .contact-details > p {

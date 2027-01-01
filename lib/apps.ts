@@ -14,6 +14,7 @@ const API_ORIGIN = "https://backend.composio.dev/api/v3.1";
 const CATALOG_LIMIT = 100;
 const SESSION_TOOLKIT_LIMIT = 50;
 const PAGE_SIZE = 25;
+const TOOLKIT_SLUG = /^[a-z0-9_]{1,60}$/;
 
 type ApiRecord = Record<string, unknown>;
 
@@ -155,6 +156,13 @@ function toolkitLogo(toolkit: ToolkitRecord): string | null {
   } catch {
     return null;
   }
+}
+
+function fallbackToolkitLogo(slug: string): string | null {
+  if (!TOOLKIT_SLUG.test(slug)) {
+    return null;
+  }
+  return `https://logos.composio.dev/api/${slug}`;
 }
 
 // Whether the app needs an account. Apps with only NO_AUTH configs do not.
@@ -525,7 +533,9 @@ export async function getToolkitLogos(
         return [slug, cached.logo] as const;
       }
       const details = await getToolkitDetails(slug);
-      const logo = details ? toolkitLogo(details as ToolkitRecord) : null;
+      const logo =
+        (details ? toolkitLogo(details as ToolkitRecord) : null) ??
+        fallbackToolkitLogo(slug);
       logoCache.set(slug, { at: now, logo });
       return [slug, logo] as const;
     })

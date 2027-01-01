@@ -87,7 +87,7 @@ async function loadWindow(
     .limit(limit);
 
   return {
-    rows: auditRows({ actions, approvals, notes }),
+    rows: auditRows({ actions, approvals, clipDetail: false, notes }),
     truncated: [actions, approvals, notes].some((list) => list.length >= limit),
   };
 }

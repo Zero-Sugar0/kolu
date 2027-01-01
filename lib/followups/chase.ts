@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, eq, inArray, isNull, or, sql } from "drizzle-orm";
+import { and, eq, inArray, isNull, lte, or, sql } from "drizzle-orm";
 import { createTask, getUserTimeZone, updateTask } from "@/lib/business/store";
 import { db } from "@/lib/db/queries";
 import {
@@ -28,15 +28,19 @@ import {
   escalationDelayDays,
   escalationTaskTitle,
   MAX_OUTSIDE_CHASES,
+  MAX_OWNER_NUDGES,
   matchExternalContact,
   nextBusinessInstant,
-  ownerReminderSentInWindow,
+  nextOwnerDaytimeInstant,
+  nextOwnerReminderAt,
+  OWNER_REMINDER_INTERVAL_HOURS,
+  ownerReminderSentRecently,
   ownerReminderText,
-  ownerReminderWindow,
   ownerTimeZone,
   PRE_DUE_LEAD_MS,
   UNDATED_CHECKIN_BUSINESS_DAYS,
 } from "@/lib/followups/chase-rules";
+import { resolveFollowupCheckTitle } from "@/lib/followups/check-title";
 import { listInteractionContacts } from "@/lib/followups/contacts";
 import {
   refreshCommitmentFromLinkedWork,
@@ -60,7 +64,10 @@ import {
   expireApproval,
 } from "@/lib/missions/store";
 import { notifyOwnerNow } from "@/lib/owner/notify";
-import { MAX_DELAY_SECONDS, scheduleTimer } from "@/lib/timers/service";
+import {
+  MAX_DELAY_SECONDS,
+  rescheduleFollowupTimer,
+} from "@/lib/timers/service";
 
 type ChasePayload = {
   commitmentKey: string;
@@ -125,11 +132,10 @@ async function scheduleChaseTimer(input: {
     stage: input.stage,
     targetAt: input.targetAt.toISOString(),
   };
-  await scheduleTimer({
+  await rescheduleFollowupTimer({
     delaySeconds: chain ?? Math.min(delaySeconds, MAX_DELAY_SECONDS),
     idempotencyKey: key,
-    kind: "followup",
-    label: `Follow-up check: ${input.commitmentKey}`.slice(0, 200),
+    label: await resolveFollowupCheckTitle(input.userId, input.followupKey),
     payload: JSON.stringify(payload),
     userId: input.userId,
   });
@@ -170,12 +176,35 @@ export async function scheduleCommitmentChecks(input: {
         .set({ contactId: matched.id, updatedAt: now })
         .where(eq(interactionCommitment.id, row.id));
     }
+    const ownerOwned = row.assigneeType !== "external";
+    if (ownerOwned && row.chaseCount >= MAX_OWNER_NUDGES) {
+      continue;
+    }
+    if (ownerOwned && row.lastChasedAt) {
+      await scheduleChaseTimer({
+        commitmentKey: row.key,
+        followupKey: input.followupKey,
+        now,
+        stage: row.dueAt ? "on_due" : "undated_checkin",
+        targetAt: nextOwnerReminderAt(row.lastChasedAt, now, zone),
+        userId: input.userId,
+      });
+      scheduled += 1;
+      continue;
+    }
     if (row.dueAt) {
-      const preDue = nextBusinessInstant(
-        new Date(row.dueAt.getTime() - PRE_DUE_LEAD_MS),
-        zone
-      );
-      const onDue = nextBusinessInstant(row.dueAt, zone);
+      const preDue = ownerOwned
+        ? nextOwnerDaytimeInstant(
+            new Date(row.dueAt.getTime() - PRE_DUE_LEAD_MS),
+            zone
+          )
+        : nextBusinessInstant(
+            new Date(row.dueAt.getTime() - PRE_DUE_LEAD_MS),
+            zone
+          );
+      const onDue = ownerOwned
+        ? nextOwnerDaytimeInstant(row.dueAt, zone)
+        : nextBusinessInstant(row.dueAt, zone);
       await scheduleChaseTimer({
         commitmentKey: row.key,
         followupKey: input.followupKey,
@@ -193,7 +222,15 @@ export async function scheduleCommitmentChecks(input: {
         userId: input.userId,
       });
     } else {
-      const checkin = addBusinessDays(now, UNDATED_CHECKIN_BUSINESS_DAYS, zone);
+      const checkin = ownerOwned
+        ? nextOwnerDaytimeInstant(
+            new Date(
+              now.getTime() +
+                UNDATED_CHECKIN_BUSINESS_DAYS * 24 * 60 * 60 * 1000
+            ),
+            zone
+          )
+        : addBusinessDays(now, UNDATED_CHECKIN_BUSINESS_DAYS, zone);
       await scheduleChaseTimer({
         commitmentKey: row.key,
         followupKey: input.followupKey,
@@ -260,21 +297,32 @@ async function batchOwnerReminders(userId: string, now: Date): Promise<string> {
     if (row.repliedAt) {
       continue;
     }
+    if (row.chaseCount >= MAX_OWNER_NUDGES) {
+      continue;
+    }
     due.push(row);
   }
   if (due.length === 0) {
     return "Nothing open for the owner.";
   }
-  if (due.every((row) => ownerReminderSentInWindow(row.lastChasedAt, now))) {
+  if (due.every((row) => ownerReminderSentRecently(row.lastChasedAt, now))) {
     return "Owner reminder already sent for this window.";
   }
-  // Claim the hour before sending. Each open commitment has its own timer, and
-  // those timers can fire together. A check-then-send let two callbacks both
-  // notify the owner.
-  const window = ownerReminderWindow(now);
+  if (due.every((row) => row.chaseCount >= MAX_OWNER_NUDGES)) {
+    return "Owner reminder limit reached.";
+  }
+  // Claim the 4-hour window before sending. Each open commitment has its own
+  // timer, and those timers can fire together.
+  const cutoff = new Date(
+    now.getTime() - OWNER_REMINDER_INTERVAL_HOURS * 60 * 60 * 1000
+  );
   const claimed = await db
     .update(interactionCommitment)
-    .set({ lastChasedAt: now, updatedAt: now })
+    .set({
+      chaseCount: sql`${interactionCommitment.chaseCount} + 1`,
+      lastChasedAt: now,
+      updatedAt: now,
+    })
     .where(
       and(
         inArray(
@@ -283,7 +331,7 @@ async function batchOwnerReminders(userId: string, now: Date): Promise<string> {
         ),
         or(
           isNull(interactionCommitment.lastChasedAt),
-          sql`to_char(${interactionCommitment.lastChasedAt} AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24') <> ${window}`
+          lte(interactionCommitment.lastChasedAt, cutoff)
         )
       )
     )
@@ -310,7 +358,11 @@ async function batchOwnerReminders(userId: string, now: Date): Promise<string> {
       // biome-ignore lint/performance/noAwaitInLoops: a failed notice restores each claimed window
       await db
         .update(interactionCommitment)
-        .set({ lastChasedAt: row.lastChasedAt, updatedAt: now })
+        .set({
+          chaseCount: row.chaseCount,
+          lastChasedAt: row.lastChasedAt,
+          updatedAt: now,
+        })
         .where(eq(interactionCommitment.id, row.id));
     }
     throw error;
@@ -851,19 +903,41 @@ export async function runFollowupTimer(
     return "The commitment is already closed or replied.";
   }
 
-  const businessNow = nextBusinessInstant(now, zone);
-  if (businessNow.getTime() - now.getTime() > 60_000) {
+  const ownerCheck =
+    latest.assigneeType !== "external" ||
+    payload.stage === "pre_due" ||
+    payload.stage === "undated_checkin";
+  const openAt = ownerCheck
+    ? nextOwnerDaytimeInstant(now, zone)
+    : nextBusinessInstant(now, zone);
+  if (openAt.getTime() - now.getTime() > 60_000) {
     await scheduleChaseTimer({
       commitmentKey: payload.commitmentKey,
-      deferredAt: businessNow,
+      deferredAt: openAt,
       followupKey: payload.followupKey,
       hop: payload.hop,
       now,
       stage: payload.stage === "chain" ? "on_due" : payload.stage,
-      targetAt: businessNow,
+      targetAt: openAt,
       userId: timer.userId,
     });
-    return "Moved the check into business hours.";
+    return ownerCheck
+      ? "Moved the check into daytime hours."
+      : "Moved the check into business hours.";
+  }
+  if (ownerCheck && latest.chaseCount >= MAX_OWNER_NUDGES) {
+    return "Owner reminder limit reached.";
+  }
+  if (ownerCheck && ownerReminderSentRecently(latest.lastChasedAt, now)) {
+    await scheduleChaseTimer({
+      commitmentKey: payload.commitmentKey,
+      followupKey: payload.followupKey,
+      now,
+      stage: payload.stage,
+      targetAt: nextOwnerReminderAt(latest.lastChasedAt, now, zone),
+      userId: timer.userId,
+    });
+    return "Owner reminder already sent for this window.";
   }
 
   const settings = await loadFollowupPhase3Settings(timer.userId);
@@ -934,6 +1008,21 @@ export async function runFollowupTimer(
     }
   } else {
     result = await batchOwnerReminders(timer.userId, now);
+    const refreshed = await loadCommitment(timer.userId, payload.commitmentKey);
+    if (
+      refreshed?.status === "open" &&
+      !refreshed.repliedAt &&
+      refreshed.chaseCount < MAX_OWNER_NUDGES
+    ) {
+      await scheduleChaseTimer({
+        commitmentKey: payload.commitmentKey,
+        followupKey: payload.followupKey,
+        now,
+        stage: payload.stage,
+        targetAt: nextOwnerReminderAt(refreshed.lastChasedAt, now, zone),
+        userId: timer.userId,
+      });
+    }
   }
   await refreshFollowupLoop(timer.userId, payload.followupKey);
   return result;

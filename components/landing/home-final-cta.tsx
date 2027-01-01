@@ -1,6 +1,6 @@
 import { ArrowUpRightIcon } from "lucide-react";
-import Image from "next/image";
 import Link from "next/link";
+import { BrandMark } from "@/components/brand/brand-mark";
 import { CtaRings } from "./home-visuals";
 
 export function HomeFinalCta() {
@@ -10,13 +10,7 @@ export function HomeFinalCta() {
       className="yed-invert yed-reveal relative isolate mt-24 mb-16 flex flex-col items-center overflow-hidden rounded-[2rem] px-6 py-16 text-center md:mt-32 md:mb-20 md:py-24"
     >
       <CtaRings />
-      <Image
-        alt=""
-        className="yed-logo-mono relative"
-        height={48}
-        src="/brand/yed-mono.svg"
-        width={48}
-      />
+      <BrandMark className="relative" size={48} />
       <p
         className="relative mt-8 text-sm"
         style={{ color: "var(--yed-aluminum)" }}

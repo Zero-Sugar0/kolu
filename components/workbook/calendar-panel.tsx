@@ -17,7 +17,14 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { ListPager } from "@/components/ui/list-pager";
+import {
+  formatReminderLastSent,
+  ownerTimeZone,
+} from "@/lib/followups/chase-rules";
+import { pageOf } from "@/lib/pagination";
 import { cn } from "@/lib/utils";
+import { collapseReminders } from "@/lib/workbook/reminder-groups";
 
 export type CalendarEventView = {
   id: string;
@@ -35,9 +42,14 @@ export type ReminderView = {
   fireAt: string | null;
   firedAt: string | null;
   id: string;
+  idempotencyKey?: string | null;
   kind: "reminder" | "check" | "arm" | "call" | "followup";
   label: string;
+  lastSentAt?: string | null;
+  nudgeCount?: number;
+  payload?: string | null;
   result: string | null;
+  sourceKey?: string | null;
   status:
     | "scheduling"
     | "scheduled"
@@ -58,6 +70,7 @@ type Item = {
 };
 
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+const CALENDAR_LIST_PAGE_SIZE = 8;
 
 const REMIND_OPTIONS = [
   { label: "No reminder", minutes: null },
@@ -99,19 +112,26 @@ function reminderTone(status: ReminderView["status"]): Item["tone"] {
   return "upcoming";
 }
 
-function reminderStatusLabel(reminder: ReminderView) {
-  if (reminder.status === "done") {
-    return "Sent";
-  }
-  if (reminder.status === "failed") {
-    return reminder.error?.startsWith("Not delivered")
-      ? "Not delivered"
-      : "Failed";
-  }
-  if (reminder.status === "firing") {
-    return "Sending";
-  }
-  return "Scheduled";
+function reminderStatusLabel(reminder: ReminderView, timeZone: string) {
+  const status =
+    reminder.status === "done"
+      ? "Sent"
+      : reminder.status === "failed"
+        ? reminder.error?.startsWith("Not delivered")
+          ? "Not delivered"
+          : "Failed"
+        : reminder.status === "firing"
+          ? "Sending"
+          : "Scheduled";
+  const extras = [
+    reminder.nudgeCount && reminder.nudgeCount > 1
+      ? `${reminder.nudgeCount} nudges`
+      : null,
+    reminder.lastSentAt
+      ? `last sent ${formatReminderLastSent(reminder.lastSentAt, timeZone)}`
+      : null,
+  ].filter(Boolean);
+  return extras.length ? `${status} · ${extras.join(" · ")}` : status;
 }
 
 function toDateInput(value: string) {
@@ -244,10 +264,13 @@ function EventEditForm({
 export function CalendarPanel({
   events,
   reminders,
+  timeZone,
 }: {
   events: CalendarEventView[];
   reminders: ReminderView[];
+  timeZone?: string | null;
 }) {
+  const zone = ownerTimeZone(timeZone);
   const router = useRouter();
   const today = useMemo(() => new Date(), []);
   const [month, setMonth] = useState(
@@ -258,6 +281,12 @@ export function CalendarPanel({
   const [saving, setSaving] = useState(false);
   const [cancellingId, setCancellingId] = useState<string | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [dayPage, setDayPage] = useState(1);
+  const [reminderPage, setReminderPage] = useState(1);
+  const collapsedReminders = useMemo(
+    () => collapseReminders(reminders),
+    [reminders]
+  );
   const [draft, setDraft] = useState({
     date: selected,
     notes: "",
@@ -294,20 +323,16 @@ export function CalendarPanel({
         tone: at.getTime() < Date.now() ? "past" : "upcoming",
       });
     }
-    for (const reminder of reminders) {
-      if (
-        !reminder.fireAt ||
-        reminder.cron ||
-        reminder.status === "cancelled"
-      ) {
+    for (const reminder of collapsedReminders) {
+      if (!reminder.fireAt || reminder.cron) {
         continue;
       }
       const at = new Date(reminder.firedAt ?? reminder.fireAt);
       add({
         at,
-        detail: reminderStatusLabel(reminder),
+        detail: reminderStatusLabel(reminder, zone),
         eventId: null,
-        id: `reminder-${reminder.id}`,
+        id: `reminder-${reminder.sourceKey ?? reminder.id}`,
         kind: "reminder",
         title: reminder.label,
         tone: reminderTone(reminder.status),
@@ -317,7 +342,7 @@ export function CalendarPanel({
       list.sort((a, b) => a.at.getTime() - b.at.getTime());
     }
     return map;
-  }, [events, reminders]);
+  }, [collapsedReminders, events, zone]);
 
   const cells = useMemo(() => {
     const first = new Date(month.getFullYear(), month.getMonth(), 1);
@@ -330,9 +355,16 @@ export function CalendarPanel({
   }, [month]);
 
   const dayItems = itemsByDay.get(selected) ?? [];
-  const repeating = reminders.filter(
-    (reminder) => reminder.cron && reminder.status !== "cancelled"
+  const pagedDay = pageOf(dayItems, dayPage, CALENDAR_LIST_PAGE_SIZE);
+  const oneTimeReminders = collapsedReminders.filter(
+    (reminder) => !reminder.cron
   );
+  const pagedReminders = pageOf(
+    oneTimeReminders,
+    reminderPage,
+    CALENDAR_LIST_PAGE_SIZE
+  );
+  const repeating = collapsedReminders.filter((reminder) => reminder.cron);
   const now = Date.now();
   const nextUp = events
     .filter((event) => new Date(event.startsAt).getTime() >= now)
@@ -515,6 +547,7 @@ export function CalendarPanel({
                 key={key}
                 onClick={() => {
                   setSelected(key);
+                  setDayPage(1);
                   setDraft((current) => ({ ...current, date: key }));
                 }}
                 type="button"
@@ -721,17 +754,17 @@ export function CalendarPanel({
             </p>
           ) : (
             <ul className="flex flex-col divide-y divide-border/60">
-              {dayItems.map((item) => (
+              {pagedDay.items.map((item) => (
                 <li className="flex items-start gap-2.5 py-2" key={item.id}>
-                  <span className="w-12 shrink-0 pt-0.5 text-xs tabular-nums text-muted-foreground">
+                  <span className="w-16 shrink-0 whitespace-nowrap pt-0.5 text-xs tabular-nums text-muted-foreground">
                     {timeOf(item.at)}
                   </span>
                   <span className="min-w-0 flex-1">
-                    <span className="flex items-center gap-1.5">
+                    <span className="flex items-start gap-1.5">
                       {item.kind === "reminder" ? (
-                        <BellIcon className="size-3.5 shrink-0 text-muted-foreground" />
+                        <BellIcon className="mt-0.5 size-3.5 shrink-0 text-muted-foreground" />
                       ) : null}
-                      <span className="truncate text-sm font-medium">
+                      <span className="break-words text-sm font-medium">
                         {item.title}
                       </span>
                     </span>
@@ -798,6 +831,49 @@ export function CalendarPanel({
                 </li>
               ))}
             </ul>
+          )}
+          <ListPager
+            label="Calendar day"
+            onPage={setDayPage}
+            page={pagedDay.current}
+            pageCount={pagedDay.pageCount}
+          />
+        </section>
+
+        <section className="min-w-0 rounded-xl border border-border/70 bg-card p-3 shadow-[var(--shadow-card)] sm:p-3.5">
+          <h3 className="mb-2 font-semibold text-sm">Reminders</h3>
+          {oneTimeReminders.length === 0 ? (
+            <p className="text-xs text-muted-foreground">
+              No reminders yet. Follow-up checks and one-time reminders show
+              here once each.
+            </p>
+          ) : (
+            <>
+              <ul className="flex flex-col divide-y divide-border/60">
+                {pagedReminders.items.map((reminder) => (
+                  <li
+                    className="flex items-start gap-2.5 py-2"
+                    key={reminder.sourceKey ?? reminder.id}
+                  >
+                    <BellIcon className="mt-0.5 size-3.5 shrink-0 text-muted-foreground" />
+                    <span className="min-w-0 flex-1">
+                      <span className="block break-words text-sm font-medium">
+                        {reminder.label}
+                      </span>
+                      <span className="mt-0.5 block text-xs text-muted-foreground">
+                        {reminderStatusLabel(reminder, zone)}
+                      </span>
+                    </span>
+                  </li>
+                ))}
+              </ul>
+              <ListPager
+                label="Reminders"
+                onPage={setReminderPage}
+                page={pagedReminders.current}
+                pageCount={pagedReminders.pageCount}
+              />
+            </>
           )}
         </section>
 

@@ -9,6 +9,7 @@ import {
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { AccentPill } from "@/components/app/accent-pill";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ListPager } from "@/components/ui/list-pager";
@@ -19,6 +20,7 @@ import type {
   FollowupsTabData,
 } from "@/lib/followups/query";
 import { type FollowupState, needsLiveRefresh } from "@/lib/followups/view";
+import type { PillTone } from "@/lib/ui/accents";
 
 const REFRESH_MS = 5000;
 
@@ -38,22 +40,30 @@ function tabHref(page: number, item?: string) {
 }
 
 // The colour carries the state, but the words always say it too.
-const STATE_STYLE: Record<FollowupState, string> = {
-  check: "border-amber-500/40 text-amber-700 dark:text-amber-400",
-  done: "border-primary/30 text-primary",
-  failed: "border-destructive/40 text-destructive",
-  waiting: "border-border text-muted-foreground",
-  working: "border-primary/40 text-primary",
+const STATE_TONE: Record<FollowupState, PillTone | null> = {
+  check: "amber",
+  done: "emerald",
+  failed: "rose",
+  waiting: null,
+  working: "violet",
 };
 
 function StateBadge({ state, label }: { state: FollowupState; label: string }) {
+  const tone = STATE_TONE[state];
+  if (!tone) {
+    return (
+      <Badge
+        className="shrink-0 px-2 py-0.5 font-medium text-[11px]"
+        variant="outline"
+      >
+        {label}
+      </Badge>
+    );
+  }
   return (
-    <Badge
-      className={`shrink-0 px-2 py-0.5 text-[11px] font-medium ${STATE_STYLE[state]}`}
-      variant="outline"
-    >
+    <AccentPill className="shrink-0 text-[11px]" tone={tone}>
       {label}
-    </Badge>
+    </AccentPill>
   );
 }
 

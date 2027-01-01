@@ -5,12 +5,22 @@ import {
   eventPollMs,
   isFinishedEventStatus,
   toolkitCandidates,
+  triggerDisplayLabel,
 } from "@/lib/events/card-rules";
 
 describe("appLabelFromTrigger", () => {
   it("shows only the app name", () => {
     assert.equal(appLabelFromTrigger("GMAIL_NEW_GMAIL_MESSAGE"), "Gmail");
     assert.equal(appLabelFromTrigger("slack_message"), "Slack");
+  });
+});
+
+describe("triggerDisplayLabel", () => {
+  it("pairs the app name with a readable action", () => {
+    assert.equal(
+      triggerDisplayLabel("GMAIL_NEW_GMAIL_MESSAGE"),
+      "Gmail · New message"
+    );
   });
 });
 

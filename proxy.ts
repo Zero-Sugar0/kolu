@@ -130,6 +130,6 @@ export const config = {
     "/login",
     "/register",
 
-    "/((?!_next/static|_next/image|favicon.ico|sitemap.xml|robots.txt|.well-known/workflow/).*)",
+    "/((?!_next/static|_next/image|favicon.ico|sitemap.xml|robots.txt|brand/|landing/|product/|.well-known/workflow/).*)",
   ],
 };

@@ -4,6 +4,7 @@ import {
   actionLabel,
   composioCallsFromTool,
   toolkitForToolSlug,
+  toolkitSlugFromTrigger,
 } from "@/lib/composio/tool-calls";
 
 describe("finding the app behind a tool", () => {
@@ -23,6 +24,11 @@ describe("finding the app behind a tool", () => {
 
   it("returns nothing for a name that is not an app", () => {
     assert.equal(toolkitForToolSlug("FOO_BAR_BAZ"), null);
+  });
+
+  it("reads the app from a trigger slug", () => {
+    assert.equal(toolkitSlugFromTrigger("GMAIL_NEW_GMAIL_MESSAGE"), "gmail");
+    assert.equal(toolkitSlugFromTrigger("SLACK_RECEIVE_MESSAGE"), "slack");
   });
 });
 

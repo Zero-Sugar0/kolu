@@ -25,7 +25,7 @@
     "test:workflows": "tsx --test lib/workflows/*.test.ts lib/agent-events/*.test.ts",
     "test:voice": "tsx --conditions=react-server --test lib/voice/*.test.ts",
     "test:apps": "tsx --conditions=react-server --test lib/apps-accounts.test.ts",
-    "test:followups": "tsx --conditions=react-server --test lib/followups/*.test.ts",
+    "test:followups": "tsx --conditions=react-server --test lib/followups/*.test.ts lib/workbook/*.test.ts lib/events/card-rules.test.ts",
     "test:dashboard": "tsx --conditions=react-server --test lib/dashboard/*.test.ts",
     "test:chat-ui": "tsx --test lib/chat/thread-queue.test.ts lib/chat/queue-sequence.test.ts lib/chat/card-render.test.ts lib/ai/continuation-parts.test.ts",
     "test:charts": "tsx --conditions=react-server --test lib/charts/*.test.ts",

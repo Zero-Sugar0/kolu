@@ -1,8 +1,10 @@
 import { SidebarToggle } from "@/components/chat/sidebar-toggle";
 import type { AllowanceAlert } from "@/lib/billing/allowance-alerts";
 import type { OverageLine } from "@/lib/billing/overage-spend";
+import { PILL_TONES, usageShareTone } from "@/lib/ui/accents";
 import type { AllowanceBar } from "@/lib/usage/dashboard";
 import { formatUsageDate } from "@/lib/usage/format-date";
+import { cn } from "@/lib/utils";
 
 const usd = (value: number) =>
   new Intl.NumberFormat("en-US", {
@@ -17,7 +19,7 @@ export function UsageHeader({ description }: { description: string }) {
     <header className="flex items-start gap-3">
       <SidebarToggle className="mt-0.5 shrink-0" />
       <div className="min-w-0 flex-1">
-        <h1 className="font-semibold text-xl tracking-[-0.03em] sm:text-2xl">
+        <h1 className="font-semibold text-2xl tracking-[-0.025em]">
           Usage &amp; billing
         </h1>
         <p className="mt-0.5 text-muted-foreground text-xs sm:text-sm">
@@ -55,16 +57,25 @@ export function UsageSummary({
     <section className="flex flex-col gap-4">
       {alerts.length > 0 ? (
         <ul className="flex flex-col gap-2">
-          {alerts.map((alert) => (
-            <li
-              className="rounded-lg border border-border/60 bg-muted/40 px-3 py-2 text-sm"
-              key={`${alert.allowance}-${alert.threshold}`}
-            >
-              {alert.label}{" "}
-              {alert.threshold === 100 ? "are used up" : "are at 80%"} this
-              cycle.
-            </li>
-          ))}
+          {alerts.map((alert) => {
+            const share =
+              alert.limit > 0
+                ? Math.min(100, Math.round((alert.used / alert.limit) * 100))
+                : alert.threshold;
+            return (
+              <li
+                className={cn(
+                  "rounded-lg border px-3 py-2 text-sm",
+                  alert.threshold === 100 ? PILL_TONES.rose : PILL_TONES.amber
+                )}
+                key={`${alert.allowance}-${alert.threshold}`}
+              >
+                {alert.label}{" "}
+                {alert.threshold === 100 ? "are used up" : `are at ${share}%`}{" "}
+                this cycle.
+              </li>
+            );
+          })}
         </ul>
       ) : null}
 
@@ -92,7 +103,7 @@ export function UsageSummary({
                 className="h-2 overflow-hidden rounded-full bg-muted"
               >
                 <div
-                  className="h-full bg-foreground"
+                  className={cn("h-full", usageShareTone(share))}
                   style={{ width: `${share}%` }}
                 />
               </div>

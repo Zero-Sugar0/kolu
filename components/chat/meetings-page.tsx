@@ -20,6 +20,8 @@ import type { ChangeEvent, FormEvent, MouseEvent } from "react";
 import { useCallback, useMemo, useState } from "react";
 import { toast } from "sonner";
 import useSWR from "swr";
+import { AccentPill } from "@/components/app/accent-pill";
+import { AppPageShell } from "@/components/app/app-page-shell";
 import {
   GENERAL_AGENT_ID,
   type MeetingAgentRow,
@@ -482,7 +484,7 @@ export function MeetingsPage({
 
   return (
     <main className="h-dvh min-w-0 overflow-y-auto bg-background">
-      <div className="mx-auto flex w-full max-w-6xl flex-col gap-4 px-3 py-3 sm:gap-5 sm:px-5 sm:py-4 lg:px-8">
+      <AppPageShell>
         <header className="flex min-w-0 items-start gap-3 border-b border-border pb-3">
           <SidebarTrigger className="mt-0.5 size-8 shrink-0 rounded-lg border border-border text-muted-foreground hover:bg-accent hover:text-foreground" />
           <div className="min-w-0 flex-1">
@@ -491,12 +493,12 @@ export function MeetingsPage({
               BUSINESS WORKSPACE
             </div>
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-              <h1 className="text-2xl font-semibold tracking-tight sm:text-[28px]">
+              <h1 className="font-semibold text-2xl tracking-[-0.025em]">
                 Meetings
               </h1>
-              <Badge className="h-5 px-2 text-[10px]" variant="secondary">
+              <AccentPill className="h-5 text-[10px]" tone="sky">
                 {activeCount} active
-              </Badge>
+              </AccentPill>
             </div>
             <p className="mt-1 max-w-2xl text-xs leading-5 text-muted-foreground sm:text-sm">
               Bring Yed into your meetings to listen, participate, capture
@@ -750,7 +752,7 @@ export function MeetingsPage({
                     const isTerminal = terminalStatuses.includes(item.status);
                     return (
                       <article
-                        className="min-w-0 overflow-hidden rounded-xl border border-border bg-card shadow-[var(--shadow-card)]"
+                        className="min-w-0 overflow-hidden rounded-xl border border-border bg-card shadow-[var(--shadow-card)] transition-[background-color,border-color,box-shadow] duration-150 hover:border-foreground/15"
                         key={item.id}
                       >
                         <div className="flex min-w-0 flex-col gap-2.5 p-3 sm:flex-row sm:items-start sm:justify-between">
@@ -1017,7 +1019,7 @@ export function MeetingsPage({
             </p>
           </>
         ) : null}
-      </div>
+      </AppPageShell>
     </main>
   );
 }

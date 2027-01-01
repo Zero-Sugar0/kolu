@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { auth } from "@/app/(auth)/auth";
+import { AppPageShell } from "@/components/app/app-page-shell";
 import { BillingPanel } from "@/components/chat/billing-panel";
 import { ChatCredits } from "@/components/chat/chat-credits";
 import { CreditActions } from "@/components/chat/credit-actions";
@@ -28,7 +29,7 @@ export default async function Page({
   }
 
   return (
-    <div className="mx-auto flex w-full max-w-3xl flex-col gap-4 px-4 py-4 sm:gap-5 sm:py-6">
+    <AppPageShell width="form">
       <UsageHeader
         description={
           onBilling
@@ -82,10 +83,15 @@ export default async function Page({
               left={dashboard.credits.left}
               packs={dashboard.packs}
               planLeft={dashboard.credits.planLeft}
+              projection={
+                dashboard.projections.find((item) => item.id === "chat")
+                  ?.text ?? null
+              }
               resetsAt={dashboard.credits.resetsAt}
               timeZone={dashboard.timeZone}
               topUpLeft={dashboard.credits.topUpLeft}
               total={dashboard.credits.total}
+              used={dashboard.credits.used}
             />
           ) : (
             <section className="flex flex-col gap-3 rounded-xl border border-border/70 p-4">
@@ -100,7 +106,7 @@ export default async function Page({
           {dashboard.plan ? (
             <UsageSummary
               alerts={dashboard.alerts}
-              bars={dashboard.bars}
+              bars={dashboard.bars.filter((bar) => bar.id !== "chat")}
               lines={dashboard.lines}
               overageTotalUsd={dashboard.overageTotalUsd}
               projections={dashboard.projections}
@@ -112,6 +118,6 @@ export default async function Page({
           ) : null}
         </>
       ) : null}
-    </div>
+    </AppPageShell>
   );
 }

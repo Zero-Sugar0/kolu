@@ -43,9 +43,10 @@ export function AppLogoRow({
   logos: Record<string, string>;
   slugs: string[];
 }) {
+  const unique = [...new Set(slugs)];
   return (
     <ul aria-label="Apps used" className="flex shrink-0 items-center">
-      {slugs.map((slug, index) => {
+      {unique.map((slug, index) => {
         const logo = logos[slug];
         return (
           <li

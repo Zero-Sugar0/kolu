@@ -3,6 +3,10 @@
 
 export const DEFAULT_FOLLOWUP_TIME_ZONE = "Africa/Accra";
 export const BUSINESS_HOURS = { fromHour: 8, toHour: 18 } as const;
+// Owner follow-up nudges stay inside daytime and never fire every hour.
+export const OWNER_DAYTIME_HOURS = { fromHour: 8, toHour: 20 } as const;
+export const OWNER_REMINDER_INTERVAL_HOURS = 4;
+export const MAX_OWNER_NUDGES = 6;
 export const PRE_DUE_LEAD_MS = 24 * 60 * 60 * 1000;
 export const UNDATED_CHECKIN_BUSINESS_DAYS = 3;
 export const MAX_OUTSIDE_CHASES = 2;
@@ -43,6 +47,8 @@ export function chaseTimerKey(
   return `${followupKey}:${commitmentKey}:${stage}`;
 }
 
+// One timer row per commitment and stage. Later hops and deferrals update that
+// row in place, so the calendar does not grow a new reminder every time.
 export function chaseTimerIdempotencyKey(input: {
   commitmentKey: string;
   deferredAt?: Date | null;
@@ -51,11 +57,37 @@ export function chaseTimerIdempotencyKey(input: {
   stage: string;
   targetAt: Date;
 }): string {
-  const base = `${chaseTimerKey(input.followupKey, input.commitmentKey, input.stage)}:hop:${input.hop}:${input.targetAt.toISOString()}`;
-  if (input.deferredAt) {
-    return `${base}:deferred:${input.deferredAt.toISOString()}`;
+  return chaseTimerKey(input.followupKey, input.commitmentKey, input.stage);
+}
+
+export function reminderSourceKey(input: {
+  idempotencyKey?: string | null;
+  payload?: string | null;
+}): string {
+  if (input.payload) {
+    try {
+      const value = JSON.parse(input.payload) as {
+        commitmentKey?: unknown;
+        followupKey?: unknown;
+        stage?: unknown;
+      };
+      if (
+        typeof value.followupKey === "string" &&
+        typeof value.commitmentKey === "string" &&
+        typeof value.stage === "string"
+      ) {
+        return chaseTimerKey(
+          value.followupKey,
+          value.commitmentKey,
+          value.stage
+        );
+      }
+    } catch {
+      // Fall through to the stored key.
+    }
   }
-  return base;
+  const key = input.idempotencyKey ?? "";
+  return key.split(":hop:")[0]?.split(":spent:")[0] || key;
 }
 
 const GENERIC_ASSIGNEES = new Set([
@@ -163,6 +195,55 @@ export function isBusinessHours(date: Date, timeZone: string): boolean {
   }
   const { hour } = zonedParts(date, timeZone);
   return hour >= BUSINESS_HOURS.fromHour && hour < BUSINESS_HOURS.toHour;
+}
+
+export function isOwnerDaytime(date: Date, timeZone: string): boolean {
+  const { hour } = zonedParts(date, timeZone);
+  return (
+    hour >= OWNER_DAYTIME_HOURS.fromHour && hour < OWNER_DAYTIME_HOURS.toHour
+  );
+}
+
+// Moves a night-time owner reminder to the next 8 AM in the owner's zone.
+export function nextOwnerDaytimeInstant(date: Date, timeZone: string): Date {
+  if (isOwnerDaytime(date, timeZone)) {
+    return date;
+  }
+  let cursor = new Date(date.getTime());
+  for (let step = 0; step < 48; step += 1) {
+    const parts = zonedParts(cursor, timeZone);
+    if (parts.hour < OWNER_DAYTIME_HOURS.fromHour) {
+      cursor = new Date(
+        cursor.getTime() +
+          (OWNER_DAYTIME_HOURS.fromHour - parts.hour) * 60 * 60 * 1000 -
+          parts.minute * 60_000
+      );
+    } else {
+      cursor = new Date(
+        cursor.getTime() +
+          (24 - parts.hour + OWNER_DAYTIME_HOURS.fromHour) * 60 * 60 * 1000 -
+          parts.minute * 60_000
+      );
+    }
+    if (isOwnerDaytime(cursor, timeZone)) {
+      return cursor;
+    }
+  }
+  return cursor;
+}
+
+export function nextOwnerReminderAt(
+  lastChasedAt: Date | null,
+  now: Date,
+  timeZone: string
+): Date {
+  const earliest = lastChasedAt
+    ? new Date(
+        lastChasedAt.getTime() + OWNER_REMINDER_INTERVAL_HOURS * 60 * 60 * 1000
+      )
+    : now;
+  const candidate = earliest.getTime() > now.getTime() ? earliest : now;
+  return nextOwnerDaytimeInstant(candidate, timeZone);
 }
 
 // Moves a candidate instant forward to the next weekday business-hours slot.
@@ -328,19 +409,89 @@ export function chaserDraft(input: {
   };
 }
 
-// UTC hour key used to keep owner commitment reminders to one notice per window.
-export function ownerReminderWindow(now: Date): string {
-  return now.toISOString().slice(0, 13);
-}
-
-export function ownerReminderSentInWindow(
+export function ownerReminderSentRecently(
   lastChasedAt: Date | null,
   now: Date
 ): boolean {
-  return Boolean(
-    lastChasedAt &&
-      ownerReminderWindow(lastChasedAt) === ownerReminderWindow(now)
+  if (!lastChasedAt) {
+    return false;
+  }
+  return (
+    now.getTime() - lastChasedAt.getTime() <
+    OWNER_REMINDER_INTERVAL_HOURS * 60 * 60 * 1000
   );
+}
+
+const RAW_FOLLOWUP_LABEL =
+  /^Follow-up check:\s*((?:call|meeting):[0-9a-f-]+(?::\d+)?)/i;
+
+export function readableFollowupLabel(
+  label: string,
+  followupKey?: string | null
+): string {
+  const match = label.match(RAW_FOLLOWUP_LABEL);
+  if (!match) {
+    return label;
+  }
+  return followupCheckTitle({ followupKey: followupKey ?? match[1] ?? "" });
+}
+
+const NON_DIGITS = /\D/g;
+
+export function formatDisplayPhone(phone: string): string {
+  const trimmed = phone.trim();
+  const digits = trimmed.replace(NON_DIGITS, "");
+  if (trimmed.startsWith("+233") && digits.length === 12) {
+    return `+233\u00a0${digits.slice(3, 5)}\u00a0${digits.slice(5, 8)}\u00a0${digits.slice(8)}`;
+  }
+  if (trimmed.startsWith("+1") && digits.length === 11) {
+    return `+1\u00a0${digits.slice(1, 4)}\u00a0${digits.slice(4, 7)}\u00a0${digits.slice(7)}`;
+  }
+  if (trimmed.startsWith("+") && digits.length > 6) {
+    const country = digits.slice(0, Math.min(3, digits.length - 6));
+    const rest = digits.slice(country.length);
+    const groups = rest.match(/.{1,3}/g) ?? [rest];
+    return `+${country}\u00a0${groups.join("\u00a0")}`;
+  }
+  return trimmed;
+}
+
+export function formatReminderLastSent(
+  iso: string,
+  timeZone: string,
+  now = new Date()
+): string {
+  const date = new Date(iso);
+  const time = date.toLocaleTimeString("en-US", {
+    hour: "numeric",
+    minute: "2-digit",
+    timeZone,
+  });
+  const dayKey = (value: Date) =>
+    value.toLocaleDateString("en-CA", { timeZone });
+  if (dayKey(date) === dayKey(now)) {
+    return time;
+  }
+  const monthDay = date.toLocaleDateString("en-US", {
+    day: "numeric",
+    month: "short",
+    timeZone,
+  });
+  return `${monthDay}, ${time}`;
+}
+
+export function followupCheckTitle(input: {
+  contactName?: string | null;
+  followupKey: string;
+  phone?: string | null;
+}): string {
+  const kind = input.followupKey.startsWith("call:") ? "call" : "meeting";
+  const phone = input.phone?.trim() ? formatDisplayPhone(input.phone) : "";
+  const who = input.contactName?.trim() || phone;
+  if (who) {
+    return `Follow-up check: ${kind} with ${who}`.slice(0, 200);
+  }
+  return `Follow-up check: ${kind}`.slice(0, 200);
 }
 
 export function ownerReminderText(
