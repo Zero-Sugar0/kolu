@@ -251,7 +251,7 @@ export const USE_CASES: UseCase[] = [
       "Recipes such as real-estate-viewing-reminders, real-estate-offer-tracking, and real-estate-seller-update-emails.",
     ],
     image: "/use-cases/real-estate.jpg",
-    imageAlt: "A brass key and a blank wooden sign on a house porch.",
+    imageAlt: "House keys on a porch railing beside a blank yard sign.",
     name: "Real estate agency",
     phoneNote: true,
     slug: "real-estate",
