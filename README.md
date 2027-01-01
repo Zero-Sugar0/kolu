@@ -273,3 +273,4 @@ When you add or change a feature, update the matching doc in the same change. Se
 - Verify signed QStash, Composio, Recall, Polar, and channel webhooks.
 - Make retryable operations idempotent.
 - Do not send provider credentials to the model or the browser.
+- Browser headers, rate limits, and webhook replay checks are in [docs/security.md](docs/security.md).

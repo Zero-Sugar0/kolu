@@ -1,3 +1,5 @@
+import "server-only";
+
 import { checkoutSuccessUrl } from "@/lib/billing/checkout-url";
 import { createAppPolar } from "@/lib/billing/polar-client";
 import { findPlan, type PlanId } from "./plans";

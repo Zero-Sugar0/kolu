@@ -63,7 +63,7 @@ function signQStashJwt(input: {
     exp: now + 60,
     iat: now,
     iss: "Upstash",
-    jti: "test-message",
+    jti: `test-message-${now}-${Math.random()}`,
     nbf: now - 5,
     sub: input.url,
   });

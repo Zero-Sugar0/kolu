@@ -1,3 +1,4 @@
+import { twilioCallbackUrl } from "@/lib/voice/callback-url";
 import { handleStatusCallback } from "@/lib/voice/status";
 
 // Twilio posts each call status change here. The request is checked against the
@@ -8,7 +9,7 @@ export async function POST(request: Request) {
   const result = await handleStatusCallback({
     params,
     signature: request.headers.get("x-twilio-signature") ?? "",
-    url: request.url,
+    url: twilioCallbackUrl(request),
   });
   if (!result.ok) {
     return new Response("forbidden", { status: 403 });

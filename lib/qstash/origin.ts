@@ -5,6 +5,7 @@
 const LOCAL_HOST = /^(localhost|127\.0\.0\.1)$/i;
 
 export const QSTASH_WORKER_PATHS = [
+  "/api/agent/account-purge",
   "/api/agent/autopilot",
   "/api/billing/charges/retry",
   "/api/agent/callback",

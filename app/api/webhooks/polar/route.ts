@@ -10,6 +10,10 @@ import {
 import { applySubscriptionEvent } from "@/lib/billing/subscriptions";
 import { grantTopUp, refundTopUp } from "@/lib/billing/topups";
 import { wakeMissionsForCredits } from "@/lib/missions/credit-wake";
+import {
+  rememberWebhookDelivery,
+  webhookAlreadyProcessed,
+} from "@/lib/webhooks/replay";
 
 // Polar sends subscription changes and one-time orders here. The body is
 // verified against the webhook secret before anything is written.
@@ -36,6 +40,11 @@ export async function POST(request: Request) {
       return new Response(null, { status: 202 });
     }
     return Response.json({ error: "Invalid webhook body." }, { status: 400 });
+  }
+
+  const webhookId = request.headers.get("webhook-id") ?? "";
+  if (webhookId && (await webhookAlreadyProcessed("polar", webhookId))) {
+    return new Response(null, { status: 202 });
   }
 
   const type =
@@ -65,6 +74,7 @@ export async function POST(request: Request) {
       if (result === "granted") {
         await wakeMissionsForCredits(userId);
       }
+      await rememberWebhookDelivery("polar", webhookId);
       return new Response(null, { status: 202 });
     }
     await refundTopUp({
@@ -72,10 +82,12 @@ export async function POST(request: Request) {
       productId,
       userId,
     });
+    await rememberWebhookDelivery("polar", webhookId);
     return new Response(null, { status: 202 });
   }
 
   if (!isSubscriptionEvent(type)) {
+    await rememberWebhookDelivery("polar", webhookId);
     return new Response(null, { status: 202 });
   }
 
@@ -88,5 +100,6 @@ export async function POST(request: Request) {
   }
 
   await applySubscriptionEvent(event.data);
+  await rememberWebhookDelivery("polar", webhookId);
   return new Response(null, { status: 202 });
 }

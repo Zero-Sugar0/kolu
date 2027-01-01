@@ -2,6 +2,10 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 import { parseComposioTriggerMessage } from "@/lib/agent-events/parse";
 import { queueTriggerEvent } from "@/lib/agent-events/service";
 import { handleMailTriggerReply } from "@/lib/followups/reply";
+import {
+  rememberWebhookDelivery,
+  webhookAlreadyProcessed,
+} from "@/lib/webhooks/replay";
 
 const MAX_CLOCK_SKEW_SECONDS = 300;
 
@@ -67,6 +71,10 @@ export async function POST(request: Request) {
     );
   }
 
+  if (await webhookAlreadyProcessed("composio", webhookId)) {
+    return Response.json({ duplicate: true, received: true }, { status: 202 });
+  }
+
   // The signature is good, so the event is real. Store it and queue the agent
   // run; the run is retried by QStash if it fails.
   let body: unknown;
@@ -81,6 +89,7 @@ export async function POST(request: Request) {
   const event = parseComposioTriggerMessage(body);
   if (!event) {
     // Not a trigger for a user we know about. Acknowledge so Composio stops.
+    await rememberWebhookDelivery("composio", webhookId);
     return Response.json({ received: true, skipped: true }, { status: 202 });
   }
   try {
@@ -90,6 +99,7 @@ export async function POST(request: Request) {
       triggerSlug: event.triggerSlug,
       userId: event.userId,
     });
+    await rememberWebhookDelivery("composio", webhookId);
     return Response.json({ duplicate, received: true }, { status: 202 });
   } catch (error) {
     console.error("[composio-webhook] could not queue event", {

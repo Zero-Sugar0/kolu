@@ -3,9 +3,13 @@ import { db } from "@/lib/db/queries";
 import { recallWebhookEvent } from "@/lib/db/schema";
 import { processCalendarWebhook } from "@/lib/meetings/calendar";
 import { processRecallEvent } from "@/lib/meetings/recall";
-import { verifyQStashSignature } from "@/lib/qstash/verify";
+import { verifyQStashSignature, withQStashReplay } from "@/lib/qstash/verify";
 
-export async function POST(request: Request) {
+export function POST(request: Request) {
+  return withQStashReplay(request, () => handleRecallWorker(request));
+}
+
+async function handleRecallWorker(request: Request) {
   const raw = await request.text();
 
   try {

@@ -10,6 +10,7 @@ NextAuth v5 lives in [`app/(auth)/auth.ts`](<../app/(auth)/auth.ts>). Routes: `/
 - `User.email` is unique ignoring case (`User_email_lower_idx`, migration `0096`). Registration still checks for an existing row, and a concurrent second insert is rejected by that index. See [database.md](database.md) for the production pre-check.
 - `deletionRequestedAt` blocks login. The daily purge does not delete the account until `ACCOUNT_PURGE_ENABLED=true`. See [payment/polar.md](payment/polar.md).
 - Confirmation, reset, invite, and public contact-form mail use Resend when `RESEND_API_KEY` is set. `EMAIL_FROM` must be on a verified domain. Outside production, missing Resend writes the message to the server log.
+- Sign-in, registration, password reset, confirmation resend, NextAuth POST, and guest bootstrap are rate limited. See [security.md](security.md).
 - The `/contact` form delivers to `LEGAL_CONTACT_EMAIL`, or to `PLATFORM_OWNER_EMAIL` when that is unset. Reply-To is the sender. If neither inbox nor Resend is configured, the form returns an honest unavailable message.
 - Links use `APP_URL`, then `PUBLIC_API_BASE_URL`, then the Vercel URL. See [`lib/auth/app-url.ts`](../lib/auth/app-url.ts).
 
