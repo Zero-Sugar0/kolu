@@ -17,7 +17,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { MessageResponse } from "@/components/ai-elements/message";
 import { AppPageShell } from "@/components/app/app-page-shell";
-import { AppLogo, useAppLogos } from "@/components/chat/app-logos";
+import { AppLogoRow, useAppLogos } from "@/components/chat/app-logos";
 import { SidebarToggle } from "@/components/chat/sidebar-toggle";
 import { toast } from "@/components/chat/toast";
 import { Button } from "@/components/ui/button";
@@ -42,12 +42,8 @@ import {
 import { PlansList, type PlanView } from "@/components/workbook/plans-list";
 import { TasksBoard, type TaskView } from "@/components/workbook/task-board";
 import type { AutopilotStatus } from "@/lib/autopilot/status";
-import { toolkitForToolSlug } from "@/lib/composio/tool-calls";
-import {
-  appLabelFromTrigger,
-  toolkitCandidates,
-  triggerDisplayLabel,
-} from "@/lib/events/card-rules";
+import { toolkitSlugFromTrigger } from "@/lib/composio/tool-calls";
+import { triggerDisplayLabel } from "@/lib/events/card-rules";
 import type { FollowupsTabData } from "@/lib/followups/query";
 import { pageOf } from "@/lib/pagination";
 import { cn } from "@/lib/utils";
@@ -406,11 +402,7 @@ function WorkbookSearch({
 }
 
 function activityToolkitSlug(triggerSlug: string): string {
-  return (
-    toolkitForToolSlug(triggerSlug)?.slug ??
-    toolkitCandidates(triggerSlug).at(-1) ??
-    ""
-  );
+  return toolkitSlugFromTrigger(triggerSlug) ?? "";
 }
 
 function ActivityList({
@@ -422,7 +414,9 @@ function ActivityList({
 }) {
   const router = useRouter();
   const logos = useAppLogos(
-    activity.map((event) => activityToolkitSlug(event.triggerSlug))
+    activity
+      .map((event) => activityToolkitSlug(event.triggerSlug))
+      .filter(Boolean)
   );
   if (activity.length === 0) {
     return (
@@ -445,10 +439,7 @@ function ActivityList({
             key={event.id}
           >
             <div className="flex min-w-0 flex-1 items-start gap-2.5">
-              <AppLogo
-                label={appLabelFromTrigger(event.triggerSlug)}
-                logo={toolkit ? logos[toolkit] : undefined}
-              />
+              {toolkit ? <AppLogoRow logos={logos} slugs={[toolkit]} /> : null}
               <div className="min-w-0 flex-1">
                 <p className="break-words text-sm font-medium">
                   {triggerDisplayLabel(event.triggerSlug)}
@@ -518,6 +509,7 @@ export function WorkbookView({
   query = "",
   reminders = [],
   tasks,
+  timeZone = null,
 }: {
   activeTab: WorkbookTab;
   activity: ActivityView[];
@@ -534,6 +526,7 @@ export function WorkbookView({
   query?: string;
   reminders?: ReminderView[];
   tasks: TaskView[];
+  timeZone?: string | null;
 }) {
   const router = useRouter();
 
@@ -623,7 +616,11 @@ export function WorkbookView({
               text="Planned events and reminders. Yed adds to this calendar when it plans something, and you can add your own."
               title="Calendar"
             />
-            <CalendarPanel events={events} reminders={reminders} />
+            <CalendarPanel
+              events={events}
+              reminders={reminders}
+              timeZone={timeZone}
+            />
           </>
         ) : null}
         {activeTab === "memory" ? (

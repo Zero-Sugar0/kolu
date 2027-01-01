@@ -25,7 +25,7 @@ Do not add new palette colors. Reuse the existing Tailwind hues already in the t
 - Keyboard focus rings, unified overlay scrims, and `prefers-reduced-motion` fallbacks.
 - Chat greeting, suggestion chips, composer border, and sidebar logo polish.
 - Homepage pricing keeps the original single Starter card.
-- Workbook Activity and Settings Audit show app logos and readable action names, one shared pager, and Audit details as chat Markdown.
+- Workbook Activity and Settings Audit resolve the toolkit from the trigger or tool slug and render the same `AppLogoRow` marks the chat chips use.
 - Workbook calendar reminders collapse by source, show the latest status, and page long lists.
 - One chat-credits card on Usage, with the duplicate chat bar removed from the allowance list.
 - Public theme toggle, mobile menu, tablet pricing and login layouts, Contact select, and proxy exclusions for static brand assets.

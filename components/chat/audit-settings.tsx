@@ -4,7 +4,7 @@ import { DownloadIcon } from "lucide-react";
 import { type MouseEvent, useCallback, useMemo, useState } from "react";
 import useSWR from "swr";
 import { MessageResponse } from "@/components/ai-elements/message";
-import { AppLogo, useAppLogos } from "@/components/chat/app-logos";
+import { AppLogoRow, useAppLogos } from "@/components/chat/app-logos";
 import { ListPager } from "@/components/ui/list-pager";
 import { actionLabel, toolkitForToolSlug } from "@/lib/composio/tool-calls";
 
@@ -153,11 +153,7 @@ export function AuditSettings() {
                   </span>
                   <span className="flex min-w-0 items-start gap-2">
                     {action.slug ? (
-                      <AppLogo
-                        label={action.label}
-                        logo={logos[action.slug]}
-                        size={22}
-                      />
+                      <AppLogoRow logos={logos} slugs={[action.slug]} />
                     ) : null}
                     <span className="min-w-0">
                       <span className="font-medium">{row.actor}</span>{" "}

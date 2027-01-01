@@ -9,6 +9,8 @@ import {
   DEFAULT_FOLLOWUP_TIME_ZONE,
   escalationDelayDays,
   followupCheckTitle,
+  formatDisplayPhone,
+  formatReminderLastSent,
   isBusinessHours,
   loopIsComplete,
   matchExternalContact,
@@ -196,6 +198,33 @@ describe("chase rules", () => {
         followupKey: "call:30c34b2d-b400-0000-0000-000000000000",
       }),
       "Follow-up check: call with Ama"
+    );
+    assert.equal(
+      formatDisplayPhone("+233201112233"),
+      "+233\u00a020\u00a0111\u00a02233"
+    );
+    assert.equal(
+      followupCheckTitle({
+        followupKey: "call:30c34b2d-b400-0000-0000-000000000000",
+        phone: "+233201112233",
+      }),
+      "Follow-up check: call with +233\u00a020\u00a0111\u00a02233"
+    );
+    assert.equal(
+      formatReminderLastSent(
+        "2026-12-31T11:00:00.000Z",
+        "Africa/Accra",
+        new Date("2026-12-31T18:00:00.000Z")
+      ),
+      "11:00 AM"
+    );
+    assert.equal(
+      formatReminderLastSent(
+        "2026-12-31T11:00:00.000Z",
+        "Africa/Accra",
+        new Date("2027-01-01T12:00:00.000Z")
+      ),
+      "Dec 31, 11:00 AM"
     );
     assert.equal(
       readableFollowupLabel(

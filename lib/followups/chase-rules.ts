@@ -436,13 +436,58 @@ export function readableFollowupLabel(
   return followupCheckTitle({ followupKey: followupKey ?? match[1] ?? "" });
 }
 
+const NON_DIGITS = /\D/g;
+
+export function formatDisplayPhone(phone: string): string {
+  const trimmed = phone.trim();
+  const digits = trimmed.replace(NON_DIGITS, "");
+  if (trimmed.startsWith("+233") && digits.length === 12) {
+    return `+233\u00a0${digits.slice(3, 5)}\u00a0${digits.slice(5, 8)}\u00a0${digits.slice(8)}`;
+  }
+  if (trimmed.startsWith("+1") && digits.length === 11) {
+    return `+1\u00a0${digits.slice(1, 4)}\u00a0${digits.slice(4, 7)}\u00a0${digits.slice(7)}`;
+  }
+  if (trimmed.startsWith("+") && digits.length > 6) {
+    const country = digits.slice(0, Math.min(3, digits.length - 6));
+    const rest = digits.slice(country.length);
+    const groups = rest.match(/.{1,3}/g) ?? [rest];
+    return `+${country}\u00a0${groups.join("\u00a0")}`;
+  }
+  return trimmed;
+}
+
+export function formatReminderLastSent(
+  iso: string,
+  timeZone: string,
+  now = new Date()
+): string {
+  const date = new Date(iso);
+  const time = date.toLocaleTimeString("en-US", {
+    hour: "numeric",
+    minute: "2-digit",
+    timeZone,
+  });
+  const dayKey = (value: Date) =>
+    value.toLocaleDateString("en-CA", { timeZone });
+  if (dayKey(date) === dayKey(now)) {
+    return time;
+  }
+  const monthDay = date.toLocaleDateString("en-US", {
+    day: "numeric",
+    month: "short",
+    timeZone,
+  });
+  return `${monthDay}, ${time}`;
+}
+
 export function followupCheckTitle(input: {
   contactName?: string | null;
   followupKey: string;
   phone?: string | null;
 }): string {
   const kind = input.followupKey.startsWith("call:") ? "call" : "meeting";
-  const who = input.contactName?.trim() || input.phone?.trim() || "";
+  const phone = input.phone?.trim() ? formatDisplayPhone(input.phone) : "";
+  const who = input.contactName?.trim() || phone;
   if (who) {
     return `Follow-up check: ${kind} with ${who}`.slice(0, 200);
   }

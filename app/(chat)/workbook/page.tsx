@@ -10,6 +10,8 @@ import {
   ensureDefaultMemoryFiles,
   listMemoryFiles,
 } from "@/lib/business/memory-files";
+import { getUserTimeZone } from "@/lib/business/store";
+import { ownerTimeZone } from "@/lib/followups/chase-rules";
 import { loadFollowupsTab } from "@/lib/followups/query";
 import { listPendingApprovals } from "@/lib/missions/store";
 import { presentWorkbookReminders } from "@/lib/workbook/present-reminders";
@@ -96,6 +98,10 @@ export default async function Page({
     activeTab === "calendar"
       ? await presentWorkbookReminders(session.user.id, data.timers)
       : [];
+  const timeZone =
+    activeTab === "calendar"
+      ? ownerTimeZone(await getUserTimeZone(session.user.id))
+      : null;
 
   const total =
     activeTab === "tasks"
@@ -187,6 +193,7 @@ export default async function Page({
         title: item.title,
         updatedAt: item.updatedAt.toISOString(),
       }))}
+      timeZone={timeZone}
     />
   );
 }

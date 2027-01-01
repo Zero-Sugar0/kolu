@@ -18,6 +18,10 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ListPager } from "@/components/ui/list-pager";
+import {
+  formatReminderLastSent,
+  ownerTimeZone,
+} from "@/lib/followups/chase-rules";
 import { pageOf } from "@/lib/pagination";
 import { cn } from "@/lib/utils";
 import { collapseReminders } from "@/lib/workbook/reminder-groups";
@@ -108,7 +112,7 @@ function reminderTone(status: ReminderView["status"]): Item["tone"] {
   return "upcoming";
 }
 
-function reminderStatusLabel(reminder: ReminderView) {
+function reminderStatusLabel(reminder: ReminderView, timeZone: string) {
   const status =
     reminder.status === "done"
       ? "Sent"
@@ -124,10 +128,7 @@ function reminderStatusLabel(reminder: ReminderView) {
       ? `${reminder.nudgeCount} nudges`
       : null,
     reminder.lastSentAt
-      ? `last sent ${new Date(reminder.lastSentAt).toLocaleString(undefined, {
-          dateStyle: "medium",
-          timeStyle: "short",
-        })}`
+      ? `last sent ${formatReminderLastSent(reminder.lastSentAt, timeZone)}`
       : null,
   ].filter(Boolean);
   return extras.length ? `${status} · ${extras.join(" · ")}` : status;
@@ -263,10 +264,13 @@ function EventEditForm({
 export function CalendarPanel({
   events,
   reminders,
+  timeZone,
 }: {
   events: CalendarEventView[];
   reminders: ReminderView[];
+  timeZone?: string | null;
 }) {
+  const zone = ownerTimeZone(timeZone);
   const router = useRouter();
   const today = useMemo(() => new Date(), []);
   const [month, setMonth] = useState(
@@ -326,7 +330,7 @@ export function CalendarPanel({
       const at = new Date(reminder.firedAt ?? reminder.fireAt);
       add({
         at,
-        detail: reminderStatusLabel(reminder),
+        detail: reminderStatusLabel(reminder, zone),
         eventId: null,
         id: `reminder-${reminder.sourceKey ?? reminder.id}`,
         kind: "reminder",
@@ -338,7 +342,7 @@ export function CalendarPanel({
       list.sort((a, b) => a.at.getTime() - b.at.getTime());
     }
     return map;
-  }, [collapsedReminders, events]);
+  }, [collapsedReminders, events, zone]);
 
   const cells = useMemo(() => {
     const first = new Date(month.getFullYear(), month.getMonth(), 1);
@@ -857,7 +861,7 @@ export function CalendarPanel({
                         {reminder.label}
                       </span>
                       <span className="mt-0.5 block text-xs text-muted-foreground">
-                        {reminderStatusLabel(reminder)}
+                        {reminderStatusLabel(reminder, zone)}
                       </span>
                     </span>
                   </li>
