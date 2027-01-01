@@ -564,11 +564,13 @@ export function WorkbookView({
     return () => window.clearInterval(timer);
   }, [activeTab, router]);
   return (
-    <div className="mx-auto flex w-full min-w-0 max-w-6xl flex-col gap-4 px-3 py-4 sm:gap-5 sm:px-6 sm:py-6">
+    <div className="mx-auto flex w-full min-w-0 max-w-5xl flex-col gap-5 px-4 py-5 sm:px-6 sm:py-6">
       <header className="flex items-start gap-3">
         <SidebarToggle className="mt-0.5 shrink-0" />
         <div className="min-w-0">
-          <h1 className="text-xl font-semibold tracking-[-0.02em]">Workbook</h1>
+          <h1 className="font-semibold text-2xl tracking-[-0.025em]">
+            Workbook
+          </h1>
           <p className="mt-1 text-sm text-muted-foreground">
             What Yed is tracking, planning and remembering for you.
           </p>

@@ -209,7 +209,7 @@ export function RecipesPanel({
 
   return (
     <main className="h-dvh min-h-0 min-w-0 overflow-y-auto bg-background">
-      <div className="mx-auto flex w-full max-w-5xl flex-col gap-5 px-3 py-3 sm:gap-6 sm:px-5 sm:py-5 lg:px-8">
+      <div className="mx-auto flex w-full max-w-5xl flex-col gap-5 px-4 py-5 sm:px-6 sm:py-6">
         <header className="flex min-w-0 flex-col gap-3 border-b border-border/70 pb-4">
           <div className="flex min-w-0 flex-wrap items-center gap-2 text-xs text-muted-foreground">
             <button
@@ -222,7 +222,7 @@ export function RecipesPanel({
             <span aria-hidden="true">/</span>
             <span>Recipes</span>
           </div>
-          <h1 className="text-2xl font-semibold tracking-[-0.04em] sm:text-3xl">
+          <h1 className="font-semibold text-2xl tracking-[-0.025em]">
             Recipes
           </h1>
           <p className="max-w-2xl text-xs leading-5 text-muted-foreground sm:text-sm sm:leading-6">

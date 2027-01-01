@@ -101,11 +101,11 @@ export function SettingsForm({
   );
 
   return (
-    <div className="mx-auto flex w-full max-w-2xl flex-col gap-6 px-4 py-8 sm:px-6">
+    <div className="mx-auto flex w-full max-w-3xl flex-col gap-5 px-4 py-5 sm:px-6 sm:py-6">
       <header className="flex items-start gap-3">
         <SidebarToggle className="mt-0.5 shrink-0" />
         <div className="min-w-0">
-          <h1 className="text-2xl font-semibold tracking-[-0.03em]">
+          <h1 className="font-semibold text-2xl tracking-[-0.025em]">
             Settings
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">

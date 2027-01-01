@@ -50,6 +50,9 @@ export function HomeHero() {
           >
             Plans from $299 a month
           </p>
+          <p className="mt-3 inline-flex rounded-full bg-sky-500/10 px-2.5 py-1 font-medium text-[11px] text-sky-800 ring-1 ring-sky-500/20 md:hidden dark:text-sky-300">
+            Calls, meetings, and follow-through
+          </p>
         </div>
 
         <div

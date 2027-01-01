@@ -161,7 +161,7 @@ Set `COMPUTER_PROVIDER_API_KEY` (or `DAYTONA_API_KEY`) and optionally `COMPUTER_
 | `lib/voice` | Twilio calls and the Railway voice bridge |
 | `lib/meetings` | Recall.ai meeting bots |
 | `lib/db` | Schema, queries, migrations |
-| `docs/` | Developer and operator documentation |
+| `docs/` | Developer and operator documentation, including [docs/design-system.md](docs/design-system.md) |
 | `scripts/` | Skill build and QStash schedule setup |
 | `tests/` | Playwright end-to-end tests |
 

@@ -50,7 +50,7 @@ No other file needs to change. The selector shows the label, and the gate enforc
 - `lib/workflows/chat-turn.ts`: calls those steps before and after each model step.
 - `app/(chat)/api/chat/route.ts`: the gate before each chat turn, and the per-step charge on the standard path.
 - `lib/missions/steps.ts`: the check and charge for each mission cycle.
-- `components/chat/chat-credits.tsx`: the balance on the usage page.
+- `components/chat/chat-credits.tsx`: the single chat-credit card on the usage page, with used, remaining, projected pace, and model-tier costs. The allowance list below it omits the duplicate chat bar.
 
 ## Known limits
 

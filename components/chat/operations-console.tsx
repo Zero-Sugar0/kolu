@@ -191,11 +191,13 @@ export function OperationsConsole({ role }: { role: WorkspaceRole }) {
   );
 
   return (
-    <div className="mx-auto flex w-full max-w-5xl flex-col gap-6 px-4 py-6 md:px-8">
+    <div className="mx-auto flex w-full max-w-5xl flex-col gap-5 px-4 py-5 sm:px-6 sm:py-6">
       <header className="flex items-start gap-3 border-border/60 border-b pb-5">
         <SidebarTrigger className="mt-0.5 size-8 shrink-0 rounded-lg border border-border/60 text-muted-foreground hover:bg-accent hover:text-foreground" />
         <div className="min-w-0 flex-1">
-          <h1 className="font-semibold text-2xl tracking-tight">Operations</h1>
+          <h1 className="font-semibold text-2xl tracking-[-0.025em]">
+            Operations
+          </h1>
           <p className="text-muted-foreground text-sm">
             Approvals, missions, recipes, events, timers and autopilot in one
             place.
@@ -566,7 +568,7 @@ function HealthCard({
   value: number | undefined;
 }) {
   return (
-    <div className="rounded-2xl border border-border/60 bg-card p-4">
+    <div className="rounded-xl border border-border/60 bg-card p-4">
       <p className="text-muted-foreground text-xs">{label}</p>
       <p className="font-semibold text-2xl tracking-tight">{value ?? "—"}</p>
     </div>
@@ -668,7 +670,7 @@ function Panel({ children, title }: { children: ReactNode; title: string }) {
 
 function Row({ children }: { children: ReactNode }) {
   return (
-    <div className="flex flex-col gap-3 rounded-xl border border-border/50 p-3 sm:flex-row sm:items-center">
+    <div className="flex flex-col gap-3 rounded-xl border border-border/50 p-3 transition-[background-color,border-color] duration-150 hover:border-foreground/15 sm:flex-row sm:items-center">
       {children}
     </div>
   );

@@ -23,7 +23,10 @@ export const STATUS_LABEL: Record<string, string> = {
 
 export const STATUS_TONE: Record<string, string> = {
   completed: "bg-muted text-muted-foreground",
-  failed: "bg-destructive/10 text-destructive",
-  in_progress: "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400",
-  queued: "bg-amber-500/15 text-amber-700 dark:text-amber-400",
+  failed:
+    "bg-rose-500/10 text-rose-800 ring-1 ring-rose-500/20 dark:text-rose-300",
+  in_progress:
+    "bg-emerald-500/10 text-emerald-800 ring-1 ring-emerald-500/20 dark:text-emerald-300",
+  queued:
+    "bg-amber-500/10 text-amber-800 ring-1 ring-amber-500/20 dark:text-amber-300",
 };

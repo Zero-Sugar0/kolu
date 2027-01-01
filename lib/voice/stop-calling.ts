@@ -27,6 +27,8 @@ const OPT_OUT_CUES = [
   "never",
   "no more",
   "remove",
+  "erase",
+  "delete",
   "unsubscribe",
   "opt out",
   "opt-out",
@@ -57,7 +59,7 @@ export const STOP_CALLING_ALLOWLIST = [
 ] as const;
 
 const CONFIRM_CUES =
-  /\b(?:unsubscribe|opt(?: me)? out|opt-out|take me off|remove me|remove my name|delete my number|lose my number|cease|harass(?:ing)?|bother(?:ing)?|do not call list|do-not-call|don't want to be called|do not want to be called|no more calls)\b/i;
+  /\b(?:unsubscribe|opt(?: me)? out|opt-out|take me off|remove me|remove my name|delete my number|erase(?: my)? number|delete me from your (?:database|list)|erase me from your (?:database|list)|lose my number|cease|harass(?:ing)?|bother(?:ing)?|do not call list|do-not-call|don't want to be called|do not want to be called|no more calls)\b/i;
 
 const CONTACT_WORDS = [
   "call",

@@ -407,7 +407,7 @@ export function EventsPanel({
 
   return (
     <main className="h-dvh min-h-0 min-w-0 overflow-y-auto bg-background">
-      <div className="mx-auto flex w-full max-w-5xl flex-col gap-6 px-3 py-3 sm:px-5 sm:py-5 lg:px-8">
+      <div className="mx-auto flex w-full max-w-5xl flex-col gap-5 px-4 py-5 sm:px-6 sm:py-6">
         <header className="flex items-start gap-3 border-b border-border/70 pb-5">
           <SidebarTrigger
             aria-label="Toggle sidebar"
@@ -425,7 +425,7 @@ export function EventsPanel({
               <span aria-hidden="true">/</span>
               <span>Events</span>
             </div>
-            <h1 className="mt-2 text-2xl font-semibold tracking-[-0.04em] sm:text-3xl">
+            <h1 className="mt-2 font-semibold text-2xl tracking-[-0.025em]">
               Event triggers
             </h1>
             <p className="mt-1 max-w-2xl text-sm leading-6 text-muted-foreground">

@@ -4,6 +4,7 @@
 import { PhoneCall } from "lucide-react";
 import { useState } from "react";
 import useSWR from "swr";
+import { InlineListSkeleton } from "@/components/app/app-page-skeleton";
 import { Button } from "@/components/ui/button";
 import {
   Drawer,
@@ -85,12 +86,12 @@ export function CallsPage() {
   const [callOpen, setCallOpen] = useState(false);
 
   return (
-    <div className="mx-auto flex w-full max-w-6xl flex-col gap-4 px-3 py-3 sm:gap-5 sm:px-5 sm:py-5 lg:px-8">
+    <div className="mx-auto flex w-full max-w-5xl flex-col gap-5 px-4 py-5 sm:px-6 sm:py-6">
       <header className="flex min-w-0 flex-col gap-3 border-border border-b pb-4">
         <div className="flex min-w-0 items-start gap-3">
           <SidebarTrigger className="mt-0.5 size-8 shrink-0 rounded-lg border border-border text-muted-foreground hover:bg-accent hover:text-foreground" />
           <div className="min-w-0 flex-1">
-            <h1 className="font-semibold text-2xl tracking-tight sm:text-[28px]">
+            <h1 className="font-semibold text-2xl tracking-[-0.025em]">
               Calls
             </h1>
             <p className="mt-1 text-muted-foreground text-xs leading-5 sm:text-sm">
@@ -162,9 +163,7 @@ function ActivityPanel({ onOpenNumbers }: { onOpenNumbers: () => void }) {
 
   return (
     <section aria-label="Call activity" className="flex flex-col gap-3">
-      {isLoading ? (
-        <p className="text-muted-foreground text-sm">Loading calls…</p>
-      ) : null}
+      {isLoading ? <InlineListSkeleton /> : null}
       {!isLoading && calls.length === 0 ? (
         <div className="flex flex-col items-start gap-3 rounded-xl border border-border border-dashed p-6">
           <p className="font-medium">No calls yet</p>
@@ -280,7 +279,7 @@ function CallSheet({
                   formatWhen(data.startedAt),
                   formatDuration(data.call.durationSeconds),
                 ].join(" · ")
-              : "Loading…"}
+              : "Loading call details"}
           </DrawerDescription>
           {data ? (
             <span
@@ -387,7 +386,9 @@ function CallSheet({
             </div>
           </>
         ) : (
-          <p className="p-5 text-muted-foreground text-sm">Loading…</p>
+          <div className="p-5">
+            <InlineListSkeleton rows={4} />
+          </div>
         )}
         <DrawerFooter>
           <DrawerClose asChild>

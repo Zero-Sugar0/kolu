@@ -15,6 +15,7 @@ import { useCallback, useRef, useState } from "react";
 import { toast } from "sonner";
 import useSWR, { useSWRConfig } from "swr";
 import { MessageResponse } from "@/components/ai-elements/message";
+import { InlineListSkeleton } from "@/components/app/app-page-skeleton";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -177,8 +178,8 @@ export function MissionDetail({ id }: { id: string }) {
   }
   if (!data) {
     return (
-      <div className="mx-auto max-w-4xl px-4 py-10 text-muted-foreground text-sm">
-        Loading…
+      <div className="mx-auto w-full max-w-5xl px-4 py-5 sm:px-6">
+        <InlineListSkeleton rows={5} />
       </div>
     );
   }
@@ -192,7 +193,7 @@ export function MissionDetail({ id }: { id: string }) {
   );
 
   return (
-    <div className="mx-auto flex w-full max-w-4xl flex-col gap-6 px-4 py-6 md:px-8">
+    <div className="mx-auto flex w-full max-w-5xl flex-col gap-5 px-4 py-5 sm:px-6 sm:py-6">
       <header className="flex flex-col gap-4 border-border/60 border-b pb-5">
         <div className="flex items-start gap-3">
           <SidebarTrigger className="mt-0.5 size-8 shrink-0 rounded-lg border border-border/60 text-muted-foreground hover:bg-accent hover:text-foreground" />
@@ -209,7 +210,7 @@ export function MissionDetail({ id }: { id: string }) {
               </Button>
             </div>
             <div className="mt-1 flex flex-wrap items-center gap-2">
-              <h1 className="break-words font-semibold text-2xl tracking-tight">
+              <h1 className="break-words font-semibold text-2xl tracking-[-0.025em]">
                 {mission.title}
               </h1>
               <StatusPill status={mission.status} />
@@ -289,7 +290,7 @@ export function MissionDetail({ id }: { id: string }) {
       </dl>
 
       {mission.lastError ? (
-        <p className="rounded-xl border border-red-500/40 bg-red-500/5 p-4 text-red-700 text-sm dark:text-red-300">
+        <p className="rounded-xl border border-rose-500/20 bg-rose-500/10 p-4 text-rose-800 text-sm dark:text-rose-300">
           {mission.lastError}
         </p>
       ) : null}

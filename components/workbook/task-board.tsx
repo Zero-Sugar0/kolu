@@ -30,6 +30,15 @@ const TASK_COLUMNS: { id: TaskView["status"]; label: string }[] = [
   { id: "cancelled", label: "Cancelled" },
 ];
 
+const COLUMN_TONE: Record<TaskView["status"], string> = {
+  cancelled:
+    "bg-slate-500/10 text-slate-800 ring-1 ring-slate-500/20 dark:text-slate-300",
+  done: "bg-emerald-500/10 text-emerald-800 ring-1 ring-emerald-500/20 dark:text-emerald-300",
+  in_progress:
+    "bg-violet-500/10 text-violet-800 ring-1 ring-violet-500/20 dark:text-violet-300",
+  open: "bg-sky-500/10 text-sky-800 ring-1 ring-sky-500/20 dark:text-sky-300",
+};
+
 const PRIORITY_STYLE: Record<TaskView["priority"], string> = {
   high: "border-primary/40 text-primary",
   low: "text-muted-foreground",
@@ -231,7 +240,12 @@ export function TasksBoard({
                 key={column.id}
               >
                 <div className="flex items-center justify-between px-1">
-                  <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                  <h3
+                    className={cn(
+                      "rounded-full px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide",
+                      COLUMN_TONE[column.id]
+                    )}
+                  >
                     {column.label}
                   </h3>
                   <span className="text-xs text-muted-foreground">
@@ -286,7 +300,7 @@ function TaskCard({
   const [status, setStatus] = useState(item.status);
 
   return (
-    <div className="min-w-0 rounded-lg border border-border/70 bg-card p-2.5 shadow-[var(--shadow-card)]">
+    <div className="min-w-0 rounded-xl border border-border/70 bg-card p-2.5 shadow-[var(--shadow-card)] transition-[background-color,border-color] duration-150 hover:border-foreground/15">
       {editing ? (
         <form
           className="flex flex-col gap-2"

@@ -10,7 +10,6 @@ import {
   TrashIcon,
   WorkflowIcon,
 } from "lucide-react";
-import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import type { User } from "next-auth";
@@ -19,6 +18,7 @@ import { useCallback, useState } from "react";
 import { toast } from "sonner";
 import { useSWRConfig } from "swr";
 import { unstable_serialize } from "swr/infinite";
+import { BrandMark } from "@/components/brand/brand-mark";
 import {
   getChatHistoryPaginationKey,
   SidebarHistory,
@@ -110,11 +110,11 @@ export function AppSidebar({ user }: { user: User | undefined }) {
                 >
                   <Link
                     aria-label="Yed home"
-                    className="rounded-full bg-white"
+                    className="rounded-full text-sidebar-foreground"
                     href="/chat"
                     onClick={closeMobile}
                   >
-                    <Image alt="" height={22} src="/yed-logo.png" width={22} />
+                    <BrandMark size={22} />
                   </Link>
                 </SidebarMenuButton>
                 <Tooltip>

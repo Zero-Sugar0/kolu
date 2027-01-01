@@ -42,7 +42,10 @@ function DrawerOverlay({
 }: React.ComponentProps<typeof DrawerPrimitive.Overlay>) {
   return (
     <DrawerPrimitive.Overlay
-      className={cn("fixed inset-0 z-50 bg-black/55", className)}
+      className={cn(
+        "fixed inset-0 z-50 bg-black/60 supports-backdrop-filter:backdrop-blur-xs",
+        className
+      )}
       data-slot="drawer-overlay"
       {...props}
     />

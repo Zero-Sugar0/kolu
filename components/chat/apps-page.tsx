@@ -319,8 +319,8 @@ function AppCard({
             </h2>
             {connected ? (
               <Badge
-                className="shrink-0 gap-1 px-1.5 py-0 text-[10px]"
-                variant="secondary"
+                className="shrink-0 gap-1 border-emerald-500/20 bg-emerald-500/10 px-1.5 py-0 text-[10px] text-emerald-800 dark:text-emerald-300"
+                variant="outline"
               >
                 <CheckIcon aria-hidden="true" data-icon="inline-start" />
                 Connected
@@ -664,7 +664,7 @@ export function AppsPage() {
 
   return (
     <main className="h-dvh min-h-0 min-w-0 overflow-y-auto bg-background">
-      <div className="mx-auto flex w-full max-w-5xl flex-col gap-5 px-3 py-3 sm:gap-6 sm:px-5 sm:py-5 lg:px-8">
+      <div className="mx-auto flex w-full max-w-5xl flex-col gap-5 px-4 py-5 sm:px-6 sm:py-6">
         <header className="flex min-w-0 items-start gap-3 border-b border-border pb-4 sm:items-end sm:justify-between">
           <div className="flex min-w-0 items-start gap-3">
             <SidebarTrigger
@@ -672,7 +672,7 @@ export function AppsPage() {
               className="mt-0.5 size-8 shrink-0 rounded-lg border border-border/60 text-muted-foreground hover:bg-accent hover:text-foreground"
             />
             <div className="min-w-0">
-              <h1 className="text-2xl font-semibold tracking-[-0.04em] sm:text-3xl">
+              <h1 className="font-semibold text-2xl tracking-[-0.025em]">
                 Apps
               </h1>
               <p className="mt-1 max-w-xl text-xs leading-5 text-muted-foreground sm:text-sm sm:leading-6">

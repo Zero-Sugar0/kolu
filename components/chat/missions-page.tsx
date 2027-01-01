@@ -76,11 +76,13 @@ export function MissionsPage() {
   const missions = missionData?.missions ?? [];
 
   return (
-    <div className="mx-auto flex w-full max-w-4xl flex-col gap-6 px-4 py-6 md:px-8">
+    <div className="mx-auto flex w-full max-w-5xl flex-col gap-5 px-4 py-5 sm:px-6 sm:py-6">
       <header className="flex items-start gap-3 border-border border-b pb-5">
         <SidebarTrigger className="mt-0.5 size-8 shrink-0 rounded-lg border border-border text-muted-foreground hover:bg-accent hover:text-foreground" />
         <div className="min-w-0 flex-1">
-          <h1 className="font-semibold text-2xl tracking-tight">Missions</h1>
+          <h1 className="font-semibold text-2xl tracking-[-0.025em]">
+            Missions
+          </h1>
           <p className="text-muted-foreground text-sm">
             Goals Yed works on over days. Anything that sends or commits outside
             the rules waits for your approval.
@@ -99,7 +101,7 @@ export function MissionsPage() {
           <h2 className="font-semibold text-base tracking-tight">
             Waiting for you
           </h2>
-          <span className="rounded-full bg-muted px-2 py-0.5 text-muted-foreground text-xs">
+          <span className="rounded-full bg-amber-500/10 px-2 py-0.5 font-medium text-amber-800 text-xs ring-1 ring-amber-500/20 dark:text-amber-300">
             {approvals.length}
           </span>
         </div>

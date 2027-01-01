@@ -39,11 +39,13 @@ function tabHref(page: number, item?: string) {
 
 // The colour carries the state, but the words always say it too.
 const STATE_STYLE: Record<FollowupState, string> = {
-  check: "border-amber-500/40 text-amber-700 dark:text-amber-400",
-  done: "border-primary/30 text-primary",
-  failed: "border-destructive/40 text-destructive",
+  check:
+    "border-amber-500/20 bg-amber-500/10 text-amber-800 dark:text-amber-300",
+  done: "border-emerald-500/20 bg-emerald-500/10 text-emerald-800 dark:text-emerald-300",
+  failed: "border-rose-500/20 bg-rose-500/10 text-rose-800 dark:text-rose-300",
   waiting: "border-border text-muted-foreground",
-  working: "border-primary/40 text-primary",
+  working:
+    "border-violet-500/20 bg-violet-500/10 text-violet-800 dark:text-violet-300",
 };
 
 function StateBadge({ state, label }: { state: FollowupState; label: string }) {
