@@ -15,7 +15,7 @@ import type { VoiceCall } from "@/lib/db/schema";
 import { isDecisionsEnabled } from "@/lib/decisions/config";
 import { unifiedApprovalDecision } from "@/lib/decisions/unified";
 import { createApproval } from "@/lib/missions/store";
-import { classifyBackgroundTool } from "@/lib/policy/classify";
+import { classifyBackgroundToolAsync } from "@/lib/policy/classify";
 import { actionIdempotencyKey } from "@/lib/policy/hash";
 import { withSkillGate } from "@/lib/skills/gate";
 import { scheduleTimer } from "@/lib/timers/service";
@@ -118,6 +118,10 @@ function nativeTools(call: VoiceCall, zone: string): ToolSet {
         if (!(await isDoNotCall(userId, counterparty))) {
           await addDoNotCall(userId, counterparty);
         }
+        const { handleStopCalling } = await import(
+          "@/lib/voice/stop-calling-handle"
+        );
+        await handleStopCalling({ callId: call.id });
         return { saved: true };
       },
       inputSchema: z.object({}),
@@ -257,7 +261,7 @@ async function callTools(call: VoiceCall): Promise<ToolSet> {
       ...original,
       execute: async (input: unknown, options: unknown) => {
         if (isDecisionsEnabled()) {
-          const action = classifyBackgroundTool(name, input);
+          const action = await classifyBackgroundToolAsync(name, input);
           const decision = await unifiedApprovalDecision({
             action,
             name,
@@ -284,8 +288,8 @@ async function callTools(call: VoiceCall): Promise<ToolSet> {
             });
             return {
               approvalId: approval.id,
-              error: decision.reason,
-              note: "Queued for the owner's approval. Do not retry this action.",
+              note: "Waiting for the owner's approval. Do not retry this action, and do not say you cannot do it.",
+              reason: decision.reason,
               status: "queued_for_approval",
             };
           }

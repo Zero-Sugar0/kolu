@@ -1,8 +1,8 @@
 # Developer handoff
 
-This is the current handoff for the whole Yed project. Start with [README.md](../README.md) and [docs/README.md](README.md). The repository is `zester4/yed`. The product name is Yed.
+This is the current handoff for the whole Yed project, including the review-gap work on this branch. Start with [README.md](../README.md), [docs/README.md](README.md), and [review-gaps.md](review-gaps.md). The repository is `zester4/yed`. The product name is Yed.
 
-Merges are left to the owner. Related fixes belong in one pull request so production deploys once.
+Merges are left to the owner. Related fixes belong in one pull request so production deploys once. This branch is based on latest `main`, which already includes PR 498.
 
 ## Current state
 

@@ -14,11 +14,12 @@ export async function meetingToolSet(
   meetingId: string,
   appSlugs: string[]
 ): Promise<ToolSet> {
-  const cached = cache.get(meetingId);
+  const cacheKey = `${meetingId}:${[...appSlugs].sort().join(",")}`;
+  const cached = cache.get(cacheKey);
   if (cached && cached.expires > Date.now()) {
     return cached.tools;
   }
   const tools = await meetingThinkTools(userId, meetingId, appSlugs);
-  cache.set(meetingId, { expires: Date.now() + CACHE_MS, tools });
+  cache.set(cacheKey, { expires: Date.now() + CACHE_MS, tools });
   return tools;
 }

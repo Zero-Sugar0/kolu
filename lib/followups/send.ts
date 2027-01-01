@@ -1,6 +1,6 @@
 import "server-only";
 
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { executeAppTool } from "@/lib/ai/tools/apps";
 import {
   getConnectedAccountsByToolkit,
@@ -8,7 +8,11 @@ import {
 } from "@/lib/apps";
 import { leadContactDecision } from "@/lib/autopilot/pre-send";
 import { db } from "@/lib/db/queries";
-import { missionApproval } from "@/lib/db/schema";
+import {
+  contactIdentifier,
+  contact as contactTable,
+  missionApproval,
+} from "@/lib/db/schema";
 import {
   loadPreferredMailAccountId,
   loadPreferredMailApp,
@@ -410,8 +414,15 @@ async function executeMailSend(
   }
   const recipients = recipientsFromMailPayload(payload);
   for (const recipient of recipients) {
+    // biome-ignore lint/performance/noAwaitInLoops: each recipient is checked against do-not-contact
+    if (await recipientAskedNotToBeContacted(userId, recipient.address)) {
+      return {
+        error: "The contact asked not to be contacted. Nothing was sent.",
+        providerMessageId: null,
+        status: "failed",
+      };
+    }
     if (recipient.address.includes("@")) {
-      // biome-ignore lint/performance/noAwaitInLoops: each recipient is checked against lead contact limits
       const decision = await leadContactDecision(userId, recipient.address);
       if (decision && !decision.allowed) {
         return {
@@ -533,6 +544,29 @@ function outcomeFromStatus(status: string | undefined): SendOutcome | null {
     };
   }
   return null;
+}
+
+async function recipientAskedNotToBeContacted(
+  userId: string,
+  address: string
+): Promise<boolean> {
+  const value = address.trim().toLowerCase();
+  if (!value) {
+    return false;
+  }
+  const [row] = await db
+    .select({ id: contactTable.id })
+    .from(contactIdentifier)
+    .innerJoin(contactTable, eq(contactTable.id, contactIdentifier.contactId))
+    .where(
+      and(
+        eq(contactIdentifier.userId, userId),
+        eq(contactIdentifier.value, value),
+        eq(contactTable.doNotContact, true)
+      )
+    )
+    .limit(1);
+  return Boolean(row);
 }
 
 export async function sendApprovedFollowup(input: {

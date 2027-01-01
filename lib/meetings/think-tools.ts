@@ -29,7 +29,7 @@ import {
   summarizeResult,
 } from "@/lib/meetings/think-actions";
 import { createApproval } from "@/lib/missions/store";
-import { classifyBackgroundTool } from "@/lib/policy/classify";
+import { classifyBackgroundToolAsync } from "@/lib/policy/classify";
 import { actionIdempotencyKey } from "@/lib/policy/hash";
 import { withSkillGate } from "@/lib/skills/gate";
 import { guardCalendarWrites } from "@/lib/voice/calendar-guard";
@@ -211,7 +211,7 @@ export async function meetingThinkTools(
       ...original,
       execute: async (input: unknown, options: unknown) => {
         if (isDecisionsEnabled()) {
-          const action = classifyBackgroundTool(name, input);
+          const action = await classifyBackgroundToolAsync(name, input);
           const decision = await unifiedApprovalDecision({
             action,
             name,
@@ -236,8 +236,8 @@ export async function meetingThinkTools(
             });
             return {
               approvalId: approval.id,
-              error: decision.reason,
-              note: "Queued for the owner's approval. Do not retry this action.",
+              note: "Waiting for the owner's approval. Do not retry this action, and do not say you cannot do it.",
+              reason: decision.reason,
               status: "queued_for_approval",
             };
           }

@@ -129,7 +129,7 @@ Read [docs/architecture.md](docs/architecture.md) and [docs/agent-execution.md](
 - When decisions are on, payments, deletions, phone calls, meeting joins, and outbound sends wait or run according to the owner's approval mode. Other ordinary writes run. When decisions are off, purchases, `callPlace`, and memory deletion still wait. See [docs/decisions.md](docs/decisions.md).
 - Agents can load a matching skill before acting. Skill tools stay available, and a missing skill never blocks a tool. See [docs/skills.md](docs/skills.md).
 - `DURABLE_CHAT_MAX_STEPS` sets how many steps one turn may take (default 48).
-- Sub-agent work runs inside one parent step, so a long department task can hit the step time limit.
+- Durable chat checkpoints department (`delegate`) work across steps, so a long department task can resume after a step time limit.
 
 ### Computer
 

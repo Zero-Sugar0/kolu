@@ -18,6 +18,8 @@ Participant emails require Recall's participant-email feature flag. Ask Recall s
 
 Recall's own guidance is to listen for status webhooks rather than poll the bot. We follow that. The Meetings page refreshes every 3 seconds while a meeting is active.
 
+A meeting agent can use every app the owner assigned on the edit agent page. The live tools are Composio search, schema, and multi-execute, limited to those apps. Reads run automatically. Sends and bookings follow the owner's approval mode. A queued action is waiting for the owner's approval. A meeting with no agent gets no app tools. See [review-gaps.md](review-gaps.md).
+
 When a meeting ends, hours past the plan are reported to Polar as `yed.meeting_minutes`. The meeting id is stored on `BillingCharge` and sent as Polar `external_id`, so a worker retry can finish a partial charge without billing twice. If the included-hours split cannot be read, the worker fails instead of reporting 0 overage.
 
 ## Dashboard setup (required)

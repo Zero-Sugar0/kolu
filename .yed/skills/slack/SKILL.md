@@ -76,3 +76,4 @@ Load the `composio-apps` skill for the discovery workflow: search, schema, then 
 
 - `references/scenarios.md`: short examples the agent can copy, with steps by intent.
 - `references/handoffs.md`: when to use this app versus yed's tools, plus the approval pointer.
+- `references/actions.md`: confirmed Slack action slugs, with ask-first markers on posts, invites, and deletes.

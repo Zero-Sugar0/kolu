@@ -980,6 +980,46 @@ export const workflowToolCall = pgTable("WorkflowToolCall", {
   updatedAt: timestamp("updatedAt").notNull().defaultNow(),
 });
 
+// Checkpoint for one delegated department run. Each workflow step advances
+// the run by a small number of model/tool steps and stores the messages so a
+// later step can resume without repeating finished external actions.
+export const departmentRun = pgTable(
+  "DepartmentRun",
+  {
+    agent: varchar("agent", { length: 80 }).notNull(),
+    chatId: uuid("chatId"),
+    createdAt: timestamp("createdAt", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    id: uuid("id").primaryKey().notNull().defaultRandom(),
+    messages: jsonb("messages").$type<unknown[]>().notNull().default([]),
+    status: varchar("status", {
+      enum: ["running", "done", "failed"],
+      length: 16,
+    })
+      .notNull()
+      .default("running"),
+    stepsDone: integer("stepsDone").notNull().default(0),
+    summary: text("summary"),
+    task: text("task").notNull(),
+    toolCallId: text("toolCallId").notNull(),
+    updatedAt: timestamp("updatedAt", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    userId: uuid("userId")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+  },
+  (table) => [
+    uniqueIndex("DepartmentRun_userId_toolCallId_idx").on(
+      table.userId,
+      table.toolCallId
+    ),
+    index("DepartmentRun_chatId_idx").on(table.chatId),
+  ]
+);
+export type DepartmentRun = InferSelectModel<typeof departmentRun>;
+
 export const channelConnection = pgTable(
   "ChannelConnection",
   {
@@ -2027,6 +2067,9 @@ export const contact = pgTable(
     createdAt: timestamp("createdAt", { withTimezone: true })
       .notNull()
       .defaultNow(),
+    // Set when the person asks not to be contacted. Follow-ups, chasers,
+    // and outreach skip a contact with this flag.
+    doNotContact: boolean("doNotContact").notNull().default(false),
     id: uuid("id").primaryKey().notNull().defaultRandom(),
     leadId: uuid("leadId").references(() => autopilotLead.id, {
       onDelete: "set null",
@@ -2050,7 +2093,9 @@ export const contact = pgTable(
     userId: uuid("userId")
       .notNull()
       .references(() => user.id, { onDelete: "cascade" }),
-    verified: boolean("verified").notNull().default(true),
+    // New contacts start unverified. Trusted sources set this when the
+    // address is saved. Existing rows keep the value they already have.
+    verified: boolean("verified").notNull().default(false),
     verifiedAt: timestamp("verifiedAt", { withTimezone: true }),
   },
   (table) => [

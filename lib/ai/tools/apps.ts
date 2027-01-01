@@ -6,6 +6,7 @@ import { type Tool, type ToolSet, tool } from "ai";
 import { z } from "zod";
 import { getConnectedToolkitSlugs } from "@/lib/apps";
 import { MULTI_ACCOUNT_SESSION } from "@/lib/apps-accounts";
+import { matchConnectedToolkitSlugs } from "@/lib/apps-slug";
 import { COMPOSIO_TOOL_CALLS_PER_MONTH } from "@/lib/billing/allowances";
 import { entitledPlanFor } from "@/lib/billing/subscriptions";
 import { APPS_SESSION_FAILURE, appErrorResult } from "@/lib/composio/errors";
@@ -85,7 +86,7 @@ export async function getAppsAgentTools(
     let session: Awaited<ReturnType<typeof composio.create>>;
     if (appSlugs) {
       const connected = await getConnectedToolkitSlugs(userId);
-      const toolkits = appSlugs.filter((slug) => connected.has(slug));
+      const toolkits = matchConnectedToolkitSlugs(appSlugs, connected);
       if (toolkits.length === 0) {
         return {};
       }
