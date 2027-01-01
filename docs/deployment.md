@@ -73,7 +73,7 @@ Operator steps: [channel-integrations.md](channel-integrations.md), [whatsapp.md
 
 ## Preview notes
 
-Polar sandbox webhooks cannot reach a preview that has Vercel Deployment Protection enabled. QStash and Composio need a public HTTPS URL.
+`vercel.json` deploys `main` only. Other branches do not get a Vercel preview from this project. Preview deploys, when they exist, do not register or rewrite QStash schedules. Polar sandbox webhooks cannot reach a preview that has Vercel Deployment Protection enabled. QStash and Composio need a public HTTPS URL.
 
 ## Health
 

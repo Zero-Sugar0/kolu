@@ -1,6 +1,7 @@
 import "server-only";
 import { getUserTimeZone } from "@/lib/business/store";
 import type { VoiceCall } from "@/lib/db/schema";
+import { withRoutedSkill } from "@/lib/decisions/skill-router";
 import { loadCallFollowupContext } from "@/lib/followups/contact-context";
 import { finalizeInteraction } from "@/lib/followups/finalize";
 import {
@@ -71,14 +72,17 @@ async function withTools(
     call,
     typeof provider === "string" ? provider : ""
   );
+  const prompt = functions.length
+    ? `${config.think.prompt}\n\n${TOOLS_GUIDE}`
+    : config.think.prompt;
   return {
     ...config,
     functions,
     think: {
       ...config.think,
-      prompt: functions.length
-        ? `${config.think.prompt}\n\n${TOOLS_GUIDE}`
-        : config.think.prompt,
+      prompt: await withRoutedSkill(prompt, prompt.slice(0, 1500), {
+        userId: call.userId,
+      }),
     },
   };
 }

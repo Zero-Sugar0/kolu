@@ -1,6 +1,8 @@
 // Task text Jev sees when deciding whether an action matches the request.
 // Pure helpers stay separate from the database lookup.
 
+import { prepareDecisionState } from "@/lib/decisions/context";
+
 export function latestUserRequestFromMessages(
   messages: { parts?: unknown; role?: string }[]
 ): string | null {
@@ -24,7 +26,7 @@ export function latestUserRequestFromMessages(
       .join(" ")
       .trim();
     if (text.length > 0) {
-      return text.slice(0, 4000);
+      return prepareDecisionState(text, 4000).state;
     }
   }
   return null;
@@ -36,7 +38,7 @@ export async function resolveUserRequest(input: {
 }): Promise<string | null> {
   const given = input.userRequest?.trim();
   if (given) {
-    return given.slice(0, 4000);
+    return prepareDecisionState(given, 4000).state;
   }
   if (!input.chatId) {
     return null;

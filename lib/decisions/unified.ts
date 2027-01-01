@@ -23,6 +23,10 @@ export async function unifiedApprovalDecision(input: {
   userId: string;
   userRequest?: string | null;
 }): Promise<{ allow: boolean; reason: string }> {
+  if (input.name === "forgetMemory" || input.name === "deleteMemoryFile") {
+    return { allow: false, reason: "Memory deletion always asks the owner." };
+  }
+
   const action =
     (input.action as MissionAction | undefined) ??
     classifyBackgroundTool(input.name, input.payload);

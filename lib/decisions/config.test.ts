@@ -48,7 +48,7 @@ describe("decisions config", () => {
     assert.equal(isDecisionsShadowMode(), false);
   });
 
-  it("defaults the model to Jev 1.16 LTS and the timeout to 600ms", () => {
+  it("defaults the model to Jev 1.16 LTS and the timeout to 1500ms", () => {
     assert.equal(decisionModelId(), DEFAULT_DECISION_MODEL);
     assert.equal(decisionModelId(), "typesafe-ai/jev-1.16.0");
     assert.equal(decisionTimeoutMs(), DEFAULT_DECISION_TIMEOUT_MS);

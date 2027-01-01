@@ -64,7 +64,7 @@ The recurring jobs below are suggestions. Set each one up as a recipe, timer or 
 
 - Unpaid balances: a reminder drafted for approval, with the amount from the ledger. Never invent a balance.
 - Supplier invoices go to the owner for approval.
-- Payments and refunds always ask first.
+- Payments and refunds follow the owner's approval mode.
 
 ## Team and locations
 

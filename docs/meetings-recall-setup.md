@@ -2,6 +2,8 @@
 
 This page explains how a meeting bot's status, transcript, chat, and participant events reach the Meetings page, and what must be configured in the Recall.ai dashboard for both to work.
 
+Participant emails require Recall's participant-email feature flag. Ask Recall support (`support@recall.ai`) to enable it. Emails appear only for bots scheduled through Calendar V1/V2, including a bot sent to a matching calendar event when the owner pastes a meeting link. Ad-hoc Create Bot bots never receive emails. The `email` field is usually absent on `participant_events.join` and appears on `participant_events.update` after Recall matches the invite. Meeting joins and outbound sends from a meeting follow the owner's approval mode. When a recap or follow-up is likely, Yed asks once, at a natural pause, where each participant wants the materials sent. A spoken address is read back and saved only after the participant confirms it. A written address in the meeting chat is saved only when the message shows it is the speaker's own address. A declined request stays on that meeting and is left for the owner to confirm later. If a matching calendar event already has a bot, the pasted-link join reuses that meeting and bot.
+
 ## How data flows
 
 | What | How it arrives | Where we handle it |

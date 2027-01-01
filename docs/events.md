@@ -7,7 +7,7 @@ Composio triggers become durable agent runs. The owner connects an app, Yed subs
 1. Composio posts to `app/api/webhooks/composio`. If matching a mail reply to a contact fails, the webhook returns 500 so Composio retries. The event insert stays idempotent.
 2. [`lib/agent-events/service.ts`](../lib/agent-events/service.ts) stores the event and publishes a QStash job.
 3. `POST /api/agent/event` claims the row. A live `processing` row is not requeued until the two-hour claim window has passed. If a duplicate delivery finds the durable run still alive, the claim attempt is undone.
-4. [`triageEvent`](../lib/decisions/event-triage.ts) may halt a high-confidence ignore, spam, FYI, or injection event. See [decisions.md](decisions.md).
+4. [`triageEvent`](../lib/decisions/event-triage.ts) may halt a high-confidence ignore, spam, FYI, low-value, or injection event. An urgent event is never skipped as FYI. See [decisions.md](decisions.md).
 5. Otherwise the route reserves a monthly automation unit and starts `durableEventTurn`.
 6. The turn uses the unattended model, the tool pool, and `findTools`. It stops on the step cap or a stall. Unfinished work can hand off to a mission.
 7. Matching recipes can also start from the same trigger (`dispatchTriggerRecipes`).

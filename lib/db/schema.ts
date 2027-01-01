@@ -725,8 +725,12 @@ export type MeetingAgent = InferSelectModel<typeof meetingAgent>;
 // Who is in the meeting, from Recall's participant events. The bot itself is
 // never listed.
 export type MeetingParticipant = {
+  email?: string | null;
+  emailDeclined?: boolean;
   id: number;
   name: string;
+  pendingSpokenEmail?: string | null;
+  preferredEmail?: string | null;
   present: boolean;
   screenshareOn?: boolean;
   speaking?: boolean;
@@ -2008,6 +2012,9 @@ export const CONTACT_SOURCES = [
   "calendar_attendee",
   "owner_confirmed",
   "existing_lead",
+  "recall_email",
+  "name_mapping",
+  "participant_stated",
 ] as const;
 export type ContactSource = (typeof CONTACT_SOURCES)[number];
 
@@ -2031,6 +2038,9 @@ export const contact = pgTable(
         "calendar_attendee",
         "owner_confirmed",
         "existing_lead",
+        "recall_email",
+        "name_mapping",
+        "participant_stated",
       ],
       length: 32,
     }).notNull(),
@@ -2117,6 +2127,36 @@ export const contactInteraction = pgTable(
     ),
   ]
 );
+
+// Owner-confirmed meeting display name to email. Reused on later meetings.
+export const participantNameMap = pgTable(
+  "ParticipantNameMap",
+  {
+    createdAt: timestamp("createdAt", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    declined: boolean("declined").notNull().default(false),
+    email: varchar("email", { length: 320 }),
+    id: uuid("id").primaryKey().notNull().defaultRandom(),
+    nameKey: varchar("nameKey", { length: 200 }).notNull(),
+    source: varchar("source", { length: 32 })
+      .notNull()
+      .default("owner_confirmed"),
+    updatedAt: timestamp("updatedAt", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    userId: uuid("userId")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+  },
+  (table) => [
+    uniqueIndex("ParticipantNameMap_user_name_idx").on(
+      table.userId,
+      table.nameKey
+    ),
+  ]
+);
+export type ParticipantNameMap = InferSelectModel<typeof participantNameMap>;
 
 // One row per item the agent has reviewed for the owner, keyed by what the item was
 // and its state (for example "task:<id>:overdue"). A check-in skips anything

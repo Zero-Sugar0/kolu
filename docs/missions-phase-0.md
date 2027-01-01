@@ -65,7 +65,7 @@ the workflow route (`outputFileTracingIncludes` in `next.config.ts`).
 
 Each cycle calls the owner's selected model with the goal, the operating guide, the
 owner's memory files, and the last 15 timeline events. A cycle may take up to 60 model
-steps and 10 minutes. A cycle that runs out is recorded, and the next cycle carries on. It can call the owner's connected app tools (Composio).
+steps and 240 seconds. A cycle that runs out is recorded, and the next cycle carries on. It can call the owner's connected app tools (Composio).
 Every call goes through a gate:
 
 | Tool name pattern | Action class | Behaviour |
@@ -139,7 +139,7 @@ Quiet hours are checked in the owner's time zone. A window can cross midnight
 |---|---|---|
 | auto | research, draft, book_meeting, commit_terms, knowledge_update | Done and logged, unless the injection guard holds them |
 | approval mode | send_outreach, send_followup, pay, delete, place_call, join_meeting | Follow the owner's mode when decisions are on |
-| confirm | pay, delete, place_call, join_meeting | When decisions are on, follows the owner's approval mode (`approve_for_me` still asks for critical actions). When decisions are off, always waits |
+| confirm | pay, delete, place_call, join_meeting | When decisions are on, follows the owner's approval mode (`approve_for_me` still asks for critical actions). When decisions are off, always waits. Memory deletion always asks, including in `auto`. |
 
 ## Migrations
 
@@ -149,7 +149,7 @@ migrations continue the chain. See [database.md](database.md).
 
 ## Not done yet
 
-- Contacts and deals are not stored by Yed. They live in the owner's CRM, Google Sheets or Notion, through Composio.
+- Customer CRM records live in the owner's connected CRM, Google Sheets, or Notion. Yed also stores follow-up `Contact` rows created from meetings and calls.
 - Failed runs: when a step fails after its retries, the failure callback marks the mission `failed`, records the error, and notifies the owner. Planning cycles retry once, since each one is slow and costly. A retry reuses the action log, recovers queued approvals, and does not charge the same cycle twice.
 
 ## Quick test (run in chat)

@@ -11,6 +11,7 @@ import {
 } from "@/lib/decisions/thresholds";
 import type { ChoiceQuestion, DecisionContext } from "@/lib/decisions/types";
 import { allSkills, findSkill, skillBody } from "@/lib/skills/catalog";
+import { categoryForSkill, skillCategoryInfo } from "@/lib/skills/categories";
 
 export type RoutableSkill = {
   always?: boolean;
@@ -23,9 +24,11 @@ export type SkillRouteResult = {
   skillName: string;
 } | null;
 
+const SKILL_TASK_CHARS = 4000;
+const SKILL_DESCRIPTION_CHARS = 180;
+
 export function skillCategory(name: string): string {
-  const letter = name.trim().charAt(0).toLowerCase();
-  return /[a-z]/.test(letter) ? letter : "other";
+  return categoryForSkill(name);
 }
 
 export function groupSkillsByCategory(
@@ -63,6 +66,10 @@ export function partitionSkillsForChoice(
   return parts;
 }
 
+function shortDescription(value: string): string {
+  return value.replaceAll('"', "").slice(0, SKILL_DESCRIPTION_CHARS);
+}
+
 function choiceQuestion(
   name: string,
   instructions: string,
@@ -70,7 +77,7 @@ function choiceQuestion(
 ): ChoiceQuestion {
   return {
     choices: skills.map((skill) => ({
-      description: skill.description.slice(0, 180),
+      description: shortDescription(skill.description),
       value: skill.name,
     })),
     instructions,
@@ -79,35 +86,58 @@ function choiceQuestion(
   };
 }
 
+function routingState(task: string): string {
+  return task.slice(0, SKILL_TASK_CHARS);
+}
+
+type SkillChoice =
+  | { kind: "none" }
+  | { kind: "picked"; confidence: number; name: string }
+  | { kind: "unavailable" };
+
 async function chooseSkill(
   task: string,
   skills: RoutableSkill[],
   questionName: string
-): Promise<{ confidence: number; name: string } | null> {
+): Promise<SkillChoice> {
   if (skills.length === 0) {
-    return null;
+    return { kind: "none" };
   }
   const result = await decide({
     questions: [
       choiceQuestion(
         questionName,
-        "Which skill best matches this task? Pick none if no skill fits.",
+        "Which skill best matches this task? Pick none if no skill fits. Use only the skill name and short description.",
         [
           ...skills,
           { description: "No skill matches this task.", name: "none" },
         ]
       ),
     ],
-    state: task.slice(0, 4000),
+    state: routingState(task),
   });
   if (!result.ok) {
-    return null;
+    return { kind: "unavailable" };
   }
   const answer = result.answers[questionName];
-  if (answer?.type !== "choice" || answer.choice === "none") {
+  if (answer?.type !== "choice") {
+    return { kind: "unavailable" };
+  }
+  if (answer.choice === "none") {
+    return { kind: "none" };
+  }
+  return { confidence: answer.confidence, kind: "picked", name: answer.choice };
+}
+
+function keywordFallback(
+  task: string,
+  skills: RoutableSkill[]
+): SkillRouteResult {
+  if (isDecisionsShadowMode()) {
     return null;
   }
-  return { confidence: answer.confidence, name: answer.choice };
+  const fallback = keywordSkillMatch(task, skills);
+  return fallback ? { confidence: SKILL_ROUTE_MIN, skillName: fallback } : null;
 }
 
 const SKILL_STOP_WORDS = new Set([
@@ -149,6 +179,19 @@ export function keywordSkillMatch(
   return best.name;
 }
 
+function categoryChoiceValue(partKey: string): string {
+  return partKey;
+}
+
+function categoryDescription(partKey: string): string {
+  const base = partKey.replace(/-\d+$/, "");
+  const info = skillCategoryInfo(base);
+  if (base === partKey) {
+    return info.description;
+  }
+  return `${info.description} Group ${partKey.slice(base.length + 1)}.`;
+}
+
 export async function routeSkill(
   task: string,
   context: DecisionContext = {},
@@ -168,30 +211,30 @@ export async function routeSkill(
   }
 
   try {
-    let picked: { confidence: number; name: string } | null = null;
+    let picked: SkillChoice = { kind: "none" };
+    const groups = partitionSkillsForChoice(skills);
+    const useCategories =
+      groups.size > 1 || skills.length + 1 > MAX_CHOICE_OPTIONS;
 
-    if (skills.length + 1 <= MAX_CHOICE_OPTIONS) {
-      picked = await chooseSkill(trimmed, skills, "skill");
-    } else {
-      const groups = partitionSkillsForChoice(skills);
+    if (useCategories) {
       const categories = [...groups.keys()].sort();
       const categoryPick = await decide({
         questions: [
           {
             choices: [
               ...categories.map((category) => ({
-                description: `Skills whose names start with ${category}.`,
-                value: category,
+                description: categoryDescription(category),
+                value: categoryChoiceValue(category),
               })),
               { description: "No skill matches this task.", value: "none" },
             ],
             instructions:
-              "Which skill category best matches this task? Pick none if none fit.",
+              "Which business category best matches this task? Pick none if none fit. Use only the category name and description.",
             name: "category",
             type: "choice",
           },
         ],
-        state: trimmed.slice(0, 4000),
+        state: routingState(trimmed),
       });
       if (!categoryPick.ok) {
         logDecision({
@@ -202,42 +245,62 @@ export async function routeSkill(
           modelId: decisionModelId(),
           outcome: "fail_open",
         });
-        return null;
+        return keywordFallback(trimmed, skills);
       }
       const categoryAnswer = categoryPick.answers.category;
+      if (categoryAnswer?.type !== "choice") {
+        return keywordFallback(trimmed, skills);
+      }
       if (
-        categoryAnswer?.type !== "choice" ||
-        categoryAnswer.choice === "none"
+        categoryAnswer.choice === "none" &&
+        categoryAnswer.confidence >= SKILL_ROUTE_MIN
+      ) {
+        return null;
+      }
+      if (
+        categoryAnswer.choice === "none" ||
+        categoryAnswer.confidence < SKILL_ROUTE_MIN
       ) {
         return null;
       }
       const grouped = groups.get(categoryAnswer.choice) ?? [];
       picked = await chooseSkill(trimmed, grouped, "skill");
+    } else {
+      picked = await chooseSkill(trimmed, skills, "skill");
+    }
+
+    if (picked.kind === "unavailable") {
+      logDecision({
+        ...context,
+        kind: "skill_route",
+        metadata: { error: "unavailable" },
+        modelId: decisionModelId(),
+        outcome: "fail_open",
+      });
+      return keywordFallback(trimmed, skills);
     }
 
     logDecision({
       ...context,
-      confidence: picked?.confidence ?? null,
+      confidence: picked.kind === "picked" ? picked.confidence : null,
       kind: "skill_route",
-      metadata: { skillName: picked?.name ?? null },
+      metadata: {
+        skillName: picked.kind === "picked" ? picked.name : null,
+      },
       modelId: decisionModelId(),
-      outcome: picked ? "matched" : "none",
+      outcome: picked.kind === "picked" ? "matched" : "none",
     });
 
     if (
-      !picked ||
+      picked.kind !== "picked" ||
       picked.confidence < SKILL_ROUTE_MIN ||
       isDecisionsShadowMode()
     ) {
-      const fallback = keywordSkillMatch(trimmed, skills);
-      if (fallback && !isDecisionsShadowMode()) {
-        return { confidence: SKILL_ROUTE_MIN, skillName: fallback };
-      }
       return null;
     }
     return { confidence: picked.confidence, skillName: picked.name };
   } catch {
-    return null;
+    return keywordFallback(trimmed, skills);
   }
 }
 

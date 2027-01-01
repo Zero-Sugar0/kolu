@@ -14,6 +14,7 @@ import {
   user,
   voiceCall,
 } from "@/lib/db/schema";
+import { matchParticipantToAttendee } from "@/lib/decisions/contact-match";
 import { loadMeetingCalendarAttendees } from "@/lib/followups/calendar-attendees";
 import {
   callCounterpartyNumber,
@@ -21,6 +22,7 @@ import {
   normalizeEmail,
   phonesFromLeadProfile,
 } from "@/lib/followups/contact-rules";
+import { lookupNameRecord, saveNameEmail } from "@/lib/followups/name-map";
 import type { FollowupSource } from "@/lib/followups/rules";
 import { followupKey } from "@/lib/followups/rules";
 
@@ -488,6 +490,13 @@ export async function confirmOwnerContact(input: {
     followupKey: input.followupKey,
     userId: input.userId,
   });
+  if (address.addressKind === "email" && input.name?.trim()) {
+    await saveNameEmail({
+      email: address.addressKey,
+      name: input.name,
+      userId: input.userId,
+    });
+  }
   return saved;
 }
 
@@ -554,40 +563,92 @@ export async function resolveInteractionContacts(
     meetingId: source.id,
     userId,
   });
-  for (const attendee of attendees) {
-    if (ownerEmail && attendee.email === ownerEmail) {
-      continue;
+  const attended = (row?.participants ?? []).filter(
+    (person) => person.name.trim() && person.name.trim() !== "Participant"
+  );
+
+  const remember = async (
+    email: string,
+    name: string | null,
+    contactSource: ContactSource
+  ) => {
+    if (ownerEmail && email === ownerEmail) {
+      return;
     }
-    // biome-ignore lint/performance/noAwaitInLoops: each attendee is resolved and saved in turn
-    const lead = await leadForEmail(userId, attendee.email);
+    const lead = await leadForEmail(userId, email);
     contacts.push(
       await upsertContact({
         addressKind: "email",
-        addressValue: attendee.email,
+        addressValue: email,
         company: lead?.company ?? null,
         followupKey: key,
         leadId: lead?.id ?? null,
-        name: attendee.name ?? lead?.name ?? null,
-        source: lead ? "existing_lead" : "calendar_attendee",
+        name: name ?? lead?.name ?? null,
+        source: lead ? "existing_lead" : contactSource,
         userId,
       })
     );
+  };
+
+  if (attended.length === 0) {
+    for (const attendee of attendees) {
+      const label = attendee.name?.trim() || attendee.email;
+      if (ownerEmail && attendee.email === ownerEmail) {
+        continue;
+      }
+      unresolved.push(label);
+    }
+    return { contacts, unresolved };
   }
 
-  for (const person of row?.participants ?? []) {
+  const usedEmails = new Set<string>();
+  for (const person of attended) {
     const name = person.name.trim();
-    if (!name) {
+    if (person.emailDeclined) {
+      unresolved.push(name);
       continue;
     }
-    const matched = contacts.some(
-      (item) =>
-        item.name &&
-        item.name.trim().toLowerCase() === name.toLowerCase() &&
-        item.emails.length > 0
-    );
-    if (!matched) {
-      unresolved.push(name);
+    const stated = normalizeEmail(person.preferredEmail);
+    if (stated) {
+      // biome-ignore lint/performance/noAwaitInLoops: each participant is resolved in turn
+      await remember(stated, name, "participant_stated");
+      usedEmails.add(stated);
+      continue;
     }
+    const mapped = await lookupNameRecord(userId, name);
+    if (mapped?.email && mapped.source === "participant_stated") {
+      await remember(mapped.email, name, "participant_stated");
+      usedEmails.add(mapped.email);
+      continue;
+    }
+    if (mapped?.email && mapped.source === "owner_confirmed") {
+      await remember(mapped.email, name, "name_mapping");
+      usedEmails.add(mapped.email);
+      continue;
+    }
+    const exact = attendees.find(
+      (attendee) =>
+        attendee.name &&
+        attendee.name.trim().toLowerCase() === name.toLowerCase() &&
+        !usedEmails.has(attendee.email)
+    );
+    if (exact) {
+      await remember(exact.email, name, "calendar_attendee");
+      usedEmails.add(exact.email);
+      continue;
+    }
+    const available = attendees.filter(
+      (attendee) => !usedEmails.has(attendee.email)
+    );
+    const guessed = await matchParticipantToAttendee({
+      attendees: available,
+      participantName: name,
+      userId,
+    });
+    if (guessed) {
+      usedEmails.add(guessed);
+    }
+    unresolved.push(name);
   }
 
   return { contacts, unresolved };
