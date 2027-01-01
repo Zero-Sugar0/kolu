@@ -17,6 +17,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { MessageResponse } from "@/components/ai-elements/message";
 import { AppPageShell } from "@/components/app/app-page-shell";
+import { AppLogo, useAppLogos } from "@/components/chat/app-logos";
 import { SidebarToggle } from "@/components/chat/sidebar-toggle";
 import { toast } from "@/components/chat/toast";
 import { Button } from "@/components/ui/button";
@@ -41,6 +42,12 @@ import {
 import { PlansList, type PlanView } from "@/components/workbook/plans-list";
 import { TasksBoard, type TaskView } from "@/components/workbook/task-board";
 import type { AutopilotStatus } from "@/lib/autopilot/status";
+import { toolkitForToolSlug } from "@/lib/composio/tool-calls";
+import {
+  appLabelFromTrigger,
+  toolkitCandidates,
+  triggerDisplayLabel,
+} from "@/lib/events/card-rules";
 import type { FollowupsTabData } from "@/lib/followups/query";
 import { pageOf } from "@/lib/pagination";
 import { cn } from "@/lib/utils";
@@ -86,8 +93,6 @@ const TABS: { id: WorkbookTab; label: string; icon: typeof ListChecksIcon }[] =
     { icon: WorkflowIcon, id: "followups", label: "Follow-ups" },
     { icon: RocketIcon, id: "autopilot", label: "Autopilot" },
   ];
-
-const ACTIVITY_PAGE_SIZE = 7;
 
 function formatDate(value: string) {
   return new Date(value).toLocaleString(undefined, {
@@ -400,6 +405,14 @@ function WorkbookSearch({
   );
 }
 
+function activityToolkitSlug(triggerSlug: string): string {
+  return (
+    toolkitForToolSlug(triggerSlug)?.slug ??
+    toolkitCandidates(triggerSlug).at(-1) ??
+    ""
+  );
+}
+
 function ActivityList({
   activity,
   query = "",
@@ -408,15 +421,8 @@ function ActivityList({
   query?: string;
 }) {
   const router = useRouter();
-  const [page, setPage] = useState(0);
-  const pageCount = Math.ceil(activity.length / ACTIVITY_PAGE_SIZE);
-  const goToPreviousPage = useCallback(
-    () => setPage((p) => Math.max(Math.min(p, pageCount - 1) - 1, 0)),
-    [pageCount]
-  );
-  const goToNextPage = useCallback(
-    () => setPage((p) => Math.min(p, pageCount - 1) + 1),
-    [pageCount]
+  const logos = useAppLogos(
+    activity.map((event) => activityToolkitSlug(event.triggerSlug))
   );
   if (activity.length === 0) {
     return (
@@ -429,30 +435,32 @@ function ActivityList({
       />
     );
   }
-  const currentPage = Math.min(page, pageCount - 1);
-  const visible = activity.slice(
-    currentPage * ACTIVITY_PAGE_SIZE,
-    (currentPage + 1) * ACTIVITY_PAGE_SIZE
-  );
   return (
-    <>
-      <div className="flex flex-col gap-2">
-        {visible.map((event) => (
+    <div className="flex flex-col gap-2">
+      {activity.map((event) => {
+        const toolkit = activityToolkitSlug(event.triggerSlug);
+        return (
           <div
             className="flex min-w-0 flex-col gap-2 rounded-lg border border-border/70 bg-card p-2.5 sm:flex-row sm:items-start sm:justify-between sm:p-3"
             key={event.id}
           >
-            <div className="min-w-0 flex-1">
-              <p className="break-words text-sm font-medium">
-                {event.triggerSlug}
-              </p>
-              <p className="break-words text-xs text-muted-foreground">
-                {formatDate(event.createdAt)} · {event.status}
-                {event.error ? ` · ${event.error.slice(0, 120)}` : ""}
-              </p>
-              {event.result ? (
-                <Markdown className="mt-2">{event.result}</Markdown>
-              ) : null}
+            <div className="flex min-w-0 flex-1 items-start gap-2.5">
+              <AppLogo
+                label={appLabelFromTrigger(event.triggerSlug)}
+                logo={toolkit ? logos[toolkit] : undefined}
+              />
+              <div className="min-w-0 flex-1">
+                <p className="break-words text-sm font-medium">
+                  {triggerDisplayLabel(event.triggerSlug)}
+                </p>
+                <p className="break-words text-xs text-muted-foreground">
+                  {formatDate(event.createdAt)} · {event.status}
+                  {event.error ? ` · ${event.error.slice(0, 120)}` : ""}
+                </p>
+                {event.result ? (
+                  <Markdown className="mt-2">{event.result}</Markdown>
+                ) : null}
+              </div>
             </div>
             <div className="flex shrink-0 flex-col items-end gap-2">
               {event.chatId ? (
@@ -488,35 +496,9 @@ function ActivityList({
               ) : null}
             </div>
           </div>
-        ))}
-      </div>
-      {pageCount > 1 ? (
-        <nav
-          aria-label="Activity pages"
-          className="mt-4 flex items-center justify-between gap-3"
-        >
-          <Button
-            disabled={currentPage === 0}
-            onClick={goToPreviousPage}
-            size="sm"
-            variant="outline"
-          >
-            Previous
-          </Button>
-          <p className="text-xs text-muted-foreground">
-            Page {currentPage + 1} of {pageCount}
-          </p>
-          <Button
-            disabled={currentPage === pageCount - 1}
-            onClick={goToNextPage}
-            size="sm"
-            variant="outline"
-          >
-            Next
-          </Button>
-        </nav>
-      ) : null}
-    </>
+        );
+      })}
+    </div>
   );
 }
 
@@ -686,36 +668,21 @@ export function WorkbookView({
             <ActivityList activity={activity} query={query} />
           </>
         ) : null}
-        {pageCount > 1 ? (
-          <nav
-            aria-label="Workbook pages"
-            className="mt-4 flex items-center justify-between gap-3"
-          >
-            {page > 1 ? (
-              <Link
-                className="text-sm text-primary underline-offset-4 hover:underline"
-                href={`/workbook?tab=${activeTab}&page=${page - 1}${query ? `&q=${encodeURIComponent(query)}` : ""}`}
-              >
-                Previous
-              </Link>
-            ) : (
-              <span />
-            )}
-            <p className="text-xs text-muted-foreground">
-              Page {page} of {pageCount}
-            </p>
-            {page < pageCount ? (
-              <Link
-                className="text-sm text-primary underline-offset-4 hover:underline"
-                href={`/workbook?tab=${activeTab}&page=${page + 1}${query ? `&q=${encodeURIComponent(query)}` : ""}`}
-              >
-                Next
-              </Link>
-            ) : (
-              <span />
-            )}
-          </nav>
-        ) : null}
+        <ListPager
+          label={activeTab === "activity" ? "Activity" : "Workbook"}
+          onPage={(next) => {
+            const params = new URLSearchParams({
+              page: String(next),
+              tab: activeTab,
+            });
+            if (query) {
+              params.set("q", query);
+            }
+            router.push(`/workbook?${params.toString()}`);
+          }}
+          page={page}
+          pageCount={pageCount}
+        />
       </section>
     </AppPageShell>
   );

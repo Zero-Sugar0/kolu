@@ -24,6 +24,9 @@ Do not add new palette colors. Reuse the existing Tailwind hues already in the t
 - Route-level `loading.tsx` files and a non-blank Suspense fallback in the chat, calls, and operations shells.
 - Keyboard focus rings, unified overlay scrims, and `prefers-reduced-motion` fallbacks.
 - Chat greeting, suggestion chips, composer border, and sidebar logo polish.
+- Homepage pricing keeps the original single Starter card.
+- Workbook Activity and Settings Audit show app logos and readable action names, one shared pager, and Audit details as chat Markdown.
+- Workbook calendar reminders collapse by source, show the latest status, and page long lists.
 - One chat-credits card on Usage, with the duplicate chat bar removed from the allowance list.
 - Public theme toggle, mobile menu, tablet pricing and login layouts, Contact select, and proxy exclusions for static brand assets.
 
@@ -73,7 +76,7 @@ About 90% of each screen stays on neutral surfaces.
 
 | Width | Target |
 | --- | --- |
-| 390px | Public header uses a Sheet menu. Chat suggestions stack full width so labels are not clipped, and each chip shows its app logos once. Home hero shows one compact status pill. |
+| 390px | Public header uses a Sheet menu. Chat suggestions stay on one horizontal snap row with a right-edge fade. Chip labels stay whole and scroll into view, and each chip shows its app logos once. Home hero shows one compact status pill. |
 | 820px | Pricing uses two columns. Login shows the split showcase from `md`. |
 | 1024px | Pricing uses three columns. App shells keep `px-4` / `sm:px-6`. |
 | 1440px | Workspaces stay `max-w-5xl`; forms stay `max-w-3xl`. |

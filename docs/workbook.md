@@ -25,4 +25,6 @@ Knowledge proposals have no mission id. Missions and the dashboard send those it
 
 Past calendar events stay on their day and are labelled Past. They are not listed under Next up.
 
+The Calendar tab lists reminders once per source. Repeated follow-up nudges update that row instead of adding another. The reminders list and a long day list use the shared `ListPager`.
+
 The Memory tab shows memory files from the owner file manager, then business-memory facts. Fact edit and delete stay on this page.

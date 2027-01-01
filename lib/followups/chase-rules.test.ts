@@ -8,13 +8,17 @@ import {
   commitmentIsClosed,
   DEFAULT_FOLLOWUP_TIME_ZONE,
   escalationDelayDays,
+  followupCheckTitle,
   isBusinessHours,
   loopIsComplete,
   matchExternalContact,
   nextBusinessInstant,
-  ownerReminderSentInWindow,
-  ownerReminderWindow,
+  nextOwnerDaytimeInstant,
+  nextOwnerReminderAt,
+  ownerReminderSentRecently,
   ownerTimeZone,
+  readableFollowupLabel,
+  reminderSourceKey,
 } from "@/lib/followups/chase-rules";
 
 describe("chase rules", () => {
@@ -79,7 +83,7 @@ describe("chase rules", () => {
     );
   });
 
-  it("keeps chained and deferred timer keys distinct", () => {
+  it("reuses one timer key for later hops and deferrals", () => {
     const fireAt = new Date("2026-12-29T08:00:00.000Z");
     const first = chaseTimerIdempotencyKey({
       commitmentKey: "meeting:abc:0",
@@ -110,9 +114,9 @@ describe("chase rules", () => {
       stage: "on_due",
       targetAt: fireAt,
     });
-    assert.notEqual(first, secondHop);
+    assert.equal(first, secondHop);
     assert.notEqual(first, onDue);
-    assert.notEqual(onDue, deferred);
+    assert.equal(onDue, deferred);
   });
 
   it("links a single contact only for a generic external assignee", () => {
@@ -148,17 +152,56 @@ describe("chase rules", () => {
     assert.equal(escalationDelayDays("relaxed"), 5);
   });
 
-  it("treats owner reminders in the same UTC hour as already sent", () => {
+  it("keeps owner reminders at least four hours apart", () => {
     const now = new Date("2026-12-31T10:15:00.000Z");
-    assert.equal(ownerReminderWindow(now), "2026-12-31T10");
-    assert.equal(ownerReminderSentInWindow(null, now), false);
+    assert.equal(ownerReminderSentRecently(null, now), false);
     assert.equal(
-      ownerReminderSentInWindow(new Date("2026-12-31T10:01:00.000Z"), now),
+      ownerReminderSentRecently(new Date("2026-12-31T08:00:00.000Z"), now),
       true
     );
     assert.equal(
-      ownerReminderSentInWindow(new Date("2026-12-31T09:59:00.000Z"), now),
+      ownerReminderSentRecently(new Date("2026-12-31T06:15:00.000Z"), now),
       false
+    );
+  });
+
+  it("defers a night owner reminder to 8 AM in Accra", () => {
+    const night = new Date("2026-12-31T21:10:00.000Z");
+    const next = nextOwnerDaytimeInstant(night, "Africa/Accra");
+    assert.equal(next.toISOString(), "2027-01-01T08:00:00.000Z");
+    const later = nextOwnerReminderAt(
+      new Date("2026-12-31T18:00:00.000Z"),
+      new Date("2026-12-31T21:10:00.000Z"),
+      "Africa/Accra"
+    );
+    assert.equal(later.toISOString(), "2027-01-01T08:00:00.000Z");
+  });
+
+  it("groups old spent timer keys and writes a readable follow-up title", () => {
+    assert.equal(
+      reminderSourceKey({
+        idempotencyKey:
+          "call:abc:call:abc:0:on_due:hop:0:2026-12-31T08:00:00.000Z:spent:1",
+        payload: JSON.stringify({
+          commitmentKey: "call:abc:0",
+          followupKey: "call:abc",
+          stage: "on_due",
+        }),
+      }),
+      "call:abc:call:abc:0:on_due"
+    );
+    assert.equal(
+      followupCheckTitle({
+        contactName: "Ama",
+        followupKey: "call:30c34b2d-b400-0000-0000-000000000000",
+      }),
+      "Follow-up check: call with Ama"
+    );
+    assert.equal(
+      readableFollowupLabel(
+        "Follow-up check: call:30c34b2d-b400-0000-0000-000000000000"
+      ),
+      "Follow-up check: call"
     );
   });
 

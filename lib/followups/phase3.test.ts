@@ -234,11 +234,10 @@ describe("follow-through phase 3", { skip: !hasDatabase }, () => {
       .where(eq(agentTimer.userId, userId));
     const keys = timers.map((row) => row.idempotencyKey);
     assert.equal(
-      keys.some(
-        (key) =>
-          key?.includes(
-            chaseTimerKey(seeded.followupKey, seeded.commitment.key, "pre_due")
-          ) && key.includes(":hop:")
+      keys.some((key) =>
+        key?.includes(
+          chaseTimerKey(seeded.followupKey, seeded.commitment.key, "pre_due")
+        )
       ),
       true
     );
@@ -770,7 +769,7 @@ describe("follow-through phase 3", { skip: !hasDatabase }, () => {
     );
   });
 
-  it("keeps multi-hop, weekend, and deferred timer keys distinct", async () => {
+  it("reuses one timer row across hops, weekends, and deferrals", async () => {
     const meetingId = crypto.randomUUID();
     const dueAt = new Date("2027-01-20T10:00:00.000Z");
     const seeded = await seedFollowup({ dueAt, key: meetingId });
@@ -783,10 +782,10 @@ describe("follow-through phase 3", { skip: !hasDatabase }, () => {
       .select()
       .from(agentTimer)
       .where(eq(agentTimer.userId, userId));
-    const hop0 = firstHop.find((row) =>
-      row.idempotencyKey?.includes(
-        `${chaseTimerKey(seeded.followupKey, seeded.commitment.key, "on_due")}:hop:0:`
-      )
+    const hop0 = firstHop.find(
+      (row) =>
+        row.idempotencyKey ===
+        chaseTimerKey(seeded.followupKey, seeded.commitment.key, "on_due")
     );
     assert.ok(hop0);
     const chained = await runFollowupTimer(
@@ -798,14 +797,9 @@ describe("follow-through phase 3", { skip: !hasDatabase }, () => {
       .select()
       .from(agentTimer)
       .where(eq(agentTimer.userId, userId));
-    assert.equal(
-      afterChain.some((row) =>
-        row.idempotencyKey?.includes(
-          `${chaseTimerKey(seeded.followupKey, seeded.commitment.key, "on_due")}:hop:1:`
-        )
-      ),
-      true
-    );
+    const chainedRow = afterChain.find((row) => row.id === hop0.id);
+    assert.equal(chainedRow?.idempotencyKey, hop0.idempotencyKey);
+    assert.match(chainedRow?.payload ?? "", /"hop":1/);
 
     const weekendId = crypto.randomUUID();
     const weekend = await seedFollowup({
@@ -864,13 +858,15 @@ describe("follow-through phase 3", { skip: !hasDatabase }, () => {
       })
       .returning();
     const deferred = await runFollowupTimer(nightTimer, nightNow);
-    assert.match(deferred, /business hours/);
+    assert.match(deferred, /daytime hours/);
     const deferredTimers = await db
       .select()
       .from(agentTimer)
       .where(eq(agentTimer.userId, userId));
+    const reused = deferredTimers.find((row) => row.id === nightTimer.id);
+    assert.equal(reused?.status, "scheduled");
     assert.equal(
-      deferredTimers.some((row) => row.idempotencyKey?.includes(":deferred:")),
+      reused?.fireAt ? reused.fireAt.getTime() > nightNow.getTime() : false,
       true
     );
   });

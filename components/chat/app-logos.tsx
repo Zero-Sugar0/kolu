@@ -35,6 +35,40 @@ export function useAppLogos(slugs: string[]): Record<string, string> {
   return data ?? {};
 }
 
+// One app mark. An app with no logo shows its initial.
+export function AppLogo({
+  label,
+  logo,
+  size = 28,
+}: {
+  label: string;
+  logo?: string;
+  size?: number;
+}) {
+  const initial = label.trim().slice(0, 1).toUpperCase() || "A";
+  return (
+    <span
+      className="flex shrink-0 items-center justify-center overflow-hidden rounded-lg bg-muted/60 font-semibold text-foreground"
+      style={{ height: size, width: size }}
+    >
+      {logo ? (
+        <Image
+          alt={`${label} logo`}
+          className="size-full object-contain p-1"
+          height={size}
+          src={logo}
+          unoptimized
+          width={size}
+        />
+      ) : (
+        <span aria-hidden="true" className="text-[11px]">
+          {initial}
+        </span>
+      )}
+    </span>
+  );
+}
+
 // The apps as small overlapping marks. An app with no logo shows its initial.
 export function AppLogoRow({
   logos,

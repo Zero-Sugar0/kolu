@@ -101,20 +101,6 @@ async function recoverMissingChaseChecks(now: Date): Promise<number> {
         followupKey: row.followupKey,
         userId: row.userId,
       });
-      await db
-        .update(agentTimer)
-        .set({
-          idempotencyKey: sql`${agentTimer.idempotencyKey} || ':spent:' || ${agentTimer.id}::text`,
-          updatedAt: now,
-        })
-        .where(
-          and(
-            eq(agentTimer.userId, row.userId),
-            eq(agentTimer.kind, "followup"),
-            sql`${agentTimer.payload} LIKE ${`%${row.key}%`}`,
-            inArray(agentTimer.status, ["done", "failed", "cancelled"])
-          )
-        );
     }
   }
   let recovered = 0;

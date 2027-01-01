@@ -42,37 +42,50 @@ function PureSuggestedActions({ chatId, sendMessage }: SuggestedActionsProps) {
   );
 
   return (
-    <div
-      className="grid w-full grid-cols-1 gap-2 sm:grid-cols-2"
-      data-testid="suggested-actions"
-    >
-      {CHAT_SUGGESTIONS.map((item, index) => (
-        <motion.div
-          animate={{ opacity: 1, y: 0 }}
-          className="min-w-0"
-          exit={{ opacity: 0, y: reduceMotion ? 0 : 16 }}
-          initial={reduceMotion ? false : { opacity: 0, y: 16 }}
-          key={item.id}
-          transition={{
-            delay: reduceMotion ? 0 : 0.06 * index,
-            duration: reduceMotion ? 0 : 0.4,
-            ease: [0.22, 1, 0.36, 1],
-          }}
-        >
-          <button
-            className="flex h-9 w-full min-w-0 items-center gap-2 rounded-xl border border-border/50 bg-card/30 px-3 text-left text-[12px] transition-[background-color,border-color] duration-150 hover:bg-muted/50"
-            data-suggestion={item.id}
-            onClick={onSuggestionClick}
-            title={item.label}
-            type="button"
+    <div className="relative w-full">
+      <div
+        className="flex w-full snap-x snap-mandatory gap-2.5 overflow-x-auto pr-8 pb-1 sm:grid sm:snap-none sm:grid-cols-2 sm:overflow-visible sm:pr-0"
+        data-testid="suggested-actions"
+        style={{
+          msOverflowStyle: "none",
+          scrollbarWidth: "none",
+          WebkitOverflowScrolling: "touch",
+        }}
+      >
+        {CHAT_SUGGESTIONS.map((item, index) => (
+          <motion.div
+            animate={{ opacity: 1, y: 0 }}
+            className="w-max shrink-0 snap-start sm:w-auto sm:min-w-0 sm:shrink"
+            exit={{ opacity: 0, y: reduceMotion ? 0 : 16 }}
+            initial={reduceMotion ? false : { opacity: 0, y: 16 }}
+            key={item.id}
+            transition={{
+              delay: reduceMotion ? 0 : 0.06 * index,
+              duration: reduceMotion ? 0 : 0.4,
+              ease: [0.22, 1, 0.36, 1],
+            }}
           >
-            {item.apps.length > 0 ? (
-              <AppLogoRow logos={logos} slugs={item.apps} />
-            ) : null}
-            <span className="min-w-0 flex-1 truncate">{item.label}</span>
-          </button>
-        </motion.div>
-      ))}
+            <button
+              className="flex h-9 w-max items-center gap-2 rounded-xl border border-border/50 bg-card/30 px-3 text-left text-[12px] transition-[background-color,border-color] duration-150 hover:bg-muted/50 sm:w-full sm:min-w-0"
+              data-suggestion={item.id}
+              onClick={onSuggestionClick}
+              title={item.label}
+              type="button"
+            >
+              {item.apps.length > 0 ? (
+                <AppLogoRow logos={logos} slugs={item.apps} />
+              ) : null}
+              <span className="whitespace-nowrap sm:min-w-0 sm:truncate">
+                {item.label}
+              </span>
+            </button>
+          </motion.div>
+        ))}
+      </div>
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-y-0 right-0 w-14 bg-gradient-to-l from-background via-background/80 to-transparent sm:hidden"
+      />
     </div>
   );
 }
