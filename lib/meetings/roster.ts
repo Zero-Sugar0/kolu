@@ -31,6 +31,9 @@ function sameParticipant(
     left.name === right.name &&
     left.present === right.present &&
     (left.email ?? null) === (right.email ?? null) &&
+    (left.preferredEmail ?? null) === (right.preferredEmail ?? null) &&
+    (left.pendingSpokenEmail ?? null) === (right.pendingSpokenEmail ?? null) &&
+    Boolean(left.emailDeclined) === Boolean(right.emailDeclined) &&
     Boolean(left.speaking) === Boolean(right.speaking) &&
     Boolean(left.webcamOn) === Boolean(right.webcamOn) &&
     Boolean(left.screenshareOn) === Boolean(right.screenshareOn)
@@ -93,8 +96,15 @@ export function applyParticipantEvent(
   const email = nextEmail(event, existing);
   const next: MeetingParticipant = {
     ...(email ? { email } : {}),
+    ...(existing?.emailDeclined ? { emailDeclined: true } : {}),
     id,
     name: name || existing?.name || UNKNOWN_NAME,
+    ...(existing?.pendingSpokenEmail
+      ? { pendingSpokenEmail: existing.pendingSpokenEmail }
+      : {}),
+    ...(existing?.preferredEmail
+      ? { preferredEmail: existing.preferredEmail }
+      : {}),
     present,
     screenshareOn: flags.screenshareOn,
     speaking: flags.speaking,

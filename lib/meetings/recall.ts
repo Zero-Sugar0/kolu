@@ -55,6 +55,8 @@ import {
 } from "@/lib/meetings/roster";
 import { storeScreenshareFrame } from "@/lib/meetings/screenshare-store";
 import { serializeMeetings } from "@/lib/meetings/serialize";
+import { applyStatedEmail } from "@/lib/meetings/stated-email";
+import { persistStatedEmail } from "@/lib/meetings/stated-email-store";
 import { meetingThinkToken } from "@/lib/meetings/think-auth";
 import { withServerEndpoints } from "@/lib/meetings/think-function-config";
 import { meetingThinkTools } from "@/lib/meetings/think-tools";
@@ -754,13 +756,30 @@ export async function processRecallEvent(
     if (chat === (item.chat ?? [])) {
       return;
     }
+    const captured = applyStatedEmail({
+      botName: item.botName,
+      channel: "chat",
+      participantId: message.participantId,
+      roster: item.participants,
+      speaker: message.speaker,
+      text: message.text,
+    });
     await db
       .update(meeting)
       .set({
         chat: chat as MeetingChatMessage[],
+        participants: captured.roster as MeetingParticipant[],
         updatedAt: now,
       })
       .where(eq(meeting.id, item.id));
+    await persistStatedEmail({
+      declined: captured.roster.find(
+        (person) => person.name === message.speaker
+      )?.emailDeclined,
+      saved: captured.saved,
+      speaker: message.speaker,
+      userId: item.userId,
+    });
     return;
   }
   if (event.event?.startsWith("participant_events.")) {
@@ -817,6 +836,22 @@ export async function processRecallEvent(
       id: data?.participant?.id,
       name: data?.participant?.name,
     });
+    const captured = applyStatedEmail({
+      botName: item.botName,
+      channel: "speech",
+      participantId: utterance.participantId,
+      roster: rosterWithEmail,
+      speaker: utterance.speaker,
+      text,
+    });
+    await persistStatedEmail({
+      declined: captured.roster.find(
+        (person) => person.id === utterance.participantId
+      )?.emailDeclined,
+      saved: captured.saved,
+      speaker: utterance.speaker,
+      userId: item.userId,
+    });
     const isPreLive = PRE_LIVE_STATUSES.includes(item.status);
     await db
       .update(meeting)
@@ -829,9 +864,9 @@ export async function processRecallEvent(
             )
           : item.activity,
         participants:
-          rosterWithEmail === item.participants
+          captured.roster === item.participants
             ? item.participants
-            : (rosterWithEmail as MeetingParticipant[]),
+            : (captured.roster as MeetingParticipant[]),
         status: isPreLive ? "live" : item.status,
         // json has no || operator in Postgres, so join as jsonb and cast back.
         // Concurrent transcript.data webhooks must append instead of overwrite.

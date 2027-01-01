@@ -22,7 +22,7 @@ import {
   normalizeEmail,
   phonesFromLeadProfile,
 } from "@/lib/followups/contact-rules";
-import { lookupNameEmail, saveNameEmail } from "@/lib/followups/name-map";
+import { lookupNameRecord, saveNameEmail } from "@/lib/followups/name-map";
 import type { FollowupSource } from "@/lib/followups/rules";
 import { followupKey } from "@/lib/followups/rules";
 
@@ -600,15 +600,32 @@ export async function resolveInteractionContacts(
 
   for (const person of attended) {
     const name = person.name.trim();
+    if (person.emailDeclined) {
+      unresolved.push(name);
+      continue;
+    }
+    const stated = normalizeEmail(person.preferredEmail);
+    if (stated) {
+      // biome-ignore lint/performance/noAwaitInLoops: each participant is resolved in turn
+      await remember(stated, name, "participant_stated");
+      continue;
+    }
+    const mapped = await lookupNameRecord(userId, name);
+    if (mapped?.declined) {
+      unresolved.push(name);
+      continue;
+    }
+    if (mapped?.email && mapped.source === "participant_stated") {
+      await remember(mapped.email, name, "participant_stated");
+      continue;
+    }
     const recallEmail = normalizeEmail(person.email);
     if (recallEmail) {
-      // biome-ignore lint/performance/noAwaitInLoops: each participant is resolved in turn
       await remember(recallEmail, name, "recall_email");
       continue;
     }
-    const mapped = await lookupNameEmail(userId, name);
-    if (mapped) {
-      await remember(mapped, name, "name_mapping");
+    if (mapped?.email) {
+      await remember(mapped.email, name, "name_mapping");
       continue;
     }
     const exact = attendees.find(

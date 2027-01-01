@@ -726,8 +726,11 @@ export type MeetingAgent = InferSelectModel<typeof meetingAgent>;
 // never listed.
 export type MeetingParticipant = {
   email?: string | null;
+  emailDeclined?: boolean;
   id: number;
   name: string;
+  pendingSpokenEmail?: string | null;
+  preferredEmail?: string | null;
   present: boolean;
   screenshareOn?: boolean;
   speaking?: boolean;
@@ -2011,6 +2014,7 @@ export const CONTACT_SOURCES = [
   "existing_lead",
   "recall_email",
   "name_mapping",
+  "participant_stated",
 ] as const;
 export type ContactSource = (typeof CONTACT_SOURCES)[number];
 
@@ -2036,6 +2040,7 @@ export const contact = pgTable(
         "existing_lead",
         "recall_email",
         "name_mapping",
+        "participant_stated",
       ],
       length: 32,
     }).notNull(),
@@ -2130,9 +2135,13 @@ export const participantNameMap = pgTable(
     createdAt: timestamp("createdAt", { withTimezone: true })
       .notNull()
       .defaultNow(),
-    email: varchar("email", { length: 320 }).notNull(),
+    declined: boolean("declined").notNull().default(false),
+    email: varchar("email", { length: 320 }),
     id: uuid("id").primaryKey().notNull().defaultRandom(),
     nameKey: varchar("nameKey", { length: 200 }).notNull(),
+    source: varchar("source", { length: 32 })
+      .notNull()
+      .default("owner_confirmed"),
     updatedAt: timestamp("updatedAt", { withTimezone: true })
       .notNull()
       .defaultNow(),
