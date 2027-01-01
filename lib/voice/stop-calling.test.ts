@@ -6,68 +6,32 @@ import {
   stopCallingIntent,
   turnsAskToStopCalling,
 } from "./stop-calling";
+import { STOP_CALLING_CASES } from "./stop-calling.fixture";
 
 describe("stop-calling detection", () => {
-  it("treats only unambiguous permanent requests as a clear stop", () => {
-    for (const phrase of [
-      "Please stop calling me.",
-      "Stop calling me now",
-      "Stop calling me please",
-      "Stop calling me anymore",
-      "Quit calling me.",
-      "Stop phoning me.",
-      "Don't ever call me again.",
-      "Never call me again.",
-      "never call us again",
-      "don't you ever call me again",
-      "I don't want you to call me again",
-      "no more calls please",
-      "remove my number",
-      "never call again",
-      "take me off speaker and stop calling me",
-      "Stop calling me names and never call me again",
-      "Don’t call me again",
-      "Unsubscribe me from your calls",
-      "Please don't call me",
-      "Never call me",
-      "Don't call this number again",
-      "opt me out of your calls",
-      "remove me from your calls",
-    ]) {
-      assert.equal(stopCallingIntent(phrase), "stop", phrase);
+  it("matches the stop-calling phrase table", () => {
+    for (const row of STOP_CALLING_CASES) {
+      const intent = stopCallingIntent(row.phrase);
+      if (row.intent === "not-stop") {
+        assert.notEqual(intent, "stop", row.phrase);
+        assert.notEqual(intent, "none", row.phrase);
+        continue;
+      }
+      if (row.intent === "at-least-confirm") {
+        assert.notEqual(intent, "none", row.phrase);
+        continue;
+      }
+      assert.equal(intent, row.intent, row.phrase);
     }
   });
 
-  it("asks about temporary, partial, or unclear contact requests", () => {
-    for (const phrase of [
-      "don't call me tomorrow",
-      "never call me at night",
-      "don't call me back",
-      "Don't call me until Friday.",
-      "Stop calling me names.",
-      "Don't call me names.",
-      "Please remove me.",
-      "Stop calling me tomorrow",
-      "Stop calling me back",
-      "No more calls today",
-    ]) {
-      assert.equal(stopCallingIntent(phrase), "confirm", phrase);
+  it("never returns none when an opt-out cue sits near a contact word", () => {
+    for (const row of STOP_CALLING_CASES) {
+      if (row.intent === "none") {
+        continue;
+      }
+      assert.notEqual(stopCallingIntent(row.phrase), "none", row.phrase);
     }
-  });
-
-  it("returns none when the phrase is not a request to stop contact", () => {
-    assert.equal(stopCallingIntent("stop calling it a failure"), "none");
-    assert.equal(stopCallingIntent("Don't call it a problem."), "none");
-    assert.equal(stopCallingIntent("Take me off speaker."), "none");
-    assert.equal(stopCallingIntent("Thanks, goodbye."), "none");
-    assert.equal(stopCallingIntent("Can you call me tomorrow?"), "none");
-    assert.equal(stopCallingIntent("My number is 555"), "none");
-    assert.equal(stopCallingIntent("I didn't say stop calling me"), "none");
-    assert.equal(stopCallingIntent('She said "stop calling me"'), "none");
-    assert.equal(
-      stopCallingIntent("Please remove me from the Tuesday meeting."),
-      "none"
-    );
   });
 
   it("accepts short yes replies and rejects an unrelated yes", () => {

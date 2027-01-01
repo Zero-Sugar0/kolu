@@ -18,38 +18,45 @@ export const STOP_CALLING_RULE = `If the caller may be asking you to stop callin
 
 export const STOP_CALLING_PENDING_NOTE = `The caller may have asked to stop being called. Ask exactly: "${STOP_CALLING_CONFIRM_QUESTION}" Do not treat the request as confirmed until they say yes.`;
 
-const QUOTED =
-  /"[^"]{0,80}(?:stop calling|don't call|do not call|never call|unsubscribe|opt[- ]?out)[^"]{0,80}"/i;
+const OPT_OUT_CUES = [
+  "stop",
+  "quit",
+  "don't",
+  "dont",
+  "do not",
+  "never",
+  "no more",
+  "remove",
+  "unsubscribe",
+  "opt out",
+  "opt-out",
+] as const;
+
+const CONTACT_WORDS = [
+  "call",
+  "calling",
+  "calls",
+  "phone",
+  "phoning",
+  "ring",
+  "ringing",
+  "contact",
+  "contacting",
+  "text",
+  "texting",
+  "reach",
+  "reaching",
+  "number",
+] as const;
+
+const CALLER = /\b(?:me|us|my|this number)\b/i;
+const TIME =
+  /\b(?:tomorrow|today|tonight|later|back|until|before|after|at night|this week|next week|monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b/i;
+const EXCLUSION =
+  /\b(?:call(?:ing)? it|call(?:ing)? that|call me (?:a |an )?(?:names|liar|stupid|idiot|problem)|calling me (?:names|a liar|stupid))\b/i;
 const NEGATED =
-  /\b(?:i\s+)?(?:didn't|did not|never|don't|do not)\s+(?:say|said|ask|asked|mean|meant)\b.{0,40}\b(?:stop calling|stop contacting|don't call|do not call|never call)\b/i;
-
-const TEMPORARY =
-  /\b(?:stop calling|don't call|do not call|dont call|never call|no more calls|quit calling|stop phoning)\b.{0,32}\b(?:tomorrow|today|tonight|later|back|until|at night|this week|next week|monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b/i;
-
-// Only unambiguous permanent requests are a clear stop.
-const CLEAR_STOP = [
-  /\bstop calling(?: me| us| this number)?(?: again| now| please| anymore)?\b(?!\s+it\b)/i,
-  /\bquit calling(?: me| us)?\b/i,
-  /\bstop phoning(?: me| us)?\b/i,
-  /\b(?:please\s+)?(?:don't|do not|dont)(?: you)?(?: ever)? call (?:me|us|this number)(?: again)?\b/i,
-  /\bnever call(?: me| us| this number)?(?: again)?\b/i,
-  /\bi don't want you to call (?:me|us) again\b/i,
-  /\bno more calls(?: please)?\b/i,
-  /\bremove my number\b/i,
-  /\b(?:stop|do not|don't|dont) contacting (?:me|us)\b/i,
-  /\bdo not contact (?:me|us)\b/i,
-  /\bremove me from (?:your |the )?(?:call |calling |contact )?list\b/i,
-  /\btake me off (?:your |the )?(?:call |calling |contact )?list\b/i,
-  /\bunsubscribe(?: me)? from (?:your |the )?calls\b/i,
-  /\b(?:opt(?: me)? out|opt-out)(?: of)?(?: your| the)? calls\b/i,
-  /\bremove me from (?:your |the )?calls\b/i,
-];
-
-const PLAUSIBLE_STOP =
-  /\b(?:don't call|do not call|dont call|never call|stop calling|quit calling|stop phoning|remove me|remove my|take me off|unsubscribe|opt[- ]?out|no more calls|don't contact|do not contact|stop contacting)\b/i;
-
-const INSULT = /\bcalling me (?:names|a liar|stupid)\b/i;
-
+  /\b(?:didn't|did not|never|don't|do not)\s+(?:say|said|ask|asked|mean|meant)\b/i;
+const QUOTED = /"[^"]*"/;
 const YES =
   /^(?:yes(?: i do)?|yes please|yeah(?: stop)?|yep|please do|that's right|that is right|correct|sure|absolutely)$/i;
 const NO = /^(?:no|nope|no thanks|no thank you|keep calling(?: me)?)$/i;
@@ -68,44 +75,106 @@ export function assistantAskedStopCalling(text: string): boolean {
     .includes(STOP_CALLING_CONFIRM_QUESTION.toLowerCase());
 }
 
-export function stopCallingIntent(text: string): StopCallingIntent {
-  const value = normalizeSpeech(text).replace(/[.!?]+$/g, "");
-  if (!value) {
-    return "none";
+function clauses(text: string): string[] {
+  return normalizeSpeech(text)
+    .split(/(?<=[.!?])\s+|;\s+|,\s*but\s+|\s+but\s+|\s+and\s+/i)
+    .map((part) => part.replace(/[.!?]+$/g, "").trim())
+    .filter(Boolean);
+}
+
+function words(text: string): string[] {
+  return text
+    .toLowerCase()
+    .replaceAll(/[^a-z0-9'\s-]/g, " ")
+    .split(/\s+/)
+    .filter(Boolean);
+}
+
+function cueNearContact(text: string): boolean {
+  const tokens = words(text);
+  const cueAt: number[] = [];
+  const contactAt: number[] = [];
+  for (const [index, token] of tokens.entries()) {
+    const pair = `${token} ${tokens[index + 1] ?? ""}`.trim();
+    if (
+      OPT_OUT_CUES.includes(token as (typeof OPT_OUT_CUES)[number]) ||
+      OPT_OUT_CUES.includes(pair as (typeof OPT_OUT_CUES)[number]) ||
+      (token === "opt" && tokens.slice(index, index + 4).includes("out"))
+    ) {
+      cueAt.push(index);
+    }
+    if (CONTACT_WORDS.includes(token as (typeof CONTACT_WORDS)[number])) {
+      contactAt.push(index);
+    }
   }
-  if (QUOTED.test(value) || NEGATED.test(value)) {
-    return "none";
+  return cueAt.some((cue) =>
+    contactAt.some((contact) => Math.abs(cue - contact) <= 6)
+  );
+}
+
+function downgraded(text: string): boolean {
+  return (
+    TIME.test(text) ||
+    EXCLUSION.test(text) ||
+    NEGATED.test(text) ||
+    QUOTED.test(text)
+  );
+}
+
+function unambiguousPermanentStop(text: string): boolean {
+  if (!CALLER.test(text) && !/\b(?:calls|calling|number|again)\b/i.test(text)) {
+    return false;
   }
-  if (
-    /\b(?:stop )?calling it\b/i.test(value) ||
-    /\bdon't call it\b/i.test(value)
-  ) {
-    return "none";
-  }
-  if (
-    (INSULT.test(value) || /\bcall me names\b/i.test(value)) &&
-    !/\bnever call me again\b/i.test(value)
-  ) {
-    return "confirm";
-  }
-  if (TEMPORARY.test(value)) {
-    return "confirm";
-  }
-  if (CLEAR_STOP.some((pattern) => pattern.test(value))) {
-    return "stop";
-  }
-  if (
-    /\btake me off speaker\b/i.test(value) ||
-    /\bremove me from (?:the )?(?:tuesday|monday|wednesday|thursday|friday|saturday|sunday|meeting|invite)\b/i.test(
-      value
+  return (
+    /\b(?:stop|quit)\s+(?:calling|phoning|contacting|ringing|texting)\b/i.test(
+      text
+    ) ||
+    /\b(?:don't|dont|do not|never)(?:\s+you)?(?:\s+ever)?\s+(?:call|phone|ring|contact|text|reach)\b/i.test(
+      text
+    ) ||
+    /\bdon't want you to call\b/i.test(text) ||
+    /\bno more calls\b/i.test(text) ||
+    /\bremove my number\b/i.test(text) ||
+    /\b(?:unsubscribe|opt(?: me)? out|opt-out|remove me from)\b.{0,24}\b(?:calls|list|number)\b/i.test(
+      text
     )
-  ) {
+  );
+}
+
+function classifyClause(text: string): StopCallingIntent {
+  const near = cueNearContact(text);
+  if (!near) {
+    if (
+      /\bremove me\b/i.test(text) &&
+      !/\bmeeting|invite|speaker\b/i.test(text)
+    ) {
+      return "confirm";
+    }
     return "none";
   }
-  if (PLAUSIBLE_STOP.test(value)) {
+  // A cue near a contact word is never none. Downgrades can only reach confirm.
+  if (downgraded(text) || !unambiguousPermanentStop(text)) {
     return "confirm";
   }
-  return "none";
+  return "stop";
+}
+
+export function stopCallingIntent(text: string): StopCallingIntent {
+  const parts = clauses(text);
+  if (parts.length === 0) {
+    return "none";
+  }
+  let intent: StopCallingIntent = "none";
+  for (const part of parts) {
+    const next = classifyClause(part);
+    if (next === "stop") {
+      return "stop";
+    }
+    if (next === "confirm") {
+      intent = "confirm";
+    }
+  }
+  return intent;
 }
 
 export function isStopCallingRequest(text: string): boolean {

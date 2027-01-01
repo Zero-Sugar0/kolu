@@ -1,0 +1,73 @@
+import type { StopCallingIntent } from "./stop-calling";
+
+export type StopCallingCase = {
+  intent: StopCallingIntent | "at-least-confirm" | "not-stop";
+  phrase: string;
+};
+
+// Reviewer phrases plus every earlier case. "not-stop" means none or confirm.
+export const STOP_CALLING_CASES: StopCallingCase[] = [
+  { intent: "stop", phrase: "Please stop calling me." },
+  { intent: "stop", phrase: "Stop calling me now" },
+  { intent: "stop", phrase: "Stop calling me please" },
+  { intent: "stop", phrase: "Stop calling me anymore" },
+  { intent: "stop", phrase: "Quit calling me." },
+  { intent: "stop", phrase: "Stop phoning me." },
+  { intent: "stop", phrase: "Don't ever call me again." },
+  { intent: "stop", phrase: "Never call me again." },
+  { intent: "stop", phrase: "never call us again" },
+  { intent: "stop", phrase: "don't you ever call me again" },
+  { intent: "stop", phrase: "I don't want you to call me again" },
+  { intent: "stop", phrase: "no more calls please" },
+  { intent: "stop", phrase: "remove my number" },
+  { intent: "stop", phrase: "never call again" },
+  { intent: "stop", phrase: "take me off speaker and stop calling me" },
+  { intent: "stop", phrase: "Stop calling me names and never call me again" },
+  { intent: "stop", phrase: "Don’t call me again" },
+  { intent: "stop", phrase: "Unsubscribe me from your calls" },
+  { intent: "stop", phrase: "Please don't call me" },
+  { intent: "stop", phrase: "Never call me" },
+  { intent: "stop", phrase: "Don't call this number again" },
+  { intent: "stop", phrase: "opt me out of your calls" },
+  { intent: "stop", phrase: "remove me from your calls" },
+  { intent: "stop", phrase: "I don't mean to be rude, but stop calling me" },
+  { intent: "stop", phrase: "Don't call it a deal. Stop calling me." },
+  { intent: "stop", phrase: "Stop calling it a day. Never call me again." },
+  {
+    intent: "stop",
+    phrase:
+      'She asked "did you say stop calling me?" Yes. Stop calling me now.',
+  },
+  { intent: "stop", phrase: "Quit phoning me" },
+  { intent: "stop", phrase: "Do not phone me again" },
+  { intent: "stop", phrase: "Don't ever phone me again" },
+  { intent: "stop", phrase: "Do not ever contact me" },
+  { intent: "confirm", phrase: "don't call me tomorrow" },
+  { intent: "confirm", phrase: "never call me at night" },
+  { intent: "confirm", phrase: "don't call me back" },
+  { intent: "confirm", phrase: "Don't call me until Friday." },
+  { intent: "confirm", phrase: "Stop calling me names." },
+  { intent: "confirm", phrase: "Don't call me names." },
+  { intent: "confirm", phrase: "Please remove me." },
+  { intent: "confirm", phrase: "Stop calling me tomorrow" },
+  { intent: "confirm", phrase: "Stop calling me back" },
+  { intent: "confirm", phrase: "No more calls today" },
+  { intent: "at-least-confirm", phrase: "Don't phone this number" },
+  { intent: "at-least-confirm", phrase: "Don't ever call again" },
+  { intent: "at-least-confirm", phrase: "Stop all calls" },
+  { intent: "confirm", phrase: "Do not contact me before Friday" },
+  { intent: "none", phrase: "Take me off speaker." },
+  { intent: "none", phrase: "Thanks, goodbye." },
+  { intent: "none", phrase: "Can you call me tomorrow?" },
+  { intent: "none", phrase: "My number is 555" },
+  {
+    intent: "none",
+    phrase: "Please remove me from the Tuesday meeting.",
+  },
+  { intent: "not-stop", phrase: "stop calling it a failure" },
+  { intent: "not-stop", phrase: "Don't call it a problem." },
+  { intent: "not-stop", phrase: "I didn't say stop calling me" },
+  { intent: "not-stop", phrase: 'She said "stop calling me"' },
+  { intent: "not-stop", phrase: "I'd never call that a problem" },
+  { intent: "not-stop", phrase: "Don't call me a liar" },
+];
