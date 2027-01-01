@@ -39,6 +39,7 @@ export function HomeTrust() {
       <section
         aria-labelledby="trust-title"
         className="yed-invert yed-reveal mt-24 rounded-[2rem] p-7 md:mt-32 md:p-14"
+        data-enter=""
       >
         <div className="grid gap-10 md:grid-cols-[0.9fr_1.1fr] md:gap-16">
           <div>

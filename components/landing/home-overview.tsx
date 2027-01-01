@@ -56,7 +56,11 @@ const line: CSSProperties = { borderColor: "var(--yed-line)" };
 
 export function HomeOverview() {
   return (
-    <section aria-labelledby="overview-title" className="mt-24 md:mt-32">
+    <section
+      aria-labelledby="overview-title"
+      className="mt-24 md:mt-32"
+      data-enter=""
+    >
       <div className="yed-reveal max-w-[780px]">
         <p className="yed-eyebrow">One teammate, every gap</p>
         <h2

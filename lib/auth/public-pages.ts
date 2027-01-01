@@ -2,6 +2,7 @@
 // and link-preview fetchers. Chat and member pages are not in this list.
 const PUBLIC_PAGE_PREFIXES = [
   "/product",
+  "/use-cases",
   "/pricing",
   "/contact",
   "/terms",

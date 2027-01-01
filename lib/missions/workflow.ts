@@ -124,8 +124,11 @@ export async function runMission(context: WorkflowContext<MissionPayload>) {
     // A pause or quiet hours hold the mission before it plans anything.
     await waitUntilClear(flow, missionId);
     const reloaded = await flow.run("reload", () => loadMissionStep(missionId));
-    if (!reloaded || isTerminal(reloaded.status)) {
+    if (!reloaded) {
       continue;
+    }
+    if (isTerminal(reloaded.status)) {
+      return { missionId, status: reloaded.status };
     }
 
     const rules = parseMissionRules(reloaded.rules);

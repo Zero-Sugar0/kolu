@@ -24,6 +24,7 @@ When a feature changes, update the matching page in the same pull request. See [
 | [Changes on 29–30 December 2026](changes-2026-12-29-30.md) | Hosting, memory, Workbook, agent safety, and the open items from that batch |
 | [Events](events.md) | Composio triggers, queue, durable event turns |
 | [Memory](memory.md) | Memory files, business memory, knowledge base |
+| [Memory view, missions, State of Yed, site](memory-view-missions-site.md) | Rendered memory files, stale mission reads, terminal completion, the State of Yed block, and public use cases |
 | [Workbook](workbook.md) | Owner tasks, plans, calendar, answers, and autopilot |
 | [Background work](background-work.md) | Recipes, timers, daily check, autopilot |
 | [Database](database.md) | Schema, migrations, Drizzle commands |

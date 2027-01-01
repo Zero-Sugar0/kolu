@@ -24,12 +24,17 @@ import {
   failAction,
   finishAction,
 } from "@/lib/missions/action-log";
+import { shouldReplayMissionAction } from "@/lib/missions/action-replay";
 import { approvalSummary } from "@/lib/missions/approval-copy";
 import {
   APPROVAL_DECISION_INSTRUCTION,
   describeDecidedApprovals,
 } from "@/lib/missions/approval-feedback";
 import { MAX_APPROVALS_PER_CYCLE } from "@/lib/missions/budget";
+import {
+  MISSION_DONE_TOOL_ERROR,
+  missionToolsBlocked,
+} from "@/lib/missions/completion-guard";
 import {
   CYCLE_TIME_BUDGET_MS,
   canRunNudge,
@@ -48,7 +53,6 @@ import { describePlan } from "@/lib/missions/plan-view";
 import { frameUntrusted } from "@/lib/missions/prompt-frame";
 import {
   autonomyFor,
-  isTerminal,
   type MissionAction,
   missionActionMayRun,
   parseMissionRules,
@@ -195,8 +199,8 @@ export async function planCycle({
     // A cycle can be running when the owner pauses or stops. Each call checks
     // the stored status first, so nothing new is done after either.
     const current = await getMission(mission.id);
-    if (!current || isTerminal(current.status)) {
-      return { error: "The mission has ended. Do not run any more actions." };
+    if (!current || missionToolsBlocked({ done, status: current.status })) {
+      return { error: MISSION_DONE_TOOL_ERROR };
     }
     if (current.status === "paused") {
       return {
@@ -204,9 +208,14 @@ export async function planCycle({
       };
     }
 
-    // Every action is recorded before it runs. A retry of this cycle finds the outcome
+    // Writes are recorded before they run. A retry of this cycle finds the outcome
     // here and does not repeat the action; an action that was interrupted is reported as
-    // unknown rather than run again.
+    // unknown rather than run again. Reads skip the memo so a later write is visible.
+    if (!shouldReplayMissionAction(name)) {
+      const output = await runAction(action, name, input, run);
+      return remember(name, output);
+    }
+
     const key = actionKey({
       cycle,
       input,
@@ -412,6 +421,9 @@ export async function planCycle({
           description:
             "Call once the goal is fully achieved and every plan step is done. Ends the mission with the summary.",
           execute: async ({ summary }) => {
+            if (done) {
+              return { ok: true };
+            }
             const current = await openPlanSteps(mission.id);
             if (current.open > 0) {
               return {
@@ -451,6 +463,9 @@ export async function planCycle({
         missionNote: tool({
           description: "Record a progress note on the mission timeline.",
           execute: async ({ note }) => {
+            if (done) {
+              return { error: MISSION_DONE_TOOL_ERROR };
+            }
             await recordMissionEvent({
               kind: "note",
               missionId: mission.id,
@@ -464,6 +479,9 @@ export async function planCycle({
           description:
             "Set the ordered steps that achieve the goal. Call it once, at the start, when the mission has no plan yet. Each step should be a concrete action the agent can finish.",
           execute: async ({ steps }) => {
+            if (done) {
+              return { error: MISSION_DONE_TOOL_ERROR };
+            }
             const latest = await getMission(mission.id);
             if (planId || latest?.planId) {
               return {
@@ -500,6 +518,9 @@ export async function planCycle({
           description:
             "Wait for something outside the business to arrive, such as a reply in a thread, an order update or a ticket change. Give the identifier exactly as it appears in that event (a thread id, order number, ticket id or email address). When an event carrying it arrives, the mission wakes early and its next cycle runs. Call this at the end of a cycle that must wait.",
           execute: async ({ key, reason }) => {
+            if (done) {
+              return { error: MISSION_DONE_TOOL_ERROR };
+            }
             await setMissionWaitKey(mission.id, key);
             await recordMissionEvent({
               kind: "note",
@@ -556,7 +577,7 @@ export async function planCycle({
       "Decide the next useful steps and take them with the tools.",
     ].join("\n"),
     repairToolCall: repairInvalidToolInput,
-    stopWhen: [stepCountIs(MAX_MODEL_STEPS), stallStopWhen()],
+    stopWhen: [stepCountIs(MAX_MODEL_STEPS), stallStopWhen(), () => done],
     system: systemPrompt,
     tools: cycleTools,
   });
@@ -587,7 +608,7 @@ export async function planCycle({
         "If it is not finished, say in one sentence what is blocking it. Do not start later steps.",
       ].join("\n"),
       repairToolCall: repairInvalidToolInput,
-      stopWhen: stepCountIs(4),
+      stopWhen: [stepCountIs(4), () => done],
       system: systemPrompt,
       tools: cycleTools,
     });

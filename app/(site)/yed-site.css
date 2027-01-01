@@ -320,6 +320,10 @@
   animation: yed-rise 0.9s var(--yed-ease) both;
   animation-delay: var(--yed-delay, 0ms);
 }
+.yed-site .yed-enter-wait {
+  opacity: 0;
+  transform: translateY(18px);
+}
 .yed-site .yed-settle {
   animation: yed-settle 1.8s var(--yed-ease) both;
 }
@@ -385,6 +389,10 @@
     animation: none !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
+  }
+  .yed-site .yed-enter-wait {
+    opacity: 1;
+    transform: none;
   }
   .yed-site .yed-card:hover,
   .yed-site .yed-btn:hover svg {

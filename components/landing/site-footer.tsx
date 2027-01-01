@@ -7,6 +7,7 @@ const footerColumns = [
     links: [
       { href: "/#capabilities", label: "Capabilities" },
       { href: "/product", label: "How Yed works" },
+      { href: "/use-cases", label: "Use cases" },
       { href: "/pricing", label: "Pricing" },
       { href: "/#faq", label: "FAQ" },
     ],

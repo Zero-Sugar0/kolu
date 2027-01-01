@@ -7,7 +7,11 @@ export function HomePricingStrip() {
   const rows = planAllowanceRows(plan);
 
   return (
-    <section aria-labelledby="home-pricing-title" className="mt-24 md:mt-32">
+    <section
+      aria-labelledby="home-pricing-title"
+      className="mt-24 md:mt-32"
+      data-enter=""
+    >
       <div className="yed-reveal grid gap-6 md:grid-cols-[1fr_1fr] md:items-end">
         <div>
           <p className="yed-eyebrow">Plans</p>

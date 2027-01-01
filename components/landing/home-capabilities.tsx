@@ -36,7 +36,11 @@ const capabilities = [
 
 export function HomeCapabilities() {
   return (
-    <section aria-labelledby="capabilities-title" className="mt-24 md:mt-32">
+    <section
+      aria-labelledby="capabilities-title"
+      className="mt-24 md:mt-32"
+      data-enter=""
+    >
       <div className="yed-reveal grid gap-6 md:grid-cols-2 md:items-end">
         <div>
           <p className="yed-eyebrow">

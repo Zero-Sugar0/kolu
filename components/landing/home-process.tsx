@@ -183,7 +183,11 @@ const steps = [
 
 export function HomeProcess() {
   return (
-    <section aria-labelledby="process-title" className="mt-24 md:mt-32">
+    <section
+      aria-labelledby="process-title"
+      className="mt-24 md:mt-32"
+      data-enter=""
+    >
       <div className="yed-reveal max-w-[780px]">
         <p className="yed-eyebrow">How a request moves</p>
         <h2

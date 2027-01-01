@@ -2,6 +2,7 @@ import { ArrowUpRightIcon, CheckIcon } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import type { CSSProperties } from "react";
+import { RECIPE_COUNT } from "@/lib/site/use-cases";
 
 const lineStyle: CSSProperties = { borderColor: "var(--yed-line)" };
 const panelStyle: CSSProperties = {
@@ -9,136 +10,94 @@ const panelStyle: CSSProperties = {
   borderColor: "var(--yed-line)",
 };
 
-const chapters = [
+const loop = [
   {
-    description:
-      "Each business number is handled by an agent you configure with your greeting, your rules, and your hours. A caller can book a visit, leave a message for your team, or be handed to you. Every call is recorded in your history, and you get a notice straight away.",
-    eyebrow: "Calls",
-    image: "/product/voice.jpg",
-    imageAlt: "A black desk phone and headphones on a linen cloth.",
-    points: [
-      "Answer inbound calls, and place outbound calls once you approve them",
-      "A caller can book a visit, leave a message, or be handed to you",
-      "Review call activity and transcripts in your history",
-    ],
-    title: "Every call gets answered.",
+    text: "Phone calls on a US or Canada Yed number, new email or form events from connected apps, the owner's messages, and meetings the bot attends.",
+    title: "Capture every call, email, and meeting",
   },
   {
-    description:
-      "Yed joins Zoom, Google Meet, Microsoft Teams, Webex, or GoTo Meeting when you ask it to. It follows the discussion, posts links and agreed next steps in the chat, and creates the tasks, so the follow-up doesn't depend on someone remembering it.",
-    eyebrow: "Meetings",
-    image: "/product/meetings.jpg",
-    imageAlt: "An open laptop at the end of a long, empty meeting table.",
-    points: [
-      "Join a meeting from its link, when you ask",
-      "Post links and agreed next steps in the chat",
-      "Create the tasks that come out of the meeting",
-    ],
-    title: "Meetings turn into action.",
+    text: "Each signal becomes a task, a plan, or a calendar entry the same hour. Customer records stay in the apps the business connects.",
+    title: "Turn it into a record",
   },
   {
-    description:
-      "Give Yed a goal and a rhythm, such as a weekly lead check. It runs each cycle, works through the plan, and marks each step as it completes it. Missions can keep going toward a goal over hours, days, or up to 30 days. You can pause, resume, or stop at any time.",
-    eyebrow: "Missions",
-    image: "/product/missions.jpg",
-    imageAlt:
-      "A row of cream cards stretching into the distance on a dark desk.",
-    points: [
-      "Turn a goal into a plan of steps",
-      "Run each cycle and mark each step as it completes",
-      "Pause, resume, or stop a mission whenever you like",
-    ],
-    title: "Work finishes on schedule.",
+    text: "Research, drafts, tasks, memory, and documents run freely. Payments, deletions, calls, meeting joins, and outbound sends follow the owner's approval mode.",
+    title: "Do the safe work, ask for the rest",
+  },
+  {
+    text: "After every finished call or meeting, the follow-up pipeline stores commitments, creates tasks, and drafts a recap to a verified contact.",
+    title: "Close the loop",
+  },
+  {
+    text: "The daily check messages the owner only when something needs them. Recipes run on a schedule or a trigger. Missions work a goal in cycles.",
+    title: "Review on a clock",
+  },
+  {
+    text: "The business report, dashboards, and owner notices cover what was done, what is open, and what still needs a decision.",
+    title: "Report",
   },
 ];
 
-const breadth = [
+const runsOn = [
   {
-    detail: "2,500+ tools",
-    text: "Yed connects to tools including Gmail, Slack, GitHub, Trello, Asana, Klaviyo, Mailchimp, Twilio and Telegram. It doesn't just tell you what needs doing. It can send the follow-up, update the record, file the task, reply in the thread, and report back.",
-    title: "It acts across your tools.",
+    detail: "US and Canada numbers",
+    text: "A voice agent answers with the business greeting, takes a message, transfers, creates tasks, and books callbacks. It cannot book a calendar slot or send email during the call.",
+    title: "Phone line",
   },
   {
-    detail: "54+ apps",
-    text: "A new email arrives. A Slack reaction goes up on an urgent thread. A spreadsheet changes. A calendar event moves. Each one can trigger a step you've set, so the work starts the moment the event happens.",
-    title: "It reacts while you sleep.",
+    detail: "Joins when asked",
+    text: "The meeting bot joins Zoom, Meet, Teams, Webex, or GoTo from a link, talks live, and can read chat and screenshare.",
+    title: "Meeting bot",
   },
   {
-    detail: "Knowledge and history",
-    text: "Yed keeps your knowledge base, your prices, your policies, your customers' history and your standing decisions. A new hire can ask Yed how you handle a refund and get the answer you'd give.",
-    title: "It remembers.",
+    detail: "Slack, Telegram, WhatsApp, iMessage",
+    text: "The owner talks to Yed from a linked channel. Those channels are the owner's link, not a customer inbox.",
+    title: "Channels",
   },
   {
-    detail: "Reach and Forge · 8,600+ endpoints",
-    text: "Yed searches people, companies, contact details, search data and buying signals, so your team stops hunting across a dozen websites.",
-    title: "It finds and checks information.",
+    detail: "Composio",
+    text: "Gmail, Outlook, calendars, CRMs, and accounting apps connect through Composio. Tools are searched when a task needs them.",
+    title: "Connected apps",
   },
   {
-    detail: "Live web research",
-    text: "Yed can search the live web, inspect pages, compare competitors, and gather evidence from several sources, moving through real websites rather than returning a list of links.",
-    title: "It researches the web.",
+    detail: "Cycles over days",
+    text: "A mission takes a goal, plans steps, and works them in cycles until the goal is done, the owner stops it, or the cycle limit is reached.",
+    title: "Missions",
   },
   {
-    detail: "Ready-to-run workflows",
-    text: "Recipes are proven workflows, ready to run: a weekly customer health digest, a low-stock alert, an onboarding checklist, a payment reconciliation. Run one today, or schedule it to run every morning.",
-    title: "It follows a playbook.",
+    detail: `${RECIPE_COUNT} recipes`,
+    text: "Recipes are ready-to-run workflows. Each one can run on a schedule or start from a connected-app trigger.",
+    title: "Recipes",
   },
   {
-    detail: "iMessage, Slack, Telegram, WhatsApp",
-    text: "You don't have to keep the Yed app open. Continue the conversation from the messaging apps you already use, with the same business context.",
-    title: "It meets you where you talk.",
+    detail: "Files, facts, knowledge",
+    text: "Memory files, business memory, and the knowledge base keep standing facts, prices, hours, and policies.",
+    title: "Memory",
   },
   {
-    detail: "You approve first",
-    text: "Yed asks you first before it sends a message or changes data in a connected app, unless you've approved that kind of action.",
-    title: "It asks before it acts.",
-  },
-];
-
-const useCases = [
-  {
-    name: "Salons and barbers",
-    text: "Reminds clients to rebook before they drift away, confirms tomorrow's appointments, asks for a Google review after a good visit, and tracks gift cards and packages. When a client calls at 8pm to book, Yed books them in.",
+    detail: "Always ask, Approve for me, Auto",
+    text: "One approval mode per business. Always ask waits. Approve for me lets Jev approve a routine gated action. Auto runs gated actions when the injection guard is clear.",
+    title: "Approval modes",
   },
   {
-    name: "Owners who run everything",
-    text: "A morning brief: what came in overnight, which calls were taken, which leads replied, which invoices are late, and what needs your decision.",
-  },
-  {
-    name: "Clinics and healthcare practices",
-    text: "Appointment reminders, after-hours calls, intake follow-ups and waitlist management, so front-desk time goes to patients in the room. Before anything touches patient data, your team approves it.",
-  },
-  {
-    name: "Hospitals and larger healthcare operations",
-    text: "Onboarding new staff and their access, tracking certifications and training renewals, following up on supplier orders, and writing the summaries that management meetings need.",
-  },
-  {
-    name: "Restaurants",
-    text: "Watches stock and flags what will run out, drafts reorders for your approval, reconciles card payouts against the bank, answers the phone during service, and follows up with the party who booked but didn't arrive.",
-  },
-  {
-    name: "Contractors and construction",
-    text: "Turns site notes and photos into a quote draft, follows up quotes that haven't been answered, schedules crews against jobs and locations, and chases unpaid invoices politely and on time.",
-  },
-  {
-    name: "Agencies and creators",
-    text: "Plans content, drafts replies to comments in your voice, tracks sponsorship enquiries, sends invoices after a post goes live, and keeps the reporting current.",
-  },
-  {
-    name: "Writers and publishers",
-    text: "Plans a book launch from the publication date, tracks submissions and follow-ups, pulls reader feedback into themes, and checks royalty statements against the sales records.",
-  },
-  {
-    name: "Sales teams",
-    text: "Sorts new enquiries by fit, prepares a one-page brief before every call, flags deals that have gone quiet, and starts renewal conversations ninety days before a contract ends.",
+    detail: "Jev",
+    text: "Jev routes skills, triages inbound events, checks for prompt injection, and, in Approve for me, judges whether a gated action may run.",
+    title: "Decisions",
   },
 ];
 
-const controls = [
-  "Payments, binding commitments, and deletions always wait for your approval.",
-  "Outbound calls only go out when you say yes, inside your calling hours, and never to anyone on your do-not-call list.",
-  "You decide which apps each agent can use, and it only acts on details you've agreed to.",
-  "Account credentials are stored encrypted, and requests between our services are signed.",
+const outcomes = [
+  {
+    text: "Calls, mail, and meetings become tasks, plans, or calendar entries, so the next step is written down.",
+    title: "Nothing slips",
+  },
+  {
+    text: "Follow-ups after calls and meetings create commitments, chase checks, and recap drafts without waiting for someone to remember.",
+    title: "Follow-ups happen on their own",
+  },
+  {
+    text: "The daily check and owner notices fire when something needs a decision. Routine work stays off the owner's phone.",
+    title: "You only get pinged for decisions",
+  },
 ];
 
 export function ProductPage() {
@@ -156,9 +115,9 @@ export function ProductPage() {
               id="product-title"
               style={{ "--yed-delay": "90ms" } as CSSProperties}
             >
-              Not another assistant.{" "}
+              The operating loop{" "}
               <em className="text-secondary-foreground">
-                A teammate that follows through.
+                a business can actually run.
               </em>
             </h1>
           </div>
@@ -167,17 +126,17 @@ export function ProductPage() {
             style={{ "--yed-delay": "200ms" } as CSSProperties}
           >
             <p className="text-pretty text-base leading-relaxed text-secondary-foreground sm:text-lg">
-              Yed is the teammate your business has been missing. It answers
-              your phone, joins your meetings, and keeps the work moving after
-              the call ends, so nothing slips while you&apos;re with a client.
+              Yed captures the day's signals, writes the next step down, does
+              the safe work, and asks before payments, deletions, calls,
+              meetings, and outbound sends.
             </p>
             <div className="mt-7 flex flex-wrap gap-3">
               <Link className="yed-btn yed-btn-primary" href="/register">
                 Get started
                 <ArrowUpRightIcon aria-hidden="true" size={15} />
               </Link>
-              <Link className="yed-btn yed-btn-ghost" href="/pricing">
-                See pricing
+              <Link className="yed-btn yed-btn-ghost" href="/use-cases">
+                See use cases
               </Link>
             </div>
           </div>
@@ -189,11 +148,9 @@ export function ProductPage() {
           style={{ ...lineStyle, "--yed-delay": "300ms" } as CSSProperties}
         >
           {[
-            ["#calls", "Calls"],
-            ["#meetings", "Meetings"],
-            ["#missions", "Missions"],
-            ["#breadth", "Everything Yed can do"],
-            ["#businesses", "Who it helps"],
+            ["#loop", "Operating loop"],
+            ["#runs-on", "What Yed runs on"],
+            ["#outcomes", "Outcomes"],
             ["#control", "Control"],
           ].map(([href, label]) => (
             <a
@@ -206,100 +163,58 @@ export function ProductPage() {
           ))}
         </nav>
 
-        <section aria-label="Calls, meetings and missions" className="mt-4">
-          {chapters.map((chapter, index) => (
-            <article
-              className="yed-reveal grid gap-8 border-b py-14 md:grid-cols-2 md:items-center md:gap-16 md:py-20"
-              id={chapter.eyebrow.toLowerCase()}
-              key={chapter.eyebrow}
-              style={lineStyle}
-            >
-              <div className={index % 2 === 1 ? "md:order-2" : ""}>
-                <p className="yed-eyebrow">
-                  0{index + 1} · {chapter.eyebrow}
-                </p>
-                <h2 className="yed-display mt-6 text-balance text-4xl leading-[1.02] sm:text-5xl">
-                  {chapter.title}
-                </h2>
-                <p className="mt-5 max-w-lg text-pretty leading-relaxed text-secondary-foreground">
-                  {chapter.description}
-                </p>
-                <ul className="mt-7 grid gap-3 text-sm">
-                  {chapter.points.map((point) => (
-                    <li className="flex items-start gap-3" key={point}>
-                      <CheckIcon
-                        aria-hidden="true"
-                        className="mt-0.5 shrink-0"
-                        size={15}
-                        strokeWidth={1.8}
-                      />
-                      {point}
-                    </li>
-                  ))}
-                </ul>
-              </div>
-              <figure
-                className={
-                  index % 2 === 1
-                    ? "relative aspect-[4/3] overflow-hidden rounded-[1.5rem] border md:order-1"
-                    : "relative aspect-[4/3] overflow-hidden rounded-[1.5rem] border"
-                }
-                style={lineStyle}
-              >
-                <Image
-                  alt={chapter.imageAlt}
-                  className="object-cover grayscale-[30%] transition-transform duration-700 ease-out hover:scale-[1.03]"
-                  fill
-                  sizes="(max-width: 768px) 100vw, 560px"
-                  src={chapter.image}
-                />
-              </figure>
-            </article>
-          ))}
-        </section>
-
-        <section
-          aria-labelledby="breadth-title"
-          className="mt-24 md:mt-32"
-          id="breadth"
-        >
-          <div className="yed-reveal grid gap-6 md:grid-cols-2 md:items-end">
-            <div>
-              <p className="yed-eyebrow">The breadth of Yed</p>
-              <h2
-                className="yed-display mt-6 text-balance text-4xl leading-[1.02] sm:text-6xl"
-                id="breadth-title"
-              >
-                It keeps working{" "}
-                <em className="text-secondary-foreground">
-                  when you&apos;ve stopped.
-                </em>
-              </h2>
-            </div>
-            <p className="max-w-md text-pretty leading-relaxed text-secondary-foreground md:justify-self-end">
-              Most businesses don&apos;t lose money because they lack effort.
-              They lose it in the gaps: the call nobody answered, the email
-              unread for two days, the meeting nobody wrote up. Yed closes those
-              gaps across the tools you already use.
-            </p>
-          </div>
-
-          <ul className="mt-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            {breadth.map((item, index) => (
+        <section aria-labelledby="loop-title" className="mt-16" id="loop">
+          <p className="yed-eyebrow">The operating loop</p>
+          <h2
+            className="yed-display mt-6 max-w-3xl text-balance text-4xl leading-[1.02] sm:text-5xl"
+            id="loop-title"
+          >
+            From the first ring to the evening report.
+          </h2>
+          <ol className="mt-10 grid gap-4 md:grid-cols-2">
+            {loop.map((item, index) => (
               <li
-                className="yed-card yed-reveal flex flex-col rounded-2xl border p-6"
+                className="yed-card rounded-2xl border p-6"
                 key={item.title}
                 style={panelStyle}
               >
-                <div className="flex items-baseline justify-between gap-3">
-                  <span
-                    className="yed-display text-2xl"
-                    style={{ color: "var(--yed-aluminum)" }}
-                  >
-                    {String(index + 1).padStart(2, "0")}
-                  </span>
-                </div>
-                <h3 className="mt-6 text-lg font-medium tracking-tight">
+                <p
+                  className="yed-display text-2xl"
+                  style={{ color: "var(--yed-aluminum)" }}
+                >
+                  {String(index + 1).padStart(2, "0")}
+                </p>
+                <h3 className="mt-4 text-lg font-medium tracking-tight">
+                  {item.title}
+                </h3>
+                <p className="mt-2 text-sm leading-relaxed text-secondary-foreground">
+                  {item.text}
+                </p>
+              </li>
+            ))}
+          </ol>
+        </section>
+
+        <section
+          aria-labelledby="runs-on-title"
+          className="mt-24 md:mt-32"
+          id="runs-on"
+        >
+          <p className="yed-eyebrow">What Yed runs on</p>
+          <h2
+            className="yed-display mt-6 max-w-3xl text-balance text-4xl leading-[1.02] sm:text-5xl"
+            id="runs-on-title"
+          >
+            One teammate across the line, the inbox, and the clock.
+          </h2>
+          <ul className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {runsOn.map((item) => (
+              <li
+                className="yed-card flex flex-col rounded-2xl border p-6"
+                key={item.title}
+                style={panelStyle}
+              >
+                <h3 className="text-lg font-medium tracking-tight">
                   {item.title}
                 </h3>
                 <p className="mt-2 text-sm leading-relaxed text-secondary-foreground">
@@ -316,111 +231,103 @@ export function ProductPage() {
           </ul>
         </section>
 
-        <section
-          aria-labelledby="businesses-title"
-          className="mt-24 md:mt-32"
-          id="businesses"
-        >
-          <div className="yed-reveal max-w-2xl">
-            <p className="yed-eyebrow">How it helps your business</p>
-            <h2
-              className="yed-display mt-6 text-balance text-4xl leading-[1.02] sm:text-6xl"
-              id="businesses-title"
-            >
-              Built around the way{" "}
-              <em className="text-secondary-foreground">your business runs.</em>
-            </h2>
-          </div>
-          <ul
-            className="mt-12 grid border-t md:grid-cols-2 md:gap-x-14"
+        <section className="mt-24 grid gap-8 md:mt-32 md:grid-cols-2 md:items-center">
+          <figure
+            className="relative aspect-[4/3] overflow-hidden rounded-[1.5rem] border"
             style={lineStyle}
           >
-            {useCases.map((item, index) => (
+            <Image
+              alt="A black desk phone and headphones on a linen cloth."
+              className="object-cover"
+              fill
+              sizes="(max-width: 768px) 100vw, 560px"
+              src="/product/voice.jpg"
+            />
+          </figure>
+          <div>
+            <p className="yed-eyebrow">Calls and meetings</p>
+            <h2 className="yed-display mt-6 text-balance text-4xl leading-[1.02] sm:text-5xl">
+              Conversations become work.
+            </h2>
+            <p className="mt-5 max-w-lg leading-relaxed text-secondary-foreground">
+              After a call or meeting, follow-up stores the summary and
+              commitments, creates tasks, and drafts a recap only to a verified
+              contact. Phone numbers are US and Canada only.
+            </p>
+          </div>
+        </section>
+
+        <section
+          aria-labelledby="outcomes-title"
+          className="mt-24 md:mt-32"
+          id="outcomes"
+        >
+          <p className="yed-eyebrow">What changes for the business</p>
+          <h2
+            className="yed-display mt-6 max-w-3xl text-balance text-4xl leading-[1.02] sm:text-5xl"
+            id="outcomes-title"
+          >
+            The gaps close without a new system of record.
+          </h2>
+          <ul className="mt-10 grid gap-4 md:grid-cols-3">
+            {outcomes.map((item) => (
               <li
-                className="yed-reveal grid grid-cols-[2.5rem_1fr] gap-4 border-b py-7"
-                key={item.name}
-                style={lineStyle}
+                className="rounded-2xl border p-6"
+                key={item.title}
+                style={panelStyle}
               >
-                <span
-                  className="yed-display pt-0.5 text-lg"
-                  style={{ color: "var(--yed-aluminum)" }}
-                >
-                  {String(index + 1).padStart(2, "0")}
-                </span>
-                <div>
-                  <h3 className="text-lg font-medium tracking-tight">
-                    {item.name}
-                  </h3>
-                  <p className="mt-2 text-sm leading-relaxed text-secondary-foreground">
-                    {item.text}
-                  </p>
-                </div>
+                <h3 className="text-lg font-medium tracking-tight">
+                  {item.title}
+                </h3>
+                <p className="mt-2 text-sm leading-relaxed text-secondary-foreground">
+                  {item.text}
+                </p>
               </li>
             ))}
           </ul>
+          <p className="mt-8">
+            <Link
+              className="text-sm underline underline-offset-4"
+              href="/use-cases"
+            >
+              See how this looks in ten kinds of business
+            </Link>
+          </p>
         </section>
 
         <section
           aria-labelledby="control-title"
-          className="yed-invert yed-reveal mt-24 rounded-[2rem] p-7 md:mt-32 md:p-14"
+          className="yed-invert mt-24 rounded-[2rem] p-7 md:mt-32 md:p-14"
           id="control"
         >
-          <div className="grid gap-10 md:grid-cols-[0.9fr_1.1fr] md:gap-16">
-            <div>
-              <p
-                className="yed-eyebrow"
-                style={{ color: "var(--yed-aluminum)" }}
+          <p className="yed-eyebrow" style={{ color: "var(--yed-aluminum)" }}>
+            You stay in control
+          </p>
+          <h2
+            className="yed-display mt-6 max-w-3xl text-balance text-4xl leading-[1.02] sm:text-5xl"
+            id="control-title"
+          >
+            Approval modes decide what waits.
+          </h2>
+          <ul className="mt-8 grid gap-4 md:grid-cols-3">
+            {[
+              "Always ask: payments, deletions, calls, meeting joins, and outbound sends wait for the owner.",
+              "Approve for me: Jev may approve a routine gated action. Critical money, deletion, auth, and legal actions still ask.",
+              "Auto: gated actions run when the injection guard is clear. An uncertain check holds them.",
+            ].map((text) => (
+              <li
+                className="flex items-start gap-3 text-sm leading-relaxed text-[#d4d4d8]"
+                key={text}
               >
-                You stay in control
-              </p>
-              <h2
-                className="yed-display mt-6 text-balance text-4xl leading-[1.02] sm:text-5xl"
-                id="control-title"
-              >
-                Powerful actions.{" "}
-                <em style={{ color: "var(--yed-aluminum)" }}>
-                  Your accounts. Your decisions.
-                </em>
-              </h2>
-            </div>
-            <ul>
-              {controls.map((text) => (
-                <li
-                  className="flex items-start gap-3 border-t py-5 text-sm leading-relaxed text-[#d4d4d8] first:border-t-0 first:pt-0"
-                  key={text}
-                  style={{ borderColor: "var(--yed-graphite)" }}
-                >
-                  <CheckIcon
-                    aria-hidden="true"
-                    className="mt-0.5 shrink-0 text-[#f4f3ef]"
-                    size={15}
-                  />
-                  {text}
-                </li>
-              ))}
-            </ul>
-          </div>
-        </section>
-
-        <section
-          aria-labelledby="different-title"
-          className="yed-reveal mt-24 grid gap-8 md:mt-32 md:grid-cols-[0.8fr_1.2fr] md:gap-16"
-        >
-          <p className="yed-eyebrow self-start">Why it&apos;s different</p>
-          <div>
-            <h2 className="sr-only" id="different-title">
-              Why Yed is different
-            </h2>
-            <p className="yed-display text-balance text-3xl leading-[1.15] sm:text-4xl">
-              Most tools do one thing. Yed does the work across them, runs it on
-              a schedule or in response to an event, remembers what happened,
-              and asks before it changes anything that matters.
-            </p>
-            <p className="mt-6 max-w-xl leading-relaxed text-secondary-foreground">
-              It&apos;s the difference between software you have to operate and
-              a teammate who operates with you.
-            </p>
-          </div>
+                <CheckIcon
+                  aria-hidden="true"
+                  className="mt-0.5 shrink-0 text-[#f4f3ef]"
+                  size={15}
+                />
+                {text}
+              </li>
+            ))}
+          </ul>
         </section>
 
         <section
@@ -428,21 +335,19 @@ export function ProductPage() {
           className="mt-24 mb-16 flex flex-col items-center border-t pt-16 text-center md:mt-32 md:mb-20"
           style={lineStyle}
         >
-          <p className="yed-eyebrow">Ready when you are</p>
           <h2
             className="yed-display mt-6 max-w-3xl text-balance text-5xl leading-[0.98] sm:text-7xl"
             id="product-cta-title"
           >
-            Give your business a teammate{" "}
-            <em className="text-secondary-foreground">that follows through.</em>
+            Give the business a teammate that follows through.
           </h2>
           <div className="mt-9 flex flex-wrap items-center justify-center gap-3">
             <Link className="yed-btn yed-btn-primary" href="/register">
               Create your account{" "}
               <ArrowUpRightIcon aria-hidden="true" size={15} />
             </Link>
-            <Link className="yed-btn yed-btn-ghost" href="/">
-              Back to home
+            <Link className="yed-btn yed-btn-ghost" href="/use-cases">
+              Browse use cases
             </Link>
           </div>
         </section>

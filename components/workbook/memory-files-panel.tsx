@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { type ChangeEvent, useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
+import { MessageResponse } from "@/components/ai-elements/message";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -56,7 +57,10 @@ export function MemoryFilesPanel({
   const router = useRouter();
   const [openName, setOpenName] = useState<string | null>(null);
   const [content, setContent] = useState("");
+  const [savedContent, setSavedContent] = useState("");
   const [description, setDescription] = useState("");
+  const [savedDescription, setSavedDescription] = useState("");
+  const [editing, setEditing] = useState(false);
   const [saving, setSaving] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [newName, setNewName] = useState("");
@@ -83,7 +87,10 @@ export function MemoryFilesPanel({
     }
     setOpenName(name);
     setContent(body.file.content);
+    setSavedContent(body.file.content);
     setDescription(body.file.description);
+    setSavedDescription(body.file.description);
+    setEditing(false);
     setConfirmDelete(false);
   }, []);
 
@@ -107,6 +114,9 @@ export function MemoryFilesPanel({
       if (!response.ok) {
         throw new Error(body.error ?? "save failed");
       }
+      setSavedContent(content);
+      setSavedDescription(description);
+      setEditing(false);
       toast.success("File saved.");
       router.refresh();
     } catch (error) {
@@ -117,6 +127,16 @@ export function MemoryFilesPanel({
       setSaving(false);
     }
   }, [content, description, openName, router]);
+
+  const cancelEdit = useCallback(() => {
+    setContent(savedContent);
+    setDescription(savedDescription);
+    setEditing(false);
+  }, [savedContent, savedDescription]);
+
+  const startEdit = useCallback(() => {
+    setEditing(true);
+  }, []);
 
   const remove = useCallback(async () => {
     if (!openName) {
@@ -139,6 +159,7 @@ export function MemoryFilesPanel({
       return;
     }
     setOpenName(null);
+    setEditing(false);
     toast.success("File deleted.");
     router.refresh();
   }, [confirmDelete, openName, router]);
@@ -177,6 +198,8 @@ export function MemoryFilesPanel({
     setContent(event.target.value);
   }, []);
 
+  const empty = savedContent.trim().length === 0;
+
   return (
     <section className="flex flex-col gap-4">
       <div>
@@ -203,13 +226,31 @@ export function MemoryFilesPanel({
         </Button>
       </div>
       {openName ? (
-        <div className="flex flex-col gap-3 rounded-xl border border-border/70 bg-card p-3 sm:p-4">
+        <div className="flex min-w-0 flex-col gap-3 rounded-xl border border-border/70 bg-card p-3 sm:p-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <p className="font-medium text-sm">{openName}</p>
-            <div className="flex gap-2">
-              <Button disabled={saving} onClick={save} type="button">
-                {saving ? "Saving…" : "Save"}
-              </Button>
+            <div className="min-w-0">
+              <p className="font-medium text-sm">{openName}</p>
+              {editing ? null : (
+                <p className="text-muted-foreground text-sm">
+                  {savedDescription || "No description"}
+                </p>
+              )}
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {editing ? (
+                <>
+                  <Button disabled={saving} onClick={save} type="button">
+                    {saving ? "Saving…" : "Save"}
+                  </Button>
+                  <Button onClick={cancelEdit} type="button" variant="outline">
+                    Cancel
+                  </Button>
+                </>
+              ) : (
+                <Button onClick={startEdit} type="button">
+                  Edit
+                </Button>
+              )}
               {DEFAULT_FILES.has(openName) ? null : (
                 <Button onClick={remove} type="button" variant="outline">
                   {confirmDelete ? "Delete?" : "Delete"}
@@ -217,17 +258,34 @@ export function MemoryFilesPanel({
               )}
             </div>
           </div>
-          <Input
-            aria-label="File description"
-            onChange={onDescription}
-            value={description}
-          />
-          <Textarea
-            aria-label={`Edit ${openName}`}
-            className="min-h-64 font-mono"
-            onChange={onContent}
-            value={content}
-          />
+          {editing ? (
+            <>
+              <Input
+                aria-label="File description"
+                onChange={onDescription}
+                value={description}
+              />
+              <Textarea
+                aria-label={`Edit ${openName}`}
+                className="min-h-64 font-mono"
+                onChange={onContent}
+                value={content}
+              />
+            </>
+          ) : empty ? (
+            <div className="rounded-lg border border-border/70 border-dashed px-3 py-8 text-center">
+              <p className="text-muted-foreground text-sm">
+                This file is empty. Use Edit to add notes.
+              </p>
+              <Button className="mt-3" onClick={startEdit} type="button">
+                Edit
+              </Button>
+            </div>
+          ) : (
+            <div className="yed-markdown min-w-0 overflow-x-auto text-sm leading-relaxed">
+              <MessageResponse>{savedContent}</MessageResponse>
+            </div>
+          )}
           {DEFAULT_FILES.has(openName) ? (
             <p className="text-muted-foreground text-xs">
               Default files stay in place. Clear the text and save if you want
