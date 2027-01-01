@@ -46,7 +46,12 @@ const faqs = [
 
 export function FaqSection() {
   return (
-    <section aria-labelledby="faq-title" className="mt-24 md:mt-32" id="faq">
+    <section
+      aria-labelledby="faq-title"
+      className="mt-24 md:mt-32"
+      data-enter=""
+      id="faq"
+    >
       <div className="yed-reveal grid gap-8 md:grid-cols-[0.8fr_1.2fr] md:gap-16">
         <div>
           <p className="yed-eyebrow">FAQ</p>

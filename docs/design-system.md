@@ -11,6 +11,8 @@ This is the developer guide for Yed's shared UI. Start here when you change layo
 | Route skeletons | `components/app/app-page-skeleton.tsx` and `loading.tsx` next to each sidebar route |
 | Brand mark | `components/brand/brand-mark.tsx` (inline SVG, `currentColor`) |
 | Public header and theme | `components/landing/site-header.tsx`, `components/landing/theme-toggle.tsx` |
+| Homepage scroll entrance | `components/landing/scroll-enter.tsx` (`yed-enter`, once per section) |
+| Use-case tints | `lib/site/use-cases.ts` uses existing `accentBadge` hues only |
 | Tokens, focus, reduced motion | `app/globals.css` |
 | Public editorial CSS | `app/(site)/yed-site.css` |
 

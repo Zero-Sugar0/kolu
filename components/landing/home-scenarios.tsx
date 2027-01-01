@@ -4,6 +4,7 @@ import {
   MailIcon,
   PhoneIncomingIcon,
 } from "lucide-react";
+import Image from "next/image";
 import type { CSSProperties, ReactNode } from "react";
 
 const line: CSSProperties = { borderColor: "var(--yed-line)" };
@@ -146,7 +147,11 @@ function ScenarioCard({
 
 export function HomeScenarios() {
   return (
-    <section aria-labelledby="scenarios-title" className="mt-24 md:mt-32">
+    <section
+      aria-labelledby="scenarios-title"
+      className="mt-24 md:mt-32"
+      data-enter=""
+    >
       <div className="yed-reveal max-w-[780px]">
         <p className="yed-eyebrow">Yed at work</p>
         <h2
@@ -161,6 +166,19 @@ export function HomeScenarios() {
           decision, Yed prepares it and waits for your approval.
         </p>
       </div>
+
+      <figure
+        className="relative mt-8 aspect-[21/9] overflow-hidden rounded-2xl border"
+        style={line}
+      >
+        <Image
+          alt="A quiet desk with a notebook, mug, and laptop in warm window light."
+          className="object-cover"
+          fill
+          sizes="(max-width: 1152px) 100vw, 1152px"
+          src="/landing/hero-desk.png"
+        />
+      </figure>
 
       <ul className="mt-8 grid gap-x-6 gap-y-10 md:grid-cols-2">
         <ScenarioCard

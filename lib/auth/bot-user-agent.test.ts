@@ -38,6 +38,8 @@ describe("public pages", () => {
   it("includes marketing, legal, and auth pages", () => {
     assert.equal(isPublicPage("/"), true);
     assert.equal(isPublicPage("/pricing"), true);
+    assert.equal(isPublicPage("/use-cases"), true);
+    assert.equal(isPublicPage("/use-cases/hvac"), true);
     assert.equal(isPublicPage("/contact"), true);
     assert.equal(isPublicPage("/privacy"), true);
     assert.equal(isPublicPage("/login"), true);

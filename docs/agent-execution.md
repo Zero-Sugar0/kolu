@@ -14,6 +14,8 @@ Entry: [`app/(chat)/api/chat/route.ts`](<../app/(chat)/api/chat/route.ts>). `max
 
 Durable chat is on unless `DURABLE_CHAT=0`.
 
+Each turn also receives the compact State of Yed block from `loadAgentContextParts`: approval mode, connected app names, open-work counts, and credits left. A failed part is omitted. See [memory-view-missions-site.md](memory-view-missions-site.md).
+
 ### Durable chat
 
 [`lib/workflows/chat-turn.ts`](../lib/workflows/chat-turn.ts) is a `"use workflow"` function. Each model call and each tool call is a step.

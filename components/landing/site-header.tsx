@@ -57,6 +57,15 @@ export function SiteHeader() {
             Product
           </Link>
           <Link
+            aria-current={
+              isCurrent(pathname, "/use-cases") ? "page" : undefined
+            }
+            className={linkClass("/use-cases")}
+            href="/use-cases"
+          >
+            Use cases
+          </Link>
+          <Link
             aria-current={isCurrent(pathname, "/pricing") ? "page" : undefined}
             className={linkClass("/pricing")}
             href="/pricing"
@@ -103,6 +112,7 @@ export function SiteHeader() {
               >
                 {[
                   { href: "/product", label: "Product" },
+                  { href: "/use-cases", label: "Use cases" },
                   { href: "/pricing", label: "Pricing" },
                   { href: "/contact", label: "Contact" },
                   { href: "/login", label: "Sign in" },

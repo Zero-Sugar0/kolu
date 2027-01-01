@@ -1,6 +1,7 @@
 import "server-only";
 
 import { eq } from "drizzle-orm";
+import { loadStateOfYed } from "@/lib/ai/state-of-yed";
 import { ensureDefaultMemoryFiles } from "@/lib/business/memory-files";
 import { MEMORY_POLICY } from "@/lib/business/memory-policy";
 import { db } from "@/lib/db/queries";
@@ -119,9 +120,12 @@ export async function loadAgentContextParts(
       .limit(1),
   ]);
   const timeZone = ownerTimeZone(row?.timeZone);
+  const state = await loadStateOfYed(userId).catch(() => "");
   return {
     currentTime: renderCurrentTime(now, timeZone),
-    stable: renderStableContext(facts, row?.name ?? ""),
+    stable: [renderStableContext(facts, row?.name ?? ""), state]
+      .filter((part) => part.length > 0)
+      .join("\n\n"),
   };
 }
 
