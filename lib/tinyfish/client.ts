@@ -56,8 +56,14 @@ export function isPublicHttpUrl(raw: string): boolean {
     host.endsWith(".localhost") ||
     host.endsWith(".local") ||
     host === "0.0.0.0" ||
-    host === "::1"
+    host === "::1" ||
+    host === "metadata.google.internal" ||
+    host.endsWith(".internal")
   ) {
+    return false;
+  }
+  // Decimal or hex IPv4 forms such as 2130706433 or 0x7f000001.
+  if (/^\d+$/.test(host) || /^0x[0-9a-f]+$/i.test(host)) {
     return false;
   }
   const ipv4 = host.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
@@ -75,9 +81,12 @@ export function isPublicHttpUrl(raw: string): boolean {
     }
   }
   if (
-    host.startsWith("fc") ||
-    host.startsWith("fd") ||
-    host.startsWith("fe80")
+    host.includes(":") &&
+    (host === "::1" ||
+      host.startsWith("fc") ||
+      host.startsWith("fd") ||
+      host.startsWith("fe80") ||
+      host.startsWith("::ffff:"))
   ) {
     return false;
   }

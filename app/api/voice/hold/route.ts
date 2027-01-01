@@ -1,3 +1,4 @@
+import { twilioCallbackUrl } from "@/lib/voice/callback-url";
 import { handleHoldCallback } from "@/lib/voice/hold";
 
 // Twilio posts here while a caller waits in the queue. The request is checked
@@ -8,7 +9,7 @@ export async function POST(request: Request) {
   const result = await handleHoldCallback({
     params,
     signature: request.headers.get("x-twilio-signature") ?? "",
-    url: request.url,
+    url: twilioCallbackUrl(request),
   });
   if (!(result.ok && result.twiml)) {
     return new Response("forbidden", { status: 403 });

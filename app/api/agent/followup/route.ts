@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { runInteractionFollowup } from "@/lib/followups/service";
-import { verifyQStashSignature } from "@/lib/qstash/verify";
+import { verifyQStashSignature, withQStashReplay } from "@/lib/qstash/verify";
 
 // Runs one queued follow-up for a finished meeting or call. QStash calls it a few
 // minutes after the interaction ends. The request is checked against QStash's
@@ -34,6 +34,8 @@ export async function POST(request: Request) {
     return Response.json({ error: "Invalid follow-up." }, { status: 400 });
   }
 
-  const result = await runInteractionFollowup(parsed.data.key);
-  return Response.json({ result });
+  return withQStashReplay(request, async () => {
+    const result = await runInteractionFollowup(parsed.data.key);
+    return Response.json({ result });
+  });
 }

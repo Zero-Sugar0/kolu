@@ -26,6 +26,7 @@ When a feature changes, update the matching page in the same pull request. See [
 | [Background work](background-work.md) | Recipes, timers, daily check, autopilot |
 | [Database](database.md) | Schema, migrations, Drizzle commands |
 | [Auth and workspaces](auth-and-workspaces.md) | Sessions, teams, owner admin |
+| [Security](security.md) | Headers, rate limits, webhook verification, secrets |
 | [Deployment](deployment.md) | Build, env groups, one-time QStash schedules |
 
 ## Operator runbooks

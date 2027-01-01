@@ -41,9 +41,16 @@ describe("isPublicHttpUrl", () => {
       "http://0.0.0.0/",
       "http://[::1]/",
       "http://printer.local/",
+      "http://metadata.google.internal/",
+      "http://2130706433/",
+      "http://[::ffff:127.0.0.1]/",
     ]) {
       assert.equal(isPublicHttpUrl(url), false, url);
     }
+  });
+
+  it("still allows public hostnames that merely start with fc", () => {
+    assert.equal(isPublicHttpUrl("https://fcbarcelona.example/"), true);
   });
 });
 

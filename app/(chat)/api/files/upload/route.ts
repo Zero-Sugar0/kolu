@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { auth } from "@/app/(auth)/auth";
 import { planDenial } from "@/lib/billing/plan-denial";
+import { sniffImageType } from "@/lib/files/image-bytes";
 import { ownedFileUrl, uploadFolder } from "@/lib/files/uploads";
 
 const FileSchema = z.object({
@@ -49,6 +50,15 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: errorMessage }, { status: 400 });
     }
 
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    const sniffed = sniffImageType(bytes);
+    if (!sniffed || sniffed !== file.type) {
+      return NextResponse.json(
+        { error: "File type should be JPEG or PNG" },
+        { status: 400 }
+      );
+    }
+
     const filename = (formData.get("file") as File).name;
     const safeName = filename.replace(/[^a-zA-Z0-9._-]/g, "_");
 
@@ -56,15 +66,15 @@ export async function POST(request: Request) {
       // The store is private: the file is served to its owner through /api/files.
       const blob = await put(
         `${uploadFolder(session.user.id)}${crypto.randomUUID()}-${safeName}`,
-        file,
+        Buffer.from(bytes),
         {
           access: "private",
-          contentType: file.type,
+          contentType: sniffed,
         }
       );
 
       return NextResponse.json({
-        contentType: file.type,
+        contentType: sniffed,
         pathname: safeName,
         url: ownedFileUrl(blob.pathname),
       });

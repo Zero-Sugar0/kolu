@@ -13,7 +13,7 @@ import { db } from "@/lib/db/queries";
 import { composioTriggerEvent } from "@/lib/db/schema";
 import { triageEvent } from "@/lib/decisions/event-triage";
 import { notifyOwnerNow } from "@/lib/owner/notify";
-import { verifyQStashSignature } from "@/lib/qstash/verify";
+import { verifyQStashSignature, withQStashReplay } from "@/lib/qstash/verify";
 import { releaseMonthlyUnit, reserveMonthlyUnit } from "@/lib/usage/quota";
 import { limitNotice } from "@/lib/workflows/event-notice";
 import { durableEventTurn } from "@/lib/workflows/event-turn";
@@ -208,4 +208,6 @@ async function handler(request: Request) {
   }
 }
 
-export const POST = handler;
+export function POST(request: Request) {
+  return withQStashReplay(request, () => handler(request));
+}

@@ -1,6 +1,7 @@
 "use server";
 
 import { eq } from "drizzle-orm";
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 
@@ -15,15 +16,43 @@ import {
   sendPasswordResetEmail,
   sendVerificationEmail,
 } from "@/lib/auth/verification";
+import { clientIpFromHeaders } from "@/lib/client-ip";
 import { db, getUser } from "@/lib/db/queries";
 import { user } from "@/lib/db/schema";
 import { generateHashedPassword } from "@/lib/db/utils";
+import { rateLimit } from "@/lib/ratelimit";
 
 // Each action below is a form action: it finishes with a redirect to a page that
 // shows the result, so the forms need no client state.
 
 function loginUrl(params: Record<string, string>) {
   return `/login?${new URLSearchParams(params).toString()}`;
+}
+
+async function emailActionAllowed(
+  prefix: string,
+  email: string | undefined
+): Promise<boolean> {
+  const ip = clientIpFromHeaders(await headers()) ?? "unknown";
+  const byIp = await rateLimit({
+    identifier: ip,
+    limit: 5,
+    prefix: `${prefix}-ip`,
+    window: "1 h",
+  });
+  if (!byIp.success) {
+    return false;
+  }
+  if (!email) {
+    return true;
+  }
+  const byEmail = await rateLimit({
+    identifier: email,
+    limit: 3,
+    prefix: `${prefix}-email`,
+    window: "1 h",
+  });
+  return byEmail.success;
 }
 
 export async function confirmEmail(formData: FormData) {
@@ -50,6 +79,14 @@ export async function resendConfirmation(formData: FormData) {
   const parsed = z.email().safeParse(formData.get("email"));
   const next = safeNextPath(formData.get("next"));
   if (parsed.success) {
+    if (
+      !(await emailActionAllowed(
+        "resend-confirmation",
+        normalizeEmail(parsed.data)
+      ))
+    ) {
+      redirect(loginUrl({ resent: "1", ...(next ? { next } : {}) }));
+    }
     const [account] = await getUser(normalizeEmail(parsed.data));
     if (
       account &&
@@ -72,6 +109,11 @@ export async function requestPasswordReset(formData: FormData) {
   if (!parsed.success) {
     redirect("/forgot-password?error=invalid");
   }
+  if (
+    !(await emailActionAllowed("password-reset", normalizeEmail(parsed.data)))
+  ) {
+    redirect("/forgot-password?sent=1");
+  }
   const [account] = await getUser(normalizeEmail(parsed.data));
   if (
     account?.password &&
@@ -89,6 +131,9 @@ export async function requestPasswordReset(formData: FormData) {
 
 export async function resetPassword(formData: FormData) {
   const token = String(formData.get("token") ?? "");
+  if (!(await emailActionAllowed("password-reset-confirm", undefined))) {
+    redirect("/reset-password?error=expired");
+  }
   const parsed = z.string().min(6).safeParse(formData.get("password"));
   if (!parsed.success) {
     redirect(

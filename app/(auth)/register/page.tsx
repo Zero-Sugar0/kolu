@@ -29,6 +29,12 @@ function RegisterForm() {
       toast({ description: "Account already exists!", type: "error" });
     } else if (state.status === "failed") {
       toast({ description: "Failed to create account!", type: "error" });
+    } else if (state.status === "rate_limited") {
+      toast({
+        description:
+          "Too many sign-up attempts. Wait a few minutes and try again.",
+        type: "error",
+      });
     } else if (state.status === "invalid_data") {
       toast({
         description: "Failed validating your submission!",

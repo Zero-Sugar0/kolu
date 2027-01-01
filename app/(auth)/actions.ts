@@ -1,13 +1,16 @@
 "use server";
 
 import { compare } from "bcrypt-ts";
+import { headers } from "next/headers";
 import { z } from "zod";
 import { safeNextPath } from "@/lib/auth/redirects";
 import { normalizeEmail } from "@/lib/auth/token-core";
 import { sendVerificationEmail } from "@/lib/auth/verification";
+import { clientIpFromHeaders } from "@/lib/client-ip";
 import { createUser, getUser } from "@/lib/db/queries";
 import type { User } from "@/lib/db/schema";
 import { isUniqueViolation } from "@/lib/db/unique-violation";
+import { rateLimit } from "@/lib/ratelimit";
 
 import { signIn } from "./auth";
 
@@ -23,7 +26,8 @@ export type LoginActionState = {
     | "success"
     | "failed"
     | "invalid_data"
-    | "unverified";
+    | "unverified"
+    | "rate_limited";
   email?: string;
 };
 
@@ -40,6 +44,33 @@ async function unconfirmedAccountFor(
   return (await compare(password, found.password)) ? found : null;
 }
 
+async function authAttemptAllowed(
+  prefix: string,
+  email: string | undefined,
+  limit: number
+): Promise<boolean> {
+  const ip = clientIpFromHeaders(await headers()) ?? "unknown";
+  const byIp = await rateLimit({
+    identifier: ip,
+    limit,
+    prefix: `${prefix}-ip`,
+    window: "15 m",
+  });
+  if (!byIp.success) {
+    return false;
+  }
+  if (!email) {
+    return true;
+  }
+  const byEmail = await rateLimit({
+    identifier: email,
+    limit: Math.max(3, Math.floor(limit / 2)),
+    prefix: `${prefix}-email`,
+    window: "15 m",
+  });
+  return byEmail.success;
+}
+
 export const login = async (
   _: LoginActionState,
   formData: FormData
@@ -51,6 +82,10 @@ export const login = async (
     });
 
     const email = normalizeEmail(validatedData.email);
+
+    if (!(await authAttemptAllowed("login", email, 10))) {
+      return { status: "rate_limited" };
+    }
 
     if (await unconfirmedAccountFor(email, validatedData.password)) {
       return { email, status: "unverified" };
@@ -85,7 +120,8 @@ export type RegisterActionState = {
     | "verify_email"
     | "failed"
     | "user_exists"
-    | "invalid_data";
+    | "invalid_data"
+    | "rate_limited";
   email?: string;
   // False when the account was created but the confirmation email could not be
   // sent. The sign-in page can send a new link.
@@ -106,6 +142,10 @@ export const register = async (
       password: formData.get("password"),
     });
     const email = normalizeEmail(validatedData.email);
+
+    if (!(await authAttemptAllowed("register", email, 5))) {
+      return { status: "rate_limited" };
+    }
 
     const [existing] = await getUser(email);
 

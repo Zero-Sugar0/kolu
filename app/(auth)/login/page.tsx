@@ -36,6 +36,12 @@ function LoginForm() {
   useEffect(() => {
     if (state.status === "failed") {
       toast({ description: "Invalid credentials!", type: "error" });
+    } else if (state.status === "rate_limited") {
+      toast({
+        description:
+          "Too many sign-in attempts. Wait a few minutes and try again.",
+        type: "error",
+      });
     } else if (state.status === "invalid_data") {
       toast({
         description: "Failed validating your submission!",
