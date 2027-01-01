@@ -17,6 +17,7 @@ import {
 import { decryptSecret } from "@/lib/voice/crypto";
 import { notifyOwner } from "@/lib/voice/notify";
 import {
+  assistantAskedStopCalling,
   isStopCallingNo,
   isStopCallingYes,
   latestUserText,
@@ -165,29 +166,56 @@ export type StopCallingHandleResult = {
 async function saveStopCallingState(
   callId: string,
   state: StopCallingState,
-  askedTurn: number | null
+  askedTurn: number | null,
+  jevRejected: boolean
 ) {
   await db
     .update(voiceCall)
     .set({
       stopCallingAskedTurn: askedTurn,
+      stopCallingJevRejected: jevRejected,
       stopCallingState: state,
     })
     .where(eq(voiceCall.id, callId));
 }
 
+function questionTurnIndex(
+  transcript: { role?: unknown; text?: unknown }[],
+  askedTurn: number | null,
+  beforeIndex: number
+): number | null {
+  const start = askedTurn === null ? 0 : askedTurn + 1;
+  const offset = transcript
+    .slice(start, beforeIndex)
+    .findIndex(
+      (turn) =>
+        turn.role === "assistant" &&
+        typeof turn.text === "string" &&
+        assistantAskedStopCalling(turn.text)
+    );
+  return offset === -1 ? null : start + offset;
+}
+
 export async function callAllowsDoNotCall(call: {
+  id?: string;
+  stopCallingJevRejected?: boolean;
   stopCallingState: string;
   transcript: { role?: unknown; text?: unknown }[];
 }): Promise<boolean> {
   if (call.stopCallingState === "confirmed") {
     return true;
   }
+  if (call.stopCallingJevRejected) {
+    return false;
+  }
   const latest = latestUserText(call.transcript);
   if (stopCallingIntent(latest) !== "stop") {
     return false;
   }
   const intent = await confirmStopCallingIntent(latest, "stop");
+  if (intent === "none" && call.id) {
+    await saveStopCallingState(call.id, "none", null, true);
+  }
   return intent === "stop";
 }
 
@@ -195,7 +223,7 @@ export async function requestStopCallingConfirmation(
   callId: string,
   askedTurn: number
 ) {
-  await saveStopCallingState(callId, "asked", askedTurn);
+  await saveStopCallingState(callId, "asked", askedTurn, false);
   return {
     ask: STOP_CALLING_CONFIRM_QUESTION,
     instruction: STOP_CALLING_PENDING_NOTE,
@@ -214,36 +242,45 @@ export async function handleStopCalling(input: {
   if (input.turns) {
     let state = call.stopCallingState as StopCallingState;
     let askedTurn = call.stopCallingAskedTurn;
+    let jevRejected = call.stopCallingJevRejected;
     let ask: string | null = null;
     const transcript = call.transcript ?? [];
     const batchStart = Math.max(0, transcript.length - input.turns.length);
     for (const [offset, turn] of input.turns.entries()) {
+      if (state === "confirmed") {
+        break;
+      }
+      const turnIndex = batchStart + offset;
       if (turn.role !== "user" || typeof turn.text !== "string") {
         continue;
       }
-      const turnIndex = batchStart + offset;
+      jevRejected = false;
       if (state === "asked") {
-        const firstAnswer =
-          askedTurn === null ||
-          transcript
-            .slice(askedTurn + 1, turnIndex)
-            .every((item) => item.role !== "user");
-        if (!firstAnswer) {
-          state = "none";
-          askedTurn = null;
-        } else if (isStopCallingYes(turn.text)) {
-          state = "confirmed";
-          askedTurn = null;
-          continue;
-        } else if (isStopCallingNo(turn.text)) {
-          state = "declined";
-          askedTurn = null;
-          continue;
-        } else if (stopCallingIntent(turn.text) === "stop") {
-          state = "none";
-          askedTurn = null;
+        const questionAt = questionTurnIndex(transcript, askedTurn, turnIndex);
+        if (questionAt === null) {
+          if (isStopCallingYes(turn.text)) {
+            // The question was not spoken yet, so a yes does not confirm.
+            continue;
+          }
+          if (isStopCallingNo(turn.text)) {
+            state = "declined";
+            askedTurn = null;
+            continue;
+          }
         } else {
-          // The first caller turn after the question was not a yes.
+          const firstAnswer = transcript
+            .slice(questionAt + 1, turnIndex)
+            .every((item) => item.role !== "user");
+          if (firstAnswer && isStopCallingYes(turn.text)) {
+            state = "confirmed";
+            askedTurn = null;
+            continue;
+          }
+          if (firstAnswer && isStopCallingNo(turn.text)) {
+            state = "declined";
+            askedTurn = null;
+            continue;
+          }
           state = "none";
           askedTurn = null;
         }
@@ -251,10 +288,14 @@ export async function handleStopCalling(input: {
       const phrase = stopCallingIntent(turn.text);
       // biome-ignore lint/performance/noAwaitInLoops: each caller turn updates the stop-calling state in order
       const intent = await confirmStopCallingIntent(turn.text, phrase);
+      if (phrase === "stop" && intent === "none") {
+        jevRejected = true;
+      }
       if (intent === "stop") {
         state = "confirmed";
         askedTurn = null;
         ask = null;
+        jevRejected = false;
         continue;
       }
       if (intent === "confirm") {
@@ -263,7 +304,7 @@ export async function handleStopCalling(input: {
         ask = STOP_CALLING_CONFIRM_QUESTION;
       }
     }
-    await saveStopCallingState(call.id, state, askedTurn);
+    await saveStopCallingState(call.id, state, askedTurn, jevRejected);
     if (state !== "confirmed") {
       return { ask, stopped: false };
     }
@@ -276,7 +317,7 @@ export async function handleStopCalling(input: {
       stopped: false,
     };
   } else if (call.stopCallingState !== "confirmed") {
-    await saveStopCallingState(call.id, "confirmed", null);
+    await saveStopCallingState(call.id, "confirmed", null, false);
   }
   const phone = call.direction === "inbound" ? call.fromNumber : call.toNumber;
   const already = phone ? await isDoNotCall(call.userId, phone) : false;

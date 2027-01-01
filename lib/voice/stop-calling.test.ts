@@ -27,6 +27,12 @@ describe("stop-calling detection", () => {
       "take me off speaker and stop calling me",
       "Stop calling me names and never call me again",
       "Don’t call me again",
+      "Unsubscribe me from your calls",
+      "Please don't call me",
+      "Never call me",
+      "Don't call this number again",
+      "opt me out of your calls",
+      "remove me from your calls",
     ]) {
       assert.equal(stopCallingIntent(phrase), "stop", phrase);
     }
@@ -41,17 +47,23 @@ describe("stop-calling detection", () => {
       "Stop calling me names.",
       "Don't call me names.",
       "Please remove me.",
-      "Can you call me tomorrow?",
+      "Stop calling me tomorrow",
+      "Stop calling me back",
+      "No more calls today",
     ]) {
       assert.equal(stopCallingIntent(phrase), "confirm", phrase);
     }
   });
 
-  it("returns none when the phrase is not about contacting the person", () => {
+  it("returns none when the phrase is not a request to stop contact", () => {
     assert.equal(stopCallingIntent("stop calling it a failure"), "none");
     assert.equal(stopCallingIntent("Don't call it a problem."), "none");
     assert.equal(stopCallingIntent("Take me off speaker."), "none");
     assert.equal(stopCallingIntent("Thanks, goodbye."), "none");
+    assert.equal(stopCallingIntent("Can you call me tomorrow?"), "none");
+    assert.equal(stopCallingIntent("My number is 555"), "none");
+    assert.equal(stopCallingIntent("I didn't say stop calling me"), "none");
+    assert.equal(stopCallingIntent('She said "stop calling me"'), "none");
     assert.equal(
       stopCallingIntent("Please remove me from the Tuesday meeting."),
       "none"

@@ -8631,6 +8631,13 @@
           "primaryKey": false,
           "notNull": false
         },
+        "stopCallingJevRejected": {
+          "name": "stopCallingJevRejected",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
         "stopCallingState": {
           "name": "stopCallingState",
           "type": "varchar(16)",

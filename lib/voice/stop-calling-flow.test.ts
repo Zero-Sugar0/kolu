@@ -4,6 +4,14 @@ import { eq, sql } from "drizzle-orm";
 import { db } from "@/lib/db/queries";
 import { user, voiceCall } from "@/lib/db/schema";
 import {
+  enableDecisions,
+  mockDecisionFailure,
+  mockDecisionTransport,
+  resetDecisionTransport,
+  restoreEnv,
+  snapshotEnv,
+} from "@/lib/decisions/test-helpers";
+import {
   callAllowsDoNotCall,
   handleStopCalling,
 } from "@/lib/voice/stop-calling-handle";
@@ -128,13 +136,63 @@ describe("stop-calling confirmation flow", { skip: !hasDatabase }, () => {
     await speak(call.id, [{ role: "user", text: "Please remove me." }]);
     const pending = await getCallById(call.id);
     assert.equal(pending ? await callAllowsDoNotCall(pending) : true, false);
-    await speak(call.id, [{ role: "user", text: "sure" }]);
+    const sameBatch = await speak(call.id, [
+      { role: "user", text: "Please remove me." },
+      { role: "user", text: "yes" },
+    ]);
+    assert.equal(sameBatch.stopped, false);
+    const stillAsked = await getCallById(call.id);
+    assert.equal(stillAsked?.stopCallingState, "asked");
+
+    await speak(call.id, [
+      {
+        role: "assistant",
+        text: "Just to check, would you like us to stop calling you?",
+      },
+      { role: "user", text: "sure" },
+    ]);
     const confirmed = await getCallById(call.id);
     assert.equal(confirmed?.stopCallingState, "confirmed");
     assert.equal(
       confirmed ? await callAllowsDoNotCall(confirmed) : false,
       true
     );
+
+    await db.delete(voiceCall).where(eq(voiceCall.id, call.id));
+    await db.delete(user).where(eq(user.id, call.userId));
+  });
+
+  it("keeps a confirmed stop when a later turn in the same batch is unclear", async () => {
+    const call = await makeCall();
+    const result = await speak(call.id, [
+      { role: "user", text: "Stop calling me now" },
+      { role: "user", text: "Can you call me tomorrow?" },
+    ]);
+    assert.equal(result.stopped, true);
+    const done = await getCallById(call.id);
+    assert.equal(done?.stopCallingState, "confirmed");
+
+    await db.delete(voiceCall).where(eq(voiceCall.id, call.id));
+    await db.delete(user).where(eq(user.id, call.userId));
+  });
+
+  it("keeps a stored Jev rejection when a later Jev call fails", async () => {
+    const saved = snapshotEnv();
+    enableDecisions();
+    mockDecisionTransport(() => ({
+      answers: [{ name: "stop_calling", probability: 0.05, type: "predicate" }],
+    }));
+    const call = await makeCall();
+    const rejected = await speak(call.id, [
+      { role: "user", text: "Stop calling me now" },
+    ]);
+    assert.equal(rejected.stopped, false);
+    const stored = await getCallById(call.id);
+    assert.equal(stored?.stopCallingJevRejected, true);
+    mockDecisionFailure(new Error("Jev unavailable"));
+    assert.equal(stored ? await callAllowsDoNotCall(stored) : true, false);
+    resetDecisionTransport();
+    restoreEnv(saved);
 
     await db.delete(voiceCall).where(eq(voiceCall.id, call.id));
     await db.delete(user).where(eq(user.id, call.userId));
