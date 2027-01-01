@@ -38,7 +38,7 @@ The recurring jobs below are suggestions. Set each one up as a recipe, timer or 
 - Track each retainer with its start, end, monthly amount and scope in the CRM or accounting app.
 - Flag retainers ending in 60 days, and prepare a renewal conversation brief for the account manager.
 - Retainer invoices at month end are drafts for approval. Amounts come from the accounting app.
-- Freelancer invoices and payments always ask first.
+- Freelancer invoices and payments follow the owner's approval mode.
 
 ## Time tracking
 
@@ -48,7 +48,7 @@ The recurring jobs below are suggestions. Set each one up as a recipe, timer or 
 ## New business
 
 - Inbound leads: triage the enquiry, look up the company and contact, and draft a reply for approval. Hot leads go to the owner at once.
-- Prospects: build a short list from the agency's ideal client profile. Research each one and propose outreach. Cold outreach always asks first.
+- Prospects: build a short list from the agency's ideal client profile. Research each one and propose outreach. Cold outreach follows the owner's approval mode.
 - Proposals: draft from the agency's templates and the scope the owner gives. Pricing comes from the owner, never from a guess.
 - Pipeline review weekly: stalled deals with a next step, and deals with no next step.
 

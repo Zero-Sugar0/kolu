@@ -59,6 +59,20 @@ describe("applyParticipantEvent", () => {
     );
   });
 
+  it("stores an email from participant_events.update", () => {
+    const roster = applyParticipantEvent(
+      [{ id: 7, name: "Ama", present: true }],
+      {
+        email: "Ama@Example.com",
+        id: 7,
+        name: "Ama",
+        type: "participant_events.update",
+      },
+      BOT
+    );
+    assert.equal(roster[0]?.email, "ama@example.com");
+  });
+
   it("leaves the bot out", () => {
     assert.deepEqual(
       applyParticipantEvent(

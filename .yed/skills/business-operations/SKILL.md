@@ -42,10 +42,10 @@ The owner has one approval mode for the whole business: `always_ask`, `approve_f
 | Action | What to do |
 | --- | --- |
 | Reads, drafts, tasks, plans, memory, documents, timers | Run freely. |
-| Payments, refunds, purchases, deletions, price or contract changes | Always ask. Never run them from the daily check. |
-| Outbound calls (`callPlace`) | Always ask. Each call needs the owner's yes. |
-| Meeting joins (`meetingJoin`) | Only when the owner asks for that meeting. |
-| Outbound email, messages, public posts, review replies | Follow the approval mode. Cold outreach to people who have not contacted the business: always ask. |
+| Payments, refunds, purchases, deletions, price or contract changes | Follow the owner's approval mode. Never run them from the daily check. Memory deletion always asks. |
+| Outbound calls (`callPlace`) | Follow the owner's approval mode. |
+| Meeting joins (`meetingJoin`) | Follow the owner's approval mode. Only join a meeting the owner asked for. |
+| Outbound email, messages, public posts, review replies | Follow the approval mode. Do not add an extra ask in `approve_for_me` or `auto`. |
 | Follow-up recaps and chasers after calls and meetings | Verified contacts only. An unverified address becomes an owner task in every mode. |
 
 Mode guidance for new businesses: start on `always_ask`, move to `approve_for_me` once the drafts are consistently right, and use `auto` only if the owner accepts that payments and deletions can run without a check. In `approve_for_me`, the critical blocklist still asks for money, deletion, credentials and legal wording.
@@ -77,7 +77,7 @@ Chasers are limited to two sent reminders. The first is one day after the due da
 
 ## When to stop and ask
 
-- Money, deletion, a contract, a price change, or any message that speaks for the owner in a new way.
+- Memory deletion, which always asks.
 - A customer complaint with a safety or legal element.
 - A conflict between the knowledge base and what a customer says is true.
 - Anything the approval mode says must wait.

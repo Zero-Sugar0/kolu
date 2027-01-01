@@ -36,6 +36,7 @@ import { skillTools } from "@/lib/ai/tools/skill-tools";
 import { createTimerTools } from "@/lib/ai/tools/timers";
 import { createVoiceCallTools } from "@/lib/ai/tools/voice-calls";
 import { createWebTools } from "@/lib/ai/tools/web";
+import { withRoutedSkill } from "@/lib/decisions/skill-router";
 import { withStoredFileRefs } from "@/lib/files/body-files";
 import { skillInstructions } from "@/lib/skills/catalog";
 import { withSkillGate } from "@/lib/skills/gate";
@@ -71,8 +72,17 @@ async function departmentKernel(deps: AgentDeps): Promise<string> {
   }
 }
 
-function withKernel(kernel: string, instructions: string): string {
-  return [kernel, instructions, skillInstructions()]
+async function withKernel(
+  kernel: string,
+  instructions: string,
+  task: string,
+  deps: AgentDeps
+): Promise<string> {
+  const skills = await withRoutedSkill(skillInstructions(), task, {
+    chatId: deps.chatId,
+    userId: deps.userId,
+  });
+  return [kernel, instructions, skills]
     .filter((part) => part.length > 0)
     .join("\n\n");
 }
@@ -223,10 +233,19 @@ function baseToolsFor(spec: AgentSpec, deps: AgentDeps): ToolSet {
   return tools;
 }
 
-export async function createSpecialistAgent(spec: AgentSpec, deps: AgentDeps) {
+export async function createSpecialistAgent(
+  spec: AgentSpec,
+  deps: AgentDeps,
+  task = spec.instructions
+) {
   return new ToolLoopAgent({
     id: spec.name,
-    instructions: withKernel(await departmentKernel(deps), spec.instructions),
+    instructions: await withKernel(
+      await departmentKernel(deps),
+      spec.instructions,
+      task,
+      deps
+    ),
     model: modelFor(deps),
     providerOptions: deps.providerOptions,
     stopWhen: isStepCount(spec.maxSteps),
@@ -249,7 +268,7 @@ export function createAskSpecialistTool(
       if (!spec) {
         return "Unknown specialist.";
       }
-      const agent = await createSpecialistAgent(spec, deps);
+      const agent = await createSpecialistAgent(spec, deps, brief);
       const result = await agent.generate({ abortSignal, prompt: brief });
       return result.text.trim() || "The specialist returned no findings.";
     },
@@ -270,7 +289,12 @@ export async function createManagerAgent(
 ) {
   return new ToolLoopAgent({
     id: spec.name,
-    instructions: withKernel(await departmentKernel(deps), spec.instructions),
+    instructions: await withKernel(
+      await departmentKernel(deps),
+      spec.instructions,
+      spec.instructions,
+      deps
+    ),
     model: modelFor(deps),
     providerOptions: deps.providerOptions,
     stopWhen: isStepCount(spec.maxSteps),

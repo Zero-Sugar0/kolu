@@ -18,7 +18,7 @@
 
 Yed is a business teammate. One chat remembers the company, and department agents do the work: research on the business's own records, lead finding and enrichment through catalog credits, coding on the agent's computer, and live calls and meetings.
 
-The repository is named `kolu`. The product, package name, and UI are **Yed**.
+The repository is `zester4/yed`. The product, package name, and UI are **Yed**.
 
 Start with this README, then the [documentation index](docs/README.md). The decisions system that routes skills, triages events, and applies approval modes is documented in [docs/decisions.md](docs/decisions.md).
 

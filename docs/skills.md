@@ -31,8 +31,9 @@ Parser rules ([`lib/skills/parse.ts`](../lib/skills/parse.ts), [`lib/skills/buil
 - A missing or unreadable body returns an error from `load_skill` and does not throw. Jev pre-load skips a skill whose body cannot be read.
 - Loading a skill is optional. The doctrine, yed-core, and the skill catalog all say the same thing. [`withSkillGate`](../lib/skills/gate.ts) still remembers a successful `load_skill`, and it never refuses another tool because a skill is missing.
 - If no skill matches, the agent may use professional judgment.
-- Jev can pick the skill when decisions are on. If Jev is off, times out, or is uncertain, keyword search is the fallback.
-- Optional skill pre-routing stays available when `DECISIONS_ENABLED` is off; tools still run.
+- Jev can pick a business category and then a skill when decisions are on. Jev sees only the skill name and short description, plus category names. The full skill body is loaded only after that pick.
+- If Jev is on and times out or is uncertain, keyword search is the fallback. If `DECISIONS_ENABLED` is off, routing does not run and tools still run.
+- Guests keep `find_skill`, `list_skills`, `load_skill`, and `read_skill_resource`.
 - Resource paths must stay inside the skill's own folders.
 - Skill names may start with a digit, so packs such as `1password` load.
 

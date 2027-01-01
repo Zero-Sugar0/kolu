@@ -13,6 +13,7 @@ import {
   type MeetingUtterance,
   meeting,
 } from "@/lib/db/schema";
+import { withRoutedSkill } from "@/lib/decisions/skill-router";
 import { loadMeetingFollowupContext } from "@/lib/followups/contact-context";
 import { meetingAgentLog } from "@/lib/meetings/agent-log";
 import { getMeetingAgent } from "@/lib/meetings/agents";
@@ -30,6 +31,10 @@ import { meetingHours } from "@/lib/meetings/duration";
 import { meetingGreeting } from "@/lib/meetings/greeting";
 import { resolveJoinAt } from "@/lib/meetings/join-at";
 import {
+  findSyncedCalendarEvent,
+  sendBotThroughCalendarEvent,
+} from "@/lib/meetings/join-via-calendar";
+import {
   backfillMeetingTranscript,
   persistMeetingMedia,
 } from "@/lib/meetings/media";
@@ -44,7 +49,10 @@ import {
   normalizeMeetingPurposeInstructions,
 } from "@/lib/meetings/purpose";
 import { recallWords } from "@/lib/meetings/recall-webhook-claim";
-import { applyParticipantEvent } from "@/lib/meetings/roster";
+import {
+  applyParticipantEmail,
+  applyParticipantEvent,
+} from "@/lib/meetings/roster";
 import { storeScreenshareFrame } from "@/lib/meetings/screenshare-store";
 import { serializeMeetings } from "@/lib/meetings/serialize";
 import { meetingThinkToken } from "@/lib/meetings/think-auth";
@@ -247,21 +255,27 @@ export async function buildMeetingTools(
   const meetingContext = [options.meetingContext, framedPrior]
     .filter((value) => value?.trim())
     .join("\n\n");
+  const brief = buildMeetingBrief({
+    agent: agent ?? null,
+    businessName: variables.businessName,
+    greeting,
+    meetingContext,
+    ownerName: variables.ownerName,
+    purpose: options.purpose,
+    purposeInstructions: options.purposeInstructions,
+    toolNames: definitions.map((definition) => definition.name),
+  });
+  const task = [options.purpose, options.purposeInstructions, meetingContext]
+    .filter((value) => value?.trim())
+    .join("\n");
   return {
     functions: withServerEndpoints(definitions, {
       meetingId,
       publicUrl,
       token: meetingThinkToken(meetingId),
     }),
-    prompt: buildMeetingBrief({
-      agent: agent ?? null,
-      businessName: variables.businessName,
-      greeting,
-      meetingContext,
-      ownerName: variables.ownerName,
-      purpose: options.purpose,
-      purposeInstructions: options.purposeInstructions,
-      toolNames: definitions.map((definition) => definition.name),
+    prompt: await withRoutedSkill(brief, task || brief.slice(0, 500), {
+      userId,
     }),
     think,
   };
@@ -341,23 +355,48 @@ export async function createMeeting(
     agent,
     publicUrl
   );
-  const bot = await recall<{ id: string }>("/bot/", {
-    body: JSON.stringify({
-      ...meetingBotPayload(
-        {
-          ...meetingOptions,
-          greeting: spokenGreeting,
-        },
-        publicUrl,
-        {
-          ...tools,
-          prompt: resolveAgentTemplateVariables(tools.prompt, variables),
-        }
-      ),
-      metadata: { yed_meeting_id: id, yed_user_id: userId },
-    }),
-    method: "POST",
-  });
+  const botPayload = {
+    ...meetingBotPayload(
+      {
+        ...meetingOptions,
+        greeting: spokenGreeting,
+      },
+      publicUrl,
+      {
+        ...tools,
+        prompt: resolveAgentTemplateVariables(tools.prompt, variables),
+      }
+    ),
+    metadata: { yed_meeting_id: id, yed_user_id: userId },
+  };
+  const calendarEvent = await findSyncedCalendarEvent({
+    joinAt: new Date(join.iso),
+    meetingUrl: options.meetingUrl,
+    userId,
+  }).catch(() => null);
+  let botId: string | null = null;
+  let calendarEventId: string | null = null;
+  if (calendarEvent) {
+    try {
+      botId = await sendBotThroughCalendarEvent({
+        botConfig: botPayload,
+        eventId: calendarEvent.id,
+        meetingUrl: options.meetingUrl,
+        startTime: calendarEvent.startTime?.toISOString() ?? join.iso,
+        userId,
+      });
+      calendarEventId = botId ? calendarEvent.id : null;
+    } catch {
+      botId = null;
+    }
+  }
+  if (!botId) {
+    const bot = await recall<{ id: string }>("/bot/", {
+      body: JSON.stringify(botPayload),
+      method: "POST",
+    });
+    botId = bot.id;
+  }
   const vercelHost = process.env.VERCEL_PROJECT_PRODUCTION_URL?.trim() || null;
   // Debug log kept for later. This dumped bot, host, and tool-schema details
   // every time a Recall bot was created.
@@ -408,8 +447,9 @@ export async function createMeeting(
       ],
       agentId: options.agentId ?? null,
       aiModel: options.aiModel,
-      botId: bot.id,
+      botId,
       botName,
+      calendarEventId,
       id,
       inspectScreen: Boolean(options.inspectScreen),
       joinAt: new Date(join.iso),
@@ -554,7 +594,11 @@ type RecallEvent = {
         start_timestamp?: { relative?: number };
         end_timestamp?: { relative?: number };
       }>;
-      participant?: { id?: number | string; name?: string | null };
+      participant?: {
+        email?: string | null;
+        id?: number | string;
+        name?: string | null;
+      };
       sub_code?: string;
       timestamp?: { absolute?: string; relative?: number };
       data?: { text?: string | null; to?: string | null } | null;
@@ -724,6 +768,7 @@ export async function processRecallEvent(
     const roster = applyParticipantEvent(
       item.participants,
       {
+        email: participant?.email,
         id: participant?.id,
         name: participant?.name,
         type: event.event,
@@ -767,6 +812,11 @@ export async function processRecallEvent(
       startSeconds: words.at(0)?.start_timestamp?.relative ?? null,
       text,
     };
+    const rosterWithEmail = applyParticipantEmail(item.participants, {
+      email: data?.participant?.email,
+      id: data?.participant?.id,
+      name: data?.participant?.name,
+    });
     const isPreLive = PRE_LIVE_STATUSES.includes(item.status);
     await db
       .update(meeting)
@@ -778,6 +828,10 @@ export async function processRecallEvent(
               "Live transcription started. Yed is in the meeting."
             )
           : item.activity,
+        participants:
+          rosterWithEmail === item.participants
+            ? item.participants
+            : (rosterWithEmail as MeetingParticipant[]),
         status: isPreLive ? "live" : item.status,
         // json has no || operator in Postgres, so join as jsonb and cast back.
         // Concurrent transcript.data webhooks must append instead of overwrite.

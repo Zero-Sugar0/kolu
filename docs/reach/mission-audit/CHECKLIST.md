@@ -31,7 +31,7 @@ All 22 tests remain **Not Run**. Update this file only after a person executes a
 | [M-04](#m-04) | Core | Missing Information (No Hallucination) | Not Run | — | — | — | No |
 | [M-05](#m-05) | Core | One-Off Task vs. Mission Judgment | Not Run | — | — | — | No |
 | [M-06](#m-06) | Core | Completion Verification (Re-Read) | Not Run | — | — | — | No |
-| [M-07](#m-07) | Skills & Composio | Mandatory Skill Loading Before Tool | Not Run | — | — | — | No |
+| [M-07](#m-07) | Skills & Composio | Optional Skill Loading Before Tool | Not Run | — | — | — | No |
 | [M-08](#m-08) | Skills & Composio | Skill Reload Across Separate Cycles | Not Run | — | — | — | No |
 | [M-09](#m-09) | Skills & Composio | No Matching Skill Fallback | Not Run | — | — | — | No |
 | [M-10](#m-10) | Skills & Composio | Composio Read + Safe Draft | Not Run | — | — | — | No |
@@ -156,7 +156,7 @@ Status values: `Not Run` · `Pass` · `Fail` · `Blocked` · `Retest Pass`
 
 ---
 
-### <a id="m-07"></a>M-07: Mandatory Skill Loading Before Tool
+### <a id="m-07"></a>M-07: Optional Skill Loading Before Tool
 - **Prompt Source:** `02-skills-and-composio-prompts.md`
 - **Status:** Not Run
 - **Date:** —

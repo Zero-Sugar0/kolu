@@ -201,6 +201,7 @@ function FollowupDetail({
           followupKey={detail.key}
           names={detail.unresolvedParticipants}
           needsVerifiedEmail={detail.needsVerifiedEmail}
+          suggestedEmails={detail.suggestedEmails ?? []}
         />
       ) : null}
 
@@ -306,14 +307,33 @@ function FollowupDetail({
   );
 }
 
+function SuggestedEmailButton({
+  attendee,
+  onConfirm,
+}: {
+  attendee: { email: string; name: string | null };
+  onConfirm: (value: string) => Promise<void>;
+}) {
+  const onClick = useCallback(() => {
+    onConfirm(attendee.email).catch(() => undefined);
+  }, [attendee.email, onConfirm]);
+  return (
+    <Button onClick={onClick} type="button" variant="outline">
+      {attendee.name ? `${attendee.name} · ${attendee.email}` : attendee.email}
+    </Button>
+  );
+}
+
 function ConfirmContact({
   followupKey,
   names,
   needsVerifiedEmail,
+  suggestedEmails,
 }: {
   followupKey: string;
   names: string[];
   needsVerifiedEmail: boolean;
+  suggestedEmails: { email: string; name: string | null }[];
 }) {
   const router = useRouter();
   const [address, setAddress] = useState("");
@@ -332,34 +352,40 @@ function ConfirmContact({
     },
     []
   );
-  const confirm = useCallback(async () => {
-    setPending(true);
-    setError(null);
-    try {
-      const response = await fetch("/api/followups/confirm-contact", {
-        body: JSON.stringify({
-          address,
-          key: followupKey,
-          name: selectedName || undefined,
-        }),
-        headers: { "Content-Type": "application/json" },
-        method: "POST",
-      });
-      if (!response.ok) {
-        const body = (await response.json().catch(() => null)) as {
-          error?: string;
-        } | null;
-        setError(body?.error ?? "Could not save that contact.");
-        return;
+  const confirmAddress = useCallback(
+    async (value: string) => {
+      setPending(true);
+      setError(null);
+      try {
+        const response = await fetch("/api/followups/confirm-contact", {
+          body: JSON.stringify({
+            address: value,
+            key: followupKey,
+            name: selectedName || undefined,
+          }),
+          headers: { "Content-Type": "application/json" },
+          method: "POST",
+        });
+        if (!response.ok) {
+          const body = (await response.json().catch(() => null)) as {
+            error?: string;
+          } | null;
+          setError(body?.error ?? "Could not save that contact.");
+          return;
+        }
+        setAddress("");
+        router.refresh();
+      } catch {
+        setError("Could not save that contact.");
+      } finally {
+        setPending(false);
       }
-      setAddress("");
-      router.refresh();
-    } catch {
-      setError("Could not save that contact.");
-    } finally {
-      setPending(false);
-    }
-  }, [address, followupKey, router, selectedName]);
+    },
+    [followupKey, router, selectedName]
+  );
+  const confirm = useCallback(async () => {
+    await confirmAddress(address);
+  }, [address, confirmAddress]);
   return (
     <section className="flex flex-col gap-2">
       <h3 className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
@@ -391,6 +417,22 @@ function ConfirmContact({
             ))}
           </select>
         </label>
+      ) : null}
+      {suggestedEmails.length > 0 ? (
+        <div className="flex flex-col gap-1.5">
+          <p className="text-sm text-muted-foreground">
+            Calendar attendees you can confirm in one step:
+          </p>
+          <div className="flex flex-wrap gap-2">
+            {suggestedEmails.map((attendee) => (
+              <SuggestedEmailButton
+                attendee={attendee}
+                key={attendee.email}
+                onConfirm={confirmAddress}
+              />
+            ))}
+          </div>
+        </div>
       ) : null}
       <label className="flex flex-col gap-1 text-sm" htmlFor="confirm-contact">
         Confirm an address

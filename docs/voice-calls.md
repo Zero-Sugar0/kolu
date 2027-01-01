@@ -5,7 +5,7 @@ place outbound calls. The Calls page has three tabs: Activity (call history
 and transcripts), Numbers (buy, assign, release) and Agents (name, voice,
 brain, greeting, rules, transfer number).
 
-After a completed call with conversation, the shared follow-up pipeline runs even if the voice bridge ends the call before Twilio's status callback. See [follow-through.md](follow-through.md).
+After a completed call with conversation, the shared follow-up pipeline writes the call summary and runs even if the voice bridge ends the call before Twilio's status callback. See [follow-through.md](follow-through.md). Outbound calls and meeting joins follow the owner's approval mode.
 
 Call minutes are billed after the connected duration is claimed. The claim still happens once, and a `BillingCharge` row keyed by the call id lets a later Twilio or bridge retry finish usage and Polar if the first attempt failed. The Polar event uses `external_id` `yed.call_minutes:{callId}`.
 

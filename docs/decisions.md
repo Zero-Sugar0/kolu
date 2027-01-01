@@ -43,6 +43,10 @@ Public exports are listed in [`lib/decisions/index.ts`](../lib/decisions/index.t
 | Event tools | `lib/agent-events/tools.ts` | Same enforce helpers |
 | Recipes, daily check, timers | `lib/recipes/runner.ts`, `lib/agent-runs/daily-check.ts`, `app/api/agent/callback/route.ts` | `withRoutedSkill` |
 | Autopilot | `lib/autopilot/run.ts` | `checkSafety`, `withRoutedSkill` |
+| Missions | `lib/missions/planner.ts` | `withRoutedSkill`; `missionDone` asks Jev whether the goal was delivered |
+| Subagents | `lib/ai/subagents/agents.ts` | `withRoutedSkill` |
+| Meetings | `lib/meetings/recall.ts` | `withRoutedSkill` on the meeting brief |
+| Voice | `lib/voice/bridge.ts` | `withRoutedSkill` on the call prompt |
 | Approval mode API | `app/api/user/approval-mode/route.ts` | Load and save `User.approvalMode` |
 | Chat input | `components/chat/approval-mode-picker.tsx` | Rabbit icon next to the model selector |
 
@@ -65,11 +69,11 @@ API key: `AI_GATEWAY_API_KEY`, then `VERCEL_AI_GATEWAY_API_KEY`. A missing key r
 
 Default model: `typesafe-ai/jev-1.16.0` (`DEFAULT_DECISION_MODEL`). Override with `DECISION_MODEL`. The client comment notes that another Decisions model can be named without an SDK change; thresholds were tuned for Jev 1.16 and must be rechecked if the model changes.
 
-Default timeout: `600` ms (`DEFAULT_DECISION_TIMEOUT_MS`). Override with `DECISION_TIMEOUT_MS` when the value is a positive integer.
+Default timeout: `1500` ms (`DEFAULT_DECISION_TIMEOUT_MS`). Override with `DECISION_TIMEOUT_MS` when the value is a positive integer. A timeout or transient error is retried once.
 
 Question types: `predicate`, `choice`, `score`. Choice questions accept at most `MAX_CHOICE_OPTIONS` (255) options. Score questions need at least two levels. Duplicate question names are rejected before the network call.
 
-Answers are Zod-validated. A `refusal` answer fails the whole call (`A decision question was refused.`). There is no retry.
+Answers are Zod-validated. A `refusal` answer fails the whole call (`A decision question was refused.`). Long context is off unless the input is larger than the default window. For `/v1/decisions`, send `providerOptions.typesafe.longContext: true`. Ordinary inputs keep the existing truncation.
 
 Tests inject a transport with `setDecisionTransportForTests`.
 
@@ -107,13 +111,13 @@ Rules:
 
 - Disabled, empty task, or no routable skills → no change.
 - Always-on skills (`always: true`) are excluded; they are already in the prompt.
-- Task text is truncated to 4,000 characters. Choice descriptions are truncated to 180 characters.
+- Task text is truncated to 4,000 characters so the routing request stays small. Choice descriptions are truncated to 180 characters.
+- Jev sees only skill names and short descriptions, plus category names and descriptions. Full `SKILL.md` bodies and reference files are not sent.
 - A synthetic `none` option is always added.
-- The skill is used only when choice confidence is at least `SKILL_ROUTE_MIN` (`0.7`) and shadow mode is off.
-- Gateway or parse failure returns `null` (fail open). Instructions stay unchanged.
-- If `skills.length + 1 <= 255`, one `choice` question named `skill` is enough.
-- Otherwise routing is two-level:
-  1. `partitionSkillsForChoice` groups by the first letter of the skill name (`skillCategory`). A letter with more than 254 skills is split into `letter-0`, `letter-1`, …
+- The skill is used only when choice confidence is at least `SKILL_ROUTE_MIN` (`0.7`) and shadow mode is off. The chosen skill body is then loaded into the instructions.
+- Gateway or parse failure returns `null` (fail open). Instructions stay unchanged. Tools still run.
+- Routing is two-level when more than one business category is present:
+  1. `partitionSkillsForChoice` groups by business category (`lib/skills/categories.ts`). A category with more than 254 skills is split into numbered chunks.
   2. A `category` choice picks a group or `none`.
   3. A second `skill` choice picks within that group.
   4. Category API failure logs `fail_open` and returns `null`.
@@ -131,10 +135,9 @@ Rules:
    - `triage` (choice: `act`, `fyi`, `ignore`, `spam`)
    - `urgency` (score: low / medium / high)
 4. API failure logs `fail_open` and continues.
-5. Skip when the triage choice is `ignore`, `spam`, **or `fyi`**, confidence is at least `EVENT_IGNORE_MIN` (`0.9`), and `actionable` is missing or `<= 0.1`.
-6. Shadow mode never skips.
-
-The `urgency` score is requested and unused in the skip rule.
+5. Skip when the triage choice is `ignore`, `spam`, **or `fyi`**, confidence is at least `EVENT_IGNORE_MIN` (`0.9`), and `actionable` is missing or `<= 0.1`. A low-value event (`urgency <= 0.4`) that is not `act` can also be skipped before credits are reserved.
+6. An urgent event (`urgency >= 1.5`) is never skipped as FYI and runs promptly.
+7. Shadow mode never skips.
 
 ## Safety checks
 
@@ -205,7 +208,7 @@ The API requires a signed-in member. Guests are rejected. `GET` is open to any w
 
 ### Where the mode is enforced
 
-**Chat tool approvals.** When decisions are off, [`chat-approval.ts`](../lib/decisions/chat-approval.ts) still waits only for Chusky purchase tools and `callPlace`. When decisions are on, every tool on the turn is listed and `decideChatToolApproval` classifies it. Payments, deletions, `callPlace`, `meetingJoin`, and outbound sends follow the owner's mode. A `COMPOSIO_MULTI_EXECUTE_TOOL` batch of sends follows that same mode. A batch still waits when an inner tool is a payment or deletion. The approval check receives the current user request, and falls back to the latest saved user message for that chat, so `approve_for_me` can ask Jev whether the action matches the request.
+**Chat tool approvals.** When decisions are off, [`chat-approval.ts`](../lib/decisions/chat-approval.ts) still waits for Chusky purchase tools, `callPlace`, and memory deletion. When decisions are on, every tool on the turn is listed and `decideChatToolApproval` classifies it. Payments, deletions, `callPlace`, `meetingJoin`, and outbound sends follow the owner's mode. Memory deletion always asks, including in `auto`. A `COMPOSIO_MULTI_EXECUTE_TOOL` batch of sends follows that same mode. A batch still waits when an inner tool is a payment or deletion. The approval check receives the current user request, and falls back to the latest saved user message for that chat, so `approve_for_me` can ask Jev whether the action matches the request.
 
 Durable chat uses `durableToolApprovalRules` with the turn's tool names and the latest user text.
 
@@ -262,7 +265,7 @@ Kinds written by current features: `skill_route`, `event_triage`, `safety`, `app
 | `DECISIONS_ENABLED` | On unless `0` or `false` (case-insensitive, trimmed) | Master switch |
 | `DECISIONS_SHADOW_MODE` | Off unless `1` or `true` | Log without changing behavior |
 | `DECISION_MODEL` | `typesafe-ai/jev-1.16.0` | Gateway model id |
-| `DECISION_TIMEOUT_MS` | `600` | Per-call timeout |
+| `DECISION_TIMEOUT_MS` | `1500` | Per-call timeout |
 | `AI_GATEWAY_API_KEY` | required for live calls | Primary key |
 | `VERCEL_AI_GATEWAY_API_KEY` | fallback | Used when the primary key is empty |
 
@@ -314,9 +317,9 @@ Related: `lib/ai/tool-approvals.test.ts` checks that chat routes use `toolApprov
 - `auto` skips the critical blocklist. The injection guard still applies.
 - Live voice and meeting tools queue a mutating action for later owner approval; they cannot show the chat Allow/Deny card during the call.
 - `always_ask` does not run the approval-gate safety call; background `shouldHoldForSafety` still can.
-- Event triage can skip `fyi` events, and it ignores the urgency score.
-- Skill categories are first-letter buckets.
-- `decide()` does not retry.
+- Event triage uses the urgency score: urgent events run, and low-value events can be skipped.
+- Skill routing uses business categories.
+- `decide()` retries once on timeout or a transient error.
 - A refusal fails the whole Decisions response.
 - `approve_for_me` can make two gateway calls (injection, then the three predicates).
 - The approval picker is session-only; guests do not see it.

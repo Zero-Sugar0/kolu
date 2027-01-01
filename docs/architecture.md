@@ -51,7 +51,7 @@ Unattended model: `unattendedModelId()` in [`lib/ai/models.ts`](../lib/ai/models
 
 ## Data
 
-Schema: [`lib/db/schema.ts`](../lib/db/schema.ts). Migrations: [`lib/db/migrations/`](../lib/db/migrations/). Latest on this tree: `0093_workbook_scale_indexes`. See [database.md](database.md).
+Schema: [`lib/db/schema.ts`](../lib/db/schema.ts). Migrations: [`lib/db/migrations/`](../lib/db/migrations/). Latest on this tree: `0099_pale_grey_gargoyle`. See [database.md](database.md).
 
 Workspace identity: `session.user.id` is the workspace owner used for data scope. `session.user.actorId` is the signed-in account. See [auth-and-workspaces.md](auth-and-workspaces.md).
 

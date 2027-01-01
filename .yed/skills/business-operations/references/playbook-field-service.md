@@ -34,7 +34,7 @@ The recurring jobs below are suggestions. Set each one up as a recipe, timer or 
 
 - When a job is closed, draft the invoice in the accounting app from the job record. Ask before sending it.
 - Unpaid job reminders run twice a week for finished jobs with no payment. Use the invoice number, the amount and the due date from the ledger. Escalate to the owner after the second reminder.
-- Deposits and card payments always ask first.
+- Deposits and card payments follow the owner's approval mode.
 
 ## Maintenance contracts and renewals
 

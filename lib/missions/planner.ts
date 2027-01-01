@@ -15,6 +15,8 @@ import { getMemoryFile } from "@/lib/business/memory-files";
 import { createPlan, getPlan, getUserTimeZone } from "@/lib/business/store";
 import type { Mission, MissionEvent } from "@/lib/db/schema";
 import { isDecisionsEnabled } from "@/lib/decisions/config";
+import { checkMissionComplete } from "@/lib/decisions/mission-complete";
+import { withRoutedSkill } from "@/lib/decisions/skill-router";
 import { unifiedApprovalDecision } from "@/lib/decisions/unified";
 import { actionKey } from "@/lib/missions/action-key";
 import {
@@ -370,13 +372,18 @@ export async function planCycle({
     await listRecentDecidedApprovals(mission.userId)
   );
   const agentContext = await loadAgentContext(mission.userId);
+  const routedSkills = await withRoutedSkill(
+    skillInstructions(),
+    mission.goal,
+    { missionId: mission.id, userId: mission.userId }
+  );
   const systemPrompt = [
     "You are Yed, running a mission for the owner of a business.",
     frameUntrusted("Goal", mission.goal),
     agentContext,
     "Operating guide. This is the index of your references. Read a reference with readMissionReference before doing that kind of work.",
     index,
-    skillInstructions(),
+    routedSkills,
     "Owner's context:",
     owner,
     describePlan(planState),
@@ -384,7 +391,7 @@ export async function planCycle({
     "Call missionDone only when the whole goal is complete and every plan step is done. If this cycle is not the last one and the goal still has steps left, end the cycle without it.",
     isDecisionsEnabled()
       ? "Tools run now except payments, deletions, phone calls, and meeting joins, which follow the owner's approval mode: always ask, approve for me, or auto. If a tool returns queued_for_approval, do not retry it. Tell the owner what you did or queued. Re-read email, CRM, calendar and record updates before reporting them done."
-      : "Tools run now except payments, deletions, phone calls, and meeting joins, which wait for the owner. Tell the owner what you did or queued, and do not retry a queued action. Re-read email, CRM, calendar and record updates before reporting them done.",
+      : "Tools run now except payments, deletions, phone calls, meeting joins, memory deletion, and outbound sends, which wait for the owner. Tell the owner what you did or queued, and do not retry a queued action. Re-read email, CRM, calendar and record updates before reporting them done.",
     "Call missionNote for progress worth keeping. Call missionDone only when the goal is fully achieved, with a short summary.",
     "Never invent facts about people, prices or commitments.",
     APPROVAL_DECISION_INSTRUCTION,
@@ -409,6 +416,29 @@ export async function planCycle({
               return {
                 error: `${current.open} plan step(s) are still open. Finish them first, or end the cycle without missionDone.`,
               };
+            }
+            const history = await listMissionEvents(mission.id, {
+              limit: 100,
+            });
+            const rejectCount = history.events.filter(
+              (event) => event.kind === "completion_check"
+            ).length;
+            const verdict = await checkMissionComplete({
+              goal: mission.goal,
+              history: describeHistory(history.events),
+              missionId: mission.id,
+              plan: describePlan(planState),
+              rejectCount,
+              summary,
+              userId: mission.userId,
+            });
+            if (!verdict.allow) {
+              await recordMissionEvent({
+                kind: "completion_check",
+                missionId: mission.id,
+                summary: verdict.reason,
+              });
+              return { error: verdict.reason };
             }
             done = true;
             doneSummary = summary;

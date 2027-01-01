@@ -5,6 +5,7 @@ import {
   isDecisionsEnabled,
   isDecisionsShadowMode,
 } from "@/lib/decisions/config";
+import { prepareDecisionState } from "@/lib/decisions/context";
 import { criticalReason, isCriticalAction } from "@/lib/decisions/critical";
 import { checkSafety } from "@/lib/decisions/safety-guard";
 import {
@@ -36,7 +37,7 @@ const ASK: ApprovalGateResult = {
 
 function payloadText(payload: unknown): string {
   try {
-    return JSON.stringify(payload ?? {}).slice(0, 2000);
+    return prepareDecisionState(JSON.stringify(payload ?? {}), 2000).state;
   } catch {
     return "";
   }
@@ -115,15 +116,19 @@ export async function evaluateApprovalGate(
     };
   }
 
-  const state = [
-    `User request: ${input.userRequest ?? "(none)"}`,
-    `Tool: ${input.name}`,
-    `Action: ${input.action ?? "unknown"}`,
-    `Payload: ${payloadText(input.payload)}`,
-    input.followupState ? `Follow-up:\n${input.followupState}` : null,
-  ]
-    .filter(Boolean)
-    .join("\n");
+  const prepared = prepareDecisionState(
+    [
+      `User request: ${input.userRequest ?? "(none)"}`,
+      `Tool: ${input.name}`,
+      `Action: ${input.action ?? "unknown"}`,
+      `Payload: ${payloadText(input.payload)}`,
+      input.followupState ? `Follow-up:\n${input.followupState}` : null,
+    ]
+      .filter(Boolean)
+      .join("\n"),
+    8000
+  );
+  const { longContext, state } = prepared;
 
   const questions = [
     {
@@ -174,6 +179,7 @@ export async function evaluateApprovalGate(
   }
 
   const result = await decide({
+    longContext,
     questions,
     state,
   });

@@ -134,6 +134,60 @@ describe("skill router", () => {
     assert.equal(result?.skillName, "gmail");
   });
 
+  it("asks Jev with category names and skill descriptions only", async () => {
+    const { calls } = mockDecisionTransport((body) => {
+      const { questions } = body as {
+        questions: { name: string }[];
+      };
+      if (questions[0]?.name === "category") {
+        return {
+          answers: [
+            {
+              choice: "email",
+              confidence: 0.93,
+              name: "category",
+              probabilities: [{ probability: 0.93, value: "email" }],
+              type: "choice",
+            },
+          ],
+        };
+      }
+      return {
+        answers: [
+          {
+            choice: "gmail",
+            confidence: 0.91,
+            name: "skill",
+            probabilities: [{ probability: 0.91, value: "gmail" }],
+            type: "choice",
+          },
+        ],
+      };
+    });
+    const result = await routeSkill("reply to the latest gmail", {}, [
+      { description: "Read and send Gmail.", name: "gmail" },
+      { description: "Create calendar events.", name: "google-calendar" },
+    ]);
+    assert.equal(result?.skillName, "gmail");
+    const first = calls[0]?.body as {
+      input: string;
+      questions: { choices: { description?: string; value: string }[] }[];
+    };
+    assert.equal(
+      first.questions[0]?.choices.some((choice) => choice.value === "email"),
+      true
+    );
+    assert.equal(first.input.includes("SKILL.md"), false);
+    const second = calls[1]?.body as {
+      questions: { choices: { description?: string; value: string }[] }[];
+    };
+    assert.equal(
+      second.questions[0]?.choices.some((choice) => choice.value === "gmail"),
+      true
+    );
+    assert.equal(JSON.stringify(second).includes("full skill body"), false);
+  });
+
   it("logs in shadow mode and does not change routing", async () => {
     process.env.DECISIONS_SHADOW_MODE = "1";
     mockDecisionTransport(() => ({

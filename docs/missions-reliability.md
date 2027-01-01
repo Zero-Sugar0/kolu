@@ -50,7 +50,7 @@ The credit-block wait is computed inside `runCycleStep` (`blockedWaitMinutes`) s
 
 ### Approvals that do not block each other
 
-Approvals still wait one at a time, using the original workflow step names, so a mission that was already waiting when this change deploys keeps its place and does not send an action twice.
+A later approval can finish before an earlier one. The original workflow step names stay in place, so a mission that was already waiting when this change deploys keeps its place and does not send an action twice.
 
 ### Approval mode
 

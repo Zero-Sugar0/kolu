@@ -694,6 +694,13 @@
       "when": 1798759087937,
       "tag": "0098_large_misty_knight",
       "breakpoints": true
+    },
+    {
+      "idx": 99,
+      "version": "7",
+      "when": 1798776133835,
+      "tag": "0099_pale_grey_gargoyle",
+      "breakpoints": true
     }
   ]
 }
