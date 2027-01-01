@@ -29,10 +29,16 @@ export const toolApprovalRules: Record<
   (input: Record<string, unknown>) => ApprovalDecision
 > = {
   ...chuskyApprovalRules,
+  // Removing a calendar event, deleting a sandbox or its files, and speaking in a
+  // live meeting all need the owner's yes in chat.
+  calendarCancel: () => "user-approval",
   callPlace: () => "user-approval",
   // Making a contact verified lets yed send to them, so the owner decides.
   contactSet: (input) =>
     input.verified === true ? "user-approval" : "approved",
   deleteMemoryFile: () => "user-approval",
   forgetMemory: () => "user-approval",
+  meetingSendChat: () => "user-approval",
+  sandboxDelete: () => "user-approval",
+  sandboxDeleteFile: () => "user-approval",
 };
