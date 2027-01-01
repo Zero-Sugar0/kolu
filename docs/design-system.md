@@ -9,7 +9,7 @@ This is the developer guide for Yed's shared UI. Start here when you change layo
 | Accent recipe | `lib/ui/accents.ts`, originally from `components/agents/library-cards.tsx` |
 | Page width and H1 | `components/app/app-page-shell.tsx` |
 | Route skeletons | `components/app/app-page-skeleton.tsx` and `loading.tsx` next to each sidebar route |
-| Brand mark | `public/brand/yed-mono.svg`, `components/brand/brand-mark.tsx` |
+| Brand mark | `components/brand/brand-mark.tsx` (inline SVG, `currentColor`) |
 | Public header and theme | `components/landing/site-header.tsx`, `components/landing/theme-toggle.tsx` |
 | Tokens, focus, reduced motion | `app/globals.css` |
 | Public editorial CSS | `app/(site)/yed-site.css` |
@@ -67,13 +67,13 @@ About 90% of each screen stays on neutral surfaces.
 - `workspace` (`max-w-5xl`): Calls, Meetings, Missions, Workbook, Apps, Operations
 - `form` (`max-w-3xl`): Usage, Settings, Team
 
-`AppPageHeader` pairs `SidebarToggle` with the shared H1. Existing pages keep their working structure; they adopt the same width, padding, and H1 scale.
+`AppPageHeader` pairs `SidebarToggle` with the shared H1. Calls, Meetings, Missions, Workbook, Apps, Operations, Usage, Settings, and Team render through `AppPageShell` rather than copying its classes.
 
 ### Breakpoints
 
 | Width | Target |
 | --- | --- |
-| 390px | Public header uses a Sheet menu. Chat suggestions scroll with snap and a right-edge fade. Home hero shows one compact status pill. |
+| 390px | Public header uses a Sheet menu. Chat suggestions stack full width so labels are not clipped, and each chip shows its app logos once. Home hero shows one compact status pill. |
 | 820px | Pricing uses two columns. Login shows the split showcase from `md`. |
 | 1024px | Pricing uses three columns. App shells keep `px-4` / `sm:px-6`. |
 | 1440px | Workspaces stay `max-w-5xl`; forms stay `max-w-3xl`. |
@@ -91,19 +91,19 @@ Hover and focus on cards use `duration-150`. Dialog, AlertDialog, Sheet, and Dra
 
 ### Skeleton pattern
 
-`AppPageSkeleton` draws a header block and a stack of rounded cards. Each primary sidebar route has a `loading.tsx` that renders it. Inline waits on Calls and mission detail use `InlineListSkeleton` instead of raw "Loading…" text. The chat, calls, and operations layouts use `AppShellFallback` so a route change does not flash an empty `h-dvh` pane.
+`AppPageSkeleton` draws a header block and a stack of rounded cards. Each primary sidebar route has a `loading.tsx` that renders it. Inline waits on Calls, mission detail, and autopilot leads use `InlineListSkeleton` instead of raw "Loading…" text. The chat, calls, and operations layouts use `AppShellFallback` so a route change does not flash an empty `h-dvh` pane.
 
 ### Focus
 
-Interactive controls keep a visible keyboard ring: `ring-2` equivalent using `--ring` at 40% with a background offset. The chat composer uses a single border and `--shadow-composer-focus` on focus-within, without a second wrapper ring on first paint.
+Interactive controls keep a visible keyboard ring: `ring-2` equivalent using `--ring` at 40% with a background offset. The chat composer uses a single border and the same focus-within ring, without a second inner border.
 
 ### Brand mark
 
-The sidebar, public header, footer, and auth pages use `/brand/yed-mono.svg` with `currentColor`. The old `bg-white` circle around `/yed-logo.png` is gone.
+The sidebar, public header, footer, pricing note, final CTA, and auth pages render `BrandMark`, an inline SVG that follows `currentColor`. Loading the mark through `next/image` cannot inherit color, so the component inlines the paths. Inverted panels set the mark to alabaster.
 
 ### Usage credits
 
-`ChatCredits` is the only chat-credit surface. It shows used, remaining, projected pace, and the model-tier costs. `UsageSummary` omits the `chat` bar so the same allowance is not drawn twice in opposite directions. Bars and alerts use amber at 80% and rose at 100%.
+`ChatCredits` is the only chat-credit surface. It shows used, remaining, projected pace, and the model-tier costs. When usage reaches 80% the warning shows the actual share, such as 82%; at 100% it says the credits are used up. Allowance alerts on the same page use that same share. `UsageSummary` omits the `chat` bar so the same allowance is not drawn twice in opposite directions. Bars and alerts use amber at 80% and rose at 100%. Status pills on Calls, Missions, Apps, Workbook, and the chat greeting use `AccentPill`. If Composio does not return a toolkit logo, chips fall back to `https://logos.composio.dev/api/{slug}`.
 
 ## Checks
 

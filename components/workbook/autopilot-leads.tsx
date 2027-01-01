@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { InlineListSkeleton } from "@/components/app/app-page-skeleton";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
@@ -135,10 +136,10 @@ export function AutopilotLeads({ autopilotId }: { autopilotId: string }) {
   const onCancel = useCallback(() => setEditing(null), []);
 
   if (leads === null) {
-    return (
-      <p className="text-muted-foreground text-xs">
-        {error ?? "Loading leads…"}
-      </p>
+    return error ? (
+      <p className="text-muted-foreground text-xs">{error}</p>
+    ) : (
+      <InlineListSkeleton rows={3} />
     );
   }
   if (leads.length === 0) {

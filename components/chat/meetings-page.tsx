@@ -20,6 +20,8 @@ import type { ChangeEvent, FormEvent, MouseEvent } from "react";
 import { useCallback, useMemo, useState } from "react";
 import { toast } from "sonner";
 import useSWR from "swr";
+import { AccentPill } from "@/components/app/accent-pill";
+import { AppPageShell } from "@/components/app/app-page-shell";
 import {
   GENERAL_AGENT_ID,
   type MeetingAgentRow,
@@ -482,7 +484,7 @@ export function MeetingsPage({
 
   return (
     <main className="h-dvh min-w-0 overflow-y-auto bg-background">
-      <div className="mx-auto flex w-full max-w-5xl flex-col gap-5 px-4 py-5 sm:px-6 sm:py-6">
+      <AppPageShell>
         <header className="flex min-w-0 items-start gap-3 border-b border-border pb-3">
           <SidebarTrigger className="mt-0.5 size-8 shrink-0 rounded-lg border border-border text-muted-foreground hover:bg-accent hover:text-foreground" />
           <div className="min-w-0 flex-1">
@@ -494,9 +496,9 @@ export function MeetingsPage({
               <h1 className="font-semibold text-2xl tracking-[-0.025em]">
                 Meetings
               </h1>
-              <span className="inline-flex h-5 items-center rounded-full bg-sky-500/10 px-2 font-medium text-[10px] text-sky-800 ring-1 ring-sky-500/20 dark:text-sky-300">
+              <AccentPill className="h-5 text-[10px]" tone="sky">
                 {activeCount} active
-              </span>
+              </AccentPill>
             </div>
             <p className="mt-1 max-w-2xl text-xs leading-5 text-muted-foreground sm:text-sm">
               Bring Yed into your meetings to listen, participate, capture
@@ -1017,7 +1019,7 @@ export function MeetingsPage({
             </p>
           </>
         ) : null}
-      </div>
+      </AppPageShell>
     </main>
   );
 }

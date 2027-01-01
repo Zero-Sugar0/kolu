@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { auth } from "@/app/(auth)/auth";
+import { AppPageShell } from "@/components/app/app-page-shell";
 import { SettingsNav } from "@/components/chat/settings-nav";
 import { SidebarToggle } from "@/components/chat/sidebar-toggle";
 import { Button } from "@/components/ui/button";
@@ -63,7 +64,7 @@ export default async function Page({
   const workspaceName = owner?.name ?? owner?.email ?? "Your";
 
   return (
-    <div className="mx-auto flex w-full max-w-3xl flex-col gap-5 px-4 py-5 sm:px-6 sm:py-6">
+    <AppPageShell width="form">
       <header className="flex items-start gap-3">
         <SidebarToggle className="mt-0.5 shrink-0" />
         <div className="min-w-0">
@@ -237,6 +238,6 @@ export default async function Page({
           </Button>
         </form>
       ) : null}
-    </div>
+    </AppPageShell>
   );
 }

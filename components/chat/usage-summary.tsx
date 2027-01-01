@@ -1,7 +1,7 @@
 import { SidebarToggle } from "@/components/chat/sidebar-toggle";
 import type { AllowanceAlert } from "@/lib/billing/allowance-alerts";
 import type { OverageLine } from "@/lib/billing/overage-spend";
-import { usageShareTone } from "@/lib/ui/accents";
+import { PILL_TONES, usageShareTone } from "@/lib/ui/accents";
 import type { AllowanceBar } from "@/lib/usage/dashboard";
 import { formatUsageDate } from "@/lib/usage/format-date";
 import { cn } from "@/lib/utils";
@@ -57,21 +57,25 @@ export function UsageSummary({
     <section className="flex flex-col gap-4">
       {alerts.length > 0 ? (
         <ul className="flex flex-col gap-2">
-          {alerts.map((alert) => (
-            <li
-              className={cn(
-                "rounded-lg px-3 py-2 text-sm ring-1",
-                alert.threshold === 100
-                  ? "bg-rose-500/10 text-rose-800 ring-rose-500/20 dark:text-rose-300"
-                  : "bg-amber-500/10 text-amber-800 ring-amber-500/20 dark:text-amber-300"
-              )}
-              key={`${alert.allowance}-${alert.threshold}`}
-            >
-              {alert.label}{" "}
-              {alert.threshold === 100 ? "are used up" : "are at 80%"} this
-              cycle.
-            </li>
-          ))}
+          {alerts.map((alert) => {
+            const share =
+              alert.limit > 0
+                ? Math.min(100, Math.round((alert.used / alert.limit) * 100))
+                : alert.threshold;
+            return (
+              <li
+                className={cn(
+                  "rounded-lg border px-3 py-2 text-sm",
+                  alert.threshold === 100 ? PILL_TONES.rose : PILL_TONES.amber
+                )}
+                key={`${alert.allowance}-${alert.threshold}`}
+              >
+                {alert.label}{" "}
+                {alert.threshold === 100 ? "are used up" : `are at ${share}%`}{" "}
+                this cycle.
+              </li>
+            );
+          })}
         </ul>
       ) : null}
 

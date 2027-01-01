@@ -11,6 +11,7 @@ import {
 import { type ReactNode, useCallback, useMemo, useState } from "react";
 import { toast } from "sonner";
 import useSWR, { useSWRConfig } from "swr";
+import { AppPageShell } from "@/components/app/app-page-shell";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { SidebarTrigger } from "@/components/ui/sidebar";
@@ -191,7 +192,7 @@ export function OperationsConsole({ role }: { role: WorkspaceRole }) {
   );
 
   return (
-    <div className="mx-auto flex w-full max-w-5xl flex-col gap-5 px-4 py-5 sm:px-6 sm:py-6">
+    <AppPageShell>
       <header className="flex items-start gap-3 border-border/60 border-b pb-5">
         <SidebarTrigger className="mt-0.5 size-8 shrink-0 rounded-lg border border-border/60 text-muted-foreground hover:bg-accent hover:text-foreground" />
         <div className="min-w-0 flex-1">
@@ -556,7 +557,7 @@ export function OperationsConsole({ role }: { role: WorkspaceRole }) {
           />
         </Panel>
       ) : null}
-    </div>
+    </AppPageShell>
   );
 }
 

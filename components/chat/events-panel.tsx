@@ -20,6 +20,7 @@ import {
 import Image from "next/image";
 import { useCallback, useMemo, useState } from "react";
 import useSWR from "swr";
+import { AppPageShell } from "@/components/app/app-page-shell";
 import { toast } from "@/components/chat/toast";
 import {
   AlertDialog,
@@ -407,7 +408,7 @@ export function EventsPanel({
 
   return (
     <main className="h-dvh min-h-0 min-w-0 overflow-y-auto bg-background">
-      <div className="mx-auto flex w-full max-w-5xl flex-col gap-5 px-4 py-5 sm:px-6 sm:py-6">
+      <AppPageShell>
         <header className="flex items-start gap-3 border-b border-border/70 pb-5">
           <SidebarTrigger
             aria-label="Toggle sidebar"
@@ -1080,7 +1081,7 @@ export function EventsPanel({
             )}
           </section>
         ) : null}
-      </div>
+      </AppPageShell>
       <AlertDialog
         onOpenChange={handleDeleteDialogChange}
         open={Boolean(pendingDelete)}

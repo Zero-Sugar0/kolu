@@ -16,6 +16,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { MessageResponse } from "@/components/ai-elements/message";
+import { AppPageShell } from "@/components/app/app-page-shell";
 import { SidebarToggle } from "@/components/chat/sidebar-toggle";
 import { toast } from "@/components/chat/toast";
 import { Button } from "@/components/ui/button";
@@ -564,7 +565,7 @@ export function WorkbookView({
     return () => window.clearInterval(timer);
   }, [activeTab, router]);
   return (
-    <div className="mx-auto flex w-full min-w-0 max-w-5xl flex-col gap-5 px-4 py-5 sm:px-6 sm:py-6">
+    <AppPageShell>
       <header className="flex items-start gap-3">
         <SidebarToggle className="mt-0.5 shrink-0" />
         <div className="min-w-0">
@@ -716,6 +717,6 @@ export function WorkbookView({
           </nav>
         ) : null}
       </section>
-    </div>
+    </AppPageShell>
   );
 }

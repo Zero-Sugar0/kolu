@@ -668,7 +668,7 @@ function PureMultimodalInput({
       </div>
 
       <PromptInput
-        className="[&>div]:rounded-2xl [&>div]:border [&>div]:border-border/40 [&>div]:bg-card/70 [&>div]:shadow-[var(--shadow-composer)] [&>div]:transition-[border-color,box-shadow] [&>div]:duration-150 [&>div]:has-[[data-slot=input-group-control]:focus-visible]:border-foreground/30 [&>div]:has-[[data-slot=input-group-control]:focus-visible]:ring-0 [&>div]:focus-within:shadow-[var(--shadow-composer-focus)]"
+        className="[&>div]:rounded-2xl [&>div]:border [&>div]:border-border/40 [&>div]:bg-card/70 [&>div]:shadow-[var(--shadow-composer)] [&>div]:transition-[border-color,box-shadow] [&>div]:duration-150 [&>div]:has-[[data-slot=input-group-control]:focus-visible]:border-foreground/30 [&>div]:has-[[data-slot=input-group-control]:focus-visible]:ring-0 [&>div]:focus-within:border-foreground/30 [&>div]:focus-within:shadow-[0_0_0_2px_var(--background),0_0_0_4px_color-mix(in_oklab,var(--ring)_40%,transparent)]"
         onSubmit={handlePromptSubmit}
       >
         <MessageQueue

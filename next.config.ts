@@ -46,6 +46,10 @@ const nextConfig: NextConfig = {
         hostname: "*.public.blob.vercel-storage.com",
         protocol: "https",
       },
+      {
+        hostname: "logos.composio.dev",
+        protocol: "https",
+      },
     ],
   },
   logging: {

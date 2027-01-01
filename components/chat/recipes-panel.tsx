@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useMemo, useState } from "react";
 import { toast } from "sonner";
 import useSWR from "swr";
+import { AppPageShell } from "@/components/app/app-page-shell";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { RECIPE_CATEGORIES, RECIPES, type Recipe } from "@/lib/recipes/catalog";
@@ -209,7 +210,7 @@ export function RecipesPanel({
 
   return (
     <main className="h-dvh min-h-0 min-w-0 overflow-y-auto bg-background">
-      <div className="mx-auto flex w-full max-w-5xl flex-col gap-5 px-4 py-5 sm:px-6 sm:py-6">
+      <AppPageShell>
         <header className="flex min-w-0 flex-col gap-3 border-b border-border/70 pb-4">
           <div className="flex min-w-0 flex-wrap items-center gap-2 text-xs text-muted-foreground">
             <button
@@ -454,7 +455,7 @@ export function RecipesPanel({
             </div>
           </nav>
         ) : null}
-      </div>
+      </AppPageShell>
     </main>
   );
 }

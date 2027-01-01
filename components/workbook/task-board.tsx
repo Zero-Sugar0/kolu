@@ -4,10 +4,12 @@
 import { useRouter } from "next/navigation";
 import { useCallback, useState } from "react";
 import { toast } from "sonner";
+import { AccentPill } from "@/components/app/accent-pill";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import type { PillTone } from "@/lib/ui/accents";
 import { cn } from "@/lib/utils";
 
 export type TaskView = {
@@ -30,13 +32,11 @@ const TASK_COLUMNS: { id: TaskView["status"]; label: string }[] = [
   { id: "cancelled", label: "Cancelled" },
 ];
 
-const COLUMN_TONE: Record<TaskView["status"], string> = {
-  cancelled:
-    "bg-slate-500/10 text-slate-800 ring-1 ring-slate-500/20 dark:text-slate-300",
-  done: "bg-emerald-500/10 text-emerald-800 ring-1 ring-emerald-500/20 dark:text-emerald-300",
-  in_progress:
-    "bg-violet-500/10 text-violet-800 ring-1 ring-violet-500/20 dark:text-violet-300",
-  open: "bg-sky-500/10 text-sky-800 ring-1 ring-sky-500/20 dark:text-sky-300",
+const COLUMN_TONE: Record<TaskView["status"], PillTone> = {
+  cancelled: "slate",
+  done: "emerald",
+  in_progress: "violet",
+  open: "sky",
 };
 
 const PRIORITY_STYLE: Record<TaskView["priority"], string> = {
@@ -240,14 +240,12 @@ export function TasksBoard({
                 key={column.id}
               >
                 <div className="flex items-center justify-between px-1">
-                  <h3
-                    className={cn(
-                      "rounded-full px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide",
-                      COLUMN_TONE[column.id]
-                    )}
+                  <AccentPill
+                    className="text-[11px] uppercase tracking-wide"
+                    tone={COLUMN_TONE[column.id]}
                   >
                     {column.label}
-                  </h3>
+                  </AccentPill>
                   <span className="text-xs text-muted-foreground">
                     {items.length}
                   </span>

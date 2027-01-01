@@ -1,6 +1,6 @@
 import { CreditActions } from "@/components/chat/credit-actions";
 import { TIER_CREDITS } from "@/lib/billing/credit-rules";
-import { usageShareTone } from "@/lib/ui/accents";
+import { PILL_TONES, usageShareTone } from "@/lib/ui/accents";
 import { formatUsageDate } from "@/lib/usage/format-date";
 import { cn } from "@/lib/utils";
 
@@ -59,15 +59,13 @@ export function ChatCredits({
       {share >= 80 ? (
         <p
           className={cn(
-            "rounded-lg px-3 py-2 text-sm ring-1",
-            share >= 100
-              ? "bg-rose-500/10 text-rose-800 ring-rose-500/20 dark:text-rose-300"
-              : "bg-amber-500/10 text-amber-800 ring-amber-500/20 dark:text-amber-300"
+            "rounded-lg border px-3 py-2 text-sm",
+            share >= 100 ? PILL_TONES.rose : PILL_TONES.amber
           )}
         >
           {share >= 100
             ? "Plan chat credits are used up this cycle."
-            : "Plan chat credits are at 80% this cycle."}
+            : `Plan chat credits are at ${share}% this cycle.`}
         </p>
       ) : null}
       {projection ? (

@@ -21,6 +21,8 @@ import {
   useState,
 } from "react";
 import useSWR from "swr";
+import { AccentPill } from "@/components/app/accent-pill";
+import { AppPageShell } from "@/components/app/app-page-shell";
 import { EventsPanel } from "@/components/chat/events-panel";
 import { RecipesPanel } from "@/components/chat/recipes-panel";
 import { toast } from "@/components/chat/toast";
@@ -318,13 +320,10 @@ function AppCard({
               {app.name}
             </h2>
             {connected ? (
-              <Badge
-                className="shrink-0 gap-1 border-emerald-500/20 bg-emerald-500/10 px-1.5 py-0 text-[10px] text-emerald-800 dark:text-emerald-300"
-                variant="outline"
-              >
-                <CheckIcon aria-hidden="true" data-icon="inline-start" />
+              <AccentPill className="shrink-0 text-[10px]" tone="emerald">
+                <CheckIcon aria-hidden="true" className="size-3" />
                 Connected
-              </Badge>
+              </AccentPill>
             ) : noAccountRequired ? (
               <Badge
                 className="shrink-0 px-1.5 py-0 text-[10px]"
@@ -664,7 +663,7 @@ export function AppsPage() {
 
   return (
     <main className="h-dvh min-h-0 min-w-0 overflow-y-auto bg-background">
-      <div className="mx-auto flex w-full max-w-5xl flex-col gap-5 px-4 py-5 sm:px-6 sm:py-6">
+      <AppPageShell>
         <header className="flex min-w-0 items-start gap-3 border-b border-border pb-4 sm:items-end sm:justify-between">
           <div className="flex min-w-0 items-start gap-3">
             <SidebarTrigger
@@ -935,7 +934,7 @@ export function AppsPage() {
             ) : null}
           </section>
         )}
-      </div>
+      </AppPageShell>
     </main>
   );
 }

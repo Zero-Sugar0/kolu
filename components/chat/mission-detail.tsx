@@ -15,6 +15,8 @@ import { useCallback, useRef, useState } from "react";
 import { toast } from "sonner";
 import useSWR, { useSWRConfig } from "swr";
 import { MessageResponse } from "@/components/ai-elements/message";
+import { AccentPill } from "@/components/app/accent-pill";
+import { AppPageShell } from "@/components/app/app-page-shell";
 import { InlineListSkeleton } from "@/components/app/app-page-skeleton";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -24,10 +26,10 @@ import {
   APPROVAL_LABELS,
   APPROVAL_NEEDS_ATTENTION,
   EVENT_LABELS,
-  EVENT_TONE,
+  EVENT_PILL_TONE,
   isActiveStatus,
   STATUS_LABELS,
-  STATUS_TONE,
+  STATUS_PILL_TONE,
 } from "@/lib/missions/format";
 import { cn, fetcher } from "@/lib/utils";
 
@@ -178,9 +180,9 @@ export function MissionDetail({ id }: { id: string }) {
   }
   if (!data) {
     return (
-      <div className="mx-auto w-full max-w-5xl px-4 py-5 sm:px-6">
+      <AppPageShell>
         <InlineListSkeleton rows={5} />
-      </div>
+      </AppPageShell>
     );
   }
 
@@ -193,7 +195,7 @@ export function MissionDetail({ id }: { id: string }) {
   );
 
   return (
-    <div className="mx-auto flex w-full max-w-5xl flex-col gap-5 px-4 py-5 sm:px-6 sm:py-6">
+    <AppPageShell>
       <header className="flex flex-col gap-4 border-border/60 border-b pb-5">
         <div className="flex items-start gap-3">
           <SidebarTrigger className="mt-0.5 size-8 shrink-0 rounded-lg border border-border/60 text-muted-foreground hover:bg-accent hover:text-foreground" />
@@ -350,15 +352,7 @@ export function MissionDetail({ id }: { id: string }) {
                 </div>
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2 text-xs">
-                    <span
-                      className={cn(
-                        "rounded-full px-2 py-0.5 font-medium",
-                        EVENT_TONE[event.kind] ??
-                          "bg-muted text-muted-foreground"
-                      )}
-                    >
-                      {EVENT_LABELS[event.kind] ?? event.kind}
-                    </span>
+                    <EventKindPill kind={event.kind} />
                     <span className="text-muted-foreground">
                       {new Date(event.createdAt).toLocaleString()}
                     </span>
@@ -384,21 +378,34 @@ export function MissionDetail({ id }: { id: string }) {
           </div>
         ) : null}
       </Card>
-    </div>
+    </AppPageShell>
   );
 }
 
+function EventKindPill({ kind }: { kind: string }) {
+  const tone = EVENT_PILL_TONE[kind];
+  const label = EVENT_LABELS[kind] ?? kind;
+  if (!tone) {
+    return (
+      <span className="rounded-full border border-border bg-muted px-2 py-0.5 font-medium text-muted-foreground">
+        {label}
+      </span>
+    );
+  }
+  return <AccentPill tone={tone}>{label}</AccentPill>;
+}
+
 function StatusPill({ status }: { status: string }) {
-  return (
-    <span
-      className={cn(
-        "rounded-full px-2.5 py-0.5 font-medium text-xs",
-        STATUS_TONE[status] ?? "bg-muted text-muted-foreground"
-      )}
-    >
-      {STATUS_LABELS[status] ?? status}
-    </span>
-  );
+  const tone = STATUS_PILL_TONE[status];
+  const label = STATUS_LABELS[status] ?? status;
+  if (!tone) {
+    return (
+      <span className="rounded-full border border-border bg-muted px-2.5 py-0.5 font-medium text-muted-foreground text-xs">
+        {label}
+      </span>
+    );
+  }
+  return <AccentPill tone={tone}>{label}</AccentPill>;
 }
 
 function Stat({

@@ -1,6 +1,6 @@
 import { ArrowLeftIcon } from "lucide-react";
-import Image from "next/image";
 import Link from "next/link";
+import { BrandMark } from "@/components/brand/brand-mark";
 import { AuthShowcase } from "@/components/chat/auth-showcase";
 import { ThemeToggle } from "@/components/landing/theme-toggle";
 
@@ -33,13 +33,7 @@ export default function AuthLayout({
               className="flex items-center gap-2"
               href="/"
             >
-              <Image
-                alt=""
-                className="yed-logo-mono size-6"
-                height={24}
-                src="/brand/yed-mono.svg"
-                width={24}
-              />
+              <BrandMark className="text-foreground" size={24} />
               <span className="yed-display text-xl leading-none">Yed</span>
             </Link>
           </div>

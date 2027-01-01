@@ -116,11 +116,16 @@ export async function notifyAllowanceAlerts(userId: string): Promise<void> {
   const alerts = await allowanceAlerts(userId);
   for (const alert of alerts) {
     const dedupeKey = `allowance:${alert.allowance}:${cycle.start.toISOString()}:${alert.threshold}`;
+    const share =
+      alert.limit > 0
+        ? Math.min(100, Math.round((alert.used / alert.limit) * 100))
+        : alert.threshold;
+    const status = alert.threshold === 100 ? "are used up" : `are at ${share}%`;
     try {
       // biome-ignore lint/performance/noAwaitInLoops: each alert is claimed once
       await notifyOwnerNow({
         dedupeKey,
-        text: `${alert.label} ${alert.threshold === 100 ? "are used up" : "are at 80%"} this cycle (${Math.round(alert.used).toLocaleString("en-US")} of ${Math.round(alert.limit).toLocaleString("en-US")}). See Usage.`,
+        text: `${alert.label} ${status} this cycle (${Math.round(alert.used).toLocaleString("en-US")} of ${Math.round(alert.limit).toLocaleString("en-US")}). See Usage.`,
         userId,
       });
     } catch (error) {

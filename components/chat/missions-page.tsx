@@ -7,12 +7,14 @@ import { useCallback, useState } from "react";
 import { toast } from "sonner";
 import useSWR, { useSWRConfig } from "swr";
 import { MessageResponse } from "@/components/ai-elements/message";
+import { AccentPill } from "@/components/app/accent-pill";
+import { AppPageShell } from "@/components/app/app-page-shell";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { SidebarTrigger } from "@/components/ui/sidebar";
-import { STATUS_LABELS, STATUS_TONE } from "@/lib/missions/format";
-import { cn, fetcher } from "@/lib/utils";
+import { STATUS_LABELS, STATUS_PILL_TONE } from "@/lib/missions/format";
+import { fetcher } from "@/lib/utils";
 
 type MissionRow = {
   cycles: number;
@@ -76,7 +78,7 @@ export function MissionsPage() {
   const missions = missionData?.missions ?? [];
 
   return (
-    <div className="mx-auto flex w-full max-w-5xl flex-col gap-5 px-4 py-5 sm:px-6 sm:py-6">
+    <AppPageShell>
       <header className="flex items-start gap-3 border-border border-b pb-5">
         <SidebarTrigger className="mt-0.5 size-8 shrink-0 rounded-lg border border-border text-muted-foreground hover:bg-accent hover:text-foreground" />
         <div className="min-w-0 flex-1">
@@ -101,9 +103,7 @@ export function MissionsPage() {
           <h2 className="font-semibold text-base tracking-tight">
             Waiting for you
           </h2>
-          <span className="rounded-full bg-amber-500/10 px-2 py-0.5 font-medium text-amber-800 text-xs ring-1 ring-amber-500/20 dark:text-amber-300">
-            {approvals.length}
-          </span>
+          <AccentPill tone="amber">{approvals.length}</AccentPill>
         </div>
         {approvals.length === 0 ? (
           <p className="text-muted-foreground text-sm">
@@ -138,15 +138,7 @@ export function MissionsPage() {
                 <span className="truncate font-medium text-sm">
                   {mission.title}
                 </span>
-                <span
-                  className={cn(
-                    "shrink-0 rounded-full px-2 py-0.5 font-medium text-xs",
-                    STATUS_TONE[mission.status] ??
-                      "bg-muted text-muted-foreground"
-                  )}
-                >
-                  {STATUS_LABELS[mission.status] ?? mission.status}
-                </span>
+                <MissionStatusPill status={mission.status} />
               </div>
               <span className="text-muted-foreground text-xs">
                 {mission.cycles} cycle{mission.cycles === 1 ? "" : "s"} ·
@@ -156,7 +148,7 @@ export function MissionsPage() {
           ))
         )}
       </section>
-    </div>
+    </AppPageShell>
   );
 }
 
@@ -340,5 +332,22 @@ function NewMissionForm({ onCreated }: { onCreated: () => void }) {
         </Button>
       </div>
     </form>
+  );
+}
+
+function MissionStatusPill({ status }: { status: string }) {
+  const tone = STATUS_PILL_TONE[status];
+  const label = STATUS_LABELS[status] ?? status;
+  if (!tone) {
+    return (
+      <span className="shrink-0 rounded-full border border-border bg-muted px-2 py-0.5 font-medium text-muted-foreground text-xs">
+        {label}
+      </span>
+    );
+  }
+  return (
+    <AccentPill className="shrink-0" tone={tone}>
+      {label}
+    </AccentPill>
   );
 }

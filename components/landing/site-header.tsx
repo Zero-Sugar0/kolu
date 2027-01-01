@@ -1,11 +1,12 @@
 "use client";
 
 import { ArrowUpRightIcon, MenuIcon } from "lucide-react";
-import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useCallback, useState } from "react";
+import { BrandMark } from "@/components/brand/brand-mark";
 import { ThemeToggle } from "@/components/landing/theme-toggle";
+import { Button } from "@/components/ui/button";
 import {
   Sheet,
   SheetContent,
@@ -41,13 +42,7 @@ export function SiteHeader() {
           className="flex items-center gap-2.5"
           href="/"
         >
-          <Image
-            alt=""
-            className="yed-logo-mono"
-            height={26}
-            src="/brand/yed-mono.svg"
-            width={26}
-          />
+          <BrandMark className="text-foreground" size={26} />
           <span className="yed-wordmark">Yed</span>
         </Link>
         <nav
@@ -121,13 +116,11 @@ export function SiteHeader() {
                     {item.label}
                   </Link>
                 ))}
-                <Link
-                  className="yed-btn yed-btn-primary mt-2 justify-center"
-                  href="/register"
-                  onClick={closeMenu}
-                >
-                  Get started
-                </Link>
+                <Button asChild className="mt-2 w-full">
+                  <Link href="/register" onClick={closeMenu}>
+                    Get started
+                  </Link>
+                </Button>
               </nav>
             </SheetContent>
           </Sheet>

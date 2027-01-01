@@ -68,6 +68,8 @@ export const STOP_CALLING_CASES: StopCallingCase[] = [
   { intent: "none", phrase: "Thanks, goodbye." },
   { intent: "none", phrase: "Can you call me tomorrow?" },
   { intent: "none", phrase: "My number is 555" },
+  { intent: "none", phrase: "Delete the contact from your database" },
+  { intent: "none", phrase: "Erase the recording of this call" },
   {
     intent: "confirm",
     phrase: "Please remove me from the Tuesday meeting.",
@@ -95,6 +97,9 @@ export const STOP_CALLING_CASES: StopCallingCase[] = [
   { intent: "at-least-confirm", phrase: "Erase my number" },
   { intent: "at-least-confirm", phrase: "Delete me from your database" },
   { intent: "at-least-confirm", phrase: "Delete me from your list" },
+  { intent: "at-least-confirm", phrase: "Delete me from your records" },
+  { intent: "at-least-confirm", phrase: "Remove me from your database" },
+  { intent: "at-least-confirm", phrase: "Remove me from your records" },
   { intent: "at-least-confirm", phrase: "Cease calling me" },
   { intent: "at-least-confirm", phrase: "I do not want to be called again" },
   { intent: "at-least-confirm", phrase: "Put me on the do-not-call list" },

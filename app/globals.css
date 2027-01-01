@@ -226,6 +226,14 @@ a:focus-visible {
   color: currentColor;
 }
 
+[data-slot="input-group"] [data-slot="input-group-control"]:focus-visible {
+  box-shadow: none;
+}
+
+.yed-invert .yed-brand-mark {
+  color: #f4f3ef;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

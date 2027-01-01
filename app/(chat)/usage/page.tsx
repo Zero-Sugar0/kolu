@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { auth } from "@/app/(auth)/auth";
+import { AppPageShell } from "@/components/app/app-page-shell";
 import { BillingPanel } from "@/components/chat/billing-panel";
 import { ChatCredits } from "@/components/chat/chat-credits";
 import { CreditActions } from "@/components/chat/credit-actions";
@@ -28,7 +29,7 @@ export default async function Page({
   }
 
   return (
-    <div className="mx-auto flex w-full max-w-3xl flex-col gap-5 px-4 py-5 sm:px-6 sm:py-6">
+    <AppPageShell width="form">
       <UsageHeader
         description={
           onBilling
@@ -117,6 +118,6 @@ export default async function Page({
           ) : null}
         </>
       ) : null}
-    </div>
+    </AppPageShell>
   );
 }

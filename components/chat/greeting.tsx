@@ -1,14 +1,14 @@
 "use client";
 
 import { motion, useReducedMotion } from "framer-motion";
-import { ACCENT_STYLES } from "@/lib/ui/accents";
-import { cn } from "@/lib/utils";
+import { AccentPill } from "@/components/app/accent-pill";
+import type { PillTone } from "@/lib/ui/accents";
 
-const CATEGORIES = [
-  { hue: "indigo" as const, label: "Briefs" },
-  { hue: "amber" as const, label: "Follow-ups" },
-  { hue: "sky" as const, label: "Meetings" },
-  { hue: "violet" as const, label: "Missions" },
+const CATEGORIES: { label: string; tone: PillTone }[] = [
+  { label: "Briefs", tone: "indigo" },
+  { label: "Follow-ups", tone: "amber" },
+  { label: "Meetings", tone: "sky" },
+  { label: "Missions", tone: "violet" },
 ];
 
 export const Greeting = () => {
@@ -43,14 +43,10 @@ export const Greeting = () => {
         transition={{ ...transition, delay: reduceMotion ? 0 : 0.42 }}
       >
         {CATEGORIES.map((item) => (
-          <li
-            className={cn(
-              "rounded-full px-2.5 py-0.5 font-medium text-[11px] ring-1",
-              ACCENT_STYLES[item.hue].badge
-            )}
-            key={item.label}
-          >
-            {item.label}
+          <li key={item.label}>
+            <AccentPill className="text-[11px]" tone={item.tone}>
+              {item.label}
+            </AccentPill>
           </li>
         ))}
       </motion.ul>
