@@ -64,7 +64,7 @@ It runs from the existing hourly daily-check tick (`0 * * * *`). Do not add a se
 
 | Variable | Needed for |
 | --- | --- |
-| `REDIS_URL` | Rate limits, cleanup day stamp, channels |
+| `REDIS_URL` | Rate limits, cleanup day stamp, channels. CI sets this so those paths run against Redis. Tests that open a Redis client close it afterwards, because an open socket keeps `tsx --test` from exiting. |
 | `UPSTASH_REDIS_REST_URL` / `UPSTASH_REDIS_REST_TOKEN` | Optional. Used first when set |
 | `AUTH_SECRET` | Sessions |
 | Vercel OIDC | BotID in production (automatic on Vercel) |

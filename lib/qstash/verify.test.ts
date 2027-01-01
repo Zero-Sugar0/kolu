@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { createHash, createHmac } from "node:crypto";
-import { afterEach, describe, it } from "node:test";
+import { after, afterEach, describe, it } from "node:test";
 import { Receiver } from "@upstash/qstash";
+import { closeWebhookReplayClient } from "@/lib/webhooks/replay";
 import { verifyQStashAppRouter, verifyQStashSignature } from "./verify";
 import { resolveQStashVerifyUrl } from "./verify-url";
 
@@ -161,5 +162,9 @@ describe("QStash signature verification behind a reverse proxy", () => {
     const response = await handler(request);
     assert.equal(response.status, 200);
     assert.deepEqual(await response.json(), { accepted: true });
+  });
+
+  after(async () => {
+    await closeWebhookReplayClient();
   });
 });

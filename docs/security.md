@@ -41,10 +41,10 @@ Every public webhook verifies a signature before it does work. Unsigned requests
 | Polar | SDK `validateEvent` (Standard Webhooks timestamp) | `webhook-id` remembered after a successful 202 |
 | Composio | HMAC + 5 minute timestamp skew | `webhook-id` remembered after success |
 | Recall | Workspace / Svix HMAC + 5 minute skew | Inbox primary key on the event id |
-| QStash HTTP | JWT signature, expiry, and public URL | JWT `jti` remembered after a 2xx. Failed attempts can retry. |
+| QStash HTTP | JWT signature, expiry, and public URL | JWT `jti` remembered after a 2xx. Failed attempts can retry. The replay store keeps a Redis client when `REDIS_URL` is set; tests close it with `closeWebhookReplayClient()`. |
 | Upstash Workflow missions | `@upstash/workflow` `serve` | Relies on JWT expiry; step retries must be allowed to repeat |
 | Twilio voice | `X-Twilio-Signature` against the public callback URL | Status updates are idempotent |
-| Voice bridge | HMAC + 5 minute skew | Signature claimed in Redis |
+| Voice bridge | HMAC + 5 minute skew | Signature claimed in Redis. Tests close that client with `closeBridgeReplayClient()`. |
 | Slack, Telegram, WhatsApp, Photon | Provider adapter secrets | Adapter / Redis state |
 
 There is no inbound Resend webhook and no Twilio SMS webhook. WhatsApp is Meta, not Twilio.
