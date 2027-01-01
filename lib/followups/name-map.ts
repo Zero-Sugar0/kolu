@@ -17,7 +17,7 @@ export async function lookupNameEmail(
   name: string
 ): Promise<string | null> {
   const record = await lookupNameRecord(userId, name);
-  if (!record || record.declined) {
+  if (!record) {
     return null;
   }
   return record.email;

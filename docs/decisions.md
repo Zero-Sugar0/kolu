@@ -120,7 +120,8 @@ Rules:
   1. `partitionSkillsForChoice` groups by business category (`lib/skills/categories.ts`). A category with more than 254 skills is split into numbered chunks.
   2. A `category` choice picks a group or `none`.
   3. A second `skill` choice picks within that group.
-  4. Category API failure logs `fail_open` and returns `null`.
+  4. A confident category `none` returns no skill. A low-confidence category does not narrow the catalog. Keyword fallback runs only when Jev is unavailable.
+  5. Category API failure logs `fail_open` and may use a unique keyword match.
 
 `withRoutedSkill` is the helper most callers use. Durable chat uses `routedSkillPrompt` from a workflow step.
 
@@ -136,7 +137,7 @@ Rules:
    - `urgency` (score: low / medium / high)
 4. API failure logs `fail_open` and continues.
 5. Skip when the triage choice is `ignore`, `spam`, **or `fyi`**, confidence is at least `EVENT_IGNORE_MIN` (`0.9`), and `actionable` is missing or `<= 0.1`. A low-value event (`urgency <= 0.4`) that is not `act` can also be skipped before credits are reserved.
-6. An urgent event (`urgency >= 1.5`) is never skipped as FYI and runs promptly.
+6. An urgent event (`urgency >= 1.5`) is never skipped as FYI. The event is already queued on QStash before triage runs, so urgency cannot reorder the queue. It only keeps the claimed event from being skipped.
 7. Shadow mode never skips.
 
 ## Safety checks

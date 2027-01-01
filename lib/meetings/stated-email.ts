@@ -6,7 +6,10 @@ const WRITTEN_EMAIL = /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi;
 const SPOKEN_EMAIL =
   /\b([a-z0-9]+(?:\s+(?:dot|point)\s+[a-z0-9]+)*)\s+at\s+([a-z0-9]+(?:\s+(?:dot|point)\s+[a-z0-9]+)+)\b/i;
 const CONFIRM =
-  /\b(yes|yeah|yep|correct|that's right|that is right|right|confirmed)\b/i;
+  /\b(yes|yeah|yep|correct|that's right|that is right|confirmed)\b/i;
+const OWN_ADDRESS =
+  /\b(my email|my address|send (?:it |the recap |the materials )?to me|email me|reach me)\b/i;
+const OTHER_PERSON = /\b(send (?:it |this |the recap )?to|for)\s+[a-z]/i;
 const DECLINE =
   /\b(no thanks|no thank you|don't send|do not send|don't email|do not email|rather not|no email|prefer not)\b/i;
 
@@ -38,6 +41,22 @@ export function spokenEmail(text: string): string | null {
 
 export function isEmailConfirmation(text: string): boolean {
   return CONFIRM.test(text) && writtenEmails(text).length === 0;
+}
+
+export function chatEmailIsOwn(text: string, speaker: string): boolean {
+  if (OWN_ADDRESS.test(text)) {
+    return true;
+  }
+  const first = speaker.trim().split(/\s+/)[0]?.toLowerCase() ?? "";
+  const emails = writtenEmails(text);
+  if (emails.length !== 1 || !first) {
+    return false;
+  }
+  const local = emails[0]?.split("@")[0] ?? "";
+  if (OTHER_PERSON.test(text) && !local.includes(first)) {
+    return false;
+  }
+  return local.includes(first);
 }
 
 export function isEmailDecline(text: string): boolean {
@@ -132,7 +151,7 @@ export function applyStatedEmail(input: {
     return { roster: input.roster, saved: null };
   }
 
-  if (input.channel === "speech" && written.length === 0) {
+  if (input.channel === "speech") {
     return {
       roster: replacePerson(input.roster, {
         ...person,
@@ -140,6 +159,10 @@ export function applyStatedEmail(input: {
       }),
       saved: null,
     };
+  }
+
+  if (!chatEmailIsOwn(input.text, person.name)) {
+    return { roster: input.roster, saved: null };
   }
 
   return {

@@ -592,12 +592,16 @@ export async function resolveInteractionContacts(
 
   if (attended.length === 0) {
     for (const attendee of attendees) {
-      // biome-ignore lint/performance/noAwaitInLoops: each attendee is resolved and saved in turn
-      await remember(attendee.email, attendee.name, "calendar_attendee");
+      const label = attendee.name?.trim() || attendee.email;
+      if (ownerEmail && attendee.email === ownerEmail) {
+        continue;
+      }
+      unresolved.push(label);
     }
     return { contacts, unresolved };
   }
 
+  const usedEmails = new Set<string>();
   for (const person of attended) {
     const name = person.name.trim();
     if (person.emailDeclined) {
@@ -608,42 +612,41 @@ export async function resolveInteractionContacts(
     if (stated) {
       // biome-ignore lint/performance/noAwaitInLoops: each participant is resolved in turn
       await remember(stated, name, "participant_stated");
+      usedEmails.add(stated);
       continue;
     }
     const mapped = await lookupNameRecord(userId, name);
-    if (mapped?.declined) {
-      unresolved.push(name);
-      continue;
-    }
     if (mapped?.email && mapped.source === "participant_stated") {
       await remember(mapped.email, name, "participant_stated");
+      usedEmails.add(mapped.email);
       continue;
     }
-    const recallEmail = normalizeEmail(person.email);
-    if (recallEmail) {
-      await remember(recallEmail, name, "recall_email");
-      continue;
-    }
-    if (mapped?.email) {
+    if (mapped?.email && mapped.source === "owner_confirmed") {
       await remember(mapped.email, name, "name_mapping");
+      usedEmails.add(mapped.email);
       continue;
     }
     const exact = attendees.find(
       (attendee) =>
         attendee.name &&
-        attendee.name.trim().toLowerCase() === name.toLowerCase()
+        attendee.name.trim().toLowerCase() === name.toLowerCase() &&
+        !usedEmails.has(attendee.email)
     );
     if (exact) {
       await remember(exact.email, name, "calendar_attendee");
+      usedEmails.add(exact.email);
       continue;
     }
+    const available = attendees.filter(
+      (attendee) => !usedEmails.has(attendee.email)
+    );
     const guessed = await matchParticipantToAttendee({
-      attendees,
+      attendees: available,
       participantName: name,
+      userId,
     });
     if (guessed) {
-      await remember(guessed, name, "calendar_attendee");
-      continue;
+      usedEmails.add(guessed);
     }
     unresolved.push(name);
   }

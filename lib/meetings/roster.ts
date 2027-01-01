@@ -129,14 +129,17 @@ export function applyParticipantEmail(
     return roster;
   }
   const id = Number(input.id);
-  const name = (input.name ?? "").trim();
+  const name = (input.name ?? "").trim().toLowerCase();
+  const hasId = Number.isFinite(id);
+  const nameMatches = name
+    ? roster.filter((person) => person.name.trim().toLowerCase() === name)
+    : [];
   let changed = false;
   const next = roster.map((person) => {
-    const idMatch = Number.isFinite(id) && person.id === id;
-    const nameMatch =
-      name.length > 0 &&
-      person.name.trim().toLowerCase() === name.toLowerCase();
-    if (!(idMatch || nameMatch) || person.email === email) {
+    const idMatch = hasId && person.id === id;
+    const uniqueNameMatch =
+      !hasId && nameMatches.length === 1 && nameMatches[0]?.id === person.id;
+    if (!(idMatch || uniqueNameMatch) || person.email === email) {
       return person;
     }
     changed = true;

@@ -12,6 +12,7 @@ import {
   type MeetingParticipant,
   type MeetingUtterance,
   meeting,
+  meetingCalendarEvent,
 } from "@/lib/db/schema";
 import { withRoutedSkill } from "@/lib/decisions/skill-router";
 import { loadMeetingFollowupContext } from "@/lib/followups/contact-context";
@@ -23,6 +24,7 @@ import {
   type MeetingTools,
   videoWebsocketUrl,
 } from "@/lib/meetings/bot-payload";
+import { existingCalendarBot } from "@/lib/meetings/calendar-reuse";
 import {
   appendChatMessage,
   chatMessageFromRecallEvent,
@@ -376,9 +378,79 @@ export async function createMeeting(
     meetingUrl: options.meetingUrl,
     userId,
   }).catch(() => null);
-  let botId: string | null = null;
-  let calendarEventId: string | null = null;
-  if (calendarEvent) {
+  const existingBot = existingCalendarBot({
+    botId: calendarEvent?.botId,
+    meetingId: calendarEvent?.meetingId,
+  });
+  if (existingBot) {
+    const [existingMeeting] = existingBot.meetingId
+      ? await db
+          .select()
+          .from(meeting)
+          .where(
+            and(
+              eq(meeting.id, existingBot.meetingId),
+              eq(meeting.userId, userId)
+            )
+          )
+          .limit(1)
+      : await db
+          .select()
+          .from(meeting)
+          .where(
+            and(
+              eq(meeting.botId, existingBot.botId),
+              eq(meeting.userId, userId)
+            )
+          )
+          .limit(1);
+    if (existingMeeting) {
+      const [updated] = await db
+        .update(meeting)
+        .set({
+          agentId: options.agentId ?? existingMeeting.agentId,
+          aiModel: options.aiModel,
+          botName,
+          calendarEventId: calendarEvent?.id ?? existingMeeting.calendarEventId,
+          inspectScreen: Boolean(options.inspectScreen),
+          purpose,
+          purposeInstructions,
+          updatedAt: new Date(),
+          voiceModel: options.voiceModel,
+        })
+        .where(eq(meeting.id, existingMeeting.id))
+        .returning();
+      if (calendarEvent) {
+        await db
+          .update(meetingCalendarEvent)
+          .set({
+            botId: existingBot.botId,
+            meetingId: existingMeeting.id,
+            updatedAt: new Date(),
+          })
+          .where(
+            and(
+              eq(meetingCalendarEvent.id, calendarEvent.id),
+              eq(meetingCalendarEvent.userId, userId)
+            )
+          );
+      }
+      if (existingMeeting.botId !== existingBot.botId) {
+        const [relinked] = await db
+          .update(meeting)
+          .set({ botId: existingBot.botId, updatedAt: new Date() })
+          .where(eq(meeting.id, existingMeeting.id))
+          .returning();
+        return relinked ?? updated ?? existingMeeting;
+      }
+      return updated ?? existingMeeting;
+    }
+  }
+  let botId: string | null = existingBot?.botId ?? null;
+  let calendarEventId: string | null = existingBot
+    ? (calendarEvent?.id ?? null)
+    : null;
+  if (!botId && calendarEvent) {
     try {
       botId = await sendBotThroughCalendarEvent({
         botConfig: botPayload,
@@ -398,6 +470,29 @@ export async function createMeeting(
       method: "POST",
     });
     botId = bot.id;
+  }
+  const [already] = await db
+    .select()
+    .from(meeting)
+    .where(and(eq(meeting.botId, botId), eq(meeting.userId, userId)))
+    .limit(1);
+  if (already) {
+    if (calendarEventId) {
+      await db
+        .update(meetingCalendarEvent)
+        .set({
+          botId,
+          meetingId: already.id,
+          updatedAt: new Date(),
+        })
+        .where(
+          and(
+            eq(meetingCalendarEvent.id, calendarEventId),
+            eq(meetingCalendarEvent.userId, userId)
+          )
+        );
+    }
+    return already;
   }
   const vercelHost = process.env.VERCEL_PROJECT_PRODUCTION_URL?.trim() || null;
   // Debug log kept for later. This dumped bot, host, and tool-schema details
@@ -464,6 +559,21 @@ export async function createMeeting(
       voiceModel: options.voiceModel,
     })
     .returning();
+  if (saved && calendarEventId) {
+    await db
+      .update(meetingCalendarEvent)
+      .set({
+        botId: saved.botId,
+        meetingId: saved.id,
+        updatedAt: new Date(),
+      })
+      .where(
+        and(
+          eq(meetingCalendarEvent.id, calendarEventId),
+          eq(meetingCalendarEvent.userId, userId)
+        )
+      );
+  }
   return saved;
 }
 

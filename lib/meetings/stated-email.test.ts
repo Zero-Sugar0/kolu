@@ -40,6 +40,19 @@ describe("stated meeting emails", () => {
     assert.equal(result.roster[0]?.preferredEmail, "ama@example.com");
   });
 
+  it("does not save someone else's chat address as the speaker", () => {
+    const result = applyStatedEmail({
+      botName: BOT,
+      channel: "chat",
+      participantId: 7,
+      roster,
+      speaker: "Ama Mensah",
+      text: "Please send it to kofi@example.com",
+    });
+    assert.equal(result.saved, null);
+    assert.equal(result.roster[0]?.preferredEmail, undefined);
+  });
+
   it("holds a spoken address until the participant confirms it", () => {
     const pending = applyStatedEmail({
       botName: BOT,
@@ -60,6 +73,29 @@ describe("stated meeting emails", () => {
       text: "Yes, that's right.",
     });
     assert.equal(confirmed.saved?.email, "ama@example.com");
+  });
+
+  it("holds a spoken transcript address that already contains @", () => {
+    const pending = applyStatedEmail({
+      botName: BOT,
+      channel: "speech",
+      participantId: 7,
+      roster,
+      speaker: "Ama Mensah",
+      text: "my email is ama@example.com",
+    });
+    assert.equal(pending.saved, null);
+    assert.equal(pending.roster[0]?.pendingSpokenEmail, "ama@example.com");
+    const loose = applyStatedEmail({
+      botName: BOT,
+      channel: "speech",
+      participantId: 7,
+      roster: pending.roster,
+      speaker: "Ama Mensah",
+      text: "right",
+    });
+    assert.equal(loose.saved, null);
+    assert.equal(loose.roster[0]?.preferredEmail, undefined);
   });
 
   it("does not save an ambiguous spoken address", () => {

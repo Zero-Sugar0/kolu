@@ -112,18 +112,53 @@ describe("skill router", () => {
     assert.equal(result, null);
   });
 
-  it("falls back to a unique keyword match when Jev is uncertain", async () => {
+  it("respects a confident none and does not use keyword fallback", async () => {
     mockDecisionTransport(() => ({
       answers: [
         {
           choice: "none",
-          confidence: 0.2,
-          name: "skill",
-          probabilities: [{ probability: 0.2, value: "none" }],
+          confidence: 0.94,
+          name: "category",
+          probabilities: [{ probability: 0.94, value: "none" }],
           type: "choice",
         },
       ],
     }));
+    const result = await routeSkill("send a gmail invoice reminder", {}, [
+      {
+        description: "Send Gmail messages and invoice reminders",
+        name: "gmail",
+      },
+      { description: "Calendar events", name: "calendar" },
+    ]);
+    assert.equal(result, null);
+  });
+
+  it("does not narrow to a low-confidence category", async () => {
+    const { calls } = mockDecisionTransport(() => ({
+      answers: [
+        {
+          choice: "email",
+          confidence: 0.4,
+          name: "category",
+          probabilities: [{ probability: 0.4, value: "email" }],
+          type: "choice",
+        },
+      ],
+    }));
+    const result = await routeSkill("send a gmail invoice reminder", {}, [
+      {
+        description: "Send Gmail messages and invoice reminders",
+        name: "gmail",
+      },
+      { description: "Calendar events", name: "calendar" },
+    ]);
+    assert.equal(result, null);
+    assert.equal(calls.length, 1);
+  });
+
+  it("falls back to a unique keyword match when Jev is unavailable", async () => {
+    mockDecisionFailure(new Error("timeout"));
     const result = await routeSkill("send a gmail invoice reminder", {}, [
       {
         description: "Send Gmail messages and invoice reminders",

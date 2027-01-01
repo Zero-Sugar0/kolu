@@ -307,16 +307,38 @@ function FollowupDetail({
   );
 }
 
+function participantForSuggestion(
+  attendee: { email: string; name: string | null },
+  names: string[],
+  selectedName: string
+): string {
+  const needle = attendee.name?.trim().toLowerCase() ?? "";
+  if (needle) {
+    const match = names.find((name) => name.trim().toLowerCase() === needle);
+    if (match) {
+      return match;
+    }
+  }
+  return selectedName;
+}
+
 function SuggestedEmailButton({
   attendee,
+  names,
   onConfirm,
+  selectedName,
 }: {
   attendee: { email: string; name: string | null };
-  onConfirm: (value: string) => Promise<void>;
+  names: string[];
+  onConfirm: (value: string, name: string) => Promise<void>;
+  selectedName: string;
 }) {
   const onClick = useCallback(() => {
-    onConfirm(attendee.email).catch(() => undefined);
-  }, [attendee.email, onConfirm]);
+    onConfirm(
+      attendee.email,
+      participantForSuggestion(attendee, names, selectedName)
+    ).catch(() => undefined);
+  }, [attendee, names, onConfirm, selectedName]);
   return (
     <Button onClick={onClick} type="button" variant="outline">
       {attendee.name ? `${attendee.name} · ${attendee.email}` : attendee.email}
@@ -353,7 +375,7 @@ function ConfirmContact({
     []
   );
   const confirmAddress = useCallback(
-    async (value: string) => {
+    async (value: string, name = selectedName) => {
       setPending(true);
       setError(null);
       try {
@@ -361,7 +383,7 @@ function ConfirmContact({
           body: JSON.stringify({
             address: value,
             key: followupKey,
-            name: selectedName || undefined,
+            name: name || undefined,
           }),
           headers: { "Content-Type": "application/json" },
           method: "POST",
@@ -428,7 +450,9 @@ function ConfirmContact({
               <SuggestedEmailButton
                 attendee={attendee}
                 key={attendee.email}
+                names={names}
                 onConfirm={confirmAddress}
+                selectedName={selectedName}
               />
             ))}
           </div>

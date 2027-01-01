@@ -1,6 +1,6 @@
 import "server-only";
 
-import { saveNameDecline, saveNameEmail } from "@/lib/followups/name-map";
+import { saveNameEmail } from "@/lib/followups/name-map";
 
 export async function persistStatedEmail(input: {
   declined?: boolean;
@@ -15,9 +15,5 @@ export async function persistStatedEmail(input: {
       source: "participant_stated",
       userId: input.userId,
     });
-    return;
-  }
-  if (input.declined) {
-    await saveNameDecline({ name: input.speaker, userId: input.userId });
   }
 }

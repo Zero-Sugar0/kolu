@@ -1,5 +1,7 @@
+import { logDecision } from "@/lib/decisions/audit";
 import { decide } from "@/lib/decisions/client";
 import {
+  decisionModelId,
   isDecisionsEnabled,
   isDecisionsShadowMode,
 } from "@/lib/decisions/config";
@@ -13,6 +15,7 @@ export type AttendeeChoice = {
 export async function matchParticipantToAttendee(input: {
   attendees: AttendeeChoice[];
   participantName: string;
+  userId?: string | null;
 }): Promise<string | null> {
   if (!isDecisionsEnabled() || isDecisionsShadowMode()) {
     return null;
@@ -43,14 +46,34 @@ export async function matchParticipantToAttendee(input: {
     state: `Participant display name: ${name}`,
   });
   if (!result.ok) {
+    logDecision({
+      kind: "choice",
+      latencyMs: result.latencyMs,
+      metadata: { error: result.error, participantName: name },
+      modelId: decisionModelId(),
+      outcome: "fail_open",
+      userId: input.userId,
+    });
     return null;
   }
   const answer = result.answers.attendee;
-  if (
-    answer?.type !== "choice" ||
-    answer.choice === "none" ||
-    answer.confidence < CONTACT_MATCH_MIN
-  ) {
+  const matched =
+    answer?.type === "choice" &&
+    answer.choice !== "none" &&
+    answer.confidence >= CONTACT_MATCH_MIN;
+  logDecision({
+    confidence: answer?.type === "choice" ? answer.confidence : null,
+    kind: "choice",
+    latencyMs: result.latencyMs,
+    metadata: {
+      choice: answer?.type === "choice" ? answer.choice : null,
+      participantName: name,
+    },
+    modelId: result.modelId,
+    outcome: matched ? "matched" : "none",
+    userId: input.userId,
+  });
+  if (!matched || answer?.type !== "choice") {
     return null;
   }
   const index = Number(answer.choice.replace("attendee-", ""));

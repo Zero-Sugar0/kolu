@@ -55,6 +55,7 @@ import {
 } from "@/lib/missions/rules";
 import { loadMissionIndex, readMissionReference } from "@/lib/missions/skills";
 import {
+  countMissionEventsByKind,
   createApproval,
   describeRecentApprovalDecisions,
   getMission,
@@ -420,9 +421,10 @@ export async function planCycle({
             const history = await listMissionEvents(mission.id, {
               limit: 100,
             });
-            const rejectCount = history.events.filter(
-              (event) => event.kind === "completion_check"
-            ).length;
+            const rejectCount = await countMissionEventsByKind(
+              mission.id,
+              "completion_check"
+            );
             const verdict = await checkMissionComplete({
               goal: mission.goal,
               history: describeHistory(history.events),

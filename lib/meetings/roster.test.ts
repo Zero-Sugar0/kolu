@@ -1,6 +1,10 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { applyParticipantEvent, rosterSummary } from "@/lib/meetings/roster";
+import {
+  applyParticipantEmail,
+  applyParticipantEvent,
+  rosterSummary,
+} from "@/lib/meetings/roster";
 
 const BOT = "Yed — Business Teammate";
 
@@ -156,6 +160,32 @@ describe("applyParticipantEvent", () => {
         webcamOn: false,
       },
     ]);
+  });
+});
+
+describe("applyParticipantEmail", () => {
+  it("assigns an email by participant id", () => {
+    const roster = applyParticipantEmail(
+      [
+        { id: 1, name: "Ama", present: true },
+        { id: 2, name: "Ama", present: true },
+      ],
+      { email: "ama.one@example.com", id: 1, name: "Ama" }
+    );
+    assert.equal(roster[0]?.email, "ama.one@example.com");
+    assert.equal(roster[1]?.email, undefined);
+  });
+
+  it("does not assign by a duplicate display name", () => {
+    const roster = applyParticipantEmail(
+      [
+        { id: 1, name: "Ama", present: true },
+        { id: 2, name: "Ama", present: true },
+      ],
+      { email: "ama@example.com", name: "Ama" }
+    );
+    assert.equal(roster[0]?.email, undefined);
+    assert.equal(roster[1]?.email, undefined);
   });
 });
 

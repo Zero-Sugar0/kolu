@@ -36,7 +36,7 @@ When decisions are on, `User.approvalMode` is the single source of truth: `alway
 
 Jev skill routing groups the catalog by business category, picks a category, then a skill. The chosen skill body is loaded only after that pick.
 
-A pasted meeting link is matched to the owner's synced calendar event with the same URL around that time. When a match exists, the bot is sent through Recall Calendar V2 so participant emails can be provided. Otherwise Yed uses Create Bot.
+A pasted meeting link is matched to the owner's synced calendar event with the same URL around that time. When a match exists, the bot is sent through Recall Calendar V2 so participant emails can be provided. If that event already has a bot, Yed reuses the existing meeting and bot. Otherwise Yed uses Create Bot.
 
 ## Key decisions
 

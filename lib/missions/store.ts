@@ -243,6 +243,19 @@ export async function listMissionEvents(
   };
 }
 
+export async function countMissionEventsByKind(
+  missionId: string,
+  kind: string
+): Promise<number> {
+  const [row] = await db
+    .select({ total: sql<number>`count(*)` })
+    .from(missionEvent)
+    .where(
+      and(eq(missionEvent.missionId, missionId), eq(missionEvent.kind, kind))
+    );
+  return Number(row?.total ?? 0);
+}
+
 export async function findMissionEventByKind(
   missionId: string,
   kind: string,

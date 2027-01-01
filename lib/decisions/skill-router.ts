@@ -90,13 +90,18 @@ function routingState(task: string): string {
   return task.slice(0, SKILL_TASK_CHARS);
 }
 
+type SkillChoice =
+  | { kind: "none" }
+  | { kind: "picked"; confidence: number; name: string }
+  | { kind: "unavailable" };
+
 async function chooseSkill(
   task: string,
   skills: RoutableSkill[],
   questionName: string
-): Promise<{ confidence: number; name: string } | null> {
+): Promise<SkillChoice> {
   if (skills.length === 0) {
-    return null;
+    return { kind: "none" };
   }
   const result = await decide({
     questions: [
@@ -112,13 +117,27 @@ async function chooseSkill(
     state: routingState(task),
   });
   if (!result.ok) {
-    return null;
+    return { kind: "unavailable" };
   }
   const answer = result.answers[questionName];
-  if (answer?.type !== "choice" || answer.choice === "none") {
+  if (answer?.type !== "choice") {
+    return { kind: "unavailable" };
+  }
+  if (answer.choice === "none") {
+    return { kind: "none" };
+  }
+  return { confidence: answer.confidence, kind: "picked", name: answer.choice };
+}
+
+function keywordFallback(
+  task: string,
+  skills: RoutableSkill[]
+): SkillRouteResult {
+  if (isDecisionsShadowMode()) {
     return null;
   }
-  return { confidence: answer.confidence, name: answer.choice };
+  const fallback = keywordSkillMatch(task, skills);
+  return fallback ? { confidence: SKILL_ROUTE_MIN, skillName: fallback } : null;
 }
 
 const SKILL_STOP_WORDS = new Set([
@@ -192,7 +211,7 @@ export async function routeSkill(
   }
 
   try {
-    let picked: { confidence: number; name: string } | null = null;
+    let picked: SkillChoice = { kind: "none" };
     const groups = partitionSkillsForChoice(skills);
     const useCategories =
       groups.size > 1 || skills.length + 1 > MAX_CHOICE_OPTIONS;
@@ -226,17 +245,22 @@ export async function routeSkill(
           modelId: decisionModelId(),
           outcome: "fail_open",
         });
-        return null;
+        return keywordFallback(trimmed, skills);
       }
       const categoryAnswer = categoryPick.answers.category;
+      if (categoryAnswer?.type !== "choice") {
+        return keywordFallback(trimmed, skills);
+      }
       if (
-        categoryAnswer?.type !== "choice" ||
-        categoryAnswer.choice === "none"
+        categoryAnswer.choice === "none" &&
+        categoryAnswer.confidence >= SKILL_ROUTE_MIN
       ) {
-        const fallback = keywordSkillMatch(trimmed, skills);
-        if (fallback && !isDecisionsShadowMode()) {
-          return { confidence: SKILL_ROUTE_MIN, skillName: fallback };
-        }
+        return null;
+      }
+      if (
+        categoryAnswer.choice === "none" ||
+        categoryAnswer.confidence < SKILL_ROUTE_MIN
+      ) {
         return null;
       }
       const grouped = groups.get(categoryAnswer.choice) ?? [];
@@ -245,29 +269,38 @@ export async function routeSkill(
       picked = await chooseSkill(trimmed, skills, "skill");
     }
 
+    if (picked.kind === "unavailable") {
+      logDecision({
+        ...context,
+        kind: "skill_route",
+        metadata: { error: "unavailable" },
+        modelId: decisionModelId(),
+        outcome: "fail_open",
+      });
+      return keywordFallback(trimmed, skills);
+    }
+
     logDecision({
       ...context,
-      confidence: picked?.confidence ?? null,
+      confidence: picked.kind === "picked" ? picked.confidence : null,
       kind: "skill_route",
-      metadata: { skillName: picked?.name ?? null },
+      metadata: {
+        skillName: picked.kind === "picked" ? picked.name : null,
+      },
       modelId: decisionModelId(),
-      outcome: picked ? "matched" : "none",
+      outcome: picked.kind === "picked" ? "matched" : "none",
     });
 
     if (
-      !picked ||
+      picked.kind !== "picked" ||
       picked.confidence < SKILL_ROUTE_MIN ||
       isDecisionsShadowMode()
     ) {
-      const fallback = keywordSkillMatch(trimmed, skills);
-      if (fallback && !isDecisionsShadowMode()) {
-        return { confidence: SKILL_ROUTE_MIN, skillName: fallback };
-      }
       return null;
     }
     return { confidence: picked.confidence, skillName: picked.name };
   } catch {
-    return null;
+    return keywordFallback(trimmed, skills);
   }
 }
 
