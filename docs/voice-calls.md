@@ -99,14 +99,24 @@ Call minutes are billed after the connected duration is claimed. The claim still
   which is served with no session. `HOLD_MUSIC_URL` can replace the bundled
   track with another https URL.
 - Do-not-call numbers: `/api/voice/do-not-call`. When a live transcript turn
-  from the caller is a clear request to stop calling, Jev confirms that intent,
-  or the agent calls `mark_do_not_call`, Yed adds the number to the do-not-call
-  list, marks the contact do-not-contact, hangs up through the Twilio API,
-  stops future calls, chasers, and outreach, and notifies the owner. An unclear
-  phrase does not hang up. The separately deployed bridge must keep posting
-  turns to `/api/voice/bridge/turns` and must treat a Twilio `completed` hangup
-  as the end of the media session. If the bridge already ends the call when the
-  agent calls `end_call`, no extra bridge hangup API is required.
+  from the caller is a clear request to stop calling, or the agent calls
+  `mark_do_not_call` after the caller confirms, Yed adds the number to the
+  do-not-call list, marks the contact do-not-contact, hangs up through the
+  Twilio API, stops future calls, chasers, and outreach, and notifies the
+  owner. Without Jev, only an exact allowlisted utterance such as "stop
+  calling me" or "never call me again" can hang up on its own. Any other
+  phrase, including "Stop calling me now", asks first. The turns response
+  then includes `confirmStopCalling: true` and
+  `ask: "Just to check, would you like us to stop calling you?"`. Yed hangs
+  up only after that allowlisted utterance, a Jev-confirmed request, or a
+  short yes after the assistant asks that question. If Jev is off, fails, or
+  times out, a non-allowlisted phrase stays a question.
+  `mark_do_not_call` follows the same rule and otherwise returns the
+  confirmation question. The bridge is not in
+  this repo. It must keep posting turns to `/api/voice/bridge/turns`, and when
+  the response has `confirmStopCalling: true` it must put the `ask` line into
+  the live agent context before the next reply. It must also treat a Twilio
+  `completed` hangup as the end of the media session.
 
 ## Billing and usage
 

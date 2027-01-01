@@ -10,6 +10,10 @@ export async function POST(request: Request) {
   if (!callId) {
     return Response.json({ error: "bad request" }, { status: 400 });
   }
-  const saved = await saveTurns(callId, parsed.body.turns);
-  return Response.json({ saved });
+  const result = await saveTurns(callId, parsed.body.turns);
+  return Response.json({
+    ask: result.ask,
+    confirmStopCalling: Boolean(result.ask),
+    saved: result.saved,
+  });
 }

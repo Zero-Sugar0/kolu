@@ -1518,6 +1518,19 @@ export const voiceCall = pgTable(
     })
       .notNull()
       .default("queued"),
+    // Transcript index of the caller turn that caused the confirmation question.
+    stopCallingAskedTurn: integer("stopCallingAskedTurn"),
+    // Set when Jev rejects a clear stop, so a later failed Jev call cannot allow it.
+    stopCallingJevRejected: boolean("stopCallingJevRejected")
+      .notNull()
+      .default(false),
+    // none, asked, confirmed, or declined. Only confirmed lets the call be marked.
+    stopCallingState: varchar("stopCallingState", {
+      enum: ["none", "asked", "confirmed", "declined"],
+      length: 16,
+    })
+      .notNull()
+      .default("none"),
     toNumber: varchar("toNumber", { length: 20 }).notNull(),
     transcript: json("transcript").$type<VoiceTurn[]>().notNull().default([]),
     twilioSid: varchar("twilioSid", { length: 64 }).unique(),

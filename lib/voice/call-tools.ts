@@ -110,17 +110,27 @@ function nativeTools(call: VoiceCall, zone: string): ToolSet {
 
     mark_do_not_call: tool({
       description:
-        "Record that this number must never be called again. Use it as soon as the caller asks you to stop calling.",
+        "Record that this number must never be called again. Use it only after the caller clearly asks you to stop calling, or after they say yes when you ask whether they want you to stop calling.",
       execute: async () => {
         if (!counterparty) {
           return { reason: "There is no number on this call.", saved: false };
         }
+        const { getCallById } = await import("@/lib/voice/store");
+        const current = await getCallById(call.id);
+        const {
+          callAllowsDoNotCall,
+          handleStopCalling,
+          requestStopCallingConfirmation,
+        } = await import("@/lib/voice/stop-calling-handle");
+        if (!current || !(await callAllowsDoNotCall(current))) {
+          return await requestStopCallingConfirmation(
+            call.id,
+            Math.max(0, (current?.transcript.length ?? 1) - 1)
+          );
+        }
         if (!(await isDoNotCall(userId, counterparty))) {
           await addDoNotCall(userId, counterparty);
         }
-        const { handleStopCalling } = await import(
-          "@/lib/voice/stop-calling-handle"
-        );
         await handleStopCalling({ callId: call.id });
         return { saved: true };
       },

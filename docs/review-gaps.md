@@ -39,9 +39,11 @@ Durable chat still validates `delegate` in `runChatToolStep`, then checkpoints t
 
 ### Stop-calling
 
-When a live transcript turn is a clear stop-calling request, Jev confirms the intent, or the agent calls `mark_do_not_call`, Yed adds the number to the do-not-call list, marks the matching contact `doNotContact`, marks a lead whose profile stores that exact E.164 phone, hangs up through the Twilio API, and notifies the owner once. An unclear phrase does not hang up; the agent asks the caller to confirm. Future calls, follow-ups, chasers, and recap sends skip a contact with `doNotContact`.
+The classifier never marks from a regex match alone, except for a tiny allowlist of whole utterances: "stop calling me", "don't call me again", "never call me again", "take me off your list", "put me on your do not call list", and "remove me from your list". Matching ignores case, punctuation, and apostrophes, and nothing else may be in the utterance. Any other stop or confirm candidate is a question unless Jev confirms it. If Jev is off, fails, or times out, that candidate stays confirm, so the caller is asked and only a yes marks the number. Cues such as unsubscribe, opt out, take me off, remove me, delete my number, cease, do-not-call, and no more calls are at least confirm. Quoted spans stay one unit and are confirm. "Can you call me tomorrow?" and "My number is 555" are none. A Jev rejection is stored on `VoiceCall.stopCallingJevRejected`, so a later failed Jev call cannot allow the mark. Jev never turns a clear none into a stop. The phrase table lives in `lib/voice/stop-calling.fixture.ts`.
 
-The voice bridge is a separate deploy. It should keep posting transcript turns to `/api/voice/bridge/turns` and should end the media session after Yed hangs up through Twilio. If the bridge already ends the call when the agent calls `end_call`, no extra hangup API is required. The bridge must not ignore a hangup that Twilio reports as completed.
+When the phrase is unclear, Yed does not hang up. It sets `VoiceCall.stopCallingState` to `asked` and stores the turn index, and the turns response includes `confirmStopCalling: true` and `ask: "Just to check, would you like us to stop calling you?"`. Only a short yes after the assistant has asked that question sets `confirmed`. A yes in the same batch as the unclear phrase, before the assistant asks, leaves the state at `asked`. A yes includes sure and absolutely. "Yes, 3pm works" is not a confirmation. A no sets `declined`. Once the state is `confirmed`, later turns in the same batch do not downgrade it. `mark_do_not_call` works only when the state is `confirmed`, or when the latest caller turn is an allowlisted stop, or a Jev-confirmed stop that Jev did not reject. The call prompt includes the stop-calling rule even when the call has no tools, and it adds the pending note while the state is `asked`. Future calls, follow-ups, chasers, and recap sends skip a contact with `doNotContact`.
+
+The voice bridge is a separate Railway deploy and is not in this repo. It must keep posting transcript turns to `/api/voice/bridge/turns`. When that response has `confirmStopCalling: true`, the bridge must add the returned `ask` line, or the pending prompt note, to the live agent context before the next reply. The bridge must also treat a Twilio `completed` hangup as the end of the media session. Yed itself hangs up through Twilio after a confirmed stop, so the bridge does not need a new hangup API.
 
 ## How it works
 
@@ -69,6 +71,6 @@ Reads still run automatically. Sends and bookings still follow `User.approvalMod
 
 ## Deploy
 
-1. Apply migration `0101` after `0100`.
+1. Apply migrations `0101` and `0102` after `0100`.
 2. Redeploy the app. No new environment variables.
-3. Redeploy the voice bridge only if it does not already post turns and honor a completed Twilio call. See [voice-calls.md](voice-calls.md).
+3. Update the separately deployed voice bridge so a turns response with `confirmStopCalling: true` makes the agent ask the returned question before the next reply. The bridge must still post turns and honor a completed Twilio hangup. See [voice-calls.md](voice-calls.md).
